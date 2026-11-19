@@ -34,6 +34,7 @@ enum Page {
     Icons,
     Panel,
     Settings,
+    TopBar,
 }
 
 #[derive(Default)]
@@ -44,6 +45,7 @@ struct App {
     icons: IconsGallery,
     panel: PanelGallery,
     settings: SettingsGallery,
+    top_bar: ve_theme::topbar::TopBarGallery,
 }
 
 impl eframe::App for App {
@@ -65,6 +67,8 @@ impl eframe::App for App {
                 .on_hover_text(
                     "Settings panel: categories, search, reset with undo, problems (CHR-10)",
                 );
+            ui.selectable_value(&mut self.page, Page::TopBar, "Top bar")
+                .on_hover_text("The top bar with its settings and the collapse ladder (CHR-8)");
         });
         if self.page == Page::Settings {
             let theme = ui.ctx().theme();
@@ -82,6 +86,7 @@ impl eframe::App for App {
             Page::Props => self.props.side_by_side(ui),
             Page::Icons => self.icons.side_by_side(ui),
             Page::Panel | Page::Settings => {}
+            Page::TopBar => self.top_bar.ui(ui),
         });
     }
 }

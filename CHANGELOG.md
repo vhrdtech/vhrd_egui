@@ -20,6 +20,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_basics`: the build label shows the commit's age, "28 h ago"; new field `BuildInfo::commit_unix` from `GIT_COMMIT_UNIX`, so a `BuildInfo { .. }` literal needs it (BAS-1).
 - New crate `ve_native`: `native_options()` turns vsync off on Wayland, so a hidden window no longer hangs (PLT-11).
 - Template (PLT-2, PLT-11): `main.rs` starts from `ve_native::native_options()`. **Upgrade notes:** add `ve_native = { git = "...", default-features = false, features = ["wgpu"] }` (the app's renderer) and replace `..Default::default()` in `NativeOptions` with `..ve_native::native_options()`.
+- `ve_theme`: `topbar::TopBar`, the app's top bar: slots, menus from actions, field, badge, window controls, collapse ladder (CHR-8).
+- `ve_theme`: `Chrome` sizes for the top bar's window controls, field and drag area; `DebugBadge` exported (CHR-8).
+- `ve_theme`: the action `app.palette` (Ctrl K) that the top bar's field runs (CHR-8).
+- `ve_theme`: `icons::Icon::named`, an icon by its kebab-case name (CHR-8).
 
 ### Changed
 
@@ -27,6 +31,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_gpu`: `ColumnStyle::edge` is a `Stroke` drawn its width in points, not a one-pixel hairline; `edge: c` becomes `edge: Stroke::new(1.0, c)` (GPU-7).
 - **Breaking:** `ve_phosphor::headless`: `Gpu` is gone; `Renderer::new(size, ppp, settings)` makes its own device on `ve_gpu::headless`, `frame` and `read` return `Result` (PHOS-1).
 - **Breaking:** `ve_backdrop`: `ShaderTarget` is replaced by `ve_gpu::Target`, which `with_wgpu_target` takes with the pass's colour format (BACK-3).
+
+### Removed
+
+- **Breaking:** `ve_theme`: `topbar::show`, `Brand::icon`, `Brand::connected`; draw `Brand` with a `Logo` through `TopBar` (THM-19, CHR-8).
 
 ### Fixed
 
