@@ -829,3 +829,6 @@ fn settled_shows_at_once_and_leaves_after_the_hold() {
     }
     assert!(!shown.get(), "gone past the hold");
 }
+
+#[path = "ui/bar.rs"]
+mod bar;
