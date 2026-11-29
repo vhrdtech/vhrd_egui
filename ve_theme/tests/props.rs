@@ -19,6 +19,10 @@ mod panel;
 #[path = "props/panel_edges.rs"]
 mod panel_edges;
 
+/// The settings panel on phone and desktop sizes (CHR-10).
+#[path = "props/settings.rs"]
+mod settings;
+
 /// The side panel from the keyboard, and the low findings of its review (CHR-6).
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;

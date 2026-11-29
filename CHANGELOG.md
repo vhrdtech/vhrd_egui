@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_theme::settings`: settings panel with categories, search, Reset with Undo, inline problems, phone layout, `ListEditor` (CHR-10).
 - New crate `ve_update`: update bar with Restart into the installed release and a menu of kept releases (CHR-9).
 - `ve_basics::ago`: how long ago a Unix time was, as the build label words it (CHR-9).
 - New crate `ve_gpu`: paint-callback plumbing for wgpu widgets: `Target`, `ScreenUniform`, `GrowBuffer`, `RetainedCallback`, `install` (GPU-1).

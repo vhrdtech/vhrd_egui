@@ -25,6 +25,8 @@
 //!   segmented choice, toggle chip, list view (THM-17).
 //! - [`panel`]: the side panel and its rail: groups of rows, filter, resize, dock, float, hide, and the link
 //!   that reveals a row in a view beside it (CHR-6).
+//! - [`settings`]: the settings panel: categories in a sidebar or a phone list, search across every setting,
+//!   rows with a description, Reset with Undo and an inline problem; [`settings::ListEditor`] (CHR-10).
 //! - [`topbar`]: `Brand`, the strip every app's top bar starts with — icon, wordmark, the version badge
 //!   that opens `ve_basics::AppMenu` (THM-19).
 //! - [`PerforatedLight`]: a status light as a square of holes lit from behind, crisp on the pixel grid at any
@@ -61,6 +63,7 @@ mod look;
 pub mod panel;
 mod perforation;
 pub mod props;
+pub mod settings;
 mod status;
 mod tokens;
 #[cfg(feature = "fonts")]

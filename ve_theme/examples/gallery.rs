@@ -1,10 +1,11 @@
-//! The ve_theme gallery: every egui widget and every `UiExt` helper, dark and light side by side, and a second
-//! page with the property-panel widgets, a third with the icons (CHR-7). The tool for tuning tokens (THM-5, THM-17).
+//! The ve_theme gallery: every egui widget and every `UiExt` helper, dark and light side by side, and pages
+//! with the property-panel widgets, the icons (CHR-7), the side panel (CHR-6) and the settings panel
+//! (CHR-10). The tool for tuning tokens (THM-5, THM-17).
 //!
 //! Run: `cargo run -p ve_theme --example gallery`
 
 use eframe::egui;
-use ve_theme::gallery::{Gallery, PanelGallery, PropsGallery};
+use ve_theme::gallery::{Gallery, PanelGallery, PropsGallery, SettingsGallery};
 use ve_theme::icons::gallery::IconsGallery;
 
 fn main() -> eframe::Result {
@@ -32,6 +33,7 @@ enum Page {
     Props,
     Icons,
     Panel,
+    Settings,
 }
 
 #[derive(Default)]
@@ -41,6 +43,7 @@ struct App {
     props: PropsGallery,
     icons: IconsGallery,
     panel: PanelGallery,
+    settings: SettingsGallery,
 }
 
 impl eframe::App for App {
@@ -58,7 +61,16 @@ impl eframe::App for App {
                 .on_hover_text(
                     "Side panel and rail: filter, fold, resize, dock, float, hide, reveal (CHR-6)",
                 );
+            ui.selectable_value(&mut self.page, Page::Settings, "Settings")
+                .on_hover_text(
+                    "Settings panel: categories, search, reset with undo, problems (CHR-10)",
+                );
         });
+        if self.page == Page::Settings {
+            let theme = ui.ctx().theme();
+            self.settings.themed(ui, theme);
+            return;
+        }
         if self.page == Page::Panel {
             let theme = ui.ctx().theme();
             let height = ui.available_height() - 60.0;
@@ -69,7 +81,7 @@ impl eframe::App for App {
             Page::Widgets => self.gallery.side_by_side(ui),
             Page::Props => self.props.side_by_side(ui),
             Page::Icons => self.icons.side_by_side(ui),
-            Page::Panel => {}
+            Page::Panel | Page::Settings => {}
         });
     }
 }

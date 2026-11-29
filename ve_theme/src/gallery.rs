@@ -10,6 +10,7 @@ use crate::{Tokens, Tone, UiExt};
 
 /// The side panel page (CHR-6).
 pub use crate::panel::PanelGallery;
+pub use crate::settings::SettingsGallery;
 
 /// Widget state for the gallery (deterministic, so snapshots are stable).
 #[derive(Clone, Debug)]
