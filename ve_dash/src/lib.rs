@@ -53,9 +53,7 @@ pub use info::{ICON, ICON_STROKE, icon_center, icon_ink, info_icon, paint_info, 
 pub use meter::{Blocks, Meter};
 #[allow(deprecated)]
 pub use segbar::{SegBar, Segments, lit_segments};
-pub use settle::{
-    ENTER_AFTER_S, KEEP_AT_LEAST_S, Settle, SlotLine, StatusSlot, settled, settled_in, settled_with,
-};
+pub use settle::{HOLD_S, Settle, SlotLine, StatusSlot, settled, settled_in, settled_with};
 pub use sparkline::{Sparkline, age_label};
 pub use stat::StatTile;
 pub use status::{Status, StatusLight};

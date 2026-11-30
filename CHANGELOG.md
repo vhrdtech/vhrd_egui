@@ -7,7 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
-- `ve_dash::Settle`, `settled` and `StatusSlot`: short-lived states show only once they last, or in a reserved line (DASH-26).
+- `ve_dash::Settle`, `settled` and `StatusSlot`: states show at once and leave after a 3 s hold (DASH-26).
 - `ve_theme::settings`: settings panel with categories, search, Reset with Undo, inline problems, phone layout, `ListEditor` (CHR-10).
 - New crate `ve_update`: update bar with Restart into the installed release and a menu of kept releases (CHR-9).
 - `ve_basics::ago`: how long ago a Unix time was, as the build label words it (CHR-9).

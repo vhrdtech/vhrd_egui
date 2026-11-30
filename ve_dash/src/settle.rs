@@ -1,105 +1,81 @@
-//! Settled states: a state that may be short-lived shows only once it has lasted, and stays a minimum time once
-//! shown, so what it inserts into the layout does not blink in and out.
+//! Settled states: a state shows at once, and once shown it stays until it has been gone a hold, so a state that
+//! blinks reads as one steady state instead of flashing.
 //!
 //! [`Settle`] is the plain state machine on a clock of seconds; [`settled`] keeps one in egui's temp memory and
 //! asks for the repaint that shows the next change. [`StatusSlot`] is the reserved line a short-lived state goes
-//! to instead: it always takes its room, so its text coming and going moves nothing.
+//! to: it always takes its room, so its text coming and going moves nothing.
 
 use egui::{AsIdSalt, Id, Response, Sense, TextStyle, TextWrapMode, Ui, Vec2, WidgetText};
 
 use crate::status::Status;
 
-/// Seconds a new state must last before it shows, by default.
-pub const ENTER_AFTER_S: f64 = 1.5;
+/// Seconds a shown state stays after it is gone, by default.
+pub const HOLD_S: f64 = 3.0;
 
-/// Seconds a shown state stays at least, by default, also when it ends sooner.
-pub const KEEP_AT_LEAST_S: f64 = 3.0;
-
-/// A value that shows once it has lasted, and keeps showing a minimum time.
+/// A value that shows at once and leaves only after a hold.
 ///
 /// The value it is made with is the *rest* value: what shows when nothing is going on (`None`, `false`, an empty
-/// state). Leaving the rest needs the new value to last [`Settle::enter_after`] seconds; a value shown, other than
-/// the rest, stays at least [`Settle::keep_at_least`] seconds before another one or the rest replaces it. A change
-/// from one shown value to another waits only for the keep. Time is in seconds on any clock that only goes up, like
-/// egui's `input.time`.
+/// state). Any other value shows in the frame it comes, also in place of another shown value. Going back to the
+/// rest waits until the raw value has been the rest for [`Settle::hold`] seconds; a state that comes back within
+/// the hold never left. Time is in seconds on any clock that only goes up, like egui's `input.time`.
 ///
 /// ```
 /// use ve_dash::Settle;
 ///
-/// let mut banner = Settle::new(false).enter_after(1.5).keep_at_least(3.0);
-/// assert!(!banner.update(true, 0.0), "a drop of a moment does not show");
-/// assert!(!banner.update(false, 0.5));
-/// assert!(!banner.update(true, 1.0));
-/// assert!(banner.update(true, 2.5), "it lasted 1.5 s: now it shows");
-/// assert!(banner.update(false, 3.0), "and stays its 3 s");
-/// assert!(!banner.update(false, 5.5));
+/// let mut lost = Settle::new(false).hold(3.0);
+/// assert!(*lost.update(true, 0.0), "a drop shows at once");
+/// assert!(*lost.update(false, 0.5), "and stays while the hold runs");
+/// assert!(*lost.update(true, 1.0), "back within the hold: it never left");
+/// assert!(*lost.update(false, 2.0));
+/// assert!(!*lost.update(false, 5.0), "gone 3 s: now it leaves");
 /// ```
 #[derive(Clone, Debug)]
 pub struct Settle<T> {
     rest: T,
     shown: T,
-    /// When `shown` began to show.
-    shown_at: f64,
-    /// A raw value other than `shown`, and since when it has been the raw value.
-    pending: Option<(T, f64)>,
-    enter_after_s: f64,
-    keep_at_least_s: f64,
+    /// Since when the raw value has been the rest while `shown` is not.
+    resting_since: Option<f64>,
+    hold_s: f64,
 }
 
 impl<T: Clone + PartialEq> Settle<T> {
-    /// A settled value resting at `rest`, with the defaults [`ENTER_AFTER_S`] and [`KEEP_AT_LEAST_S`].
+    /// A settled value resting at `rest`, with the default hold [`HOLD_S`].
     pub fn new(rest: T) -> Self {
         Self {
             shown: rest.clone(),
             rest,
-            shown_at: f64::NEG_INFINITY,
-            pending: None,
-            enter_after_s: ENTER_AFTER_S,
-            keep_at_least_s: KEEP_AT_LEAST_S,
+            resting_since: None,
+            hold_s: HOLD_S,
         }
     }
 
-    /// Seconds a value other than the rest must last before it shows; 0 shows it at once.
+    /// Seconds a shown value stays after the raw value went back to the rest; 0 lets it go at once.
     #[must_use]
-    pub fn enter_after(mut self, seconds: f64) -> Self {
-        self.enter_after_s = seconds.max(0.0);
-        self
-    }
-
-    /// Seconds a shown value other than the rest stays at least; 0 lets it go at once.
-    #[must_use]
-    pub fn keep_at_least(mut self, seconds: f64) -> Self {
-        self.keep_at_least_s = seconds.max(0.0);
+    pub fn hold(mut self, seconds: f64) -> Self {
+        self.hold_s = seconds.max(0.0);
         self
     }
 
     /// Takes the raw value at `now` and returns what shows.
     pub fn update(&mut self, raw: T, now: f64) -> &T {
-        if raw == self.shown {
-            self.pending = None;
-            return &self.shown;
-        }
-        let since = match &self.pending {
-            Some((value, since)) if *value == raw => *since,
-            _ => now,
-        };
-        if now >= self.change_at(&raw, since) {
+        if raw != self.rest {
             self.shown = raw;
-            self.shown_at = now;
-            self.pending = None;
-        } else {
-            self.pending = Some((raw, since));
+            self.resting_since = None;
+        } else if self.shown != self.rest {
+            let since = *self.resting_since.get_or_insert(now);
+            if now >= since + self.hold_s {
+                self.shown = raw;
+                self.resting_since = None;
+            }
         }
         &self.shown
     }
 
-    /// Shows `value` from `now` on at once, skipping the wait: for a first frame that has nothing else to show.
-    pub fn show_now(&mut self, value: T, now: f64) {
-        if value != self.shown {
-            self.shown = value;
-            self.shown_at = now;
-        }
-        self.pending = None;
+    /// Goes to the rest at once, skipping the hold: for a state the person dismissed, or one that has nothing left
+    /// to say.
+    pub fn release(&mut self) {
+        self.shown = self.rest.clone();
+        self.resting_since = None;
     }
 
     /// What shows.
@@ -112,38 +88,20 @@ impl<T: Clone + PartialEq> Settle<T> {
         self.shown == self.rest
     }
 
-    /// When the waiting raw value will show, if it stays the raw value: the time to repaint at. `None` while
-    /// nothing waits.
+    /// When the shown value leaves, if the raw value stays the rest: the time to repaint at. `None` while nothing
+    /// waits.
     pub fn next_change(&self) -> Option<f64> {
-        self.pending
-            .as_ref()
-            .map(|(value, since)| self.change_at(value, *since))
-    }
-
-    /// When `raw`, the raw value since `since`, replaces the shown one.
-    fn change_at(&self, raw: &T, since: f64) -> f64 {
-        let entered = if self.shown == self.rest && *raw != self.rest {
-            since + self.enter_after_s
-        } else {
-            since
-        };
-        let kept = if self.shown == self.rest {
-            f64::NEG_INFINITY
-        } else {
-            self.shown_at + self.keep_at_least_s
-        };
-        entered.max(kept)
+        self.resting_since.map(|since| since + self.hold_s)
     }
 }
 
 /// [`Settle`] kept in egui temp memory under `id_salt` (scoped to `ui.id()`), on egui's clock: returns what shows
-/// for `raw` this frame, resting at `rest`, with the default times. Asks for a repaint when the next change is due,
-/// so a state that lasts shows without other input.
+/// for `raw` this frame, resting at `rest`, with the default hold. Asks for a repaint when the shown value leaves,
+/// so it goes without other input.
 ///
 /// ```ignore
-/// if ve_dash::settled(ui, "link", false, link_down) {
-///     ui.label("Нет связи с ТВ");
-/// }
+/// let line = ve_dash::settled(ui, "hub", None, hub_line);
+/// ve_dash::StatusSlot::new().show(ui, line.as_ref());
 /// ```
 pub fn settled<T>(ui: &Ui, id_salt: impl AsIdSalt, rest: T, raw: T) -> T
 where
@@ -152,7 +110,7 @@ where
     settled_with(ui, id_salt, || Settle::new(rest), raw)
 }
 
-/// [`settled`] with a [`Settle`] of its own times: `make` builds it the first time.
+/// [`settled`] with a [`Settle`] of its own hold: `make` builds it the first time.
 pub fn settled_with<T>(
     ui: &Ui,
     id_salt: impl AsIdSalt,
@@ -280,55 +238,58 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_blip_never_shows() {
-        let mut s = Settle::new(false).enter_after(1.5).keep_at_least(3.0);
-        for i in 0..10 {
-            let t = f64::from(i) * 0.5;
-            // up 0.4 s, down 0.1 s, again and again: never 1.5 s in a row
-            assert!(!s.update(true, t));
-            assert!(!s.update(false, t + 0.4));
-        }
+    fn a_state_shows_in_its_first_update() {
+        let mut s = Settle::new(None).hold(3.0);
+        assert_eq!(s.update(Some("lost"), 10.0), &Some("lost"));
+        assert_eq!(s.next_change(), None, "nothing waits while it lasts");
+    }
+
+    #[test]
+    fn a_state_leaves_only_after_the_hold() {
+        let mut s = Settle::new(None).hold(3.0);
+        s.update(Some("lost"), 10.0);
+        assert_eq!(s.update(None, 10.1), &Some("lost"));
+        assert_eq!(s.next_change(), Some(13.1));
+        assert_eq!(s.update(None, 13.0), &Some("lost"));
+        assert_eq!(s.update(None, 13.1), &None);
         assert!(s.at_rest());
     }
 
     #[test]
-    fn a_lasting_state_enters_after_the_hold_and_stays_the_keep() {
-        let mut s = Settle::new(None).enter_after(1.5).keep_at_least(3.0);
-        assert_eq!(s.update(Some("lost"), 10.0), &None);
-        assert_eq!(s.next_change(), Some(11.5));
-        assert_eq!(s.update(Some("lost"), 11.5), &Some("lost"));
-        // It ends at once: still shown until 14.5.
-        assert_eq!(s.update(None, 11.6), &Some("lost"));
-        assert_eq!(s.next_change(), Some(14.5));
-        assert_eq!(s.update(None, 14.5), &None);
+    fn a_blinking_state_shows_as_one() {
+        let mut s = Settle::new(false).hold(3.0);
+        for i in 0..20 {
+            let t = f64::from(i) * 0.5;
+            // up 0.1 s, down 0.4 s, again and again: never gone 3 s in a row
+            assert!(*s.update(true, t));
+            assert!(*s.update(false, t + 0.1), "still shown at {t}");
+        }
     }
 
     #[test]
-    fn one_shown_state_gives_way_to_another_after_the_keep_without_a_new_hold() {
-        let mut s = Settle::new(0).enter_after(1.0).keep_at_least(2.0);
+    fn another_state_replaces_the_shown_one_at_once() {
+        let mut s = Settle::new(0).hold(3.0);
         s.update(1, 0.0);
-        assert_eq!(*s.update(1, 1.0), 1);
-        assert_eq!(*s.update(2, 1.5), 1, "kept until 3.0");
-        assert_eq!(*s.update(2, 3.0), 2, "no second hold: it was in already");
+        assert_eq!(*s.update(2, 0.1), 2);
+        s.update(0, 0.2);
+        assert_eq!(
+            *s.update(3, 0.3),
+            3,
+            "a new state does not wait for the hold"
+        );
     }
 
     #[test]
-    fn a_state_that_comes_back_within_the_keep_never_left() {
-        let mut s = Settle::new(false).enter_after(1.0).keep_at_least(3.0);
+    fn release_skips_the_hold() {
+        let mut s = Settle::new(false).hold(3.0);
         s.update(true, 0.0);
-        s.update(true, 1.0);
-        assert!(s.update(false, 2.0));
-        assert!(s.update(true, 2.5));
-        assert_eq!(s.next_change(), None, "nothing waits");
-        assert!(s.update(true, 10.0));
-    }
-
-    #[test]
-    fn show_now_skips_the_hold_and_still_keeps() {
-        let mut s = Settle::new(false).enter_after(1.5).keep_at_least(3.0);
-        s.show_now(true, 0.0);
-        assert!(*s.shown());
-        assert!(s.update(false, 1.0));
-        assert!(!s.update(false, 3.0));
+        s.update(false, 0.1);
+        s.release();
+        assert!(s.at_rest());
+        assert_eq!(s.next_change(), None);
+        assert!(
+            *s.update(true, 0.2),
+            "and the next state still shows at once"
+        );
     }
 }

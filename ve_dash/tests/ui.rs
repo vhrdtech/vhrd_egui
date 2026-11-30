@@ -807,9 +807,9 @@ fn status_slot_keeps_its_room_and_names_its_line() {
     h.get_by_label("Переподключаюсь к ТВ");
 }
 
-/// A state that blinks never shows through `settled`; one that lasts shows after the hold, on egui's clock.
+/// Through `settled` a state shows in its first frame and leaves once it has been gone the hold, on egui's clock.
 #[test]
-fn settled_shows_only_a_lasting_state() {
+fn settled_shows_at_once_and_leaves_after_the_hold() {
     let raw = Rc::new(Cell::new(false));
     let shown = Rc::new(Cell::new(false));
     let mut h = Harness::new_ui({
@@ -819,13 +819,13 @@ fn settled_shows_only_a_lasting_state() {
     h.run();
     raw.set(true);
     h.step();
-    assert!(!shown.get(), "not in its first frame");
+    assert!(shown.get(), "in its first frame");
     raw.set(false);
     h.step();
-    raw.set(true);
-    // kittest steps 0.25 s of egui time: ten steps are past the 1.5 s hold.
-    for _ in 0..10 {
+    assert!(shown.get(), "kept while the hold runs");
+    // kittest steps 0.25 s of egui time: fourteen steps are past the 3 s hold.
+    for _ in 0..14 {
         h.step();
     }
-    assert!(shown.get(), "lasted past the hold");
+    assert!(!shown.get(), "gone past the hold");
 }
