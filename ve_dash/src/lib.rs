@@ -6,7 +6,8 @@
 //! [`Sparkline`] (filled line chart with hover readout, optional load colors), [`Meter`]
 //! (segmented block meter with a heat gradient and a [`Blocks`] count, 10 by default), [`StatusLight`]
 //! (glowing dot + label), [`StatTile`] (headline number); the frame around them is `ve_frame::WidgetFrame`. [`steady_width`] keeps live values from shoving their
-//! neighbours around, and [`SteadyColumn`] aligns the first cell of list rows without a hard-coded width.
+//! neighbours around, [`Settle`] and [`settled`] show a short-lived state only once it lasted, [`StatusSlot`]
+//! is the reserved line it goes to instead, and [`SteadyColumn`] aligns the first cell of list rows without a hard-coded width.
 //!
 //! Charts over calendar days: [`Burndown`] (open work per day, closed bars, ideal and trend) and [`Gantt`]
 //! (grouped rows of bars and milestones with dependency arrows, zoom and pan), both on a [`Day`] axis.
@@ -30,6 +31,7 @@ mod history;
 mod info;
 mod meter;
 mod segbar;
+mod settle;
 mod sparkline;
 mod stat;
 mod status;
@@ -51,6 +53,9 @@ pub use info::{ICON, ICON_STROKE, icon_center, icon_ink, info_icon, paint_info, 
 pub use meter::{Blocks, Meter};
 #[allow(deprecated)]
 pub use segbar::{SegBar, Segments, lit_segments};
+pub use settle::{
+    ENTER_AFTER_S, KEEP_AT_LEAST_S, Settle, SlotLine, StatusSlot, settled, settled_in, settled_with,
+};
 pub use sparkline::{Sparkline, age_label};
 pub use stat::StatTile;
 pub use status::{Status, StatusLight};

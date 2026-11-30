@@ -12,7 +12,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use ve_dash::{
-    Blocks, Meter, Sparkline, StatTile, Status, StatusLight, SteadyColumn, Theme, steady_width,
+    Blocks, Meter, SlotLine, Sparkline, StatTile, Status, StatusLight, StatusSlot, SteadyColumn,
+    Theme, settled, steady_width,
 };
 use ve_frame::{FrameState, WidgetFrame};
 
@@ -782,4 +783,49 @@ fn gantt_schedule_snapshot() {
     h.run();
     h.run(); // the label column settles on what the first frame measured
     h.snapshot_options("gantt_schedule", &tolerant());
+}
+
+/// A status slot takes the same room with a line and without one: what follows it never moves.
+#[test]
+fn status_slot_keeps_its_room_and_names_its_line() {
+    let shown = Rc::new(Cell::new(false));
+    let below = Rc::new(Cell::new(0.0));
+    let mut h = Harness::new_ui({
+        let (shown, below) = (shown.clone(), below.clone());
+        move |ui| {
+            let line =
+                SlotLine::new(Status::Warn, "Переподключаюсь к ТВ").hover("ТВ не отвечает 3 с");
+            StatusSlot::new().show(ui, shown.get().then_some(&line));
+            below.set(ui.label("below").rect.top());
+        }
+    });
+    h.run();
+    let empty = below.get();
+    shown.set(true);
+    h.run();
+    assert_eq!(below.get(), empty, "the line inserts nothing");
+    h.get_by_label("Переподключаюсь к ТВ");
+}
+
+/// A state that blinks never shows through `settled`; one that lasts shows after the hold, on egui's clock.
+#[test]
+fn settled_shows_only_a_lasting_state() {
+    let raw = Rc::new(Cell::new(false));
+    let shown = Rc::new(Cell::new(false));
+    let mut h = Harness::new_ui({
+        let (raw, shown) = (raw.clone(), shown.clone());
+        move |ui| shown.set(settled(ui, "link", false, raw.get()))
+    });
+    h.run();
+    raw.set(true);
+    h.step();
+    assert!(!shown.get(), "not in its first frame");
+    raw.set(false);
+    h.step();
+    raw.set(true);
+    // kittest steps 0.25 s of egui time: ten steps are past the 1.5 s hold.
+    for _ in 0..10 {
+        h.step();
+    }
+    assert!(shown.get(), "lasted past the hold");
 }

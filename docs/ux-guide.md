@@ -19,7 +19,7 @@ How to read it:
 3. **Every control, number and badge explains itself on hover**: what it is, its unit, what a click does. [vhrd_egui]
 4. **Related things light up together on hover.** [vhrd_egui]
 5. **Colours and sizes come from the theme**, dark and light; red and orange mean trouble only. [vhrd_egui]
-6. **Nothing jumps**: learned widths, fixed bar steps, tabular digits. [vhrd_egui]
+6. **Nothing jumps**: learned widths, fixed bar steps, tabular digits; a short-lived state goes to a reserved slot, and only a lasting one inserts content. [vhrd_egui]
 7. **Feedback is near what it is about** and matches its weight: a status line, a toast, an alert only for real danger. [another in-house app, Apple HIG]
 8. **Actions are named as actions**, and a tap that throws work away asks first or can be undone. [user, Apple HIG]
 9. **The UI never freezes**: slow work runs off the UI thread and shows progress. [vhrd_egui]
@@ -152,6 +152,13 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Prefer all options shown, some greyed out with a reason, over a UI that changes shape with state.
   - Why: people find things where they were last time.
   - Example: the toolbar of a disconnected device keeps every button, greyed, with "connect a device first".
+- **Short-lived states never move the layout.** [vhrd_egui DASH-26, user 30 Nov 2026]
+  - A state that can be short-lived (connecting, loading, a retry, a slow press) shows in a reserved slot of fixed size: a status line (`ve_dash::StatusSlot`), the frame's LED, a chip. Or as an overlay that covers nothing important.
+  - Inserting or removing content is only for states that last. They enter after a hold of about 1.5 s and stay at least about 3 s once shown, also when they end sooner (`ve_dash::Settle`, `ve_dash::settled`).
+  - The last good content stays visible while it refreshes or reconnects, marked as old. It is never swapped for a spinner or an empty list.
+  - A part that can't work (an older peer, a missing feature) marks only that part and says what to do. Nothing retries it in a loop.
+  - Why: a line that appears and goes every few frames shifts everything under it, and nobody can read or tap what moves.
+  - Example: a link lost for half a second only turns the TV chip's light yellow; lost for two seconds, a banner says so and stays three seconds after the link is back.
 - **Big data stays fast.** [another in-house app AGENTS.md]
   - Segment and decimate what is drawn, never walk a whole track per frame, and cap tooltips on overlapping events.
   - Why: a frame that takes 200 ms makes every hover feel broken.
