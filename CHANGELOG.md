@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-01
+
 ### Added
 
 - `ve_dash::Settle`, `settled` and `StatusSlot`: states show at once and leave after a 3 s hold (DASH-26).
