@@ -19,7 +19,11 @@ test *flags:
 test-all:
     cargo test --workspace
 
+# First step: the workspace resolves with its lock. A path dependency whose `version` the member's own version does not
+# meet (a release that left `ve_basics = { path = "../ve_basics", version = "0.37" }` at 0.38.0) fails here, named by
+# cargo; apps taking these crates from git fail on the same requirement (PLT-12).
 lint:
+    cargo metadata --format-version 1 --locked > /dev/null
     cargo clippy --workspace --all-targets -- -D warnings
     cargo fmt --all --check
     just check-wasm

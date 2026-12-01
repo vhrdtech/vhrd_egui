@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- Internal path dependencies require 0.38 again, so apps resolve the crates from git (PLT-12).
+
 ## [0.38.0] - 2026-12-01
 
 ### Added

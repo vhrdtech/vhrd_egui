@@ -124,6 +124,11 @@ in our internal tracker. Statuses were checked against the code.
   `ve_phosphor`'s host. `ve_native/src/lib.rs`; unit tests per session, and `tests/env.rs` reruns itself with
   `WAYLAND_DISPLAY` set and unset. Missing: a headless test that the loop keeps running without frame callbacks
   (needs a test compositor that withholds them).
+- ✅ **PLT-12 Internal requirements follow the version**: every path dependency between members names the
+  workspace version (`ve_basics = { path = "../ve_basics", version = "0.38" }`); apps take the crates from git, where
+  cargo resolves each such requirement against the member's version. The 0.38.0 release left them at `0.37`, so no
+  app resolved the workspace (the release tool skipped requirements written as `x.y`). `just lint` resolves the
+  workspace first (`cargo metadata --locked`) and fails, named by cargo, on a requirement the version does not meet.
 
 ## Widgets (`WID`)
 
