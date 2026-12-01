@@ -11,8 +11,11 @@ repository.workspace = true
 default = ["fonts"]
 # The brand faces now live in ve_theme; this keeps the deprecated `install_fonts` re-export working.
 fonts = ["ve_theme/fonts"]
+# The bottom bar's settings (S8, S10, S29) as serde types.
+serde = ["dep:serde"]
 
 [dependencies]
+serde = { workspace = true, optional = true }
 egui.workspace = true
 ve_theme = { path = "../ve_theme", version = "0.37", default-features = false }
 web-time.workspace = true

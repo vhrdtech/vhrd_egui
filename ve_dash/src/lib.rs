@@ -20,6 +20,7 @@
 //!
 //! Run the demo: `cargo run -p ve_dash --example dash_demo`.
 
+mod bar;
 mod burndown;
 mod chip;
 mod column;
@@ -38,6 +39,10 @@ mod status;
 mod steady;
 mod theme;
 
+pub use bar::{
+    BarOutput, BarSettings, BarStyle, BottomBar, Clock, Item, Job, Jobs, MESSAGES_MAX, Message,
+    MessageAction, Messages, ProgressStrip, wall_clock,
+};
 pub use burndown::{BurnSeries, Burndown, BurndownResponse, BurndownStyle, Ideal, Trend};
 pub use chip::ActionChip;
 pub use column::SteadyColumn;

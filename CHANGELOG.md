@@ -24,6 +24,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `Chrome` sizes for the top bar's window controls, field and drag area; `DebugBadge` exported (CHR-8).
 - `ve_theme`: the action `app.palette` (Ctrl K) that the top bar's field runs (CHR-8).
 - `ve_theme`: `icons::Icon::named`, an icon by its kebab-case name (CHR-8).
+- `ve_dash`: `BottomBar` with fixed-width readouts, vernier strip, jobs, messages and a collapse ladder; feature `serde` (CHR-5).
 
 ### Changed
 

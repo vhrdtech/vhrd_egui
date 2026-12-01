@@ -1,0 +1,398 @@
+//! The bottom bar (CHR-5, section C of the chrome design): status items on the left, fixed-width readouts on the
+//! right, an optional progress strip along the top edge (a vernier by default), the background jobs and the
+//! session's messages as popovers, and a collapse ladder that ends in a state that fits any width.
+//!
+//! ```ignore
+//! let jobs = Jobs::default();
+//! let messages = Messages::default();
+//! let out = BottomBar::new(&mut settings, &jobs, &messages)
+//!     .left(Item::link(Tone::Good, "dev0 · USB · 12 Mbit/s"))
+//!     .left(Item::recording("00:12:04", "1.2 GB"))
+//!     .right(Item::readout("frame", "frame", "4.2 ms", 7))
+//!     .show(ui);
+//! if let Some(id) = out.action { run(id); }
+//! let job = jobs.start("Spectrogram L3"); // from any thread
+//! job.set(0.42);
+//! ```
+//!
+//! Sizes, colours and radii come from [`ve_theme::Tokens`]: the density is `Tokens::chrome` (S3). What is not a token (counts of ticks and characters) is in
+//! [`BarStyle`]. Shapes (strip, bars, lights, glyphs, highlights) are built from pixel-aligned quads, so they are
+//! crisp at any scale.
+//! The light style (S29) is the app-wide `Tokens::chrome.lights` (`LightStyle`, CHR-6).
+
+mod cells;
+mod draw;
+mod item;
+mod paint;
+mod popover;
+mod track;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use egui::{
+    Color32, FontId, Galley, Id, Rect, Response, Sense, Shape, Ui, WidgetInfo, WidgetType, pos2,
+    vec2,
+};
+use ve_theme::Tokens;
+
+use cells::{Cell, Inputs, Ladder, Metrics, build, mean_progress};
+pub use item::Item;
+pub use track::{Clock, Job, Jobs, MESSAGES_MAX, Message, MessageAction, Messages, wall_clock};
+
+/// The progress strip along the bar's top edge (S8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum ProgressStrip {
+    /// A main scale of ticks along the edge, done ticks in `primary`, and at the progress point a vernier whose
+    /// one tick that meets a main tick reads the tenth.
+    #[default]
+    Vernier,
+    /// A plain `primary` line, as thick as the thick stroke.
+    Plain,
+    /// No strip; the job item still shows progress.
+    Off,
+}
+
+/// What the person can set on the bar, all of it on the bar's context menu. The density (S3) is in
+/// `ve_theme::Tokens`, shared by the whole chrome.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct BarSettings {
+    /// The progress strip (S8).
+    pub strip: ProgressStrip,
+    /// Ids of the readouts switched off (S10). Everything not listed shows.
+    pub hidden_readouts: Vec<String>,
+}
+
+impl BarSettings {
+    /// Whether the readout `id` shows.
+    pub fn shows(&self, id: &str) -> bool {
+        !self.hidden_readouts.iter().any(|h| h == id)
+    }
+
+    /// Switch the readout `id` on or off.
+    pub fn set_shown(&mut self, id: &str, shown: bool) {
+        self.hidden_readouts.retain(|h| h != id);
+        if !shown {
+            self.hidden_readouts.push(id.to_owned());
+        }
+    }
+}
+
+/// Counts and limits that are not design tokens; every length comes from `Tokens`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarStyle {
+    /// Every this many main-scale ticks is a long one.
+    pub long_tick_every: u32,
+    /// The vernier spans this many main pitches ...
+    pub vernier_span: u32,
+    /// ... in this many divisions.
+    pub vernier_divisions: u32,
+    /// Characters of an error or warning count.
+    pub count_chars: usize,
+    /// Characters of a job's percentage ("100 %").
+    pub percent_chars: usize,
+    /// The job bar's width in main-scale pitches (`space.m` each).
+    pub job_bar_pitches: u32,
+    /// Holes per side of the recording light.
+    pub recording_holes: u8,
+    /// Only this many characters of a message are laid out for the bar; the popover shows it whole.
+    pub message_chars_max: usize,
+}
+
+impl Default for BarStyle {
+    fn default() -> Self {
+        Self {
+            long_tick_every: 8,
+            vernier_span: 9,
+            vernier_divisions: 10,
+            count_chars: 2,
+            percent_chars: 5,
+            job_bar_pitches: 8,
+            recording_holes: 4,
+            message_chars_max: 256,
+        }
+    }
+}
+
+/// What the bar reports after a frame.
+#[derive(Clone, Debug)]
+pub struct BarOutput {
+    /// An action chosen in the messages popover.
+    pub action: Option<String>,
+    /// The id of an item clicked this frame (the bar's own: `"messages"`, `"jobs"`, `"fold"`).
+    pub clicked: Option<String>,
+    /// Every item drawn, with its rectangle: for tests and for anchoring toasts at the bar's right end.
+    pub items: Vec<(String, Rect)>,
+    /// The mean progress of the jobs that know theirs (what the strip shows).
+    pub progress: Option<f32>,
+    /// How many things the collapse ladder folded away (readouts first, then left items from the right).
+    pub folded: usize,
+    /// The bar's own rectangle.
+    pub rect: Rect,
+}
+
+/// The bottom bar: build it, add items, [`BottomBar::show`] it.
+#[must_use = "call .show(ui)"]
+pub struct BottomBar<'a> {
+    settings: &'a mut BarSettings,
+    jobs: &'a Jobs,
+    messages: &'a Messages,
+    left: Vec<Item>,
+    right: Vec<Item>,
+    style: BarStyle,
+}
+
+/// Where a cell sits.
+struct Placed {
+    rect: Rect,
+    right: bool,
+}
+
+impl<'a> BottomBar<'a> {
+    /// A bar over the app's settings, jobs and messages.
+    pub fn new(settings: &'a mut BarSettings, jobs: &'a Jobs, messages: &'a Messages) -> Self {
+        Self {
+            settings,
+            jobs,
+            messages,
+            left: Vec::new(),
+            right: Vec::new(),
+            style: BarStyle::default(),
+        }
+    }
+
+    /// An item on the left, in order (links, recording, text); the messages and the jobs follow them.
+    pub fn left(mut self, item: Item) -> Self {
+        self.left.push(item);
+        self
+    }
+
+    /// An item on the right, in order. Readouts (see [`Item::readout`]) can be switched off by the person and
+    /// fold into a "⌃ n" item when the window is narrow.
+    pub fn right(mut self, item: Item) -> Self {
+        self.right.push(item);
+        self
+    }
+
+    /// The bar's counts and limits.
+    pub fn style(mut self, style: BarStyle) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// Draw the bar across the available width.
+    pub fn show(self, ui: &mut Ui) -> BarOutput {
+        let Self {
+            settings,
+            jobs,
+            messages,
+            left,
+            right,
+            style,
+        } = self;
+        jobs.notify.attach(ui.ctx());
+        messages.notify.attach(ui.ctx());
+        let m = Metrics::new(Tokens::of_ui(ui), ui.ctx().pixels_per_point(), style);
+        let bar_id = ui.id().with("ve_dash::bar");
+        let size = vec2(ui.available_width(), m.chrome.bottom_bar);
+        let (rect, bg) = ui.allocate_exact_size(size, Sense::CLICK);
+
+        let job_views = jobs.views();
+        let summary = messages.summary();
+        let readouts: Vec<&Item> = right
+            .iter()
+            .filter(|i| i.is_readout() && settings.shows(&i.id))
+            .collect();
+        let inputs = Inputs {
+            key: bar_id,
+            left: &left,
+            right: &right,
+            readouts,
+            summary: &summary,
+            jobs: &job_views,
+        };
+        let (ladder, left_cells, right_cells) = fit(ui, &m, &inputs, rect.width());
+
+        let painter = ui.painter_at(rect);
+        paint::ground(&painter, &m, rect);
+        if let Some(mean) = mean_progress(&job_views) {
+            painter.add(Shape::mesh(paint::strip(&m, rect, mean, settings.strip)));
+        }
+
+        let placed = place(
+            &m,
+            rect,
+            strip_height(&m, settings.strip),
+            &left_cells,
+            &right_cells,
+        );
+        let cells: Vec<&Cell> = left_cells.iter().chain(&right_cells).collect();
+        let responses = interact(ui, &m, bar_id, &cells, &placed);
+
+        let mut out = BarOutput {
+            progress: mean_progress(&job_views),
+            action: None,
+            clicked: None,
+            items: Vec::new(),
+            folded: ladder.folded,
+            rect,
+        };
+        for (i, ((cell, at), resp)) in cells.iter().zip(&placed).zip(&responses).enumerate() {
+            paint::item_highlight(
+                &painter,
+                &m,
+                at.rect,
+                resp.hovered() || resp.has_focus(),
+                resp.has_focus(),
+            );
+            paint::cell(&painter, &m, cell, at.rect);
+            if placed.get(i + 1).is_some_and(|n| n.right == at.right) {
+                paint::divider(&painter, &m, at.rect);
+            }
+            if resp.clicked() {
+                out.clicked = Some(cell.id.clone());
+            }
+            out.items.push((cell.id.clone(), at.rect));
+            popover::show(&m, resp, cell, messages, &job_views, &mut out);
+            let own = right
+                .iter()
+                .find(|it| it.is_readout() && it.id == cell.id && cell.readout);
+            popover::context_menu(resp, settings, &right, own);
+        }
+        popover::context_menu(&bg, settings, &right, None);
+        for ((cell, _), resp) in cells.iter().zip(&placed).zip(responses) {
+            resp.on_hover_text(cell.tooltip.clone());
+        }
+        out
+    }
+}
+
+/// The first step of the ladder that fits `width`; the last step (everything folded) is taken whatever the
+/// width, and the bar is clipped to its rectangle.
+fn fit(ui: &Ui, m: &Metrics, inp: &Inputs, width: f32) -> (Ladder, Vec<Cell>, Vec<Cell>) {
+    let (mut left, mut right, units) = build(ui, m, inp, Ladder::step(0));
+    let max_step = 3 + units;
+    let mut n = 0;
+    loop {
+        let ladder = Ladder::step(n);
+        let used: f32 = left
+            .iter()
+            .chain(&right)
+            .map(|c| m.cell_width(c))
+            .sum::<f32>()
+            + 2.0 * m.tokens.space.xs;
+        if used <= width || n >= max_step {
+            return (ladder, left, right);
+        }
+        n += 1;
+        (left, right, _) = build(ui, m, inp, Ladder::step(n));
+    }
+}
+
+/// The height the progress strip takes from the top edge: the divider, and under it the ticks of a vernier.
+fn strip_height(m: &Metrics, mode: ProgressStrip) -> f32 {
+    let s = &m.tokens;
+    match mode {
+        ProgressStrip::Vernier => s.stroke.thin + 2.0 * s.space.s,
+        ProgressStrip::Plain => s.stroke.thick,
+        ProgressStrip::Off => s.stroke.thin,
+    }
+}
+
+/// Rectangles on whole pixels: the left group from the left edge, the right group from the right edge.
+fn place(m: &Metrics, bar: Rect, strip: f32, left: &[Cell], right: &[Cell]) -> Vec<Placed> {
+    // Items sit below the strip: it never runs through an item's words or glyphs.
+    let top = m.snap(bar.top() + strip);
+    let height = m.snap(bar.bottom() - m.tokens.space.xs - top);
+    let mut out = Vec::new();
+    let mut x = m.snap(bar.left() + m.tokens.space.xs);
+    for cell in left {
+        let w = m.cell_width(cell);
+        out.push(Placed {
+            rect: Rect::from_min_size(pos2(x, top), vec2(w, height)),
+            right: false,
+        });
+        x += w;
+    }
+    let mut x = m.snap(bar.right() - m.tokens.space.xs);
+    let mut rights = Vec::new();
+    for cell in right.iter().rev() {
+        let w = m.cell_width(cell);
+        x -= w;
+        rights.push(Placed {
+            rect: Rect::from_min_size(pos2(x, top), vec2(w, height)),
+            right: true,
+        });
+    }
+    rights.reverse();
+    out.extend(rights);
+    out
+}
+
+/// One response per cell, in reading order so Tab and the arrows walk left to right. An id is the cell's own
+/// (and its group's), so a job starting does not renumber the others.
+fn interact(ui: &Ui, m: &Metrics, bar_id: Id, cells: &[&Cell], placed: &[Placed]) -> Vec<Response> {
+    let _ = m;
+    let mut seen: HashMap<(bool, &str), usize> = HashMap::new();
+    cells
+        .iter()
+        .zip(placed)
+        .map(|(cell, at)| {
+            let nth = seen.entry((at.right, cell.id.as_str())).or_default();
+            let id = bar_id.with(("item", at.right, &cell.id, *nth));
+            *nth += 1;
+            let resp = ui.interact(at.rect, id, Sense::click());
+            resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, cell.label.clone()));
+            resp
+        })
+        .collect()
+}
+
+/// `text` as a one-line galley no wider than `max`, cut with "…". Only the first `chars_max` characters are
+/// considered, and the cut is found by bisection: a long text costs a few layouts, not one per character.
+pub(super) fn fit_text(
+    ui: &Ui,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    max: f32,
+    chars_max: usize,
+) -> Arc<Galley> {
+    let layout = |s: String| ui.painter().layout_no_wrap(s, font.clone(), color);
+    let chars: Vec<char> = text.chars().take(chars_max.saturating_add(1)).collect();
+    let whole = layout(chars.iter().take(chars_max).collect());
+    if chars.len() <= chars_max && whole.size().x <= max {
+        return whole;
+    }
+    let (mut lo, mut hi) = (0, chars.len().min(chars_max));
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        let cut: String = chars[..mid].iter().collect();
+        if layout(format!("{}…", cut.trim_end())).size().x <= max {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let cut: String = chars[..lo].iter().collect();
+    layout(format!("{}…", cut.trim_end()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn readouts_switch_off_and_on() {
+        let mut s = BarSettings::default();
+        assert!(s.shows("frame"));
+        s.set_shown("frame", false);
+        s.set_shown("frame", false);
+        assert!(!s.shows("frame"));
+        assert_eq!(s.hidden_readouts.len(), 1);
+        s.set_shown("frame", true);
+        assert!(s.shows("frame"));
+    }
+}
