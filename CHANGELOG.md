@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_dash::Settle::until_released` and `release_settled`: layout-moving content stays until dismissed (DASH-26).
+
+### Changed
+
+- ux-guide §6: nothing waits before it shows; content that moves the layout never leaves by itself (DASH-26).
+
 ## [0.38.1] - 2026-12-01
 
 ### Fixed

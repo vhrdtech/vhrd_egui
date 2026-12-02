@@ -152,15 +152,14 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Prefer all options shown, some greyed out with a reason, over a UI that changes shape with state.
   - Why: people find things where they were last time.
   - Example: the toolbar of a disconnected device keeps every button, greyed, with "connect a device first".
-- **States show at once and never move the layout.** [vhrd_egui DASH-26, user 30 Nov 2026]
-  - A state shows in the frame it begins: connecting, loading, a retry, a lost link. Nothing waits to see whether it lasts.
-  - Only leaving waits. A shown state stays until it has been gone a hold, about 3 s, so a state that blinks reads as one (`ve_dash::Settle`, `ve_dash::settled`, `ve_dash::HOLD_S`).
-  - A state that comes and goes shows in a reserved slot of fixed size: a status line (`ve_dash::StatusSlot`), the frame's LED, a chip. Or as an overlay that covers nothing important.
-  - Content that must move the layout does not come and go. Once in, it stays until the person dismisses it.
+- **States show at once and never move the layout.** [vhrd_egui DASH-26, user 30 Nov 2026, user 2 Dec 2026]
+  - Nothing waits before it appears. A state shows in the frame it begins: connecting, loading, a retry, a lost link, a press under way. No enter delay, no quiet time, no "show only if it lasts".
+  - A state that comes and goes shows in a reserved slot of fixed size (a status line `ve_dash::StatusSlot`, the frame's LED, a chip) or in an overlay that covers nothing important. These move nothing, so they may leave by themselves: after the state has been gone a hold, about 3 s, so a state that blinks reads as one (`ve_dash::Settle`, `ve_dash::settled`, `ve_dash::HOLD_S`).
+  - Content that shifts the layout (moves what follows it up or down) never closes by itself, not even after a hold. Once in, it stays, marked as over when its state ends, until the person dismisses it with its own control (`Settle::until_released`, `ve_dash::release_settled`). Prefer a slot or an overlay; this is the fallback.
   - The last good content stays visible while it refreshes or reconnects, marked as old. It is never swapped for a spinner or an empty list.
   - A part that can't work (an older peer, a missing feature) marks only that part and says what to do. Nothing retries it in a loop.
-  - Why: a state that waits before it shows hides what is going on, and a line that appears and goes shifts everything under it, so nobody can read or tap what moves.
-  - Example: a lost link turns the TV chip's light yellow at once and shows a banner over the top of the page; both stay 3 s after the link is back.
+  - Why: a state that waits before it shows hides what is going on, and content that appears and goes by itself shifts everything under it, so nobody can read or tap what moves.
+  - Example: a lost link turns the TV chip's light yellow at once and shows a banner over the top of the page; both leave 3 s after the link is back. A now-playing card above a list stays after playback stops, says so, and goes on Hide.
 - **Big data stays fast.** [another in-house app AGENTS.md]
   - Segment and decimate what is drawn, never walk a whole track per frame, and cap tooltips on overlapping events.
   - Why: a frame that takes 200 ms makes every hover feel broken.

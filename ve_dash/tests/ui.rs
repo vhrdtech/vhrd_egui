@@ -12,8 +12,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use ve_dash::{
-    Blocks, Meter, SlotLine, Sparkline, StatTile, Status, StatusLight, StatusSlot, SteadyColumn,
-    Theme, settled, steady_width,
+    Blocks, Meter, Settle, SlotLine, Sparkline, StatTile, Status, StatusLight, StatusSlot,
+    SteadyColumn, Theme, release_settled, settled, settled_with, steady_width,
 };
 use ve_frame::{FrameState, WidgetFrame};
 
@@ -828,6 +828,42 @@ fn settled_shows_at_once_and_leaves_after_the_hold() {
         h.step();
     }
     assert!(!shown.get(), "gone past the hold");
+}
+
+/// A state that moves the layout, through `settled_with` and `until_released`, shows in its first frame, stays long
+/// past the hold, and goes only through its dismiss button.
+#[test]
+fn until_released_stays_until_dismissed() {
+    let raw = Rc::new(Cell::new(false));
+    let shown = Rc::new(Cell::new(false));
+    let mut h = Harness::new_ui({
+        let (raw, shown) = (raw.clone(), shown.clone());
+        move |ui| {
+            let card = settled_with(
+                ui,
+                "card",
+                || Settle::new(false).until_released(),
+                raw.get(),
+            );
+            shown.set(card);
+            if card && ui.button("Hide").clicked() {
+                release_settled::<bool>(ui, "card");
+            }
+        }
+    });
+    h.run();
+    raw.set(true);
+    h.step();
+    assert!(shown.get(), "in its first frame");
+    raw.set(false);
+    // kittest steps 0.25 s of egui time: forty steps are 10 s, far past the 3 s hold.
+    for _ in 0..40 {
+        h.step();
+    }
+    assert!(shown.get(), "never leaves by itself");
+    h.get_by_label("Hide").click();
+    h.run();
+    assert!(!shown.get(), "gone once dismissed");
 }
 
 #[path = "ui/bar.rs"]

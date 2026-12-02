@@ -1,5 +1,6 @@
-//! Settled states: a state shows at once, and once shown it stays until it has been gone a hold, so a state that
-//! blinks reads as one steady state instead of flashing.
+//! Settled states: a state shows at once, never after a delay, and once shown it stays until it has been gone a
+//! hold, so a state that blinks reads as one steady state instead of flashing. Content that moves the layout never
+//! leaves by itself: [`Settle::until_released`] keeps it until the person dismisses it.
 //!
 //! [`Settle`] is the plain state machine on a clock of seconds; [`settled`] keeps one in egui's temp memory and
 //! asks for the repaint that shows the next change. [`StatusSlot`] is the reserved line a short-lived state goes
@@ -12,12 +13,17 @@ use crate::status::Status;
 /// Seconds a shown state stays after it is gone, by default.
 pub const HOLD_S: f64 = 3.0;
 
-/// A value that shows at once and leaves only after a hold.
+/// A value that shows at once and leaves only after a hold, or only when released.
 ///
 /// The value it is made with is the *rest* value: what shows when nothing is going on (`None`, `false`, an empty
-/// state). Any other value shows in the frame it comes, also in place of another shown value. Going back to the
-/// rest waits until the raw value has been the rest for [`Settle::hold`] seconds; a state that comes back within
-/// the hold never left. Time is in seconds on any clock that only goes up, like egui's `input.time`.
+/// state). Any other value shows in the frame it comes, also in place of another shown value: nothing waits before
+/// it shows. Going back to the rest waits until the raw value has been the rest for [`Settle::hold`] seconds; a
+/// state that comes back within the hold never left. Time is in seconds on any clock that only goes up, like
+/// egui's `input.time`.
+///
+/// The hold is for states in a reserved slot or an overlay, which move nothing when they go. A state drawn in the
+/// layout flow moves what follows it, so it never leaves by itself: [`Settle::until_released`] keeps it until
+/// [`Settle::release`], called from its dismiss control (ux-guide §6).
 ///
 /// ```
 /// use ve_dash::Settle;
@@ -28,6 +34,12 @@ pub const HOLD_S: f64 = 3.0;
 /// assert!(*lost.update(true, 1.0), "back within the hold: it never left");
 /// assert!(*lost.update(false, 2.0));
 /// assert!(!*lost.update(false, 5.0), "gone 3 s: now it leaves");
+///
+/// let mut card = Settle::new(false).until_released();
+/// assert!(*card.update(true, 0.0), "shows at once");
+/// assert!(*card.update(false, 60.0), "stays without a hold's end");
+/// card.release();
+/// assert!(card.at_rest(), "goes when dismissed");
 /// ```
 #[derive(Clone, Debug)]
 pub struct Settle<T> {
@@ -35,7 +47,8 @@ pub struct Settle<T> {
     shown: T,
     /// Since when the raw value has been the rest while `shown` is not.
     resting_since: Option<f64>,
-    hold_s: f64,
+    /// Seconds a shown value stays after the raw value rests; `None`: until [`Settle::release`].
+    hold_s: Option<f64>,
 }
 
 impl<T: Clone + PartialEq> Settle<T> {
@@ -45,14 +58,23 @@ impl<T: Clone + PartialEq> Settle<T> {
             shown: rest.clone(),
             rest,
             resting_since: None,
-            hold_s: HOLD_S,
+            hold_s: Some(HOLD_S),
         }
     }
 
     /// Seconds a shown value stays after the raw value went back to the rest; 0 lets it go at once.
     #[must_use]
     pub fn hold(mut self, seconds: f64) -> Self {
-        self.hold_s = seconds.max(0.0);
+        self.hold_s = Some(seconds.max(0.0));
+        self
+    }
+
+    /// Keeps a shown value until [`Settle::release`], however long the raw value rests: for content that moves the
+    /// layout, which leaves only through its dismiss control (ux-guide §6). Another raw value still replaces it
+    /// at once.
+    #[must_use]
+    pub fn until_released(mut self) -> Self {
+        self.hold_s = None;
         self
     }
 
@@ -63,7 +85,7 @@ impl<T: Clone + PartialEq> Settle<T> {
             self.resting_since = None;
         } else if self.shown != self.rest {
             let since = *self.resting_since.get_or_insert(now);
-            if now >= since + self.hold_s {
+            if self.hold_s.is_some_and(|hold_s| now >= since + hold_s) {
                 self.shown = raw;
                 self.resting_since = None;
             }
@@ -89,9 +111,9 @@ impl<T: Clone + PartialEq> Settle<T> {
     }
 
     /// When the shown value leaves, if the raw value stays the rest: the time to repaint at. `None` while nothing
-    /// waits.
+    /// waits, and always for [`Settle::until_released`].
     pub fn next_change(&self) -> Option<f64> {
-        self.resting_since.map(|since| since + self.hold_s)
+        Some(self.resting_since? + self.hold_s?)
     }
 }
 
@@ -140,6 +162,27 @@ where
     }
     ctx.data_mut(|d| d.insert_temp(id, settle));
     shown
+}
+
+/// Releases the [`settled_with`] value kept under `id_salt` in `ui`: it goes to the rest at once. For the dismiss
+/// control of a [`Settle::until_released`] state; nothing happens when none is kept.
+///
+/// ```ignore
+/// if ui.button("Hide").clicked() {
+///     ve_dash::release_settled::<bool>(ui, "player_card");
+/// }
+/// ```
+pub fn release_settled<T>(ui: &Ui, id_salt: impl AsIdSalt)
+where
+    T: Clone + PartialEq + Send + Sync + 'static,
+{
+    let id = ui.id().with("ve_dash::settled").with(id_salt);
+    ui.ctx().data_mut(|d| {
+        if let Some(mut settle) = d.get_temp::<Settle<T>>(id) {
+            settle.release();
+            d.insert_temp(id, settle);
+        }
+    });
 }
 
 /// What a [`StatusSlot`] shows: a status light, one line of text, and the full story on hover.
@@ -277,6 +320,22 @@ mod tests {
             3,
             "a new state does not wait for the hold"
         );
+    }
+
+    #[test]
+    fn until_released_never_leaves_by_itself() {
+        let mut s = Settle::new(None).until_released();
+        s.update(Some("card"), 0.0);
+        assert_eq!(s.update(None, 0.1), &Some("card"));
+        assert_eq!(s.next_change(), None, "nothing to repaint for");
+        assert_eq!(s.update(None, 3600.0), &Some("card"), "an hour later still");
+        assert_eq!(
+            s.update(Some("other"), 3600.1),
+            &Some("other"),
+            "a new state replaces it at once"
+        );
+        s.release();
+        assert!(s.at_rest());
     }
 
     #[test]
