@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-02
+
 ### Added
 
 - `ve_app::Shell` on the chrome: top bar, a left and a right side panel, bottom bar, one action registry; `Shell::show` with `Slots`, `ShellOutput`, `slots_demo` (CHR-11).

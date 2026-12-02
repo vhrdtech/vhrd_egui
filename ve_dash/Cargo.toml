@@ -17,7 +17,7 @@ serde = ["dep:serde"]
 [dependencies]
 serde = { workspace = true, optional = true }
 egui.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.38", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.39", default-features = false }
 web-time.workspace = true
 
 [dev-dependencies]
@@ -25,7 +25,7 @@ web-time.workspace = true
 ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
 eframe = { workspace = true, features = ["wgpu"] }
 # the frame the demo and the snapshot put the blocks in; ve_frame depends on ve_dash, a dev-dependency cycle is fine
-ve_frame = { path = "../ve_frame", version = "0.38" }
+ve_frame = { path = "../ve_frame", version = "0.39" }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 
 [lints]
