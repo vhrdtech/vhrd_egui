@@ -65,6 +65,7 @@ pub mod panel;
 mod perforation;
 pub mod props;
 pub mod settings;
+pub mod split;
 mod status;
 mod tokens;
 #[cfg(feature = "icons")]

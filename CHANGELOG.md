@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_theme::split::Split`: a resizable split between two areas, its ratio kept in `SplitState` (CHR-12).
 - `ve_dash::Item::button`, `toggle`, `choice`, `popover` and `disabled_because`; `BottomBar::content`, `BarOutput::chosen` (CHR-5).
 - `ve_dash::Settle::until_released` and `release_settled`: layout-moving content stays until dismissed (DASH-26).
 
