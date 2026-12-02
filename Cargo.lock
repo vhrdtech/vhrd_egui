@@ -3827,6 +3827,7 @@ dependencies = [
  "typetag",
  "ve_alloc_count",
  "ve_basics",
+ "ve_dash",
  "ve_frame",
  "ve_native",
  "ve_theme",

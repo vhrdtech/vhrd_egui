@@ -37,7 +37,7 @@ Run it from a vhrd_egui checkout (`~/git/vhrd_egui`, or `cargo install --path ve
    - display name ["Crate Name" from the crate name], shown in the title bar and launcher
    - app id [crate name]: window class and storage folder; must match the `.desktop` `StartupWMClass`
    - layout `--layout plain|shell` [plain]: `plain` is one `eframe::App` with a top bar (name, build info) and a
-     central panel; `shell` is the `ve_app` widget host (menu bar, egui_tiles panes of `ve_widget::Widget`s, about /
+     central panel; `shell` is the `ve_app` widget host (top bar, side panels, bottom bar, egui_tiles panes of `ve_widget::Widget`s, about /
      settings windows) — refused until ve_app (vhrd_egui WID-3) has landed
    - renderer `--renderer wgpu|glow` [wgpu]
    - theme [on]: `ve_theme::setup` at startup; `--no-theme` only when the app must keep egui's default look

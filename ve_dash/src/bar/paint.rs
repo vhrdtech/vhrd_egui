@@ -21,12 +21,19 @@ pub(super) fn ground(painter: &Painter, m: &Metrics, rect: Rect) {
     painter.add(Shape::mesh(px.mesh));
 }
 
-/// The hover fill and the focus ring of an item.
-pub(super) fn item_highlight(painter: &Painter, m: &Metrics, rect: Rect, fill: bool, ring: bool) {
+/// The ground of an item (`selection` for a toggle that is on, else `hover` while hovered) and its focus ring.
+pub(super) fn item_highlight(
+    painter: &Painter,
+    m: &Metrics,
+    rect: Rect,
+    (selected, fill, ring): (bool, bool, bool),
+) {
     let c = &m.tokens.colors;
     let mut px = Px::new(m.ppp);
     let radius = px.px(f32::from(m.tokens.radius.m));
-    if fill {
+    if selected {
+        px.rounded(rect, radius, c.selection);
+    } else if fill {
         px.rounded(rect, radius, c.hover);
     }
     if ring {

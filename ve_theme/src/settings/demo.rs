@@ -57,7 +57,7 @@ fn check_address(s: &str) -> Result<(), String> {
 }
 
 /// The gallery page's state: the panel's state and the values it edits.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SettingsGallery {
     /// The panel's own state.
     pub state: SettingsState,
@@ -65,6 +65,19 @@ pub struct SettingsGallery {
     pub values: DemoValues,
     /// Times Close was clicked.
     pub closed: usize,
+    /// The version the About category shows: the crate's; tests fix it so a release leaves their snapshots alone.
+    pub version: &'static str,
+}
+
+impl Default for SettingsGallery {
+    fn default() -> Self {
+        Self {
+            state: SettingsState::default(),
+            values: DemoValues::default(),
+            closed: 0,
+            version: env!("CARGO_PKG_VERSION"),
+        }
+    }
 }
 
 impl SettingsGallery {
@@ -82,6 +95,7 @@ impl SettingsGallery {
     pub fn ui(&mut self, ui: &mut Ui) {
         let defaults = DemoValues::default();
         let v = &mut self.values;
+        let version = self.version;
         let r: SettingsResponse = SettingsPanel::new("gallery.settings")
             .close_button(true)
             .show(ui, &mut self.state, |s| {
@@ -189,7 +203,7 @@ impl SettingsGallery {
                         Setting::new("about.version", "Version")
                             .description("The build this gallery runs")
                             .keywords(&["build", "sha"]),
-                        |ui| ve_basics::copyable_label(ui, env!("CARGO_PKG_VERSION")),
+                        |ui| ve_basics::copyable_label(ui, version),
                     );
                 });
             });

@@ -23,6 +23,10 @@ mod panel_edges;
 #[path = "props/settings.rs"]
 mod settings;
 
+/// The split between two areas (CHR-12).
+#[path = "props/split.rs"]
+mod split;
+
 /// The side panel from the keyboard, and the low findings of its review (CHR-6).
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;

@@ -1,0 +1,235 @@
+//! The shell's chrome each frame (CHR-11): the top bar, the bottom bar and the two side panels, filled from the
+//! shell's options and state and from what the app put into [`Slots`](crate::Slots).
+
+use egui::{Frame, Panel, Ui};
+use ve_basics::AppMenuAction;
+use ve_dash::{BarOutput, BottomBar, Item, Message};
+use ve_theme::panel::{PanelResponse, SidePanel};
+use ve_theme::topbar::{Brand, TopBar, TopBarOutput};
+use ve_theme::{Chrome, Tokens, Tone};
+
+use crate::slots::{Draw, PanelFill, TopItem};
+use crate::state::State;
+use crate::{RESETS, Shell, actions};
+
+/// Characters of the frame readout's value ("16.7 ms", "idle").
+const FRAME_CHARS: usize = 7;
+
+/// The density (S3) and the status lights (S29) of the state in both themes' tokens; applied again only when
+/// they differ (a desktop theme reload rebuilds the tokens).
+pub(crate) fn apply_look(ctx: &egui::Context, state: &State) {
+    for theme in [egui::Theme::Dark, egui::Theme::Light] {
+        let t = Tokens::of(ctx, theme);
+        let want = Chrome::for_density(state.density);
+        if t.chrome.top_bar == want.top_bar && t.chrome.lights == state.lights {
+            continue;
+        }
+        let mut t = (*t).clone();
+        let keep = t.chrome;
+        t.chrome = Chrome {
+            lights: state.lights,
+            flash_secs: keep.flash_secs,
+            flash: keep.flash,
+            side_panel_max_share: keep.side_panel_max_share,
+            ..want
+        };
+        t.apply(ctx, theme);
+    }
+}
+
+/// The top bar: brand, menus from the action registry, the app's slot items, badge, global actions, window
+/// controls. A confirmed storage reset from the app menu runs here; refused actions are said on the bottom bar.
+pub(crate) fn top_bar(
+    shell: &mut Shell,
+    ui: &mut Ui,
+    document: Option<(&str, &str, bool)>,
+    left: Vec<TopItem<'_>>,
+    right: Vec<TopItem<'_>>,
+) -> TopBarOutput {
+    let height = Tokens::of_ui(ui).chrome.top_bar;
+    let Shell {
+        options,
+        state,
+        actions,
+        ..
+    } = shell;
+    let brand = Brand::new(&options.app_name, &options.build_info)
+        .description(&options.description)
+        .resets(RESETS)
+        .logo(options.logo.clone());
+    let out = Panel::top("ve_app_top_bar")
+        .exact_size(height)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(Frame::NONE)
+        .show(ui, |ui| {
+            let mut bar = TopBar::new(&brand, &state.top_bar)
+                .menus(actions)
+                .globals(actions::GLOBALS);
+            if let Some(d) = options.desktop {
+                bar = bar.desktop(d);
+            }
+            if let Some((name, path, dirty)) = document {
+                bar = bar.document(name, dirty).document_path(path);
+            }
+            for it in left {
+                bar = bar.left(it.label, it.width, it.add);
+            }
+            for it in right {
+                bar = bar.right(it.label, it.width, it.add);
+            }
+            bar.show(ui)
+        })
+        .inner;
+    for p in &out.problems {
+        log::debug!("ve_app: top bar: {p:?}");
+    }
+    for refused in &out.refused {
+        shell
+            .messages
+            .push(Message::new(Tone::Neutral, refused.to_string()));
+    }
+    if out.app_menu == Some(AppMenuAction::ResetStorage) {
+        shell.reset_storage(ui.ctx());
+    }
+    out
+}
+
+/// The bottom bar: the app's items, the messages and jobs, the frame readout.
+pub(crate) fn bottom_bar(
+    shell: &mut Shell,
+    ui: &mut Ui,
+    left: Vec<Item>,
+    right: Vec<Item>,
+    contents: Vec<(String, Draw<'_>)>,
+) -> BarOutput {
+    let height = Tokens::of_ui(ui).chrome.bottom_bar;
+    let frame = shell
+        .options
+        .frame_readout
+        .then(|| frame_item(shell.perf.readout.shown()));
+    let Shell {
+        state,
+        jobs,
+        messages,
+        ..
+    } = shell;
+    Panel::bottom("ve_app_bottom_bar")
+        .exact_size(height)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(Frame::NONE)
+        .show(ui, |ui| {
+            let mut bar = BottomBar::new(&mut state.bottom_bar, jobs, messages);
+            for it in left {
+                bar = bar.left(it);
+            }
+            for it in right {
+                bar = bar.right(it);
+            }
+            if let Some(f) = frame {
+                bar = bar.right(f);
+            }
+            for (id, add) in contents {
+                bar = bar.content(id, add);
+            }
+            bar.show(ui)
+        })
+        .inner
+}
+
+/// The frame time: the median CPU time per frame of the last tick, `warn` past the budget, `crit` past twice
+/// the budget; "idle" once frames stopped.
+fn frame_item(shown: &ve_basics::perf::Shown) -> Item {
+    let budget = shown.budget.as_secs_f64() * 1000.0;
+    let ms = shown.cpu.as_secs_f64() * 1000.0;
+    let value = match shown.idle {
+        Some(_) => "idle".to_owned(),
+        None => format!("{ms:.1} ms"),
+    };
+    let item = Item::readout("frame", "frame", value, FRAME_CHARS).hover(format!(
+        "CPU time per frame, the median of the last tick; the budget is {budget:.1} ms"
+    ));
+    if shown.idle.is_some() || budget <= 0.0 || ms <= budget {
+        item
+    } else if ms <= 2.0 * budget {
+        item.tone(Tone::Warn)
+    } else {
+        item.tone(Tone::Crit)
+    }
+}
+
+/// The left and the right side panel: the app's content this frame, else the options' closure; none without
+/// either. The right one has no keys of its own (Ctrl+B is the left one's); *View → Right panel* toggles it.
+pub(crate) fn panels(
+    shell: &mut Shell,
+    ui: &mut Ui,
+    left: Option<PanelFill<'_>>,
+    right: Option<PanelFill<'_>>,
+) -> (Option<PanelResponse<()>>, Option<PanelResponse<()>>) {
+    let Shell {
+        options, state, cx, ..
+    } = shell;
+    let left = match (left, &mut options.side_panel) {
+        (Some(fill), _) => Some(panel(
+            ui,
+            "ve_app_side_panel",
+            fill,
+            &mut state.side_panel,
+            true,
+        )),
+        (None, Some(add)) => {
+            let fill = PanelFill {
+                title: &options.side_panel_title,
+                add: Box::new(|ui: &mut Ui| add(ui, cx)),
+            };
+            Some(panel(
+                ui,
+                "ve_app_side_panel",
+                fill,
+                &mut state.side_panel,
+                true,
+            ))
+        }
+        (None, None) => None,
+    };
+    let right = match (right, &mut options.right_panel) {
+        (Some(fill), _) => Some(panel(
+            ui,
+            "ve_app_right_panel",
+            fill,
+            &mut state.right_panel,
+            false,
+        )),
+        (None, Some(add)) => {
+            let fill = PanelFill {
+                title: &options.right_panel_title,
+                add: Box::new(|ui: &mut Ui| add(ui, cx)),
+            };
+            Some(panel(
+                ui,
+                "ve_app_right_panel",
+                fill,
+                &mut state.right_panel,
+                false,
+            ))
+        }
+        (None, None) => None,
+    };
+    (left, right)
+}
+
+fn panel(
+    ui: &mut Ui,
+    id: &str,
+    fill: PanelFill<'_>,
+    state: &mut ve_theme::panel::SidePanelState,
+    keys: bool,
+) -> PanelResponse<()> {
+    // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
+    let mut p = SidePanel::<()>::new(id, fill.title);
+    if !keys {
+        p = p.keys(None, None);
+    }
+    p.show_ui(ui, state, fill.add)
+}

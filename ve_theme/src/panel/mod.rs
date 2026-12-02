@@ -40,7 +40,7 @@
 mod demo;
 mod list;
 mod model;
-mod paint;
+pub(crate) mod paint;
 mod parts;
 mod rail;
 mod reveal;

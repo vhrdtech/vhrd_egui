@@ -36,7 +36,7 @@ use egui::{
 };
 use ve_theme::Tokens;
 
-use cells::{Cell, Inputs, Ladder, Metrics, build, mean_progress};
+use cells::{Cell, Inputs, Ladder, Metrics, Popover, build, mean_progress};
 pub use item::Item;
 pub use track::{Clock, Job, Jobs, MESSAGES_MAX, Message, MessageAction, Messages, wall_clock};
 
@@ -121,8 +121,11 @@ impl Default for BarStyle {
 pub struct BarOutput {
     /// An action chosen in the messages popover.
     pub action: Option<String>,
-    /// The id of an item clicked this frame (the bar's own: `"messages"`, `"jobs"`, `"fold"`).
+    /// The id of an item clicked this frame (the bar's own: `"messages"`, `"jobs"`, `"fold"`); a button picked in
+    /// the fold counts too. A disabled item is never reported.
     pub clicked: Option<String>,
+    /// A choice's id and the index of the option picked this frame (in its popover or in the fold).
+    pub chosen: Option<(String, usize)>,
     /// Every item drawn, with its rectangle: for tests and for anchoring toasts at the bar's right end.
     pub items: Vec<(String, Rect)>,
     /// The mean progress of the jobs that know theirs (what the strip shows).
@@ -133,6 +136,9 @@ pub struct BarOutput {
     pub rect: Rect,
 }
 
+/// The app's own popover contents, by item id (see [`Item::popover`]).
+pub(super) type Contents<'a> = Vec<(String, Box<dyn FnMut(&mut Ui) + 'a>)>;
+
 /// The bottom bar: build it, add items, [`BottomBar::show`] it.
 #[must_use = "call .show(ui)"]
 pub struct BottomBar<'a> {
@@ -142,6 +148,7 @@ pub struct BottomBar<'a> {
     left: Vec<Item>,
     right: Vec<Item>,
     style: BarStyle,
+    contents: Contents<'a>,
 }
 
 /// Where a cell sits.
@@ -160,7 +167,15 @@ impl<'a> BottomBar<'a> {
             left: Vec::new(),
             right: Vec::new(),
             style: BarStyle::default(),
+            contents: Vec::new(),
         }
+    }
+
+    /// The content of the popover of the [`Item::popover`] with this `id`, drawn while it is open (and in the
+    /// fold's list while the item is folded).
+    pub fn content(mut self, id: impl Into<String>, add: impl FnMut(&mut Ui) + 'a) -> Self {
+        self.contents.push((id.into(), Box::new(add)));
+        self
     }
 
     /// An item on the left, in order (links, recording, text); the messages and the jobs follow them.
@@ -191,6 +206,7 @@ impl<'a> BottomBar<'a> {
             left,
             right,
             style,
+            mut contents,
         } = self;
         jobs.notify.attach(ui.ctx());
         messages.notify.attach(ui.ctx());
@@ -235,27 +251,33 @@ impl<'a> BottomBar<'a> {
             progress: mean_progress(&job_views),
             action: None,
             clicked: None,
+            chosen: None,
             items: Vec::new(),
             folded: ladder.folded,
             rect,
         };
         for (i, ((cell, at), resp)) in cells.iter().zip(&placed).zip(&responses).enumerate() {
+            let on = matches!(cell.popover, Popover::Button { on: Some(true) });
             paint::item_highlight(
                 &painter,
                 &m,
                 at.rect,
-                resp.hovered() || resp.has_focus(),
-                resp.has_focus(),
+                (on, resp.hovered() || resp.has_focus(), resp.has_focus()),
             );
             paint::cell(&painter, &m, cell, at.rect);
             if placed.get(i + 1).is_some_and(|n| n.right == at.right) {
                 paint::divider(&painter, &m, at.rect);
             }
-            if resp.clicked() {
+            if resp.clicked() && cell.disabled.is_none() {
                 out.clicked = Some(cell.id.clone());
             }
             out.items.push((cell.id.clone(), at.rect));
-            popover::show(&m, resp, cell, messages, &job_views, &mut out);
+            let mut data = popover::Data {
+                messages,
+                jobs: &job_views,
+                contents: &mut contents,
+            };
+            popover::show(&m, resp, cell, &mut data, &mut out);
             let own = right
                 .iter()
                 .find(|it| it.is_readout() && it.id == cell.id && cell.readout);
@@ -344,7 +366,17 @@ fn interact(ui: &Ui, m: &Metrics, bar_id: Id, cells: &[&Cell], placed: &[Placed]
             let id = bar_id.with(("item", at.right, &cell.id, *nth));
             *nth += 1;
             let resp = ui.interact(at.rect, id, Sense::click());
-            resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, cell.label.clone()));
+            let kind = match cell.popover {
+                Popover::Choice { .. } => WidgetType::ComboBox,
+                _ => WidgetType::Button,
+            };
+            let enabled = cell.disabled.is_none();
+            match cell.popover {
+                Popover::Button { on: Some(on) } => resp.widget_info(|| {
+                    WidgetInfo::selected(WidgetType::Button, enabled, on, cell.label.clone())
+                }),
+                _ => resp.widget_info(|| WidgetInfo::labeled(kind, enabled, cell.label.clone())),
+            }
             resp
         })
         .collect()

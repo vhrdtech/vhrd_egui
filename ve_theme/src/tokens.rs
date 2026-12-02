@@ -222,6 +222,7 @@ pub struct Perforation {
 /// The chrome's density (E1): comfortable is the pick, compact the alternative; every size between them
 /// steps by 4 px.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Density {
     #[default]
     Comfortable,
