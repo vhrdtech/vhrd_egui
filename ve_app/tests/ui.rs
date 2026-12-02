@@ -1,9 +1,10 @@
 //! Headless UI tests of the shell through egui_kittest, on the demo's widgets and options.
 //!
-//! AccessKit queries check the menus, the app menu (Help and the version badge, BAS-4), the open-widget menu, the quit dialog and the
-//! widgets' frames (pop out and back, another OS window, another machine); the
-//! demo shell is rendered through wgpu and pixel-compared against `tests/snapshots/shell.png`. After an
-//! intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_app --test ui` and commit the PNG.
+//! The pointer and AccessKit queries check the top bar's menus, the app menu (About and the build badge, BAS-4),
+//! the open-widget menu, the quit dialog and the widgets' frames (pop out and back, another OS window, another
+//! machine); the demo shell is rendered through wgpu and pixel-compared against `tests/snapshots/shell.png`.
+//! The chrome on a single-view app is in `ui/chrome.rs`. After an intended visual change:
+//! `UPDATE_SNAPSHOTS=1 cargo test -p ve_app --test ui` and commit the PNGs.
 //! The frame recording (WID-11) runs on a hand-moved clock, so every time it reports is exact.
 
 #[path = "../examples/shell_demo/main.rs"]
@@ -14,7 +15,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use egui::vec2;
+use egui::{Event, Modifiers, PointerButton, Pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use ve_app::{Shell, ShellOptions};
@@ -24,9 +25,18 @@ use ve_basics::perf::{
 };
 use ve_widget::context::Context;
 
+/// The shell's chrome on the slots demo, a single-view app (CHR-11).
+#[path = "ui/chrome.rs"]
+mod chrome;
+
 /// Demo options with a fixed build info, so the snapshot doesn't change with every commit.
 fn options() -> ShellOptions {
-    let mut options = demo::options();
+    fixed(demo::options())
+}
+
+/// `options` made the same on every machine and run: a fixed build, the brand colours whatever the desktop
+/// theme, no window controls whatever the desktop, and the frame readout on a clock that does not move.
+fn fixed(mut options: ShellOptions) -> ShellOptions {
     options.build_info = BuildInfo {
         name: "shell_demo",
         version: "1.2.3",
@@ -35,9 +45,12 @@ fn options() -> ShellOptions {
         debug: false,
         commit_unix: None,
     };
-    // The brand colours, whatever this machine's desktop theme.
     options.desktop_theme = None;
+    let rec =
+        RingRecorder::with_clock(Settings::default(), ManualClock::new()).expect("valid settings");
     options
+        .desktop(ve_theme::topbar::Desktop::Tiling)
+        .recorder(Recorder::new(rec))
 }
 
 /// A synthetic omarchy theme (Tokyo Night's colours) in a temp folder; the folder's path for cleanup.
@@ -64,73 +77,105 @@ fn harness(options: ShellOptions) -> Harness<'static, Shell> {
     h
 }
 
-fn open_menu(h: &mut Harness<'_, Shell>, menu: &str) {
-    h.get_by_label(menu).click();
+/// A press and a release a frame apart at `p`: the top bar's menus act on the pointer, as a person clicks.
+fn pclick<S>(h: &mut Harness<'_, S>, p: Pos2) {
+    h.hover_at(p);
+    h.step();
+    h.drag_at(p);
+    h.step();
+    h.event(Event::PointerButton {
+        pos: p,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    h.step();
     h.run();
 }
 
+/// The centre of the first button labelled `label`.
+fn button<S>(h: &Harness<'_, S>, label: &str) -> Option<Pos2> {
+    h.query_all_by_label(label)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .map(|n| n.rect().center())
+}
+
+/// Click the button labelled `label` with the pointer.
+fn click<S>(h: &mut Harness<'_, S>, label: &str) {
+    let p = button(h, label).unwrap_or_else(|| panic!("no button {label}"));
+    pclick(h, p);
+}
+
+/// Hover the menu entry `label`, opening its submenu.
+fn hover<S>(h: &mut Harness<'_, S>, label: &str) {
+    let p = button(h, label).unwrap_or_else(|| panic!("no entry {label}"));
+    h.hover_at(p);
+    h.run();
+}
+
+/// The top bar's menus: the shell's own actions (CHR-11).
 #[test]
 fn menus_have_their_entries() {
     let mut h = harness(options());
     for (menu, entries) in [
         ("File", &["Settings…", "Quit"][..]),
-        ("View", &["Open widget ⏵", "Side panel", "Reset layout"]),
-        ("Windows", &["Debug", "Center on screen"]),
         (
-            "Help",
-            &[
-                "Shell demo",
-                "1.2.3",
-                "Reset storage to defaults…",
-                "Reset UI memory",
-            ],
+            "View",
+            &["Open widget", "Left panel", "Dark theme", "Reset layout"],
         ),
+        ("Windows", &["Debug", "Center on screen"]),
+        ("Help", &["About", "Reset UI memory"]),
     ] {
-        open_menu(&mut h, menu);
+        click(&mut h, menu);
         for entry in entries {
-            assert!(
-                h.query_all_by_label(entry).next().is_some(),
-                "menu {menu} must have {entry}"
-            );
+            assert!(button(&h, entry).is_some(), "menu {menu} must have {entry}");
         }
         h.key_press(egui::Key::Escape);
         h.run();
     }
+    assert!(
+        button(&h, "Right panel").is_none(),
+        "no right panel, no entry"
+    );
 }
 
+/// BAS-4: *Help → About* shows the app menu: name, description, build.
 #[test]
 fn help_shows_name_description_and_build() {
     let mut h = harness(options());
-    open_menu(&mut h, "Help");
+    click(&mut h, "Help");
+    click(&mut h, "About");
     h.get_by_label("The vhrd_egui application shell with two demo widgets.");
     h.get_by_label("abc1234");
     h.get_by_label("8 Oct 2026 12:00");
 }
 
-/// BAS-4: the status bar's version badge opens the same menu; a confirmed reset brings back the default layout.
+/// *View → Open widget* by the widgets' group paths.
+fn open_level(h: &mut Harness<'_, Shell>) {
+    click(h, "View");
+    hover(h, "Open widget");
+    hover(h, "inputs");
+    hover(h, "analog");
+    click(h, "Level");
+}
+
+/// BAS-4: the top bar's build badge opens the app menu; a confirmed reset brings back the default layout, also
+/// from *Help → About*.
 #[test]
 fn reset_storage_from_the_badge_brings_back_the_defaults() {
     let mut h = harness(options());
-    open_menu(&mut h, "View");
-    h.get_by_label("Open widget ⏵").hover();
-    h.run();
-    h.get_by_label("inputs ⏵").hover();
-    h.run();
-    h.get_by_label("analog ⏵").hover();
-    h.run();
-    h.get_by_label("Level").click();
-    h.run();
+    open_level(&mut h);
     assert_eq!(h.state().widgets().count(), 3);
 
-    h.get_by_label(ve_basics::BADGE_HOVER).click();
-    h.run();
+    click(&mut h, ve_basics::BADGE_HOVER);
     h.get_by_label("Reset storage to defaults…").click();
     h.run();
     h.get_by_label("Cancel").click();
     h.run();
     assert_eq!(h.state().widgets().count(), 3, "Cancel keeps the layout");
 
-    open_menu(&mut h, "Help");
+    click(&mut h, "Help");
+    click(&mut h, "About");
     h.get_by_label("Reset storage to defaults…").click();
     h.run();
     h.get_by_label("Reset").click();
@@ -142,15 +187,7 @@ fn reset_storage_from_the_badge_brings_back_the_defaults() {
 fn open_widget_menu_follows_group_paths() {
     let mut h = harness(options());
     assert_eq!(h.state().widgets().count(), 2);
-    open_menu(&mut h, "View");
-    h.get_by_label("Open widget ⏵").hover(); // submenus carry an arrow
-    h.run();
-    h.get_by_label("inputs ⏵").hover();
-    h.run();
-    h.get_by_label("analog ⏵").hover();
-    h.run();
-    h.get_by_label("Level").click();
-    h.run();
+    open_level(&mut h);
     assert_eq!(h.state().widgets().count(), 3);
     assert_eq!(
         h.query_all_by_label("Level 0.0").count(),
@@ -162,18 +199,16 @@ fn open_widget_menu_follows_group_paths() {
 #[test]
 fn quit_asks_only_when_a_widget_is_busy() {
     let mut h = harness(options());
-    open_menu(&mut h, "File");
-    h.get_by_label("Quit").click();
-    h.run();
+    click(&mut h, "File");
+    click(&mut h, "Quit");
     assert!(h.query_by_label("Quit Shell demo?").is_none());
 
     h.get_by_label("Level 0.0").click(); // the Level tab
     h.run();
     h.get_by_label("Busy").click();
     h.run();
-    open_menu(&mut h, "File");
-    h.get_by_label("Quit").click();
-    h.run();
+    click(&mut h, "File");
+    click(&mut h, "Quit");
     h.get_by_label("Quit Shell demo?");
     h.get_by_label("• Level 0.0");
     h.get_by_label("Cancel").click();
@@ -183,7 +218,7 @@ fn quit_asks_only_when_a_widget_is_busy() {
 
 /// eframe storage in memory.
 #[derive(Default)]
-struct MemStorage(HashMap<String, String>);
+pub(crate) struct MemStorage(HashMap<String, String>);
 
 impl eframe::Storage for MemStorage {
     fn get_string(&self, key: &str) -> Option<String> {
@@ -228,8 +263,7 @@ fn layout_is_saved_and_restored_with_version_guard() {
     assert_eq!(h.state().widgets().count(), 2, "persist off ignores saves");
 }
 
-/// Open the ☰ menu of the widget in view (the lowest ☰: the menu bar has one for the side panel) and pick
-/// `path`.
+/// Open the ☰ menu of the widget in view (the lowest ☰) and pick `path`.
 fn pick(h: &mut Harness<'_, Shell>, path: &[&str]) {
     let menu = h
         .query_all_by_label("☰")
@@ -334,7 +368,7 @@ fn widget_goes_to_another_machine_and_is_received() {
     pick(&mut h, &["Send to another machine ⏵", "bench PC"]);
     assert_eq!(h.state().widgets().count(), 1);
     h.run();
-    h.get_by_label("Widget sent to bench");
+    h.get_by_label_contains("Widget sent to bench");
     let parcel = sent.borrow_mut().pop().expect("one parcel");
     assert_eq!(parcel.title, "Note");
     assert!(
@@ -400,9 +434,8 @@ fn colours_follow_the_desktop_theme_and_the_setting() {
         h.ctx.style_of(egui::Theme::Dark).visuals.panel_fill,
         ve_theme::parse_hex("#1a1b26").unwrap()
     );
-    open_menu(&mut h, "File");
-    h.get_by_label("Settings…").click();
-    h.run();
+    click(&mut h, "File");
+    click(&mut h, "Settings…");
     h.get_by_label_contains("Following the desktop theme");
     h.get_by_label("Brand").click();
     h.run();
@@ -679,8 +712,8 @@ fn repaint_causes_are_recorded() {
     assert!(causes.iter().all(|c| c.frames > 0));
 }
 
-/// The shell's side panel (CHR-6): its « collapses it to the rail, » opens it, the ☰ toggle hides it behind
-/// its edge tab and the tab brings it back; the rail survives a restart, and a save from before the panel
+/// The shell's side panel (CHR-6): its « collapses it to the rail, » opens it, *View → Left panel* hides it
+/// behind its edge tab and the tab brings it back; the rail survives a restart, and a save from before the panel
 /// (`side_panel_open`) still loads.
 #[test]
 fn side_panel_collapses_hides_and_is_restored() {
@@ -698,11 +731,9 @@ fn side_panel_collapses_hides_and_is_restored() {
     h.run();
     assert!(h.query_by_label("Navigation menu").is_some());
 
-    h.get_all_by_label("☰")
-        .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
-        .expect("the menu bar's toggle")
-        .click();
-    h.run();
+    click(&mut h, "View");
+    click(&mut h, "Left panel");
+    assert!(h.query_by_label("Navigation menu").is_none(), "hidden");
     h.get_by_label("Show Navigation").click();
     h.run();
     assert!(

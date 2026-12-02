@@ -81,6 +81,7 @@ pub struct Brand<'a> {
     info: &'a BuildInfo,
     logo: Logo<'a>,
     description: &'a str,
+    resets: &'a str,
 }
 
 impl<'a> Brand<'a> {
@@ -91,6 +92,7 @@ impl<'a> Brand<'a> {
             info,
             logo: Logo::None,
             description: "",
+            resets: "",
         }
     }
 
@@ -105,9 +107,17 @@ impl<'a> Brand<'a> {
         self.description = description;
         self
     }
+
+    /// What the app menu's *Reset storage to defaults* puts back, for its confirm dialog
+    /// (`ve_basics::AppMenu::resets`).
+    pub fn resets(mut self, what: &'a str) -> Self {
+        self.resets = what;
+        self
+    }
 }
 
 /// The logo slot: any square mark at `Tokens::chrome.logo_mark`, with clear space on every side.
+#[derive(Clone)]
 pub enum Logo<'a> {
     /// No logo: the wordmark starts at the bar's edge, and stays (cut if need be) when the bar narrows.
     None,

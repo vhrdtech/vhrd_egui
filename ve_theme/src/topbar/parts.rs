@@ -793,6 +793,7 @@ pub(crate) fn app_menu_of<'b>(brand: &'b Brand<'b>) -> AppMenu<'b> {
     AppMenu::new(brand.info)
         .title(brand.name)
         .description(brand.description)
+        .resets(brand.resets)
 }
 
 /// The palette action's keys, from the action registry; empty when it has none.

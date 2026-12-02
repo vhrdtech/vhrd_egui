@@ -105,7 +105,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Example: a phone page shows "read-only: you are a viewer" under its greyed buttons.
 - **Build info on hover and one app menu in every app.** [vhrd_egui AGENTS.md, BAS-1, BAS-4]
   - The top bar shows `version · sha · debug|release` at its right; its tooltip gives the full version, SHA, build time and profile, the same data `--version` prints.
-  - The version badge opens the shared app menu (`AppMenu`): name, description, build, and "Reset storage to defaults…", which asks first. `ve_app` has it in *Help* and on the status bar.
+  - The version badge opens the shared app menu (`AppMenu`): name, description, build, and "Reset storage to defaults…", which asks first. `ve_app` has it in *Help → About* and on the top bar's badge.
   - The window title shows the app name.
   - Why: a bug report needs the exact build, and every app should answer "which one is this?" the same way.
   - Example: `ve_basics::build_info_label(ui, &build_info!())` at the right of the top bar.

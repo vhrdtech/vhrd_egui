@@ -1,6 +1,6 @@
 [package]
 name = "ve_app"
-description = "Application shell for vhrd egui apps: menu bar, tiles of ve_widget widgets, about / settings / debug windows, persisted layout"
+description = "Application shell for vhrd egui apps: top bar, side panels, bottom bar, tiles of ve_widget widgets or the app's own view, about / settings / debug windows, persisted layout"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,6 +17,7 @@ serde.workspace = true
 serde_json = "1"
 typetag.workspace = true
 ve_basics = { path = "../ve_basics", version = "0.38" }
+ve_dash = { path = "../ve_dash", version = "0.38", features = ["serde"] }
 ve_frame = { path = "../ve_frame", version = "0.38" }
 ve_theme = { path = "../ve_theme", version = "0.38", features = ["serde"] }
 ve_widget = { path = "../ve_widget", version = "0.38" }

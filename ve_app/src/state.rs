@@ -1,5 +1,5 @@
-//! What the shell persists: the widgets with their frame state, the tile trees, the side panel and which
-//! windows are open.
+//! What the shell persists: the widgets with their frame state, the tile trees, the side panels, the splits,
+//! the bars' and the look's settings and which windows are open.
 
 use std::collections::BTreeMap;
 
@@ -33,9 +33,30 @@ pub(crate) struct State {
     /// The tiles of each extra OS window, by its `ViewportSlot` number.
     #[serde(default)]
     pub(crate) extra: BTreeMap<u32, Tree>,
-    /// The side panel's place, width and whether it shows (CHR-6).
+    /// The left side panel's place, width and whether it shows (CHR-6).
     #[serde(default)]
     pub(crate) side_panel: ve_theme::panel::SidePanelState,
+    /// The right side panel's.
+    #[serde(default = "right_panel_state")]
+    pub(crate) right_panel: ve_theme::panel::SidePanelState,
+    /// Each split's ratio, by the key the app gave it (CHR-12).
+    #[serde(default)]
+    pub(crate) splits: BTreeMap<String, ve_theme::split::SplitState>,
+    /// The top bar's settings (S1, S4, S5, S13, S23, S24).
+    #[serde(default = "top_bar_settings")]
+    pub(crate) top_bar: ve_theme::topbar::TopBarSettings,
+    /// The bottom bar's settings (S8, S10).
+    #[serde(default)]
+    pub(crate) bottom_bar: ve_dash::BarSettings,
+    /// The chrome's density (S3).
+    #[serde(default)]
+    pub(crate) density: ve_theme::Density,
+    /// How status lights are drawn (S29).
+    #[serde(default)]
+    pub(crate) lights: ve_theme::LightStyle,
+    /// The settings window's open category.
+    #[serde(default)]
+    pub(crate) settings_page: ve_theme::settings::SettingsState,
     #[serde(default)]
     pub(crate) windows: OpenWindows,
     /// Where the colours come from: the desktop theme, the brand, or a fixed accent (THM-18).
@@ -49,18 +70,19 @@ pub(crate) struct State {
 pub(crate) struct OpenWindows {
     pub(crate) settings: bool,
     pub(crate) debug: bool,
+    pub(crate) about: bool,
 }
 
-/// A fresh side panel: docked left, open when the app has one.
-pub(crate) fn side_panel_state(options: &ShellOptions) -> ve_theme::panel::SidePanelState {
-    use ve_theme::panel::{Shown, Side, SidePanelState};
-    SidePanelState {
-        shown: if options.side_panel.is_some() {
-            Shown::Open
-        } else {
-            Shown::Hidden
-        },
-        ..SidePanelState::docked(Side::Left)
+/// A fresh right panel: docked right, open.
+fn right_panel_state() -> ve_theme::panel::SidePanelState {
+    ve_theme::panel::SidePanelState::docked(ve_theme::panel::Side::Right)
+}
+
+/// The top bar as the shell starts it: no command field while the command palette is not built (K7).
+fn top_bar_settings() -> ve_theme::topbar::TopBarSettings {
+    ve_theme::topbar::TopBarSettings {
+        field: ve_theme::topbar::FieldMode::None,
+        ..Default::default()
     }
 }
 
@@ -72,7 +94,14 @@ impl State {
             widgets,
             tree,
             extra: BTreeMap::new(),
-            side_panel: side_panel_state(options),
+            side_panel: ve_theme::panel::SidePanelState::docked(ve_theme::panel::Side::Left),
+            right_panel: right_panel_state(),
+            splits: BTreeMap::new(),
+            top_bar: top_bar_settings(),
+            bottom_bar: ve_dash::BarSettings::default(),
+            density: ve_theme::Density::default(),
+            lights: ve_theme::LightStyle::default(),
+            settings_page: ve_theme::settings::SettingsState::default(),
             windows: OpenWindows::default(),
             colors: ve_theme::ColorSource::default(),
         }

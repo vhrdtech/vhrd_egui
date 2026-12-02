@@ -77,9 +77,11 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   outline, the honeycomb pack); with the feature `frame`, `frames.rs` draws `ve_frame` widgets on the bodies
   (`Frames`: outline and size from the frame, pop out and back, the size pick for frames on auto). The sandbox example (real frames in two scenes, rectangles and hexagons);
   its kittests include the example; `tests/scenes.rs` keeps the first plain-box scenes as headless worlds.
-- `ve_app/` — the application shell apps are built on: `Shell` (an `eframe::App`) with menu bar, egui_tiles of
-  widgets opened from the `WidgetInfo` registry, About / Settings / Debug windows, status bar, persisted
-  layout, quit dialog for busy widgets; `ve_app::prelude` for widget code, the `shell_demo` example.
+- `ve_app/` — the application shell apps are built on: `Shell` (an `eframe::App`) on the chrome (top bar, a
+  left and a right side panel, bottom bar; `chrome.rs`, the actions in `actions.rs`), egui_tiles of widgets
+  opened from the `WidgetInfo` registry or the app's own view (`Shell::show` with `Slots`, `slots.rs`), About /
+  Settings / Debug windows, persisted layout, quit dialog for busy widgets; `ve_app::prelude` for widget code,
+  the `shell_demo` and `slots_demo` examples.
 - `ve_spacemouse/` — 3D mouse input through spacenavd: `SpaceMouse` (the socket client on a thread, `client.rs`;
   the protocol in `event.rs`; `FakeSpacenavd` in `fake.rs` for tests), `Mapping` and `Nav` (`mapping.rs`), the
   calibrate step (`calibrate.rs`) and `mapping_ui` (`settings_ui.rs`), `PieMenu` (`pie.rs`); the demo example.

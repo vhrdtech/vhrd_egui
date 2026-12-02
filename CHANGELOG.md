@@ -7,12 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_app::Shell` on the chrome: top bar, a left and a right side panel, bottom bar, one action registry; `Shell::show` with `Slots`, `ShellOutput`, `slots_demo` (CHR-11).
 - `ve_theme::split::Split`: a resizable split between two areas, its ratio kept in `SplitState` (CHR-12).
 - `ve_dash::Item::button`, `toggle`, `choice`, `popover` and `disabled_because`; `BottomBar::content`, `BarOutput::chosen` (CHR-5).
 - `ve_dash::Settle::until_released` and `release_settled`: layout-moving content stays until dismissed (DASH-26).
 
 ### Changed
 
+- **Breaking:** `ve_app::Shell` draws `TopBar` and `BottomBar` instead of egui's menu bar and its status bar; its menus are actions (CHR-11).
+- `ve_theme::topbar::Brand::resets`, `Logo` is `Clone`, `Density` is serde (CHR-11).
 - ux-guide §6: nothing waits before it shows; content that moves the layout never leaves by itself (DASH-26).
 
 ## [0.38.1] - 2026-12-01

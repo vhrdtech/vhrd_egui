@@ -1,0 +1,183 @@
+//! What the app puts into the shell each frame (zyablik's G3): items in the top and bottom bars, the contents of
+//! the left and right side panels, and the centre in place of the tiles; and what came back.
+
+use egui::Ui;
+use ve_basics::actions::Fired;
+use ve_dash::{BarOutput, Item};
+use ve_theme::panel::PanelResponse;
+use ve_theme::split::Split;
+use ve_theme::topbar::TopBarOutput;
+
+pub(crate) type Draw<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
+type DrawOnce<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
+
+/// An item of the top bar's left or right slot: its name in the menu when it folds, its width, its closure.
+pub(crate) struct TopItem<'a> {
+    pub label: &'a str,
+    pub width: f32,
+    pub add: Draw<'a>,
+}
+
+/// A side panel's content this frame.
+pub(crate) struct PanelFill<'a> {
+    pub title: &'a str,
+    pub add: DrawOnce<'a>,
+}
+
+/// The centre: the app's single view, or two views with a split between them.
+pub(crate) enum Centre<'a> {
+    One(DrawOnce<'a>),
+    Split {
+        key: &'a str,
+        split: Split,
+        first: DrawOnce<'a>,
+        second: DrawOnce<'a>,
+    },
+}
+
+/// What the app puts into the shell this frame, built with the setters and handed to [`crate::Shell::show`].
+/// Everything is optional: an empty `Slots` draws the shell as [`crate::Shell::ui`] does.
+///
+/// ```ignore
+/// let out = shell.show(ui, Slots::new()
+///     .document("bench-18nov2026.efp", dirty)
+///     .top_right("Import", 120.0, |ui| { if ui.button("Import…").clicked() { import = true; } })
+///     .bottom_left(Item::toggle("follow", "Follow", follow))
+///     .bottom_right(Item::choice("load", "Load", loads, load))
+///     .left("Broadcasts", |ui| broadcasts(ui))
+///     .right("Review", |ui| review(ui))
+///     .centre_split("review.split", Split::vertical("review").names("Frames", "Timeline"),
+///         |ui| frames(ui), |ui| timeline(ui)));
+/// for fired in &out.fired { run(fired.id); }
+/// ```
+#[derive(Default)]
+#[must_use = "pass to Shell::show"]
+pub struct Slots<'a> {
+    pub(crate) document: Option<(&'a str, &'a str, bool)>,
+    pub(crate) top_left: Vec<TopItem<'a>>,
+    pub(crate) top_right: Vec<TopItem<'a>>,
+    pub(crate) bottom_left: Vec<Item>,
+    pub(crate) bottom_right: Vec<Item>,
+    pub(crate) bottom_contents: Vec<(String, Draw<'a>)>,
+    pub(crate) left: Option<PanelFill<'a>>,
+    pub(crate) right: Option<PanelFill<'a>>,
+    pub(crate) centre: Option<Centre<'a>>,
+}
+
+impl<'a> Slots<'a> {
+    /// Nothing from the app this frame.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The open document in the top bar's command field: its name and whether it has unsaved changes.
+    pub fn document(mut self, name: &'a str, dirty: bool) -> Self {
+        self.document = Some((name, "", dirty));
+        self
+    }
+
+    /// The open document's folder or full path, shown whole when its name is hovered (after [`Self::document`]).
+    pub fn document_path(mut self, path: &'a str) -> Self {
+        if let Some(d) = &mut self.document {
+            d.1 = path;
+        }
+        self
+    }
+
+    /// An item in the top bar's left slot, after the menus (`ve_theme::topbar::TopBar::left`): `label` names it in
+    /// the menu when the bar folds it, `width` is the room it takes.
+    pub fn top_left(mut self, label: &'a str, width: f32, add: impl FnMut(&mut Ui) + 'a) -> Self {
+        self.top_left.push(TopItem {
+            label,
+            width,
+            add: Box::new(add),
+        });
+        self
+    }
+
+    /// An item in the top bar's right slot, before the badge; items stack from the right.
+    pub fn top_right(mut self, label: &'a str, width: f32, add: impl FnMut(&mut Ui) + 'a) -> Self {
+        self.top_right.push(TopItem {
+            label,
+            width,
+            add: Box::new(add),
+        });
+        self
+    }
+
+    /// An item on the bottom bar's left, after the shell's own (`ve_dash::BottomBar::left`).
+    pub fn bottom_left(mut self, item: Item) -> Self {
+        self.bottom_left.push(item);
+        self
+    }
+
+    /// An item on the bottom bar's right, before the shell's frame readout (`ve_dash::BottomBar::right`).
+    pub fn bottom_right(mut self, item: Item) -> Self {
+        self.bottom_right.push(item);
+        self
+    }
+
+    /// The content of the popover of the bottom bar's `Item::popover` with this `id`.
+    pub fn bottom_content(mut self, id: impl Into<String>, add: impl FnMut(&mut Ui) + 'a) -> Self {
+        self.bottom_contents.push((id.into(), Box::new(add)));
+        self
+    }
+
+    /// The left side panel, titled `title`, holding what `add` draws; it replaces
+    /// [`crate::ShellOptions::side_panel`]'s content this frame.
+    pub fn left(mut self, title: &'a str, add: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.left = Some(PanelFill {
+            title,
+            add: Box::new(add),
+        });
+        self
+    }
+
+    /// The right side panel; it replaces [`crate::ShellOptions::right_panel`]'s content this frame.
+    pub fn right(mut self, title: &'a str, add: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.right = Some(PanelFill {
+            title,
+            add: Box::new(add),
+        });
+        self
+    }
+
+    /// The centre is the app's one view instead of the tiles of widgets (a single-view app). Floating and other
+    /// OS windows of widgets still show.
+    pub fn centre(mut self, add: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.centre = Some(Centre::One(Box::new(add)));
+        self
+    }
+
+    /// The centre is two views with `split` between them; the shell keeps its ratio under `key` with the layout.
+    pub fn centre_split(
+        mut self,
+        key: &'a str,
+        split: Split,
+        first: impl FnOnce(&mut Ui) + 'a,
+        second: impl FnOnce(&mut Ui) + 'a,
+    ) -> Self {
+        self.centre = Some(Centre::Split {
+            key,
+            split,
+            first: Box::new(first),
+            second: Box::new(second),
+        });
+        self
+    }
+}
+
+/// What happened in the shell's chrome this frame.
+pub struct ShellOutput {
+    /// The app's actions fired this frame (menus, keys, top bar), in order; the shell's own are run by the
+    /// shell and not listed.
+    pub fired: Vec<Fired>,
+    /// The top bar's output: refused actions, problems, what folded.
+    pub top: TopBarOutput,
+    /// The bottom bar's output: the item clicked, the option chosen, a message's action.
+    pub bottom: BarOutput,
+    /// The left side panel's response, when there is one.
+    pub left: Option<PanelResponse<()>>,
+    /// The right side panel's response, when there is one.
+    pub right: Option<PanelResponse<()>>,
+}
