@@ -25,7 +25,7 @@ pub fn options() -> ShellOptions {
         })
 }
 
-#[allow(dead_code)] // unused when included by the tests
+#[allow(dead_code, reason = "unused when included by the tests")]
 fn main() -> eframe::Result {
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

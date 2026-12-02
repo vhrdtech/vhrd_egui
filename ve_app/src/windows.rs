@@ -76,221 +76,243 @@ fn settings(
     } = state;
     let app_name = options.app_name.clone();
     let app_settings = &mut options.settings;
-    let _ =
-        SettingsPanel::new("ve_app.settings").show(ui, settings_page, |s| {
-            s.category(
-                "appearance",
-                "Appearance",
-                "Theme, colours, density and status lights",
-                |s| {
-                    s.section("Look", |s| {
-                        s.row(
-                            Setting::new("appearance.theme", "Theme")
-                                .description("Follow the system, or force dark or light")
-                                .keywords(&["dark", "light"]),
-                            egui::widgets::global_theme_preference_buttons,
-                        );
-                        s.row(
-                            Setting::new("appearance.colours", "Colours")
-                                .description(
-                                    "Where the accent, background and text colours come from",
-                                )
-                                .keywords(&["accent", "desktop", "brand", "omarchy"]),
-                            |ui| {
-                                if let Some(source) = look.ui(ui) {
-                                    *colors = source;
-                                }
-                            },
-                        );
-                        choice(
-                            s,
-                            Setting::new("appearance.density", "Density")
-                                .description("How much room the bars, rows and panels take (S3)")
-                                .default_text("Comfortable"),
-                            density,
-                            &Density::default(),
-                            &[
-                                (
-                                    Density::Comfortable,
-                                    "Comfortable",
-                                    "The roomy sizes (the pick)",
-                                ),
-                                (
-                                    Density::Compact,
-                                    "Compact",
-                                    "Every size 4 px smaller, text 12",
-                                ),
-                            ],
-                        );
-                        choice(
-                            s,
-                            Setting::new("appearance.lights", "Status lights")
-                                .description("How status lights are drawn (S29)")
-                                .default_text("Perforated"),
-                            lights,
-                            &LightStyle::default(),
-                            &[
-                                (
-                                    LightStyle::Perforated,
-                                    "Perforated",
-                                    "Holes lit from behind (the pick)",
-                                ),
-                                (LightStyle::Dot, "Dot", "A plain filled dot"),
-                            ],
-                        );
-                    });
-                },
-            );
-            s.category(
-                "top_bar",
-                "Top bar",
-                "Menus, command field, badge, window controls",
-                |s| {
-                    s.section("Top bar", |s| {
-                        let d = ve_theme::topbar::TopBarSettings::default();
-                        choice(
-                            s,
-                            Setting::new("top_bar.menus", "Menus")
-                                .description("How the menus show (S1)")
-                                .default_text("Row and field"),
-                            &mut top_bar.menu_style,
-                            &d.menu_style,
-                            &[
-                                (
-                                    MenuStyle::RowAndField,
-                                    "Row and field",
-                                    "The menu row and the command field",
-                                ),
-                                (
-                                    MenuStyle::Classic,
-                                    "Classic",
-                                    "A menu row; the document as a title",
-                                ),
-                                (
-                                    MenuStyle::Button,
-                                    "One button",
-                                    "Every menu behind one button",
-                                ),
-                            ],
-                        );
-                        choice(
-                            s,
-                            Setting::new("top_bar.field", "Command field")
-                                .description(format!(
-                                    "The field in the centre (S13, S24). {PALETTE_NOT_BUILT}."
-                                ))
-                                .default_text("None"),
-                            &mut top_bar.field,
-                            &FieldMode::None,
-                            &[
-                                (FieldMode::None, "None", "No field; the centre stays free"),
-                                (
-                                    FieldMode::Document,
-                                    "Document",
-                                    "The document's name and its unsaved dot",
-                                ),
-                                (
-                                    FieldMode::Search,
-                                    "Search",
-                                    "Always \"Search or run a command\"",
-                                ),
-                            ],
-                        );
-                        choice(
-                            s,
-                            Setting::new("top_bar.menu_button", "Collapsed menu button")
-                                .description("What the menu button is when the menus fold (S23)")
-                                .default_text("The name"),
-                            &mut top_bar.menu_button,
-                            &d.menu_button,
-                            &[
-                                (MenuButton::Name, "Name", "The app's name"),
-                                (MenuButton::Mark, "Mark", "The logo"),
-                                (MenuButton::Dots, "Dots", "A grid of dots"),
-                                (MenuButton::Word, "Word", "The word Menu"),
-                                (MenuButton::Lines, "Lines", "Three lines"),
-                            ],
-                        );
-                        choice(
-                            s,
-                            Setting::new("top_bar.badge", "Build badge")
-                                .description("Where the build badge sits (S5)")
-                                .default_text("Right end"),
-                            &mut top_bar.badge,
-                            &d.badge,
-                            &[
-                                (
-                                    BadgePlace::Right,
-                                    "Right end",
-                                    "Before the theme and settings buttons",
-                                ),
-                                (
-                                    BadgePlace::ByName,
-                                    "By the name",
-                                    "Right after the app's name",
-                                ),
-                            ],
-                        );
-                        choice(
-                            s,
-                            Setting::new("top_bar.window_controls", "Window controls")
-                                .description("Minimise, maximise and close drawn by the app (S4)")
-                                .default_text("Automatic"),
-                            &mut top_bar.window_controls,
-                            &d.window_controls,
-                            &[
-                                (
-                                    WindowControls::Auto,
-                                    "Automatic",
-                                    "None under a tiling window manager",
-                                ),
-                                (WindowControls::Ours, "Ours", "The app's own buttons"),
-                                (WindowControls::System, "System", "The system's title bar"),
-                                (WindowControls::None, "None", "No controls at all"),
-                            ],
-                        );
-                    });
-                },
-            );
-            s.category(
-                "bottom_bar",
-                "Bottom bar",
-                "Progress strip and readouts",
-                |s| {
-                    s.section("Bottom bar", |s| {
-                        choice(
-                            s,
-                            Setting::new("bottom_bar.strip", "Progress strip")
-                                .description("Along the bar's top edge while jobs run (S8)")
-                                .default_text("Vernier"),
-                            &mut bottom_bar.strip,
-                            &ProgressStrip::default(),
-                            &[
-                                (
-                                    ProgressStrip::Vernier,
-                                    "Vernier",
-                                    "Ticks with a vernier at the progress point",
-                                ),
-                                (ProgressStrip::Plain, "Plain", "A plain line"),
-                                (
-                                    ProgressStrip::Off,
-                                    "Off",
-                                    "No strip; the job item still shows progress",
-                                ),
-                            ],
-                        );
-                        s.custom("bottom_bar.readouts", &["readouts", "frame", "hide"], |ui| {
-                    ui.weak("Readouts: right click the bottom bar to show or hide each (S10).");
-                });
-                    });
-                },
-            );
-            if let Some(app) = app_settings {
-                s.category("app", &app_name, "Settings of this app", |s| {
-                    s.custom("app.settings", &[], |ui| app(ui, cx));
-                });
-            }
-        });
+    let _ = SettingsPanel::new("ve_app.settings").show(ui, settings_page, |s| {
+        appearance(s, look, colors, density, lights);
+        top_bar_settings(s, top_bar);
+        bottom_bar_settings(s, bottom_bar);
+        if let Some(app) = app_settings {
+            s.category("app", &app_name, "Settings of this app", |s| {
+                s.custom("app.settings", &[], |ui| app(ui, cx));
+            });
+        }
+    });
+}
+
+/// Appearance: theme, colours (THM-18), density (S3), status lights (S29).
+fn appearance(
+    s: &mut SettingsUi<'_>,
+    look: &ve_theme::Look,
+    colors: &mut ve_theme::ColorSource,
+    density: &mut Density,
+    lights: &mut LightStyle,
+) {
+    s.category(
+        "appearance",
+        "Appearance",
+        "Theme, colours, density and status lights",
+        |s| {
+            s.section("Look", |s| {
+                s.row(
+                    Setting::new("appearance.theme", "Theme")
+                        .description("Follow the system, or force dark or light")
+                        .keywords(&["dark", "light"]),
+                    egui::widgets::global_theme_preference_buttons,
+                );
+                s.row(
+                    Setting::new("appearance.colours", "Colours")
+                        .description("Where the accent, background and text colours come from")
+                        .keywords(&["accent", "desktop", "brand", "omarchy"]),
+                    |ui| {
+                        if let Some(source) = look.ui(ui) {
+                            *colors = source;
+                        }
+                    },
+                );
+                choice(
+                    s,
+                    Setting::new("appearance.density", "Density")
+                        .description("How much room the bars, rows and panels take (S3)")
+                        .default_text("Comfortable"),
+                    density,
+                    &Density::default(),
+                    &[
+                        (
+                            Density::Comfortable,
+                            "Comfortable",
+                            "The roomy sizes (the pick)",
+                        ),
+                        (
+                            Density::Compact,
+                            "Compact",
+                            "Every size 4 px smaller, text 12",
+                        ),
+                    ],
+                );
+                choice(
+                    s,
+                    Setting::new("appearance.lights", "Status lights")
+                        .description("How status lights are drawn (S29)")
+                        .default_text("Perforated"),
+                    lights,
+                    &LightStyle::default(),
+                    &[
+                        (
+                            LightStyle::Perforated,
+                            "Perforated",
+                            "Holes lit from behind (the pick)",
+                        ),
+                        (LightStyle::Dot, "Dot", "A plain filled dot"),
+                    ],
+                );
+            });
+        },
+    );
+}
+
+/// The top bar: S1, S13 and S24, S23, S5, S4.
+fn top_bar_settings(s: &mut SettingsUi<'_>, top_bar: &mut ve_theme::topbar::TopBarSettings) {
+    s.category(
+        "top_bar",
+        "Top bar",
+        "Menus, command field, badge, window controls",
+        |s| {
+            s.section("Top bar", |s| {
+                let d = ve_theme::topbar::TopBarSettings::default();
+                choice(
+                    s,
+                    Setting::new("top_bar.menus", "Menus")
+                        .description("How the menus show (S1)")
+                        .default_text("Row and field"),
+                    &mut top_bar.menu_style,
+                    &d.menu_style,
+                    &[
+                        (
+                            MenuStyle::RowAndField,
+                            "Row and field",
+                            "The menu row and the command field",
+                        ),
+                        (
+                            MenuStyle::Classic,
+                            "Classic",
+                            "A menu row; the document as a title",
+                        ),
+                        (
+                            MenuStyle::Button,
+                            "One button",
+                            "Every menu behind one button",
+                        ),
+                    ],
+                );
+                choice(
+                    s,
+                    Setting::new("top_bar.field", "Command field")
+                        .description(format!(
+                            "The field in the centre (S13, S24). {PALETTE_NOT_BUILT}."
+                        ))
+                        .default_text("None"),
+                    &mut top_bar.field,
+                    &FieldMode::None,
+                    &[
+                        (FieldMode::None, "None", "No field; the centre stays free"),
+                        (
+                            FieldMode::Document,
+                            "Document",
+                            "The document's name and its unsaved dot",
+                        ),
+                        (
+                            FieldMode::Search,
+                            "Search",
+                            "Always \"Search or run a command\"",
+                        ),
+                    ],
+                );
+                choice(
+                    s,
+                    Setting::new("top_bar.menu_button", "Collapsed menu button")
+                        .description("What the menu button is when the menus fold (S23)")
+                        .default_text("The name"),
+                    &mut top_bar.menu_button,
+                    &d.menu_button,
+                    &[
+                        (MenuButton::Name, "Name", "The app's name"),
+                        (MenuButton::Mark, "Mark", "The logo"),
+                        (MenuButton::Dots, "Dots", "A grid of dots"),
+                        (MenuButton::Word, "Word", "The word Menu"),
+                        (MenuButton::Lines, "Lines", "Three lines"),
+                    ],
+                );
+                choice(
+                    s,
+                    Setting::new("top_bar.badge", "Build badge")
+                        .description("Where the build badge sits (S5)")
+                        .default_text("Right end"),
+                    &mut top_bar.badge,
+                    &d.badge,
+                    &[
+                        (
+                            BadgePlace::Right,
+                            "Right end",
+                            "Before the theme and settings buttons",
+                        ),
+                        (
+                            BadgePlace::ByName,
+                            "By the name",
+                            "Right after the app's name",
+                        ),
+                    ],
+                );
+                choice(
+                    s,
+                    Setting::new("top_bar.window_controls", "Window controls")
+                        .description("Minimise, maximise and close drawn by the app (S4)")
+                        .default_text("Automatic"),
+                    &mut top_bar.window_controls,
+                    &d.window_controls,
+                    &[
+                        (
+                            WindowControls::Auto,
+                            "Automatic",
+                            "None under a tiling window manager",
+                        ),
+                        (WindowControls::Ours, "Ours", "The app's own buttons"),
+                        (WindowControls::System, "System", "The system's title bar"),
+                        (WindowControls::None, "None", "No controls at all"),
+                    ],
+                );
+            });
+        },
+    );
+}
+
+/// The bottom bar: S8; S10 is on the bar's context menu.
+fn bottom_bar_settings(s: &mut SettingsUi<'_>, bottom_bar: &mut ve_dash::BarSettings) {
+    s.category(
+        "bottom_bar",
+        "Bottom bar",
+        "Progress strip and readouts",
+        |s| {
+            s.section("Bottom bar", |s| {
+                choice(
+                    s,
+                    Setting::new("bottom_bar.strip", "Progress strip")
+                        .description("Along the bar's top edge while jobs run (S8)")
+                        .default_text("Vernier"),
+                    &mut bottom_bar.strip,
+                    &ProgressStrip::default(),
+                    &[
+                        (
+                            ProgressStrip::Vernier,
+                            "Vernier",
+                            "Ticks with a vernier at the progress point",
+                        ),
+                        (ProgressStrip::Plain, "Plain", "A plain line"),
+                        (
+                            ProgressStrip::Off,
+                            "Off",
+                            "No strip; the job item still shows progress",
+                        ),
+                    ],
+                );
+                s.custom(
+                    "bottom_bar.readouts",
+                    &["readouts", "frame", "hide"],
+                    |ui| {
+                        ui.weak("Readouts: right click the bottom bar to show or hide each (S10).");
+                    },
+                );
+            });
+        },
+    );
 }
 
 /// A row of a segmented choice bound to its default.

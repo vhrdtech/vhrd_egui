@@ -54,8 +54,7 @@ fn fixed(mut options: ShellOptions) -> ShellOptions {
 }
 
 /// A synthetic omarchy theme (Tokyo Night's colours) in a temp folder; the folder's path for cleanup.
-// A native test on a temp folder.
-#[allow(clippy::disallowed_methods)]
+#[allow(clippy::disallowed_methods, reason = "a native test on a temp folder")]
 fn tokyo_night(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("ve_app_theme_{name}_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -441,7 +440,10 @@ fn colours_follow_the_desktop_theme_and_the_setting() {
     h.run();
     assert_eq!(accent(&h), ve_theme::Tokens::dark().colors.accent);
     h.get_by_label_contains("The vhrd brand colours.");
-    #[allow(clippy::disallowed_methods)]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a native test removes its temp folder"
+    )]
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
@@ -453,7 +455,10 @@ fn snapshot_with_a_desktop_theme() {
     let mut h = harness(opts);
     h.run();
     h.snapshot("shell_tokyo_night");
-    #[allow(clippy::disallowed_methods)]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a native test removes its temp folder"
+    )]
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 

@@ -43,8 +43,8 @@
 //!
 //! Checked 8 Oct 2026. Ideas only were taken from these; no code or assets were copied:
 //! - Rerun's `re_ui` (MIT OR Apache-2.0): tokens kept apart from widgets and applied per theme with
-//!   `set_style_of`, a `UiExt` trait for styles `Style` can't hold, the panel title bar. Its fonts (Inter,
-//!   Hack) are not used.
+//!   `set_style_of`, a `UiExt` trait for styles `Style` can't hold, the panel title bar. Its fonts are not
+//!   used.
 //! - catppuccin-egui (MIT): filling every `WidgetVisuals` state from one palette.
 //! - egui_aesthetix (MIT): a theme as a complete `Style`, spacing included, not only colors.
 //!

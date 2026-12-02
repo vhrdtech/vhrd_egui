@@ -71,7 +71,6 @@ impl Demo {
     pub fn frame(&mut self, ui: &mut Ui) {
         let actions = self.shell.actions_mut();
         actions.set_checked(FOLLOW, self.follow);
-        // spirit-level: allow(ui-disabled-without-reason) the Err is the reason the menu shows
         actions.set_enabled(
             PLAY,
             match self.open {
@@ -174,7 +173,7 @@ impl eframe::App for Demo {
     }
 }
 
-#[allow(dead_code)] // unused when included by the tests
+#[allow(dead_code, reason = "unused when included by the tests")]
 fn main() -> eframe::Result {
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

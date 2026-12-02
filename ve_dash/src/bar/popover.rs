@@ -108,30 +108,23 @@ fn content(
             }
         }
         Popover::Choice { options, selected } => {
-            choice_list(ui, m, own, options, *selected, out, first);
+            choice_list(ui, own, options, *selected, out, first);
         }
     }
 }
 
-/// A choice's options, the selected one marked; a pick reports it and closes the popover. Disabled (inside the
-/// fold), the options show but cannot be picked, under the reason.
+/// A choice's options, the selected one marked; a pick reports it and closes the popover. An off choice never
+/// gets here: it opens nothing, and in the fold its reason shows instead.
 fn choice_list(
     ui: &mut Ui,
-    m: &Metrics,
     own: Own<'_>,
     options: &[String],
     selected: usize,
     out: &mut BarOutput,
     first: &mut First,
 ) {
-    if let Some(why) = own.disabled {
-        ui.label(RichText::new(why).color(m.tokens.colors.text_muted));
-    }
     for (i, option) in options.iter().enumerate() {
-        let r = ui.add_enabled(
-            own.disabled.is_none(),
-            egui::Button::selectable(i == selected, option),
-        );
+        let r = ui.add(egui::Button::selectable(i == selected, option));
         if r.clicked() {
             out.chosen = Some((own.id.to_owned(), i));
             ui.close();
