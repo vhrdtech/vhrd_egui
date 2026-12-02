@@ -9,7 +9,6 @@ repository.workspace = true
 
 [dependencies]
 egui.workspace = true
-eframe.workspace = true
 erased-serde.workspace = true
 typetag.workspace = true
 inventory.workspace = true

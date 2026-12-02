@@ -145,7 +145,7 @@ test/example code that never ships to wasm, e.g. `ve_settle`'s sandbox example a
 lookup and Hyprland listener, which are cfg'd off on wasm32) carry a local `#[allow(clippy::disallowed_methods)]`
 with a short reason; a new one needs the same conscious annotation, not a blanket allow.
 
-Not web crates, and why: `ve_widget` (eframe with default features, tokio, `typetag` and `inventory`, which need
+Not web crates, and why: `ve_widget` (tokio, `typetag` and `inventory`, which need
 `ctor` support on wasm), `ve_shell` (`ve_theme::Look` is native-only), `ve_app` (egui_tiles, eframe
 persistence), `ve_spacemouse` (a Unix socket and a thread), `ve_view3d` (on `ve_spacemouse`; not checked on wasm
 yet), `ve_gpu` (its shaders keep WebGL2's limits and `headless` is cfg'd off on wasm32, but the crate is not

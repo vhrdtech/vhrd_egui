@@ -4080,7 +4080,6 @@ dependencies = [
 name = "ve_widget"
 version = "0.39.0"
 dependencies = [
- "eframe",
  "egui",
  "erased-serde",
  "inventory",
