@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-02
+
 ### Added
 
 - `ve_shell`: the shell's chrome on a plain `egui::Context`, without eframe or winit; state through `Load` / `Save` (CHR-14).
