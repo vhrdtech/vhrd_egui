@@ -1,24 +1,20 @@
 //! The shell's own windows: Settings (CHR-10's panel), About (the app menu, BAS-4), Debug (WID-8).
 
 use egui::{Ui, Window};
-use egui_tiles::Behavior as _;
 use ve_dash::ProgressStrip;
-use ve_frame::{SlotId, ViewportSlot};
 use ve_theme::props::Segmented;
 use ve_theme::settings::{Setting, SettingsPanel, SettingsUi};
 use ve_theme::topbar::{BadgePlace, FieldMode, MenuButton, MenuStyle, WindowControls};
 use ve_theme::{Density, LightStyle};
-use ve_widget::context::Context;
 
-use crate::state::{State, Widgets};
-use crate::tiles::{Behavior, Pass};
-use crate::{PALETTE_NOT_BUILT, Shell, ShellOptions};
+use crate::state::State;
+use crate::{Body, PALETTE_NOT_BUILT, Shell, ShellOptions};
 
 /// The Settings window's size when it first opens, points.
 const SETTINGS_SIZE: [f32; 2] = [720.0, 480.0];
 
 /// Draw whichever windows are open.
-pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell) {
+pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) {
     let about = shell.state.windows.about;
     if about {
         let mut open = true;
@@ -34,9 +30,7 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell) {
     }
     let Shell {
         state,
-        behavior,
         options,
-        cx,
         look,
         ..
     } = shell;
@@ -45,26 +39,20 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell) {
         .open(&mut open)
         .collapsible(true)
         .default_size(SETTINGS_SIZE)
-        .show(ctx, |ui| settings(ui, state, options, cx, look));
+        .show(ctx, |ui| settings(ui, state, options, look));
     state.windows.settings = open;
-    let windows = &mut state.windows;
     Window::new("Debug")
-        .open(&mut windows.debug)
+        .open(&mut state.windows.debug)
         .collapsible(true)
         .scroll([true, true])
         .show(ctx, |ui| {
-            debug(ui, &mut state.tree, &mut state.widgets, behavior)
+            body.debug(ui);
+            ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });
 }
 
 /// The settings: appearance (theme, colours, density, lights), the top bar, the bottom bar, the app's own.
-fn settings(
-    ui: &mut Ui,
-    state: &mut State,
-    options: &mut ShellOptions,
-    cx: &Context,
-    look: &ve_theme::Look,
-) {
+fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &ve_theme::Look) {
     let State {
         settings_page,
         colors,
@@ -76,13 +64,13 @@ fn settings(
     } = state;
     let app_name = options.app_name.clone();
     let app_settings = &mut options.settings;
-    let _ = SettingsPanel::new("ve_app.settings").show(ui, settings_page, |s| {
+    let _ = SettingsPanel::new("ve_shell.settings").show(ui, settings_page, |s| {
         appearance(s, look, colors, density, lights);
         top_bar_settings(s, top_bar);
         bottom_bar_settings(s, bottom_bar);
         if let Some(app) = app_settings {
             s.category("app", &app_name, "Settings of this app", |s| {
-                s.custom("app.settings", &[], |ui| app(ui, cx));
+                s.custom("app.settings", &[], |ui| app(ui));
             });
         }
     });
@@ -330,86 +318,4 @@ fn choice<T: Clone + PartialEq + Send + Sync + 'static>(
         }
         seg.show(ui)
     });
-}
-
-fn debug(
-    ui: &mut Ui,
-    tree: &mut crate::state::Tree,
-    widgets: &mut Widgets,
-    behavior: &mut Behavior,
-) {
-    ui.collapsing("Tab bars", |ui| behavior.settings_ui(ui));
-    // Only the titles are asked of this pass; nothing is drawn or picked through it.
-    let (moves, mut picked) = (ve_frame::Moves::default(), Vec::new());
-    let mut pass = Pass {
-        behavior,
-        widgets,
-        moves: &moves,
-        picked: &mut picked,
-        viewport: ViewportSlot::MAIN,
-    };
-    ui.collapsing("Active tiles", |ui| {
-        for tile_id in tree.active_tiles() {
-            let name = pass.tab_title_for_tile(&tree.tiles, tile_id);
-            ui.label(format!("{} - {tile_id:?}", name.text()));
-        }
-    });
-    ui.collapsing("Tile tree", |ui| {
-        if let Some(root) = tree.root() {
-            tree_ui(ui, &mut pass, &mut tree.tiles, root);
-        }
-    });
-    ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
-}
-
-/// One tile with its visibility and container kind, then its children.
-fn tree_ui(
-    ui: &mut Ui,
-    behavior: &mut Pass<'_>,
-    tiles: &mut egui_tiles::Tiles<SlotId>,
-    tile_id: egui_tiles::TileId,
-) {
-    // The title before the tile is taken out below.
-    let text = format!(
-        "{} - {tile_id:?}",
-        behavior.tab_title_for_tile(tiles, tile_id).text()
-    );
-    // Take the tile out to borrow the rest of `tiles` for the children.
-    let Some(mut tile) = tiles.remove(tile_id) else {
-        log::debug!("ve_app: missing tile {tile_id:?}");
-        return;
-    };
-    egui::collapsing_header::CollapsingState::load_with_default_open(
-        ui.ctx(),
-        ui.id().with((tile_id, "tree")),
-        true,
-    )
-    .show_header(ui, |ui| {
-        ui.label(text);
-        let mut visible = tiles.is_visible(tile_id);
-        ui.checkbox(&mut visible, "Visible")
-            .on_hover_text("Hide the tile without closing it");
-        tiles.set_visible(tile_id, visible);
-    })
-    .body(|ui| {
-        if let egui_tiles::Tile::Container(container) = &mut tile {
-            let mut kind = container.kind();
-            egui::ComboBox::from_label("Kind")
-                .selected_text(format!("{kind:?}"))
-                .show_ui(ui, |ui| {
-                    for k in egui_tiles::ContainerKind::ALL {
-                        ui.selectable_value(&mut kind, k, format!("{k:?}"));
-                    }
-                })
-                .response
-                .on_hover_text("Tabs, horizontal or vertical split, or grid");
-            if kind != container.kind() {
-                container.set_kind(kind);
-            }
-            for child in container.children_vec() {
-                tree_ui(ui, behavior, tiles, child);
-            }
-        }
-    });
-    tiles.insert(tile_id, tile);
 }

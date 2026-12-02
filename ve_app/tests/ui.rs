@@ -37,7 +37,7 @@ fn options() -> ShellOptions {
 /// `options` made the same on every machine and run: a fixed build, the brand colours whatever the desktop
 /// theme, no window controls whatever the desktop, and the frame readout on a clock that does not move.
 fn fixed(mut options: ShellOptions) -> ShellOptions {
-    options.build_info = BuildInfo {
+    options.shell.build_info = BuildInfo {
         name: "shell_demo",
         version: "1.2.3",
         git_sha: "abc1234",
@@ -45,7 +45,7 @@ fn fixed(mut options: ShellOptions) -> ShellOptions {
         debug: false,
         commit_unix: None,
     };
-    options.desktop_theme = None;
+    options.shell.desktop_theme = None;
     let rec =
         RingRecorder::with_clock(Settings::default(), ManualClock::new()).expect("valid settings");
     options
@@ -421,7 +421,7 @@ fn shell_snapshot() {
 fn colours_follow_the_desktop_theme_and_the_setting() {
     let file = tokyo_night("follow");
     let mut opts = options();
-    opts.desktop_theme = Some(file.clone());
+    opts.shell.desktop_theme = Some(file.clone());
     let mut h = harness(opts);
     let accent = |h: &Harness<'_, Shell>| {
         ve_theme::Tokens::of(&h.ctx, egui::Theme::Dark)
@@ -451,7 +451,7 @@ fn colours_follow_the_desktop_theme_and_the_setting() {
 fn snapshot_with_a_desktop_theme() {
     let file = tokyo_night("snapshot");
     let mut opts = options();
-    opts.desktop_theme = Some(file.clone());
+    opts.shell.desktop_theme = Some(file.clone());
     let mut h = harness(opts);
     h.run();
     h.snapshot("shell_tokyo_night");
@@ -750,7 +750,8 @@ fn side_panel_collapses_hides_and_is_restored() {
     h.run();
     let mut storage = MemStorage::default();
     eframe::App::save(h.state_mut(), &mut storage);
-    let saved = storage.0.values().next().expect("saved").clone();
+    let saved = storage.0.get(CHROME_KEY).expect("saved").clone();
+    let widgets = storage.0.get(WIDGETS_KEY).expect("saved").clone();
     let storage: &'static MemStorage = Box::leak(Box::new(storage));
     let mut h = restored(storage, options());
     h.run();
@@ -764,7 +765,8 @@ fn side_panel_collapses_hides_and_is_restored() {
         "\"side_panel_open\":true,\"side_panel_was\":",
     );
     let mut storage = MemStorage::default();
-    storage.0.insert(storage_key(), old);
+    storage.0.insert(CHROME_KEY.to_owned(), old);
+    storage.0.insert(WIDGETS_KEY.to_owned(), widgets);
     let storage: &'static MemStorage = Box::leak(Box::new(storage));
     let mut h = restored(storage, options());
     h.run();
@@ -779,10 +781,34 @@ fn side_panel_collapses_hides_and_is_restored() {
     );
 }
 
-/// The key the shell saves its state under.
-fn storage_key() -> String {
+/// The keys the shell saves under: the chrome's state (`ve_shell`) and the widgets with their tiles.
+const CHROME_KEY: &str = "ve_shell";
+const WIDGETS_KEY: &str = "ve_app_shell";
+
+/// A save from before the chrome moved to `ve_shell` (CHR-14), the chrome's fields beside the widgets, still
+/// loads its widgets.
+#[test]
+fn a_save_from_before_the_split_keeps_its_widgets() {
+    let mut h = harness(options());
+    h.state_mut()
+        .open_widget(Box::new(demo::widgets::Note::default()));
     let mut storage = MemStorage::default();
-    let mut fresh = harness(options());
-    eframe::App::save(fresh.state_mut(), &mut storage);
-    storage.0.into_keys().next().expect("one key")
+    eframe::App::save(h.state_mut(), &mut storage);
+    let chrome = storage.0.remove(CHROME_KEY).expect("the chrome's state");
+    let widgets = storage.0.remove(WIDGETS_KEY).expect("the widgets");
+    let chrome_fields = chrome
+        .strip_prefix('{')
+        .and_then(|c| c.split_once("],"))
+        .map(|(_version, rest)| rest)
+        .expect("the chrome's fields after its version");
+    let widget_fields = widgets.strip_suffix('}').expect("a JSON object");
+    let old = format!("{widget_fields},{chrome_fields}");
+    storage.0.insert(WIDGETS_KEY.to_owned(), old);
+    let storage: &'static MemStorage = Box::leak(Box::new(storage));
+    let h = restored(storage, options());
+    assert_eq!(
+        h.state().widgets().count(),
+        3,
+        "the widgets of the old save"
+    );
 }

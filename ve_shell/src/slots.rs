@@ -1,5 +1,5 @@
 //! What the app puts into the shell each frame (zyablik's G3): items in the top and bottom bars, the contents of
-//! the left and right side panels, and the centre in place of the tiles; and what came back.
+//! the left and right side panels, and the centre; and what came back.
 
 use egui::Ui;
 use ve_basics::actions::Fired;
@@ -142,8 +142,8 @@ impl<'a> Slots<'a> {
         self
     }
 
-    /// The centre is the app's one view instead of the tiles of widgets (a single-view app). Floating and other
-    /// OS windows of widgets still show.
+    /// The centre is the app's one view (a single-view app), in place of what the [`crate::Body`] draws there;
+    /// the body still draws over it (`ve_app`: floating widgets, other OS windows).
     pub fn centre(mut self, add: impl FnOnce(&mut Ui) + 'a) -> Self {
         self.centre = Some(Centre::One(Box::new(add)));
         self

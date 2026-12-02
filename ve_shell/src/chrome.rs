@@ -10,7 +10,7 @@ use ve_theme::{Chrome, Tokens, Tone};
 
 use crate::slots::{Draw, PanelFill, TopItem};
 use crate::state::State;
-use crate::{RESETS, Shell, actions};
+use crate::{Body, Shell, actions};
 
 /// Characters of the frame readout's value ("16.7 ms", "idle").
 const FRAME_CHARS: usize = 7;
@@ -42,6 +42,7 @@ pub(crate) fn apply_look(ctx: &egui::Context, state: &State) {
 pub(crate) fn top_bar(
     shell: &mut Shell,
     ui: &mut Ui,
+    body: &mut dyn Body,
     document: Option<(&str, &str, bool)>,
     left: Vec<TopItem<'_>>,
     right: Vec<TopItem<'_>>,
@@ -55,9 +56,9 @@ pub(crate) fn top_bar(
     } = shell;
     let brand = Brand::new(&options.app_name, &options.build_info)
         .description(&options.description)
-        .resets(RESETS)
+        .resets(&options.resets)
         .logo(options.logo.clone());
-    let out = Panel::top("ve_app_top_bar")
+    let out = Panel::top("ve_shell_top_bar")
         .exact_size(height)
         .resizable(false)
         .show_separator_line(false)
@@ -82,7 +83,7 @@ pub(crate) fn top_bar(
         })
         .inner;
     for p in &out.problems {
-        log::debug!("ve_app: top bar: {p:?}");
+        log::debug!("ve_shell: top bar: {p:?}");
     }
     for refused in &out.refused {
         shell
@@ -90,7 +91,7 @@ pub(crate) fn top_bar(
             .push(Message::new(Tone::Neutral, refused.to_string()));
     }
     if out.app_menu == Some(AppMenuAction::ResetStorage) {
-        shell.reset_storage(ui.ctx());
+        shell.reset_storage(ui.ctx(), body);
     }
     out
 }
@@ -114,7 +115,7 @@ pub(crate) fn bottom_bar(
         messages,
         ..
     } = shell;
-    Panel::bottom("ve_app_bottom_bar")
+    Panel::bottom("ve_shell_bottom_bar")
         .exact_size(height)
         .resizable(false)
         .show_separator_line(false)
@@ -167,13 +168,11 @@ pub(crate) fn panels(
     left: Option<PanelFill<'_>>,
     right: Option<PanelFill<'_>>,
 ) -> (Option<PanelResponse<()>>, Option<PanelResponse<()>>) {
-    let Shell {
-        options, state, cx, ..
-    } = shell;
+    let Shell { options, state, .. } = shell;
     let left = match (left, &mut options.side_panel) {
         (Some(fill), _) => Some(panel(
             ui,
-            "ve_app_side_panel",
+            "ve_shell_side_panel",
             fill,
             &mut state.side_panel,
             true,
@@ -181,11 +180,11 @@ pub(crate) fn panels(
         (None, Some(add)) => {
             let fill = PanelFill {
                 title: &options.side_panel_title,
-                add: Box::new(|ui: &mut Ui| add(ui, cx)),
+                add: Box::new(|ui: &mut Ui| add(ui)),
             };
             Some(panel(
                 ui,
-                "ve_app_side_panel",
+                "ve_shell_side_panel",
                 fill,
                 &mut state.side_panel,
                 true,
@@ -196,7 +195,7 @@ pub(crate) fn panels(
     let right = match (right, &mut options.right_panel) {
         (Some(fill), _) => Some(panel(
             ui,
-            "ve_app_right_panel",
+            "ve_shell_right_panel",
             fill,
             &mut state.right_panel,
             false,
@@ -204,11 +203,11 @@ pub(crate) fn panels(
         (None, Some(add)) => {
             let fill = PanelFill {
                 title: &options.right_panel_title,
-                add: Box::new(|ui: &mut Ui| add(ui, cx)),
+                add: Box::new(|ui: &mut Ui| add(ui)),
             };
             Some(panel(
                 ui,
-                "ve_app_right_panel",
+                "ve_shell_right_panel",
                 fill,
                 &mut state.right_panel,
                 false,

@@ -1,0 +1,239 @@
+//! The chrome on the review app: the top bar's menus with the app's actions, its slot item, both side panels
+//! resizing and keeping their widths, the bottom bar's controls, a split whose ratio survives a restart, Quit,
+//! and the whole window at 1600 and 900 px in both themes.
+
+use egui::{Key, Modifiers, Pos2, Theme, ViewportCommand, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use ve_shell::MemoryStorage;
+
+use crate::review::{FOLLOW, PLAY, options};
+use crate::{App, button, click, harness, harness_sized, harness_with, pclick, press_release};
+
+/// The top bar holds the shell's menus and the app's, each entry an action; the app's fire to the app. Nothing
+/// of the widget tiles (open widget, reset layout) is there.
+#[test]
+fn menus_hold_the_shell_and_the_app_actions() {
+    let mut h = harness();
+    for (menu, entries) in [
+        ("File", &["Settings…", "Quit"][..]),
+        ("View", &["Left panel", "Right panel", "Dark theme"]),
+        ("Windows", &["Debug", "Center on screen"]),
+        ("Help", &["About", "Reset UI memory"]),
+        ("Transport", &["Play", "Follow playhead"]),
+    ] {
+        click(&mut h, menu);
+        for entry in entries {
+            assert!(button(&h, entry).is_some(), "menu {menu} must have {entry}");
+        }
+        if menu == "View" {
+            for absent in ["Open widget", "Reset layout"] {
+                assert!(button(&h, absent).is_none(), "no {absent} without widgets");
+            }
+        }
+        h.key_press(Key::Escape);
+        h.run();
+    }
+    // Play is off until a broadcast is open, and says why.
+    click(&mut h, "Transport");
+    assert!(
+        h.query_by_label("Nothing to play: open a broadcast first")
+            .is_some()
+    );
+    h.key_press(Key::Escape);
+    h.run();
+    click(&mut h, "bench-18nov2026");
+    click(&mut h, "Transport");
+    // The menu's Play, not the bottom bar's.
+    let entry = h
+        .query_all_by_label("Play")
+        .map(|n| n.rect().center())
+        .min_by(|a, b| a.y.total_cmp(&b.y))
+        .expect("Play in the menu");
+    pclick(&mut h, entry);
+    assert!(h.state().review().playing);
+    assert_eq!(
+        h.state().review().log.last().map(String::as_str),
+        Some(PLAY)
+    );
+    click(&mut h, "Transport");
+    click(&mut h, "Follow playhead");
+    assert!(!h.state().review().follow, "the toggle went off");
+    assert_eq!(
+        h.state().review().log.last().map(String::as_str),
+        Some(FOLLOW)
+    );
+}
+
+/// The app's key fires its action; while the action is off the key says why on the bottom bar.
+#[test]
+fn keys_fire_the_apps_actions() {
+    let mut h = harness();
+    h.key_press(Key::K);
+    h.run();
+    assert!(!h.state().review().playing);
+    assert!(
+        h.query_by_label_contains("Nothing to play: open a broadcast first")
+            .is_some(),
+        "the refusal is on the bottom bar"
+    );
+    click(&mut h, "bench-18nov2026");
+    h.key_press(Key::K);
+    h.run();
+    assert!(h.state().review().playing);
+}
+
+/// The build badge opens the app menu; the theme button switches the theme; the settings button opens the
+/// settings window, which lists the chrome's settings.
+#[test]
+fn badge_theme_and_settings() {
+    let mut h = harness();
+    click(&mut h, ve_basics::BADGE_HOVER);
+    assert!(h.query_by_label("Reset storage to defaults…").is_some());
+    h.key_press(Key::Escape);
+    h.run();
+    assert_eq!(h.ctx.theme(), Theme::Dark);
+    click(&mut h, "Dark theme");
+    assert_eq!(h.ctx.theme(), Theme::Light);
+    click(&mut h, "Settings…");
+    for row in ["Density", "Status lights"] {
+        assert!(h.query_by_label_contains(row).is_some(), "settings: {row}");
+    }
+}
+
+/// The app's top bar item works.
+#[test]
+fn the_top_bar_slot_item_works() {
+    let mut h = harness();
+    h.get_by_label("Import…").click();
+    h.run();
+    assert_eq!(h.state().review().log, ["import"]);
+}
+
+/// The bottom bar's controls: a button off with its reason, then on; a toggle; a choice; a popover.
+#[test]
+fn bottom_bar_controls() {
+    let mut h = harness();
+    assert!(h.get_by_label("Play").accesskit_node().is_disabled());
+    click(&mut h, "bench-18nov2026");
+    h.get_by_label("Play").click();
+    h.run();
+    assert!(h.state().review().playing);
+    h.get_by_label("Follow").click();
+    h.run();
+    assert!(!h.state().review().follow);
+    h.get_by_label("Load 50 %").click();
+    h.run();
+    h.get_by_label("80 %").click();
+    h.run();
+    assert_eq!(h.state().review().load, 7);
+    h.get_by_label("3 units").click();
+    h.run();
+    h.get_by_label("decoder · running");
+}
+
+/// The place of the resize handle of the panel or split named `title`.
+fn handle(h: &Harness<'_, App>, title: &str) -> Pos2 {
+    h.get_by_label(&format!("Resize {title}")).rect().center()
+}
+
+fn drag(h: &mut Harness<'_, App>, from: Pos2, by: egui::Vec2) {
+    h.hover_at(from);
+    h.step();
+    h.drag_at(from);
+    h.step();
+    h.hover_at(from + by);
+    h.step();
+    h.drop_at(from + by);
+    h.run();
+}
+
+/// Both side panels resize and keep their widths, the split keeps its ratio, all of it through a restart that
+/// reads what [`ve_shell::Shell::save`] wrote.
+#[test]
+fn panels_and_split_keep_their_sizes_through_a_restart() {
+    let mut h = harness();
+    let left = handle(&h, "Broadcasts");
+    drag(&mut h, egui::pos2(left.x, 400.0), vec2(60.0, 0.0));
+    let right = handle(&h, "Decision");
+    drag(&mut h, egui::pos2(right.x, 400.0), vec2(-80.0, 0.0));
+    let split = handle(&h, "Frames and Timeline");
+    drag(&mut h, split, vec2(0.0, -90.0));
+    let rect = |h: &Harness<'_, App>, l: &str| h.get_by_label(l).rect();
+    let before = (
+        handle(&h, "Broadcasts").x,
+        handle(&h, "Decision").x,
+        rect(&h, "Frames").bottom(),
+    );
+    assert!(
+        (before.0 - left.x - 60.0).abs() <= 2.0,
+        "left grew: {before:?}"
+    );
+    assert!(
+        (right.x - before.1 - 80.0).abs() <= 2.0,
+        "right grew: {before:?}"
+    );
+
+    let mut storage = MemoryStorage::new();
+    h.state().review().shell.save(&mut storage);
+    let h = harness_with(options(), Some(storage), vec2(1600.0, 900.0), Theme::Dark);
+    let after = (
+        handle(&h, "Broadcasts").x,
+        handle(&h, "Decision").x,
+        rect(&h, "Frames").bottom(),
+    );
+    assert_eq!(before, after, "the same sizes after a restart");
+}
+
+/// *View → Right panel* hides the right panel behind its edge tab and brings it back; the left one keeps
+/// Ctrl+B.
+#[test]
+fn panels_hide_and_come_back() {
+    let mut h = harness();
+    click(&mut h, "View");
+    click(&mut h, "Right panel");
+    assert!(
+        h.query_by_label("Candidates and the decision bar go here.")
+            .is_none()
+    );
+    click(&mut h, "View");
+    click(&mut h, "Right panel");
+    h.get_by_label("Candidates and the decision bar go here.");
+    h.key_press_modifiers(Modifiers::COMMAND, Key::B);
+    h.run();
+    assert!(
+        h.query_by_label("bench-18nov2026").is_none(),
+        "the left panel is on its rail"
+    );
+}
+
+/// *File → Quit* closes the window through egui at once: nothing is busy without a body.
+#[test]
+fn quit_closes_the_window() {
+    let mut h = harness();
+    click(&mut h, "File");
+    let quit = button(&h, "Quit").expect("Quit in File");
+    press_release(&mut h, quit);
+    let closes = h
+        .output()
+        .viewport_output
+        .values()
+        .any(|v| v.commands.contains(&ViewportCommand::Close));
+    assert!(closes, "Quit asks egui to close the window");
+    assert!(h.query_by_label_contains("busy").is_none(), "no dialog");
+}
+
+/// The whole window at 1600 and 900 px wide in both themes, a broadcast open.
+#[test]
+fn shell_snapshots() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for width in [1600.0, 900.0] {
+        for (theme, t) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
+            let mut h = harness_sized(vec2(width, 720.0), theme);
+            h.state_mut().review_mut().open = Some(0);
+            h.run();
+            h.snapshot(format!("shell_{width}_{t}"));
+            results.extend(h.take_snapshot_results());
+        }
+    }
+}

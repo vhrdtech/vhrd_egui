@@ -77,11 +77,12 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   outline, the honeycomb pack); with the feature `frame`, `frames.rs` draws `ve_frame` widgets on the bodies
   (`Frames`: outline and size from the frame, pop out and back, the size pick for frames on auto). The sandbox example (real frames in two scenes, rectangles and hexagons);
   its kittests include the example; `tests/scenes.rs` keeps the first plain-box scenes as headless worlds.
-- `ve_app/` — the application shell apps are built on: `Shell` (an `eframe::App`) on the chrome (top bar, a
-  left and a right side panel, bottom bar; `chrome.rs`, the actions in `actions.rs`), egui_tiles of widgets
-  opened from the `WidgetInfo` registry or the app's own view (`Shell::show` with `Slots`, `slots.rs`), About /
-  Settings / Debug windows, persisted layout, quit dialog for busy widgets; `ve_app::prelude` for widget code,
-  the `shell_demo` and `slots_demo` examples.
+- `ve_shell/` — the shell's chrome on a plain `egui::Context`, no eframe (`just check-shell-deps`): top bar, two
+  side panels, bottom bar (`chrome.rs`), the shell's actions (`actions.rs`), `Slots` (`slots.rs`), Settings /
+  About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest.
+- `ve_app/` — the shell of eframe apps: `Shell` (an `eframe::App`) on `ve_shell`'s chrome with egui_tiles of
+  widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`;
+  `ve_app::prelude` for widget code, the `shell_demo` and `slots_demo` examples.
 - `ve_spacemouse/` — 3D mouse input through spacenavd: `SpaceMouse` (the socket client on a thread, `client.rs`;
   the protocol in `event.rs`; `FakeSpacenavd` in `fake.rs` for tests), `Mapping` and `Nav` (`mapping.rs`), the
   calibrate step (`calibrate.rs`) and `mapping_ui` (`settings_ui.rs`), `PieMenu` (`pie.rs`); the demo example.
@@ -144,10 +145,11 @@ test/example code that never ships to wasm, e.g. `ve_settle`'s sandbox example a
 lookup and Hyprland listener, which are cfg'd off on wasm32) carry a local `#[allow(clippy::disallowed_methods)]`
 with a short reason; a new one needs the same conscious annotation, not a blanket allow.
 
-Not web crates, and why: `ve_widget` (eframe with default features, tokio, `typetag` and `inventory`, which need
-`ctor` support on wasm), `ve_app` (egui_tiles, eframe persistence), `ve_spacemouse` (a Unix socket and a thread),
-`ve_view3d` (on `ve_spacemouse`; not checked on wasm yet), `ve_gpu` (its shaders keep WebGL2's limits and
-`headless` is cfg'd off on wasm32, but the crate is not checked on wasm yet).
+Not web crates, and why: `ve_widget` (tokio, `typetag` and `inventory`, which need
+`ctor` support on wasm), `ve_shell` (`ve_theme::Look` is native-only), `ve_app` (egui_tiles, eframe
+persistence), `ve_spacemouse` (a Unix socket and a thread), `ve_view3d` (on `ve_spacemouse`; not checked on wasm
+yet), `ve_gpu` (its shaders keep WebGL2's limits and `headless` is cfg'd off on wasm32, but the crate is not
+checked on wasm yet).
 
 ## UI guide rules
 

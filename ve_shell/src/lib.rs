@@ -1,0 +1,563 @@
+//! The application shell's chrome on a plain [`egui::Context`]: the top bar, a left and a right side panel, the
+//! bottom bar, the centre the app fills, the Settings / About / Debug windows and a state that survives restarts
+//! (CHR-11, CHR-14, K10 of the chrome design). It needs no eframe and no winit: the host is whatever runs egui
+//! (an eframe app, a headless test harness, a CPU rasteriser), and the state goes through [`Load`] and [`Save`].
+//! `ve_app` builds its shell of widget tiles on it and has the eframe adapters.
+//!
+//! ```ignore
+//! let mut shell = ve_shell::Shell::new(ctx, storage, ve_shell::ShellOptions::new("Review", build_info)
+//!     .actions(my_actions())
+//!     .slot_panels(true, true));
+//! // each frame, from the root `Ui`:
+//! let out = shell.show(ui, Slots::new()
+//!     .left("Broadcasts", |ui| broadcasts(ui))
+//!     .centre_split("review", Split::vertical("review"), |ui| frames(ui), |ui| timeline(ui)));
+//! for fired in &out.fired { run(fired.id); }
+//! // when the host saves:
+//! shell.save(storage_mut);
+//! ```
+//!
+//! [`Shell::new`] turns on the VHRD theme (`ve_theme::Look`: following the desktop theme by default, a setting in
+//! the Settings window, THM-18) and non-selectable labels (`ve_basics::setup_labels`) and restores the saved
+//! state.
+//!
+//! - Top bar (`ve_theme::topbar::TopBar`, CHR-8): the app's name and logo ([`ShellOptions::logo`]), the menus,
+//!   the app's slot items, the build badge (the app menu of `ve_basics::AppMenu`, BAS-4: name, description,
+//!   build, reset storage to defaults), the theme and settings buttons, window controls where the desktop has
+//!   none. Every entry is an action of one registry (`ve_basics::actions`, CHR-1; [`Shell::actions_mut`]): the
+//!   shell's *File* (Settings, Quit), *View* (the panels, theme), *Windows* (Debug, center), *Help* (About, reset
+//!   UI memory), and the app's own ([`ShellOptions::actions`]).
+//! - Side panels (`ve_theme::panel::SidePanel`, CHR-6): a left and a right one, each docking, floating,
+//!   collapsing to its rail, hiding behind an edge tab and resizing; their places and widths are saved.
+//! - Bottom bar (`ve_dash::BottomBar`, CHR-5): the app's items, the session's messages ([`Shell::messages`]),
+//!   background jobs ([`Shell::jobs`]) and the frame-time readout.
+//! - The centre: what the app gives in [`Slots`] (one view, or two with a [`ve_theme::split::Split`] whose
+//!   ratio is saved), else what the [`Body`] draws.
+//! - Windows: Settings (`ve_theme::settings::SettingsPanel`, CHR-10: appearance, density, the bars, the app's
+//!   own [`ShellOptions::settings`]), About, Debug (the body's sections, egui inspection).
+//! - Quit: closes the window through `egui::ViewportCommand::Close`; while [`Body::busy`] names something, it
+//!   asks first.
+//! - [`Repainter`]: a cheap handle background tasks use to wake the UI.
+//! - Frame recording (WID-11): every frame goes into a `ve_basics::perf` recorder ([`ShellOptions::recorder`],
+//!   on by default), one frame across egui's passes, with egui's repaint causes and what the host tells
+//!   [`Shell::host_frame`] (its CPU time of the whole frame, the monitor's refresh rate). [`Shell::readout`]
+//!   holds the numbers to show (the bottom bar's frame readout); once frames stop, the shell wakes once to show
+//!   the readout as idle, and that frame is not recorded.
+//!
+//! Persistence: with [`ShellOptions::persist`] (default on) the side panels, splits, the bars' settings and open
+//! windows are saved under one key. A saved state is dropped (with a log line) when it no longer deserializes or
+//! when [`ShellOptions::layout_version`] changed.
+
+mod actions;
+mod chrome;
+mod close_dialog;
+mod perf;
+mod repainter;
+mod slots;
+mod state;
+mod storage;
+mod windows;
+
+pub use actions::{
+    ABOUT, CENTER, DEBUG, LEFT_PANEL, PALETTE_NOT_BUILT, QUIT, RESET_UI_MEMORY, RIGHT_PANEL,
+    SETTINGS, THEME,
+};
+pub use perf::{CAUSES_PER_FRAME_MAX, LOGIC_SCOPE};
+pub use repainter::Repainter;
+pub use slots::{ShellOutput, Slots};
+pub use storage::{Load, MemoryStorage, Save};
+
+use std::time::Duration;
+
+use egui::{CentralPanel, Ui};
+use ve_basics::actions::{Action, Actions, Fired};
+use ve_basics::perf::{Readout, Recorder, Shown};
+use ve_basics::{AppMenu, BuildInfo};
+use ve_dash::{Jobs, Message, Messages};
+use ve_theme::Tone;
+use ve_theme::topbar::{Desktop, Logo};
+
+use crate::close_dialog::CloseDialog;
+use crate::slots::Centre;
+use crate::state::State;
+
+/// Draws a part of the shell the app fills in for the whole run (a side panel, the app's settings).
+pub type UiFn = Box<dyn FnMut(&mut Ui)>;
+
+/// What the shell needs to know about the app. Build with [`ShellOptions::new`] and the setters.
+pub struct ShellOptions {
+    /// Shown in the top bar, the app menu and the quit dialog.
+    pub app_name: String,
+    /// One or two sentences for the app menu: what the app is for.
+    pub description: String,
+    /// The app's build info, `ve_basics::build_info!()` in the app crate: the top bar's badge.
+    pub build_info: BuildInfo,
+    /// The mark in the top bar's logo slot; `Logo::None` starts the name at the bar's edge.
+    pub logo: Logo<'static>,
+    /// The app's own actions: their menus join the shell's in the top bar, their keys work everywhere, and
+    /// [`ShellOutput::fired`] names them when they run.
+    pub actions: Vec<Action>,
+    /// Save and restore the state ([`Shell::new`], [`Shell::save`]).
+    pub persist: bool,
+    /// Bump when the default layout or the meaning of the saved state changes: saves with another number are
+    /// dropped at startup.
+    pub layout_version: u32,
+    /// What *Reset storage to defaults* puts back, in its confirm dialog.
+    pub resets: String,
+    /// Contents of the left side panel; [`Slots::left`] gives it per frame instead.
+    pub side_panel: Option<UiFn>,
+    /// The left side panel's title, in its header and on its edge tab.
+    pub side_panel_title: String,
+    /// Contents of the right side panel; [`Slots::right`] gives it per frame instead.
+    pub right_panel: Option<UiFn>,
+    /// The right side panel's title.
+    pub right_panel_title: String,
+    /// The app fills the left and the right panel through [`Slots`] (each `true` adds its *View* entry).
+    pub slot_panels: [bool; 2],
+    /// The app's part of the Settings window, a category of its own.
+    pub settings: Option<UiFn>,
+    /// The desktop theme's colours file the shell follows while the colour setting says *Desktop theme*
+    /// (THM-18): omarchy's by default ([`ve_theme::omarchy_colors_path`]); `None` for none (tests: the brand
+    /// colours whatever the machine's theme).
+    pub desktop_theme: Option<std::path::PathBuf>,
+    /// The desktop for the top bar's window controls; `None` detects it from the environment (tests set it).
+    pub desktop: Option<Desktop>,
+    /// Where frames are recorded; `None` for a `ve_basics::perf::RingRecorder` with the default settings,
+    /// recording (setting S18; turn it off through the recorder).
+    pub recorder: Option<Recorder>,
+    /// How the shown performance numbers refresh (settings S15, S16): a `Readout::new(settings)`, which refuses
+    /// settings out of range with a typed error.
+    pub readout: Readout,
+    /// The frame time on the bottom bar's right (on by default).
+    pub frame_readout: bool,
+}
+
+impl ShellOptions {
+    /// Options with a name and build info; persistence on, no panels, no actions of the app.
+    pub fn new(app_name: impl Into<String>, build_info: BuildInfo) -> Self {
+        Self {
+            app_name: app_name.into(),
+            description: String::new(),
+            build_info,
+            logo: Logo::None,
+            actions: Vec::new(),
+            persist: true,
+            layout_version: 0,
+            resets: RESETS.to_owned(),
+            side_panel: None,
+            side_panel_title: String::new(),
+            right_panel: None,
+            right_panel_title: String::new(),
+            slot_panels: [false; 2],
+            settings: None,
+            desktop_theme: ve_theme::omarchy_colors_path(),
+            desktop: None,
+            recorder: None,
+            readout: Readout::default(),
+            frame_readout: true,
+        }
+    }
+
+    /// See [`Self::description`].
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = description.into();
+        self
+    }
+
+    /// See [`Self::logo`].
+    pub fn logo(mut self, logo: Logo<'static>) -> Self {
+        self.logo = logo;
+        self
+    }
+
+    /// See [`Self::actions`]; adds to those given before.
+    pub fn actions(mut self, actions: impl IntoIterator<Item = Action>) -> Self {
+        self.actions.extend(actions);
+        self
+    }
+
+    /// See [`Self::desktop_theme`].
+    pub fn desktop_theme(mut self, path: Option<std::path::PathBuf>) -> Self {
+        self.desktop_theme = path;
+        self
+    }
+
+    /// See [`Self::desktop`].
+    pub fn desktop(mut self, desktop: Desktop) -> Self {
+        self.desktop = Some(desktop);
+        self
+    }
+
+    /// See [`Self::persist`].
+    pub fn persist(mut self, persist: bool) -> Self {
+        self.persist = persist;
+        self
+    }
+
+    /// See [`Self::layout_version`].
+    pub fn layout_version(mut self, version: u32) -> Self {
+        self.layout_version = version;
+        self
+    }
+
+    /// See [`Self::resets`].
+    pub fn resets(mut self, resets: impl Into<String>) -> Self {
+        self.resets = resets.into();
+        self
+    }
+
+    /// See [`Self::side_panel`]: the left panel titled `title` holding what `ui` draws.
+    pub fn side_panel(
+        mut self,
+        title: impl Into<String>,
+        ui: impl FnMut(&mut Ui) + 'static,
+    ) -> Self {
+        self.side_panel_title = title.into();
+        self.side_panel = Some(Box::new(ui));
+        self
+    }
+
+    /// See [`Self::right_panel`]: the right panel titled `title` holding what `ui` draws.
+    pub fn right_panel(
+        mut self,
+        title: impl Into<String>,
+        ui: impl FnMut(&mut Ui) + 'static,
+    ) -> Self {
+        self.right_panel_title = title.into();
+        self.right_panel = Some(Box::new(ui));
+        self
+    }
+
+    /// See [`Self::slot_panels`].
+    pub fn slot_panels(mut self, left: bool, right: bool) -> Self {
+        self.slot_panels = [left, right];
+        self
+    }
+
+    /// See [`Self::settings`].
+    pub fn settings(mut self, ui: impl FnMut(&mut Ui) + 'static) -> Self {
+        self.settings = Some(Box::new(ui));
+        self
+    }
+
+    /// See [`Self::recorder`].
+    pub fn recorder(mut self, recorder: Recorder) -> Self {
+        self.recorder = Some(recorder);
+        self
+    }
+
+    /// See [`Self::readout`].
+    pub fn readout(mut self, readout: Readout) -> Self {
+        self.readout = readout;
+        self
+    }
+
+    /// See [`Self::frame_readout`].
+    pub fn frame_readout(mut self, on: bool) -> Self {
+        self.frame_readout = on;
+        self
+    }
+
+    /// Whether the app has a left and a right panel.
+    fn panels(&self) -> [bool; 2] {
+        [
+            self.side_panel.is_some() || self.slot_panels[0],
+            self.right_panel.is_some() || self.slot_panels[1],
+        ]
+    }
+}
+
+/// What fills the shell besides the app's [`Slots`], called at fixed points of [`Shell::show_with`]: `ve_app`'s
+/// tiles of widgets. Every method has a default that does nothing; an app on slots alone needs no body.
+/// `rec` is the recorder while the frame is recorded.
+pub trait Body {
+    /// The start of the frame, inside its recording, before the chrome.
+    fn begin(&mut self, _rec: Option<&Recorder>) {}
+
+    /// In the central panel, after the app's centre when [`Slots`] gave one; `free` says it gave none and the
+    /// centre is the body's to fill.
+    fn centre(&mut self, _ui: &mut Ui, _rec: Option<&Recorder>, _free: bool) {}
+
+    /// After the central panel, before the fired actions run.
+    fn end(&mut self, _ui: &mut Ui, _rec: Option<&Recorder>) {}
+
+    /// Sections of the Debug window, above egui's own.
+    fn debug(&mut self, _ui: &mut Ui) {}
+
+    /// Run a fired action that is not the shell's; `false` hands it on to the app in [`ShellOutput::fired`].
+    fn action(&mut self, _id: &str) -> bool {
+        false
+    }
+
+    /// What must not be closed now, by name: quitting asks first and lists them.
+    fn busy(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// *Reset storage to defaults* was confirmed: back to the state of a first start.
+    fn reset(&mut self) {}
+}
+
+/// The body of an app on slots alone.
+struct NoBody;
+
+impl Body for NoBody {}
+
+/// The shell. Draw it each frame with [`Shell::show`] (or [`Shell::ui`]) from the root `Ui`.
+pub struct Shell {
+    options: ShellOptions,
+    state: State,
+    close: CloseDialog,
+    repainter: Repainter,
+    /// The fonts and styles, following the desktop theme while the setting says so.
+    look: ve_theme::Look,
+    actions: Actions,
+    jobs: Jobs,
+    messages: Messages,
+    perf: perf::Perf,
+}
+
+impl Shell {
+    /// Set up theme and labels on `ctx` and restore the saved state from `storage` (if
+    /// [`ShellOptions::persist`]).
+    pub fn new(ctx: &egui::Context, storage: Option<&dyn Load>, mut options: ShellOptions) -> Self {
+        let perf = perf::Perf::new(options.recorder.take(), options.readout.clone());
+        ve_basics::perf::install(ctx, perf.recorder.clone());
+        let storage = if options.persist { storage } else { None };
+        let state = State::load(storage, &options);
+        let look =
+            ve_theme::Look::setup_with_path(ctx, state.colors, options.desktop_theme.clone());
+        ve_basics::setup_labels(ctx);
+        let [left, right] = options.panels();
+        let actions = actions::registry(&options.actions, left, right);
+        actions.attach(ctx);
+        Self {
+            options,
+            state,
+            close: CloseDialog::default(),
+            repainter: Repainter::new(ctx.clone()),
+            look,
+            actions,
+            jobs: Jobs::default(),
+            messages: Messages::default(),
+            perf,
+        }
+    }
+
+    /// Save the state into `storage` (if [`ShellOptions::persist`]).
+    pub fn save(&self, storage: &mut dyn Save) {
+        if self.options.persist {
+            self.state.save(storage);
+        }
+    }
+
+    /// The options the shell runs with.
+    pub fn options(&self) -> &ShellOptions {
+        &self.options
+    }
+
+    /// A handle background tasks use to request a repaint.
+    pub fn repainter(&self) -> Repainter {
+        self.repainter.clone()
+    }
+
+    /// The recorder every frame goes into; also in the egui context (`ve_basics::perf::recorder`).
+    pub fn recorder(&self) -> &Recorder {
+        &self.perf.recorder
+    }
+
+    /// The performance numbers to show, held at the readout's rate ([`ShellOptions::readout`]).
+    pub fn readout(&self) -> &Shown {
+        self.perf.readout.shown()
+    }
+
+    /// The action registry of the menus and keys: the shell's and the app's actions. Set an app action's
+    /// enabled state with its reason (`set_enabled`) and its check (`set_checked`) here, each frame or when
+    /// they change; `on` runs a handler as it fires.
+    pub fn actions_mut(&mut self) -> &mut Actions {
+        &mut self.actions
+    }
+
+    /// The session's messages on the bottom bar; any thread may push to a clone.
+    pub fn messages(&self) -> &Messages {
+        &self.messages
+    }
+
+    /// The background jobs on the bottom bar; any thread may start one on a clone.
+    pub fn jobs(&self) -> &Jobs {
+        &self.jobs
+    }
+
+    /// What the host knows of the frame, before [`Self::show`]: the previous frame's whole CPU time, and a way
+    /// to read the display's refresh rate in Hz (the shell reads it every two seconds; `None` without a window).
+    pub fn host_frame(
+        &mut self,
+        cpu: Option<Duration>,
+        refresh_hz: Option<&dyn Fn() -> Option<f32>>,
+    ) {
+        self.perf.host(cpu, refresh_hz);
+    }
+
+    /// Draw the whole shell into the root `ui` with nothing from the app this frame: [`Self::show`] with
+    /// empty [`Slots`].
+    pub fn ui(&mut self, ui: &mut Ui) {
+        let _ = self.show(ui, Slots::new());
+    }
+
+    /// Draw the whole shell into the root `ui` with what the app puts into it this frame: top bar, bottom bar,
+    /// side panels, windows, the centre, the quit dialog. Returns the app's actions that fired and what the bars
+    /// and panels reported.
+    pub fn show(&mut self, ui: &mut Ui, slots: Slots<'_>) -> ShellOutput {
+        self.show_with(ui, slots, &mut NoBody)
+    }
+
+    /// [`Self::show`] with a [`Body`] that fills the rest.
+    pub fn show_with(&mut self, ui: &mut Ui, slots: Slots<'_>, body: &mut dyn Body) -> ShellOutput {
+        self.perf.begin(ui.ctx());
+        // A frame that is not recorded (the shell's own idle wake-up) opens no scopes either.
+        let rec = self.perf.recording().then(|| self.perf.recorder.clone());
+        body.begin(rec.as_ref());
+        chrome::apply_look(ui.ctx(), &self.state);
+        let Slots {
+            document,
+            top_left,
+            top_right,
+            bottom_left,
+            bottom_right,
+            bottom_contents,
+            left,
+            right,
+            centre,
+        } = slots;
+
+        self.sync_actions(ui.ctx());
+        for refused in self.actions.handle_input(ui.ctx()) {
+            self.messages
+                .push(Message::new(Tone::Neutral, refused.to_string()));
+        }
+        let top = chrome::top_bar(self, ui, body, document, top_left, top_right);
+        let bottom = chrome::bottom_bar(self, ui, bottom_left, bottom_right, bottom_contents);
+        let (left, right) = chrome::panels(self, ui, left, right);
+
+        windows::show(ui.ctx(), self, body);
+
+        let splits = &mut self.state.splits;
+        CentralPanel::default().show(ui, |ui| {
+            let free = centre.is_none();
+            match centre {
+                Some(Centre::One(add)) => add(ui),
+                Some(Centre::Split {
+                    key,
+                    split,
+                    first,
+                    second,
+                }) => {
+                    let state = splits.entry(key.to_owned()).or_default();
+                    split.show(ui, state, first, second);
+                }
+                None => {}
+            }
+            body.centre(ui, rec.as_ref(), free);
+        });
+        body.end(ui, rec.as_ref());
+
+        let fired = self.run_fired(ui.ctx(), body);
+        self.close.ui(ui.ctx(), &self.options.app_name, body.busy());
+        self.perf.end(ui.ctx());
+        ShellOutput {
+            fired,
+            top,
+            bottom,
+            left,
+            right,
+        }
+    }
+
+    /// The toggles' checks follow what they switch: the windows, the theme, the panels.
+    fn sync_actions(&mut self, ctx: &egui::Context) {
+        use ve_theme::panel::Shown as PanelShown;
+        let w = &self.state.windows;
+        let a = &mut self.actions;
+        a.set_checked(SETTINGS, w.settings);
+        a.set_checked(DEBUG, w.debug);
+        a.set_checked(ABOUT, w.about);
+        a.set_checked(THEME, ctx.theme() == egui::Theme::Dark);
+        let [left, right] = self.options.panels();
+        if left {
+            a.set_checked(
+                LEFT_PANEL,
+                self.state.side_panel.shown != PanelShown::Hidden,
+            );
+        }
+        if right {
+            a.set_checked(
+                RIGHT_PANEL,
+                self.state.right_panel.shown != PanelShown::Hidden,
+            );
+        }
+    }
+
+    /// Run the shell's own actions that fired this frame, then the body's; the app's are returned in order.
+    fn run_fired(&mut self, ctx: &egui::Context, body: &mut dyn Body) -> Vec<Fired> {
+        let mut app = Vec::new();
+        for fired in self.actions.take_fired() {
+            match fired.id {
+                SETTINGS => self.state.windows.settings ^= true,
+                ABOUT => self.state.windows.about ^= true,
+                DEBUG => self.state.windows.debug ^= true,
+                QUIT => self.close.request(ctx, body.busy()),
+                THEME => ctx.set_theme(match ctx.theme() {
+                    egui::Theme::Dark => egui::Theme::Light,
+                    egui::Theme::Light => egui::Theme::Dark,
+                }),
+                LEFT_PANEL => toggle_panel(&mut self.state.side_panel),
+                RIGHT_PANEL => toggle_panel(&mut self.state.right_panel),
+                CENTER => {
+                    if let Some(cmd) = egui::ViewportCommand::center_on_screen(ctx) {
+                        ctx.send_viewport_cmd(cmd);
+                    }
+                }
+                RESET_UI_MEMORY => ve_basics::reset_egui_memory(ctx),
+                id if body.action(id) => {}
+                _ => app.push(fired),
+            }
+        }
+        app
+    }
+
+    /// The app menu (BAS-4) of this app: its name, description and build, the storage reset.
+    fn app_menu(&self) -> AppMenu<'_> {
+        AppMenu::new(&self.options.build_info)
+            .title(&self.options.app_name)
+            .description(&self.options.description)
+            .resets(&self.options.resets)
+    }
+
+    /// The confirmed *Reset storage to defaults*: the body as at a first start, the windows closed, the panels,
+    /// splits and bars as they start, the theme following the system, egui's memory forgotten; the next save
+    /// writes these over the stored state.
+    fn reset_storage(&mut self, ctx: &egui::Context, body: &mut dyn Body) {
+        body.reset();
+        let fresh = State::new(&self.options);
+        self.state.side_panel = fresh.side_panel;
+        self.state.right_panel = fresh.right_panel;
+        self.state.splits = fresh.splits;
+        self.state.top_bar = fresh.top_bar;
+        self.state.bottom_bar = fresh.bottom_bar;
+        self.state.windows = fresh.windows;
+        ve_basics::reset_egui_memory(ctx);
+        ctx.set_theme(egui::ThemePreference::System);
+    }
+}
+
+/// What *Reset storage to defaults* puts back of the shell, for its confirm dialog ([`ShellOptions::resets`]).
+pub const RESETS: &str = "the panels, the splits, the bars, the open windows and the theme switch";
+
+/// Show a panel (open, or on its rail as it was) or hide it behind its edge tab.
+fn toggle_panel(panel: &mut ve_theme::panel::SidePanelState) {
+    if panel.shown == ve_theme::panel::Shown::Hidden {
+        panel.unhide();
+    } else {
+        panel.hide();
+    }
+}

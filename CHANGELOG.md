@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell`: the shell's chrome on a plain `egui::Context`, without eframe or winit; state through `Load` / `Save` (CHR-14).
+- `ve_app::host`: `EframeLoad`, `EframeSave` and `host_frame` for an eframe app around a `ve_shell::Shell` (CHR-14).
+
+### Changed
+
+- **Breaking:** `ve_app::ShellOptions` keeps the chrome's options in `shell` (`options.shell.build_info`); its setters are unchanged (CHR-14).
+- `ve_app` saves the chrome's state under its own key: panels, bars and settings start fresh once; widgets are kept (CHR-14).
+
 ## [0.39.0] - 2026-12-02
 
 ### Added
