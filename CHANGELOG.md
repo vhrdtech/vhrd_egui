@@ -18,6 +18,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme::topbar::Brand::resets`, `Logo` is `Clone`, `Density` is serde (CHR-11).
 - ux-guide §6: nothing waits before it shows; content that moves the layout never leaves by itself (DASH-26).
 
+### Fixed
+
+- The settings gallery's snapshots show a fixed version, so a release no longer fails them (CHR-13).
+
 ## [0.38.1] - 2026-12-01
 
 ### Fixed

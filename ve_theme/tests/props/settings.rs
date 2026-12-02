@@ -17,8 +17,10 @@ const DESKTOP: Vec2 = vec2(1280.0, 800.0);
 fn harness(
     size: Vec2,
     theme: Theme,
-    gallery: SettingsGallery,
+    mut gallery: SettingsGallery,
 ) -> Harness<'static, SettingsGallery> {
+    // Not the crate's version: a release must not change the snapshots.
+    gallery.version = "1.2.3";
     let mut h = Harness::builder()
         .with_size(size)
         .with_theme(theme)
