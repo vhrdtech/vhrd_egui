@@ -170,7 +170,9 @@ impl Item {
         let value = options.get(selected).cloned().unwrap_or_default();
         Self {
             id: id.into(),
-            tooltip: format!("{label} {value}: click to choose another").trim().to_owned(),
+            tooltip: format!("{label} {value}: click to choose another")
+                .trim()
+                .to_owned(),
             disabled: None,
             kind: ItemKind::Choice {
                 label,

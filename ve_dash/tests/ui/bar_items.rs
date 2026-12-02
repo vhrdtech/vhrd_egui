@@ -44,10 +44,13 @@ impl App {
     fn bar(&mut self, ui: &mut egui::Ui) {
         let bar_h = Tokens::of_ui(ui).chrome.bottom_bar;
         ui.add_space(ui.available_height() - bar_h);
-        let mut load = Item::choice("load", "Load", LOADS, self.load).hover("How hard the service works");
+        let mut load =
+            Item::choice("load", "Load", LOADS, self.load).hover("How hard the service works");
         let mut play = Item::button("play", "Play").hover("Play from the cursor (K)");
         if !self.connected {
-            load = load.disabled_because("The service is not connected: start it, then wait for its light");
+            load = load.disabled_because(
+                "The service is not connected: start it, then wait for its light",
+            );
             play = play.disabled_because("Nothing to play: open a broadcast first");
         }
         let shown = &mut self.shown_units;
@@ -131,11 +134,17 @@ fn a_button_reports_its_click_and_says_why_when_off() {
 #[test]
 fn a_toggle_shows_its_state() {
     let mut h = harness(900.0, Theme::Light, Density::Compact);
-    assert_eq!(h.get_by_label("Follow").accesskit_node().toggled(), Some(Toggled::False));
+    assert_eq!(
+        h.get_by_label("Follow").accesskit_node().toggled(),
+        Some(Toggled::False)
+    );
     h.get_by_label("Follow").click();
     h.run();
     assert!(h.state().follow);
-    assert_eq!(h.get_by_label("Follow").accesskit_node().toggled(), Some(Toggled::True));
+    assert_eq!(
+        h.get_by_label("Follow").accesskit_node().toggled(),
+        Some(Toggled::True)
+    );
 }
 
 /// The choice opens its options, a pick reports its index and the bar shows it; off, it opens nothing.
@@ -150,14 +159,23 @@ fn a_choice_opens_its_options_and_reports_the_pick() {
         h.run();
         assert_eq!(h.state().load, 9);
         let after = h.get_by_label("Load 100 %").rect().width();
-        assert_eq!(width, after, "{density:?}: the choice is as wide as its widest option");
-        assert!(h.query_by_label("10 %").is_none(), "the popover closed after the pick");
+        assert_eq!(
+            width, after,
+            "{density:?}: the choice is as wide as its widest option"
+        );
+        assert!(
+            h.query_by_label("10 %").is_none(),
+            "the popover closed after the pick"
+        );
 
         h.state_mut().connected = false;
         h.run();
         h.get_by_label("Load 100 %").click();
         h.run();
-        assert!(h.query_by_label("10 %").is_none(), "{density:?}: an off choice opens nothing");
+        assert!(
+            h.query_by_label("10 %").is_none(),
+            "{density:?}: an off choice opens nothing"
+        );
     }
 }
 
@@ -169,7 +187,10 @@ fn a_choice_by_keyboard() {
     h.run();
     h.key_press(Key::Enter);
     h.run();
-    assert!(h.get_by_label("50 %").is_focused(), "the selected option has the focus");
+    assert!(
+        h.get_by_label("50 %").is_focused(),
+        "the selected option has the focus"
+    );
     h.key_press(Key::Tab);
     h.run();
     h.key_press(Key::Enter);
@@ -230,7 +251,10 @@ fn controls_snapshots() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (theme, t) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
         let mut h = harness(900.0, theme, Density::Comfortable);
-        h.set_size(vec2(900.0, Chrome::for_density(Density::Comfortable).bottom_bar + 24.0));
+        h.set_size(vec2(
+            900.0,
+            Chrome::for_density(Density::Comfortable).bottom_bar + 24.0,
+        ));
         h.state_mut().follow = true;
         h.state_mut().connected = false;
         h.run();

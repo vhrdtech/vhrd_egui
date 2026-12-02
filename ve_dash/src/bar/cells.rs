@@ -39,7 +39,9 @@ pub(super) enum Popover {
     /// What the fold holds: each folded item keeps what it can do.
     Fold(Vec<FoldRow>),
     /// A button: a click is the item's whole action, nothing opens. A toggle carries its state.
-    Button { on: Option<bool> },
+    Button {
+        on: Option<bool>,
+    },
     /// The app's own content, drawn by its closure.
     Custom,
     /// A choice: the options, one selected.
