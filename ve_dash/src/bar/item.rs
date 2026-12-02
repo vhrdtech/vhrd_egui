@@ -9,6 +9,8 @@ pub struct Item {
     pub(super) id: String,
     pub(super) kind: ItemKind,
     pub(super) tooltip: String,
+    /// Why the item cannot be used now (a button or a choice); `None` when it can.
+    pub(super) disabled: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -29,6 +31,16 @@ pub(super) enum ItemKind {
         chars: usize,
         tone: Option<Tone>,
     },
+    Button {
+        label: String,
+        on: Option<bool>,
+    },
+    Popover(String),
+    Choice {
+        label: String,
+        options: Vec<String>,
+        selected: usize,
+    },
 }
 
 impl Item {
@@ -38,6 +50,7 @@ impl Item {
         Self {
             id: "link".into(),
             tooltip: text.clone(),
+            disabled: None,
             kind: ItemKind::Link { tone, text },
         }
     }
@@ -49,6 +62,7 @@ impl Item {
         Self {
             id: "recording".into(),
             tooltip: format!("Recording {elapsed} {size}"),
+            disabled: None,
             kind: ItemKind::Recording {
                 elapsed,
                 size,
@@ -72,6 +86,7 @@ impl Item {
         Self {
             id: "text".into(),
             tooltip: text.clone(),
+            disabled: None,
             kind: ItemKind::Text(text),
         }
     }
@@ -89,6 +104,7 @@ impl Item {
         Self {
             id: id.into(),
             tooltip: format!("{label} {value}").trim().to_owned(),
+            disabled: None,
             kind: ItemKind::Readout {
                 label,
                 value,
@@ -96,6 +112,85 @@ impl Item {
                 tone: None,
             },
         }
+    }
+
+    /// A button: its words; a click (or Enter) reports the item's id in `BarOutput::clicked`. Give it an
+    /// [`Item::id`] and a [`Item::hover`] that says what a click does.
+    pub fn button(id: impl Into<String>, label: impl Into<String>) -> Self {
+        let label = label.into();
+        Self {
+            id: id.into(),
+            tooltip: label.clone(),
+            disabled: None,
+            kind: ItemKind::Button { label, on: None },
+        }
+    }
+
+    /// A button that is on or off (follow, mute): on, it sits on the `selection` ground and accessibility reads it
+    /// as selected. A click reports the id in `BarOutput::clicked`; the app flips its state.
+    pub fn toggle(id: impl Into<String>, label: impl Into<String>, on: bool) -> Self {
+        let label = label.into();
+        Self {
+            id: id.into(),
+            tooltip: label.clone(),
+            disabled: None,
+            kind: ItemKind::Button {
+                label,
+                on: Some(on),
+            },
+        }
+    }
+
+    /// An item whose click opens a popover of the app's own content ("3 units running"): its words on the bar,
+    /// the content drawn by the closure given to [`super::BottomBar::content`] under the same id. Folded, the
+    /// content shows in the fold's list under the item's words.
+    pub fn popover(id: impl Into<String>, label: impl Into<String>) -> Self {
+        let label = label.into();
+        Self {
+            id: id.into(),
+            tooltip: format!("{label}: click for more"),
+            disabled: None,
+            kind: ItemKind::Popover(label),
+        }
+    }
+
+    /// A choice of one value from `options` ("Speed" of 10 % to 100 %): the muted `label`, the selected value
+    /// and a chevron. A click opens a popover listing every option; the one picked is reported in
+    /// `BarOutput::chosen` with its index. The cell is as wide as the widest option, so a change never moves the
+    /// neighbours. `selected` past the end selects the last option.
+    pub fn choice(
+        id: impl Into<String>,
+        label: impl Into<String>,
+        options: impl IntoIterator<Item = impl Into<String>>,
+        selected: usize,
+    ) -> Self {
+        let label = label.into();
+        let options: Vec<String> = options.into_iter().map(Into::into).collect();
+        let selected = selected.min(options.len().saturating_sub(1));
+        let value = options.get(selected).cloned().unwrap_or_default();
+        Self {
+            id: id.into(),
+            tooltip: format!("{label} {value}: click to choose another").trim().to_owned(),
+            disabled: None,
+            kind: ItemKind::Choice {
+                label,
+                options,
+                selected,
+            },
+        }
+    }
+
+    /// The button, toggle, choice or popover item cannot be used now, and `reason` says why and what would enable it ("Open a
+    /// recording first"). It stays on the bar, muted, reachable by Tab; its tooltip gives the reason, and a click
+    /// reports nothing. Ignored on other items.
+    pub fn disabled_because(mut self, reason: impl Into<String>) -> Self {
+        if matches!(
+            self.kind,
+            ItemKind::Button { .. } | ItemKind::Choice { .. } | ItemKind::Popover(_)
+        ) {
+            self.disabled = Some(reason.into());
+        }
+        self
     }
 
     /// The value in a tone: [`Tone::Warn`] for a frame time above its budget.

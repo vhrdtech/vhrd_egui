@@ -38,13 +38,24 @@ pub(super) enum Popover {
     Jobs,
     /// What the fold holds: each folded item keeps what it can do.
     Fold(Vec<FoldRow>),
+    /// A button: a click is the item's whole action, nothing opens. A toggle carries its state.
+    Button { on: Option<bool> },
+    /// The app's own content, drawn by its closure.
+    Custom,
+    /// A choice: the options, one selected.
+    Choice {
+        options: Vec<String>,
+        selected: usize,
+    },
 }
 
 /// One item inside the fold: its words, and its own popover's content when it has one.
 pub(super) struct FoldRow {
+    pub id: String,
     pub label: String,
     pub value: String,
     pub content: Popover,
+    pub disabled: Option<String>,
 }
 
 pub(super) enum Glyph {
@@ -80,6 +91,8 @@ pub(super) struct Cell {
     pub readout: bool,
     /// What the fold lists for this cell.
     pub line: (String, String),
+    /// Why the cell (a button or a choice) cannot be used now.
+    pub disabled: Option<String>,
 }
 
 pub(super) struct Metrics {
@@ -213,7 +226,88 @@ fn cell(id: &str, label: String, tooltip: String, segs: Vec<Seg>, popover: Popov
         segs,
         popover,
         readout: false,
+        disabled: None,
     }
+}
+
+/// A button or a choice, on either side; `None` for every other kind.
+fn control(ui: &Ui, m: &Metrics, key: Id, it: &Item) -> Option<Cell> {
+    let c = &m.tokens.colors;
+    let ink = if it.disabled.is_some() {
+        c.text_muted
+    } else {
+        c.text
+    };
+    let tooltip = match &it.disabled {
+        Some(why) => format!("{}\nUnavailable: {why}", it.tooltip),
+        None => it.tooltip.clone(),
+    };
+    let mut cl = match &it.kind {
+        ItemKind::Button { label, on } => cell(
+            &it.id,
+            label.clone(),
+            tooltip,
+            vec![text(ui, m, label, false, ink)],
+            Popover::Button { on: *on },
+        ),
+        ItemKind::Popover(label) => cell(
+            &it.id,
+            label.clone(),
+            tooltip,
+            vec![
+                steady(ui, m, key.with("popover"), label, false, ink),
+                Seg::Gap,
+                Seg::Glyph(Glyph::Chevron, c.text_muted),
+            ],
+            Popover::Custom,
+        ),
+        ItemKind::Choice {
+            label,
+            options,
+            selected,
+        } => {
+            let value = options.get(*selected).cloned().unwrap_or_default();
+            let widest = options
+                .iter()
+                .map(|o| {
+                    ui.painter()
+                        .layout_no_wrap(o.clone(), m.font(false), ink)
+                        .size()
+                        .x
+                })
+                .fold(0.0, f32::max);
+            let galley = ui
+                .painter()
+                .layout_no_wrap(value.clone(), m.font(false), ink);
+            let mut segs = Vec::new();
+            if !label.is_empty() {
+                segs.push(text(ui, m, label, false, c.text_muted));
+                segs.push(Seg::Gap);
+            }
+            segs.push(Seg::Text {
+                width: steady_of(ui, m.steady_key(key.with("choice")), widest),
+                galley,
+                right: false,
+            });
+            segs.push(Seg::Gap);
+            segs.push(Seg::Glyph(Glyph::Chevron, c.text_muted));
+            let mut cl = cell(
+                &it.id,
+                format!("{label} {value}").trim().to_owned(),
+                tooltip,
+                segs,
+                Popover::Choice {
+                    options: options.clone(),
+                    selected: *selected,
+                },
+            );
+            cl.line = (label.clone(), value);
+            cl
+        }
+        _ => return None,
+    };
+    cl.disabled.clone_from(&it.disabled);
+    Some(cl)
 }
 
 fn left_items(ui: &Ui, m: &Metrics, inp: &Inputs, ladder: Ladder) -> Vec<Cell> {
@@ -250,6 +344,10 @@ fn left_items(ui: &Ui, m: &Metrics, inp: &Inputs, ladder: Ladder) -> Vec<Cell> {
                 (segs, format!("{word} {elapsed} {size}"))
             }
             ItemKind::Text(t) => (vec![text(ui, m, t, false, c.text)], t.clone()),
+            ItemKind::Button { .. } | ItemKind::Choice { .. } | ItemKind::Popover(_) => {
+                out.extend(control(ui, m, key, it));
+                continue;
+            }
             ItemKind::Readout { .. } => continue,
         };
         out.push(cell(&it.id, label, it.tooltip.clone(), segs, Popover::None));
@@ -403,6 +501,10 @@ fn right_cells(ui: &Ui, m: &Metrics, inp: &Inputs) -> Vec<Cell> {
                 t.clone(),
                 false,
             ),
+            ItemKind::Button { .. } | ItemKind::Choice { .. } | ItemKind::Popover(_) => {
+                out.extend(control(ui, m, inp.key.with(("right", &it.id)), it));
+                continue;
+            }
             ItemKind::Recording { .. } => continue,
         };
         let mut cl = cell(&it.id, label, it.tooltip.clone(), segs, Popover::None);
@@ -423,9 +525,11 @@ fn fold(ui: &Ui, m: &Metrics, n: usize, left: &mut Vec<Cell>, right: &mut Vec<Ce
     }
     let c = &m.tokens.colors;
     let row = |c: Cell| FoldRow {
+        id: c.id,
         label: c.line.0,
         value: c.line.1,
         content: c.popover,
+        disabled: c.disabled,
     };
     let take = n.min(right.len());
     let mut rows: Vec<FoldRow> = right.drain(..take).map(row).collect();

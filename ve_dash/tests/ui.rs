@@ -868,3 +868,6 @@ fn until_released_stays_until_dismissed() {
 
 #[path = "ui/bar.rs"]
 mod bar;
+
+#[path = "ui/bar_items.rs"]
+mod bar_items;

@@ -7,7 +7,7 @@ use super::cells::{Cell, FoldRow, Metrics, Popover};
 use super::draw::Px;
 use super::item::Item;
 use super::track::{JobView, Messages, eta_text};
-use super::{BarOutput, BarSettings, ProgressStrip, paint};
+use super::{BarOutput, BarSettings, Contents, ProgressStrip, paint};
 use crate::sparkline::age_label;
 
 /// Below this progress no time left is shown: the estimate would be noise.
@@ -23,11 +23,10 @@ pub(super) fn show(
     m: &Metrics,
     resp: &Response,
     cell: &Cell,
-    messages: &Messages,
-    jobs: &[JobView],
+    data: &mut Data<'_, '_>,
     out: &mut BarOutput,
 ) {
-    if matches!(cell.popover, Popover::None) {
+    if matches!(cell.popover, Popover::None | Popover::Button { .. }) || cell.disabled.is_some() {
         return;
     }
     let ctx = resp.ctx.clone();
@@ -51,7 +50,11 @@ pub(super) fn show(
                 .max_height(room)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
-                    content(ui, m, &cell.popover, messages, jobs, out, &mut first);
+                    let own = Own {
+                        id: &cell.id,
+                        disabled: None,
+                    };
+                    content(ui, m, own, &cell.popover, data, out, &mut first);
                 });
         });
     let open = Popup::is_id_open(&ctx, id);
@@ -66,20 +69,76 @@ pub(super) fn show(
     }
 }
 
+/// The item a popover's content belongs to.
+#[derive(Clone, Copy)]
+struct Own<'a> {
+    id: &'a str,
+    disabled: Option<&'a str>,
+}
+
+/// What popovers read: the bar's messages and jobs, and the app's own contents by item id.
+pub(super) struct Data<'d, 'a> {
+    pub messages: &'d Messages,
+    pub jobs: &'d [JobView],
+    pub contents: &'d mut Contents<'a>,
+}
+
 fn content(
     ui: &mut Ui,
     m: &Metrics,
+    own: Own<'_>,
     popover: &Popover,
-    messages: &Messages,
-    jobs: &[JobView],
+    data: &mut Data<'_, '_>,
     out: &mut BarOutput,
     first: &mut First,
 ) {
     match popover {
-        Popover::None => {}
-        Popover::Messages => history(ui, m, messages, out, first),
-        Popover::Jobs => job_list(ui, m, jobs, first),
-        Popover::Fold(rows) => fold_list(ui, m, rows, messages, jobs, out, first),
+        Popover::None | Popover::Button { .. } => {}
+        Popover::Messages => history(ui, m, data.messages, out, first),
+        Popover::Jobs => job_list(ui, m, data.jobs, first),
+        Popover::Fold(rows) => fold_list(ui, m, rows, data, out, first),
+        Popover::Custom => {
+            if let Some((_, add)) = data.contents.iter_mut().find(|(id, _)| id == own.id) {
+                add(ui);
+            } else {
+                ui.label(
+                    RichText::new(format!("Nothing to show: no content for \"{}\"", own.id))
+                        .color(m.tokens.colors.text_muted),
+                );
+            }
+        }
+        Popover::Choice { options, selected } => {
+            choice_list(ui, m, own, options, *selected, out, first);
+        }
+    }
+}
+
+/// A choice's options, the selected one marked; a pick reports it and closes the popover. Disabled (inside the
+/// fold), the options show but cannot be picked, under the reason.
+fn choice_list(
+    ui: &mut Ui,
+    m: &Metrics,
+    own: Own<'_>,
+    options: &[String],
+    selected: usize,
+    out: &mut BarOutput,
+    first: &mut First,
+) {
+    if let Some(why) = own.disabled {
+        ui.label(RichText::new(why).color(m.tokens.colors.text_muted));
+    }
+    for (i, option) in options.iter().enumerate() {
+        let r = ui.add_enabled(
+            own.disabled.is_none(),
+            egui::Button::selectable(i == selected, option),
+        );
+        if r.clicked() {
+            out.chosen = Some((own.id.to_owned(), i));
+            ui.close();
+        }
+        if i == selected || first.is_none() {
+            *first = Some(r);
+        }
     }
 }
 
@@ -146,14 +205,31 @@ fn fold_list(
     ui: &mut Ui,
     m: &Metrics,
     rows: &[FoldRow],
-    messages: &Messages,
-    jobs: &[JobView],
+    data: &mut Data<'_, '_>,
     out: &mut BarOutput,
     first: &mut First,
 ) {
     let c = &m.tokens.colors;
     for row in rows {
-        if matches!(row.content, Popover::None) {
+        let own = Own {
+            id: &row.id,
+            disabled: row.disabled.as_deref(),
+        };
+        if let Popover::Button { on } = row.content {
+            let button = match on {
+                Some(on) => egui::Button::selectable(on, &row.label),
+                None => egui::Button::new(&row.label),
+            };
+            let r = ui.add_enabled(own.disabled.is_none(), button);
+            let r = match own.disabled {
+                Some(why) => r.on_disabled_hover_text(why),
+                None => r,
+            };
+            if r.clicked() {
+                out.clicked = Some(row.id.clone());
+            }
+            first.get_or_insert(r);
+        } else if matches!(row.content, Popover::None) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(&row.label).color(c.text_muted));
                 ui.label(RichText::new(&row.value).monospace());
@@ -161,7 +237,11 @@ fn fold_list(
         } else {
             ui.separator();
             ui.label(RichText::new(&row.label).strong());
-            content(ui, m, &row.content, messages, jobs, out, first);
+            if let Some(why) = own.disabled {
+                ui.label(RichText::new(why).color(c.text_muted));
+            } else {
+                content(ui, m, own, &row.content, data, out, first);
+            }
             ui.separator();
         }
     }
