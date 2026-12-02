@@ -3830,6 +3830,7 @@ dependencies = [
  "ve_dash",
  "ve_frame",
  "ve_native",
+ "ve_shell",
  "ve_theme",
  "ve_widget",
 ]
@@ -3978,6 +3979,21 @@ dependencies = [
  "ve_frame",
  "ve_native",
  "ve_settle",
+ "ve_theme",
+]
+
+[[package]]
+name = "ve_shell"
+version = "0.39.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "log",
+ "serde",
+ "serde_json",
+ "ve_alloc_count",
+ "ve_basics",
+ "ve_dash",
  "ve_theme",
 ]
 

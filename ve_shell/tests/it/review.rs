@@ -1,0 +1,176 @@
+//! A single-view review app on the shell, as an eframe-free crate keeps it: its own state, both side panels, an
+//! item in the top bar, controls on the bottom bar, a split between two views, its own actions.
+
+use egui::Ui;
+use ve_basics::BuildInfo;
+use ve_basics::actions::Action;
+use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
+use ve_dash::Item;
+use ve_shell::{Shell, ShellOptions, Slots};
+use ve_theme::split::Split;
+
+/// The loads, 10 % to 100 % in steps of 10.
+pub const LOADS: [&str; 10] = [
+    "10 %", "20 %", "30 %", "40 %", "50 %", "60 %", "70 %", "80 %", "90 %", "100 %",
+];
+
+/// Play or pause from the cursor.
+pub const PLAY: &str = "transport.play";
+/// Keep the playhead in view.
+pub const FOLLOW: &str = "transport.follow";
+
+/// The app's own actions: they join the shell's menus.
+fn actions() -> [Action; 2] {
+    [
+        Action::new(PLAY, "Play")
+            .group("Transport")
+            .keys(&["K"])
+            .help("Play or pause from the cursor"),
+        Action::new(FOLLOW, "Follow playhead")
+            .group("Transport")
+            .toggle()
+            .help("Keep the playhead in view"),
+    ]
+}
+
+/// The app's options, made the same on every machine and run: a fixed build, the brand colours whatever the
+/// desktop theme, no window controls whatever the desktop, the frame readout on a clock that does not move.
+pub fn options() -> ShellOptions {
+    let build = BuildInfo {
+        name: "review",
+        version: "1.2.3",
+        git_sha: "abc1234",
+        build_time: "8 Oct 2026 12:00",
+        debug: false,
+        commit_unix: None,
+    };
+    let rec =
+        RingRecorder::with_clock(Settings::default(), ManualClock::new()).expect("valid settings");
+    ShellOptions::new("Review", build)
+        .description("A single-view app on the vhrd_egui shell, without eframe.")
+        .actions(actions())
+        .slot_panels(true, true)
+        .desktop_theme(None)
+        .desktop(ve_theme::topbar::Desktop::Tiling)
+        .recorder(Recorder::new(rec))
+}
+
+/// The app around the shell: its own state, filled into the shell each frame.
+pub struct Review {
+    pub shell: Shell,
+    /// A broadcast is open: transport works.
+    pub open: Option<usize>,
+    pub playing: bool,
+    pub follow: bool,
+    /// The service is connected: the load can be set.
+    pub connected: bool,
+    pub load: usize,
+    /// What the app's actions and items did, newest last.
+    pub log: Vec<String>,
+}
+
+impl Review {
+    pub fn new(shell: Shell) -> Self {
+        Self {
+            shell,
+            open: None,
+            playing: false,
+            follow: true,
+            connected: true,
+            load: 4,
+            log: Vec::new(),
+        }
+    }
+
+    /// One frame: the shell with the app's parts, then what came back.
+    pub fn frame(&mut self, ui: &mut Ui) {
+        let actions = self.shell.actions_mut();
+        actions.set_checked(FOLLOW, self.follow);
+        actions.set_enabled(
+            PLAY,
+            match self.open {
+                Some(_) => Ok(()),
+                None => Err("Nothing to play: open a broadcast first".into()),
+            },
+        );
+        let mut play = Item::button("play", if self.playing { "Pause" } else { "Play" })
+            .hover("Play or pause from the cursor (K)");
+        if self.open.is_none() {
+            play = play.disabled_because("Nothing to play: open a broadcast first");
+        }
+        let mut load =
+            Item::choice("load", "Load", LOADS, self.load).hover("How hard the service works");
+        if !self.connected {
+            load = load.disabled_because("The service is not connected: start it first");
+        }
+        let (open, log) = (&mut self.open, &mut self.log);
+        let mut imported = false;
+        let out = self.shell.show(
+            ui,
+            Slots::new()
+                .top_right("Import", 72.0, |ui| {
+                    if ui
+                        .button("Import…")
+                        .on_hover_text("Import a recording")
+                        .clicked()
+                    {
+                        imported = true;
+                    }
+                })
+                .bottom_left(play)
+                .bottom_left(
+                    Item::toggle("follow", "Follow", self.follow)
+                        .hover("Keep the playhead in view"),
+                )
+                .bottom_left(Item::popover("units", "3 units"))
+                .bottom_content("units", |ui| {
+                    ui.label("decoder · running");
+                    ui.label("detector · running");
+                })
+                .bottom_right(load)
+                .left("Broadcasts", |ui| {
+                    for (i, name) in ["bench-18nov2026", "stream-01dec2026"].iter().enumerate() {
+                        if ui.selectable_label(*open == Some(i), *name).clicked() {
+                            *open = Some(i);
+                        }
+                    }
+                })
+                .right("Decision", |ui| {
+                    ui.label("Candidates and the decision bar go here.");
+                })
+                .centre_split(
+                    "review",
+                    Split::vertical("review")
+                        .names("Frames", "Timeline")
+                        .default_ratio(0.6),
+                    |ui| {
+                        ui.centered_and_justified(|ui| ui.weak("Frames"));
+                    },
+                    |ui| {
+                        ui.centered_and_justified(|ui| ui.weak("Timeline"));
+                    },
+                ),
+        );
+        if imported {
+            log.push("import".to_owned());
+        }
+        for fired in &out.fired {
+            match fired.id {
+                PLAY => self.playing ^= true,
+                FOLLOW => self.follow ^= true,
+                _ => {}
+            }
+            log.push(fired.id.to_owned());
+        }
+        match out.bottom.clicked.as_deref() {
+            Some("play") => self.playing ^= true,
+            Some("follow") => self.follow ^= true,
+            _ => {}
+        }
+        if let Some((id, i)) = &out.bottom.chosen
+            && id == "load"
+        {
+            self.load = *i;
+        }
+    }
+}

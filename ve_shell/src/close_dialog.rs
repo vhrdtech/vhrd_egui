@@ -1,13 +1,13 @@
-//! Quit, and ask first when a widget is busy (WID-9).
+//! Quit, and ask first while something is busy (WID-9).
 
 use egui::{Id, Modal, ViewportCommand};
 use ve_theme::UiExt as _;
 
-/// Quit handling: closes right away unless a widget says it is not closeable; then a modal names the busy
-/// widgets and asks.
+/// Quit handling: closes right away unless something is busy ([`crate::Body::busy`]); then a modal names what is
+/// busy and asks.
 #[derive(Default)]
 pub(crate) struct CloseDialog {
-    /// Busy widgets shown in the open dialog.
+    /// What is busy, shown in the open dialog.
     asking: Option<Vec<String>>,
     /// The user said quit anyway: let the next close request through.
     confirmed: bool,
@@ -34,11 +34,11 @@ impl CloseDialog {
             return;
         };
         let mut answer = None;
-        let modal = Modal::new(Id::new("ve_app_close_dialog")).show(ctx, |ui| {
+        let modal = Modal::new(Id::new("ve_shell_close_dialog")).show(ctx, |ui| {
             ui.set_max_width(320.0);
             ui.heading(format!("Quit {app_name}?"));
             ui.add_space(8.0);
-            ui.label("These widgets are busy and may lose work:");
+            ui.label("These are busy and may lose work:");
             for name in names {
                 ui.label(format!("• {name}"));
             }
@@ -55,10 +55,7 @@ impl CloseDialog {
                         answer = Some(false);
                     }
                     if ui
-                        .danger_button(
-                            "Quit anyway",
-                            "Close now; the busy widgets stop where they are",
-                        )
+                        .danger_button("Quit anyway", "Close now; what is busy stops where it is")
                         .clicked()
                     {
                         answer = Some(true);

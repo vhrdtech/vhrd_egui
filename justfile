@@ -28,6 +28,11 @@ lint:
     cargo fmt --all --check
     just check-wasm
     just check-features
+    just check-shell-deps
+
+# ve_shell stays eframe-free (CHR-14): apps that keep their shell in a crate without eframe or winit depend on it
+check-shell-deps:
+    ! cargo tree -p ve_shell -e normal --prefix none | rg '^(eframe|winit|egui_tiles|ve_widget) '
 
 # ve_theme builds with every feature set it declares (fonts, phosphor, icons each need the one before; serde apart)
 check-features:
