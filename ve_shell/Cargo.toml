@@ -13,9 +13,9 @@ egui.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-ve_basics = { path = "../ve_basics", version = "0.40" }
-ve_dash = { path = "../ve_dash", version = "0.40", features = ["serde"] }
-ve_theme = { path = "../ve_theme", version = "0.40", features = ["serde"] }
+ve_basics = { path = "../ve_basics", version = "0.41" }
+ve_dash = { path = "../ve_dash", version = "0.41", features = ["serde"] }
+ve_theme = { path = "../ve_theme", version = "0.41", features = ["serde"] }
 
 [dev-dependencies]
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
