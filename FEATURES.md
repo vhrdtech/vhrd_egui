@@ -577,391 +577,428 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
 The VHRD design system, crate `ve_theme`, ideas from Rerun's `re_ui` (licence check in the crate docs). Apps opt
 in with one call, `ve_theme::setup(&cc.egui_ctx)`: brand fonts plus a dark and a light `egui::Style`, installed
 with `ctx.set_style_of(Theme::Dark | Theme::Light, ..)` so egui follows the system preference (fallback dark).
-`ve_theme::setup_with(ctx, dark, light)` takes overridden tokens.
+`ve_theme::setup_with(ctx, dark, light)` takes overridden tokens; `Look` (THM-18) takes the colours from the
+desktop theme.
 
-Token model: one `Tokens` value per theme holds everything a look needs — `Palette` (named colors: bg, surface,
-surface_raised, line, line_strong, title, text, text_muted, accent, accent_alt, primary, good, warn, crit, off,
-red, selection, hover, focus), `Space` (xs 2, s 4, m 8, l 12, xl 16, xxl 24), `Radius` (s 2, m 3, l 6),
-`Strokes` (thin, medium, thick), `Elevation` (popup and window shadows) and `TypeScale`. `Tokens::apply` turns
-it into the egui style for one theme and stores it in ctx memory; widgets and helpers read it back with
-`Tokens::of_ui(ui)` (by the `Ui`'s dark / light visuals), never from globals. Colors are vhrd_brand
-(`web/palette.json`, `tokens.css`); deviations for a dense tool UI are listed in `ve_theme/src/tokens.rs`.
-Interaction (primary, focus, selection) is the brand CAN teal; red stays for crit / danger. Text is WCAG AA
-on every background (unit-tested), status colors always come with a text label.
+Token model: one `Tokens` value per theme holds everything a look needs: `Palette` (named colours, status ramps,
+categorical hues, identifier colours), `Space` (xs 2, s 4, m 8, l 12, xl 16, xxl 24), `Radius` (s 2, m 3, l 6),
+`Strokes` (thin 1, medium 1.5, thick 2), `Elevation` (popup, window and floating shadows), `TypeScale`, `Chrome`
+(bar and row sizes per `Density`) and `Perforation`. `Tokens::apply` turns it into the egui style for one theme and
+stores it in ctx memory; widgets and helpers read it back with `Tokens::of_ui(ui)` (by the `Ui`'s dark / light
+visuals), never from globals. Colours are vhrd_brand (`web/palette.json`); deviations for a dense tool UI are
+listed in `ve_theme/src/tokens.rs`. Interaction (primary, focus, selection) is the brand CAN teal; red stays for
+crit / danger. Text is WCAG AA on every background (unit-tested); status colours always come with a text label.
 
-- ✅ **THM-1 Theme tokens**: `Tokens` with `Palette`, `Space`, `Radius`, `Strokes`, `Elevation`, `TypeScale`;
-  `apply(ctx, theme)` / `apply_to_style` fill text styles, spacing and every visual — all `WidgetVisuals`
-  states (noninteractive, inactive, hovered, active, open), window and panel frames, popup and window shadows,
-  tooltips (popup frame), selection, hyperlinks, separators, scroll bars, text cursor, warn / error text.
-  `ve_theme/src/tokens.rs`, tested.
-- ✅ **THM-2 Light and dark**: `Tokens::dark()` (the ve_dash dark variant, unchanged) and `Tokens::light()` (the
-  brand light set), both `const`. `contrast` module (WCAG luminance, `ensure_contrast`); tests keep text and
-  muted text AA on bg / surface / raised / hover and derived link, warn, error and selected-item text AA.
-  `ve_theme/src/tokens.rs`, `ve_theme/src/contrast.rs`.
-- ✅ **THM-3 Typography and fonts**: IBM Plex Sans / Mono moved from ve_dash (feature `fonts`, OFL files in
-  `ve_theme/fonts/`); `TypeScale` maps sizes and line heights onto Small 10.5/14, Body 13/18, Button 13/18,
-  Monospace 12.5/18, Heading 20/26 plus `TextStyle::Name("title")` 15/20 and `"caption"` 11/14. egui keeps only
-  the size per text style; line heights apply through `TypeStep::format` and the helpers.
-  `ve_theme/src/typography.rs`, `ve_theme/src/fonts.rs`.
-- ✅ **THM-4 Widget styles**: `UiExt` on `egui::Ui`: `primary_button`, `danger_button`, `section_header`,
-  `panel_title_bar`, `toolbar`, `muted_label`, `badge` (`Tone`: neutral, accent, good, warn, crit, off). Every
-  interactive helper takes its tooltip as an argument. ve_dash's `Theme` is now `Theme::from_tokens`.
-  `ve_theme/src/ui_ext.rs`, kittest in `ve_theme/tests/ui.rs`.
-- ✅ **THM-5 Theme gallery**: `ve_theme::gallery::Gallery` shows every egui widget, every helper and the
-  palette swatches; `cargo run -p ve_theme --example gallery` puts dark and light side by side. Snapshots
-  `ve_theme/tests/snapshots/gallery_dark.png` / `gallery_light.png` (wgpu), AccessKit checks on the helpers
-  (labels, button role, click, tooltips). `ve_theme/src/gallery.rs`, `ve_theme/tests/ui.rs`.
-- ✅ **THM-7 Number font**: IBM Plex Mono Bold as the `ve-number` family; `number_font(ctx, size)` /
-  `number_text(ctx, text, size)` give live numbers bold tabular digits (every digit one width, so values ticking
-  don't shift their neighbours). Falls back to plain monospace until the fonts are installed.
-  `ve_theme/src/fonts.rs`, tested in `ve_theme/tests/ui.rs`.
-- ✅ **THM-8 Brand font**: IBM Plex Sans Bold as the `ve-brand` family; `brand_font(ctx, size)` for wordmarks, the size
-  a token (`TypeScale::brand`, 21 pt). Falls back to the proportional face until the fonts are installed.
-  `ve_theme/src/fonts.rs`, `typography.rs`.
-- ✅ **THM-9 Identifier colours**: `Palette::slug` (pale mint / deep mint) and `Palette::task` (gold / deep gold) for
-  identifier text — an agent session's slug and a task name or id — kept apart from every series, status and model
-  color; `ve_dash::Theme::slug` / `task` carry them. A unit test guards legibility and distance; shown in the
-  gallery swatches.
-- ✅ **THM-10 Categorical hues**: `ve_theme::hue` (OKLab ΔE, OKLCH hue, `ALERT_HUES` 5°–85°, `is_alert_hue`) so apps test
-  that labels, chips, series, hosts and models stay out of the red / orange range reserved for error and warning
-  and are clearly apart from each other; the identifier tokens are checked the same way.
-- ✅ **THM-11 Brand export feeds the tokens**: `ve_theme/brand/palette.json` is a copy of vhrd_brand's export (`just
-  brand`), `build.rs` turns it into the `ve_theme::vhrd` constants, and `Tokens::dark` / `light` take every brand colour
-  from them. `Palette::status` holds the brand status groups (`Status`: error, warning, ok, info, neutral, each a `Ramp`
-  of solid, soft, line, hover), `Palette::cat` the five categorical hues; `good` / `warn` / `crit` are the solids of ok,
-  warning, error, so `crit` is no longer the brand red and `warn` no longer the power orange. ve_dash `Theme` carries
-  `status`, `cat` and `highlight()` (info hover + line, the cross-reference highlight). Tests: stated contrast, error
-  apart from brand red, warning apart from power orange, the copy equal to the brand export (THM-12).
-- ✅ **THM-14 emoji-fallback**: `install_fonts` adds `NOTO_EMOJI` (`fonts/NotoEmoji-subset.ttf`, 35 KB, Noto Emoji Regular
-  monochrome, OFL, licence in `fonts/LICENSE-NotoEmoji.txt`) right after Plex and ahead of egui's built-in emoji fonts,
-  so 🧪 and 📋 and every one of our internal tracker's status, project, board and log emoji draw their own glyph
-  (egui 0.36's NotoEmoji lacks newer emoji, emoji-icon-font draws 📋 as a tag). The code points are in
-  `fonts/emoji-glyphs.txt`; `just emoji-font` downloads the current release and regenerates the subset
-  (fonttools). Add a line there when an app needs another emoji. Snapshot `status_vocab_emoji`. Not covered: ✓ ✗
-  (not in Noto Emoji; egui's fonts still draw them).
-- ✅ **THM-15 status colour**: `ve_theme::status` maps our internal tracker's status words (`[task_status]`, `[project_status]`,
-- ✅ **THM-16 Status glyphs are legible in the neutral tone** : `Tone::ink(tokens)`, the colour of text or a glyph in a tone: `Tone::color` except `Neutral`, which inks in `text_muted` (a neutral badge's text) rather than its base `line_strong` (a hairline, 2.2:1 on the background in both themes, against 6.8:1 and 5.3:1 for `text_muted`). `status_icon` and `status_icon_with` draw with it. Cause: THM-15 painted every glyph in `Tone::color`, so 📋 planned, 💡 idea and ⬜ stub, most rows of a task list, nearly vanished and the mesh dashboard app table looked uncoloured. Kittest `status_glyphs_stand_out_in_both_themes` (the painted colour, at least 3:1 on the background in dark and light), snapshot `status_vocab_color`.
-  `[log_kinds]`) onto a glyph (THM-14's font) and a `Tone`; `status_icon(ui, name, tooltip)` looks a status up
-  by its config key and draws it (an unknown name still draws the bare word, neutral tone, rather than
-  nothing), `status_icon_with(ui, glyph, tone, tooltip)` draws any glyph for an app's own vocabulary.
-  egui 0.36 (epaint's `skrifa` outline rasteriser) has no COLR/CPAL or CBDT colour-glyph support — every glyph
-  is one coverage mask tinted by the text colour, so tinting a status glyph is exactly colouring a label, the
-  same as THM-14's emoji already were; no new rendering path. Snapshot `tpm_status_color`.
-  `ve_theme/src/status.rs`, kittest in `ve_theme/tests/ui.rs`.
-- ✅ **THM-17 property-panel widgets**: `ve_theme::props`, the parts of an editor's side panel styled from the tokens, dark and light, after the Bevy editor's variables panel with the vhrd_brand colours and type (P2605#13nov-1624). `Pane` (a bar of tool buttons on top, a quiet title, the body), `SubPane` (a header row with title, centre text and summary or badges on the right; folds, and folded the summary says what is inside), `Group` (a lighter rounded box with a quiet title), `PropertyRow` (a small label above its input), `Facts` (read-only label and value pairs, long values cut and whole on hover), `ScalarField` (drag sideways to change, Shift finer, click or Enter to type, Esc cancels, `,` as decimal point, a unit at the right, an axis chip at the left, tabular digits and fixed decimals), `VecField` (two or three fields with X, Y, Z chips and edges in `axis_colors`: the categorical pink, lime and blue, out of the alert hues), `Segmented`, `ToggleChip`, `ListView` with `ListRow` (selected-row fill, a status word in a learned-width lead column, a slim accent scroll bar) and `filter_field`, `notice` and `hint`; `style_ui` gives one `Ui` the ve_theme style in an app that keeps egui's. Every interactive part takes its tooltip and a `disabled_because` reason. The gallery's second page (*Property panel*, `PropsGallery`), snapshots `props_dark` / `props_light`, kittests in `ve_theme/tests/props.rs`, unit tests in `ve_theme/src/props.rs`.
-- ✅ **THM-18 Colours from the desktop theme**: `ColorSource` (a setting, saved as `"desktop"`, `"brand"` or `"#rrggbb"`, serde behind the `serde` feature) chooses where the colours come from. *Desktop* (the default) reads omarchy's `~/.local/state/omarchy/current/theme/colors.toml` as dot's KiCad pie does (`DesktopColors::parse`): its accent goes into `accent`, `primary`, `focus` and the selection of both styles (`Tokens::with_accent`), its background, lighter background, foreground, dark foreground and selection into the style of its mode (`Tokens::with_desktop`; a mid-grey background is moved toward black or white first); no file: the brand colours. *Brand* is the brand as before; *Fixed* the brand with an accent of one's own. Every text, line, status and fill colour is then made legible again, moved only as far as needed (`Tokens::contrast_problems` lists the THM-2 promises that fail; empty for the brand, Tokyo Night, a light theme, a mid-grey one and five fixed accents). `Look` (native) installs it in place of `setup` and reads the file once a second on a thread, re-applying on a theme switch; `Look::ui` is the control with a status line naming the theme and the file, or why there is none. `ve_app`'s Shell uses it, the setting in its Settings window and saved with the layout; `ShellOptions::desktop_theme` names the file (`None` in tests). `desktop.rs`, `look.rs` (unit tests: parse, round trip, where the colours go, contrast over every source, the file followed and the watcher applying a switch), `ve_app/tests/ui.rs` (a synthetic Tokyo Night: colours, the setting, snapshot `shell_tokyo_night`). First users: the SpaceMouse pie (its accent) and better_erc_app. Not in the app template yet: a generated app's `main.rs` still calls `setup`.
-- 💡 **THM-6 Hot reload of tokens**: in debug builds, read the tokens from a RON file and re-apply on change, as
-  re_ui's `hot_reload_design_tokens` does, so tuning doesn't need a rebuild. Needs serde on the token types.
-
-- ✅ **THM-12 Palette copy test reads no host state**: `tokens::tests::palette_copy_matches_the_brand_export`
-  compares `ve_theme/brand/palette.json` with the file `VHRD_BRAND_EXPORT` names and prints "skipped: vhrd_brand
-  export missing" without it; `just brand-check` sets it to the sibling checkout's `web/palette.json`. It used to
-  read `../vhrd_brand` on the host and went red whenever that checkout moved.
+- ✅ **THM-1 theme-tokens**: `Tokens` fills a whole egui style from named colours, spacing, radii, strokes, shadows
+  and type scale.
+  - `Tokens::apply(ctx, theme)` / `apply_to_style` fill text styles, spacing and every visual: all `WidgetVisuals`
+    states (noninteractive, inactive, hovered, active, open), window and panel frames, popup and window shadows,
+    tooltips, selection, hyperlinks, separators, scroll bars, text cursor, warn / error text.
+  - `Tokens::of(ctx, theme)` / `of_ui(ui)` give the installed set back, else the built-in one.
+  - Code: `ve_theme/src/tokens.rs`, `ve_theme/src/lib.rs` (`setup`, `setup_with`).
+  - Tests: `tokens::tests::apply_installs_both_styles_and_remembers_tokens`; kittest `setup_follows_theme` in
+    `ve_theme/tests/ui.rs`.
+- ✅ **THM-2 light-and-dark**: `Tokens::dark()` and `Tokens::light()`, both `const`, from the brand dark and light
+  sets, with text kept AA.
+  - `contrast` module: WCAG luminance, `contrast`, `ensure_contrast`; `Tokens::legible` nudges a colour toward
+    `text` until AA, `Tokens::on(fill)` picks the text colour for a fill.
+  - `Tokens::high_contrast_dark()` / `high_contrast_light()`: AAA text (7:1), lines at 4.5:1.
+  - Code: `ve_theme/src/tokens.rs`, `ve_theme/src/contrast.rs`.
+  - Tests: `tokens::tests` `text_is_aa_on_every_background` (text and muted text on bg, surface, raised, hover),
+    `derived_text_colors_are_aa` (link, warn, error, selected item),
+    `high_contrast_sets_reach_aaa_text_and_strong_lines`; `contrast::tests::ensure_contrast_darkens_until_legible`.
+- ✅ **THM-3 typography-and-fonts**: IBM Plex Sans / Mono as the brand faces and a type scale on egui's text styles.
+  - Feature `fonts` (default) embeds the faces (OFL files and licence in `ve_theme/fonts/`); `install_fonts` puts
+    Plex first in the proportional and monospace families, egui's fonts stay as fallback.
+  - `TypeScale`: Small 10.5/14, Body 13/18, Button 13/18, Monospace 12.5/18, Heading 20/26, plus
+    `TextStyle::Name("title")` 15/20 and `"caption"` 11/14 (`typography::title()`, `caption()`).
+  - egui keeps only the size per text style; line heights apply through `TypeStep::format` and the helpers.
+  - Code: `ve_theme/src/typography.rs`, `ve_theme/src/fonts.rs`.
+- ✅ **THM-4 widget-styles**: `UiExt` on `egui::Ui` for what `Style` cannot express, each helper with its tooltip.
+  - Helpers: `primary_button`, `danger_button`, `section_header`, `panel_title_bar`, `toolbar`, `muted_label`,
+    `badge` (`Tone`: neutral, accent, good, warn, crit, off).
+  - ve_dash's `Theme` is built with `Theme::from_tokens`.
+  - Code: `ve_theme/src/ui_ext.rs`.
+  - Tests: `ve_theme/tests/ui.rs` (`helpers_are_accessible_and_have_tooltips`, `buttons_are_buttons_and_click`,
+    `panel_title_bar_returns_right_side_and_title`).
+- ✅ **THM-5 theme-gallery**: `ve_theme::gallery::Gallery` shows every egui widget, every helper and the palette
+  swatches, the tuning tool.
+  - `cargo run -p ve_theme --example gallery`: dark and light side by side; further pages for the property panel
+    (THM-17), icons (CHR-7), side panel (CHR-6), settings (CHR-10) and top bar (CHR-8).
+  - Code: `ve_theme/src/gallery.rs`, `ve_theme/examples/gallery.rs`.
+  - Tests: snapshots `gallery_dark` / `gallery_light` (wgpu) and AccessKit checks on the helpers (labels, button
+    role, click, tooltips) in `ve_theme/tests/ui.rs`.
+- 💡 **THM-6 token-hot-reload**: in debug builds, read the tokens from a RON file and re-apply on change, as
+  re_ui's `hot_reload_design_tokens` does, so tuning needs no rebuild.
+  - Missing: serde on the token types (the `serde` feature covers only `ColorSource` and `Density`), the file
+    format and the watcher.
+- ✅ **THM-7 number-font**: IBM Plex Mono Bold as the `ve-number` family, so live numbers have bold tabular digits.
+  - `number_font(ctx, size)` / `number_text(ctx, text, size)`; every digit has one width, so a ticking value does
+    not shift its neighbours.
+  - Falls back to plain monospace until the fonts are installed (`NUMBER_FAMILY`).
+  - Code: `ve_theme/src/fonts.rs`.
+  - Tests: kittest `number_font_digits_are_tabular` in `ve_theme/tests/ui.rs`.
+- ✅ **THM-8 brand-font**: IBM Plex Sans Bold as the `ve-brand` family for wordmarks.
+  - `brand_font(ctx, size)`, the size a token: `TypeScale::brand`, 21 pt.
+  - Falls back to the proportional face until the fonts are installed (`BRAND_FAMILY`).
+  - Code: `ve_theme/src/fonts.rs`, `ve_theme/src/typography.rs`.
+- ✅ **THM-9 identifier-colours**: `Palette::slug` and `Palette::task` colour identifier text apart from every
+  series, status and model colour.
+  - `slug` (pale mint / deep mint) for an agent session's slug, `task` (gold / deep gold) for a task name or id;
+    ve_dash's `Theme::slug` / `task` carry them; shown in the gallery swatches.
+  - Tests: `tokens::tests::identifier_colors_are_legible_and_distinct` (legibility, distance, out of the alert
+    hues).
+- ✅ **THM-10 categorical-hues**: `ve_theme::hue` lets apps test that categorical colours stay out of the alert hues
+  and apart from each other.
+  - OKLab distance (`oklab`, `delta_e`), OKLCH hue (`hue_deg`, `hue_gap`), `ALERT_HUES` 5° to 85°, `is_alert_hue`:
+    labels, chips, series, hosts and models keep out of the red / orange range reserved for error and warning.
+  - The identifier tokens (THM-9) and the axis colours (THM-17) are checked the same way.
+  - Code: `ve_theme/src/hue.rs`.
+  - Tests: `hue::tests` (`reds_and_oranges_are_alert_hues`, `distance_is_symmetric_and_zero_for_equal`).
+- ✅ **THM-11 brand-export-tokens**: every brand colour of `Tokens::dark` / `light` comes from a copy of vhrd_brand's
+  palette export.
+  - `ve_theme/brand/palette.json` is a copy of vhrd_brand's `web/palette.json` (`just brand` refreshes it);
+    `build.rs` turns it into the `ve_theme::vhrd` constants.
+  - `Palette::status` holds the brand status groups (`Status`: error, warning, ok, info, neutral, each a `Ramp` of
+    solid, soft, line, hover), `Palette::cat` the five categorical hues.
+  - `good` / `warn` / `crit` are the solids of ok, warning and error: error apart from the brand red, warning
+    apart from the power orange.
+  - ve_dash's `Theme` carries `status`, `cat` and `highlight()` (info hover and line, the cross-reference
+    highlight).
+  - Tests: `tokens::tests` `status_groups_keep_their_contrast`,
+    `error_and_warning_are_apart_from_brand_red_and_power_orange`, `palette_copy_matches_the_brand_export`
+    (THM-12).
+- ✅ **THM-12 palette-copy-test**: the test that the palette copy equals the brand export reads no host state.
+  - `tokens::tests::palette_copy_matches_the_brand_export` compares `ve_theme/brand/palette.json` with the file
+    `VHRD_BRAND_EXPORT` names, and prints "skipped: vhrd_brand export missing" without it.
+  - `just brand-check` sets it to the sibling vhrd_brand checkout's `web/palette.json`.
+- ✅ **THM-14 emoji-fallback**: a Noto Emoji subset after Plex, so status and tracker emoji draw their own glyph.
+  - `install_fonts` adds `NOTO_EMOJI` (`fonts/NotoEmoji-subset.ttf`, 35 KB, Noto Emoji Regular, monochrome, OFL,
+    licence in `fonts/LICENSE-NotoEmoji.txt`) right after Plex and ahead of egui's built-in emoji fonts, which
+    lack newer emoji or draw another picture (📋 as a tag).
+  - The code points are in `fonts/emoji-glyphs.txt`; add a line there when an app needs another emoji.
+    `just emoji-font` downloads the current release and regenerates the subset (fonttools through uv).
+  - Not covered: ✓ and ✗ (not in Noto Emoji; egui's fonts draw them).
+  - Tests: snapshot `status_vocab_emoji` in `ve_theme/tests/ui.rs`.
+- ✅ **THM-15 status-colour**: `ve_theme::status` maps the task tracker's status words onto a glyph and a `Tone`.
+  - `STATUS_GLYPHS` covers `[task_status]`, `[project_status]` and `[log_kinds]`; `status_glyph(name)` looks one
+    up.
+  - `status_icon(ui, name, tooltip)` draws a status by its config key (an unknown name draws the bare word in the
+    neutral tone); `status_icon_with(ui, glyph, tone, tooltip)` draws any glyph for an app's own vocabulary.
+  - egui 0.36 has no colour-glyph support: every glyph is one coverage mask tinted by the text colour, so tinting
+    a status glyph is colouring a label.
+  - Code: `ve_theme/src/status.rs`.
+  - Tests: `status::tests` (`known_name_resolves_and_unknown_does_not`, `names_are_unique`); kittest
+    `status_icon_shows_tooltip_and_falls_back_for_unknown_names`, snapshot `status_vocab_color`.
+- ✅ **THM-16 neutral-status-glyphs**: status glyphs in the neutral tone stay legible: they ink in `text_muted`, not
+  in a hairline colour.
+  - `Tone::ink(tokens)`, the colour of text or a glyph in a tone: `Tone::color`, except `Neutral`, which inks in
+    `text_muted` (6.8:1 dark, 5.3:1 light) rather than its base `line_strong` (2.2:1).
+  - `status_icon` and `status_icon_with` draw with it, so 📋 planned, 💡 idea and ⬜ stub stand out.
+  - Tests: kittest `status_glyphs_stand_out_in_both_themes` (the painted colour at least 3:1 on the background in
+    dark and light), snapshot `status_vocab_color`.
+- ✅ **THM-17 property-panel-widgets**: `ve_theme::props`, the parts of an editor's side panel, styled from the
+  tokens in dark and light.
+  - Containers: `Pane` (tool buttons on top, a quiet title, the body), `SubPane` (header row with title, centre
+    text and summary or badges; folds, and folded the summary says what is inside), `Group` (a lighter rounded
+    box with a quiet title), `PropertyRow` (a small label above its input), `Facts` (read-only label and value
+    pairs, long values cut and whole on hover).
+  - Inputs: `ScalarField` (drag sideways, Shift finer, click or Enter to type, Esc cancels, `,` as decimal point,
+    a unit at the right, an axis chip at the left, tabular digits, fixed decimals; `parse_number`), `VecField`
+    (two or three fields with X, Y, Z chips in `axis_colors`: categorical pink, lime and blue, out of the alert
+    hues), `Segmented`, `ToggleChip`.
+  - Lists: `ListView` with `ListRow` (selected-row fill, a status word in a learned-width lead column, a slim
+    accent scroll bar), `filter_field`; `notice` and `hint`.
+  - Every interactive part takes its tooltip and a `disabled_because` reason; `style_ui` gives one `Ui` the
+    ve_theme style in an app that keeps egui's.
+  - Code: `ve_theme/src/props.rs`; the gallery's *Property panel* page (`gallery::PropsGallery`).
+  - Tests: `ve_theme/tests/props.rs` (snapshots `props_dark` / `props_light`, `scalar_field_drags`,
+    `scalar_field_types_and_cancels`, `vec_field_axes`, `segmented_picks_and_disabled_says_why`, `list_rows_pick`,
+    `sub_pane_folds`, `facts_settle_when_a_value_grows` and more); unit tests in `ve_theme/src/props.rs`.
+  - Refs: P2605#13nov-1624.
+- ✅ **THM-18 desktop-theme-colours**: `ColorSource` chooses where the colours come from: the desktop theme, the
+  brand, or the brand with a fixed accent.
+  - `ColorSource` is a setting saved as `"desktop"` (the default), `"brand"` or `"#rrggbb"`; serde behind the
+    `serde` feature.
+  - *Desktop* reads omarchy's `colors.toml` (`omarchy_colors_path`, `DesktopColors::parse`): its accent goes into
+    `accent`, `primary`, `focus` and the selection of both styles (`Tokens::with_accent`); its background,
+    lighter background, foreground, dark foreground and selection into the style of its mode
+    (`Tokens::with_desktop`; a mid-grey background is moved toward black or white first). No file: the brand.
+  - Every text, line, status and fill colour is then made legible again, moved only as far as needed;
+    `Tokens::contrast_problems` lists the THM-2 promises that fail.
+  - `Look` (native only) installs it in place of `setup` and reads the file once a second on a thread,
+    re-applying on a theme switch; `Look::ui` is the control, with a status line naming the theme and the file or
+    why there is none.
+  - The shell (`ve_shell`, and `ve_app`'s `Shell` on it) uses `Look`: the setting in its Settings window, saved
+    with the layout; `ShellOptions::desktop_theme` names the file (`None` in tests). The app template's
+    `main.rs` still calls `setup`.
+  - Code: `ve_theme/src/desktop.rs`, `ve_theme/src/look.rs`.
+  - Tests: `desktop::tests` (`parses_omarchy_colors`, `the_setting_round_trips`, `desktop_colours_go_where_they_fit`,
+    `every_source_keeps_the_contrast`), `look::tests` (`follows_the_file_and_falls_back_to_brand`,
+    `the_watcher_applies_a_switch_by_itself`); `ve_app/tests/ui.rs` (`colours_follow_the_desktop_theme_and_the_setting`,
+    `snapshot_with_a_desktop_theme`: snapshot `shell_tokyo_night`).
 
 ## Widget frame (`FRM`)
 
-One frame every widget sits in, crate `ve_frame` (user, 11 Oct 2026): header, body, optional
-footer and sides, a size switch and a menu that moves the widget between the grid, an egui `Window`, another OS
-window and another machine. It is built on the pieces that existed apart and takes their place for new code:
-`Panel` (DASH-17), the status light (DASH-5), the `Widget` trait (WID-1), floating windows (WID-10) and the size
-switch. ve_settle (SETL-5, SETL-7) later reads the same shapes and sizes.
+One frame every widget sits in, crate `ve_frame`: a header, the body, an optional footer and sides, size switches
+per axis, and a menu that moves the widget between the grid, an egui `Window`, another OS window and another
+machine. It takes the place of `ve_dash::Panel` (DASH-17) and carries the status light (DASH-5), the `Widget`
+trait's frame hooks (WID-1) and floating windows (WID-10); ve_settle (SETL-5, SETL-7) lays frames out. The frame
+keeps no state of its own and moves nothing: `show` returns the menu pick, and the widget's owner (a `Dock` or the
+app) carries it out. It depends on `egui`, `serde`, `ve_theme`, `ve_dash` and `ve_backdrop` (CPU side only, for
+notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
 
-### Plan (11 Oct 2026)
-
-- **Crate**: a new `ve_frame`, on `egui`, `ve_theme`, `ve_dash` and `serde`. Not inside `ve_widget`: a dashboard
-  such as the mesh dashboard app wants the frame without `typetag`, `inventory` and tokio. The order is
-  `ve_theme` ← `ve_dash` ← `ve_frame` ← `ve_widget` ← `ve_app`.
-- **Builder** (draws one frame, owns nothing):
-  `WidgetFrame::new(title).led(status, why).about(text).info(|ui| ..).sizes(hints).moves(&moves).menu(|ui| ..)`
-  `.footer(|ui| ..).left(|ui| ..).right(|ui| ..).shape(Shape::Hex).hex_side(face, items)`
-  `.show(ui, &mut state, |ui, size| ..) -> FrameResponse { inner, size, action, response }`.
-  The body gets the resolved `Size` (min / nom / wide) and arranges itself by it. `action` is what the user picked
-  in the menu (`FrameAction`); the frame never moves anything itself.
-- **State that travels**: `FrameState { size: SizeMode, placement: Placement, window_rect }`, serde. `Placement`
-  is `{ viewport: ViewportSlot, floating: bool }`: the main window or a numbered extra one, in its grid or as an
-  egui `Window` there. Inside one process a move carries the widget value itself (transient state stays alive)
-  plus its `FrameState`. To another machine goes a `Parcel`: the widget serialized (seed and visual, as the
-  layout is saved), its title and its size mode; transient state is rebuilt by `Widget::init` on arrival and the
-  placement starts in the grid there.
-- **Sizes**: the switch cycles auto / min / nom / wide. The widget gives `SizeHints { min, nom, wide }` (body
-  sizes). *min* is a fixed body of exactly `hints.min`; *nom* and *wide* are hints the body reads, their widths
-  what a layout should give. *auto* (simple and stable): the widest of the three whose width fits the room given,
-  with a hysteresis band (a step up needs `AUTO_HYSTERESIS` more room than the step down), so a frame on the
-  edge doesn't flip each frame. Pure function `auto_size(prev, width, hints)`, unit-tested.
-- **Moves**: `Dock<W>` owns the widgets with their `FrameState`, applies a `FrameAction`, shows the floating ones
-  as egui `Window`s and each extra viewport through `show_viewport_immediate` (egui embeds those as windows where
-  the backend has no multi-viewport, which is also how kittest drives them). The grid itself stays the host's:
-  the playground wraps rows, `ve_app` keeps one egui_tiles tree per OS window, ve_settle a `World` later.
-  Closing an extra OS window sends its widgets back to the main grid.
-- **Send to machine**: trait `Remote` the app implements (`machines() -> Vec<Machine>`,
-  `send(machine, Parcel) -> Result<(), String>`), handed in through `Moves::remote`. Without it the menu entry
-  stays visible, disabled, with the reason in its tooltip; a machine that is known but unreachable is a disabled
-  entry with its own reason.
-- **Fold-in without breaking the mesh dashboard app**: `ve_dash::Panel`, `PanelSize` and `StatusLight` keep their API and
-  look (no `#[deprecated]`, the mesh dashboard app lints with `-D warnings`). The frame draws its LED with `StatusLight`
-  and its ⓘ and size chip with `info_icon` / `ActionChip`; `SizeMode: From<PanelSize>` (compact = min) lets a
-  dash move over panel by panel. `Widget` gains frame hooks with defaults (`frame_spec`, `ui_sized`), so
-  existing widgets compile unchanged, and `ve_app` puts every pane into the frame: WID-10 becomes the frame's
-  pop-out. (As built, the stats are rows in `FrameSpec::stats` rather than a closure: the ⓘ closure would
-  borrow the widget while its body is drawn.) Porting the mesh dashboard app is its own step (FRM-8), after the user has seen the playground.
-
-### Items
-
-- ✅ **FRM-1 Frame**: `WidgetFrame::new(title)` with the header (optional LED `.led(status, why)`, title cut
-  with an ellipsis when the frame is narrow, optional ⓘ whose tooltip holds `.about(text)` plus the widget's
-  own stats `.info(|ui| ..)`, size switch `.sizes(hints)`, ☰ menu `.moves(&moves)` / `.menu(|ui| ..)`), body and
-  optional `.footer(|ui| ..)`; `.fill(true)` takes the room given (tiles), `.bare(true)` drops its own
-  background. `show(ui, &mut state, |ui, size| ..)` returns `FrameResponse { inner, size, action, response,
-  body_rect }`. Every control has a tooltip; colours come from the theme tokens of the `Ui` (dark / light).
-  `ve_frame/src/frame.rs`, kittest in `ve_frame/tests/ui.rs`.
-  The ☰ has no box of its own: like the ⓘ and the size switch it lights up only under the pointer (user,
-  11 Oct 2026).
-  The header is the strongest band (`header_fill`, the title in the text colour); the sides and the footer are
-  a quiet step off the body (`quiet_fill`), in rectangles and hexagons (user, round 3). Unit test
-  `header_is_the_strongest_band` (both themes), kittest `the_header_stands_out_from_sides_and_footer` (reads
-  the rendered pixels).
-  A click on the size switch keeps the switch where it is, so it can be clicked again at once: a floating
-  window takes the size of the next form and moves around the switch (staying on screen; where it can't follow,
-  the pointer is moved with `ViewportCommand::CursorPosition`, which Wayland ignores), and in a grid the
-  enclosing scroll area scrolls back by what the switch moved. kittest `the_size_switch_stays_under_the_pointer`,
-  `the_size_switch_anchor_keeps_the_window_on_screen`, `the_size_switch_stays_put_in_a_scrolled_grid`.
-  The ☰ looks pressed while its menu is open (`menu_open_look`: filled with the accent, outlined;
-  `FrameState::menu_open`); the size switch already fills while it is pressed. kittest
-  `the_menu_button_shows_that_its_menu_is_open` (reads the rendered pixels).
-- ✅ **FRM-2 Sizes** (the width axis; the height axis is FRM-11): `SizeMode` (auto / min / nom / wide, the switch cycles them), `Size` (what the body is
-  told), `SizeHints { min, nom, wide }` (body sizes; `width_for`, `outer_width` for layouts), `auto_size(prev,
-  width, hints)`: the widest that fits, a step up needing `AUTO_HYSTERESIS` (24 pt) to spare. min is exactly
-  `hints.min`, clipped; nom and wide get at least their hint and grow downward; on auto the body fills the room
-  given. `ve_frame/src/size.rs` (unit tests), kittest
-  `auto_follows_the_room_without_flipping`, `min_body_is_exactly_the_hinted_size`.
-  For a layout that chooses sizes itself (ve_settle, SETL-7): `FrameState::set_auto_pick(Some(size))` says which
-  of the three a frame on auto shows, in place of the choice by the room's width; the frame then fills the room
-  it is given; the pinned sizes are not touched. `FrameState::body_rect()` says where the body was laid out, so
-  with `drawn_rect()` a layout knows what the frame takes around a body; `is_hex()` its shape. kittest
-  `a_layouts_pick_overrules_what_auto_would_choose`. `FrameState::set_layout_size(Some([w, h]))` gives a
-  hexagon in a grid its whole size, as a floating one has its window's: faces at 60°, the body what is left,
-  never under the smallest hint (SETL-20); kittest `a_layout_gives_a_hexagon_in_the_grid_its_size`.
-- ✅ **FRM-3 Sides and hexagons**: `.left(|ui| ..)` / `.right(|ui| ..)` columns beside a rectangle's body, laid
-  out top to bottom; `Shape::Hex`: a flat-topped hexagon (faces at 60°, any width) with header and footer on the
-  flat faces, a body of exactly the hinted size, and `.hex_side(HexFace, [SideItem::text(..), SideItem::led(..)])`
-  items painted rotated along the four slanted faces, each with a tooltip; items that don't fit are left out.
-  Arbitrary egui UI can't be rotated (egui transforms only scale and move), hence items instead of a closure.
-  `ve_frame/src/hex.rs` (unit tests), snapshot `frames_hex`.
-  Each face with items is a panel of its own: the triangle between the face and the body (`hex::band`) has a
-  slightly lighter fill and thin rules toward the body. On auto a hexagon is chosen by its whole outline, so
-  it never gets wider than the room.
-  Wings, an option per frame, off by default: `.hex_wings(true)` gives the body the two regions between it and
-  the slanted faces. `show_area(ui, &mut state, |ui, area| ..)` hands over a `BodyArea { size, rect, wings }`;
-  each `Wing` has its `polygon`, its `rect`, `span_at(y)` (the usable width of a row), `inscribed()` (the
-  largest upright rectangle) and `contains(p)`. The body's clip rectangle covers the wings; egui clips to
-  rectangles only, so the content keeps inside the outline with those helpers. The face items are not drawn
-  then (same place). Without the option nothing changes. Playground toggle *wings* (a level whose rows follow
-  the left wing, the count in the right one); unit test `wings_narrow_to_the_vertex_and_hold_their_rectangle`,
-  kittest `hexagon_wings_hold_content_when_asked_for`, snapshot `hex_wings`.
-  Side bars (user, round 4; they replace the thin strips of items): `.hex_side(face, items)` draws a real band
-  along the slanted face, `.hex_bar_thickness(pt)` thick (18 by default), looking like the footer (quiet fill,
-  a thin rule toward the body); the two bars of a side meet in a level seam at the vertex and the body moves
-  in to make room (`hex::bar`, `bar_reach`). Items are painted turned with the face: `SideItem::text`, `led`,
-  `meter(frac, segments)`, and the controls `button(text)` and `toggle(text, on)`, whose clicks come back in
-  `FrameResponse::side_clicks` / `side_clicked(face, index)`. egui reports a click anywhere in the upright
-  rectangle around a turned control; the inverse rotation decides whether the pointer was on it, and hover and
-  tooltip follow the same test. What doesn't fit is cut with an ellipsis: a text is shortened, anything else
-  becomes an "…" whose tooltip says how many items are missing. Limits: only these item kinds (egui can't
-  rotate arbitrary UI), boxes without rounded corners. `ve_frame/src/hex.rs` (unit tests
-  `bars_run_along_the_faces_and_meet_at_the_vertex`, `a_turned_box_is_hit_through_the_rotation`), kittest
-  `a_rotated_button_in_a_side_bar_clicks_and_explains_itself`, `a_short_side_bar_says_what_it_left_out`,
-  snapshot `hex_bars`.
-- ✅ **FRM-4 Moves**: `FrameState { size, placement }` (serde) with `Placement { viewport: ViewportSlot,
-  floating }`; the menu reports a `FrameAction` (pop out / back into the grid / send to a new or an open OS
-  window / send to a machine / close) and `Dock<W>` carries it out: it owns the widgets (`Slot`), `ids(viewport,
-  floating)` tells the host which sit in a window's grid, `show_windows` shows the floating ones as chrome-less
-  egui `Window`s (the frame is the window), `show_viewports` the extra OS windows through
-  `show_viewport_immediate` (embedded as windows where the backend has one viewport); an extra window exists
-  while it holds a widget, and closing it sends its widgets back to the main grid. A move keeps the widget
-  value as it is. `ve_frame/src/dock.rs`, `state.rs`, `menu.rs` (unit tests), kittest
-  `pops_out_as_a_window_and_back`, `goes_to_another_os_window_and_back`.
-  A floating rectangle is resized by its right edge, bottom edge and corner (`resize right` / `bottom` /
-  `corner` handles with a grip); the size is kept in `FrameState::window_size`, travels with the widget and
-  never goes below what the frame needs; a hexagon keeps its shape. Every move makes the frame glow where it
-  landed (`FrameState::land`, the theme accent, fading over `GLOW_SECS` 0.6 s; nothing when
-  `Style::animation_time` is 0, the reduced-motion setting). kittest
-  `a_floating_window_resizes_within_its_minimum`, `a_moved_widget_glows_where_it_landed_then_stops`.
-  Round 3 (user, 11 Oct 2026): a floating frame has a size and a place of its own (`FrameState::window_size`,
-  `window_pos`) and never takes "the room given" from the window it defines. Popping out
-  (`FrameState::pluck_out`) opens the window on the rectangle the widget had in the grid and makes it hop for
-  `PLUCK_SECS` 0.3 s (lifted 10 pt and 4 % larger at the top, a transform of the window's layer; with
-  `animation_time` 0 it just sits there). Hexagons resize too: the right vertex changes the width, the bottom
-  face the height, the lower right face both, the faces stay at 60°, the body never goes below `hints.min`, and
-  the grips show while the pointer is over the hexagon; a floating hexagon has a soft shadow. kittest
-  `a_popped_out_widget_opens_where_it_sat`, `a_floating_hexagon_resizes`.
-  🐛 fixed: a popped-out rectangle with sides and no size switch (`medium -----X` and the like, 32 of the 384
-  kinds) grew by the width of its sides every frame until it hit the window's edge: its body took the window's
-  whole width and the sides came on top. kittest `a_floating_window_does_not_grow_by_itself` pops out all 384
-  kinds and compares their sizes after 60 frames.
-  Round 4 (user, 11 Oct 2026):
-  - Floating windows stand out, each part an option (`WidgetFrame::float_look(FloatLook { elevation, focus })`,
-    both on by default): *elevation* is the theme's raised surface as fill, a stronger 1 px border
-    (`line_strong`) and the new token `Tokens::shadow.floating` (wide and soft; dark and light); *focus* puts
-    the border of the floating window on top in the accent colour (`FrameState::is_focused`); the glow stays
-    for landing only. kittest `a_floating_window_stands_out_and_the_one_on_top_is_marked` (rendered pixels).
-  - Ghost slot: `ghost_slot(ui, title, size, shape)` draws the place a floating widget came from
-    (`FrameState::left_slot`, `Dock::ids_in`) as a dashed outline with the title faint; a click puts it back.
-    Without it the grid closes the gap, which is what made a pop-out read as a broken layout: the ghost is
-    the better default in a grid that reflows (the playground has it on), and is left out in `ve_app`'s tabs,
-    where a pane's room goes to its neighbours anyway. kittest `a_ghost_keeps_the_slot_and_puts_the_widget_back`.
-  - Folding: the ▾ in a floating frame's header, or a double click on the bare header, folds the window down
-    to its header and back (`FrameState::collapsed`, saved; `openness()`); LED, title, ⓘ, size switch and ☰
-    keep working, the header doesn't move, unfolding gives the size it had. A hexagon folds to its header band.
-    Animated over `FOLD_SECS` 0.2 s by cutting the frame off: it is always laid out in full and only clipped,
-    never rescaled (the pop-out hop likewise only moves the window now); reduced motion snaps. kittest
+- ✅ **FRM-1 frame**: `WidgetFrame` draws the header, body and optional footer, every control with a tooltip and
+  colours from the `Ui`'s theme tokens.
+  - Builder: `WidgetFrame::new(title)` with `.led(status, why)`, `.about(text)` and `.info(|ui| ..)` (the ⓘ
+    tooltip), `.sizes(hints)` (the size switches), `.moves(&moves)` / `.menu(|ui| ..)` (the ☰ menu),
+    `.footer(|ui| ..)`; `.fill(true)` takes the room given (tiles), `.bare(true)` drops its own background,
+    `.title_shown(false)` leaves the title to a tab.
+  - `show(ui, &mut state, |ui, size| ..)` returns `FrameResponse { inner, size, height, overflow, action, response,
+    body_rect, side_clicks }`; `show_area` hands the body a `BodyArea`.
+  - The title is cut with an ellipsis when the frame is narrow; ⓘ, switches and ☰ have no box and light up only
+    under the pointer; the ☰ looks pressed while its menu is open (`menu_open_look`, `FrameState::menu_open`).
+  - The header is the strongest band (`header_fill`); sides and footer are a quiet step off the body
+    (`quiet_fill`), in rectangles and hexagons.
+  - A click on a size switch keeps the switch under the pointer: a floating window takes the next form's size and
+    moves around the switch (staying on screen; where it cannot follow, the pointer is moved with
+    `ViewportCommand::CursorPosition`, which Wayland ignores); in a grid the enclosing scroll area scrolls back.
+  - Code: `ve_frame/src/frame.rs`.
+  - Tests: `frame::tests::header_is_the_strongest_band`; `ve_frame/tests/ui.rs`
+    (`info_and_led_explain_themselves`, `the_header_stands_out_from_sides_and_footer`,
+    `the_menu_button_shows_that_its_menu_is_open`, `the_size_switch_stays_under_the_pointer`,
+    `the_size_switch_anchor_keeps_the_window_on_screen`, `the_size_switch_stays_put_in_a_scrolled_grid`).
+- ✅ **FRM-2 sizes**: the width axis: `SizeMode` auto / min / nom / wide, chosen on the switch or by the room.
+  - `SizeHints { min, nom, wide }` are body sizes (`width_for`; `outer_width` for layouts); the body is told its
+    `Size`. min is exactly `hints.min`, clipped; nom and wide get at least their hint; on auto the body fills the
+    room given.
+  - `auto_size(prev, width, hints)`: the widest that fits, a step up needing `AUTO_HYSTERESIS` (24 pt) to spare,
+    so a frame on the edge does not flip.
+  - For a layout that chooses sizes itself (ve_settle): `FrameState::set_auto_pick(Some(size))` overrules auto's
+    choice; `body_rect()`, `drawn_rect()` and `is_hex()` say what the frame takes around a body;
+    `set_layout_size(Some([w, h]))` gives a hexagon in a grid its whole size (faces at 60°, the body never under
+    the smallest hint, SETL-20).
+  - Code: `ve_frame/src/size.rs`, `ve_frame/src/state.rs`.
+  - Tests: `size::tests`, `frame::tests` (`min_is_exact_whatever_the_room`, `nom_and_wide_get_at_least_their_hint`);
+    `ve_frame/tests/ui.rs` (`size_switch_cycles_and_the_body_follows`, `auto_follows_the_room_without_flipping`,
+    `min_body_is_exactly_the_hinted_size`, `a_layouts_pick_overrules_what_auto_would_choose`,
+    `a_layout_gives_a_hexagon_in_the_grid_its_size`).
+- ✅ **FRM-3 sides-and-hexagons**: side columns for rectangles; `Shape::Hex`, a flat-topped hexagon with bars or
+  wings along its slanted faces.
+  - `.left(|ui| ..)` / `.right(|ui| ..)`: columns beside a rectangle's body, laid out top to bottom.
+  - `Shape::Hex`: faces at 60°, any width, header and footer on the flat faces, a body of exactly the hinted
+    size; on auto it is chosen by its whole outline, so it never gets wider than the room.
+  - Side bars: `.hex_side(HexFace, items)` draws a band along a slanted face, `.hex_bar_thickness(pt)` thick
+    (`hex::BAR_THICKNESS`, 18), looking like the footer; the two bars of a side meet in a level seam at the vertex
+    and the body moves in (`hex::bar`, `bar_reach`).
+  - Bar items are painted turned with the face: `SideItem::text`, `led`, `meter(frac, segments)`, and the controls
+    `button(text)` and `toggle(text, on)`, whose clicks come back in `FrameResponse::side_clicks` /
+    `side_clicked(face, index)`; hit, hover and tooltip go through the inverse rotation. What does not fit is cut:
+    a text shortened, anything else an "…" whose tooltip counts what is missing. egui cannot rotate arbitrary UI,
+    hence items instead of a closure.
+  - Wings: `.hex_wings(true)` (off by default) gives the body the two regions beside it; `show_area` hands over
+    `BodyArea { wings }`, each `Wing` with `polygon`, `rect`, `span_at(y)`, `inscribed()` and `contains(p)`. egui
+    clips to rectangles only, so the content keeps inside the outline with those helpers.
+  - Code: `ve_frame/src/hex.rs`.
+  - Tests: `hex::tests` (`bars_run_along_the_faces_and_meet_at_the_vertex`, `a_turned_box_is_hit_through_the_rotation`,
+    `wings_narrow_to_the_vertex_and_hold_their_rectangle`); `ve_frame/tests/ui.rs` (`sides_work_on_both_shapes`,
+    `hexagon_wings_hold_content_when_asked_for`, `a_rotated_button_in_a_side_bar_clicks_and_explains_itself`,
+    `a_short_side_bar_says_what_it_left_out`), snapshots `frames_hex`, `hex_bars`, `hex_wings`.
+- ✅ **FRM-4 moves**: the ☰ menu pops a widget out as a floating window, sends it to another OS window, or closes
+  it; `Dock<W>` carries the move out.
+  - State: `FrameState { size, height, placement, window_size, window_pos, collapsed, left_slot, grid_height,
+    grid_width, .. }` (serde) with `Placement { viewport: ViewportSlot, floating }`. The menu reports a
+    `FrameAction` (`PopOut`, `DockBack`, `SendToViewport`, `SendToMachine`, `Close`, `Tidy`).
+  - `Dock<W>` owns the widgets (`Slot`) and keeps each value as it is on a move: `ids(viewport, floating)` lists a
+    window's grid, `show_windows` shows the floating ones as chrome-less egui `Window`s, `show_viewports` the extra
+    OS windows through `show_viewport_immediate` (embedded as windows where the backend has one viewport). An
+    extra window exists while it holds a widget; closing it sends its widgets back to the main grid.
+  - A floating frame has its own size and place: popping out (`FrameState::pluck_out`) opens it on the rectangle
+    it had in the grid and lifts it 10 pt for `PLUCK_SECS` (0.3 s). A rectangle resizes by its right edge, bottom
+    edge and corner, a hexagon by its right vertex, bottom face and lower right face, never below what the frame
+    needs.
+  - Every move makes the frame glow where it landed (`FrameState::land`, the accent, fading over `GLOW_SECS`
+    0.6 s). With `Style::animation_time` 0 (reduced motion) nothing glows, hops or animates.
+  - Float look (`WidgetFrame::float_look(FloatLook { elevation, focus })`, both on by default): the raised
+    surface, a `line_strong` border and `Tokens::shadow.floating`; the window on top gets an accent border
+    (`FrameState::is_focused`).
+  - Ghost slot: `ghost_slot(ui, title, size, shape)` draws where a floating widget came from
+    (`FrameState::left_slot`, `Dock::ids_in`) as a dashed outline; a click puts it back.
+  - Folding: the ▾ or a double click on the bare header folds a floating frame to its header and back
+    (`FrameState::collapsed`, saved; `openness()`), over `FOLD_SECS` 0.2 s, clipped, never rescaled.
+    `WidgetFrame::fold_in_grid(true)` folds in a grid too, unfolding to `FrameState::open_size()`.
+  - Landing out of view (`WidgetFrame::land_mode(LandMode)`): `Stay` (default) puts a marker with the title on
+    the edge of the view toward it, a click scrolls there, and the glow waits until it is seen (`AWAY_SECS` 60 s
+    at most); `Follow` scrolls there. With nested scroll areas the host calls `forward_scroll(ui)` in the outer
+    one.
+  - Code: `ve_frame/src/dock.rs`, `state.rs`, `menu.rs`, `ghost.rs`.
+  - Tests: `dock::tests`; `ve_frame/tests/ui.rs` (`pops_out_as_a_window_and_back`,
+    `goes_to_another_os_window_and_back`, `a_floating_window_resizes_within_its_minimum`,
+    `a_floating_window_does_not_grow_by_itself`, `a_popped_out_widget_opens_where_it_sat`,
+    `a_floating_hexagon_resizes`, `a_moved_widget_glows_where_it_landed_then_stops`,
+    `a_floating_window_stands_out_and_the_one_on_top_is_marked`, `a_ghost_keeps_the_slot_and_puts_the_widget_back`,
     `a_floating_window_folds_down_to_its_header`, `a_double_click_on_the_header_folds`,
-    `folding_cuts_the_frame_off_without_rescaling_it`.
-    In a grid too, when the host asks for it: `WidgetFrame::fold_in_grid(true)` (off by default), for a layout
-    that closes up around a folded frame (ve_settle, SETL-7); it unfolds to `FrameState::open_size()`, the size
-    it had when it was last drawn in full. kittest `a_frame_folds_in_a_grid_when_the_layout_asks_for_it`.
-  - Landing out of view (`WidgetFrame::land_mode(LandMode)`): a widget put back at a place that is scrolled
-    out of view no longer seems to vanish. `Stay` (default): the view stays and a marker with the title sits on
-    the edge of the view toward it, in the corner when it is off along both axes; a click scrolls there; the
-    glow waits until the widget is seen, `AWAY_SECS` 60 s at most. `Follow`: the view scrolls to it, then it
-    glows. Works along either axis and both; with nested scroll areas the host calls `forward_scroll(ui)` in
-    the outer one, because egui gives a scroll request to the innermost area only. kittest
-    `a_widget_landing_out_of_view_is_pointed_at_from_the_edge`, `the_view_follows_a_widget_that_lands_out_of_view`
-    (both for vertical, horizontal, both axes and nested), `a_widget_out_of_view_is_pointed_at_for_a_minute_at_most`,
-    `a_widget_landing_in_view_just_glows`.
-- ✅ **FRM-5 Send to another machine**: trait `Remote { machines(), send(machine, Parcel) }` the app implements,
-  offered through `Moves::remote` / `Dock::moves(Some(&remote))`; `Dock::send` packs the widget into a `Parcel`
-  (title, serialized widget, size switch) and removes it only when the send worked. Without a `Remote` the entry
-  is disabled with `NO_REMOTE` as its tooltip; an unreachable `Machine` is a disabled entry with its own
-  reason. No transport ships with it: that is the app's (tpm_mesh for the dash). `ve_frame/src/remote.rs`,
-  kittest `goes_to_another_machine_and_arrives_with_its_state`, `no_transport_keeps_the_entry_disabled_with_the_reason`.
-- ✅ **FRM-6 Playground and tests**: `cargo run -p ve_frame --example playground`: 2 shapes × 2⁶ options (LED,
-  ⓘ, size switch, menu, footer, sides) × tiny / medium / big = 384 demo widgets in wrapping rows, titled by their
-  options (`tiny LISMFX`); an *Auto room* slider to watch auto step between the sizes, filters, a loopback
-  "machine" with *Receive*, and a transport switch that shows the disabled entry. `ve_frame/tests/ui.rs` drives
-  it headless (size switch, menu moves, machine, tooltips, sides) and compares four snapshots (`frames_rect`,
-  `frames_hex`, `moved`, `matrix`, later `hex_wings`) with a budget of 40 failing pixels.
-  A cell is never wider than its row, so a large *Auto room* can't push a frame past the right edge (bug
-  found by the user, 11 Oct 2026; kittest `nothing_goes_past_the_right_edge`).
-  Round 4: two tabs, *Rectangles* (192) and *Hexagons* (288: the options with each kind of sides, bars, wings
-  and none; the medium ones with everything on come first, so a hexagon with side bars and one with wings open
-  the list). The ⓘ of every example says in plain words what it is (shape, size class), which parts are on and
-  off, and what to try, with the title's code as a small last line; examples without an ⓘ say it on their
-  count. Switches: elevation, focus border, ghost slots, follow. kittest `the_playground_has_a_tab_per_shape`,
-  `an_example_explains_itself`, snapshot `tab_hexagons`.
-  Backdrop (user, 11 Oct 2026): the playground draws a `ve_backdrop::Backdrop` behind everything (the wgpu
-  shader when eframe has a render state, the CPU painter otherwise and in the tests) and feeds it every frame
-  in view as a `Lit`: its drawn rectangle (`FrameState::drawn_rect`), corner radius 6, `floating` and
-  `focused` (`FrameState::is_focused`), an id so the light fades; floating ones come first, at most `MAX_LIT`.
-  A hexagon goes by its bounding rectangle: a `Lit` is a rounded rectangle, the backdrop has no outline to give
-  it. Switches *backdrop*, *glass* (off by default) and *backdrop settings* (the backdrop's `Settings::ui` in a
-  panel on the right). `ve_frame` itself has no dependency on `ve_backdrop`: it is a dev-dependency for the
-  playground only, because the frame already hands a host all a `Lit` needs and a dashboard that wants frames
-  without the background (or the other way round) shouldn't pull in wgpu and the wallpaper code. kittest
-  `the_backdrop_is_drawn_and_lit_by_the_frames`, snapshot `backdrop`; all snapshots show the grid now.
-- ✅ **FRM-7 Widgets and the shell on the frame**: `Widget` gained `frame_spec() -> FrameSpec { led, about,
-  stats, sizes }` and `ui_sized(ui, cx, id, size)`, both with defaults, so existing widgets compile unchanged.
-  `ve_app::Shell` keeps its widgets in a `Dock<Box<dyn Widget>>` and draws each in a `WidgetFrame`: in a tile
-  the frame fills the pane without a border and leaves the title to the tab; the ☰ menu pops the widget out
-  as a floating window and back, sends it to another OS window (tiles of its own, `State::extra`), closes it
-  (disabled with the reason while busy) or sends it to another machine through `ShellOptions::remote`
-  (`Shell::receive(parcel)` on the other side; the bottom bar's messages say how the send went). Placements, size
-  switches and the extra windows' tiles are persisted (shell state version 2: older saved layouts are dropped).
-  `Shell::frames()` lists the frame states. The demo's `Level` widget fills in LED, ⓘ and three sizes.
-  `ve_widget/src/lib.rs`, `ve_app/src/tiles.rs` (`Pass`, `framed`, `sync`), `state.rs`, `lib.rs`; kittest
-  `widget_pops_out_of_the_tiles_and_back`, `widget_goes_to_another_os_window_and_is_restored_there`,
-  `widget_goes_to_another_machine_and_is_received`, `unavailable_menu_entries_stay_visible_and_disabled` in
-  `ve_app/tests/ui.rs`. Not checked on a real second monitor: the tests run with egui's embedded viewports.
-- ✅ **FRM-8 drop-panel, port the mesh dashboard app to the frame**: its `Panel`s became `WidgetFrame`s (the mesh dashboard app 0.63.0,
-  APP-108); then `ve_dash::Panel`, `PanelSize`, `panel()` and `SizeMode: From<PanelSize>` were dropped (DASH-7,
-  DASH-17 below). `ve_dash`'s demo (`dash_demo`) and its `dash_panel` snapshot now use `WidgetFrame`, so ve_dash
-  dev-depends on ve_frame (a dev-dependency cycle, fine for cargo).
-- ✅ **FRM-10 The app's own UI in the header and menu** (user, 12 Oct 2026 16:20: "keep it generic"): the frame
-  knows nothing of pins, stars or layouts; `WidgetFrame::header_item(width, ui)` puts the app's item right of
-  the title (its room counted in the header's least width; several, left to right), and `WidgetFrame::menu` now
-  adds a group each time it is called (a widget's entries and the host's share the ☰ menu). `ve_frame/README.md`
-  documents the hooks; the playground's ☆ (on in the app, off in the tests so their snapshots stay) shows one,
-  kittest `an_apps_header_item_works`; the playground's `draw_hosted` / `Host` let a hosting app (the ve_settle
-  sandbox) add its own. The layout hooks added for ve_settle (`set_auto_pick`, `body_rect`, `open_size`,
-  `is_hex`, `set_layout_size`, `fold_in_grid`) are about laying frames out, not about settle, and stay.
-- ✅ **FRM-11 Height switch and painted switches** (user, 15 Oct 2026): height has the model
-  width has. `HeightMode` (auto / min / nom / tall) beside `SizeMode` in `FrameState.height` (saved, auto in
-  older saves; it travels in a `Parcel` too, `Parcel::frame_state()`); the body is told `Height` beside `Size`
-  (`BodyArea::height`, `FrameResponse::height`, `FrameState::shown_height`; `show` keeps passing the `Size`
-  only). Hints per axis: widths `min.x`, `nom.x`, `wide.x`; heights `min.y`, the width form's own `y`, and
-  `SizeHints::tall(h)`, which turns the height switch on; without it the height switch is drawn faint,
-  disabled, its tooltip saying why, and the height follows the width (`SizeHints::follow`: min with min, else
-  nom), so existing widgets keep their layout. `auto_height(prev, room, size, hints)` picks the tallest that
-  fits the room's height with the same `AUTO_HYSTERESIS`; min height is exact (clipped), nom and tall are at
-  least their hint, a pinned tall takes the column when that is more, as wide takes the row. A layout's pick
-  per axis (`set_auto_pick`, `set_auto_pick_height`), floating windows (by their window's height) and
-  hexagons (by the room their window or layout gives, else by the outline, faces at 60°) all work per axis.
-  The switches (`ve_frame/src/switch.rs`) sit side by side in the header as a pair, width then height: each a
-  painted icon (user, 16:13: no word under it; the word is in the tooltip and the label), a small body whose
-  length along its axis shows the step with a tick per step (min, nom, wide / tall), all grey at rest like ⓘ and ☰ (`icon_ink`;
-  user, 17:31) with the shown step's tick solid, longer and heavier, the whole glyph in the accent under
-  the pointer; auto draws the outline dashed with a
-  double arrow on its axis and lights the tick of what auto shows. The height glyph is the width one turned
-  onto y (unit test). Theme colours (accent, muted text, border), both themes; tooltips say what the switch
-  does, what auto shows now, and what the next click gives. Each switch stays under the pointer when clicked
-  (`FrameState::height_switch_pos`; the anchor remembers which one). ve_widget's `ui_sized` gets the height,
-  ve_app passes it, `shell_demo`'s level widget has a tall form; ve_settle re-measures a frame whose height
-  changed. Playground toggle "tall forms". kittests `ve_frame/tests/axes.rs`:
-  `vertical_auto_follows_the_room_height_without_flipping`, `a_hexagon_picks_its_height_too`,
-  `pinned_tall_and_min_heights_hold`, `the_pair_of_switches_cycles_independently`,
-  `without_heights_the_height_switch_is_disabled_and_says_why`, snapshots `switch_pair_dark` / `_light`.
-- ✅ **FRM-16 Red frames out of view notify** (user, 18 Oct 2026): a frame in a grid whose LED
-  is `Status::Crit` (or `Warn`, shown when the backdrop's `notify_warn` is on) while it is out of view (the
-  `in_view` test of FRM landing: its middle or half of it in the `Ui`'s clip) raises a `ve_backdrop::Notice`
-  each frame until it was seen: scrolled into view or its ring or arrow clicked, which scrolls to it (also
-  through outer scroll areas, `forward_scroll`). Seen once it stays quiet until it turns good and red again, or a
-  seen warning turns red. Frames in view when they turn red, floating frames and a layout's invisible measuring
-  passes raise nothing. `ve_frame/src/notice.rs` (unit tests of the seen logic), one call in `show_area`;
-  kittest `tests/notice.rs` (red out of view noticed with an arrow, red in view not, the arrow scrolls there and
-  it goes quiet, scrolled into view and away again stays quiet).
-- ✅ **FRM-18 Tidy up has a direction** (with ve_settle SETL-43, 18 Oct 2026): `Toward` (up, left, down, right; `label`, `from_label`, `arrow`, serde), `FrameAction::Tidy(Toward)` and `Applied::Tidy(Toward)`; `WidgetFrame::layout_menu`'s "Tidy up" is a submenu of the four ways, and `tidy_ui` draws the same entries for a host's own menus (a chip, a page's background).
-- ✅ **FRM-17 Right click on a size switch picks a mode** (user, 18 Oct 2026): a right click on the width switch opens a small list of its four modes (auto, min, nom, wide), on the height switch of its own (auto, min, nom, tall), the one set marked and each with a tooltip; a pick jumps straight there, no cycling (`switch::pick_list`, egui's context menu on the switch). A left click still steps to the next mode; the tooltip's first line says both (`width: nom, click for wide, right-click to pick one`). A disabled height switch opens no list. Kittest `a_right_click_on_a_switch_picks_a_mode_straight`; snapshot `switch_pair_hovered`.
-- ✅ **FRM-15 A width of the user's in a grid** (with ve_settle SETL-42, 18 Oct 2026): `FrameState::grid_width` (saved; `None` in older saves) beside `grid_height`: a rectangle in a grid is that wide whatever its layout's room, and with a held size it fills it (the body scrolls where its content wants more, the switches on auto pick by that room).
-- ✅ **FRM-14 One row of header icons** (user, 15 Oct 2026 16:13 and 16:14): the header's icons are one family
-  (`ve_dash::ICON` 13 pt box, `ICON_STROKE` 1.2 pt, `icon_ink` muted / lit, `icon_center` pixel-snapped): the ⓘ
-  is painted geometry (`paint_info`: circle, round dot, stem with rounded ends; `info_icon` keeps its API and
-  its "info" label), the ☰ too (`paint_menu`, over the menu button, label "☰"), the switches, the ⚠ and the fold
-  ▾ have their drawing centred in their box. All sit on one line, the title text's optical centre (halfway
-  between the middle of a capital and of a lower-case letter, measured from the glyphs, `text_centre`): the
-  title is moved onto the line the icons are centred on. `FrameState::header_line()` for an app's header item.
-  The ⓘ tooltip (`info_tip`): title in the theme's title step, about text muted, the stats under a rule, theme
-  spacing, at most 320 pt wide. kittest `header_icons_line_up_with_the_title_text` (every icon's centre within
-  0.5 pt of the title's, at 1× and 1.5×), unit test `the_glyph_is_centred_in_its_box`, snapshots
-  `switch_pair_*` (the whole icon set, zoomed), `info_tip_*`, `playground_pair_*`, dark and light.
-- ✅ **FRM-12 Body scroll and overflow fallback** (user, 15 Oct 2026; fallback 15 Oct 2026 15:40):
-  `WidgetFrame::scroll(Vec2b)` (off on both axes by default) puts the body into an `egui::ScrollArea` on those
-  axes, held to what the frame gives (a tile, a sized window, the width of its size step, a min form, a
-  hexagon's body), so content bigger than its place stays reachable. With scroll off, an axis where the content
-  overflows what the frame gives scrolls anyway (`scroll_fallback(true)`, the default; `false` keeps the old
-  cut-off or push-out): it starts at `OVERFLOW_ON` (1 pt) too big and ends once the content fits, and a ⚠ in
-  the warning colour sits in the header left of the switches, its tooltip giving the overflow in points per axis
-  and what fixes it (a bigger size step, a larger window or place, larger hints). It takes its room from the
-  title, never from the frame's size (a warning that grew a hexagon made the content fit, so it went, and so
-  on). An axis where the frame grows with its content (a grid frame's height) never overflows. Exposed as
-  `FrameResponse::overflow` and `FrameState::overflow()` / `overflow_scroll()`; `ve_widget::FrameSpec::scroll`
-  for shell widgets. Found at once: the playground's big hexagon without size hints had its last line cut off
-  (it now scrolls and warns). Playground toggle "body scroll". kittests
-  `a_scrolled_body_reaches_content_past_the_edge`, `overflow_without_scroll_falls_back_to_scrolling_and_warns`,
-  `content_that_fits_shows_nothing`, `without_the_fallback_the_content_pushes_the_frame_out`,
-  `scroll_on_one_axis_leaves_the_other_alone`.
-- 💡 **FRM-9 Open ends of the frame**: a hexagon can't `fill` a tile; egui 0.36 has no reduced-motion flag of
-  its own, so the glow, the hop and folding follow `animation_time`; in a wrapping grid the size switch can
-  still move sideways when its cell changes row (only scrolling keeps it); the pointer fallback at a screen edge
-  was not tried on X11 or Windows, and does nothing on Wayland; a folded window has no shadow under its cut
-  edge; a third click soon after two counts as a triple click in egui and doesn't fold; several markers for
-  widgets out of view can overlap; side bar controls have square corners; `ve_app` doesn't offer ghost slots,
-  the land mode or the float look as settings yet; a second chrome in the style of `Panel` (title on the border
-  line) if the dash wants to keep that look. ve_settle picks widths only: it doesn't use `set_auto_pick_height`,
-  so a frame on auto height there chooses by the room of its body (FRM-11). The header grew by about 6 pt with
-  the switch pair (FRM-11): narrow headers cut their title a little sooner. (ve_settle bodies taking `SizeHints` and `Shape`: done, SETL-7;
-  what is open between the two is SETL-18.) A control added to the playground's control row made 20 of its
-  kittests fail (clicks no longer arrived), so the row's layout is something they depend on: not looked into.
-
-- ✅ **FRM-19 Playground snapshots differ on one of our dev PCs**: `playground_pair_dark` / `_light` (269 and 285 pixels over the 0.6 threshold) and `tab_hexagons` (54) failed on one of our dev PCs on a clean main as of 0.32.0. Cause: egui_kittest draws with a CPU rasteriser only where wgpu offers one; one of our dev PCs has lavapipe, another of our dev PCs only RADV, so pictures written there were drawn by its GPU, whose edge antialiasing differs by a level or two (at most 3 of 255 per channel here, scattered edge pixels, no change of content). Fix at the cause, as the mesh dashboard app APP-105: `.cargo/config.toml` sets `LIBGL_ALWAYS_SOFTWARE=1`, so Mesa offers llvmpipe on a PC without lavapipe and every PC draws on a CPU; the three pictures redrawn on it (the example windows paint through wgpu on Vulkan, untouched). The pixel budgets of DASH-21 (`ve_dashtolerant()`) and `ve_frame`'s `tolerant()` answer the same cause and can likely go once their pictures are redrawn on a CPU too.
+    `folding_cuts_the_frame_off_without_rescaling_it`, `a_frame_folds_in_a_grid_when_the_layout_asks_for_it`,
+    `a_widget_landing_out_of_view_is_pointed_at_from_the_edge`, `the_view_follows_a_widget_that_lands_out_of_view`,
+    `a_widget_out_of_view_is_pointed_at_for_a_minute_at_most`, `a_widget_landing_in_view_just_glows`), snapshot
+    `moved`.
+- ✅ **FRM-5 send-to-machine**: the ☰ menu sends a widget to another machine through a `Remote` the app
+  implements.
+  - Trait `Remote { machines(), send(machine, Parcel) }`, offered through `Moves::remote` /
+    `Dock::moves(Some(&remote))`.
+  - `Dock::send` packs the widget into a `Parcel` (title, serialized widget, width and height modes;
+    `Parcel::frame_state()`) and removes it only when the send worked.
+  - Without a `Remote` the entry is disabled with `NO_REMOTE` as its tooltip; an unreachable `Machine` is a
+    disabled entry with its own reason.
+  - No transport ships with it: that is the app's.
+  - Code: `ve_frame/src/remote.rs`, `ve_frame/src/menu.rs`.
+  - Tests: `dock::tests` (`a_sent_widget_leaves_only_when_the_send_worked`,
+    `menus_offer_the_remote_only_when_there_is_one`); `ve_frame/tests/ui.rs`
+    (`goes_to_another_machine_and_arrives_with_its_state`, `no_transport_keeps_the_entry_disabled_with_the_reason`).
+- ✅ **FRM-6 playground**: `cargo run -p ve_frame --example playground` shows every option of the frame, and the
+  kittests drive it headless.
+  - Two tabs: *Rectangles* (2⁶ options: LED, ⓘ, size switch, menu, footer, sides, × tiny / medium / big = 192)
+    and *Hexagons* (288: the options with no sides, side bars or wings; everything-on first), titled by their
+    options (`tiny LISMFX`).
+  - The ⓘ of every example says what it is, which parts are on and what to try.
+  - Controls: an *Auto room* slider, scale filters, *elevation*, *focus border*, *ghost slots*, *follow*,
+    *tall forms*, *body scroll*, *backdrop*, *glass*, *backdrop settings*, and *transport* (a loopback machine
+    with *Receive*; off shows the disabled entry). A cell is never wider than its row.
+  - Backdrop: a `ve_backdrop::Backdrop` behind everything (the wgpu shader with a render state, else the CPU
+    painter), lit by every frame in view as a `Lit` (drawn rectangle, floating, focused; at most `MAX_LIT`); a
+    hexagon goes by its bounding rectangle. The shader comes in as a dev-dependency only.
+  - `draw_hosted` / `Host` let a hosting app (the ve_settle sandbox) draw the playground's frames.
+  - Tests: `ve_frame/tests/ui.rs` (`the_matrix_has_every_combination`, `nothing_goes_past_the_right_edge`,
+    `the_playground_has_a_tab_per_shape`, `an_example_explains_itself`, `the_backdrop_is_drawn_and_lit_by_the_frames`),
+    snapshots `frames_rect`, `frames_hex`, `matrix`, `tab_hexagons`, `backdrop`, `playground_pair_dark` / `_light`,
+    within 40 failing pixels (`tolerant()`).
+- ✅ **FRM-7 shell-on-frame**: `ve_app::Shell` draws each widget in a `WidgetFrame` and moves it with a `Dock`.
+  - `Widget` has `frame_spec() -> FrameSpec { led, about, stats, sizes, scroll }` and
+    `ui_sized(ui, cx, id, size, height)`, both with defaults.
+  - `Shell` keeps its widgets in a `Dock<Box<dyn Widget>>`; in a tile the frame fills the pane without a border
+    and leaves the title to the tab.
+  - The ☰ pops a widget out and back, sends it to another OS window (tiles of its own, `State::extra`), closes it
+    (disabled with the reason while busy) or sends it to another machine through `ShellOptions::remote`
+    (`Shell::receive(parcel)` on the other side; the bottom bar says how the send went).
+  - Placements, size switches and the extra windows' tiles are saved (`SHELL_VERSION` 2: older layouts are
+    dropped); `Shell::frames()` lists the frame states.
+  - Code: `ve_widget/src/lib.rs`, `ve_app/src/tiles.rs` (`Pass`, `framed`, `sync`), `ve_app/src/state.rs`,
+    `ve_app/src/lib.rs`.
+  - Tests: `ve_app/tests/ui.rs` (`widget_pops_out_of_the_tiles_and_back`,
+    `widget_goes_to_another_os_window_and_is_restored_there`, `widget_goes_to_another_machine_and_is_received`,
+    `unavailable_menu_entries_stay_visible_and_disabled`). Not checked on a real second monitor: the tests run with
+    egui's embedded viewports.
+- ✅ **FRM-8 drop-panel**: the mesh dashboard app's panels are `WidgetFrame`s, and `ve_dash::Panel` is gone.
+  - `ve_dash::Panel`, `PanelSize`, `panel()` and `SizeMode: From<PanelSize>` were dropped (DASH-7, DASH-17).
+  - ve_dash's `dash_demo` example and its `dash_panel` snapshot use `WidgetFrame`, so ve_dash dev-depends on
+    ve_frame.
+  - Refs: the mesh dashboard app APP-108.
+- 💡 **FRM-9 open-ends**: known gaps of the frame, each small.
+  - A hexagon cannot `fill` a tile; it keeps its own size.
+  - egui 0.36 has no reduced-motion flag of its own: glow, hop and folding follow `Style::animation_time`.
+  - In a wrapping grid the size switch can still move sideways when its cell changes row.
+  - The pointer fallback at a screen edge is untried on X11 and Windows and does nothing on Wayland.
+  - A folded window has no shadow under its cut edge; a third click soon after two is a triple click in egui and
+    does not fold; several out-of-view markers can overlap; side bar controls have square corners.
+  - `ve_app` does not offer ghost slots, the land mode or the float look as settings. ve_settle does not use
+    `set_auto_pick_height`, so a frame on auto height there chooses by its body's room.
+  - Adding a control to the playground's control row once broke 20 kittests (clicks no longer arrived): the tests
+    depend on that row's layout.
+  - Idea: a second chrome with the title on the border line, if the dash wants that look.
+  - Refs: SETL-18.
+- ✅ **FRM-10 app-ui-hooks**: generic hooks put an app's own UI in the header and the menu; the frame knows nothing
+  of what they are.
+  - `WidgetFrame::header_item(width, ui)` puts the app's item right of the title, its room counted in the header's
+    least width; called again, it adds more, left to right.
+  - `WidgetFrame::menu` adds a group each time it is called, so a widget's entries and the host's share the ☰
+    menu; `layout_menu` adds the layout's entries.
+  - The layout hooks (`set_auto_pick`, `body_rect`, `open_size`, `is_hex`, `set_layout_size`, `fold_in_grid`) are
+    about laying frames out, not about one layout.
+  - `ve_frame/README.md` documents the hooks; the playground's ☆ (on in the app, off in the tests) is one.
+  - Tests: `ve_frame/tests/ui.rs` (`an_apps_header_item_works`, `own_menu_entry_reaches_the_widget`).
+- ✅ **FRM-11 height-switch**: a height axis beside the width, with its own switch, and both switches painted as
+  glyphs.
+  - `HeightMode` (auto / min / nom / tall) in `FrameState::height` (saved; travels in a `Parcel`); the body is told
+    `Height` (`BodyArea::height`, `FrameResponse::height`, `FrameState::shown_height`).
+  - Hints per axis: widths `min.x`, `nom.x`, `wide.x`; heights `min.y`, the width form's own `y`, and
+    `SizeHints::tall(h)`, which turns the height switch on. Without it the height switch is faint and disabled,
+    its tooltip says why, and the height follows the width (`SizeHints::follow`).
+  - `auto_height(prev, room, size, hints)` picks the tallest that fits, with the same `AUTO_HYSTERESIS`; min
+    height is exact, nom and tall at least their hint; a pinned tall takes the column when that is more.
+    `set_auto_pick_height` and `set_layout_height` are the layout's per-axis hooks.
+  - The switches (`ve_frame/src/switch.rs`) sit side by side, width then height: a painted body whose length
+    shows the step, a tick per step (the shown one solid), grey at rest (`icon_ink`), the accent under the
+    pointer; auto is dashed with a double arrow. The height glyph is the width one turned onto y.
+  - Tooltips say what the switch does, what auto shows now and what the next click gives; each switch stays under
+    the pointer when clicked (`FrameState::height_switch_pos`).
+  - ve_widget's `ui_sized` gets the height; `shell_demo`'s level widget has a tall form.
+  - Tests: `switch::tests` (`height_glyph_mirrors_the_width_glyph`, `the_body_shows_the_step`); `ve_frame/tests/axes.rs`
+    (`vertical_auto_follows_the_room_height_without_flipping`, `a_hexagon_picks_its_height_too`,
+    `pinned_tall_and_min_heights_hold`, `the_pair_of_switches_cycles_independently`,
+    `without_heights_the_height_switch_is_disabled_and_says_why`), snapshots `switch_pair_dark` / `_light`.
+- ✅ **FRM-12 body-scroll**: a body bigger than its place scrolls, on request or as a fallback that warns in the
+  header.
+  - `WidgetFrame::scroll(Vec2b)` (off by default) puts the body in an `egui::ScrollArea` on those axes, held to
+    what the frame gives (a tile, a sized window, the size step, a min form, a hexagon's body).
+  - With scroll off, an axis that overflows scrolls anyway (`scroll_fallback(true)`, the default): from
+    `OVERFLOW_ON` (1 pt) too big until the content fits. A ⚠ in the warning colour sits left of the switches, its
+    tooltip giving the overflow per axis and what fixes it; it takes its room from the title, never from the
+    frame's size.
+  - An axis where the frame grows with its content (a grid frame's height) never overflows.
+  - `FrameResponse::overflow`, `FrameState::overflow()` / `overflow_scroll()`; `ve_widget::FrameSpec::scroll` for
+    shell widgets.
+  - Tests: `ve_frame/tests/axes.rs` (`a_scrolled_body_reaches_content_past_the_edge`,
+    `overflow_without_scroll_falls_back_to_scrolling_and_warns`, `content_that_fits_shows_nothing`,
+    `without_the_fallback_the_content_pushes_the_frame_out`, `scroll_on_one_axis_leaves_the_other_alone`).
+- ✅ **FRM-14 one-row-header-icons**: the header's icons are one family on one line, the title text's optical
+  centre.
+  - The family: `ve_dash::ICON` (13 pt box), `ICON_STROKE` (1.2 pt), `icon_ink` (muted / lit), `icon_center`
+    (pixel-snapped). The ⓘ (`paint_info`, through `info_icon`, label "info") and the ☰ (`paint_menu`, label "☰")
+    are painted geometry; the switches, the ⚠ and the fold ▾ are centred in their box.
+  - The line is halfway between the middles of a capital and a lower-case letter, measured from the glyphs; the
+    title moves onto it. `FrameState::header_line()` gives it to an app's header item.
+  - The ⓘ tooltip: the title in the theme's title step, the about text muted, the stats under a rule, theme
+    spacing, at most 320 pt wide.
+  - Tests: `switch::tests::the_glyph_is_centred_in_its_box`; `ve_frame/tests/axes.rs`
+    (`header_icons_line_up_with_the_title_text`: every icon's centre within 0.5 pt of the title's at 1× and
+    1.5×), snapshots `switch_pair_*`, `info_tip_dark` / `_light`, `playground_pair_*`.
+- ✅ **FRM-15 grid-width**: a rectangle in a grid keeps a width the user gave it, whatever its layout's room.
+  - `FrameState::grid_width` (saved; `None` when not set) beside `grid_height`; with a held size the frame fills
+    it, the body scrolls where its content wants more, and switches on auto pick by that room.
+  - Refs: with ve_settle SETL-42.
+- ✅ **FRM-16 out-of-view-notice**: a frame in a grid that turns red while out of view raises a backdrop notice
+  until it is seen.
+  - A frame whose LED is `Status::Crit` (or `Warn`, with the backdrop's `notify_warn` on) while out of view (its
+    middle or half of it outside the `Ui`'s clip) raises a `ve_backdrop::Notice` each frame until seen: scrolled
+    into view, or its ring or arrow clicked, which scrolls there (through outer scroll areas too,
+    `forward_scroll`).
+  - Seen once, it stays quiet until it turns good and red again, or a seen warning turns red.
+  - Frames in view when they turn red, floating frames and a layout's measuring passes raise nothing.
+  - Code: `ve_frame/src/notice.rs`, one call in `show_area`.
+  - Tests: `notice::tests`; `ve_frame/tests/notice.rs` (`a_red_frame_out_of_view_is_noticed_one_in_view_is_not`,
+    `the_arrow_scrolls_to_the_frame_and_it_is_quiet_after`,
+    `scrolled_into_view_it_is_seen_and_stays_quiet_when_scrolled_away`).
+- ✅ **FRM-17 switch-pick-list**: a right click on a size switch opens its four modes, and a pick jumps straight
+  there.
+  - Width: auto, min, nom, wide; height: auto, min, nom, tall. The one set is marked, each has a tooltip
+    (`pick_list` in `ve_frame/src/switch.rs`, egui's context menu).
+  - A left click still steps to the next mode; the tooltip's first line says both (`width: nom, click for wide,
+    right-click to pick one`). A disabled height switch opens no list.
+  - Tests: `ve_frame/tests/axes.rs` (`a_right_click_on_a_switch_picks_a_mode_straight`), snapshot
+    `switch_pair_hovered`.
+- ✅ **FRM-18 tidy-direction**: "Tidy up" in the ☰ menu offers four directions for a physics layout.
+  - `Toward` (up, left, down, right; `label`, `from_label`, `arrow`, serde), `FrameAction::Tidy(Toward)` and
+    `Applied::Tidy(Toward)`.
+  - `WidgetFrame::layout_menu`'s "Tidy up" is a submenu of the four ways; `tidy_ui` draws the same entries for a
+    host's own menus (a chip, a page's background).
+  - Refs: with ve_settle SETL-43.
+- ✅ **FRM-19 cpu-snapshots**: snapshot tests draw the same picture on every PC, on a CPU rasteriser.
+  - egui_kittest takes a CPU rasteriser where wgpu offers one (lavapipe); `.cargo/config.toml` sets
+    `LIBGL_ALWAYS_SOFTWARE=1`, so Mesa offers llvmpipe on a PC without lavapipe. A GPU antialiases edges a level
+    or two differently, past the threshold on a few hundred pixels.
+  - Only software GL is switched: the example windows paint through wgpu on Vulkan.
+  - The pixel budgets of ve_dash's `tolerant()` (DASH-21) and ve_frame's `tolerant()` answer the same cause.
+  - Refs: as the mesh dashboard app APP-105.
 
 ## Physics layout (`SETL`)
 
