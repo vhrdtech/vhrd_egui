@@ -4,8 +4,7 @@ This file is the single source of truth for what vhrd_egui does, what is broken 
 and AI agents alike. [CHANGELOG.md](CHANGELOG.md) records what changed and when; this file records the current
 state.
 
-Last full review: 3 Oct 2026 (commit `46db291`, 0.1.0). Built from the code and the extraction candidates collected
-in our internal tracker. Statuses were checked against the code.
+Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were checked against the code.
 
 ## How to use this file
 
@@ -20,10 +19,13 @@ in our internal tracker. Statuses were checked against the code.
   - 🔍 probably done or obsolete, needs a check before closing
 - **IDs** (`WID-2`, `EXT-3`) are stable: never renumber or reuse one. New items take the next free number of their
   area. Use the ID in commit messages, CHANGELOG entries and code `TODO`s (`// TODO(WID-3): ...`).
-- Items are grouped by area. Each area lists what works first, then open items by priority.
-- When finishing work, update the item in the same commit: mark it ✅, add a pointer (crate, module, test) and
-  move it up to the done items of its area. Don't delete done items. Items that turn out obsolete go to
-  [Dropped and superseded](#dropped-and-superseded) with a one-line reason.
+- **Shape**: an item's first line holds its status, ID and slug in bold (`**WID-3 slug**`) and a one-line summary.
+  A short list under it says what it does, where it lives (`Code:`), how it is tested (`Tests:`), what is missing
+  (`Missing:`), what triggers a bug (`Bug:`) and its references (`Refs:`). History belongs in the CHANGELOG.
+- Items are grouped by area and sorted by ID within it.
+- When finishing work, update the item in the same commit: mark it ✅ and add a pointer (crate, module, test).
+  Don't delete done items. Items that turn out obsolete go to [Dropped and superseded](#dropped-and-superseded)
+  with a one-line reason.
 - A bug you find but don't fix gets an entry (🐛 on the feature, or a new item) with what triggers it.
 - Small code-level gaps stay as `TODO` comments; only those that limit users or block a feature get an item.
 
@@ -50,276 +52,525 @@ in our internal tracker. Statuses were checked against the code.
 | `ve_alloc_count` | A counting global allocator, process-wide; the workspace's only unsafe code. |
 | `ve_basics_benchmarks` | Benchmarks of `ve_basics`: the frame recorder's cost per frame and per scope, on and off. |
 | `ve_theme_benchmarks` | Benchmarks of `ve_theme`: the first raster of an SVG icon per size. |
+| `ve_gpu_benchmarks` | Benchmarks of `ve_gpu`: frames of shape batches and range columns, per step and on the GPU, and a warm frame's allocations. |
 | `ve_template` | The app template as a command: `new`, `check-answers`, `compare`, `version` (`egui_app_skill/`). |
 
 ## Platform (`PLT`)
 
-- 🚧 **PLT-1 One egui version across the stack**: `[workspace.dependencies]` here is the pin (egui / eframe /
-  egui_kittest 0.36, the latest release on 8 Oct 2026); vhrd_egui, egui_tabular 0.2, and another in-house app and the mesh dashboard app are on
-  it. eventfull, one sibling GUI app and another sibling GUI app are on 0.33 and are being ported (8 Oct 2026). Policy and
-  porting notes for apps: `egui_app_skill/references/stack.md`.
-- ✅ **PLT-2 App template as a skill**: `egui_app_skill/` (SKILL.md, `templates/`, `references/`) and the
-  `ve_template` command (`new`, `new --answers`, `check-answers`, `compare`, `version`): generates an app with
-  ve_basics (build info, labels, hover link, startup guard), ve_theme, app id + icon + `.desktop` + `just install`,
-  `build.rs` and `--version`, egui_kittest tests with a wgpu snapshot, justfile, AGENTS/FEATURES/CHANGELOG
-  skeletons, and `ve_app.json` (template version + commit + answers + upgrades + rejected + nuances) for upgrades
-  and adoption. `ve_template/src/`, unit tests there. Verified 8 Oct 2026: a generated app with the theme on
-  builds, passes clippy -D warnings, fmt and its three kittest tests (wgpu snapshot). Missing: the `shell`
-  layout (unblocked: the shell is now `ve_app`, WID-8), verified Windows console output (PLT-6 untested on
-  Windows). Supersedes eframe_template.
-- 🚧 **PLT-3 Tests and CI**: `ve_dash` has unit tests (history, heat gradient) and egui_kittest UI tests
-  (`ve_dash/tests/ui.rs`): AccessKit queries for labels and tooltips plus a wgpu-rendered image snapshot
-  (`tests/snapshots/dash_panel.png`, update with `UPDATE_SNAPSHOTS=1`). `ve_app/tests/ui.rs` covers the shell
-  (menus, open-widget menu from the registry, quit dialog, persistence, `shell.png`). Still missing: CI.
-- ✅ **PLT-4 Crash recovery**: `ve_basics::StartupGuard` — a marker file in the app's storage dir, written before
-  the window opens and removed after the first frame; found at startup it means the last start died, so `app.ron`
-  is moved to `app.ron.broken-<secs>` and `recovered` names it (the template's top bar says so once).
-  `ve_basics/src/startup_guard.rs`, tested; wired in the template's `main.rs`.
-- ✅ **PLT-5 egui skill**: `egui_app_skill/SKILL.md` carries the UI guide rules (`references/ui-guide.md`: tooltips
-  everywhere, hover highlight, labels, segments, theme tokens), the egui_kittest testing rules
-  (`references/kittest.md`: it clicks, types and snapshots headless), the version policy (`references/stack.md`),
-  the launcher icon / app id pattern and the upgrade flow (`references/upgrade.md`). Symlink it into
-  `~/.claude*/skills/` like `firmware_template_skill`.
-- ✅ **PLT-10 UX guide as a docs page** (ops#3nov-0804b): `docs/ux-guide.md`, every UI rule once (what, why, example, source), section 2 the rules every UI shares (linked from the vhrd_cli CLI twin); `egui_app_skill/references/ui-guide.md` holds the egui code per rule and links back; AGENTS.md "UI guide rules" points to both.
-- 🚧 **PLT-6 Windows console output**: the template's `--version` calls `AttachConsole(ATTACH_PARENT_PROCESS)`
-  (windows-sys) before printing, so the text reaches the terminal although release builds hide the console window.
-  Written, not yet run on Windows.
-- ✅ **PLT-7 wasm-clean dash crates**: `ve_dash::Sparkline`'s hover readout and `ve_basics::StartupGuard::move_aside`
-  used `std::time::SystemTime::now()`, which panics on `wasm32-unknown-unknown`; both now take it from `web-time`
-  (native: a re-export of `std::time`, web: `Performance.now()`/`Date.now()`), same API. Audited `ve_dash`,
-  `ve_theme`, `ve_basics` for other runtime `std::time` / `std::fs` / `std::thread`: the remaining `std::fs` hits
-  (`ve_theme::tokens` palette-copy test, `ve_basics::startup_guard` tests) are `#[cfg(test)]`-only, and
-  `ve_theme/build.rs`'s `std::fs` runs on the host at build time, so none reach a shipped wasm binary.
-  `just check-wasm` (`cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics`), wired into
-  `just lint`, catches a regression that fails to compile; it can't catch a runtime-only panic like this one, so a
-  new `std::time`/`fs`/`thread` use in these crates still needs the same by-hand check.
-- 🐛 **PLT-8 app template doesn't compile for wasm**: `egui_app_skill/templates/src/main.rs.j2` calls
-  `eframe::storage_dir(APP_ID)` unconditionally for `ve_basics::StartupGuard::begin` (PLT-4); `storage_dir` is
-  `#[cfg(not(target_arch = "wasm32"))]` in eframe 0.36, so a generated app fails to compile for
-  `wasm32-unknown-unknown` as-is. Needs `cfg(not(target_arch = "wasm32"))` around the call (`None` on web, same as
-  an app with no persistence dir). Found auditing PLT-7, not fixed here (template/skill, outside `ve_dash` /
-  `ve_theme` / `ve_basics`); likely belongs with the web-build session's target-specific Cargo work.
-- ✅ **PLT-9 wasm-gate frames**: `just check-wasm` now also clippies `ve_frame` and `ve_settle` (with its
-  `frame`/`serde` features) for `wasm32-unknown-unknown`, alongside `ve_dash`/`ve_theme`/`ve_basics` (PLT-7); a
-  dash can now take `ve_frame`'s widget frame and `ve_settle`'s physics layout. Their `src` had no runtime
-  `std::time`/`fs`/`thread`/`process` call already (frame times come from egui input time, the world steps on a
-  `dt` with no clock or randomness), so this was a gate, not a port. Each of the five crates carries a
-  `clippy.toml` with a `disallowed-methods` list (`std::time::Instant::now`, `std::time::SystemTime::now`,
-  `std::thread::spawn`/`sleep`, `std::process::Command::new`, the common `std::fs` functions — no module
-  wildcard, so enumerated by hand); per-crate `clippy.toml` works in this workspace (`cargo clippy -p <crate>`
-  picks up `<crate>/clippy.toml`), so no single workspace-root file. `web_time::Instant`/`SystemTime` resolve to
-  the same path as `std::time` on native, so clippy flags them too; their few legitimate call sites
-  (`ve_dash::Sparkline`'s hover readout, `ve_basics::StartupGuard`) and native-only test/example code that never
-  ships to wasm (`ve_settle`'s sandbox example and tests, a debug SVG dump, a `ve_theme` sibling-checkout test)
-  carry a local `#[allow(clippy::disallowed_methods)]` with a reason, so a new unannotated call still fails.
-  Verified: a deliberate `std::time::Instant::now()` added to `ve_frame::lib` fails `just check-wasm`, removing
-  it passes again. `justfile`, `clippy.toml` in each of the five crates, `AGENTS.md` ("Web crates"),
-  `ve_frame/README.md` ("On the web": `Dock::show_viewports` falls back to embedded windows there,
-  `ViewportCommand::CursorPosition` is a silent no-op).
-- 🚧 **PLT-11 Wayland-safe native options**: `ve_native::native_options()`, the eframe options every app starts
-  from: on Wayland (`WAYLAND_DISPLAY` or `WAYLAND_SOCKET` set, the way winit picks) glow `vsync` off and wgpu
-  `PresentMode::AutoNoVsync`; X11, Windows and macOS keep vsync. Hyprland and other wlroots compositors send no
-  frame callbacks to a window on a hidden workspace, so a vsync swap blocked the event loop and tripped the
-  compositor's "not responding" dialog. Features `glow` and `wgpu` pick the renderers it sets; `Session` alone
-  serves hosts that drive wgpu themselves (`ve_phosphor`). Used by every example, the template (`main.rs.j2`) and
-  `ve_phosphor`'s host. `ve_native/src/lib.rs`; unit tests per session, and `tests/env.rs` reruns itself with
-  `WAYLAND_DISPLAY` set and unset. Missing: a headless test that the loop keeps running without frame callbacks
-  (needs a test compositor that withholds them).
-- ✅ **PLT-12 Internal requirements follow the version**: every path dependency between members names the
-  workspace version (`ve_basics = { path = "../ve_basics", version = "0.38" }`); apps take the crates from git, where
-  cargo resolves each such requirement against the member's version. The 0.38.0 release left them at `0.37`, so no
-  app resolved the workspace (the release tool skipped requirements written as `x.y`). `just lint` resolves the
-  workspace first (`cargo metadata --locked`) and fails, named by cargo, on a requirement the version does not meet.
-- 🐛 **PLT-13 Test binaries crash in the Vulkan loader**: kittest harnesses on parallel test threads each create a
-  wgpu instance; concurrent `vkEnumerateInstanceExtensionProperties` (wgpu_hal `desired_extensions`, from
-  `egui_kittest::wgpu::create_render_state`) jumps to a null pointer in libvulkan. Seen on alma-1b (Mesa and the
-  NVIDIA ICD): `ve_dash`'s `ui` binary segfaults in 7 to 10 runs of 20 under `cargo test`, every test reported
-  ok before it; nextest (a process per test) does not race. Fix: one wgpu instance per test process, shared by
-  the harnesses (`WgpuSetup::Existing`), through a test-only crate.
+- 🚧 **PLT-1 one-egui-version**: one egui, eframe and egui_kittest version for every crate and app on the vhrd egui
+  stack.
+  - Pin: the root `[workspace.dependencies]`, egui / eframe / egui_kittest 0.36 (egui_tiles 0.17 with them).
+  - On the pin: vhrd_egui, egui_tabular 0.2, an in-house app and the mesh dashboard app.
+  - Policy and porting notes for apps: `egui_app_skill/references/stack.md`.
+  - Missing: eventfull and two more in-house apps finish their port from 0.33.
+- 🚧 **PLT-2 app-template-skill**: an agent skill and the `ve_template` command that generate a vhrd egui app and
+  keep it upgradable.
+  - Skill: `egui_app_skill/` (`SKILL.md`, `templates/`, `references/`); supersedes eframe_template.
+  - Command: `ve_template` with `new`, `new --answers`, `check-answers`, `compare`, `version`; `ve_template/src/`.
+  - A generated app has ve_basics (build info, labels, hover link, startup guard, app menu), ve_native, ve_theme,
+    app id, icon, `.desktop` file and `just install`, `build.rs` and `--version`, egui_kittest tests with a wgpu
+    snapshot, a justfile and AGENTS / FEATURES / CHANGELOG skeletons.
+  - `ve_app.json` records the template version and commit, the answers, upgrades, rejected changes and nuances,
+    for upgrades and adoption.
+  - Tests: unit tests in `ve_template/src/` (`every_template_renders`, `names_are_validated`,
+    `record_round_trips`); a generated app must pass `just lint && just test` (SKILL.md "Maintaining the
+    template").
+  - Missing: `--layout shell` on `ve_app` (WID-8; `ve_template/src/generate.rs` still refuses it), a run of the
+    Windows console output (PLT-6).
+- 🚧 **PLT-3 tests-and-ci**: headless egui_kittest tests with wgpu image snapshots for the UI crates.
+  - `ve_dash/tests/ui.rs` (with `ui/bar.rs`, `ui/bar_items.rs`): AccessKit queries for labels and tooltips,
+    snapshots in `ve_dash/tests/snapshots/`, updated with `UPDATE_SNAPSHOTS=1`.
+  - `ve_app/tests/ui.rs` and `ve_app/tests/ui/chrome.rs`: menus, the open-widget menu from the registry, the quit
+    dialog, persistence, frame recording; snapshots `shell`, `shell_tokyo_night`, `slots_*`.
+  - Missing: CI.
+- ✅ **PLT-4 crash-recovery**: a start that died before its first frame moves the saved state aside.
+  - `ve_basics::StartupGuard`: a marker file in the app's storage dir, written before the window opens, removed
+    after the first frame.
+  - Found at startup: `app.ron` moves to `app.ron.broken-<unix seconds>` and `recovered` names it; the template's
+    top bar says so once.
+  - Code: `ve_basics/src/startup_guard.rs`; wired in the template's `main.rs`.
+  - Tests: `ve_basics/src/startup_guard.rs` (`stale_marker_moves_state_aside`, `clean_start_leaves_state_alone`,
+    `no_dir_is_a_noop`).
+- ✅ **PLT-5 egui-skill**: `egui_app_skill/SKILL.md` carries the rules for writing and testing egui apps on the
+  stack.
+  - UI guide rules with code: `references/ui-guide.md` (tooltips, hover highlight, labels, segments, theme
+    tokens).
+  - egui_kittest testing rules: `references/kittest.md` (clicks, typing and snapshots, headless).
+  - Version policy: `references/stack.md`; launcher icon, app id and the upgrade flow: `references/upgrade.md`.
+  - Installed by a symlink into the agent's skills directory, like `firmware_template_skill`.
+- 🚧 **PLT-6 windows-console-output**: the template's `--version` attaches to the parent console before printing,
+  so a release build without a console window still reaches the terminal.
+  - `AttachConsole(ATTACH_PARENT_PROCESS)` through windows-sys, in `egui_app_skill/templates/src/main.rs.j2`.
+  - Missing: a run on Windows.
+- ✅ **PLT-7 wasm-clean-dash-crates**: `ve_dash`, `ve_theme` and `ve_basics` call nothing that panics on
+  `wasm32-unknown-unknown`.
+  - `ve_dash::Sparkline`'s hover readout and `ve_basics::StartupGuard` take the time from `web-time` (native: a
+    re-export of `std::time`; web: `Performance.now()` / `Date.now()`).
+  - The remaining `std::fs` uses are in tests or in `ve_theme/build.rs`, which runs on the host.
+  - `just check-wasm` clippies the crates for `wasm32-unknown-unknown` and runs in `just lint`; PLT-9's
+    `disallowed-methods` lists catch a new runtime call.
+- 🐛 **PLT-8 template-wasm-build**: a generated app does not compile for `wasm32-unknown-unknown`.
+  - Bug: `egui_app_skill/templates/src/main.rs.j2` calls `eframe::storage_dir(APP_ID)` for
+    `ve_basics::StartupGuard::begin` (PLT-4) unconditionally; eframe 0.36 has `storage_dir` only off wasm32.
+  - Fix: `cfg(not(target_arch = "wasm32"))` around the call, `None` on the web (as an app without a storage
+    dir).
+- ✅ **PLT-9 wasm-gate-frames**: `just check-wasm` also gates `ve_frame` and `ve_settle`, so a web dashboard can
+  take the widget frame and the physics layout.
+  - `ve_settle` is checked with its `frame` and `serde` features; `ve_backdrop` twice (BACK-3).
+  - Each web crate has a `clippy.toml` with a `disallowed-methods` list: `std::time::Instant::now`,
+    `std::time::SystemTime::now`, `std::thread::spawn` / `sleep`, `std::process::Command::new` and the common
+    `std::fs` functions, listed by hand.
+  - `web_time` resolves to `std::time` on native, so clippy flags it too: each legitimate call and native-only
+    test or example carries a local `allow` or `expect` of `clippy::disallowed_methods` with a reason.
+  - Code: `justfile` (`check-wasm`), the crates' `clippy.toml`, AGENTS.md "Web crates", `ve_frame/README.md` "On
+    the web" (`Dock::show_viewports` falls back to embedded windows; `ViewportCommand::CursorPosition` does
+    nothing there).
+- ✅ **PLT-10 ux-guide-page**: `docs/ux-guide.md` states every UI rule once, with why, an example and its source.
+  - Section 2 holds the rules every UI shares; the vhrd_cli CLI guide links to it.
+  - `egui_app_skill/references/ui-guide.md` holds the egui code per rule and links back; AGENTS.md "UI guide
+    rules" points to both.
+  - Refs: ops#3nov-0804b.
+- 🚧 **PLT-11 wayland-safe-native-options**: `ve_native::native_options()`, the eframe options every app starts
+  from, turns vsync off on Wayland.
+  - Wayland (`WAYLAND_DISPLAY` or `WAYLAND_SOCKET` set and not empty, as winit picks): glow `vsync` off, wgpu
+    `PresentMode::AutoNoVsync`; X11, Windows and macOS keep vsync.
+  - Why: wlroots compositors such as Hyprland send no frame callbacks to a window on a hidden workspace, so a
+    vsync swap blocks the event loop and trips the "not responding" dialog.
+  - Features `glow` and `wgpu` pick the renderers it sets; `Session`, `options_for` and `present_mode` serve hosts
+    that drive wgpu themselves (`ve_phosphor`).
+  - Used by every example, the template (`main.rs.j2`) and `ve_phosphor`'s host. Code: `ve_native/src/lib.rs`.
+  - Tests: unit tests per session in `ve_native/src/lib.rs`; `ve_native/tests/env.rs` reruns itself with
+    `WAYLAND_DISPLAY` set and unset.
+  - Missing: a headless test that the loop keeps running without frame callbacks (needs a test compositor that
+    withholds them).
+- ✅ **PLT-12 requirements-follow-version**: every path dependency between members names the workspace version, so
+  apps taking the crates from git resolve them.
+  - Form: `ve_basics = { path = "../ve_basics", version = "0.41" }`; cargo resolves each requirement against the
+    member's version.
+  - `just lint` first runs `cargo metadata --locked`, which fails, named by cargo, on a requirement the version
+    does not meet.
+- 🐛 **PLT-13 vulkan-loader-crash**: kittest binaries crash in the Vulkan loader when harnesses on parallel test
+  threads each create a wgpu instance.
+  - Bug: concurrent `vkEnumerateInstanceExtensionProperties` (wgpu_hal `desired_extensions`, from
+    `egui_kittest::wgpu::create_render_state`) jumps to a null pointer in libvulkan, with Mesa and the NVIDIA
+    ICD.
+  - `ve_dash`'s `ui` binary segfaults in 7 to 10 runs of 20 under `cargo test`, after every test reported ok;
+    nextest (a process per test) does not race.
+  - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
+    crate.
 
 ## Widgets (`WID`)
 
-- ✅ **WID-1 `Widget` trait**: `init` (rebuild transient state after load), `base_title` / `widget_text`, `ui`,
-  `is_closeable`, `logic` (runs before `ui` and on repaint while hidden), `seed` / `set_seed`. Serialized through
-  `typetag` (`#[typetag::serde(tag = "type")]`). `ve_widget/src/lib.rs`. Since FRM-7 also `frame_spec` (LED,
-  ⓘ, sizes for the frame around it) and `ui_sized` (the body arranged for min / nom / wide and, since FRM-11,
-  min / nom / tall), with defaults.
-- ✅ **WID-2 Widget registry**: `WidgetInfo` (title, group path for menus, tags, `spawn_fn`) collected with
-  `inventory`. `ve_widget/src/lib.rs`.
-- ✅ **WID-3 Hosting widgets in tiles**: `ve_app::Shell` shows widgets as egui_tiles panes (tabs, splits,
-  drag and drop), builds the open-widget menu (*View → Open widget* and the ➕ of each tab bar) from the
-  `WidgetInfo` registry with one submenu per `group_path` segment, filters it with `ShellOptions::widget_filter`
-  (e.g. by tags), calls `logic` on every widget each frame and saves / restores the layout through eframe
-  storage (JSON), dropping saves that no longer deserialize or carry another `layout_version`. Ported from
-  eframe_template (`src/main_window`, `src/tabs`). `ve_app/src/tiles.rs`, `ve_app/src/widget_menu.rs`,
-  `ve_app/src/state.rs`, kittest in `ve_app/tests/ui.rs`. Since FRM-7 each pane sits in a `ve_frame::WidgetFrame`
-  and can leave the tiles (floating window, other OS window).
-- ✅ **WID-4 Shared context**: `Context` holds app state as `Arc<RwLock<Box<dyn Any>>>`. `ve_widget/src/context.rs`.
-- ✅ **WID-5 `svt!` macro**: destructures `self` into `seed: s`, `visual: v`, `transient` and returns early when
-  `transient` is `None`. Kept (decided 8 Oct 2026): the shell persists exactly the seed / visual split and
-  rebuilds transient state in `init`, and the demo `Note` widget uses it; re-exported from `ve_app::prelude`.
-  Still hard-codes the field names.
-- ⬜ **WID-6 `util` module**: `ve_widget/src/util.rs` is empty.
-- 💡 **WID-7 Widget grid / canvas and indicator / gauge widgets**: from one sibling GUI app (Widget Canvas, Indicators and
-  gauges) and another sibling GUI app (Widget grid). Basic indicators now exist in `ve_dash` (DASH area); this item keeps the
-  grid / canvas part and richer gauges.
-- ✅ **WID-8 App shell and its windows**: crate `ve_app`. `Shell::new(cc, cx, ShellOptions)` turns on
-  `ve_theme::setup` and `ve_basics::setup_labels`, implements `eframe::App` (`Shell::ui` for apps that wrap
-  it). The chrome is CHR-11's: menus File (Settings, Quit) / View (Open widget, the panels, Dark theme, Reset layout) / Windows (Debug, Center on screen) / Help (About: the app menu, BAS-4: name, description, build, Reset storage to defaults; Reset UI memory, which keeps the layout and the theme's styles) in the top bar, its build badge opening the same app menu; a confirmed reset brings back the default layout and widgets, the panels, splits and bars as they start, closes the windows, the theme follows the system and egui's memory is forgotten (`Shell::reset_storage`). Optional left and right side panels (`ShellOptions::side_panel(title, ui)`, `right_panel`, or per frame through `Slots`; on `ve_theme::panel::SidePanel::show_ui`: dock, float, rail, hide, resize; their places saved with the layout, CHR-6). Windows:
-  Settings (CHR-10's panel: appearance, top bar, bottom bar, `ShellOptions::settings`), About, Debug (tab bar
-  settings, tile tree, egui inspection); which are open is persisted. `Repainter` wakes the UI from background
-  work (replaces the template's tokio-channel `UiRepainter`), `ve_app::prelude` for widget code. Every control
-  has a tooltip. Demo: `cargo run -p ve_app --example shell_demo`; snapshot `ve_app/tests/snapshots/shell.png`.
-  `ve_app/src/lib.rs`, `ve_app/src/windows.rs`.
-- ✅ **WID-9 Quit asks when a widget is busy**: File → Quit and the window's close button close at once unless an
-  open widget's `is_closeable()` is false; then a modal names the busy widgets with *Cancel* / *Quit anyway*
-  (Esc cancels). Busy widgets' tabs have no close button. `ve_app/src/close_dialog.rs`, kittest in
-  `ve_app/tests/ui.rs`.
-- ✅ **WID-10 Widgets in floating windows**: a widget's ☰ menu moves it between its tile and a floating egui
-  `Window` (and other OS windows), persisted with the layout. Done as part of the widget frame: FRM-4, FRM-7.
-- ✅ **WID-11 Shell records frames** (piece P2 of the performance panel): `ve_app::Shell` records every frame into a `ve_basics::perf` recorder (BAS-10; `ShellOptions::recorder`, a `RingRecorder` by default) and installs it in the egui context (`ve_basics::perf::recorder`, fetched once). One frame spans egui's passes (begins at pass 0, ends when no discard follows). Each widget's `ui` runs in a scope named by its `base_title` with the widget's slot as instance, a row per widget; the `logic` of all widgets runs in one scope, `LOGIC_SCOPE`, a single row that names no widget (half the cost per frame of a scope per widget). Causes: input when the frame had input, egui's `repaint_causes` (up to `CAUSES_PER_FRAME_MAX`), else "window or system". eframe's CPU time of the whole previous frame replaces the shell's measure (`Shell::host_frame`); the display's refresh is read from winit's monitor every 2 s on native, measured on the web. `Shell::readout` holds the numbers (S15, S16), updated before each frame; after the recorder's idle line (`Settings::idle_after`) the shell wakes once (100 ms later) to show idle and records neither that wake-up nor its scopes. `ShellOptions::readout` takes a `Readout`, so out-of-range settings are the app's typed error. Per frame the shell allocates one vector, egui's `repaint_causes` copy. Kittests on a hand-moved clock in `ve_app/tests/ui.rs`; the allocation test in `ve_app/src/perf.rs`. Nothing is drawn yet: the panel is P3 to P5.
+- ✅ **WID-1 widget-trait**: `Widget`, the trait every hosted widget implements, serialized through `typetag`
+  (`#[typetag::serde(tag = "type")]`).
+  - Methods: `init` (rebuild transient state after load), `base_title` / `widget_text`, `ui`, `is_closeable`,
+    `logic` (runs before `ui` and while hidden), `seed` / `set_seed`.
+  - Frame: `frame_spec` returns a `FrameSpec` (LED, ⓘ text, stats, sizes, scroll) for the frame around it (FRM-7);
+    `ui_sized` arranges the body for a `Size` (min / nom / wide) and a `Height` (min / nom / tall) (FRM-11). Both
+    have defaults.
+  - Code: `ve_widget/src/lib.rs`.
+- ✅ **WID-2 widget-registry**: `WidgetInfo` registers a widget type with `inventory` for the host's menus.
+  - Fields: `base_title`, `group_path` (menu path), `tags`, `spawn_fn`.
+  - Code: `ve_widget/src/lib.rs`; `ve_app::registered_widgets` lists them.
+- ✅ **WID-3 widgets-in-tiles**: `ve_app::Shell` shows widgets as egui_tiles panes with tabs, splits and drag and
+  drop.
+  - Open-widget menu (*View → Open widget* and the ➕ of each tab bar) from the `WidgetInfo` registry, one submenu
+    per `group_path` segment, filtered by `ShellOptions::widget_filter` (e.g. by tags).
+  - Calls `logic` on every widget each frame; each pane sits in a `ve_frame::WidgetFrame` and can leave the tiles
+    (WID-10).
+  - Saves and restores the layout through eframe storage (JSON); a save that no longer deserializes or carries
+    another `layout_version` is dropped.
+  - Code: `ve_app/src/tiles.rs`, `ve_app/src/widget_menu.rs`, `ve_app/src/state.rs`.
+  - Tests: `ve_app/tests/ui.rs` (`open_widget_menu_follows_group_paths`,
+    `layout_is_saved_and_restored_with_version_guard`, `a_save_from_before_the_split_keeps_its_widgets`).
+- ✅ **WID-4 shared-context**: `Context` holds the app's state for every widget as
+  `Arc<tokio::sync::RwLock<Box<dyn Any + Send + Sync>>>`.
+  - Code: `ve_widget/src/context.rs`.
+- ✅ **WID-5 svt-macro**: `svt!` destructures `self` into `seed: s`, `visual: v` and `t` from `transient`, and
+  returns early when `transient` is `None`.
+  - It matches what the shell persists: seed and visual are saved, transient state is rebuilt in `init`.
+  - Used by the `Note` widget of `ve_app/examples/shell_demo`; re-exported from `ve_app::prelude`.
+  - Limit: the field names are hard-coded.
+  - Code: `ve_macro/src/lib.rs`.
+- ⬜ **WID-6 util-module**: `ve_widget::util`, a module for widget helpers.
+  - `ve_widget/src/util.rs` is empty.
+- 💡 **WID-7 widget-grid-canvas**: a widget grid or canvas and richer indicator and gauge widgets.
+  - Sources: one sibling GUI app (Widget Canvas, indicators and gauges) and another (Widget grid).
+  - Basic indicators exist in `ve_dash` (DASH); this item keeps the grid or canvas and richer gauges.
+- ✅ **WID-8 app-shell-windows**: `ve_app::Shell`, the eframe app shell on `ve_shell`'s chrome (CHR-11, CHR-14),
+  with its menus and windows.
+  - `Shell::new(cc, cx, ShellOptions)` turns on `ve_theme`'s look and `ve_basics::setup_labels` and implements
+    `eframe::App`; `Shell::ui` and `Shell::show` serve apps that wrap it.
+  - Menus in the top bar: *File* (Settings, Quit), *View* (Open widget, the panels, Dark theme, Reset layout),
+    *Windows* (Debug, Center on screen), *Help* (About, Reset UI memory, which keeps the layout and the theme's
+    styles).
+  - About and the top bar's build badge open the app menu (BAS-4); its confirmed reset brings back the default
+    layout and widgets, the panels, splits and bars, closes the windows, lets the theme follow the system and
+    forgets egui's memory.
+  - Side panels: left and right (`ShellOptions::side_panel(title, ui)`, `right_panel`, or per frame through
+    `Slots`), on `ve_theme::panel::SidePanel::show_ui` (dock, float, rail, hide, resize), places saved with the
+    layout (CHR-6).
+  - Windows: Settings (CHR-10's panel: appearance, top bar, bottom bar, `ShellOptions::settings`), About, Debug
+    (tab bar settings, tile tree, egui inspection); which are open is saved.
+  - `Repainter` wakes the UI from background work; `ve_app::prelude` holds what widget code needs. Every control
+    has a tooltip.
+  - Code: `ve_app/src/lib.rs`, `ve_shell/src/windows.rs`, `ve_shell/src/actions.rs`,
+    `ve_shell/src/repainter.rs`; demo `cargo run -p ve_app --example shell_demo`.
+  - Tests: `ve_app/tests/ui.rs` (`menus_have_their_entries`, `help_shows_name_description_and_build`,
+    `reset_storage_from_the_badge_brings_back_the_defaults`, `shell_snapshot`), snapshot
+    `ve_app/tests/snapshots/shell.png`.
+- ✅ **WID-9 quit-asks-when-busy**: Quit asks first only while an open widget says it is busy.
+  - File → Quit and the window's close button close at once unless a widget's `is_closeable()` is false; then a
+    modal names the busy widgets with *Cancel* / *Quit anyway* (Esc cancels).
+  - A busy widget's tab has no close button.
+  - Code: `ve_shell/src/close_dialog.rs`, `ve_app/src/tiles.rs`.
+  - Tests: `ve_app/tests/ui.rs` (`quit_asks_only_when_a_widget_is_busy`).
+- ✅ **WID-10 floating-widget-windows**: a widget's ☰ menu moves it between its tile, a floating egui `Window` and
+  other OS windows, saved with the layout.
+  - Built as part of the widget frame: FRM-4, FRM-7.
+  - Tests: `ve_app/tests/ui.rs` (`widget_pops_out_of_the_tiles_and_back`,
+    `widget_goes_to_another_os_window_and_is_restored_there`).
+- ✅ **WID-11 shell-records-frames**: the shell records every frame into a `ve_basics::perf` recorder (BAS-10),
+  piece P2 of the performance panel.
+  - `ShellOptions::recorder` (a `RingRecorder` by default), installed in the egui context
+    (`ve_basics::perf::recorder`, fetched once). One frame spans egui's passes: begins at pass 0, ends when no
+    discard follows.
+  - Scopes: each widget's `ui` is named by its `base_title` with the widget's slot as instance, a row per widget;
+    the `logic` of all widgets runs in one scope, `LOGIC_SCOPE`, a row that names no widget (half the cost per
+    frame).
+  - Causes: input when the frame had input, egui's `repaint_causes` (up to `CAUSES_PER_FRAME_MAX`, 16), else
+    "window or system".
+  - Host: eframe's CPU time of the whole previous frame replaces the shell's measure (`Shell::host_frame`); the
+    display's refresh is read from winit's monitor every 2 s on native, measured on the web.
+  - Readout: `Shell::readout` holds the numbers, updated before each frame; `ShellOptions::readout` takes a
+    `Readout`, so out-of-range settings are the app's typed error. After the recorder's idle line
+    (`Settings::idle_after`) the shell wakes once, 100 ms later, to show idle, and records neither that wake-up
+    nor its scopes.
+  - The bottom bar shows the frame time (`ShellOptions::frame_readout`, CHR-11); the panel itself is P3 to P5.
+  - Per frame the shell allocates one vector, egui's `repaint_causes` copy.
+  - Code: `ve_shell/src/perf.rs`, `ve_shell/src/lib.rs`, `ve_app/src/host.rs`.
+  - Tests: kittests on a hand-moved clock in `ve_app/tests/ui.rs`
+    (`frames_are_recorded_with_rows_per_widget_and_the_panel_left_out`, `two_widgets_of_one_type_have_a_row_each`,
+    `a_discarded_pass_is_part_of_its_frame`, `the_readout_says_idle_after_a_pause`, `repaint_causes_are_recorded`);
+    `recording_a_frame_allocates_only_egui_s_cause_list` in `ve_shell/src/perf.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
-btop-style pieces for status dashboards, crate `ve_dash`. First consumer: a mesh node dashboard
-(its own private app, reads our internal tooling's status data). The in-repo demo is
-`ve_dash/examples/dash_demo.rs`, synthetic data only; it renders through wgpu with continuous
-vsync-paced repaint, 60 fps. Dark-first: the dark theme is the VHRD brand dark variant (vhrd_brand
-`web/palette.json`), with the series accents derived from the brand CAN-teal / analog-purple signal hues,
-darkened into the chart lightness band. The pair's CVD separation sits in the labels-required band, so every
-chart must carry a direct text label (they all do); status colors always ship with a text label.
+btop-style pieces for status dashboards and day charts, crate `ve_dash`. First consumer: a private mesh node
+dashboard app. The in-repo demo is `ve_dash/examples/dash_demo.rs`, synthetic data only, rendered through wgpu with
+continuous repaint. Dark-first: the dark theme is the VHRD brand dark variant (vhrd_brand `web/palette.json`), with
+the series accents derived from the brand CAN-teal and analog-purple signal hues, darkened into the chart lightness
+band. The pair's CVD separation sits in the labels-required band, so every chart carries a direct text label, and
+status colours always come with a text label.
 
-- ✅ **DASH-1 Theme**: color tokens + `heat` good→warn→crit gradient, `Theme::apply` for egui visuals.
-  Since THM-1 the colors come from `ve_theme::Tokens` (`Theme::from_tokens`, `Theme::dark` / `Theme::light`),
-  public fields unchanged. `ve_dash/src/theme.rs`, tested.
-- ✅ **DASH-2 History**: fixed-capacity ring buffer feeding the charts. `ve_dash/src/history.rs`, tested.
-- ✅ **DASH-3 Sparkline**: thin line + gradient fill, auto or fixed range, hover crosshair with value readout.
-  `ve_dash/src/sparkline.rs`.
-- ✅ **DASH-4 Meter**: segmented block meter, heat gradient by position or fixed color, optional value text,
-  `Blocks` count (`Meter::blocks`; `Ten` by default so bars across an app stay comparable, `Twenty` /
-  `TwentyFive` / `Fifty` / `Hundred` / `Custom(n)` for finer steps, `Auto` grows the count with the width —
-  today's old behaviour — for the rare case where the width itself should carry meaning). A fixed count
-  keeps its blocks and stretches their width to fill, shrinking the gap (2 -> 1 -> 0 px) before letting a
-  block go under 1 px; it never drops a block. Lit blocks round to the nearest, any non-zero value lights at
-  least one; tooltip `"63 % (6 of 10 blocks)"` (DASH-13). `ve_dash/src/meter.rs` (unit tests), kittest in
-  `ve_dash/tests/ui.rs`.
-- ✅ **DASH-5 Status light**: glowing dot + label (`Status`: good / warn / crit / off). `ve_dash/src/status.rs`.
-  The LED of a widget frame is this dot (FRM-1).
-- ✅ **DASH-6 Stat tile**: small label over big monospace value with unit. `ve_dash/src/stat.rs`.
-- 💡 **DASH-8 More blocks as demand appears**: braille-density graph, arc gauge, mini table, log tail view;
-  theming hook into `ve_widget` once WID-3 hosts widgets.
-- ✅ **DASH-10 Decay smoother**: asymmetric exponential attack/release (`Decay`), VU-meter needle feel for
-  load bars and other indicators fed with jumpy per-frame values. `ve_dash/src/decay.rs`, tested.
-- ✅ **DASH-9 Brand fonts**: IBM Plex Sans / Plex Mono (the vhrd_brand web faces) as the primary proportional /
-  monospace faces. Moved to `ve_theme` with THM-3; `ve_dash::install_fonts` is a deprecated forwarder for one
-  version (feature `fonts` → `ve_theme/fonts`). The `dash_panel.png` snapshot renders with them, unchanged.
-- ✅ **DASH-11 Load colors**: `load_color` — series color up to half load, warn at 3/4, crit at full — and
-  `Sparkline::load(max)` coloring each segment by `value / max`, so a chart says how close to capacity it
-  runs without losing its series identity. `ve_dash/src/theme.rs` (tested), `ve_dash/src/sparkline.rs`.
-- ✅ **DASH-12 Steady widths**: `steady_width` and `StatTile::steady()` keep the widest width a piece of UI has
-  had (grow at once; shrink only by compaction, DASH-20), so live values changing length don't move what follows.
-  `ve_dash/src/steady.rs`, kittest in `ve_dash/tests/ui.rs`.
-
-- ✅ **DASH-13 Segmented bar folded into Meter** (user, 15 Oct 2026): `SegBar` and `Segments` (exactly 5
-  or 10 segments) are now one widget with `Meter` and its `Blocks` count (DASH-4): `Segments::Five` is
-  `Blocks::Custom(5)`, `Segments::Ten` is `Blocks::Ten`. `SegBar` / `Segments` / `lit_segments` stay as
-  `#[deprecated]` thin forwards to `Meter` / `Blocks`, so existing callers keep compiling; new code uses
-  `Meter::blocks` directly. `ve_dash/src/segbar.rs`, `ve_dash/src/meter.rs`. Not changed in this session:
-  the mesh dashboard app, which still calls `Meter::new` on auto in `usage.rs`, `machine.rs`, `cluster.rs` — a
-  tracked task there covers which of those should move to `.blocks(Blocks::Ten)` vs stay `Auto`.
+- ✅ **DASH-1 theme**: `Theme`, the dashboard colour tokens with the `heat` good → warn → crit gradient.
+  - Colours from `ve_theme::Tokens` (`Theme::from_tokens`, `Theme::dark` / `Theme::light`, `DARK`) (THM-1);
+    `Theme::apply` sets egui visuals.
+  - Code: `ve_dash/src/theme.rs`.
+  - Tests: `ve_dash/src/theme.rs` (`dark_from_tokens_is_unchanged`, `heat_endpoints_and_garbage`).
+- ✅ **DASH-2 history**: `History`, a fixed-capacity ring buffer feeding the charts.
+  - Code: `ve_dash/src/history.rs`.
+  - Tests: `ve_dash/src/history.rs` (`wraps_and_stays_ordered`, `sanitizes_non_finite`, `min_capacity_is_two`).
+- ✅ **DASH-3 sparkline**: `Sparkline`, a thin line with a gradient fill, auto or fixed range, and a hover
+  crosshair with a value readout.
+  - Code: `ve_dash/src/sparkline.rs`.
+  - Tests: `ve_dash/tests/ui.rs` (`sparkline_survives_garbage_values`,
+    `sparkline_with_too_few_points_renders_placeholder`, `dash_panel_snapshot`).
+- ✅ **DASH-4 meter**: `Meter`, a segmented block meter lit along the heat gradient by position or in a fixed
+  colour, with optional value text.
+  - `Meter::blocks(Blocks)`: `Ten` by default so bars across an app stay comparable; `Twenty`, `TwentyFive`,
+    `Fifty`, `Hundred`, `Custom(n)` (1 to 200) for finer steps; `Auto` grows the count with the width, for where the
+    width itself carries meaning.
+  - A fixed count keeps its blocks and stretches their width to fill, shrinking the gap (2 → 1 → 0 px) before a
+    block goes under 1 px; it never drops a block.
+  - Lit blocks round to the nearest, and any non-zero value lights at least one; tooltip `63 % (6 of 10 blocks)`.
+  - Code: `ve_dash/src/meter.rs`.
+  - Tests: `ve_dash/src/meter.rs` (`count_is_fixed_except_for_auto`,
+    `layout_shrinks_the_gap_before_the_block_and_never_drops_a_block`), `ve_dash/tests/ui.rs`
+    (`meter_shows_percent_and_block_count_tooltip_on_hover`, `meter_fixed_blocks_stay_fixed_across_widths`).
+- ✅ **DASH-5 status-light**: `StatusLight`, a glowing dot with a label, for a `Status` (good, warn, crit, info,
+  off).
+  - The LED of a widget frame is this dot (FRM-1); `StatusLight::dot_only` only where the label sits next to it.
+  - Code: `ve_dash/src/status.rs`.
+  - Tests: `ve_dash/tests/ui.rs` (`status_light_label_is_accessible`).
+- ✅ **DASH-6 stat-tile**: `StatTile`, a small label over a big monospace value with a unit.
+  - Code: `ve_dash/src/stat.rs`.
+- 💡 **DASH-8 more-blocks**: more blocks as demand appears.
+  - Candidates: braille-density graph, arc gauge, mini table, log tail view, a theming hook into `ve_widget`.
+- ✅ **DASH-9 brand-fonts**: IBM Plex Sans and Plex Mono (the vhrd_brand web faces) as the primary proportional and
+  monospace faces.
+  - The fonts live in `ve_theme` (THM-3); `ve_dash::install_fonts`, `PLEX_SANS` and `PLEX_MONO` are deprecated
+    forwarders (feature `fonts` → `ve_theme/fonts`).
+  - The `dash_panel.png` snapshot renders with them.
+- ✅ **DASH-10 decay-smoother**: `Decay`, an asymmetric exponential attack and release, for a VU-meter needle feel
+  on jumpy per-frame values.
+  - Code: `ve_dash/src/decay.rs`.
+  - Tests: `ve_dash/src/decay.rs` (`rises_fast_falls_slow`, `converges_and_ignores_garbage`,
+    `zero_tau_passes_through`).
+- ✅ **DASH-11 load-colors**: a chart shows how close to capacity it runs without losing its series colour.
+  - `load_color`: the series colour up to half load, warn at 3/4, crit at full.
+  - `Sparkline::load(max)` colours each segment by `value / max`.
+  - Code: `ve_dash/src/theme.rs`, `ve_dash/src/sparkline.rs`.
+  - Tests: `ve_dash/src/theme.rs` (`load_color_keeps_series_then_alarms`).
+- ✅ **DASH-12 steady-widths**: `steady_width` and `StatTile::steady()` keep the widest width a piece of UI has
+  had, so live values changing length don't move what follows.
+  - Growth is immediate; shrinking happens only by compaction (DASH-20).
+  - Code: `ve_dash/src/steady.rs`.
+  - Tests: `ve_dash/tests/ui.rs` (`steady_width_and_tile_keep_their_widest`,
+    `steady_width_keeps_room_over_a_few_frames`).
+- ✅ **DASH-13 segbar-into-meter**: `SegBar` and `Segments` are folded into `Meter` and its `Blocks` count
+  (DASH-4).
+  - `Segments::Five` is `Blocks::Custom(5)`, `Segments::Ten` is `Blocks::Ten`.
+  - `SegBar`, `Segments` and `lit_segments` stay as `#[deprecated]` forwarders to `Meter` / `Blocks`; new code
+    uses `Meter::blocks`.
+  - Code: `ve_dash/src/segbar.rs`, `ve_dash/src/meter.rs`.
+  - Tests: `ve_dash/tests/ui.rs` (`deprecated_segbar_still_forwards_to_meter`).
+- ✅ **DASH-14 steady-column**: `SteadyColumn`, the first cell of list rows as wide as the widest row has needed,
+  so the cells after it line up.
+  - Capped at `max_width` with an ellipsis and the full text on hover; no hard-coded width.
+  - `steady_of` returns the learned width of a measured piece before drawing, to decide what fits; a growing
+    steady width re-runs the pass, so nothing lags a frame.
+  - `SteadyColumn::link` is a clickable cell; `info_icon` is a painted ⓘ whose tooltip holds the details a row has
+    no room for.
+  - Code: `ve_dash/src/column.rs`, `ve_dash/src/info.rs`, `ve_dash/src/steady.rs`; shown in `dash_demo`.
+  - Tests: `ve_dash/tests/ui.rs` (`steady_column_aligns_rows_and_truncates`, `steady_of_keeps_the_widest`,
+    `info_icon_shows_its_tooltip`, `steady_column_link_truncates_keeps_neighbours_and_clicks`).
+- ✅ **DASH-15 action-chip**: `ActionChip`, a clickable text chip (language switch, mode toggles) that lights up
+  under the pointer and presses in.
+  - Rounded background, pointing-hand cursor, tooltip, `min_width` for a learned width, `active` for a switched-on
+    mode; labelled for accessibility.
+  - `SteadyColumn::lit` is a non-clickable cell that lights up the same way; `SteadyColumn::was_hovered` is
+    public. `SteadyColumn::link` keeps its hover memory per cell.
+  - `reset_steady(ctx)` forgets every learned width; call it when the language switches.
+  - Code: `ve_dash/src/chip.rs`, `ve_dash/src/column.rs`.
+  - Tests: `ve_dash/tests/ui.rs` (`action_chip_clicks_and_has_a_tooltip`, `reset_steady_forgets_learned_widths`),
+    `link_hover_marks_only_its_own_cell` in `ve_dash/src/column.rs`.
+- ✅ **DASH-16 sparkline-time-axis**: `Sparkline::every(Duration)`, the time between samples, draws a light time
+  axis and puts each sample's age into the hover readout.
+  - Axis: `-1m`, `-30s`, `now`, monospace, a tick each, on charts at least 26 px high; its text is the muted
+    colour pulled 40 % toward the text colour.
+  - `age_label` formats ages; `Sparkline::clock(fn(i64) -> String)` adds the sample's absolute time beside its
+    age (`1.2 · -12m · 21:40`).
+  - Code: `ve_dash/src/sparkline.rs`; shown in `dash_demo`.
+  - Tests: `ve_dash/tests/ui.rs` (`sparkline_time_axis`, snapshot `sparkline_axis`), `ages_read_short` in
+    `sparkline.rs`.
+- ✅ **DASH-18 sparkline-colour-by-value**: `Sparkline::color_by(|v| colour)` colours the line, its fill and the
+  hover dot smoothly by value.
+  - A colour table sampled over the range and a path stroke coloured by height, so any chart can show green → red
+    or any ramp.
+  - Code: `ve_dash/src/sparkline.rs`; shown in `dash_demo`.
+  - Tests: `ve_dash/tests/ui.rs` (`sparkline_color_by_value_and_readout_flips`, snapshot `sparkline_gradient`).
+- ✅ **DASH-19 sparkline-readout-placement**: the hover readout is drawn on the tooltip layer, not clipped to the
+  chart.
+  - Above the point when that fits in the window, else flipped below, always shifted inside the window
+    (`place_readout`).
+  - Tests: `readout_goes_above_flips_below_and_stays_on_screen` in `ve_dash/src/sparkline.rs`; snapshot
+    `sparkline_gradient` hovers near the top edge.
+- ✅ **DASH-20 steady-widths-compact**: steady widths shrink back after a quiet spell instead of keeping the widest
+  forever.
+  - Applies to `steady_width`, `SteadyColumn` and `StatTile::steady()`.
+  - After `COMPACT_AFTER` (180 s) without growth the width glides (`animate_value`) down to the widest the content
+    needed since, never while the content's width is still changing (5 s); growth stays immediate.
+  - `reset_steady` forgets everything.
+  - Code: `ve_dash/src/steady.rs`.
+  - Tests: `ve_dash/src/steady.rs` (`grows_at_once_and_keeps_until_compaction_is_due`,
+    `compacts_to_the_recent_peak_after_a_quiet_spell`, `never_compacts_while_the_content_is_still_changing`,
+    `growth_after_compaction_is_immediate`).
+- ✅ **DASH-21 snapshot-pixel-budget**: the `ve_dash` image snapshots allow 20 failing pixels, for anti-aliasing
+  that differs between PCs' wgpu renderers.
+  - Applies to `sparkline_gradient`, `sparkline_axis` and `dash_panel`, which differed by 2 to 9 pixels on an
+    aarch64 PC.
+  - Code: `tolerant()` in `ve_dash/tests/ui.rs` (egui_kittest `SnapshotOptions::max_failed_pixels`).
+  - FRM-19 draws snapshots on a CPU rasteriser everywhere; the budget may go once these pictures are redrawn on
+    one.
+- ✅ **DASH-22 burndown-chart**: `Burndown`, open work per day for several series over `Day`s, plain painter, no
+  plotting crate.
+  - Each `BurnSeries` (name, colour): open per day as a line with a fading area, closed per day as bars side by
+    side, ideas open as a band above the line, an ideal and a trend line dashed, as a tracker's burndown data
+    gives them.
+  - Axes: a value axis in round steps, a day axis with month, week and day ticks by zoom (`AxisStyle`,
+    `day_ticks`); a today line.
+  - A legend with the latest counts; a hover tooltip per day naming every series' value;
+    `BurndownResponse::hovered`.
+  - Every size, dash and strength is a field of `BurndownStyle`.
+  - `Day`: civil dates without a date crate (`from_ymd`, `parse` with month-only dates, `month_end`, `weekday`,
+    `label`).
+  - Code: `ve_dash/src/burndown.rs`, `ve_dash/src/day.rs`; shown in `dash_demo`. Made for the mesh dashboard app's
+    tasks view.
+  - Tests: unit tests in `burndown.rs` and `day.rs`; `ve_dash/tests/ui.rs` (`burndown_snapshot_and_hover`,
+    `burndown_survives_empty_and_garbage`).
+- ✅ **DASH-23 gantt-chart**: `Gantt`, grouped rows of bars and milestones on a day axis with dependency arrows,
+  zoom and pan.
+  - `GanttRow`s grouped under headers in the order given, each with `GanttBar`s (start, end, colour, soft end for
+    month-only dates: fades out, `~Nov 2026` in the tooltip) and `GanttMilestone` diamonds.
+  - `GanttLink`: finish to start, elbow-routed, round when the next starts earlier, highlighted when either end is
+    hovered.
+  - A today line; a fixed label column as wide as the widest label (learned) up to a share; the day axis on top.
+  - The wheel over the time area zooms around the pointer (consumed, so a scroll area around it doesn't scroll);
+    drag and horizontal wheel pan. The range is a `GanttView` the caller keeps and persists (`span <= 0` fits the
+    data).
+  - A tooltip per item or row; `GanttResponse` answers the clicked and hovered row and item ids and
+    `view_changed`. All sizes, zoom limits and speeds are in `GanttStyle`.
+  - Code: `ve_dash/src/gantt.rs`; shown in `dash_demo`.
+  - Tests: unit tests in `gantt.rs` (`zoom_keeps_the_anchor_and_the_limits`, `arrows_route_forward_and_round`,
+    `groups_get_headers_when_they_change`); `ve_dash/tests/ui.rs` (`gantt_snapshot`,
+    `gantt_clicks_zooms_and_pans`).
+- ✅ **DASH-24 gantt-schedule-overlay**: a scheduling engine's critical-path output drawn over the Gantt chart
+  (DASH-23).
+  - `GanttMarker`: a dated vertical line across the chart with a label, a milestone's forecast, in
+    `GanttStyle::risk_color` or `met_color` by its `at_risk` flag.
+  - `GanttBar::latest_start` draws a tick on the bar; `latest_finish` a lighter slack tail from `end` to there, or
+    the overrun past it in `risk_color`; `critical` a stroke in `critical_color`. The tooltip spells out latest
+    start, slack or overrun days and the critical flag.
+  - A `GanttLink`'s `to` may name a marker, so a critical bar points at the milestone it drives.
+  - Every size and colour of the overlay is a `GanttStyle` field, not the `Theme`'s: `marker_width`,
+    `marker_font_size`, `risk_color`, `met_color`, `critical_width`, `critical_color`, `tick_color`, `tick_width`,
+    `tick_overhang`, `slack_alpha`.
+  - Code: `ve_dash/src/gantt.rs`; shown in `dash_demo`.
+  - Tests: `gantt.rs` (`data_range_includes_markers`, `schedule_overrun_detection`); `ve_dash/tests/ui.rs`
+    (`gantt_schedule_snapshot`).
+- ✅ **DASH-25 status-glyph-tone**: a status glyph on Gantt rows and burndown legend entries is drawn in its own
+  colour, the label in the text colour.
+  - `Glyph { glyph, color }` and `Glyph::job`: a layout job with the glyph in its colour, a space and the label.
+  - `GanttRow::glyph` and `BurnSeries::glyph` (both `Option`) put it before the row label (the label column
+    measures it too) and the legend entry.
+  - Why: egui paints every glyph as a one-colour coverage mask, so a status emoji written into a label takes the
+    label's colour.
+  - Rule: ux-guide "A status glyph is drawn in its tone" (THM-15).
+  - Code: `ve_dash/src/glyph.rs`.
+  - Tests: `the_glyph_has_its_own_colour_the_text_the_text_colour` in `glyph.rs`; `ve_dash/tests/ui.rs`
+    (`glyphs_take_their_own_colour`, reading the painted text shapes' colours), snapshots `gantt`, `burndown`.
+- ✅ **DASH-26 settled-states-status-slot**: a state shows at once and leaves only after it has been gone for a
+  hold; a status slot keeps its room.
+  - `Settle<T>` shows a value other than its rest at once and goes back to the rest only after the raw value has
+    been the rest for `hold` (`HOLD_S`, 3 s); `release` skips the hold for a dismissed state.
+  - `until_released` keeps a state until `release` (`release_settled` in egui memory): content that moves the
+    layout never leaves by itself.
+  - `settled` (and `settled_with`, `settled_in`) keeps one in egui memory and asks for the repaint when it
+    leaves.
+  - `StatusSlot` is a reserved one-line status (`SlotLine`: light, text cut with an ellipsis, hover) that takes
+    its room with or without a line.
+  - Rule: ux-guide "States show at once and never move the layout".
+  - Code: `ve_dash/src/settle.rs`.
+  - Tests: unit tests and a doctest in `settle.rs`; `ve_dash/tests/ui.rs`
+    (`status_slot_keeps_its_room_and_names_its_line`, `settled_shows_at_once_and_leaves_after_the_hold`,
+    `until_released_stays_until_dismissed`).
 
 ## Basics (`BAS`)
 
-Small helpers every app uses, crate `ve_basics`. UI rules that go with them: AGENTS.md "UI guide rules".
+Small helpers every app uses, crate `ve_basics`. The UI rules that go with them: `docs/ux-guide.md` and
+`egui_app_skill/references/ui-guide.md` (AGENTS.md "UI guide rules").
 
-- ✅ **DASH-14 Steady column**: `SteadyColumn` — the first cell of list rows (login names, session names) as wide as
-  the widest row has needed, capped at `max_width` with an ellipsis and the full text on hover, so the cells after
-  it line up with no hard-coded width; `steady_of` returns the learned width of a measured piece before drawing
-  (to decide what fits); `SteadyColumn::link` is a clickable cell; `info_icon` a painted ⓘ whose tooltip holds the
-  details a row has no room for; a growing steady width re-runs the pass so nothing lags a frame. `ve_dash/src/column.rs`,
-  `info.rs`, `steady.rs`, kittest in `ve_dash/tests/ui.rs`, shown in `examples/dash_demo.rs`.
-- ✅ **DASH-15 Action chip**: `ActionChip` — a clickable text chip (language switch, mode toggles) with a rounded
-  background that lights up under the pointer and presses in, pointing-hand cursor, tooltip, `min_width` for a
-  learned width and `active` for a switched-on mode; labelled for accessibility. `ve_dash/src/chip.rs`, kittest in
-  `ve_dash/tests/ui.rs`. `SteadyColumn::lit` is a non-clickable cell that lights up the same way; `was_hovered` is public.
-  `reset_steady(ctx)` forgets every learned width (call it when the language switches). `SteadyColumn::link` keeps its hover memory per cell (a column-wide one underlined the
-  next row, and the first when the last was hovered; unit-tested in `column.rs`).
-- ✅ **DASH-16 Sparkline time axis**: `Sparkline::every(Duration)` — the time between samples — draws a light time
-  axis (`-1m`, `-30s`, `now`; monospace, muted, a tick each) along charts at least 26 px high and puts the age
-  of the sample into the hover readout; `age_label` formats ages. `ve_dash/src/sparkline.rs`, snapshot
-  `ve_dash/tests/snapshots/sparkline_axis.png`, shown in `dash_demo`. The axis text is the muted colour pulled 40 % toward
-  the text colour (lighter than the data, still readable); `Sparkline::clock(fn(i64) -> String)` adds the sample's
-  absolute time to the hover beside its age (`1.2 · -12m · 21:40`).
-- ✅ **DASH-18 Sparkline colour by value**: `Sparkline::color_by(|v| colour)` — the line, its fill and the hover dot
-  change colour smoothly along the line with the value (a colour table sampled over the range, a path stroke
-  coloured by height), so any chart can show green→red or any ramp. `ve_dash/src/sparkline.rs`, snapshot
-  `sparkline_gradient`, shown in `examples/dash_demo.rs`.
-- ✅ **DASH-19 Sparkline readout placement**: the hover readout is drawn on the tooltip layer, not clipped to the
-  chart: above the point when that fits in the window, else flipped below, always shifted inside the window
-  (`place_readout`, unit-tested; snapshot `sparkline_gradient` hovers near the top edge).
-- ✅ **DASH-20 Steady widths compact**: `steady_width`, `SteadyColumn` and `StatTile::steady()` no longer keep the
-  widest forever: after `COMPACT_AFTER` (3 min) without growth the width glides (`animate_value`) down to the
-  widest the content needed since, never while the content's width is still changing (5 s), and growth stays
-  immediate; `reset_steady` still forgets everything. `ve_dash/src/steady.rs`, unit tests for the policy.
-- ✅ **DASH-21 Snapshots differ on one of our dev PCs**: `sparkline_gradient`, `sparkline_axis` and `dash_panel` differed
-  by 2-9 pixels on one of our dev PCs (aarch64, its wgpu renderer). The three snapshots are now compared with a budget of
-  20 failing pixels (`tolerant()` in `ve_dash/tests/ui.rs`, egui_kittest `SnapshotOptions::max_failed_pixels`).
-- ✅ **DASH-22 Burndown chart** (for the mesh dashboard app tasks view): `Burndown` over `Day`s with several `BurnSeries` (name, colour, open per day as a line with a fading area, closed per day as bars side by side, ideas open as a band above the line, an ideal and a trend line dashed, each per series as our internal tracker's burndown data gives them), a value axis in round steps, a day axis with month, week and day ticks by zoom (`AxisStyle`, `day_ticks`), a today line, a legend with the latest counts, a hover tooltip per day naming every series' values and `BurndownResponse::hovered`. Plain painter, no plotting crate; every size, dash and strength is a field of `BurndownStyle`. `Day`: civil dates without a date crate (`from_ymd`, `parse` incl. month-only, `month_end`, `weekday`, `label`). `ve_dash/src/burndown.rs`, `ve_dash/src/day.rs` (unit tests), kittest `burndown_snapshot_and_hover`, in `dash_demo`.
-- ✅ **DASH-23 Gantt chart** : `Gantt` of `GanttRow`s grouped under headers (in the order given), each with `GanttBar`s (start, end, colour, soft end for month-only dates: fades out, `~Nov 2026` in the tooltip) and `GanttMilestone` diamonds, dependency arrows (`GanttLink`, finish to start, elbow-routed, round when the next starts earlier, highlighted when either end is hovered), a today line, a fixed label column as wide as the widest label (learned) up to a share, the day axis on top. Wheel over the time area zooms around the pointer (consumed, so a scroll area around it doesn't scroll), drag and horizontal wheel pan; the range is a `GanttView` the caller keeps and persists (`span <= 0` fits the data). Tooltip per item or row; `GanttResponse` answers the clicked and hovered row and item ids and `view_changed`. All sizes, zoom limits and speeds in `GanttStyle`. `ve_dash/src/gantt.rs` (unit tests), kittests `gantt_snapshot`, `gantt_clicks_zooms_and_pans`, in `dash_demo`.
-- ✅ **DASH-24 Gantt schedule overlay** (after DASH-23, for our internal scheduling engine's CPM output): `GanttMarker`, a dated vertical line across the whole chart with a label, coloured `GanttStyle::risk_color` or `met_color` by its `at_risk` flag — a milestone's forecast. A `GanttBar` carries `latest_start` (a tick on the bar), `latest_finish` (a lighter slack tail from `end` to there, or — finishing later than that allows — the overrun past it painted in `risk_color`) and `critical` (a stroke in `critical_color`); the tooltip spells out the latest start, the slack or overrun days, and the critical flag. A `GanttLink`'s `to` may now name a marker, so a critical bar can point at the milestone it drives. Every new size and colour (`marker_width`, `marker_font_size`, `risk_color`, `met_color`, `critical_width`, `critical_color`, `tick_color`, `tick_width`, `tick_overhang`, `slack_alpha`) is a `GanttStyle` field, not the `Theme`'s — this overlay's colours are the chart's to pick. `ve_dash/src/gantt.rs` (unit tests `data_range_includes_markers`, `schedule_overrun_detection`), kittest `gantt_schedule_snapshot`, in `dash_demo`.
-- ✅ **DASH-25 Status glyph in its tone on Gantt rows and the burndown legend** : `Glyph { glyph, color }` and `Glyph::job`, a layout job with the glyph in its colour, a space and the label in the text colour; `GanttRow::glyph` and `BurnSeries::glyph` (both `Option`) put it before the row label (the label column measures it too) and the legend entry. egui paints every glyph as a one-colour coverage mask, so a status emoji written into the label took the label's colour: the mesh dashboard app Gantt and burndown stayed plain after THM-15 coloured its table. `ve_dash/src/glyph.rs` (unit test), kittest `glyphs_take_their_own_colour` (reads the painted text shapes' colours), snapshots `gantt`, `burndown`; UI guide rule "A status glyph is drawn in its tone".
-- ✅ **DASH-26 Settled states and the status slot** (user, 30 Nov 2026): `Settle<T>` shows a value other than its rest at
-  once and goes back to the rest only after the raw value has been the rest for `hold` (`HOLD_S`, 3 s); `release` skips
-  the hold for a dismissed state. `until_released` keeps a state until `release` (`release_settled` in egui memory):
-  content that moves the layout never leaves by itself. `settled` keeps one in egui memory and asks for the repaint when
-  it leaves. `StatusSlot` is a reserved one-line status (light, text cut with an ellipsis, hover) that takes its room
-  with or without a line. ux-guide §6 "States show at once and never move the layout". `ve_dash/src/settle.rs` (unit
-  tests, doctest), kittests in `ve_dash/tests/ui.rs`.
-- ✅ **BAS-1 Build info**: `BuildInfo`, `build_info!()` (captures the *calling* crate's name, version,
-  `GIT_SHA`, `BUILD_TIME`, `GIT_COMMIT_UNIX` and `cfg!(debug_assertions)`) and `build_info_label` —
-  `version · sha · debug|release · 28 h ago` (the age since the commit, left out without `GIT_COMMIT_UNIX`)
-  with an orange debug marker and a tooltip spelling everything out. The app's `build.rs` sets `GIT_SHA` /
-  `BUILD_TIME` (model: the mesh dashboard app/build.rs, snippet in the macro docs). `ve_basics/src/build_info.rs`,
-  `ve_basics/tests/ui.rs`.
-- ✅ **BAS-2 Label selection**: `setup_labels(ctx)` turns `selectable_labels` off app-wide, `copyable_label`
-  opts a label back in for ids, paths, commands. `ve_basics/src/labels.rs`, tested.
-- ✅ **BAS-7 Copyable region** : `copyable(ui, |ui| ..)` makes every label drawn inside
-  selectable, for a region worth copying from (a detail panel, a log) in an app with labels off (BAS-2); widgets
-  inside keep their clicks. `ve_basics/src/labels.rs`, tested.
-- ✅ **BAS-3 Hover link**: `hover_link(ui, key, &response)` — hovering one item highlights every item registered
-  under the same key from the next frame; state in ctx memory, no repaint while the pointer rests.
-  `ve_basics/src/hover_link.rs`, tested.
-- ✅ **BAS-4 App menu** : one menu every vhrd egui app shares, opened from its version badge:
-  name, description, the build in full (version, commit, build time, profile; copyable), built with egui, and *Reset storage to
-  defaults…*, which asks first (Cancel / Esc / a click outside keep everything) and returns
-  `AppMenuAction::ResetStorage`; the app puts its saved state back to the defaults, `reset_egui_memory` forgets
-  egui's window positions, scroll offsets and folds but keeps the styles, fonts, zoom and theme preference.
-  `AppMenu::badge` draws the badge (as `build_info_label`), `attach` puts the menu on a badge the app draws
-  itself, `contents` + `dialog` go into an existing menu. `ve_app` has it in *Help → About* and on the top bar's badge
-  (WID-8), the template's top bar uses it (PLT-2), the mesh dashboard app on its `v…` badge (APP-116).
-  `ve_basics/src/app_menu.rs`, kittests and snapshot `app_menu` in `ve_basics/tests/ui.rs`.
-
-- ✅ **BAS-5 Fold rest** : nothing is hidden: a list cut for room ends in a fold with the rest,
-  never a bare "N more". `FoldRest` (header in the caller's own row, body below; collapsed by default,
-  `default_open`, `is_open`; in a grid the header alone, the caller draws the rest as rows while open) and
-  `fold_rest` (both in one call): the header is the caller's text with a small
-  triangle after it (right folded, down open), the whole header clickable, labelled for accessibility; the body
-  slides open like a collapsing header and its state lives in egui memory (`reset_egui_memory` folds it again).
-  The rule: AGENTS.md "UI guide rules", `egui_app_skill/references/ui-guide.md`. Shown in the ve_theme gallery
-  (Containers). `ve_basics/src/fold_rest.rs`, kittests (folded, open, split header, grid) and snapshots
-  `fold_rest_folded` / `fold_rest_open` in `ve_basics/tests/ui.rs`. Used by the mesh dashboard app.
-- ✅ **BAS-6 Checklist** : a dropdown of checkboxes that stays open while they are ticked;
-  only a click outside it, Esc or its button closes it (`ui.menu_button` closes after every click inside in egui
-  0.36). `Checklist::new(text).ui(ui, |ui| rows)` (`from_button` for a styled button, `max_height`; the list
-  scrolls), `checklist_item(ui, &mut picked, &value, text)` for a plain row, `Checklist::is_open`. The rule:
-  `egui_app_skill/references/ui-guide.md`. `ve_basics/src/checklist.rs`, kittest
-  `checklist_stays_open_while_ticking_and_closes_outside_or_on_esc`. Used by the mesh dashboard app's task filters.
-- ✅ **BAS-8 Scroll strip** : `ScrollStrip::new(id).show(ui, |ui| ...)` lays a row out left to right in the width left and scrolls it sideways in place when it is wider, instead of wrapping it or cutting it to "+N" (`ve_basics/src/scroll_strip.rs`). An arrow on each side shows that it scrolls and moves it by 80% of a view; an arrow with nothing more on its side is disabled and says why (at the start, at the end, all of it fits), never hidden; `StripTexts` for the app's own words. The arrows are egui's own ⏴ ⏵ (▶ is a picture in the emoji subset, ◀ is not, so they would not match), and the strip fits a room narrower than egui's smallest scroll area (64) so the right arrow is never pushed past the edge. Tests `a_scroll_strip_scrolls_with_its_arrows_and_disables_them_at_the_ends`, `a_scroll_strip_that_fits_disables_both_arrows`, `a_scroll_strip_in_a_narrow_room_keeps_its_right_arrow_in_it` (`ve_basics/tests/ui.rs`).
-- ✅ **BAS-9 Icon loader**: `load_icon(ctx, name, png_bytes)` decodes a PNG into an egui texture (pure-Rust,
-  the same on native and the web), so an app's icon PNG can feed both its window icon and the top bar's
-  `ve_theme::topbar::Logo::Image` (CHR-8). `ve_basics/src/icon.rs`, tested.
-- ✅ **BAS-10 Frame recorder** (piece P1 of the performance panel): `perf::FrameRecorder`, the trait a performance panel reads, and `perf::RingRecorder`, its default. A host marks frame begin and end (`FrameBegin::continuous`, `FrameEnd::causes`); `previous_frame_cpu` takes the host's full measure (eframe's `cpu_usage`). Code marks scopes (`Recorder::scope`, `scope_of(name, instance)` for one row per instance, nested; a scope inside one of the same name is part of it; `scope_not_counted` for the panel itself, out of the frame's CPU time, every statistic and the scopes around it), counters and gauges. Scopes belong to the frames' thread: others, outside a frame, out of order or past a limit are counted in `health()`. Reads take any `Span` of the recorder's clock (a paused panel reads the past): `stats` (frames, fps over the covered part: from the span's start or the oldest frame held, interval and CPU as last, mean, median, p95, p99, worst from a fixed log `Histogram` within 1.6 %; dropped frames, an interval of k budgets counting k - 1 between continuous frames; nothing running past `Settings::idle_after` (a begin minus the previous end) is a pause, not drops, while a long frame is a stall with its drops; budget from the display, else measured, else 60 Hz, or `BudgetSource::Hz`; idle), `breakdown` (rows by `ScopeId` with name (an id carries its history's generation: after `clear`, a new retention or granularity, or off and on, an old one names nothing), instance, per-frame summary, total, self time, share, the rest as "egui and OS"; one pass; `covered` says how far scope history reaches), `causes` (a cause no held frame names makes room for a new one), `counters`, `gauges`, `FrameSeries::bins` (min, max, mean, median, p99 per column) and `histogram`. Names in results are `Arc<str>`; `ScopeToken` is opaque. `Settings` (retention S26, granularity S27, budget S19, the idle line) and `ReadoutSettings` are validated (`SettingsError`). Rings sized by `Sizing` (rate, entry bytes) within `RECORDS_MAX`, `ENTRIES_MAX` and the other named limits; allocated when recording turns on, dropped when off (S18). `Readout` ticks at S15 (5 Hz) and holds the worst of the last S16 (1 s) for S16 more; updated before a frame begins it shows idle. `rss_bytes` (Linux `VmRSS`); with the feature `alloc-count`, `alloc.count` and `alloc.bytes` per frame from `ve_alloc_count`. Time from a `Clock` (`ManualClock`, feature `test-support`). `ve_basics/src/perf/`; unit tests in `perf/tests.rs` (one per review finding, a model check over 399 seeds); `cargo bench -p ve_basics_benchmarks` for the cost; `ve_basics_benchmarks/tests/it` checks a recorded frame allocates nothing.
-  - 🔜 Memory on the web (`performance.memory`) and the GPU's buffer bytes are not read yet.
+- ✅ **BAS-1 build-info**: the build's version, commit, profile and age as a small label with a tooltip that spells
+  it out.
+  - `build_info!()` captures the calling crate's name, version, `GIT_SHA`, `BUILD_TIME`, `GIT_COMMIT_UNIX` and
+    `cfg!(debug_assertions)` into a `BuildInfo`.
+  - `build_info_label`: `version · sha · debug|release · 28 h ago` (the age from `ago`, left out without
+    `GIT_COMMIT_UNIX`), the debug marker in orange.
+  - The app's `build.rs` sets the variables; the snippet is in the macro docs.
+  - Code: `ve_basics/src/build_info.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`build_info_macro_captures_the_callers_crate`,
+    `build_info_label_shows_marker_and_spells_out_on_hover`, `short_appends_the_commit_age`),
+    `age_buckets_and_their_edges` in `build_info.rs`.
+- ✅ **BAS-2 label-selection**: labels are not selectable app-wide; ids, paths and commands opt back in.
+  - `setup_labels(ctx)` turns `selectable_labels` off; `copyable_label` draws one selectable label.
+  - Code: `ve_basics/src/labels.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`labels_not_selectable_after_setup_but_copyable_is`).
+- ✅ **BAS-3 hover-link**: hovering one item highlights every item registered under the same key.
+  - `hover_link(ui, key, &response)`: the highlight shows from the next frame; state in ctx memory, no repaint
+    while the pointer rests.
+  - Code: `ve_basics/src/hover_link.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`hover_highlights_every_item_with_the_key_and_clears`).
+- ✅ **BAS-4 app-menu**: one app menu every vhrd egui app shares, opened from its version badge.
+  - Contents: name, description, the build in full (version, commit, build time, profile; copyable), built with
+    egui, and *Reset storage to defaults…*.
+  - The reset asks first (Cancel, Esc or a click outside keep everything) and returns
+    `AppMenuAction::ResetStorage`; the app puts its saved state back to the defaults.
+  - `reset_egui_memory` forgets egui's window positions, scroll offsets and folds, and keeps the styles, fonts,
+    zoom and theme preference.
+  - API: `AppMenu::badge` draws the badge (as `build_info_label`), `attach` puts the menu on the app's own badge,
+    `contents` and `dialog` go into an existing menu; `title`, `description`, `resets` set its texts.
+  - Users: `ve_shell` in *Help → About* and on the top bar's badge (WID-8), the template's top bar (PLT-2), the
+    mesh dashboard app (APP-116).
+  - Code: `ve_basics/src/app_menu.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`app_menu_opens_from_the_badge_and_confirms_the_reset`,
+    `reset_egui_memory_keeps_the_style`), snapshot `app_menu`.
+- ✅ **BAS-5 fold-rest**: a list cut for room ends in a fold with the rest, never a bare "N more".
+  - `FoldRest`: header in the caller's own row, body below; collapsed by default, `default_open`, `is_open`; in a
+    grid the header alone, and the caller draws the rest as rows while open. `fold_rest` does both in one call.
+  - The header is the caller's text with a small triangle after it (right folded, down open), all of it
+    clickable, labelled for accessibility.
+  - The body slides open like a collapsing header; its state lives in egui memory (`reset_egui_memory` folds it
+    again).
+  - Shown in the ve_theme gallery (Containers); used by the mesh dashboard app. Rule: ux-guide "Nothing is
+    hidden".
+  - Code: `ve_basics/src/fold_rest.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`fold_rest_starts_folded_and_opens_to_every_item`,
+    `fold_rest_split_header_and_default_open`, `fold_rest_header_alone_in_a_grid`, `fold_rest_snapshots`),
+    snapshots `fold_rest_folded`, `fold_rest_open`.
+- ✅ **BAS-6 checklist**: a dropdown of checkboxes that stays open while they are ticked.
+  - Only a click outside, Esc or its button closes it; egui 0.36's `ui.menu_button` closes after every click
+    inside.
+  - `Checklist::new(text).ui(ui, |ui| rows)` (`from_button` for a styled button, `max_height`; the list scrolls),
+    `checklist_item(ui, &mut picked, &value, text)` for a plain row, `Checklist::is_open`.
+  - Rule: `egui_app_skill/references/ui-guide.md`. Used by the mesh dashboard app's task filters.
+  - Code: `ve_basics/src/checklist.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`checklist_stays_open_while_ticking_and_closes_outside_or_on_esc`,
+    `checklist_keeps_open_when_a_fold_inside_opens`).
+- ✅ **BAS-7 copyable-region**: `copyable(ui, |ui| ..)` makes every label drawn inside selectable, in an app with
+  labels off (BAS-2).
+  - For a region worth copying from (a detail panel, a log); widgets inside keep their clicks.
+  - Code: `ve_basics/src/labels.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`copyable_region_selects_and_copies_its_labels`).
+- ✅ **BAS-8 scroll-strip**: a row wider than its room scrolls sideways in place instead of wrapping or cutting to
+  "+N".
+  - `ScrollStrip::new(id).show(ui, |ui| ...)` lays the row out left to right in the width left.
+  - An arrow on each side shows that it scrolls and moves it by 80 % of a view; an arrow with nothing more on its
+    side is disabled and says why (at the start, at the end, all of it fits), never hidden. `StripTexts` holds the
+    app's own words.
+  - The arrows are egui's ⏴ ⏵ (▶ is a picture in the emoji subset, ◀ is not); the strip fits a room narrower than
+    egui's smallest scroll area (64), so the right arrow stays inside.
+  - Code: `ve_basics/src/scroll_strip.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`a_scroll_strip_scrolls_with_its_arrows_and_disables_them_at_the_ends`,
+    `a_scroll_strip_that_fits_disables_both_arrows`, `a_scroll_strip_in_a_narrow_room_keeps_its_right_arrow_in_it`).
+- ✅ **BAS-9 icon-loader**: `load_icon(ctx, name, png_bytes)` decodes a PNG into an egui texture, the same on
+  native and the web.
+  - An app's icon PNG feeds both its window icon and the top bar's `ve_theme::topbar::Logo::Image` (CHR-8).
+  - Pure-Rust decode (`image` with `png` only); `None` for bytes that are not a PNG.
+  - Code: `ve_basics/src/icon.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`load_icon_decodes_a_png_and_rejects_garbage`).
+- 🚧 **BAS-10 frame-recorder**: `perf::FrameRecorder`, the trait a performance panel reads, and
+  `perf::RingRecorder`, its default; piece P1 of the performance panel.
+  - Frames: a host marks frame begin and end (`FrameBegin::continuous`, `FrameEnd::causes`);
+    `previous_frame_cpu` takes the host's full measure (eframe's `cpu_usage`).
+  - Scopes: `Recorder::scope`, `scope_of(name, instance)` for one row per instance, nested (a scope inside one of
+    the same name is part of it); `scope_not_counted` for the panel itself, out of the frame's CPU time, every
+    statistic and the scopes around it. Also counters and gauges.
+  - Scopes belong to the frames' thread; others, ones outside a frame, out of order or past a limit are counted in
+    `health()`.
+  - Reads take any `Span` of the recorder's clock, so a paused panel reads the past. `stats`: frames, fps over
+    the covered part; interval and CPU as last, mean, median, p95, p99 and worst from a fixed log `Histogram`
+    within 1.6 %.
+  - Dropped frames: an interval of k budgets counts k - 1, only between continuous frames. A gap past
+    `Settings::idle_after` (a begin minus the previous end) is a pause, not drops; a long frame is a stall with
+    its drops. Budget from the display, else measured, else 60 Hz, or `BudgetSource::Hz`.
+  - `breakdown`: rows by `ScopeId` (it carries its history's generation: after `clear`, a new retention or
+    granularity, or off and on, an old one names nothing) with name, instance, per-frame summary, total, self
+    time, share, and the rest as "egui and OS"; one pass; `covered` says how far scope history reaches.
+  - Also `causes` (a cause no held frame names makes room for a new one), `counters`, `gauges`,
+    `FrameSeries::bins` (min, max, mean, median, p99 per column) and `histogram`. Names in results are `Arc<str>`;
+    `ScopeToken` is opaque.
+  - Settings: `Settings` (retention S26, granularity S27, budget S19, the idle line) and `ReadoutSettings`,
+    validated (`SettingsError`). Rings sized by `Sizing` (rate, entry bytes) within `RECORDS_MAX`, `ENTRIES_MAX`
+    and the other named limits; allocated when recording turns on, dropped when off (S18).
+  - `Readout` ticks at S15 (5 Hz) and holds the worst of the last S16 (1 s) for S16 more; updated before a frame
+    begins, it shows idle.
+  - Memory: `rss_bytes` (Linux `VmRSS`); with the feature `alloc-count`, `alloc.count` and `alloc.bytes` per frame
+    from `ve_alloc_count`. Time from a `Clock` (`ManualClock`, feature `test-support`).
+  - Code: `ve_basics/src/perf/`.
+  - Tests: `ve_basics/src/perf/tests.rs` (unit tests, a model check over 399 seeds); `ve_basics_benchmarks/tests/it`
+    checks a recorded frame allocates nothing; `cargo bench -p ve_basics_benchmarks` measures the cost.
+  - Missing: memory on the web (`performance.memory`) and the GPU's buffer bytes.
 
 ## Theme (`THM`)
 
