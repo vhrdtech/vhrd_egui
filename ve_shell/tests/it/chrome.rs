@@ -237,3 +237,32 @@ fn shell_snapshots() {
         }
     }
 }
+
+/// CHR-15: colours the app pins win over the desktop theme, which the shell follows otherwise; the Settings
+/// window shows the *Colours* row off with the reason.
+#[test]
+fn fixed_colours_win_over_the_desktop_theme() {
+    let dir = std::env::temp_dir().join(format!("ve_shell_fixed_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("colors.toml");
+    std::fs::write(
+        &file,
+        "mode = \"dark\"\naccent = \"#7aa2f7\"\nbackground = \"#1a1b26\"\nforeground = \"#a9b1d6\"\n",
+    )
+    .unwrap();
+    let size = vec2(1600.0, 900.0);
+    let panel = |h: &Harness<'_, App>| h.ctx.style_of(Theme::Dark).visuals.panel_fill;
+
+    let following = options().desktop_theme(Some(file.clone()));
+    let h = harness_with(following, None, size, Theme::Dark);
+    assert_eq!(panel(&h), ve_theme::parse_hex("#1a1b26").unwrap());
+
+    let fixed = options()
+        .desktop_theme(Some(file))
+        .fixed_colors(ve_theme::ColorSource::Brand);
+    let mut h = harness_with(fixed, None, size, Theme::Dark);
+    assert_eq!(panel(&h), ve_theme::Tokens::dark().colors.bg);
+    click(&mut h, "Settings…");
+    h.get_by_label_contains("draws its content in fixed colours");
+    std::fs::remove_dir_all(dir).ok();
+}

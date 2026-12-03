@@ -120,6 +120,10 @@ pub struct ShellOptions {
     /// (THM-18): omarchy's by default ([`ve_theme::omarchy_colors_path`]); `None` for none (tests: the brand
     /// colours whatever the machine's theme).
     pub desktop_theme: Option<std::path::PathBuf>,
+    /// The colours the app pins (CHR-15): for an app whose content draws in a palette of its own, so the
+    /// chrome matches it. The shell takes them whatever the saved setting, and the Settings window shows the
+    /// *Colours* row off with the reason. `None` (the default): the setting chooses.
+    pub fixed_colors: Option<ve_theme::ColorSource>,
     /// The desktop for the top bar's window controls; `None` detects it from the environment (tests set it).
     pub desktop: Option<Desktop>,
     /// Where frames are recorded; `None` for a `ve_basics::perf::RingRecorder` with the default settings,
@@ -151,6 +155,7 @@ impl ShellOptions {
             slot_panels: [false; 2],
             settings: None,
             desktop_theme: ve_theme::omarchy_colors_path(),
+            fixed_colors: None,
             desktop: None,
             recorder: None,
             readout: Readout::default(),
@@ -179,6 +184,12 @@ impl ShellOptions {
     /// See [`Self::desktop_theme`].
     pub fn desktop_theme(mut self, path: Option<std::path::PathBuf>) -> Self {
         self.desktop_theme = path;
+        self
+    }
+
+    /// See [`Self::fixed_colors`].
+    pub fn fixed_colors(mut self, source: ve_theme::ColorSource) -> Self {
+        self.fixed_colors = Some(source);
         self
     }
 
@@ -325,8 +336,8 @@ impl Shell {
         ve_basics::perf::install(ctx, perf.recorder.clone());
         let storage = if options.persist { storage } else { None };
         let state = State::load(storage, &options);
-        let look =
-            ve_theme::Look::setup_with_path(ctx, state.colors, options.desktop_theme.clone());
+        let colors = options.fixed_colors.unwrap_or(state.colors);
+        let look = ve_theme::Look::setup_with_path(ctx, colors, options.desktop_theme.clone());
         ve_basics::setup_labels(ctx);
         let [left, right] = options.panels();
         let actions = actions::registry(&options.actions, left, right);

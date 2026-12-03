@@ -11,6 +11,9 @@ use crate::state::State;
 use crate::{Body, PALETTE_NOT_BUILT, Shell, ShellOptions};
 
 /// The Settings window's size when it first opens, points.
+/// Why the *Colours* row is off while the app pins its colours (CHR-15).
+const FIXED_COLORS: &str = "This app draws its content in fixed colours, so the window keeps them";
+
 const SETTINGS_SIZE: [f32; 2] = [720.0, 480.0];
 
 /// Draw whichever windows are open.
@@ -63,9 +66,10 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
         ..
     } = state;
     let app_name = options.app_name.clone();
+    let fixed = options.fixed_colors.is_some();
     let app_settings = &mut options.settings;
     let _ = SettingsPanel::new("ve_shell.settings").show(ui, settings_page, |s| {
-        appearance(s, look, colors, density, lights);
+        appearance(s, look, (!fixed).then_some(colors), density, lights);
         top_bar_settings(s, top_bar);
         bottom_bar_settings(s, bottom_bar);
         if let Some(app) = app_settings {
@@ -76,11 +80,11 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
     });
 }
 
-/// Appearance: theme, colours (THM-18), density (S3), status lights (S29).
+/// Appearance: theme, colours (THM-18; off while the app pins them, CHR-15), density (S3), status lights (S29).
 fn appearance(
     s: &mut SettingsUi<'_>,
     look: &ve_theme::Look,
-    colors: &mut ve_theme::ColorSource,
+    colors: Option<&mut ve_theme::ColorSource>,
     density: &mut Density,
     lights: &mut LightStyle,
 ) {
@@ -99,9 +103,12 @@ fn appearance(
                 s.row(
                     Setting::new("appearance.colours", "Colours")
                         .description("Where the accent, background and text colours come from")
-                        .keywords(&["accent", "desktop", "brand", "omarchy"]),
+                        .keywords(&["accent", "desktop", "brand", "omarchy"])
+                        .disabled_because(colors.is_none().then_some(FIXED_COLORS)),
                     |ui| {
-                        if let Some(source) = look.ui(ui) {
+                        if let Some(source) = look.ui(ui)
+                            && let Some(colors) = colors
+                        {
                             *colors = source;
                         }
                     },
