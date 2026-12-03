@@ -1002,759 +1002,612 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
 
 ## Physics layout (`SETL`)
 
-Dash panels laid out by a small physics sim instead of a grid, crate `ve_settle`: a prototype (user, 10 Oct 2026;
-background in our internal design notes "Physics dash layout"). Built fresh; the mesh dashboard app's `masonry.rs` (APP-29) was
-read only for its lessons (panels must not wander, no re-plan jumps). The UX to match is Gridstack.js with gravity
-up and Packery's "others flow around the dragged one". No app uses it yet.
+Dash panels laid out by a small physics simulation instead of a grid, crate `ve_settle`. The UX to match is Gridstack.js
+with gravity up and Packery's "others flow around the dragged one": panels never wander and never jump. A `World` holds
+by default and settles when asked (SETL-38); its core has no dependencies, and `ve_settle::frames` (feature `frame`)
+puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out with it (SETL-29).
 
-- ✅ **SETL-1 Settle core**: `World` of axis-aligned bodies with a wanted, minimum and maximum size; gravity
-  toward a side, a home spring per body (optionally drifting homes), walls per side, contacts that never let two
-  solid bodies overlap, squeeze when there is no room (`tension` against `restore`), damping, rest (a world at
-  rest runs no steps until something changes) and fixed deterministic steps. Nothing jumps: sizes follow at
-  `grow_speed`, a body added or dropped onto others is *lifted* and they part at `glide_speed`, as do bodies left
-  outside walls that moved; a dragged body floats and the others flow around it. Debug readouts per body (pulls,
-  velocity, squeeze, pressure) and the step's contacts. No dependencies. `ve_settle/src/` (`world.rs`,
-  `params.rs`, `geom.rs`), tests in `ve_settle/tests/core.rs`, doc example in `lib.rs`.
-- ✅ **SETL-2 Sandbox**: `cargo run -p ve_settle --example sandbox` (eframe). **Round 4 (user, 12 Oct 2026):
-  one sandbox, not two kinds**: its scenes are the tabs above the arena, *Rectangles* (the default) and
-  *Hexagons* (`-- hexagons`), real `ve_frame` widgets on the `ve_backdrop` grid (SETL-7); the *Mixed* tab and the
-  plain-box scenes below (*full*, *few*, *shapes*, *tight*) are gone with their widget kinds, corner handle,
-  grow / shrink, content by itself, tile buttons and outline editing. Sliders, overlay layers (off at the start),
-  Add widget, double click on empty arena, Remove selected, Homes here, Clear scene, Reset, pause and step stay.
-  What the old scenes guarded: `tests/scenes.rs` (SETL-11/12/13/14). The rest of this entry is the first version:
-  widgets of four kinds (sessions,
-  usage, machine, grid) the size of real dash panels (250-450 wide, 120-400 tall), whose content grows in
-  different directions (measured from the real egui content a frame late, as a dash would), a
-  slider with a tooltip on every parameter, overlay layers (bodies with minimum size and id, force and velocity
-  arrows with contact dots, tension tint and percent, home spots, corner snaps, collision shapes, grid pitch, vertex pulls), drag to move, corner handle to resize,
-  add (button or double-click), remove, grow / shrink content by hand or by itself, pause and single-step.
-  A third scene, *shapes*, is SETL-13; *frames* (real `ve_frame` widgets on the bodies) is SETL-7.
-  Scenes (user, 10 Oct 2026): *full*, the default, drops enough widgets to fill 1.8 windows, seeded a little
-  tighter than they fit, with the bottom wall open, so the layout is tried under real pressure and runs past the
-  bottom of the window; the arena scrolls (wheel over it, a thin bar on the right shows where you are). *Few* is
-  the old five floating widgets in a closed box; the kittests mostly use it.
-  `ve_settle/examples/sandbox/`. The full scene is seeded only once the arena has a real size, and topped up below
-  the lowest widget when the window grows (a tiling window manager sizes it after the first frame), so it is full
-  from the first frame it can be.
-- ✅ **SETL-3 Sandbox UI tests**: egui_kittest drives the sandbox like a person (add widgets, drag one through
-  the others, resize the window, grow and shrink content, corner resize, remove, pause and step, content changing
-  by itself for 15 s) and checks on every frame that no two solid bodies overlap and nothing moves more than
-  32 points, and that it rests within 300 frames (5 s) of the last change. `ve_settle/tests/sandbox.rs`.
-  Round 4: with the plain boxes gone the file holds the frames kittests (SETL-7) and the sandbox's own: starts
-  with rectangles and fills the window as it grows, the wheel scrolls without moving anything, Add widget, a
-  double click on empty arena, Remove selected, Clear scene and Reset, pause and step, window resize, the overlay
-  switches. The physics the plain-box tests guarded is in the World tests (`tests/scenes.rs` for the scenes).
-- ✅ **SETL-8 Corner snapping**: sticking points on the corners (user, 10 Oct 2026). A corner of a free body
-  within `snap_range` (20) of a corner of another body, or of the walls, is pulled to line up with it, the gap
-  kept where the two bodies face each other, so panels align at their corners. `snap_stiffness` (1500) sets how
-  firmly; the pull fades out toward the edge of the range and is critically damped against the other body's
-  motion (bodies moving together are not slowed). Only a body's nearest corner pulls, so panels of nearly the
-  same height line up by their tops or their bottoms, not in between. `World::snaps()` and `Body::snap_pull` for
-  the overlay; the sandbox has both sliders and a "Corner snaps" layer (ring that fills as the corner gets there,
-  line to the target). `snap_pass` in `ve_settle/src/world.rs`, 6 tests in `tests/core.rs`, a drag-and-drop
-  check in `tests/sandbox.rs`. Not done: snapping a corner to a wall *edge* or to a neighbour's edge away from
-  its corners, and snapping while dragging (it acts after the drop).
-- ✅ **SETL-9 One polygon solver, rectangles as its limit** (user, 10 Oct 2026): every contact
-  goes through convex polygons (`Poly`, at most 12 vertices on the stack; own separating axis test `sat`, so
-  hexagons, SETL-4, are a shape away). A body's shape is the *pillow* of its rectangle (`Body::shape`): a vertex in
-  the middle of each edge pushed out by a bulge; two bulged edges meet at one ridge, unstable, so bodies pressed
-  too hard slide off each other. The UI draws the plain rectangle. Settled in the session:
-  (1) *pressure law*: bulge = `bulge_rest` (0) + `bulge_gain` (1) × (load − `bulge_from` (2)), capped at
-  `bulge_max` (24) and a quarter of the edge, following at `bulge_speed`; load is squeeze plus `Body::jam` (the
-  squeeze a rigid or fully squeezed body would have taken), both let go at `restore`. A calm row has no load and a
-  stack resting under gravity stays below `bulge_from`, so they are plain rectangles and rest as before.
-  (2) *gap vs bulge*: between two pillows the gap shrinks by both bulges along the normal (below 0 too), so tips
-  meeting keep the edges exactly `gap` apart and a growing bulge takes no room (it took room at first, which
-  squeezed the neighbours, which bulged more); the rectangles are still kept a quarter gap apart, never overlap.
-  (3) *one leaves at a time*: ridge on ridge is unstable for every pair, so all bodies of a full row started out at
-  once (and the top wall blocked half the pushes). One *yielder* per world (`Body::yielding`: most bulged, newest on
-  a tie, kept while bulged and at least half as bulged as the most bulged one) meets its neighbours as pillows, ties push it away from gravity's side (and across,
-  toward the middle); every other pair meets as rectangles and squeezes as before. The yielder lets go of its
-  corner snaps (SETL-8) and of its home in step with its bulge, and its home drifts to where it goes, so it does not
-  press back in. Walls see the plain rectangle.
-  (4) *making it slide*: a slanted contact also pushes sideways (`Body::slide_pull`, bulges × slope, at most 4 ×
-  gravity), so squeezing does not eat the slide; where the rectangle floor holds, the push still follows the
-  slope; slopes move a body sideways at most half a glide per step and a body that slid keeps no more speed than
-  `glide_speed`, so making room is a glide, not a jump.
-  Result: a row overfilled by one widget sends exactly one to the next row and nothing stays squeezed (squeezable
-  with homes, and rigid), a full column spills one to the side, a calm row stays put, SETL-6 is gone.
-  `ve_settle/src/geom.rs` (`Poly`, `sat`), `world.rs` (`touch_at`, `pick_yielder`, `resize`), tests in
-  `tests/pillow.rs`. Sandbox: a "Pillow" slider section (bulge at rest, from, gain, max, speed), a "Collision
-  shapes" overlay layer (the pillows of bulged bodies with their bulge, the yielder thicker and marked "yields"),
-  the slide push as a force arrow; kittest `a_row_overfilled_by_the_window_sends_one_widget_to_the_next_row`
-  (four panels, window narrowed to three: one moves down, nothing crushed, no overlap or jump on any frame;
-  gone with the plain-box sandbox in round 4, `a_row_overfilled_by_one_widget_sends_one_to_the_next_row` in
-  `tests/pillow.rs` covers it).
-  Still open: the yielder is one per world, so two rows overfilled at once take turns.
-- ✅ **SETL-10 Grid pitch** (user, 10 Oct 2026): touching bodies are guided to line up their edges at whole steps of
-  one global `grid_pitch` (24) along each contact (body under body: left edges; side by side: tops; against a wall:
-  whole steps from the walls' corner), like studs meshing. Decided: not real kinks on the edges, which would make the
-  shapes non-convex (sawtooth contacts: no SAT, many contact points, jitter as teeth skip), but a washboard force
-  along each contact: a sine of the offset with one pitch (`World::grid_pass`, `washboard`), strongest a quarter pitch
-  off a step, lightly damped near a step, so it never jumps and every step is a dip. Its depth is `grid_stiffness`
-  (1/s² near a step) and it fades in as two bodies slow down against each other (`GRID_CALM_SPEED` 120 points/s),
-  so free motion stays smooth and the end snaps to the grid. Off by default (`grid_stiffness` 0): it changes where
-  every panel rests, so it waits for the user to try it in the sandbox; with corner snapping it agrees for panels of
-  the same size and competes for others. The grid's own damping is half critical: with corner snapping's on top, a
-  full critical one made a stack of six ring forever. `Body::grid_pull` for the overlay. Tests in `tests/grid.rs`
-  (released off the grid, both axes, off when 0). Sandbox: a "Grid" slider section (pitch, stiffness), a "Grid
-  pitch" overlay layer (ticks every pitch along each panel's edges from its top left corner, and along the walls),
-  the grid pull as a force arrow.
-- ✅ **SETL-11 A packed field stays squeezed** (found with the full sandbox scene, 10 Oct 2026; fix chosen by the
-  user: rows shift down together, fewer jumps than re-picking homes): when every row was overfilled (30 widgets,
-  rows of five where 4.5 fit), the pillow sent one widget out, but it only overfilled the full row below, so the
-  field rested squeezed 18 %. Now (`World::pairs_pass`): when the yielder, pressed out along its row, runs into the
-  row ahead, that row and everything beyond it shift on together by the depth (at most half a glide per step,
-  carrying no speed), so a slot opens instead of the yielder wedging in; panels of that row then rise beside it.
-  Four things it needed: the field gives way from gravity's side outward (of the bodies bulged near the most, the
-  one nearest the top yields first; bottom-up, a lower row's overflow was carried down again by every row above);
-  a slope always sends the yielder away from gravity (pulled a little up before the pressure built, it wedged into
-  the row above); and with the wall across from gravity open (`Params::free_axis`, a dash running past the bottom)
-  nothing on gravity's axis is squeezed or felt as pressure, because a tall stack's leftovers there are the solver's
-  and not a squeeze (they crushed rows by 8 % and made row 1 bulge sideways). Result: the field rests with nobody
-  squeezed (0.3 % in the sandbox, after about 6.5 s) and no panel ends more than one row past a panel that started
-  below it. (Ending at most one row from where it started cannot hold: rows of five becoming rows of four put the
-  last panels two rows lower; what the eye sees as a jump is a panel diving past others.) The rows it leaves are
-  not packed tight (10 rows where 8 would do): holes beside a panel that has another under it stay. Tests:
-  `a_packed_field_gives_way_row_by_row_without_crushing` in `tests/pillow.rs`, the full-scene kittest checks no
-  squeeze.
-- ✅ **SETL-12 Vertex attraction aligns sizes** (user, 10 Oct 2026): a widget very close in size or
-  position to its neighbours resizes so their edges line up. Vertices pull on what is within `attract_range` (16),
-  and the pull moves the edges that meet at the vertex, not the body (`World::attract_pass`): the body is resized
-  within its minimum and maximum size (`Body::stretch_lo`, `stretch_hi`), at `attract_strength` (12, the share of
-  the distance per second). Two kinds of pull: *into line* with a neighbour's edge that ends near one of the edge's
-  vertices (panels side by side: their bottoms; stacked: their sides), and *flush* against an edge or a wall it
-  faces, which only grows into free room. Edges never go more than half the way per step, so two bodies meet in the
-  middle and one at its limit leaves the whole way to the other. Settled on the way:
-  (1) *every pull that is shown closes* (user, 10 Oct 2026: "the green line lights up but the widget doesn't
-  stretch, it stays slightly off for ever"). The first version resized an axis only when both of its edges had
-  something to line up with, and took what both edges wanted alike for a move: in the full scene that left pulls
-  open for good (a panel 2 points off its neighbour on one side with nothing on the other; a panel whose left edge
-  was to grow and whose right edge was to shrink by the same). Both rules are gone: a captured edge goes all the
-  way, each edge by itself. A pull with less than 0.25 points left is *locked* (`Pull::locked`) and held until the
-  two are more than 1.1 × the range apart without their stretch; the overlay draws pulling (ring and arrow, green)
-  and locked (filled square, accent) differently. Aligned means flush: the edges in one line, or the panel gap
-  between two that face each other, nothing short of it.
-  (1a) *the solver never moves a vertex* (user, 10 Oct 2026: with forces turned up, auto-moved vertices jump and
-  nothing settles). Outlines change only by the user's hand (drag, add, remove). A body with an outline is resized
-  like any other, as a whole: width and height within its minimum and maximum, the outline kept as it is in its
-  rectangle, so a hexagon stays the preset hexagon and similar-size neighbours end equal. The vertex-growing path
-  of the first polygon version (`Body::nudges`, `attract_vertices`) is removed, not gated; test
-  `the_solver_never_changes_an_outline_however_strong_the_pull`. Width and height are still pulled separately, so
-  a hexagon can end up to the range (16) off its preset proportions; one scale for both is not done.
-  (2) *the edge on gravity's side holds no stretch*: the body rests on it or hangs from its home by it, resizing
-  there only moves the body; it is what the edge across is fitted against. A body that hangs does not grow into
-  what lies under it (it would push itself up).
-  (3) *range is decided without the stretch* (`Body::rest_rect`), so a pull does not keep itself alive: when the
-  content changes and the sizes are 60 apart, the edges let go. An edge that is pulled stays so to 1.1 × the range
-  (no flicker at its edge).
-  (4) *pressure wins*: a body under load does not grow and gives growth back; growth flush against something that
-  pushes back is given back; bulged, lifted and dragged bodies neither pull nor are pulled to.
-  (5) *the pull is proportional only*: with a least speed the edges of a packed field hunted for ever (each one's
-  last points move its neighbours); the world stays awake until an edge moves less than a fifth of `rest_eps`, so
-  about 0.01 points are left.
-  Corner snapping now looks at the corners without stretch, so where a body goes does not depend on what it
-  stretched. Result in the full scene: rows end on one bottom line, the field still rests within
-  the old tests' limits, SETL-9/10/11 tests unchanged. Tests in `tests/attract.rs` (5 apart end equal,
-  60 apart stay, limits, column widths, wall and neighbour, letting go, off at 0, three in a row), kittest
-  `widgets_of_nearly_the_same_height_end_with_one_bottom_line` (gone with the plain-box sandbox in round 4). Sandbox: "Vertex attraction" sliders, "Vertex
-  pulls" layer. Not done: pulling while dragging; one scale for width and height of a preset shape; the top edge under gravity up never lines up by itself (the row above
-  does it with its bottoms).
-- ✅ **SETL-6 Pile sticks out though there is room beside it**: contacts parted two bodies along the axis of least
-  overlap only, so rigid bodies piled on one spot (8 of them added on a diagonal) parted into a column longer than
-  the world and stuck out past the walls. Fixed by the pillow (SETL-9): the jammed bodies bulge and spill sideways;
-  `a_rigid_pile_spills_sideways_and_stays_inside_the_walls` in `tests/pillow.rs`.
-- ✅ **SETL-7 egui adapter: `ve_frame` widgets on the bodies** (user, 11 Oct 2026):
-  `ve_settle::frames` behind the feature `frame` (the core stays without dependencies; the feature pulls in egui
-  and `ve_frame`, not `ve_backdrop`). `Frames<W>` owns the widgets (a `ve_frame::Dock`) and keeps one body per
-  widget that sits in the layout; the `World` stays the host's (it sets the bounds, steps it, may keep other
-  bodies in it). `frames.show(ui, &mut world, View { offset, clip }, draw)` draws each widget's `WidgetFrame` on
-  its body (`draw` is the closure `Dock::show_windows` takes) and tells the world what the frame needs, learned
-  from what was drawn, a frame late, as a dash would:
-  - *Outline from the shape*: a rectangle is a plain body (so it squeezes, bulges and yields as before); a
-    hexagon gets the frame's own outline, flat on top and bottom with the faces at 60° whatever its width
-    (`frames::hex_outline`), so hexagons nest. Sides, side bars and wings lie inside the frame's rectangle or
-    hexagon, so they are in the body as drawn. While a hexagon's body is still growing to a new size its outline
-    is that of the body as it is now, a little slimmer, so it never stands out past its faces between frames.
-  - *Sizes from the hints and the switch*: *min*, *nom*, a hexagon and a frame without a size switch are rigid
-    bodies of the size the frame draws; a rectangle on *wide* or *auto* fills its body: it wants
-    `hints.of(size).x` plus what the frame takes around its body (`drawn_rect − body_rect`, learned when the
-    frame fitted the room given), never less than the header needs, and on auto can be squeezed down to the
-    width of its smallest form. Heights are always what the frame drew.
-  - *The layout picks for auto* (first cut of SETL-5): see there.
-  - *Moves*: `frames.apply(id, action)` carries a menu pick out through the dock; a widget that floats or went to
-    another OS window loses its body with the next `show` and the others close up; put back, a body is added
-    (lifted, so the others part at the glide speed) where it sat, or where its window was
-    (`Frames::land_at`: `LandAt::Home` / `Window`), and the frame glows there; out of view its `LandMode` points
-    at it or scrolls there (the scene scrolls in an egui `ScrollArea`, which the frame's scroll request needs).
-    `Frames::ghosts` keeps the body of a floating widget in the world, drawn as `ve_frame::ghost_slot`; a click
-    puts the widget back. A click on the size switch holds the corner the switch sits in (through the body's
-    home, where homes are on).
-  - *Folding*: with `WidgetFrame::fold_in_grid(true)` a frame folds in the layout; the body becomes as small as
-    the header and the others close up, a hexagon's body the band that still shows (four corners).
-  - *Hands*: dragging a frame by anything that is not a control moves its body (a hexagon is held by its
-    outline, not by the corners of its rectangle); the frame's own controls keep their clicks.
-  - *Backdrop*: `frames.placed()` lists every frame of the window as drawn (rectangle, hexagon or not, floating,
-    on top), which is all a `ve_backdrop::Lit` needs.
-  Sandbox (since round 4 its only kind of scene: tabs *Rectangles* and *Hexagons*, `cargo run -p ve_settle
-  --example sandbox`, `-- hexagons` for the second; until round 4 one scene *frames* next to plain boxes): the
-  frame playground's demo widgets (its `Demo` and `draw_at`, included from `ve_frame/examples/playground`),
-  twelve kinds mixed (rectangles and hexagons, tiny / medium / big, with and without sides, side bars, wings,
-  footer, size switch), enough to fill two windows, so it runs past the bottom, on the `ve_backdrop` grid lit by the frames
-  (floating ones first, at most `MAX_LIT`); switches for the size pick, ghost slots, landing place, follow,
-  backdrop and glass; the sandbox's sliders and overlay layers apply to it (the layers start off).
-  The scene differs from *full* in three ways, each found by trying: it is seeded in rows that fit, not tighter
-  (SETL-16); homes are off (`home_stiffness` 0), since a home holds every frame where it was seeded and gravity
-  then packs nothing; and `max_speed` is the glide speed, since without a home to brake it what a landing
-  widget pushes away flew on (34 points in a frame).
-  `ve_settle/src/frames.rs` (unit tests: outline, folded band, room of a row, size estimates; doc example),
-  `examples/sandbox/app.rs` (`frames_ui`, `mixed`, `seat`), kittests in `tests/sandbox.rs` (`tests/frames.rs`
-  until round 4): the scene fills the
-  window, runs past the bottom and rests with every frame on its body; the size switch changes the body and the
-  others make room; a hexagon's body and outline follow its size; pop out through the menu and back; ghost;
-  put back out of view (followed) and landing where the window is; folding (rectangle and hexagon); the size
-  pick; dragging. On every frame of those tests no two rectangles overlap, no rectangle moves more than 32
-  points (a hexagon 40: 33 seen), a hexagon is never more than 16 points deep in a neighbour (0 in every test
-  but the forced-wide row, 13.6 there, SETL-17), and at rest nothing overlaps at all.
-  Round 2 (user tried it on the M1, 11 Oct 2026):
-  - *Opens at its sizes*: at launch every frame on auto grew slowly toward its size (sizes were learned a
-    frame late and picked one at a time). Now the scene is measured and laid out before it is shown:
-    `Frames::measure` draws each frame out of sight in its three sizes, `Frames::outer` knows them,
-    `Frames::set_pick` / `place` (and `World::put`) seat the body at its size at once; the sandbox lays rows
-    that fit, gives a row's leftover to its frames with a wide form and puts each body right under what lies
-    above it (`seed_frames`); `Frames::hold_picks` keeps the layout from widening anything until something
-    changes. kittest `the_scene_opens_at_its_sizes`: in every tab 0 of 21 frames change size after opening;
-    rectangles rest after about 2 s (125 frames) and move 50 points at most (a row settling its gap),
-    hexagons pack into each other for about 4 s (SETL-18). Round 3: the 7 of 21 rectangles that still grew
-    were a stale id: a new scene (a tab, Restart) made a new `Frames`, its dock handed out the old ids again,
-    and each frame started from what the last scene's widget under that id had learned of its side columns.
-    `Frames::clear` keeps the ids going, and the sandbox clears instead of starting a new `Frames`.
-  - *Tabs*: Rectangles, Hexagons and Mixed above the arena (`Tab`); picking one seeds the scene again.
-  - *Speed*: frames per second, a chart of the frame times of the last 10 s and min / p50 / max / p95 / p99,
-    with the solver's time per frame (median, slowest), in the panel (`Perf`, `percentile`).
-  - *Parameters shown in the world*: while the pointer is on a slider the world shows what it does
-    (`Effect`): gravity as a field of arrows, homes as springs (thicker the stiffer, coloured by stretch),
-    velocities with rings for a glide and the speed limit, the gap as a band around each widget, pressure as a
-    heat tint with the bulged shapes, snap and attraction ranges as circles around corners and vertices with
-    the pulls, the slanted edges friction holds, the grid as lines. "Keep the hovered parameter shown" pins it.
-    Each slider's tooltip says what it shows. Round 3: iterations show the contacts of the last step (a line
-    between the two, thicker the deeper, and how many), rest threshold and rest steps show which widgets moved
-    less than the threshold (a dot) or more (a ring) and whether the world rests (`Effect::Contacts`,
-    `Effect::Rest`, a caption at the top of the arena). kittest
-    `tabs_speed_and_the_effect_of_a_hovered_slider` paints every effect, checks the pin and hovers five sliders
-    for real (round 2's hover failed because the slider was below the fold of the panel, not a bug). Not done:
-    stiffness and damping as colour on the contacts.
-  - *Grow to the right*: the scene turned a quarter (gravity left, the right side open, scrolling sideways),
-    for the hard-edge rule of SETL-19; the scroll area follows the world's extent on whichever side is open. Not done: porting the mesh dashboard app from `masonry.rs`; the open ends
-  are SETL-18. Not seen in a real window by the user yet: checked headless only.
-- ✅ **SETL-4 Convex polygon bodies** (; user, 10 Oct 2026: convex only for now, a
-  dragged vertex is clamped to keep the shape convex): a body can have an *outline*, a convex polygon of up to 12
-  vertices in unit coordinates of its rectangle (`Body::outline`, `BodyDesc::outline`, `World::set_outline`), so
-  size, minimum, squeeze and walls keep working on the rectangle and the outline is resized with it. Shapes:
-  `Poly::unit_rect`, `unit_hexagon`, `unit_half_hexagon(side)` (closes a honeycomb against a side),
-  `unit_triangle(side)`. Contacts of a pair with an outline go through `sat` on the two shapes (own code, no
-  parry2d; `outline_hit` in `world.rs`): hexagons nest where their rectangles would overlap, a triangle rises into
-  the notch between two hexagons, rectangles and polygons mix. Two shapes apart are kept the gap apart by their
-  true distance (`geom::apart`): across a slanted face two hexagons meeting tip to tip looked 0.8 points deeper
-  in the gap than they were, and that push threw them apart every half second, so the sideways frames scene
-  wobbled until it cooled (round 4; test `hexagons_tip_to_tip_part_by_their_true_distance`). Along a slanted edge a body slides at most half a glide per
-  step, as with the pillow. Outline bodies do not bulge and never yield (their shape is not
-  pressure), corner snapping (SETL-8) leaves them alone, `max_overlap` measures them by their outline.
-  Editing: `World::insert_vertex(id, at)` puts a vertex on the outline nearest to a point (a plain rectangle gets
-  its four corners first), `move_vertex(id, i, to)` moves one as near as it can go with the outline convex and
-  inside its rectangle (`Poly::clamp_convex`: the lines through its neighbours and their far edges, then the whole
-  outline checked, halving back where it fails, never under 2 % of the area), `remove_vertex` (a triangle keeps
-  three).
-  Vertex attraction on outlines: see SETL-12 (1a). A body with an outline is resized as a whole; the solver never
-  moves a vertex. (The first version grew single vertices toward neighbours, `Body::nudges`; removed on the user's
-  word the same day.) Along a slanted edge several nested neighbours together move an outline no more than a
-  glide per step.
-  Tests in `tests/polygon.rs` (shapes convex and filling their rectangle, clamp incl. 200 random drags, insert /
-  drag / remove through the world, nesting, the notch, a mixed pile at rest without overlap, a hexagon's tips
-  growing to a wall and a rectangle). Not done: drawing content clipped to the shape and a hit test by outline in
-  an app (the sandbox draws the polygon and grabs by the rectangle); concave shapes; into-line pulls for outline
-  vertices other than face to face (SETL-20); snapping outline vertices (SETL-20 slides along faces instead); an outline whose vertex was dragged off a side no longer
-  touches its rectangle there, and walls and rectangle neighbours still see the rectangle.
-- ✅ **SETL-13 Sandbox: shape tiles and outline editing** : "Add hexagon", "Add half hexagon" and
-  "Add triangle" add tiles with a convex outline (the half hexagon and the triangle turn a quarter with each
-  click); the *shapes* scene seeds a row of hexagons closed by half hexagons, triangles for the notches above and
-  below it, a second row and two panels, which close up into a honeycomb. The selected body's outline can be
-  edited: a square on every vertex to drag (it stops where the outline would dent and at the body's rectangle;
-  double-click takes it out), a "+" in the middle of every edge to click or drag a new vertex out of (shown
-  disabled with the reason when the outline is full). A plain panel keeps its resize corner and gets an outline with
-  its first "+". Bodies with an outline are drawn as the polygon, with what vertex attraction added.
-  `ve_settle/examples/sandbox/app.rs` (`Outline`, `add_shape`, `vertex_ui`, `seed_shapes`), kittest
-  `the_shapes_scene_settles_and_an_outline_can_be_edited`. Round 4 (user, 12 Oct 2026: one sandbox of real
-  frames): the tiles, their buttons, the shapes and tight scenes and the editing handles left the sandbox (a
-  frame's outline comes from the frame); the editing API stays (`World::insert_vertex` / `move_vertex` /
-  `remove_vertex`, tests in `tests/polygon.rs`) and the scenes live on as headless worlds in `tests/scenes.rs`. "Clear scene" empties the arena and keeps the parameters,
-  to build a case by hand; scene *tight* is the shapes scene seeded pressed together (SETL-14). Homes stay on in
-  that scene: nothing rubs in this
-  solver, so without them the triangles wedge the row apart.
-- ✅ **SETL-14 A tile dropped onto a tight honeycomb jumps**: with the shapes scene seeded tight (the lower triangles
-  pressed into their notches, the second row right under the first), a half hexagon added on top of it moved 43
-  points in one frame in the kittest (the limit that reads as a jump is 32). Cause: a frame runs up to four steps,
-  each neighbour of a nested outline pushed it a full glide per step, and it kept the speed of that on top. Fixed:
-  all the pushes on an outline together move it no more than a glide per step (half a glide where it is put back
-  onto a slope, SETL-15), and a body put back onto a slope keeps next to no speed. To see it gone: scene *tight*
-  in the sandbox, then "Add half hexagon" a few times; kittest
-  `the_mixed_scenes_come_to_full_rest_and_clear_empties_the_arena` drops four tiles on both scenes and checks every
-  frame. Since round 4 (the scene left the sandbox) that is the headless
-  `a_honeycomb_rests_and_tiles_dropped_on_it_glide_in` in `tests/scenes.rs`, same layout, same drops, every frame
-  checked for jumps (an outline may dip up to 16 points into a neighbour while the pack moves, SETL-17).
-- ✅ **SETL-15 Seated shapes hold, and the world sleeps** (user, 10 Oct 2026: "hexagon nesting is there but weak,
-  they slide apart"; "the mixed scene keeps twitching ever so slightly"). (1) *Friction*: nothing rubbed in this
-  solver, so a tile pressed onto a slanted edge by gravity slid along it, out of the notch, and triangles wedged a
-  row apart. Now a pair with an outline whose contact slope is no steeper than `Params::friction` (2: holds on a
-  hexagon's 60° edges; 0: ice, as before) parts along gravity's axis alone, so each stays where it sat down
-  (`pairs_pass`). A tile that touches a slope off-centre therefore stays off-centre; drag it. (2) *Sleep*: pieces
-  sitting on each other's slopes, or an edge stopped by a neighbour, tremble by a few thousandths of a point, now
-  and then just over `rest_eps`, which kept the world awake for ever. After 2 s (`SLEEP_STEPS`) in which nothing
-  moved more than 4 × `rest_eps` per step (0.02 points) the world rests all the same: no step runs, exactly zero
-  motion, until a real change wakes it. This replaces the 2 s patience that only covered vertex attraction.
-  Tests: `a_nested_hexagon_holds_on_the_slope_it_sat_down_on` (holds with friction, slides out on ice), kittests
-  `every_captured_pair_in_the_full_scene_ends_lined_up_and_the_field_sleeps` and
-  `the_mixed_scenes_come_to_full_rest_and_clear_empties_the_arena` (120 frames with identical bodies and no step
-  after settling, in the full, shapes and tight scenes; since round 4 headless in `tests/scenes.rs`:
-  `a_full_field_runs_past_the_open_bottom_lines_up_and_sleeps`, `a_honeycomb_rests_and_tiles_dropped_on_it_glide_in`). Sandbox: "friction" slider under "Outlines". Known: on ice
-  (friction 0) the tight scene with tiles dropped on it did not come to rest before the sleep rule; not rechecked.
-- 🚧 **SETL-5 Sizes chosen by the layout**: a body offers several sizes (auto / compact / normal / wide,
-  ) and the layout picks the one that fits best, instead of only squeezing.
-  Round 2: stepping down no longer waits for the row to stand still (a row too full between two hard walls
-  never does); stepping up still does.
-  First cut, for `ve_frame` widgets (SETL-7), outside the solver: `Frames::pick_pass` in
-  `ve_settle/src/frames.rs`. A frame whose switch is on auto shows what the layout picked (`Frames::pick`,
-  handed to the frame with `FrameState::set_auto_pick`), starting at nom. Four times a second one frame may
-  change, the top left one first, and only where its row stands still: it steps up (min, nom, wide) when its row
-  has the room for the next size with `AUTO_HYSTERESIS` to spare (`frames::row_room`: the width between the
-  walls less every body that shares some of its height, since neighbours move aside), and steps down when it was
-  pressed along the row (`Body::load`) for two looks in a row. One that stepped down stays there until something
-  changes (a widget added or gone, a size switch, a drop, the window), so it cannot go up and down for ever.
-  Off by default since round 4 (user, 12 Oct 2026: "feels like jelly, everything wobbles and never settles"):
-  `Frames::auto_pick` is false, switch "Layout picks sizes" in the sandbox turns it on; kittest
-  `the_layout_picks_the_size_of_a_frame_on_auto_from_the_room_in_its_row` (two frames alone go wide, the window
-  narrows and they step down and hold, off keeps the picks). Not done: the pick is not part of the solver (a row
-  is judged by rectangles, also for hexagons that nest); it looks at the width only; nothing weighs which frame
-  of a row should get the room (the top left one does); a frame that went wide does not give the room back when
-  a new neighbour would fit beside it at nom, only when it is pressed; the plain sandbox panels have no sizes to
-  pick from.
-- 🚧 **SETL-16 A pile with outlines in it does not come apart** (found with SETL-7, 11 Oct 2026): tiles seeded
-  tighter than they fit, as the *full* scene seeds its panels, come apart when they are all rectangles (SETL-11),
-  also rigid ones, but not with hexagons among them: outlines never bulge or yield (SETL-9), so nothing leaves an
-  overfull row that holds one, and the pile stays, overlapping, with bodies lifted for ever. 35 bodies in rows
-  of four, five of every twelve a hexagon: no rest after 6000 steps, 24 points of overlap. Seeded in rows that
-  fit, the same bodies rest in 170 steps and stay well when one grows, leaves or comes back, which is what the
-  *frames* scene does. Round 3 (12 Oct 2026): with `Params::push_out` (SETL-19, on in the frames scene) the
-  same pile comes apart and rests with no overlap and nobody lifted (test
-  `a_pile_seeded_tighter_than_it_fits_comes_apart_with_hexagons_in_it`, 0.4 s). Without it, still not: 4
-  points of overlap left (ignored test `..._without_push_out`, `ve_settle/tests/polygon.rs`); for that an
-  outline has to be able to give way out of a row.
-- 🚧 **SETL-17 A hexagon dips into a neighbour that is pushed onto it** (found with SETL-7, 11 Oct 2026): all the
-  pushes on an outline together move it no more than a glide per step, so that a tile dropped onto a tight
-  honeycomb does not jump (SETL-14). That budget counted the way the outline went, back and forth over the
-  solver's passes included, so one held between a neighbour and a wall, or between two neighbours, had spent it
-  without getting anywhere and the overlap stayed: folding a frame, dragging one past, a size switch or a widget
-  landing left a hexagon 20 to 50 points deep in its neighbour for about half a second. Fixed in `pairs_pass`
-  (`spend_net`): the budget is the distance it ends up moved by; what a wall takes back counts against it; and
-  on a flat face it is a whole glide, the half being for slopes, where being put back travels twice the depth.
-  Also `World::max_overlap` measured a bulged rectangle against an outline by its pillow, while they meet as
-  rectangle and outline: it reported overlaps that were not there; now it measures them as they meet. Result:
-  the core test went from 50 points to 9, the frames kittests from 39 to 6.4 with nothing above 0 except when a
-  widget lands on a neighbour of a hexagon. All earlier tests unchanged (SETL-14's jump check too).
-  Round 2: with `Params::push_out` (SETL-19) the hexagon keeps up altogether: 0 points in the core test
-  (`a_hexagon_keeps_up_with_the_neighbour_that_is_pushed_onto_it` in `ve_settle/tests/polygon.rs`, asserts under
-  1) and 0 in every frames kittest but one. Still open, the 🚧: without `push_out` (worlds with homes) the 9
-  points remain, and a row made too full by hand between hard walls has a hexagon up to 14 points deep until
-  it has left the row (SETL-18).
-- ✅ **SETL-19 Robustness: hard edges, cores, parameter changes without energy, a world that always rests**
-  (user, round 2, 11 Oct 2026: after playing with the sliders and pressing "Default parameters" some widgets
-  oscillated, some went above the top, some ended on top of each other). In `ve_settle/src/world.rs`:
-  - *Hard walls* (`hard_pass`): a closed wall is a position constraint. After the solver's passes every solid
-    body is put back inside it, and in the pass over the pairs a body that stands at a hard wall does not move
-    through it: what pushes it moves instead. Hard are the walls that are closed (`Params::walls`): in a scene
-    that scrolls, gravity's side and the two sides across the scroll direction; the side the world grows to is
-    open, holds nothing and pulls nothing back (user's correction). A wall *moved* inward does not push: the
-    bodies it left outside come in at a glide as before and the hard wall follows the outermost one in.
-    `World::max_escape()` measures it. This replaces "a wall gives before two bodies overlap": in a closed box
-    too full for rigid bodies they now overlap instead of leaning out (test `tension_zero_is_rigid` says both).
-  - *Cores*: no two bodies share a middle. A rhombus half as wide and high as the body (`CORE`) around its
-    centre is kept out of every other body's, as a position constraint (`core_depth`,
-    `World::max_core_overlap()`); a lifted pair parts at a glide.
-  - *Lifted is a passing state*: a body dropped onto others lands after 3 s at the latest (`LIFT_STEPS`) and
-    parts as a solid one; dropped past a closed wall it stays lifted until it has glided in.
-  - *Parameters* (`World::set_params`): made sane first (`Params::sanitized`: no NaN, nothing negative, a
-    step between 1/1000 and 1/20 s), then every force, speed and size goes to its new value over
-    `PARAM_RAMP_STEPS` (30 steps, a quarter second; `Params::toward`, `World::live_params`), no body keeps more
-    speed than a glide, and the world settles again. Choices (gravity's side, the walls) apply at once.
-  - *Cooling*: a world still moving `COOL_AFTER` (12 s) after the last change from outside is in a cycle (found:
-    a row of three creeping sideways for ever, a corner snap against the home springs). Its forces and speeds
-    fade out over `COOL_SECS` (3 s) and then it rests where it is, so every world rests within 15 s of the
-    last change (8 s and 2 s were tried: they cut the full scene off before vertex attraction had closed its
-    last pulls). A cooled rest is not an equilibrium: the next change wakes the cycle for another 15 s.
-  - *Push outward* (`Params::push_out`, off by default, on in the frames scene): in a world open away from
-    gravity a contact along gravity's axis moves only the body farther out, by the whole of it, so a push runs
-    down a whole stack in one pass and nothing is pushed toward gravity's wall; an outline on a slanted face
-    keeps to its glide. With it the hexagon of SETL-17 keeps up (core test: 50 points deep, then 9, now 0).
-  - *Eject*: two solid bodies left side by side in each other (a row too full between two hard walls) in a
-    world open away from gravity: the outer one goes out that way, a little under a glide per step.
-  Sandbox: "Default parameters" is at the top (Simulation) and goes back to the *scene's* defaults; it reset to
-  `Params::default()` before, which closed the bottom wall of a scene two windows tall, the likely cause of what
-  the user saw. Tests: `ve_settle/tests/robust.rs` (twelve rounds of random parameters within the sliders'
-  ranges, in a world that grows down and one that grows to the right, three seeds each: on every step nothing
-  past a hard wall, no shared middle, nothing at infinity; back at the defaults at rest within 16 s with no
-  overlap and nobody lifted; a change of parameters ramps and leaves no speed; nonsense is made sane), kittests
-  `any_parameters_then_default_parameters_in_a_scene_that_scrolls_down` / `_sideways` in `tests/sandbox.rs` (the
-  same through the app, plus: the scroll area's content reaches as far as the world). Not done: with wild
-  parameters bodies may overlap beyond their cores while they move (only the cores and the walls are hard);
-  the top or left side cannot be the open one (content cannot grow to negative coordinates).
-- 🚧 **SETL-20 Vertex attraction on hexagon frames** (user, round 2: "works much worse on hexagons than on
-  rectangles"; round 3, 12 Oct 2026). Before: a hexagon frame was a rigid body, and the solver pulled outlines
-  flush only, by the corners of their rectangles, which for nested hexagons are nowhere near each other.
-  Now, in `attract_pass`, two outlines whose faces lie against each other (antiparallel, the gap apart within
-  the attraction range, side by side: `face_pairs`) line the vertices at the ends of those faces up, in two
-  parts that do not feed each other:
-  - *slide*: what both ends are off alike along the face moves the body along the face of its nearest such
-    neighbour, a share per step (`attract_strength`), at most a glide, without speed (`attract_shift`), faded
-    by cooling. Only into free room: a slide that would take it deeper into anything but that face, or past a
-    closed wall, waits until something changes (`slide_blocked`, cleared by `wake`). Of two bodies the one
-    toward gravity's side does not slide (it lies on the wall or on what is under it and would only creep),
-    nor does a body held by its home (the slide would walk the home off: the old *mixed* scene never rested).
-  - *length*: the difference in length of the two faces, which no slide changes, each body takes half of
-    through its height (slanted face) or width (flat face), on its free edges. (Pulling the rectangle's edges to
-    the vertices directly chased the slide: the body grew to the range limit.)
-  An outline is no longer squeezed by contacts (its room under its size is attraction's), its edges do not grow
-  into anything but the faces they line up with, and its growth gives way to pressure like flush growth does.
-  Test `nested_hexagons_end_vertex_to_vertex` (`tests/polygon.rs`): two hexagons 6 points apart in height,
-  the lower one where it came down on the other's slope: without snap and attraction over 6 points off, with them
-  vertex to vertex (0.5) and the same height, the upper one does not creep. In the frames sandbox hexagons are
-  still rigid by default and line up by sliding. `Frames::stretch_hexagons` ("Hexagons stretch to line up",
-  off) lets attraction resize a hexagon frame by up to its range around its hinted size: the frame is drawn at
-  the body's size (`FrameState::set_layout_size`), the outline follows quietly (`World::follow_outline`, no
-  wake, no new cooling). Not done: with it on, three frames kittests fail (a hexagon growing flush to a wall
-  and the one nested under it sliding back take turns until the world cools; a ghost moves 0.4 points; a
-  hexagon changes size after opening), so it stays off; a body pressed between two walls cannot slide and
-  stays off by up to the range (the first test world, 300 wide, showed it); faces of a rectangle and an
-  outline are not paired (they pressed rectangles into stepping down).
-  Round 4 (user: "too weak on hexagons, even at strength 60"; one strength should mean the same pull): alone, a
-  rigid hexagon pair lines up about as fast as a rigid rectangle pair at strength 12 and faster at 60
-  (`one_strength_lines_up_a_pair_of_rectangles_and_of_hexagons_alike`, `tests/attract.rs`), so the pull was not
-  weak. In the Hexagons scene 64 of 86 pulls never locked at rest: hexagons of slightly different widths
-  stacked in a column were centred on each other (both ends 2 points off for ever; no strength helps, a rigid
-  body cannot take the difference in length), and the corners of their bounding boxes were pulled, which a
-  rigid hexagon cannot follow. Now a rigid body lines up the *nearer end* of the face (vertex meets vertex, as
-  a rectangle's corner snaps; a stretchable one still splits the difference), its pulls show only what the
-  slide does, and a rigid outline's box gets no pulls: all 20 pulls of the scene lock at rest (tests
-  `a_rigid_hexagon_lines_up_one_end_with_a_wider_neighbour`, kittest
-  `the_pulls_of_the_hexagons_scene_are_done_at_rest`). Found, not changed: in the gravity-packed scene only
-  10 of 21 hexagons lie face to face with anything. Hexagons of different sizes at the wall meet tip to tip
-  (their slanted faces 22.7 apart, past gap + range 22), and to nest one would have to leave the wall against
-  gravity, which a slide never does (the body toward gravity's side does not slide, a slide past a wall is
-  blocked). A honeycomb under gravity needs attraction as a force that can hold a body off the wall, as the
-  rectangles' corner snap (1500) holds against gravity (600); open question for the user. Answered by SETL-28:
-  the honeycomb is laid out cell by cell, and the solver holds it.
-- ✅ **SETL-38 Settle on demand** (user, 18 Oct 2026: "gravity is on by default and panels
-  jump all over the place"): a `World` holds by default (`Settling::Hold`): no gravity, corner snap, vertex
-  attraction or grid pull (`Params::held`); bodies stay where they are put (drag, resize, add) and contacts only
-  keep them apart. Settling is an action: `World::settle_once` (a "Tidy up") runs every force of the `Params` until
-  the world rests, then holds again; `Settling::Always` is the physics toy of before (`with_settling`,
-  `set_settling`). `ve_frame`: `FrameAction::Tidy` / `Applied::Tidy`, `WidgetFrame::layout_menu(true)` puts "Tidy
-  up" (and "Push neighbours", SETL-40) in the ☰ menu; `ve_settle::frames::Frames::tidy_up` for a page's own
-  entry, `Frames::apply` carries the ☰ one out. Sandbox: "Settle all the time" (on there), "Tidy up". Tests
-  `tests/hold.rs`, `tests/frames_hold.rs`; the older tests settle all the time (`Settling::Always`).
-- ✅ **SETL-39 Resize handle on frames in a world** (user; the snapping is superseded by SETL-42): every frame `Frames` draws has a
-  handle in its bottom right corner (`RESIZE_GRIP`): dragged, a preview follows the pointer (up to the
-  neighbours' edge for a frame that does not push them, `room_from`); let go, the width snaps to the nearest of
-  its min / nom / wide (a frame without a size switch takes it as its room), the height to its height steps
-  (FRM-11) or, without them, the frame is given that height (`FrameState::grid_height`, saved; the body scrolls
-  or warns where its content wants more), back to its own within 8 points. Double click: auto again.
-  `Shown::resized` reports it for hosts that keep the frame states themselves. A hexagon keeps its shape (width
-  form only). Kittest `the_resize_handle_snaps_the_width_and_frees_the_height`.
-- ✅ **SETL-40 Push neighbours, per frame, off by default** (user): `Body::pushes`
-  (`BodyDesc::pushes`, `World::set_pushes`; on by default in the core). A body that does not push floats over the
-  others while dragged (they stay), and dropped on them or growing into them it takes the whole contact
-  (`moves_alone`): it is put out of them as a place, not speed, and stops at their edge; it grows only into the
-  room it has (walls and the full gap kept). Such a frame with no room to grow is drawn as tall as its body, which scrolls
-  (`FrameState::set_layout_height`), and grows to its content once there is room (kittest
-  `a_frame_that_cannot_grow_scrolls_and_its_neighbour_stays`). Dropped where it finds no free place within half a second (`REFUSE_STEPS`) it glides back
-  where it was picked up (`a_body_that_does_not_push_and_finds_no_room_goes_back`). `FrameState::push` (saved, off by default) is the frame's setting,
-  the ☰ "Push neighbours" toggle (`WidgetFrame::layout_menu`); `Frames` gives each body its frame's. Sandbox: "New
-  widgets push their neighbours" (on there).
-- ✅ **SETL-43 Tidy up toward a side** (user, 18 Oct 2026: "'tidy up' becomes a choice of direction: up / left / down / right"): `World::settle_once_toward(side)` settles once with gravity pulling to that side whatever `Params::gravity_side` says, then holds again (SETL-41); where that side has no wall (a page open at the bottom) the bodies' farthest edge that way stands in for one while it settles. It first packs at once (`World::pack_toward`: from the body nearest that side on, each slides that way to the gap from the wall or from what lies before it across its width; pinned ones stay and stop the others; nothing moves away from the side; sizes and limits kept), so a long way is not cut short when a glide cools to rest half way (it was: the far body of a tidy up to the right stopped 26 points short). `Frames::tidy_up(world, toward)` and the ☰'s `FrameAction::Tidy(Toward)` (FRM-18) carry the way; `frames::side_of`. Sandbox: "Tidy up" is a menu of the four ways. Tests `a_tidy_up_toward_each_side_packs_that_way_and_holds` (`tests/hold.rs`: each way packs, holds, nothing moves after), the mesh dashboard app `a_tidy_up_toward_each_side_packs_that_way_and_holds`, `a_tidy_up_is_picked_from_the_background_the_chip_and_the_menu`.
-- ✅ **SETL-44 A held frame scrolls the view at its edge** (user 27 Oct 2026: "scrolling while you hold the widget to put it farther away; also when resizing against a scrollable edge it should allow to go beyond and let it grow, now you can do it, but in very small increments like 50 times in a row; also allow moving beyond scrollable edge"): a frame moved or resized with the pointer within `EDGE_ZONE` (40 points) of the edge of a view that scrolls scrolls the view that way (`Ui::scroll_with_delta` to the host's scroll area, no animation), 900 points/s at the edge, up to twice that past it (`frames::edge_delta`), and the frame goes on with it. `View::scrolls` (new field) says on which axes the host's view scrolls; `Shown::reach` is the world point the host's canvas reaches while a frame is held, the frame (or its resize's preview) plus the zone and one scroll step, never short of the view's end, so the scroll area has room to go on and the canvas does not shrink under a frame moved back (it ran away upward before that). A resize keeps its handle when the view scrolls the corner out of sight. Before, the view could only go as far as the canvas, which ended at the lowest frame: each drag added the few points the pointer got past it. Fold arrow: a frame in the layout folds only where the host asks for it (`WidgetFrame::fold_in_grid`); a frame that can't fold where it is drawn is not folded (ve_frame clears `FrameState::collapsed`: a window folded and put back, or a saved fold, opens). The sandbox's "Fold in the layout" switch (on there, to show the folded body; changing it seeds the scene again); the mesh dashboard app no longer folds panels in its world. Tests `the_edge_zones_scroll_toward_their_edge` (frames.rs), `a_panel_held_at_the_bottom_edge_scrolls_the_page_on_past_its_end`, `a_panel_resized_at_the_bottom_edge_grows_past_it` (`tests/dash.rs`), `a_frame_in_the_layout_folds_only_when_the_host_lets_it` (`tests/sandbox.rs`), ve_frame `a_frame_folds_in_a_grid_when_the_layout_asks_for_it`; the sandbox's `Watch` watches a held body from where it is let go (its last step is the pointer's, the scroll with it).
-- ✅ **SETL-42 A resize keeps the size it is let go at** (user, 18 Oct 2026: "resizing is strange: the handle snaps to other modes and hardly lets anything be resized"): SETL-39's handle snapped the width to the nearest of min / nom / wide and the height to a height step or back to the content's within 8 points. Now a rectangle keeps exactly the size it was let go at (`FrameState::grid_width`, FRM-15, and `grid_height`; `Resized::grid_width`), its body is rigid at that size (`Frames` gives the world `Limits::rigid`), and both switches go to auto: auto shows the forms that fit that size (`Frames` leaves the pick to the frame's room, `set_auto_pick(None)`), and the body scrolls where its content wants more (ve_frame's scroll fallback). Auto, not a fixed form kept with a scroll area: after a drag the panel shows what fits the size the user chose, not a form cut off and scrolled; a fixed form picked on the switch afterwards keeps the size and scrolls. The preview shows the size in points; the corner follows the pointer from where it took the handle. Double click: auto and the frame's own size again. A hexagon keeps its shape: its width still snaps to a form. Kittest `the_resize_handle_keeps_the_size_it_was_let_go_at` (in place of `the_resize_handle_snaps_the_width_and_frees_the_height`), the mesh dashboard app `a_resize_keeps_its_size_and_moves_nothing_else`.
-- ✅ **SETL-41 Nothing moves by itself while a world holds** (user, 18 Oct 2026: "after a drag and drop panels still slide, gravity seems to pull downwards now"): SETL-38 took gravity and the pulls away, but contacts still moved, squeezed and sped up bodies nobody touched (a drop next to the dash's right wall squeezed a machine panel from 390 to 298 points and sent the panels under the gossip strip up at 80 points/s; the mesh dashboard app's page moved others by 11 and 100 points after two drops). Now, while a world holds, a body nobody moves is `Body::still`: held, let go and not yet landed, gliding into a cell, a body that pushes (moving or growing) and what it reaches are not; every other body is a wall to the solver as a pinned one is (not moved, squeezed or given speed). `Params::held` has no squeeze (`tension` 0): a dropped body that does not fit is put out of what it lies in alone, or goes back where it was picked up (SETL-40), and nothing coasts after it is let go. Walls still bring in a body outside them. Tests `tests/still.rs` (a drop into free room, onto a neighbour, onto a full-width one, a resize, a body that pushes: nothing else moves over 1200 steps; the resize one failed before), the mesh dashboard app `a_drop_moves_no_other_panel`.
-- ✅ **SETL-37 A seat put back gave speed** (found by the width sweep, SETL-36's test, 15 Oct 2026): contacts
-  that put an outline back onto a slope it sits on (SETL-15) gave it the speed of that move, up to a seat's
-  (`SEAT_SPEED`, 60 points/s). A seat pressed deeper by a neighbour (one rising under gravity into it) was let
-  go at once when that neighbour was lifted: the hexagon went off at 46 points/s, away from gravity, and what
-  lay beyond with it. Being put back is now a place, not speed: it counts with `Body::shoved` (SETL-25) on
-  gravity's axis (`World::pairs_pass`). Test `tests/nest.rs`
-  `lifting_a_hexagon_out_of_the_pack_pushes_nothing_away_whatever_the_widths` (nine extra widths, two arena
-  widths, the sandbox's order of sizes, the tiny ones free to narrow as frames on auto are).
-- ✅ **SETL-36 A slide along a face ran across another neighbour's** (found by the width sweep, 15 Oct 2026):
-  a slide along a face that lines a vertex up (SETL-20) is blocked where it would take the body deeper into
-  anything, except the neighbours it lies face to face with ("a hair in or out as the vertices meet"). A
-  hexagon hanging under a flat face slid along it into a neighbour it touched on a slanted face, and pushed
-  that one off (2.3 points, at a seat's speed) and the pack beyond. A neighbour it lies face to face with may
-  now be met deeper only by `PARTNER_HAIR` (a quarter) of the slide: along its face, not across it
-  (`World::attract_pass`). Kittest `a_hexagon_let_go_near_a_free_cell_glides_into_it`.
-- ✅ **SETL-35 A ghost trembling by a hair kept the world awake** (found when the frame's header got narrower,
-  FRM-14, 15 Oct 2026): the ghost of a widget that floats (SETL-7) has its limits set to its body's size every
-  frame; a body trembling in its seat computes that size anew by 1e-5 points, each new limit woke the world,
-  and it never came to rest (cooling starts over on every wake). Limits now follow only a change of more than
-  `SIZE_SLACK` (0.05 points, as the hexagon outline already did) (`Frames::show_one`). Seen in kittest
-  `a_ghost_keeps_the_place_of_a_widget_that_floats` while SETL-33 was fixed; SETL-37 took the tremble away, so
-  no test fails without it now.
-- ✅ **SETL-34 A slide along a face took a hexagon off what held it** (found when the frame's header got
-  narrower, FRM-14, 15 Oct 2026): a hexagon hanging from one neighbour's face, with its slide along another's
-  blocked by the one under it, slid away from gravity once that one was lifted (dragged), off the face it hung
-  from (8.6 points); the contacts brought it back with speed, the pack under it was pushed on and the hole
-  closed, so a hexagon let go there found no free cell. A slide away from gravity's side is now blocked where
-  it would take the body off something on that side it touches (the gap and `LIFT_REACH` apart) or off
-  gravity's wall; along the face it rests on it still slides (`World::attract_pass`). Kittest
-  `a_hexagon_let_go_near_a_free_cell_glides_into_it`.
-- ✅ **SETL-33 A pack took cells gravity does not hold** (found when the frame's header got narrower, FRM-14,
-  15 Oct 2026): `World::pack_cell` took the free cell nearest gravity's side, also one on a face of a neighbour
-  across from gravity's side; gravity took the hexagon off that face and it rested tip to face against what it
-  met (kittest `the_hexagons_scene_is_a_honeycomb_at_rest`: "#17 alone"). A cell now says whether gravity holds
-  the outline there (`nest::Cell::held`: moved `HOLD_PROBE` toward gravity's side it is in something or past
-  the wall), and a pack takes a held one where there is one (`nest::pack_pick`). Test `tests/nest.rs`
-  `a_pack_rests_face_to_face_whatever_the_widths` (nine extra widths, two arena widths).
-- ✅ **SETL-32 The yielder jumped out of its row** (found when the frame's header got narrower, FRM-14,
-  15 Oct 2026): narrowed, a window's rows are too full and one of each gives way (SETL-11), a glide a step. The
-  slides its neighbours at a hard wall could not do were handed on to it on top of its own, and a corner it came
-  off pushed it out straight by the whole gap: 18 points in a step, 32.5 in a frame (kittest
-  `resizing_the_window_keeps_everything_between_the_walls`). All the contacts of a step together now move the
-  yielder no more than a glide (`spend_net`, as for outlines, SETL-17); what it does not take the next passes
-  and steps do (`World::pairs_pass`). Test `tests/robust.rs`
-  `a_window_narrower_than_its_rows_moves_nothing_by_a_jump_whatever_the_widths` (seven extra widths, narrowed
-  and widened).
-- ✅ **SETL-31 Pulls of a hexagon that nobody slides** (found when the frame's header grew wider, FRM-11,
-  15 Oct 2026): in the Hexagons scene three pulls never locked at rest. A hexagon lying on gravity's side of the
-  one it faces leaves the slide along that face to the other one; that one's slide was blocked, yet the pull was
-  still drawn as done by the first, so it stayed open for ever. A pull now counts as done by a body only where
-  its slide really runs (`World::attract_pass`); kittest `the_pulls_of_the_hexagons_scene_are_done_at_rest`.
-- ✅ **SETL-30 A body growing in a full row went into its neighbour** (found when the frame's header grew wider,
-  FRM-11, 15 Oct 2026): a frame switched to wide in a row already full between the side walls grows faster
-  (`grow_speed`) than the row's yielder (SETL-11) leaves it (a glide, half of it sideways), and the walls hold:
-  the row was pressed past its gaps and two rectangles lay 0.9 points in each other. Now a body jammed on an axis
-  (`Body::jam` taken on in the last step) grows there only as far as its rectangle has room to its nearest
-  neighbour, a `RECT_FLOOR` share of the gap kept (`World::measure_room`, `resize`); the jam in the gaps still
-  sends the yielder out, and the body grows on once there is room. Test `tests/robust.rs`
-  `a_body_growing_in_a_full_row_never_overlaps_its_neighbours` (fifteen widths), kittest
-  `the_size_switch_changes_the_body_and_the_neighbours_make_room`.
-- ✅ **SETL-29 Frames for a dashboard** (dash-egui plan 2/6, for the mesh dashboard app APP-109):
-  what `ve_settle::frames` lacked before a live dashboard can sit on it, found by reading the dash's
-  `masonry.rs` and `app.rs` against frames.rs 0.23.0. (a) `Frames::hands`: `Hands::All` (default), `MouseOnly`
-  (a frame senses clicks only while the last pointer was a touch, so a finger's drag over it goes to the scroll
-  area under it; the first touch after the mouse was used still grabs, egui hit-tests by the last frame) and
-  `Off` (a kiosk: clicks only); hands taken away mid-drag let go. (b) `Frames::set_hints` / `set_title` /
-  `seat`: new hints forget what was learned of the old sizes, and the body takes the new ones with the next
-  show; the same hints change nothing and the world stays at rest. (c) `Frames::lay_out(world, order, LayOut)`:
-  the sandbox's seeding moved into the library (rows that fit at normal size in reading order, a row's leftover
-  to frames with a wide form with `AUTO_HYSTERESIS` to spare, each body right under what lies above it, or
-  columns with `LayOut::columns`; then `hold_picks`), and `Frames::snap` (settle to rest in one call, at most
-  30 s of world time). The sandbox still opens with 0 of 21 frames changing size. (d) `Shown::moving`: the
-  world is not at rest, a size pick or a size change (anchor) waits, a frame is pressed, glows, hops or folds,
-  or a drag goes on; documented as what a host reads to request a repaint. Measured: a panel whose content
-  changes by 20 points once a second for 30 s rests within 25 frames each time (60 fps); nothing above it or
-  beside it moves, nor the panels beside the one under it; that one runs up to 4 points past and comes back.
-  (e) *A height that gives* (masonry lets a panel with a scrolling body give up to a fraction of its height
-  when its column sticks out): not built. Tried in a world: a body allowed to give half its height in a column
-  that sticks out 300 points gives nothing with the bottom open (nothing presses it, as on the dash's page),
-  and with the bottom closed the solver moves the panel under it to another column instead of squeezing (0.9
-  points given). Masonry's squeeze is a rule over columns, not a force, and a world has no columns; so the
-  dash caps such a panel itself (it draws it shorter, the body follows as for any height change).
-  Tests `tests/dash.rs` (a scrolling page of live panels: touch with each `Hands`, new hints, laid out and at
-  rest from the first frame, the live panel for 30 s). Not done: auto_pick and stretch_hexagons stay off by
-  default; touch is not recorded by the sandbox's recorder (SETL-24).
-- ✅ **SETL-28 Hexagons pack as a honeycomb** (user, 12 Oct 2026 16:19: "the Hexagons scene as a packed
-  honeycomb: faces flush, no gaps, against the gravity side; a hex dropped near the pack snaps into a free
-  cell; if the solver can't, say why"). Why gravity alone could not: it packs hexagons tip to tip against its
-  wall, and a nested hexagon would have to stay off the wall, which nothing asked of it (a slide never leaves
-  the wall against gravity, SETL-20). But once nested, the solver holds a honeycomb: a hexagon on a 60° face
-  is seated (friction 2, SETL-15) and pushes its neighbours along gravity only. So the pack is laid out, not
-  waited for. `ve_settle/src/nest.rs` (no dependencies): the *free cells* of an outline, every place where a
-  face of it lies on a face of a neighbour (antiparallel, the gap apart, side by side for a quarter of the
-  shorter face) with the ends lined up either way, centred, slid along until a closed wall stops it, or on two
-  faces at once (into the notch between two neighbours, the two face lines solved together), plus flat against
-  gravity's wall; none in anything or past a closed wall. `World::free_cells(id)`, `World::pack_cell(id,
-  later)` (the cell nearest gravity's wall, then the low end across it, among those against a body), and
-  `World::release_to_cell(id, rehome)`: a lone outline let go within `Params::nest_range` (80 points, 0 off) of
-  a free cell glides into it (the one against most neighbours, then the nearest), a glide a step over the
-  others without pushing them, then lands (`Body::nesting`). The sandbox seeds the Hexagons scene cell by
-  cell (`seed_frames`), `ve_settle::frames` lets a frame dragged alone go into a cell, and a slider "nest
-  range" (Outlines) shows the range around every hexagon and the selected one's free cells. Vertex attraction
-  around it (SETL-20): a rigid outline against faces of two directions (in a notch) is *wedged* and asked for
-  no slide; the pulls of a pair are drawn once it is known which face the body slides along; a pull on the
-  body toward gravity shows the other's slide only when the other can make it; a rigid outline's pull shows
-  only its slide (faces in range but farther apart than the gap are not attraction's to close). Tests
-  `tests/nest.rs` (one size packs as a honeycomb, every hexagon face to face and most with two; the sandbox's
-  four sizes pack and rest as laid out; a drop near the pack glides into a notch, the others stay; without
-  gravity only the cell brings a dropped hexagon to the face), kittests
-  `the_hexagons_scene_is_a_honeycomb_at_rest`, `a_hexagon_let_go_near_a_free_cell_glides_into_it`,
-  `the_pulls_of_the_hexagons_scene_are_done_at_rest`. Not done: with the four sizes of the sandbox (heights 86
-  to 236) a honeycomb without holes is impossible; the greedy pack leaves some (about 60 % of the area is
-  frames); it takes the frames in the scene's order and does not pick the one that fits a hole best. Dragging
-  a hexagon *through* the pack still pushes the hexagons on its way, which may dip up to 18 points into a
-  neighbour for a moment (SETL-17). A frame added later (Add, a window that grows) is dropped lifted, not packed.
-- ✅ **SETL-27 Pin a widget in place** (user, 12 Oct 2026 16:19). `World::set_pinned` / `Body::pinned`: a
-  pinned body never moves, gives, stretches or slides; in every contact pass the other one takes the whole push
-  (as at a hard wall), a held body may lie over it and it stays, it is never the yielder, snaps nothing itself
-  (others snap to it). `World::grab` does nothing on it, `World::cluster` leaves it out: dragging a group leaves
-  a pinned member behind (pin, drag the rest away, unpin: a second way to break a group, besides Alt).
-  Dragging a pinned frame: refused, with the cursor "not allowed" and a tooltip at the pointer saying how to
-  unpin (chosen over moving it and keeping it pinned: a pin that follows the pointer is no pin). In the sandbox
-  the pin is its own item in each frame's header (a drawing pin, filled while pinned) and "Pin in place" /
-  "Unpin" in the ☰ menu, both through ve_frame's generic hooks (FRM-10). A recording keeps it (the clicks are
-  in it). Tests `tests/pin.rs`, kittest `a_pinned_frame_stays_put_and_unpins_from_its_menu`. Not done: a key.
-- ✅ **SETL-26 Snap range circles where snapping measures** (user, 12 Oct 2026 16:22: "the snap_range debug
-  circles are inconsistent: some sit on their vertex, others noticeably away"). The overlay, not the solver:
-  it drew a circle at each corner of every body's current box, but corner snapping measures from the box
-  without vertex attraction's stretch (`Body::rest_rect`, now public; on purpose, SETL-12: where a body goes
-  must not depend on which edge it stretched), and leaves outlines out (a hexagon lines up by its faces,
-  SETL-20), so on hexagons the circles sat on box corners that are no vertex, and on stretched rectangles up to
-  the attraction range off. And the snap lines were drawn from where the corner was before the step moved it.
-  Now the overlay draws `World::snap_anchors` (the rest corners of the bodies that snap) and `World::snaps` are
-  moved to where the step left their corners. Test `every_snap_starts_at_a_snap_anchor_and_hexagons_have_none`.
-- ✅ **SETL-25 A drop at a wall or next to a widget stays there** (user, 12 Oct 2026 15:53: "still hard to snap
-  two widgets together, they jump apart when dropped next to each other; a widget dropped at a wall still jumps
-  out"). A body's speed is what it travelled in the step, contacts and walls included, so whatever a correction
-  moved it became speed. *Walls, fixed:* a frame dragged past the arena's left edge (over the controls) or right
-  edge and let go glides back in at a glide (900 points/s); it landed with that speed and coasted 35 points off
-  the wall. Now what the walls' gap lines move a body by (`walled`, `walls_pass`) gives it no speed beyond
-  stopping its own (`coast`), for a body that is not pressed or was let go less than half a second ago
-  (`LANDED_STEPS`; a pressed one is part of a full row a wall sends on its way, SETL-11: with the rule for all,
-  `a_packed_field_gives_way_row_by_row_without_crushing` fails). Kittest
-  `a_frame_dropped_past_a_side_wall_comes_to_rest_against_it` (left: 37.7 points off before, now at the wall).
-  Tried and dropped: no speed from any contact (a full row jams while the window narrows, two rectangles 11
-  points in each other); a limit for the dropped body and what it touches (no change measured). *Neighbours,
-  open:* not reproduced headless: let go closer than the gap or a little farther, two bodies part at most 2
-  points more than the drag had pushed them and rest flush (`two_bodies_dropped_next_to_each_other_stay_together`,
-  `tests/core.rs`). *Neighbours, fixed from the user's recording* (16:17, `tests/recordings/drag-into-a-big-frame.json`):
-  a small frame dragged up into a big one resting under it. The held body pushes what it overlaps out of its way
-  a glide a step (`drag_pass`); that push was kept as the big frame's speed, so on the next step it coasted a
-  glide and was pushed another: 38 points in one frame, about 70 off in all. Now what a held body pushes
-  (`shoved`) is no speed, and counts against the glide a step that lifted bodies push together (`spend_net`,
-  SETL-21). Kittest `recording_a_frame_dragged_into_a_big_one_does_not_throw_it` replays the recording (fails
-  before: the 38-point jump at frame 891).
-- ✅ **SETL-24 Record and replay the sandbox** (user, 12 Oct 2026 15:53: "the headless case you fixed is not the
-  one the user hits"; capture the real drop and turn it into a failing test). The sandbox keeps everything it is
-  given from its start (`Recording`: scene, pixels per point; per frame egui's time, the world's step, the window
-  size, the modifier keys, pointer / wheel / key events); "Save recording" (or F9) writes it to
-  `/tmp/ve_settle-recording-<unix time>.json` and says where. `VE_SETTLE_REPLAY=<file> cargo test -p ve_settle
-  --test sandbox replay -- --nocapture` replays it frame by frame with the kittest promises (no overlap, no jump)
-  and prints each drop; a recording worth keeping goes to `ve_settle/tests/recordings/` with an assertion.
-  Kittest `a_recorded_session_replays_to_the_same_world`: a recorded drag and drop replays to the same world body
-  for body. Not recorded: typed text (the sandbox has no text fields), touch. Visible (user, 16:18): a REC mark
-  with the time recorded in the arena's top right corner (always from the start: a replay needs the scene from
-  its seed, so no ring buffer); after a save a toast with the path and "Copy path" for 6 s; the last path stays in
-  the Simulation section with a Copy button; the button's tooltip says what is saved and how far back. Kittest
-  `the_recording_shows_rec_and_a_save_shows_its_path`. Fixed (12 Oct 2026): the replay fed the recording's
-  input from its second frame on, but the test harness runs 6 frames of its own while it is built, so every
-  event came 5 frames late (it showed once the pin's tooltips came in); the replay now starts where the build
-  left off. A pass egui runs again (a discarded one) neither steps the world nor records a second frame.
-  A tape recorder since 12 Oct 2026 19:58 (user: "how is recording supposed to work?", the always-on recording
-  confused): nothing is recorded until **Rec** (a grey round button in the arena's top right corner, or F9);
-  then it is red with the time ("REC 0:12"), and **Stop** (the same button, or F9) saves to
-  `/tmp/ve_settle-recording-<unix time>.json` and shows "Saved <path>" with Copy path (the last path stays in
-  the Simulation section). Tooltip: "Record what you do, to turn a bug into a test." A recording now carries a
-  `Snapshot` of the world when Rec was pressed (scene, parameters, window size, scroll, every widget in the
-  world with its frame state, body rectangle and pin, the next widget's number and the generator's state), and
-  the live sandbox sets itself up from that same snapshot at Rec, so a replay starts from exactly that state
-  (speeds and what was under way, a widget lifted or gliding, start from rest in both; floating widgets are
-  left out). A replay from a snapshot waits for the test to start it (`Sandbox::replay`, `start_replay`), so
-  the harness's own first frames do not swallow the recording's first ones. Recordings without a snapshot
-  (the first format) replay from the scene's start as before; `tests/recordings/drag-into-a-big-frame.json`
-  still does. `ve_settle` got an optional `serde` feature (Params, Walls, Side) for the snapshot. Kittests
-  `the_recorder_records_from_rec_to_stop_and_shows_the_saved_path` (idle, Rec, the time, Stop, the path, F9),
-  `a_recorded_session_replays_to_the_same_world` (Rec pressed after a widget was moved and one pinned).
-- ✅ **SETL-23 Friction by default; a drop near the edge stays** (user, 12 Oct 2026 15:33: "more friction by
-  default, it feels like a glass table"; 15:35 bug: "dropping a widget close to the arena edge, or past/below
-  it, makes it jump away from the edge"). Bodies get their speed from how far the contacts moved them, so frames
-  pushed aside by a drag or a landing kept a glide of speed and coasted on with only `damping` (10/s) to stop
-  them: about 113 points after a push. New `Params::drag` (default 0.05, slider 0 to 0.5; 0 is the old glass
-  table): a drag growing with the speed above 120 points/s (`DRAG_FROM`, twice what gravity and damping reach),
-  so settling under gravity is as fast as before; `damping` stays 10. A pushed frame now runs on 62 points (half
-  of it the glide out from under the one that pushed it), the stack a frame was dropped into 48 instead of 89.
-  Stronger drag is not the default: at 0.1 and more a full row no longer shifts on in order (SETL-11,
-  `a_packed_field_gives_way_row_by_row_without_crushing`) and the open-bottom full field does not lock its
-  pulls at rest; braking only bodies the contacts no longer push kept those but left worlds that never rested.
-  Shorter still needs a push that gives less lasting speed, without the window-resize overlap that idea had
-  (SETL-21).
-  10. The jump: a frame dragged down through the stack and dropped near the open bottom had pushed the frames
-  under it out; its corner snapped to theirs and the snap takes on the other's speed, so it ran off after them,
-  60 points away from where it was dropped. A corner no longer snaps to a body faster than 120 points/s
-  (`SNAP_MOVING`). Dropped past a side wall or the right edge it glided back in at a glide and rested against
-  the wall already (checked in the kittest probe, no change needed). Tests `a_pushed_body_stops_within_a_short_way`
-  (`tests/core.rs`), kittest `a_frame_dropped_near_the_bottom_stays_where_it_is_dropped`. Seen on the way: the
-  window-narrowing kittest leaves two rectangles 4 points in each other for a step with some damping / drag
-  values (damping 11 and drag 0 as well), a weakness of the contact solver under a moving wall, not of the drag.
-  Found and fixed (12 Oct 2026, with the pin's wider headers it was 9 points): a push that would take a body
-  through a hard wall went all to its neighbour, so the room between the body and the hard wall (the gap at a
-  closed wall) was never used; a row a little too full between two walls pushed its middle body back and forth
-  between its neighbours for ever, in them. Now the body goes up to the wall and only the rest of the push moves
-  the other one (`hard_take` in `pairs_pass`); kittest `resizing_the_window_keeps_everything_between_the_walls`.
-- ✅ **SETL-22 Group drag** (user, round 4, 12 Oct 2026: "dragging one of a cluster stuck together moves the
-  rest; how to break one off"). A group is found when the drag starts (`World::cluster`): flood fill over solid
-  bodies within the gap + `CLUSTER_SLACK` (1 point) of each other, by their true shapes (hexagons face to face
-  too); a group with any member against a closed wall belongs to the wall and is no group (a stack under gravity
-  would otherwise drag as one), so the one grabbed goes alone, as a lifted body does. `ve_settle::frames` grabs
-  every member, keeps each one's offset from the grabbed one while dragging and lets them all go together. **Alt**
-  held when the drag starts takes the grabbed one alone (breaks it off). Tests `tests/cluster.rs`, kittest
-  `dragging_one_of_a_group_moves_the_group_and_alt_takes_it_alone`. Open: in the sandbox's scenes everything
-  lies against the top wall under gravity, so groups show only with gravity none (or with homes on); whether
-  locked pulls (attracted only to each other) should also join bodies, and whether a group at a wall should drag
-  as one when it is small, is the user's call.
-- ✅ **SETL-21 Pushed stacks ran faster than a glide** (found in round 4, when the sandbox became rectangles
-  only): a frame put back on top of a full stack, or a row's yielder (SETL-11) dropping out of a row a size
-  switch overfilled, moved the frames under it 33 to 37 points a frame and faster each frame (the limit that reads
-  as a jump is 32). Causes: a lifted body at a hard wall had all of its push go to the body under it, from the
-  pass over the pairs, the hard pass and the eject pass together, two and a half glides a step; and the yielder
-  kept a glide of speed and was pushed out by another glide on top. Fixed: what a lifted body pushes into another,
-  every pass and pair together, is a glide a step (as for outlines, SETL-17), and the yielder keeps at most half
-  a glide of speed (`World::step`). Kittests `popping_out_and_back_keeps_the_world_calm` and
-  `the_size_switch_changes_the_body_and_the_neighbours_make_room` in the rectangles scene. Tried and dropped: a
-  push that gives no speed outward (a stack pushed out kept none): it left two rectangles 1 point in each other
-  while the window narrowed. Still: a field seeded into itself (thirty panels at once) moves up to 35 points in a
-  frame while it comes apart (`tests/scenes.rs` allows 40 there).
-- 💡 **SETL-18 Frames on bodies: what does not fit yet** (findings of SETL-7, 11 Oct 2026):
-  - *Heights do not stretch.* A frame draws itself as tall as its content, so its body is rigid in height and
-    vertex attraction (SETL-12) cannot put the bottoms of a row on one line; widths of rectangles on auto or
-    wide do stretch. It needs the frame to fill a height it is given without losing the height it wants
-    (`fill` hides that). A height that gives under pressure was tried for the dash and does not help there
-    (SETL-29 (e)).
-  - *A frame is drawn at its size at once, the body follows at `grow_speed`.* In between the frame is clipped to
-    its body (as the sandbox clips content): a size switch shows the new form cut off for a quarter second
-    rather than growing with the body.
-  - *The size switch does not stay under the pointer* as FRM-1 has it in a grid: the body grows about its
-    middle and the solver places it. With homes on the corner with the switch is held through the home; in the
-    frames scene homes are off, so the switch can move away from the pointer.
-  - *Sizes are learned a frame late* and a widget is seeded by a guess (`Seat::guess`: its normal size plus a
-    plain frame): footers, sides and the header's controls are not in it, so seeding leaves spare room and the
-    first frames shuffle.
-  - *A hexagon is hit and lit by its rectangle*: egui's interaction rectangle covers the corners (a drag that
-    starts there is ignored, but it also takes the click from what nests under it), and a `Lit` is a rounded
-    rectangle (BACK-1).
-  - *Rigid bodies everywhere*: only rectangles on auto or wide can be squeezed, so a row made too full by hand
-    (a frame switched to wide) is sorted out by the size pick stepping others down, by a rectangle yielding
-    (SETL-9), or not at all when only hexagons are left (SETL-16).
-  - *A frame's memory is keyed by its id salt*: `ve_frame` keeps what it learned of its sides and footer under
-    the salt (here the slot id), so a host that reuses ids (a new `Dock` for a new scene) hands a new widget
-    the old one's sides, and it opens at the wrong width (the rectangles tab, fixed in the host by
-    `Frames::clear`). A frame could forget on a new title or new sides instead.
-  - *With hexagons the scene still packs after it opens*: sizes are final from the first frame, but frames
-    are laid out by their rectangles and then nest into each other (one moved 204 points in the mixed tab;
-    170 in the hexagons tab, 43 in the mixed one after round 3).
-  - *A row made too full by hand* (a rectangle switched to wide beside hexagons at the walls) still has a
-    hexagon up to 14 points deep in a neighbour, and moving up to 33 points in a frame, until it has left the
-    row: the one case left of SETL-17 in the kittests.
-  - *Other OS windows have no world*: a widget sent to one sits in plain rows there; one world per window is
-    not built. Sending to a machine has no transport in the sandbox (the entry is disabled and says why).
-  - *The 32 lights of the backdrop* (`MAX_LIT`) are fewer than the frames of a full window: floating ones go
-    first, the rest in the dock's order, not the nearest to the pointer.
-  - *Speed*: about 15 ms a frame for 22 frames in a debug build (headless, M1), most of it drawing the
-    frames, 11 ms also at rest; release not measured.
+- ✅ **SETL-1 settle-core**: a `World` of axis-aligned bodies that settle under gravity, homes, walls and contacts, in
+  fixed deterministic steps.
+  - Bodies: a wanted, minimum and maximum size (`BodyDesc`); the size follows the wanted one at `grow_speed`.
+  - Forces while the world settles (SETL-38): gravity toward a side, a home spring per body (homes drift with
+    `home_drift`), damping; walls per side (`Walls`).
+  - Contacts never let two solid bodies overlap; where there is no room, bodies are squeezed (`tension` against
+    `restore`).
+  - Nothing jumps: a body added or dropped onto others is lifted and they part at `glide_speed`, as do bodies left
+    outside walls that moved; a dragged body floats and the others flow around it.
+  - Rest: a world at rest runs no steps until something changes (`World::is_at_rest`, `World::wake`).
+  - Debug readouts per body (`gravity_pull`, `home_pull`, `vel`, `squeeze`, `pressure`) and the step's contacts
+    (`World::contacts`).
+  - Code: `ve_settle/src/` (`world.rs`, `params.rs`, `geom.rs`). Tests: `ve_settle/tests/core.rs`; doc examples in
+    `lib.rs`.
+- ✅ **SETL-2 settle-sandbox**: an eframe example with real `ve_frame` widgets on a world, a slider on every parameter
+  and a debug overlay.
+  - Run: `cargo run -p ve_settle --example sandbox`; `-- hexagons` opens the second tab.
+  - Scenes: the tabs *Rectangles* (the default) and *Hexagons* above the arena (`Scene`), the frame playground's demo
+    widgets on the `ve_backdrop` grid (SETL-7). Each fills 1.8 windows, so the arena runs past the bottom and scrolls;
+    it is seeded once the arena has a real size and topped up below the lowest widget when the window grows.
+  - Controls: Pause / Resume and Step, Add widget (or a double click on empty arena), Remove selected, Homes here, Clear
+    scene (keeps the parameters), Reset, Default parameters (the scene's own), Drop sets home.
+  - Overlay layers, off at the start: bodies, forces, tension, home spots, corner snaps, collision shapes, grid pitch,
+    vertex pulls.
+  - A hovered slider shows what it does in the world (`Effect`: gravity field, home springs, speeds, gap, pressure, snap
+    and attraction ranges, friction, nest range, grid, the last step's contacts, rest); "Keep the hovered parameter
+    shown" pins it.
+  - Speed: frames per second, a chart of the frame times of the last 10 s with min / p50 / max / p95 / p99, and the
+    solver's time per frame (`Perf`, `percentile`).
+  - "Grow to the right" turns the scene a quarter: gravity left, the right side open, scrolling sideways.
+  - Code: `ve_settle/examples/sandbox/` (`main.rs`, `app.rs`). The first plain-box scenes live on as headless worlds in
+    `ve_settle/tests/scenes.rs`.
+- ✅ **SETL-3 sandbox-ui-tests**: egui_kittest drives the sandbox like a person and checks the layout's promises on every
+  frame.
+  - Every frame: no two rectangles overlap, nothing moves more than 32 points (a hexagon 40), a hexagon is at most 16
+    points deep in a neighbour; at rest nothing overlaps.
+  - Rest within 960 frames (16 s) of the last change.
+  - The sandbox's own: it starts with rectangles and fills the window as it grows, the wheel scrolls and moves nothing,
+    Add widget, a double click, Remove selected, Clear scene and Reset, pause and step, window resize, the overlay
+    switches.
+  - Tests: `ve_settle/tests/sandbox.rs` (`the_sandbox_starts_with_rectangles_and_fills_the_window_as_it_grows`,
+    `scrolling_shows_the_bottom_and_moves_nothing`, `adding_and_removing_widgets`,
+    `pause_stops_the_world_and_step_runs_one_step`, `resizing_the_window_keeps_everything_between_the_walls`,
+    `the_overlay_layers_switch`); the frames kittests are SETL-7's.
+- ✅ **SETL-4 convex-polygon-bodies**: a body can have a convex outline of up to 12 vertices instead of its rectangle, so
+  hexagons nest and triangles fill notches.
+  - Outline: in unit coordinates of the body's rectangle (`Body::outline`, `BodyDesc::outline`, `World::set_outline`),
+    so size, minimum, squeeze and walls work on the rectangle and the outline is resized with it.
+  - Shapes: `Poly::unit_rect`, `unit_hexagon`, `unit_half_hexagon(flat)` (closes a honeycomb against a side),
+    `unit_triangle(tip)`.
+  - Contacts: `sat` on the two shapes (`outline_hit` in `world.rs`); two shapes apart are kept the gap apart by their
+    true distance (`apart` in `geom.rs`). Along a slanted edge a body slides at most half a glide per step, and nested
+    neighbours together move an outline no more than a glide per step.
+  - Outlines do not bulge, never yield and do not corner-snap (SETL-8); `World::max_overlap` measures them by their
+    outline. The solver never moves a vertex: vertex attraction resizes the body as a whole (SETL-12).
+  - Editing: `World::insert_vertex(id, at)` (a plain rectangle gets its four corners first), `move_vertex(id, index,
+    to)` (as near as it can go with the outline convex and inside its rectangle, never under 2 % of the area:
+    `Poly::clamp_convex`), `remove_vertex` (a triangle keeps three).
+  - Tests: `ve_settle/tests/polygon.rs` (shapes, a dragged vertex, insert and drag, nesting, the notch, a mixed pile,
+    `hexagons_tip_to_tip_part_by_their_true_distance`).
+  - Limits: convex only; walls and rectangle neighbours see the rectangle, also of an outline whose vertex was dragged
+    off a side; outline vertices line up only face to face (SETL-20).
+- 🚧 **SETL-5 layout-picks-sizes**: for `ve_frame` widgets on auto the layout picks min, nom or wide from the room in
+  their row, instead of only squeezing.
+  - `Frames::pick_pass` in `ve_settle/src/frames.rs`, outside the solver: the pick (`Frames::pick`) goes to the frame
+    through `FrameState::set_auto_pick`, starting at nom.
+  - Four times a second (`PICK_EVERY`) one frame may change, the top left one first. It steps up where its row stands
+    still and has the room for the next size with `AUTO_HYSTERESIS` (24) to spare (`frames::row_room`: the width between
+    the walls less every body that shares some of its height).
+  - It steps down when pressed along its row (`Body::load`) for two looks in a row, without waiting for the row to stand
+    still. One that stepped down stays there until something changes: a widget added or gone, a size switch, a drop, new
+    bounds.
+  - Off by default: `Frames::auto_pick` is false; the sandbox's "Layout picks sizes" turns it on. A frame with a size of
+    its own shows the forms that fit that size instead (SETL-42).
+  - Tests: kittest `the_layout_picks_the_size_of_a_frame_on_auto_from_the_room_in_its_row` (`tests/sandbox.rs`).
+  - Missing: the pick inside the solver (a row is judged by rectangles, also for hexagons that nest); heights; weighing
+    which frame of a row gets the room; a frame that went wide gives the room back only when pressed, not when a new
+    neighbour would fit beside it at nom.
+- ✅ **SETL-6 pile-sticks-out**: rigid bodies piled on one spot spill sideways and stay inside the walls, instead of
+  parting into a column past them.
+  - The jammed bodies bulge and spill sideways through the pillow (SETL-9).
+  - Tests: `a_rigid_pile_spills_sideways_and_stays_inside_the_walls` (`tests/pillow.rs`).
+- ✅ **SETL-7 frames-on-bodies**: `ve_settle::frames` draws `ve_frame` widgets on the bodies of a world and tells the
+  world what each frame needs.
+  - Feature `frame` (pulls in egui and `ve_frame`, not `ve_backdrop`); the core stays without dependencies.
+  - `Frames<W>` owns the widgets (a `ve_frame::Dock`) and keeps one body per widget in the layout; the `World` stays the
+    host's (bounds, steps, other bodies). `Frames::show(ui, &mut world, View { offset, clip, scrolls }, draw)` draws
+    each `WidgetFrame` on its body (`draw` as for `Dock::show_windows`) and returns `Shown`; what it learns from the
+    drawing reaches the world a frame late.
+  - Outline: a rectangle is a plain body; a hexagon gets the frame's outline (`frames::hex_outline`: flat top and
+    bottom, faces at 60° whatever its width), so hexagons nest; while its body grows, the outline is that of the body as
+    it is now. Sides, side bars and wings lie inside the frame's shape.
+  - Sizes: a rectangle on wide or auto with size hints wants `hints.of(size).x` plus what the frame takes around its
+    body, never less than its header needs, and on auto can be squeezed to its smallest form's width. Any other frame
+    (min, nom, a hexagon, no hints) is rigid at the size it draws. Heights are what the frame drew.
+  - Opening at its sizes: `Frames::measure` draws each frame out of sight in its three sizes, `Frames::outer` knows
+    them, `Frames::set_pick` / `place` (and `World::put`) seat a body at its size at once, and `Frames::hold_picks`
+    keeps the layout from widening anything until something changes; `Frames::lay_out` lays a scene out (SETL-29).
+    `Frames::clear` empties a scene and keeps the ids going, so a new widget never takes an old one's learned sizes.
+  - Moves: `Frames::apply(id, action)` carries a menu pick out through the dock. A widget that floats or goes to another
+    OS window loses its body and the others close up; put back, it lands where it sat or where its window was
+    (`Frames::land_at`: `LandAt::Home` / `Window`) and glows; out of view, its `ve_frame::LandMode` points at it or
+    scrolls there. With `Frames::ghosts` a floating widget keeps its body, drawn as `ve_frame::ghost_slot`; a click puts
+    it back.
+  - A click on the size switch holds the switch's corner through the body's home, where homes are on. With
+    `WidgetFrame::fold_in_grid(true)` a frame folds in the layout: its body becomes as small as the header (a hexagon's:
+    the band that still shows).
+  - Drag: dragging a frame by anything that is not a control moves its body (a hexagon is held by its outline); the
+    frame's controls keep their clicks. `Frames::placed` lists every frame as drawn, which is all a `ve_backdrop::Lit`
+    needs.
+  - Sandbox scenes (SETL-2): the frame playground's `Demo` widgets (included from `ve_frame/examples/playground`),
+    twelve kinds mixed (`mixed`, `seat` in `examples/sandbox/app.rs`), on the `ve_backdrop` grid lit by the frames
+    (floating ones first, at most `MAX_LIT`); switches for the size pick, ghost slots, landing place, follow, fold,
+    backdrop and glass. `Scene::params`: the bottom open, homes off (`home_stiffness` 0), `max_speed` the glide speed,
+    `push_out` on.
+  - Tests: unit tests in `src/frames.rs` (outline, folded band, cleared ids, free room, room of a row, size estimates);
+    kittests in `tests/sandbox.rs` (`each_scene_fills_the_window_runs_past_the_bottom_and_rests`,
+    `the_size_switch_changes_the_body_and_the_neighbours_make_room`, `a_hexagons_body_and_outline_follow_its_size`,
+    `popping_out_and_back_keeps_the_world_calm`, `a_ghost_keeps_the_place_of_a_widget_that_floats`,
+    `a_widget_put_back_out_of_view_is_followed_or_lands_where_its_window_is`,
+    `a_folded_frame_is_a_body_as_small_as_its_header`, `dragging_a_frame_moves_its_body_and_the_others_flow_around`,
+    `the_scene_opens_at_its_sizes`), with SETL-3's checks on every frame.
+- ✅ **SETL-8 corner-snapping**: a corner of a free body near a corner of another body or of the walls is pulled to line
+  up with it, so panels align at their corners.
+  - Range `snap_range` (20); the gap is kept where two bodies face each other. Firmness `snap_stiffness` (1500); the
+    pull fades toward the edge of the range and is critically damped against the other body's motion, so bodies moving
+    together are not slowed.
+  - Only a body's nearest corner pulls, so panels of nearly the same height line up by their tops or their bottoms, not
+    in between. It measures the corners without vertex attraction's stretch (`Body::rest_rect`); outlines do not snap.
+  - It acts while the world settles (`Params::held` turns it off, SETL-38).
+  - Overlay: `World::snaps`, `World::snap_anchors`, `Body::snap_pull`; the sandbox's two sliders and "Corner snaps"
+    layer.
+  - Code: `snap_pass` in `ve_settle/src/world.rs`. Tests: `tests/core.rs`
+    (`a_corner_near_another_bodys_corner_snaps_onto_it`, `corners_farther_apart_than_the_range_are_left_alone`,
+    `snap_range_zero_turns_snapping_off`, `a_corner_snaps_into_a_corner_of_the_walls`,
+    `snapping_holds_against_gravity_and_home`, `bodies_snapped_together_fall_as_fast_as_one_alone`).
+  - Limits: no snapping to a wall's edge or a neighbour's edge away from its corners; none while dragging (it acts after
+    the drop).
+- ✅ **SETL-9 one-polygon-solver**: every contact goes through convex polygons, rectangles as their limit; bodies pressed
+  too hard bulge, and one slides out of a full row.
+  - Polygons: `Poly` (at most 12 vertices, on the stack) and an own separating axis test `sat` in `geom.rs`.
+  - Pillow: a body's shape (`Body::shape`) is its rectangle with a vertex in the middle of each edge pushed out by a
+    bulge; two bulged edges meet at one unstable ridge, so bodies pressed too hard slide off each other. The UI and the
+    walls see the plain rectangle.
+  - Pressure law: bulge = `bulge_rest` (0) + `bulge_gain` (1) × (load − `bulge_from` (2)), capped at `bulge_max` (24)
+    and a quarter of the edge, following at `bulge_speed` (120). Load is squeeze plus `Body::jam`, both let go at
+    `restore`. A calm row and a stack at rest under gravity stay plain rectangles.
+  - Gap: between two pillows the gap shrinks by both bulges along the normal, so tips meeting keep the edges `gap` apart
+    and a growing bulge takes no room; the rectangles stay at least a quarter gap apart.
+  - One yielder per world (`Body::yielding`: the most bulged, the newest on a tie, kept while bulged and at least half
+    as bulged as the most bulged one) meets its neighbours as a pillow; ties push it away from gravity's side and toward
+    the middle. Every other pair meets as rectangles. The yielder lets go of its corner snaps and its home in step with
+    its bulge, and its home drifts along.
+  - Slide: a slanted contact also pushes sideways (`Body::slide_pull`: bulges × slope, at most `SLIDE_MAX`, 4 × the
+    default gravity). Slopes move a body sideways at most half a glide per step, and it keeps no more speed than
+    `glide_speed`.
+  - A row overfilled by one widget sends exactly one to the next row with nothing left squeezed; a full column spills
+    one to the side; a calm row stays put.
+  - Code: `geom.rs` (`Poly`, `sat`), `world.rs` (`touch_at`, `pick_yielder`, `resize`). Sandbox: "Pillow" sliders,
+    "Collision shapes" layer (the yielder thicker, marked "yields"). Tests: `tests/pillow.rs`
+    (`a_row_overfilled_by_one_widget_sends_one_to_the_next_row`, `rigid_panels_in_an_overfilled_row_slide_off_too`,
+    `an_overfilled_column_spills_to_the_side`, `a_calm_row_stays_put_and_lined_up`).
+  - Limits: one yielder per world, so two overfilled rows take turns.
+- ✅ **SETL-10 grid-pitch**: touching bodies are guided to line up their edges at whole steps of one global pitch along
+  each contact, like studs meshing.
+  - Body under body: their left edges; side by side: their tops; against a wall: whole steps from the walls' corner.
+  - A washboard force along each contact, not kinks on the edges (those would make shapes non-convex): a sine of the
+    offset with one pitch (`grid_pass`, `washboard` in `world.rs`), strongest a quarter pitch off a step and half
+    critically damped near one, so it never jumps.
+  - Depth `grid_stiffness` (1/s² near a step; default 0, off, since it changes where every panel rests); pitch
+    `grid_pitch` (24). It fades in as two bodies slow down against each other (`GRID_CALM_SPEED`, 120 points/s), so free
+    motion stays smooth.
+  - With corner snapping it agrees for panels of the same size and competes for others.
+  - Overlay: `Body::grid_pull`; the sandbox's "Grid" sliders and "Grid pitch" layer (ticks every pitch along each
+    panel's edges and along the walls).
+  - Tests: `tests/grid.rs` (`widgets_released_off_grid_settle_on_grid_steps`,
+    `the_grid_works_across_the_other_axis_too`, `without_grid_stiffness_bodies_rest_where_they_come_to`).
+- ✅ **SETL-11 packed-field-squeezed**: a field whose every row is overfilled gives way row by row and rests with nobody
+  squeezed.
+  - When the yielder, pressed out along its row, runs into the row ahead, that row and everything beyond it shift on
+    together by the depth (at most half a glide per step, no speed), so a slot opens; panels of that row then rise
+    beside it (`pairs_pass` in `world.rs`).
+  - The field gives way from gravity's side outward: of the bodies bulged near the most, the one nearest gravity's wall
+    yields first, and a slope always sends the yielder away from gravity.
+  - With the wall across from gravity open (`Params::free_axis`, a dash running past the bottom), nothing on gravity's
+    axis is squeezed or felt as pressure.
+  - No panel ends more than one row past a panel that started below it.
+  - Tests: `a_packed_field_gives_way_row_by_row_without_crushing` (`tests/pillow.rs`),
+    `a_full_field_runs_past_the_open_bottom_lines_up_and_sleeps` (`tests/scenes.rs`).
+  - Limits: the rows it leaves are not packed tight (10 rows where 8 would do).
+- ✅ **SETL-12 vertex-attraction**: a widget close in size or position to its neighbours is resized so their edges line
+  up.
+  - Vertices pull on what is within `attract_range` (16); the pull moves the edges at the vertex, not the body, within
+    the minimum and maximum size (`Body::stretch_lo`, `stretch_hi`, `Body::stretch`), at `attract_strength` (12, the
+    share of the distance per second). Code: `attract_pass` in `world.rs`.
+  - Two kinds: into line with a neighbour's edge that ends near one of the edge's vertices (side by side: their bottoms;
+    stacked: their sides), and flush against an edge or a wall it faces, only into free room. An edge goes at most half
+    the way per step, so two meet in the middle.
+  - Every pull closes, each edge by itself. One with less than 0.25 points left is locked (`Pull::locked`,
+    `Pull::LOCKED`) and held until the two are 1.1 × the range apart without their stretch. Aligned means flush: one
+    line, or the gap between two that face each other.
+  - Range is judged on `Body::rest_rect` (without the stretch), so a pull does not keep itself alive. The edge on
+    gravity's side holds no stretch, and a hanging body does not grow into what lies under it.
+  - Pressure wins: a body under load does not grow and gives growth back; bulged, lifted and dragged bodies neither pull
+    nor are pulled to. The pull is proportional only; the world stays awake until an edge moves less than a fifth of
+    `rest_eps`.
+  - The solver never moves a vertex: a body with an outline is resized as a whole, its outline kept in its rectangle.
+  - Overlay: `World::pulls`; the sandbox's "Vertex attraction" sliders and "Vertex pulls" layer (pulling: ring and
+    arrow; locked: a filled square).
+  - Tests: `tests/attract.rs` (5 apart end equal, 60 apart stay, limits, column widths, wall and neighbour, letting go,
+    off at 0, three in a row), `tests/polygon.rs` (`the_solver_never_changes_an_outline_however_strong_the_pull`,
+    `a_polygon_is_resized_as_a_whole_to_line_up`), `tests/scenes.rs`
+    (`a_full_field_runs_past_the_open_bottom_lines_up_and_sleeps`).
+  - Limits: no pulls while dragging; width and height are pulled separately, so a preset shape may end up to the range
+    off its proportions; under gravity up the top edge does not line up by itself.
+- ✅ **SETL-14 tile-drop-jumps**: a tile dropped onto a tight honeycomb glides in without a jump.
+  - All the pushes on an outline together move it no more than a glide per step (half a glide where it is put back onto
+    a slope, SETL-15), and a body put back onto a slope keeps next to no speed.
+  - Tests: `a_honeycomb_rests_and_tiles_dropped_on_it_glide_in` (`tests/scenes.rs`: a honeycomb of tiles and panels,
+    loose and tight, tiles dropped on it, every frame checked for a jump; an outline may dip up to 16 points into a
+    neighbour while the pack moves, SETL-17).
+- ✅ **SETL-15 seated-shapes-hold**: a tile seated on a slanted face stays there, and a world that only trembles goes to
+  sleep.
+  - Friction: a pair with an outline whose contact slope is no steeper than `Params::friction` (2: holds on a hexagon's
+    60° edges; 0: ice) parts along gravity's axis alone, so each stays where it sat down (`pairs_pass`). A tile that
+    touches a slope off-centre stays off-centre.
+  - Sleep: after 2 s (`SLEEP_STEPS`) in which nothing moved more than 4 × `rest_eps` per step, the world rests; no step
+    runs until a real change wakes it.
+  - Sandbox: the "friction" slider under "Outlines".
+  - Tests: `a_nested_hexagon_holds_on_the_slope_it_sat_down_on` (`tests/polygon.rs`: holds with friction, slides out on
+    ice); `tests/scenes.rs` (`a_full_field_runs_past_the_open_bottom_lines_up_and_sleeps`,
+    `a_honeycomb_rests_and_tiles_dropped_on_it_glide_in`: 120 frames with identical bodies and no step).
+- 🚧 **SETL-16 outline-pile-stuck**: a pile seeded tighter than it fits, with hexagons in it, comes apart only with
+  `Params::push_out`.
+  - With `push_out` (SETL-19, on in the sandbox's scenes) it comes apart and rests with no overlap and nobody lifted.
+    Rectangles alone come apart without it (SETL-11); seeded in rows that fit, such a pile rests either way.
+  - Tests: `a_pile_seeded_tighter_than_it_fits_comes_apart_with_hexagons_in_it`; ignored:
+    `a_pile_seeded_tighter_than_it_fits_comes_apart_with_hexagons_in_it_without_push_out` (`tests/polygon.rs`).
+  - Missing: without `push_out`, 4 points of overlap stay; an outline has to be able to give way out of a row (outlines
+    never bulge or yield, SETL-9).
+- 🚧 **SETL-17 hexagon-dips-in**: a hexagon that a neighbour is pushed onto keeps up with it instead of staying deep in
+  it.
+  - The glide-per-step budget of an outline (SETL-14) is the distance it ends up moved by (`spend_net` in `pairs_pass`);
+    what a wall takes back counts against it; on a flat face it is a whole glide, on a slope half.
+  - `World::max_overlap` measures a bulged rectangle against an outline as they meet: rectangle and outline.
+  - With `Params::push_out` (SETL-19) the hexagon keeps up altogether.
+  - Tests: `a_hexagon_keeps_up_with_the_neighbour_that_is_pushed_onto_it` (`tests/polygon.rs`); the frames kittests
+    allow 16 points (`OUTLINE_DIP` in `tests/sandbox.rs`).
+  - Missing: without `push_out` (worlds with homes) up to 9 points remain; a row made too full by hand between hard
+    walls leaves a hexagon up to 14 points deep until it has left the row (SETL-18); a hexagon dragged through a pack
+    dips up to 18 points (SETL-28).
+- 💡 **SETL-18 frames-not-fitting-yet**: what frames on bodies (SETL-7) still do not do well.
+  - Heights do not stretch: a frame is as tall as its content, so vertex attraction cannot put a row's bottoms on one
+    line. It needs a frame that fills a given height without losing the height it wants; a height that gives under
+    pressure does not help a dash (SETL-29 (e)).
+  - A frame is drawn at its new size at once and clipped to its body while the body follows at `grow_speed`: a size
+    switch shows the new form cut off for about a quarter second.
+  - The size switch stays under the pointer only through the body's home; with homes off (the sandbox's scenes) it can
+    move away from the pointer, where FRM-1 keeps it in a grid.
+  - A widget added without `Frames::measure` starts at a guess (`Seat::guess`: its normal size plus a plain frame) that
+    leaves out footers, sides and the header's controls, so its first frames shuffle.
+  - A hexagon is hit and lit by its rectangle: egui's interaction rectangle covers the corners (a drag starting there is
+    ignored, but it takes the click from what nests under it), and a `Lit` is a rounded rectangle (BACK-1).
+  - Rigid bodies: only rectangles on auto or wide can be squeezed, so a row made too full by hand is sorted out by the
+    size pick, by a rectangle yielding (SETL-9), or not at all with only hexagons left (SETL-16). A hexagon there sits
+    up to 14 points deep in a neighbour and moves up to 33 points in a frame until it has left the row (SETL-17).
+  - `ve_frame` keys what it learned of a frame's sides and footer by its id salt, so a host that reuses ids hands a new
+    widget the old one's sides (`Frames::clear` keeps the ids going); a frame could forget on a new title or new sides
+    instead.
+  - Other OS windows have no world: a widget sent to one sits in plain rows there. Sending to a machine has no transport
+    in the sandbox.
+  - The backdrop lights at most 32 frames (`MAX_LIT`): floating ones first, then the dock's order, not the nearest to
+    the pointer.
+  - Speed: about 15 ms a frame for 22 frames in a debug build, most of it drawing the frames, also at rest; release not
+    measured.
+- ✅ **SETL-19 robust-settling**: hard walls, cores and ramped parameter changes keep any world sane, and every world
+  comes to rest.
+  - Hard walls (`hard_pass`): a closed wall is a position constraint. After the solver's passes every solid body is put
+    back inside it, and a body standing at a hard wall does not move through it: what pushes it moves instead. In a
+    scene that scrolls, the side the world grows to is open, holds nothing and pulls nothing back. A wall moved inward
+    does not push: bodies left outside glide in and the hard wall follows the outermost one in. `World::max_escape`
+    measures it.
+  - In a closed box too full for rigid bodies, they overlap instead of leaning out of the walls
+    (`tension_zero_is_rigid`).
+  - Cores: no two bodies share a middle. A rhombus half as wide and high as the body (`CORE`) is kept out of every other
+    body's as a position constraint (`core_depth`, `World::max_core_overlap`); a lifted pair parts at a glide.
+  - Lifted passes: a body dropped onto others lands after 3 s at the latest (`LIFT_STEPS`) and parts as a solid one;
+    dropped past a closed wall, it stays lifted until it has glided in.
+  - Parameters (`World::set_params`): made sane first (`Params::sanitized`: no NaN, nothing negative, a step between
+    1/1000 and 1/20 s), then every force, speed and size ramps to its new value over `PARAM_RAMP_STEPS` (30 steps, a
+    quarter second; `Params::toward`, `World::live_params`); no body keeps more speed than a glide. Gravity's side and
+    the walls apply at once.
+  - Cooling: a world still moving `COOL_AFTER` (12 s) after the last change from outside fades its forces and speeds
+    over `COOL_SECS` (3 s) and rests where it is, so every world rests within 15 s of the last change. A cooled rest is
+    not an equilibrium: the next change can wake the cycle again.
+  - Push outward (`Params::push_out`, off by default, on in the sandbox's scenes): in a world open away from gravity, a
+    contact along gravity's axis moves only the body farther out, by the whole of it; an outline on a slanted face keeps
+    to its glide. Eject (`eject_pass`): two solid bodies left in each other side by side in such a world, the outer one
+    goes out that way, a little under a glide per step.
+  - Sandbox: "Default parameters" goes back to the scene's own defaults.
+  - Tests: `tests/robust.rs` (`any_parameters_then_the_defaults_in_a_world_that_grows_down`,
+    `any_parameters_then_the_defaults_in_a_world_that_grows_to_the_right`, `a_change_of_parameters_puts_no_energy_in`);
+    kittests `any_parameters_then_default_parameters_in_a_scene_that_scrolls_down` and
+    `any_parameters_then_default_parameters_in_a_scene_that_scrolls_sideways` (`tests/sandbox.rs`).
+  - Limits: with wild parameters bodies may overlap beyond their cores while they move; the top or left side cannot be
+    the open one (content cannot grow to negative coordinates).
+- 🚧 **SETL-20 hexagon-vertex-attraction**: two outlines lying face to face line up the vertices at the ends of those
+  faces, by sliding and, where allowed, stretching.
+  - Faces: antiparallel, the gap apart within the attraction range, side by side (`face_pairs` in `world.rs`, used by
+    `attract_pass`).
+  - Slide: what both ends are off alike moves the body along the face of its nearest such neighbour, a share per step
+    (`attract_strength`), at most a glide, without speed, faded by cooling. Only into free room: a slide that would go
+    deeper into anything but that face, or past a closed wall, waits until something changes (`slide_blocked`, cleared
+    by `World::wake`).
+  - Who slides: not the body toward gravity's side, nor one held by its home; a rigid outline in a notch (faces of two
+    directions) is wedged and asked for no slide.
+  - A rigid body lines up the nearer end of the face (vertex meets vertex); its pulls show only what the slide does, and
+    its box gets no pulls.
+  - Length: a stretchable body takes half the difference in face length through its height (slanted face) or width (flat
+    face), on its free edges. An outline is not squeezed by contacts, grows only into the faces it lines up with, and
+    gives way to pressure.
+  - Frames: hexagon frames are rigid and line up by sliding. `Frames::stretch_hexagons` ("Hexagons stretch to line up",
+    off) lets attraction resize one by up to the range around its hinted size, drawn at the body's size
+    (`FrameState::set_layout_size`), the outline following quietly (`World::follow_outline`).
+  - Tests: `nested_hexagons_end_vertex_to_vertex` (`tests/polygon.rs`),
+    `one_strength_lines_up_a_pair_of_rectangles_and_of_hexagons_alike`,
+    `a_rigid_hexagon_lines_up_one_end_with_a_wider_neighbour` (`tests/attract.rs`), kittest
+    `the_pulls_of_the_hexagons_scene_are_done_at_rest`.
+  - Missing: `stretch_hexagons` stays off: with it on, a hexagon growing flush to a wall and one nested under it sliding
+    back take turns until the world cools. A body pressed between two walls cannot slide and stays off by up to the
+    range. Faces of a rectangle and an outline are not paired.
+  - Refs: a honeycomb under gravity is laid out cell by cell instead (SETL-28); SETL-31, SETL-34 and SETL-36 refine the
+    slide.
+- ✅ **SETL-21 pushed-stacks-glide**: what pushes a stack moves it at most a glide a step, so a frame put back on a full
+  stack, or a row's yielder, never throws the frames under it.
+  - What a lifted body pushes into others, every pass and pair together, is a glide a step (as for outlines, SETL-17);
+    the yielder keeps at most half a glide of speed (`World::step`).
+  - Tests: kittests `popping_out_and_back_keeps_the_world_calm`,
+    `the_size_switch_changes_the_body_and_the_neighbours_make_room` (`tests/sandbox.rs`).
+  - Limits: a field seeded into itself (thirty panels at once) moves up to 35 points in a frame while it comes apart
+    (`FIELD_FRAME_MOVE`, 40, in `tests/scenes.rs`).
+- ✅ **SETL-22 group-drag**: dragging one of a group of bodies stuck together moves the group; Alt takes the grabbed one
+  alone.
+  - `World::cluster` finds the group when the drag starts: a flood fill over solid bodies within the gap +
+    `CLUSTER_SLACK` (1 point) of each other, by their true shapes (hexagons face to face too). A group with a member
+    against a closed wall belongs to the wall, and the grabbed one goes alone; pinned bodies stay out (SETL-27).
+  - `ve_settle::frames` grabs every member, keeps each one's offset from the grabbed one and lets them go together; Alt
+    held when the drag starts breaks the grabbed one off.
+  - Tests: `tests/cluster.rs`; kittest `dragging_one_of_a_group_moves_the_group_and_alt_takes_it_alone`.
+  - Open: whether locked pulls should join bodies into a group, and whether a small group at a wall should drag as one.
+- ✅ **SETL-23 friction-by-default**: bodies brake above a speed, so a frame pushed aside stops within a short way and a
+  drop near an edge stays.
+  - `Params::drag` (0.05; the sandbox's slider 0 to 0.5; 0 is a glass table): on top of `damping` (10/s), a drag that
+    grows with the speed above `DRAG_FROM` (120 points/s), so settling under gravity keeps its pace. A pushed frame runs
+    on about 62 points (113 without drag); the stack a frame is dropped into moves 48 points instead of 89.
+  - Stronger drag is not the default: from 0.1 a full row no longer shifts on in order (SETL-11,
+    `a_packed_field_gives_way_row_by_row_without_crushing`) and the open-bottom full field does not lock its pulls at
+    rest. A shorter run needs a push that gives less lasting speed (SETL-21).
+  - A corner does not snap to a body faster than `SNAP_MOVING` (120 points/s), so a frame dropped near the open bottom
+    does not run off after the frames it pushed out.
+  - A push that would take a body through a hard wall moves it up to the wall first, and only the rest moves its
+    neighbour (`hard_take` in `World::pairs_pass`): a row a little too full between two walls does not shuttle its
+    middle body back and forth.
+  - Tests: `tests/core.rs` (`a_pushed_body_stops_within_a_short_way`); kittests in `tests/sandbox.rs`
+    (`a_frame_dropped_near_the_bottom_stays_where_it_is_dropped`,
+    `resizing_the_window_keeps_everything_between_the_walls`).
+- ✅ **SETL-24 record-and-replay**: the sandbox records a session from Rec to Stop, and a test replays it frame by frame.
+  - **Rec** (a round button in the arena's top right corner, or F9) starts recording: the button turns red with the time
+    ("REC 0:12"). **Stop** (the same button, or F9) saves `ve_settle-recording-<unix time>.json` in the temp folder and
+    shows "Saved <path>" with Copy path; the last path stays in the Simulation section.
+  - A `Recording` holds the scene, the pixels per point, a `Snapshot` of the world at Rec (parameters, growth direction,
+    scroll, every widget with its frame state, body rectangle and pin, the next widget's number and the generator's
+    state) and per frame (`RecFrame`) egui's time, the world's step, the window size, the modifier keys and the pointer,
+    wheel and key events. Floating widgets are left out of the snapshot.
+  - The live sandbox sets itself up from the same snapshot at Rec, so a replay starts from exactly that state. A replay
+    from a snapshot waits for the test to start it (`Sandbox::replay`, `Sandbox::start_replay`), so the harness's own
+    first frames do not swallow the recording's first ones. A recording without a snapshot replays from the scene's
+    start (`tests/recordings/drag-into-a-big-frame.json`). A pass egui discards neither steps the world nor records a
+    frame.
+  - `VE_SETTLE_REPLAY=<file> cargo test -p ve_settle --test sandbox replay -- --nocapture` replays a recording with the
+    promises of `Watch` (no overlap, no jump) and prints each drop; a recording worth keeping goes to
+    `ve_settle/tests/recordings/` with an assertion.
+  - Code: the sandbox example (`examples/sandbox/app.rs`); the optional `serde` feature (`Params`, `Walls`, `Side`,
+    `Settling`) carries the snapshot.
+  - Limits: typed text (the sandbox has no text fields) and touch are not recorded.
+  - Tests: `tests/sandbox.rs` (kittests `the_recorder_records_from_rec_to_stop_and_shows_the_saved_path`,
+    `a_recorded_session_replays_to_the_same_world`; `replay`).
+- ✅ **SETL-25 drop-stays-put**: a frame dropped at a wall or next to a widget stays there: corrections of its place give
+  it no speed.
+  - What the walls' gap lines move a body by (`walled`, `World::walls_pass`) gives it no speed beyond stopping its own
+    (`coast`), for a body that is not pressed or was let go less than half a second ago (`LANDED_STEPS`). A pressed body
+    keeps that speed: it is part of a full row a wall sends on its way (SETL-11).
+  - A frame dragged past a side wall and let go glides back in at a glide (900 points/s) and rests against the wall.
+  - What a held body pushes out of its way (`shoved`, `World::drag_pass`) is no speed, and counts against the glide a
+    step that lifted bodies push together (`spend_net`, SETL-21): a small frame dragged up into a big one does not throw
+    it.
+  - Two bodies let go next to each other rest flush.
+  - Tests: `tests/core.rs` (`two_bodies_dropped_next_to_each_other_stay_together`); kittests in `tests/sandbox.rs`
+    (`a_frame_dropped_past_a_side_wall_comes_to_rest_against_it`;
+    `recording_a_frame_dragged_into_a_big_one_does_not_throw_it`, which replays
+    `tests/recordings/drag-into-a-big-frame.json`).
+- ✅ **SETL-26 snap-range-circles**: the debug overlay draws snap range circles and snap lines where corner snapping
+  measures.
+  - Corner snapping measures from the box without vertex attraction's stretch (`Body::rest_rect`, public; SETL-12) and
+    leaves outlines out (a hexagon lines up by its faces, SETL-20).
+  - The overlay draws `World::snap_anchors` (the rest corners of the bodies that snap); `World::snaps` start where the
+    step left their corners.
+  - Tests: `tests/core.rs` (`every_snap_starts_at_a_snap_anchor_and_hexagons_have_none`).
+- ✅ **SETL-27 pin-in-place**: a pinned widget never moves; whatever meets it takes the whole push.
+  - `World::set_pinned` / `Body::pinned`: a pinned body never moves, gives, stretches or slides; in every contact pass
+    the other body takes the whole push, as at a hard wall. A held body may lie over it. It is never the yielder and
+    snaps nothing itself (others snap to it).
+  - `World::grab` does nothing on it and `World::cluster` leaves it out: dragging a group leaves a pinned member behind
+    (a second way to break a group, besides Alt).
+  - Dragging a pinned frame is refused: the cursor shows "not allowed" and a tooltip at the pointer says how to unpin.
+  - Sandbox: a pin in each frame's header (a drawing pin, filled while pinned) and "Pin in place" / "Unpin" in the ☰
+    menu, both through ve_frame's generic hooks (FRM-10). A recording keeps it.
+  - Limits: no keyboard shortcut.
+  - Tests: `tests/pin.rs`; kittest `a_pinned_frame_stays_put_and_unpins_from_its_menu` (`tests/sandbox.rs`).
+- ✅ **SETL-28 hexagon-honeycomb**: hexagons are laid out as a honeycomb, and a hexagon let go near the pack glides into
+  a free cell.
+  - Gravity alone packs hexagons tip to tip against its wall, so the pack is laid out, not waited for. Once nested, the
+    solver holds it: a hexagon on a 60° face is seated (SETL-15) and pushes its neighbours along gravity only.
+  - Free cells (`ve_settle/src/nest.rs`, no dependencies): every place where a face of the outline lies on a face of a
+    neighbour (antiparallel, the gap apart, side by side for a quarter of the shorter face) with the ends lined up
+    either way, centred, or slid along until a closed wall stops it; on two faces at once (the notch between two
+    neighbours); or flat against gravity's wall. None lies in anything or past a closed wall.
+  - `World::free_cells(id)`; `World::pack_cell(id, later)` takes the cell nearest gravity's wall, then the low end
+    across it, among those against a body (a held one first, SETL-33); `World::release_to_cell(id, rehome)`: a lone
+    outline let go within `Params::nest_range` (80 points, 0 off) of a free cell glides into it (the one against most
+    neighbours, then the nearest), a glide a step over the others without pushing them, then lands (`Body::nesting`).
+  - Vertex attraction around it (SETL-20): a rigid outline in a notch is wedged and asked for no slide; a pair's pulls
+    are drawn once it is known which face the body slides along; a rigid outline's pull shows only its slide.
+  - Sandbox: the Hexagons scene is seeded cell by cell (`seed_frames`); `ve_settle::frames` lets a frame dragged alone
+    go into a cell; the "nest range" slider shows the range around every hexagon and the selected one's free cells.
+  - Limits: with the sandbox's four sizes (heights 86 to 236) a honeycomb without holes is impossible; the greedy pack
+    takes the frames in the scene's order and leaves some (about 60 % of the area is frames). Dragging a hexagon through
+    the pack pushes the hexagons on its way, which may dip up to 18 points into a neighbour for a moment (SETL-17). A
+    frame added later (Add, a window that grows) is dropped lifted, not packed.
+  - Tests: `tests/nest.rs` (`hexagons_of_one_size_pack_as_a_honeycomb`,
+    `hexagons_of_the_sandboxs_sizes_pack_and_rest_as_laid_out`,
+    `a_hexagon_dropped_near_the_pack_glides_into_a_free_cell`,
+    `without_gravity_only_the_cell_brings_a_dropped_hexagon_to_the_face`); kittests
+    `the_hexagons_scene_is_a_honeycomb_at_rest`, `a_hexagon_let_go_near_a_free_cell_glides_into_it`,
+    `the_pulls_of_the_hexagons_scene_are_done_at_rest`.
+- ✅ **SETL-29 frames-for-dashboards**: what `ve_settle::frames` needs to carry a live dashboard: touch, new hints, a
+  layout in the library, a repaint signal.
+  - Touch: `Frames::hands` (`Hands::All`, the default; `Hands::MouseOnly`: on a touch screen a drag over a frame scrolls
+    the page, except the first touch after the mouse was used, since egui hit-tests by the last frame; `Hands::Off`: a
+    kiosk, clicks only). Hands taken away mid-drag let go.
+  - Hints: `Frames::set_hints`, `set_title`, `seat`. New hints forget what was learned of the old sizes, and the body
+    takes them with the next show; the same hints change nothing and the world stays at rest.
+  - Layout: `Frames::lay_out(world, order, LayOut)` puts frames in rows that fit at normal size in reading order, each
+    body right under what lies above it, or in columns (`LayOut::columns`); a row's leftover goes to frames with a wide
+    form with `AUTO_HYSTERESIS` to spare (`LayOut::widen`); then `Frames::hold_picks`. `Frames::snap` settles to rest in
+    one call, within 30 s of world time. The sandbox opens with none of its 21 frames changing size.
+  - Repaint: `Shown::moving` is true while anything is under way (the world not at rest, a size pick or size change
+    waiting, a frame pressed, glowing, hopping or folding, a drag going on); a host requests a repaint while it is.
+  - Measured at 60 fps: a panel whose content changes by 20 points once a second for 30 s rests within 25 frames each
+    time; nothing above it or beside it moves; the panel under it runs up to 4 points past and comes back.
+  - Not part of it: a height that gives (masonry's squeeze of a scrolling panel in a column that sticks out). A world
+    has no columns, and its solver moves a neighbour to another place instead of squeezing, so the dash caps such a
+    panel itself.
+  - Limits: `Frames::auto_pick` and `Frames::stretch_hexagons` stay off by default; the sandbox's recorder does not
+    record touch (SETL-24).
+  - Tests: `tests/dash.rs` (`a_touch_drag_over_a_panel_scrolls_the_page_unless_hands_say_otherwise`,
+    `with_all_hands_a_finger_moves_a_panel`, `new_hints_resize_a_panel_and_the_same_ones_wake_nothing`,
+    `a_dash_laid_out_before_it_is_shown_opens_at_rest`, `a_live_panel_moves_only_what_is_under_it_and_rests`).
+  - Refs: dash-egui plan 2/6; the mesh dashboard app's APP-109.
+- ✅ **SETL-30 growth-in-full-row**: a body growing in a row full between walls grows only into the room it has and never
+  overlaps a neighbour.
+  - A body jammed on an axis (`Body::jam`, taken on in the last step) grows there only as far as its rectangle has room
+    to its nearest neighbour, a `RECT_FLOOR` share of the gap kept (`World::measure_room`, `resize`). The jam still
+    sends the row's yielder out (SETL-11), and the body grows on once there is room.
+  - Tests: `tests/robust.rs` (`a_body_growing_in_a_full_row_never_overlaps_its_neighbours`, fifteen widths); kittest
+    `the_size_switch_changes_the_body_and_the_neighbours_make_room`.
+- ✅ **SETL-31 hexagon-pulls-lock**: a pull counts as done by a body only where its slide really runs, so every pull of
+  the Hexagons scene locks at rest.
+  - A hexagon on gravity's side of the one it faces leaves the slide along that face to the other one; where that slide
+    is blocked, the pull is not drawn as done by the first (`World::attract_pass`).
+  - Tests: kittest `the_pulls_of_the_hexagons_scene_are_done_at_rest`.
+- ✅ **SETL-32 yielder-no-jump**: the body that gives way in a too-full row moves at most a glide a step, never by a
+  jump.
+  - All the contacts of a step together move the yielder (SETL-11) no more than a glide (`spend_net`, as for outlines,
+    SETL-17); what it does not take, the next passes and steps do (`World::pairs_pass`).
+  - Tests: `tests/robust.rs` (`a_window_narrower_than_its_rows_moves_nothing_by_a_jump_whatever_the_widths`: seven extra
+    widths, narrowed and widened); kittest `resizing_the_window_keeps_everything_between_the_walls`.
+- ✅ **SETL-33 pack-held-cells**: a pack takes a free cell where gravity holds the outline, so a packed hexagon rests
+  face to face.
+  - A cell says whether gravity holds the outline there (`nest::Cell::held`: moved `HOLD_PROBE` toward gravity's side it
+    is in something or past the wall); a cell on a neighbour's face across from gravity's side is free but not held.
+    `World::pack_cell` takes a held one where there is one (`nest::pack_pick`).
+  - Tests: `tests/nest.rs` (`a_pack_rests_face_to_face_whatever_the_widths`: nine extra widths, two arena widths);
+    kittest `the_hexagons_scene_is_a_honeycomb_at_rest`.
+- ✅ **SETL-34 slide-keeps-hold**: a slide away from gravity's side never takes a hexagon off what holds it.
+  - A slide away from gravity's side is blocked where it would take the body off something on that side it touches (the
+    gap and `LIFT_REACH` apart) or off gravity's wall; along the face it rests on it still slides
+    (`World::attract_pass`).
+  - Tests: kittest `a_hexagon_let_go_near_a_free_cell_glides_into_it`.
+- ✅ **SETL-35 ghost-lets-world-rest**: the ghost of a floating widget lets the world rest: its limits follow only a real
+  change of size.
+  - The ghost (SETL-7) takes its body's size as limits every frame; the limits follow only a change of more than
+    `SIZE_SLACK` (0.05 points), as the hexagon outline does (`Frames::show_one`).
+  - Tests: kittest `a_ghost_keeps_the_place_of_a_widget_that_floats`; no test fails without it, since SETL-37 took the
+    tremble away.
+- ✅ **SETL-36 slide-along-not-across**: a slide along a face meets a face-to-face neighbour only a hair deeper, so it
+  never pushes that neighbour off.
+  - A slide that lines a vertex up (SETL-20) is blocked where it would take the body deeper into anything; a neighbour
+    it lies face to face with may be met deeper only by `PARTNER_HAIR` (a quarter) of the slide: along its face, not
+    across it (`World::attract_pass`).
+  - Tests: kittest `a_hexagon_let_go_near_a_free_cell_glides_into_it`.
+- ✅ **SETL-37 seat-gives-no-speed**: putting an outline back onto the slope it sits on moves its place, not its speed.
+  - What contacts move an outline by to put it back onto its seat (SETL-15) counts with the body's `shoved` (SETL-25) on
+    gravity's axis (`World::pairs_pass`), so lifting a neighbour out of a pack sends nothing off at a seat's speed
+    (`SEAT_SPEED`, 60 points/s).
+  - Tests: `tests/nest.rs` (`lifting_a_hexagon_out_of_the_pack_pushes_nothing_away_whatever_the_widths`: nine extra
+    widths, two arena widths, the sandbox's order of sizes, the tiny ones free to narrow).
+- ✅ **SETL-38 settle-on-demand**: a world holds by default; settling is an action, "Tidy up".
+  - `Settling::Hold` (the default): no gravity, corner snap, vertex attraction or grid pull (`Params::held`); bodies
+    stay where they are put (drag, resize, add) and contacts only keep them apart.
+  - `World::settle_once` (a "Tidy up") runs every force of the `Params` until the world rests, then holds again
+    (`Settling::Once`); `Settling::Always` settles all the time (`World::with_settling`, `World::set_settling`).
+  - ve_frame: `FrameAction::Tidy` / `Applied::Tidy`; `WidgetFrame::layout_menu(true)` puts "Tidy up" and "Push
+    neighbours" (SETL-40) in the ☰ menu. `Frames::tidy_up` serves a page's own entry; `Frames::apply` carries out the ☰
+    one.
+  - Sandbox: "Settle all the time" (on there), "Tidy up".
+  - Tests: `tests/hold.rs`, `tests/frames_hold.rs`; the older tests settle all the time (`Settling::Always`).
+- ✅ **SETL-39 resize-handle**: every frame `Frames` draws has a resize handle in its bottom right corner.
+  - `RESIZE_GRIP` (14 points square). Dragged, a preview follows the pointer, up to the neighbours' edge for a frame
+    that does not push them (`room_from`); let go, the frame keeps that size (SETL-42).
+  - Double click: auto and the frame's own size again.
+  - `Shown::resized` (`Resized`) reports it for hosts that keep the frame states themselves.
+  - A hexagon keeps its shape: its width snaps to a form (SETL-42).
+  - Tests: kittest `the_resize_handle_keeps_the_size_it_was_let_go_at` (`tests/frames_hold.rs`).
+- ✅ **SETL-40 push-neighbours**: whether a frame pushes its neighbours is its own setting, off by default for frames.
+  - Core: `Body::pushes` (`BodyDesc::pushes`, `World::set_pushes`; on by default in the core).
+  - A body that does not push floats over the others while dragged (they stay); dropped on them or growing into them it
+    takes the whole contact (`moves_alone`): it is put out of them as a place, not speed, stops at their edge and grows
+    only into the room it has (walls and the full gap kept).
+  - Dropped where it finds no free place within half a second (`REFUSE_STEPS`), it glides back where it was picked up.
+  - A frame with no room to grow is drawn as tall as its body, which scrolls (`FrameState::set_layout_height`), and
+    grows to its content once there is room.
+  - `FrameState::push` (saved, off by default) is the frame's setting, the ☰ "Push neighbours" toggle
+    (`WidgetFrame::layout_menu`); `Frames` gives each body its frame's. Sandbox: "New widgets push their neighbours" (on
+    there).
+  - Tests: `tests/hold.rs` (`a_body_that_does_not_push_floats_over_its_neighbour_and_stops_at_its_edge`,
+    `a_body_that_pushes_moves_its_neighbour_out_of_the_way`,
+    `a_body_that_does_not_push_grows_no_further_than_its_neighbour`,
+    `a_body_that_does_not_push_and_finds_no_room_goes_back`); kittest
+    `a_frame_that_cannot_grow_scrolls_and_its_neighbour_stays` (`tests/frames_hold.rs`).
+- ✅ **SETL-41 still-while-held**: while a world holds, nothing moves by itself: a body nobody moves is a wall to the
+  solver.
+  - A body nobody moves is `Body::still`. Not still: one held, one let go and not yet landed, one gliding into a cell,
+    one that pushes (moving or growing) and what it reaches. A still body is not moved, squeezed or given speed, as a
+    pinned one.
+  - `Params::held` has no squeeze (`tension` 0): a dropped body that does not fit is put out of what it lies in alone,
+    or goes back where it was picked up (SETL-40); nothing coasts after it is let go.
+  - Walls still bring in a body outside them.
+  - Tests: `tests/still.rs` (a drop into free room, onto a neighbour, onto a full-width one, a resize, a body that
+    pushes: nothing else moves over 1200 steps); the mesh dashboard app's `a_drop_moves_no_other_panel`.
+- ✅ **SETL-42 resize-keeps-size**: a resized rectangle keeps exactly the size it is let go at, and its size switches go
+  to auto.
+  - The size goes to `FrameState::grid_width` (FRM-15) and `FrameState::grid_height` (`Resized::grid_width`,
+    `Resized::grid_height`); `Frames` gives the world a rigid body at that size (`Limits::rigid`).
+  - Both switches go to auto: auto shows the forms that fit that size (`Frames` leaves the pick to the frame's room,
+    `FrameState::set_auto_pick(None)`), and the body scrolls where its content wants more (ve_frame's scroll fallback).
+    A fixed form picked on the switch afterwards keeps the size and scrolls.
+  - The preview shows the size in points; the corner follows the pointer from where it took the handle.
+  - Double click: auto and the frame's own size again. A hexagon keeps its shape: its width snaps to a form.
+  - Tests: kittest `the_resize_handle_keeps_the_size_it_was_let_go_at` (`tests/frames_hold.rs`); the mesh dashboard
+    app's `a_resize_keeps_its_size_and_moves_nothing_else`.
+- ✅ **SETL-43 tidy-toward-side**: "Tidy up" packs toward a chosen side: up, left, down or right.
+  - `World::settle_once_toward(side)` settles once with gravity pulling to that side whatever `Params::gravity_side`
+    says, then holds again (SETL-41). Where that side has no wall (a page open at the bottom), the bodies' farthest edge
+    that way stands in for one while it settles.
+  - It first packs at once (`World::pack_toward`): from the body nearest that side on, each slides that way to the gap
+    from the wall or from what lies before it across its width. Pinned bodies stay and stop the others; nothing moves
+    away from the side; sizes and limits are kept. So a long way is not cut short when a glide cools to rest half way.
+  - `Frames::tidy_up(world, toward)` and the ☰'s `FrameAction::Tidy(Toward)` (FRM-18) carry the way; `frames::side_of`
+    turns it into a `Side`.
+  - Sandbox: "Tidy up" is a menu of the four ways.
+  - Tests: `tests/hold.rs` (`a_tidy_up_toward_each_side_packs_that_way_and_holds`); the mesh dashboard app's
+    `a_tidy_up_toward_each_side_packs_that_way_and_holds`,
+    `a_tidy_up_is_picked_from_the_background_the_chip_and_the_menu`.
+- ✅ **SETL-44 held-frame-scrolls-view**: a frame moved or resized near the edge of a scrolling view scrolls the view and
+  goes on with it.
+  - Within `EDGE_ZONE` (40 points) of the edge of a view that scrolls, the view scrolls that way
+    (`Ui::scroll_with_delta` to the host's scroll area, no animation): 900 points/s at the edge, up to twice that past
+    it (`frames::edge_delta`).
+  - `View::scrolls` says on which axes the host's view scrolls. `Shown::reach` is the world point the host's canvas
+    reaches while a frame is held: the frame (or its resize preview) plus the zone and one scroll step, never short of
+    the view's end. So the view has room to scroll on, and the canvas does not shrink under a frame moved back.
+  - A resize keeps its handle when the view scrolls the corner out of sight.
+  - Folding: a frame in the layout folds only where the host asks for it (`WidgetFrame::fold_in_grid`); a frame that
+    cannot fold where it is drawn is opened (`FrameState::collapsed` cleared: a window folded and put back, or a saved
+    fold). Sandbox: "Fold in the layout" (on there; a change seeds the scene again).
+  - Tests: `the_edge_zones_scroll_toward_their_edge` (`frames.rs`); `tests/dash.rs`
+    (`a_panel_held_at_the_bottom_edge_scrolls_the_page_on_past_its_end`,
+    `a_panel_resized_at_the_bottom_edge_grows_past_it`); kittest
+    `a_frame_in_the_layout_folds_only_when_the_host_lets_it` (`tests/sandbox.rs`; its `Watch` follows a held body from
+    where it is let go); ve_frame's `a_frame_folds_in_a_grid_when_the_layout_asks_for_it`.
 
 ## Backdrop (`BACK`)
 
@@ -1960,8 +1813,16 @@ Code that lives in an app today and belongs here. Port the app in the same piece
 
 ## Dropped and superseded
 
-- **THM-19 Top bar brand strip** (`topbar::show`, `Brand::icon`, `Brand::connected`): replaced by the top bar `TopBar` (CHR-8), whose `Brand` takes a `Logo`; the breathing icon went with it.
-- **CHR-3 Anodised tint per app** (`ShellOptions::app_color`, the *Anodised tint* setting, `Tokens::anodised`, `Bars`): built in 0.34.4, removed on the owner's review of the picture; the chrome design keeps it out.
-- **DASH-7 Titled panel** (`ve_dash::panel()`): replaced by `ve_frame::WidgetFrame` (FRM-1, FRM-8).
-- **DASH-17 Panel header** (`ve_dash::Panel`, `PanelSize`, `SizeMode: From<PanelSize>`): replaced by
-  `WidgetFrame` with `.info`, `.about` and `.sizes` (FRM-1, FRM-2); the mesh dashboard app moved over in 0.63.0 (FRM-8).
+- **CHR-3 anodised-tint**: a per-app tint of the chrome (`ShellOptions::app_color`, the *Anodised tint* setting,
+  `Tokens::anodised`, `Bars`); removed because the chrome design keeps it out.
+- **DASH-7 titled-panel**: a dashboard panel with a title (`ve_dash::panel()`); replaced by `ve_frame::WidgetFrame`
+  (FRM-1, FRM-8).
+- **DASH-17 panel-header**: a panel header with size switches (`ve_dash::Panel`, `PanelSize`, `SizeMode:
+  From<PanelSize>`); replaced by `WidgetFrame` with `.info`, `.about` and `.sizes` (FRM-1, FRM-2), the mesh dashboard
+  app moved over (FRM-8).
+- **SETL-13 sandbox-shape-tiles**: the sandbox's shape tiles ("Add hexagon", "Add half hexagon", "Add triangle"),
+  its *shapes* and *tight* scenes and outline editing (`Outline`, `add_shape`, `vertex_ui`, `seed_shapes`); removed
+  when the sandbox became real `ve_frame` widgets only (SETL-2). The editing API stays in SETL-4, the scenes are
+  headless worlds in `ve_settle/tests/scenes.rs`.
+- **THM-19 topbar-brand-strip**: the top bar's brand strip with a breathing icon (`topbar::show`, `Brand::icon`,
+  `Brand::connected`); replaced by `TopBar` (CHR-8), whose `Brand` takes a `Logo`.
