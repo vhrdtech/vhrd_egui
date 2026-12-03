@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell::ShellOptions::fixed_colors`: an app pins its colours over the desktop theme; the Colours setting shows why it is off (CHR-15).
+
 ## [0.40.0] - 2026-12-02
 
 ### Added
