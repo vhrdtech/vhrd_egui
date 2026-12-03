@@ -406,7 +406,8 @@ fn every_item_can_fold_and_the_fold_stays_on_the_bar() {
 fn items_sit_below_the_strip() {
     for (theme, density) in COMBOS {
         let mut h = harness(Cfg::new(900.0, theme, density));
-        let _job = h.state().jobs.start("Spectrogram L3");
+        let job = h.state().jobs.start("Spectrogram L3");
+        job.set(0.3);
         h.run();
         let o = out(&h);
         let tokens = Tokens::of(&h.ctx, theme);
@@ -415,6 +416,26 @@ fn items_sit_below_the_strip() {
             assert!(
                 r.top() >= o.rect.top() + strip - 0.01,
                 "{id} reaches into the strip: {r:?}"
+            );
+        }
+    }
+}
+
+/// With no progress to show, no room is kept for the strip: the items sit centred in the bar, with or without a job.
+#[test]
+fn items_sit_centred_without_a_strip() {
+    for (theme, density) in COMBOS {
+        let mut h = harness(Cfg::new(900.0, theme, density));
+        let _job = h.state().jobs.start("Spectrogram L3");
+        h.run();
+        let o = out(&h);
+        assert!(o.progress.is_none(), "the job does not know its progress");
+        let px = 1.0 / h.ctx.pixels_per_point();
+        for (id, r) in &o.items {
+            let (above, below) = (r.top() - o.rect.top(), o.rect.bottom() - r.bottom());
+            assert!(
+                (above - below).abs() <= px + 0.01,
+                "{id} sits {above} below the top and {below} above the bottom: {r:?}"
             );
         }
     }
