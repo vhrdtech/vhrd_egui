@@ -1611,91 +1611,89 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
 
 ## Backdrop (`BACK`)
 
-The app background as its own piece. Playground:
-`cargo run -p ve_backdrop --example backdrop_playground`.
+The app background as its own piece (`ve_backdrop`). Playground: `cargo run -p ve_backdrop --example
+backdrop_playground`.
 
-- ✅ **BACK-1 Animated grid backdrop**: `ve_backdrop::Backdrop` draws a calm grid of dots or small squares
-  (`Mark`) that reacts to the pointer (a soft lens that pushes, grows and lights marks; a ring that spreads from a
-  click) and to widget frames (`Lit`: rectangle, corner radius, strength, `focused`, `floating`, an optional id
-  so changes fade): light gathers under and around frames, more under the focused or floating one. Two renderers
-  with the same math (`field.rs`, mirrored in `backdrop.wgsl`): the wgpu shader as an `egui_wgpu` paint callback
-  (`Backdrop::with_wgpu(render_state)`, `with_wgpu_target(render_state, ve_gpu::Target)` for multisampling or a depth buffer) and a CPU painter
-  of plain egui shapes for glow and wasm (`Backdrop::new()`, also `--no-default-features`); `set_renderer`
-  switches at run time. Colours from the `ve_theme` tokens of the current theme (`Colors::from_tokens`: marks
-  `line_strong` on `bg`, frames gather `accent`, the pointer `text_muted`), every number a field of `Settings`
-  (calm defaults, `sanitized`, optional `serde`), `Settings::ui` the form with a tooltip per control,
-  `Settings::reduced_motion` freezes it (no drift, lens, ripples or fades; frames still gather light). API for
-  whoever knows the frames (ve_frame later): `paint(painter, rect, &[Lit])`, `reserve` + `fill` (paint under
-  widgets laid out afterwards), `paint_background(ctx, ..)`, `shape`, and `light(ctx, Lit)` / `take_lit(ctx)` to
-  announce a frame from deep in the widget tree. Repaints are asked for only while something moves, at
-  `Settings::fps` for the drift. `ve_backdrop/src/`, unit tests there; `ve_backdrop/tests/ui.rs` (egui_kittest:
-  both renderers render and agree, reduced motion freezes, motion moves, the form, snapshots with a tolerance in
-  `tests/snapshots/`); `playground::Playground` and the `backdrop_playground` example. Limits: at most
-  `MAX_LIT` (32) frames reach the renderer (the strongest), `MAX_RIPPLES` (4) rings; one `Backdrop` is painted
-  once per frame (one uniform buffer); the picture is checked headless (wgpu test renderer) and was
-  seen by the user in a window on one of our dev PCs (Hyprland, 11 Oct 2026). Shader squares have their edges on pixel
-  boundaries, so they read as squares at 2 pt too (test `squares_differ_from_dots`). Not wired into `ve_app` or the template yet.
-- 🚧 **BACK-2 Emulated transparency**: `Settings::glass` draws a blurred copy of the desktop wallpaper under the
-  grid, dimmed by the theme's background (`glass_dim`, `glass_blur`), so a window looks like frosted glass also
-  where the compositor does not blur; `Settings::background_opacity` below 1 is the real thing for a transparent
-  window. Calm defaults: `glass_dim` 0.97 (a faint hint of the wallpaper through the theme), `glass_blur` 0.0 (no
-  blur, since without one the working resolution looked soft at 0.7). Per platform:
-  - *Wallpaper* (`wallpaper.rs`, `find`): `VE_WALLPAPER` or `Backdrop::set_wallpaper`, else Linux: omarchy's
-    `current/background` link, hyprpaper.conf (per output), a running swaybg's command line, KDE's appletsrc,
-    GNOME's gsettings (dark variant in dark theme); Windows: the `TranscodedWallpaper` file; macOS: System
-    Events through `osascript`; wasm: none. Decoded (png, jpeg, webp; size and memory limits) off the UI thread,
-    and blurred (three box blurs) on the UI thread (a millisecond or so once decoded). The working resolution
-    follows the blur (`wallpaper::working_width`): at no blur it decodes at the window's monitor resolution in
-    physical pixels (the position provider's monitor size, else the viewport's, else the image's own size),
-    shrinking towards `Settings::glass_min_width` as the blur grows, since a stronger blur hides the finer
-    detail anyway; `Settings::glass_max_side` and `glass_max_alloc` are the decoder's safety caps. Re-decoded
-    (on the worker thread, never in `ui()`) when the blur or the monitor estimate moves enough (quantized so a
-    small nudge does not restart it) without losing the picture already shown; `GlassStatus::Shown::working`
-    reports the resolution it settled on. One textured rectangle, so it works on wgpu and glow.
-  - *Position* (`position.rs`): lined up with the real wallpaper where the window's place is known: egui's
-    `inner_rect` on X11, Windows and macOS; on Hyprland `ve_backdrop::Hyprland` asks the compositor's sockets
-    directly (`j/clients` by pid and `j/monitors`: position, scale, rotation, output name) from a thread that
-    listens on the event socket and asks again after every burst of events, a few times a second while the
-    window floats (dragging sends no event), once a second otherwise; other compositors plug in through the
-    `PositionProvider` trait (`Backdrop::set_position_provider`; a `Placement` is a fixed one). Unknown
-    position (GNOME, KDE, sway on Wayland): the wallpaper is fitted to the window, silently.
-  - `Backdrop::glass_status` (`GlassStatus`, `text()`) says which file is shown, at what resolution, lined up
-    or fitted, or why none; `reload_wallpaper` looks again. Feature `glass` (default; pulls `image` and
-    `serde_json`).
-  Tests: parsers, blur, UV mapping, the working-resolution formula at no blur vs the old default blur, a fake
-  Hyprland on Unix sockets (`hyprland.rs`), egui_kittest for fitted, lined up, unreadable wallpaper, the glass
-  texture at no blur being at least the monitor's width, and two snapshots; `real_hyprland` and `real_desktop`
-  (ignored) ran against another of our dev PCs (Hyprland, rotated 2x panel, omarchy wallpaper: 0.1 s to read in release,
-  4 s in debug), and the playground with `--glass` showed the blurred wallpaper under the grid there
-  (screenshot, 11 Oct 2026); defaults and the low-resolution look were tried again on other dev PCs and
-  adjusted from that (user, 11 Oct 2026).
-  Missing: Windows and macOS lookups are written but never ran; swww / awww and sway position are not there;
-  a changed wallpaper is only picked up by `reload_wallpaper` (or a move to another output); whether the
-  compositor really blurs cannot be detected, so real or emulated is the app's or user's choice; only the
-  wallpaper is copied, windows behind ours are not (that needs a screen capture permission); several
-  monitors are assumed to show the same picture scaled to each (except hyprpaper's per-output lines); the
-  monitor's physical pixel count is only an estimate (the position provider's or the viewport's monitor size
-  times `pixels_per_point`), not read from the display hardware directly.
-
-- ✅ **BACK-3 Backdrop on the web** (dash-egui plan): `ve_backdrop` is a web crate (PLT-9);
-  only its `glass` feature is native (wallpaper files, Hyprland sockets) and that was already cfg'd off on wasm32.
-  - *Shader on WebGPU*: with `--features wgpu` on wasm32 the crate gives wgpu its WebGPU backend (a wasm32 target
-    section in `ve_backdrop/Cargo.toml`: `fragile-send-sync-non-atomic-wasm`, `std`, `webgpu`, `wgsl`, as a
-    dash's webgpu bundle has it; no naga WebGL path), since the workspace takes egui-wgpu without default
-    features and egui-wgpu 0.36 does not compile on the web without a backend. A WebGL2 bundle uses
-    `--no-default-features` and the CPU painter.
-  - *Gate*: `just check-wasm` clippies `ve_backdrop` twice (`--no-default-features`, `--features wgpu`);
-    `ve_backdrop/clippy.toml` has the web crates' disallowed-methods list, the native-only `wallpaper` and
-    `hyprland` modules and the kittests carry an allow.
-  - *Still, for a host that repaints on data*: the drift (`Settings::fps`) is the only steady repaint, ripples
-    and fades ask a 60th of a second while they run. `Settings::still()` turns all three off (no drift, no
-    ripples, a frame's light jumps), light comes from frames and the pointer lens only; `paint`, `fill` and
-    `paint_background` return whether they asked egui for a repaint, `Backdrop::repaint_after` says when.
-    Test `still_never_asks_for_a_repaint_with_the_pointer_at_rest` (lib.rs): 0 repaint requests over 5 s at
-    60 frames a second with the pointer resting over a lit frame (neither from the backdrop nor in egui's
-    output, after egui's own one pass that follows any input).
-  - *CPU painter cost* (`cargo run --release -p ve_backdrop --example backdrop_bench`, one egui shape per mark,
-    12 lit frames and the pointer, mean of 200 frames, release, Ryzen AI 9 HX 370 (one of our dev PCs), 13 Oct 2026):
+- ✅ **BACK-1 animated-grid-backdrop**: `ve_backdrop::Backdrop` draws a calm grid of dots or squares that reacts to the
+  pointer and to widget frames.
+  - Marks (`Mark`: dots or small squares) react to the pointer (a soft lens that pushes, grows and lights marks; a ring
+    that spreads from a click) and to widget frames (`Lit`: rectangle, corner radius, strength, `focused`, `floating`,
+    an optional id so changes fade): light gathers under and around frames, more under the focused or floating one.
+  - Two renderers with the same math (`field.rs`, mirrored in `backdrop.wgsl`): the wgpu shader as an `egui_wgpu` paint
+    callback (`Backdrop::with_wgpu(render_state)`; `with_wgpu_target(render_state, ve_gpu::Target)` for multisampling or
+    a depth buffer) and a CPU painter of plain egui shapes for glow and wasm (`Backdrop::new()`, also
+    `--no-default-features`); `set_renderer` switches at run time. Shader squares have their edges on pixel boundaries,
+    so they read as squares at 2 points too.
+  - Colours from the current theme's `ve_theme` tokens (`Colors::from_tokens`: marks `line_strong` on `bg`, frames
+    gather `accent`, the pointer `text_muted`).
+  - Settings: every number a field of `Settings` (calm defaults, `sanitized`, optional `serde`); `Settings::ui` is the
+    form, with a tooltip per control; `Settings::reduced_motion` freezes it (no drift, lens, ripples or fades; frames
+    still gather light). Repaints are asked for only while something moves, at `Settings::fps` (30) for the drift.
+  - API for whoever knows the frames: `paint(painter, rect, &[Lit])`, `reserve` + `fill` (paint under widgets laid out
+    afterwards), `paint_background(ctx, ..)`, `shape`, and `light(ctx, Lit)` / `take_lit(ctx)` to announce a frame from
+    deep in the widget tree.
+  - Limits: at most `MAX_LIT` (32) frames reach the renderer (the strongest) and `MAX_RIPPLES` (4) click rings; one
+    `Backdrop` is painted once per frame (one uniform buffer). Not wired into `ve_app` or the template.
+  - Code: `ve_backdrop/src/`; `playground::Playground` and the `backdrop_playground` example.
+  - Tests: unit tests in `ve_backdrop/src/`; `tests/ui.rs` (egui_kittest on the wgpu test renderer: `shader_renders`,
+    `fallback_painter_renders`, `shader_and_painter_agree`, `reduced_motion_freezes`, `motion_moves`,
+    `settings_form_has_tooltips_and_toggles`, `squares_differ_from_dots`; snapshots with a tolerance in
+    `tests/snapshots/`).
+- 🚧 **BACK-2 emulated-transparency**: frosted glass: a blurred copy of the desktop wallpaper under the grid, lined up
+  with the real one where the window's place is known.
+  - `Settings::glass` draws the wallpaper under the grid, dimmed by the theme's background (`glass_dim` 0.97: a faint
+    hint of it; `glass_blur` 0.0: no blur), so a window looks like frosted glass where the compositor does not blur.
+    `Settings::background_opacity` below 1 is the real thing for a transparent window. Feature `glass` (default; pulls
+    `image` and `serde_json`).
+  - Wallpaper (`wallpaper.rs`, `find`): `VE_WALLPAPER` or `Backdrop::set_wallpaper`; else on Linux omarchy's
+    `current/background` link, hyprpaper.conf (per output), a running swaybg's command line, KDE's appletsrc, GNOME's
+    gsettings (the dark variant in the dark theme); on Windows the `TranscodedWallpaper` file; on macOS System Events
+    through `osascript`; on wasm none.
+  - Decoding (png, jpeg, webp; size and memory limits) runs off the UI thread; the blur (three box blurs) runs on the UI
+    thread, about a millisecond once decoded. The working resolution follows the blur (`wallpaper::working_width`): at
+    no blur the window's monitor resolution in physical pixels (the position provider's monitor size, else the
+    viewport's, else the image's own), shrinking towards `Settings::glass_min_width` (320) as the blur grows;
+    `glass_max_side` and `glass_max_alloc` cap the decoder. A blur or monitor change beyond a quantized step decodes
+    again on the worker thread and keeps the picture shown meanwhile; `GlassStatus::Shown` reports the working
+    resolution.
+  - Position (`position.rs`): egui's `inner_rect` on X11, Windows and macOS. On Hyprland `ve_backdrop::Hyprland` asks
+    the compositor's sockets (`j/clients` by pid, `j/monitors`: position, scale, rotation, output name) from a thread
+    that listens on the event socket and asks again after every burst of events, a few times a second while the window
+    floats (dragging sends no event), once a second otherwise. Other compositors plug in through the `PositionProvider`
+    trait (`Backdrop::set_position_provider`; a `Placement` is a fixed one). Unknown position (GNOME, KDE, sway on
+    Wayland): the wallpaper is fitted to the window.
+  - `Backdrop::glass_status` (`GlassStatus`, `text()`) says which file is shown, at what resolution, lined up or fitted,
+    or why none; `reload_wallpaper` looks again. One textured rectangle, so it works on wgpu and glow.
+  - Tests: `wallpaper.rs` (parsers, blur, `working_width_follows_the_blur`); `glass.rs` (UV mapping); `hyprland.rs` (a
+    fake Hyprland on Unix sockets); `tests/ui.rs` (`glass_fits_the_wallpaper_to_the_window`,
+    `glass_lines_up_when_the_position_is_known`, `glass_without_a_wallpaper_falls_back`,
+    `glass_at_no_blur_is_at_least_monitor_resolution`, `snapshot_glass_dark`, `snapshot_glass_light`); the ignored
+    `real_hyprland` and `real_desktop` run against the desktop they are on (a wallpaper reads in 0.1 s in release, 4 s
+    in debug).
+  - Missing: the Windows and macOS lookups have never run; no swww / awww lookup and no sway position; a changed
+    wallpaper is picked up only by `reload_wallpaper` or a move to another output.
+  - Limits: whether the compositor really blurs cannot be detected, so real or emulated is the app's or the user's
+    choice; only the wallpaper is copied, not the windows behind (that needs a screen capture permission); several
+    monitors are assumed to show the same picture scaled to each (except hyprpaper's per-output lines); the monitor's
+    physical pixel count is an estimate (the position provider's or the viewport's monitor size times
+    `pixels_per_point`).
+- ✅ **BACK-3 backdrop-on-web**: `ve_backdrop` builds for the web: the shader on WebGPU, the CPU painter on WebGL2, and a
+  still mode for hosts that repaint on data.
+  - A web crate (PLT-9): only its `glass` feature is native (wallpaper files, Hyprland sockets), and it is cfg'd off on
+    wasm32.
+  - Shader on WebGPU: with `--features wgpu` on wasm32 the crate gives wgpu its WebGPU backend (a wasm32 target section
+    in `ve_backdrop/Cargo.toml`: `fragile-send-sync-non-atomic-wasm`, `std`, `webgpu`, `wgsl`, as a dash's WebGPU bundle
+    has it; no naga WebGL path), since the workspace takes egui-wgpu without default features and egui-wgpu 0.36 does
+    not compile on the web without a backend. A WebGL2 bundle uses `--no-default-features` and the CPU painter.
+  - Gate: `just check-wasm` clippies `ve_backdrop` twice (`--no-default-features`, `--features wgpu`);
+    `ve_backdrop/clippy.toml` has the web crates' disallowed-methods list; the native-only `wallpaper` and `hyprland`
+    modules and the kittests carry an allow.
+  - Still: the drift (`Settings::fps`) is the only steady repaint; ripples and fades ask for a repaint a 60th of a
+    second ahead while they run. `Settings::still()` turns all three off (no drift, no ripples, a frame's light jumps);
+    light comes from frames and the pointer lens only. `paint`, `fill` and `paint_background` return whether they asked
+    egui for a repaint; `Backdrop::repaint_after` says when.
+  - CPU painter cost (`cargo run --release -p ve_backdrop --example backdrop_bench`: one egui shape per mark, 12 lit
+    frames and the pointer, mean of 200 frames, release, Ryzen AI 9 HX 370; ranges for 1 and 2 pixels per point):
 
     | rect | marks | build | tessellate | vertices | indices |
     |---|---|---|---|---|---|
@@ -1704,112 +1702,565 @@ The app background as its own piece. Playground:
     | 1400 x 900, squares | 2624 | 0.71 ms | 0.37-0.42 ms | 21 000 | 78 750 |
     | 1920 x 1200, squares | 4840 | 1.54 ms | 0.56-0.66 ms | 38 288 | 143 580 |
 
-    (ranges: 1 and 2 pixels per point). Tessellation stays under 1 ms, so the marks are not batched into one
-    `Mesh`. The larger cost is *build*, sampling the field once per mark (`field.rs`), 1.5 ms at 1920 x 1200;
-    in wasm expect a few times that. Not measured in a browser yet.
-
-- ✅ **BACK-4 Notice ripples** (user, 18 Oct 2026): a widget that needs a look while it is out of
-  view (`Notice`: id, rect, `Severity` `Crit` or `Warn`, title) sends rings across the backdrop from its centre,
-  so the curve of a ring shows which way to scroll; they reuse the click ripples' field math, now per ring
-  (`Ring`: width, light, grow, push and colour, mirrored in `backdrop.wgsl` with `MAX_RINGS` 8 = 4 click + 4
-  notice rings, `MAX_NOTICE_RINGS`). Red for critical (`Colors::crit`), amber for warnings when
-  `Settings::notify_warn` (off by default). A ring starts where it first reaches the view (not at the widget) and
-  ends past the view's farthest corner; a new one every `Settings::notify_interval` (6 s) until the widget was
-  seen, then the live ones fade within 0.4 s. A round arrow on the view's edge points at the widget (tooltip:
-  title, severity, what a click does); a click on it or on a ring (on the bare backdrop, not on a frame) asks the
-  widget's owner to show it (`go_to`, `take_go_to`). Announced per frame with `notify` (read back with
-  `notices`), picked up by `Backdrop` by itself, so an app needs no code; `ve_frame` raises one for every frame
-  with a red LED (FRM-16). Settings in `Settings` (serde): `notify` (off: nothing), `notify_speed`,
-  `notify_interval`, `notify_width`, `notify_light`, `notify_warn`, a *Notices* section in the form;
-  `reduced_motion` leaves the arrows only; `still()` keeps them (rings repaint only while one is alive, and
-  between rings the backdrop asks for one repaint when the next is due). Both renderers, wasm too (`ctx` time,
-  no OS clock). Not on the phone layout of the dash, which builds no backdrop there. `ve_backdrop/src/notice.rs`
-  (unit tests: ring start, crossing and repeat, fade when seen, settings, click on the crest, arrow place, the
-  per-pass store), `field.rs` test `a_notice_ring_tints_marks_in_its_colour` (colour and curvature),
-  `tests/notice.rs` (kittest: the red ring in both renderers, shader and painter agree, off draws nothing,
-  reduced motion arrow only, click on arrow and ring, snapshot `backdrop_notice_ring`). Seen in the real dash
-  (the mesh dashboard app's own `App` fixture rendered through wgpu at 1240 × 640, backdrop *still*, a PC panel below the
-  fold forced red for the demo: the ring sweeps up through the gaps between panels, the arrow sits on the bottom
-  edge under it, a click on the arrow scrolls the panel into view and both go; 18 Oct 2026). Not yet watched in a
-  live window (the screen was locked then).
+  - Tessellation stays under 1 ms, so the marks are not batched into one `Mesh`. The larger cost is the build, sampling
+    the field once per mark (`field.rs`), 1.5 ms at 1920 x 1200; wasm is expected to take a few times that. Not measured
+    in a browser.
+  - Tests: `still_never_asks_for_a_repaint_with_the_pointer_at_rest` (`lib.rs`): with the pointer resting over a lit
+    frame at 60 frames a second, 0 repaint requests over 5 s, neither from the backdrop nor in egui's output after
+    egui's own pass that follows any input.
+  - Refs: dash-egui plan.
+- ✅ **BACK-4 notice-ripples**: a widget that needs a look while out of view sends rings across the backdrop from its
+  centre, with an arrow on the view's edge.
+  - `Notice` (id, rect, `Severity` `Crit` or `Warn`, title) is announced per frame with `notify` (read back with
+    `notices`); `Backdrop` picks it up by itself, so an app needs no code. `ve_frame` raises one for every frame with a
+    red LED (FRM-16).
+  - Rings reuse the click ripples' field math, per ring (`Ring`: width, light, grow, push and colour; mirrored in
+    `backdrop.wgsl`; `MAX_RINGS` 8 = `MAX_RIPPLES` 4 click + `MAX_NOTICE_RINGS` 4 notice rings). Red for critical
+    (`Colors::crit`), amber for warnings when `Settings::notify_warn` (off by default).
+  - A ring starts where it first reaches the view, not at the widget, and ends past the view's farthest corner, so its
+    curve shows which way to scroll. A new one comes every `Settings::notify_interval` (6 s) until the widget was seen;
+    then the live ones fade within 0.4 s.
+  - A round arrow on the view's edge points at the widget (tooltip: title, severity, what a click does). A click on it
+    or on a ring (on the bare backdrop, not on a frame) asks the widget's owner to show it (`go_to`, `take_go_to`).
+  - Settings (`Settings`, serde): `notify` (off: nothing), `notify_speed`, `notify_interval`, `notify_width`,
+    `notify_light`, `notify_warn`; a *Notices* section in the form. `reduced_motion` leaves the arrows only; `still()`
+    keeps them (rings repaint only while one is alive; between rings one repaint when the next is due).
+  - Both renderers, wasm too (egui's time, no OS clock). The dash's phone layout builds no backdrop, so it shows none.
+  - Code: `ve_backdrop/src/notice.rs`.
+  - Tests: unit tests in `notice.rs` (ring start, crossing and repeat, fade when seen, settings, click on the crest,
+    arrow place, the per-pass store); `field.rs` (`a_notice_ring_tints_marks_in_its_colour`: colour and curvature);
+    `tests/notice.rs` (`a_red_ring_crosses_the_view_from_below`, `shader_and_painter_draw_the_ring_alike`,
+    `notices_off_draw_nothing`, `reduced_motion_shows_the_arrow_only`, `a_click_on_the_arrow_asks_to_go_there`,
+    `a_click_on_the_ring_asks_to_go_there`, snapshot `backdrop_notice_ring`).
+  - Limits: checked headless only, in the mesh dashboard app through wgpu; not watched in a live window.
 
 ## Phosphor (`PHOS`)
 
-A digital-phosphor scope view made to show what an HDR screen adds (hobby side quest).
+A digital-phosphor scope view made to show what an HDR screen adds (`ve_phosphor`, a hobby side quest).
 
-- ✅ **PHOS-1 HDR phosphor scope**: `ve_phosphor::Phosphor` keeps a scope picture on the GPU: a compute shader rasterises the frame's sweeps (`Settings::sweeps_per_s`, up to 65 535 a frame) into atomic hit counts, a second pass folds them into a density that fades with the persistence (`d' = d·k + hits`, `k = exp(-dt/τ)`, or infinite) and an age (seconds since the last hit), a separable blur blooms what is above the threshold; `PhosphorView` draws it in an egui wgpu paint callback with a log tone map (`level = ln(1+d)/ln(1+full)`, luminance from the ghost floor to the side's peak, evenly in stops), HDR | SDR side by side (`Mode::Split`, the buffer at half width) or a draggable divider (`Mode::Wipe`), palettes phosphor / temperature / age, a dim dotted graticule. Scenes: clock with jitter, ringing, noise and rare runt (1e-5), spike (1e-6) and late edge (1e-4); spectrum persistence with a carrier 90 dB over the floor, harmonic, spur and a frequency-hopping burst every 3 s; eye diagram with ISI, marginal bits and spikes; streamed sweeps (`push_sweeps`). Tone map and decay maths in `tonemap.rs` (mirrored by `common.wgsl`, unit tests there), the parameter block in `gpu.rs` (tests). The demo (`ve_phosphor` binary, feature `host`, default on): `host.rs` drives winit + wgpu + `egui_wgpu::Renderer` itself (eframe's surface is always 8-bit) on `Rgba16Float` + `SurfaceColorSpace::ExtendedSrgb`, which holds what egui's gamma path writes, so egui is unchanged; a linear-only (scRGB) surface goes through an offscreen float target and `paint::Present`; no float surface falls back to egui's 8-bit format and says why (`choose`, unit tests); the headroom from `display_hdr_info` (EDR current, else potential while it ramps up; `--headroom`; assumed 8x where unknown), re-read every 0.5 s; `demo.rs` puts the scope and the controls in `ve_frame` frames, the mode in the status line; `headless.rs` renders PNGs (on `ve_gpu::headless`, `Rgba16Float`) and `--bench` (clock 679k, spectrum 331k, eye 1.1M waveforms/s on the M1 Max under Asahi Vulkan); `tests/gpu.rs` checks HDR > 1 and SDR ≤ 1 on a real GPU (skips without one); naga validates the WGSL in unit tests. Not run in a window yet: the macOS EDR check is by hand (README).
+- ✅ **PHOS-1 hdr-phosphor-scope**: a digital-phosphor scope on the GPU, shown HDR beside SDR on a float surface.
+  - `ve_phosphor::Phosphor` keeps the picture on the GPU: a compute shader rasterises the frame's sweeps
+    (`Settings::sweeps_per_s`, up to `Settings::MAX_SWEEPS_PER_FRAME`, 65 535 a frame) into atomic hit counts; a second
+    pass folds them into a density that fades with the persistence (`d' = d·k + hits`, `k = exp(-dt/τ)`, or infinite)
+    and an age (seconds since the last hit); a separable blur blooms what is above the threshold.
+  - `PhosphorView` draws it in an egui wgpu paint callback with a log tone map (`level = ln(1+d)/ln(1+full)`, luminance
+    from the ghost floor to the side's peak, evenly in stops): HDR | SDR side by side (`Mode::Split`, the buffer at half
+    width) or a draggable divider (`Mode::Wipe`), palettes phosphor / temperature / age (`Palette`), a dim dotted
+    graticule; `settings_ui` is the form.
+  - Scenes (`Scene`): a clock with jitter, ringing, noise and rare runt (1e-5), spike (1e-6) and late edge (1e-4);
+    spectrum persistence with a frequency-hopping burst every 3 s, a carrier 90 dB over the floor, a harmonic and a
+    spur; an eye diagram with ISI, marginal bits and spikes; streamed sweeps (`push_sweeps`).
+  - Code: the tone map and decay maths in `tonemap.rs`, mirrored by `common.wgsl` (change both together); the parameter
+    block in `gpu.rs`; shaders `compute.wgsl`, `bloom.wgsl`, `view.wgsl`.
+  - Host (`ve_phosphor` binary, feature `host`, default on): `host.rs` drives winit + wgpu + `egui_wgpu::Renderer`
+    itself (eframe's surface is always 8-bit) on `Rgba16Float` + `SurfaceColorSpace::ExtendedSrgb`, which holds what
+    egui's gamma path writes, so egui is unchanged. A linear-only (scRGB) surface goes through an offscreen float target
+    and `paint::Present`; without a float surface it falls back to egui's 8-bit format and says why (`choose`).
+  - Headroom from `display_hdr_info` (EDR current, else potential while it ramps up; `--headroom`; `ASSUMED_HEADROOM` 8x
+    where the display does not say), read again every 0.5 s. `demo.rs` puts the scope and the controls in `ve_frame`
+    frames, the mode in the status line.
+  - Headless: `headless.rs` renders PNGs (on `ve_gpu::headless`, `Rgba16Float`) and `--bench` (clock 679k, spectrum
+    331k, eye 1.1M waveforms/s on an M1 Max under Asahi Vulkan).
+  - Tests: unit tests in `tonemap.rs`, `gpu.rs` (the parameter block; naga validates the WGSL in `the_shaders_compile`),
+    `host.rs` (`choose`, `headroom_follows_edr`) and `paint.rs`; `tests/gpu.rs`
+    (`hdr_goes_past_white_and_sdr_stays_below_it`, on a real GPU, skipped without one).
+  - Limits: the window has not been run on a macOS EDR display; that check is by hand.
 
 ## SpaceMouse (`SPM`)
 
-3D mouse input for egui apps through spacenavd, and a pie menu on its buttons (`ve_spacemouse`, README there). First user: a sibling app's footprint review.
+3D mouse input for egui apps through spacenavd, and a pie menu on its buttons (`ve_spacemouse`, README there). Used by
+`ve_view3d` and a sibling app's footprint review.
 
-- ✅ **SPM-1 spacenavd client**: `SpaceMouse` reads spacenavd's socket (`/var/run/spnav.sock`, eight `i32`s per event: motion with six axes, button press and release) on a thread of its own in pure Rust, no libspnav; `poll` drains a channel per frame, `axes` and `held` are the state now, `with_repaint` asks egui for a frame per event. Reconnects every `Options::retry` (2 s) and says why it is down with the next step (`Status::Down`); a lost connection releases the held buttons and puts the axes at rest. `FakeSpacenavd` serves the same protocol for tests and for running without the device. `event.rs` (unit tests), `client.rs`, `fake.rs`, `tests/socket.rs`. Not checked against a real device yet.
-- ✅ **SPM-2 Mapping and calibrate step**: `Mapping` (serde; shared by every app through SPM-5): a raw axis and sign per `Output`, in what the content does (move right / up, grow, tilt forward, spin clockwise, turn clockwise on the screen: SPM-9), the `Convention` (content follows the puck by default: slide right and the page moves right, push away and it gets smaller, rock right and it turns clockwise on the screen; `Camera` turns every output around), full scale, dead zone, speeds, the left and right button numbers; `apply` gives a `Nav` per second, what the content does. `Calibration` asks for one physical `Motion` at a time (slide right, lift up, push away, tilt, rock, twist; hold about 2 s, let go) and each button once, records the events, takes the dominant axis and its sign, and derives the mapping from `Motion::drives`; it flags a mixed motion, an axis used twice or a too-short hold, and shows a table of what the page does with a redo per row and the convention choice (`calibration_ui`); the full scale is 80 % of the median peak. `mapping_ui` edits it by hand with live bars. `mapping.rs`, `calibrate.rs`, `settings_ui.rs` (unit tests), `tests/calibrate.rs`, `tests/convention.rs` (a calibration through the fake socket, the derived signs). The live calibration with the device is still to do.
-- ✅ **SPM-3 Pie menu**: `PieMenu` / `PieState` with the reference menu's behaviour: a tap fires the button's centre slot, a hold opens a ring at the pointer after 0.25 s, crossing the outer circle or a click fires the slot under the pointer (it flies off), the menu stays open while held so actions chain (re-armed in the centre), release closes, both buttons give a third ring; every slot shows its phosphor icon and name, a free or disabled slot says why below the circle; drawn on the foreground layer with ve_theme tokens, taking the clicks while open; names exposed to AccessKit. `pie.rs` (unit tests), `tests/pie.rs` (kittest with snapshot), the `demo` example.
-- 💡 **SPM-4 Icon animations**: the reference menu plays an animation on some icons once the menu has been held 1.3 s (spin, stretch along the diagonal, scissors that snip, a floppy that flies up). A `Slot::animation` drawn in `pie.rs`.
-- ✅ **SPM-5 One settings file and one panel for every app**: the mapping lives in `spacemouse.toml`, found as Cargo finds its config: `.config/spacemouse.toml` in the current folder and each parent, then `$XDG_CONFIG_HOME` / `~/.config/spacemouse.toml` (read once when the walk met it); merged per key, the nearest file winning (`axes` is one key); a broken file or a wrong type is skipped and said, an unknown key said (`Config`, `config.rs`). `Config::save` writes into one file the keys it had and those that differ from the farther files and defaults, and reports the keys a nearer file still overrides; `Config::adopt` moves an app's old per-app mapping into the user's file once, the file's own keys winning. `SettingsPanel` (`panel.rs`) is the one panel apps embed: Calibrate… (`CalibrateSteps::TwoD` / `Full`), the mapping with a *From* column (user, the project's folder, default, changed), the two saves of SPM-6, Reload, and the files found with their keys plus the places looked at under a fold. Ported: the `demo` example and ve_view3d's `view3d_demo` (eframe-persisted mappings gone), better_erc_app's footprint review (its `[spacemouse]` moved once). A pie slot editor is not in it: no app has one yet. Unit tests on temp folder trees in `config.rs`, `tests/panel.rs` (kittest).
-- ✅ **SPM-6 Save to ~/.config, Save locally, closing asks**: the panel's two save buttons, *Save to ~/.config* (the user's file) and *Save locally* (`.config/spacemouse.toml` in the current folder, made when missing), each off with the reason when nothing changed or no file can be named; the tooltip names the file and the keys it will then hold (`Config::plan`, no disk access), the note after saving names the file and the keys written (`Saved::line`). The changed keys show as *⚠ Unsaved* in the warning colour; a calibration taken is in use and unsaved until saved. `SettingsPanel::leave_guard` holds a window close with unsaved changes and asks: either save (then closes), *Close without saving*, *Stay*. `panel.rs`, `config.rs`; `tests/panel.rs` (kittest: both files written on a temp tree, the close question three ways). The demos call `leave_guard`; better_erc_app still has to.
-- ✅ **SPM-7 Pie names show in full**: 🐛 fixed: a slice's fill was drawn over the neighbour's name where it ran past its slice, and long names (better_erc's "Stop measuring the PDF · Shift+M") ran out of their slots. Now the fills go first and the names over them, and every name is fitted into its slot: one text size for the ring (and one for the centre) from the style's down to three quarters of it, a wrap width that breaks no word, checked row by row against the slice; where even the smallest size does not fit, the centre and then the ring grow (up to twice the style's), and the larger radii are the ones hit-tested (`PieState::radii`). The fit is cached in egui's memory per set of names. `pie.rs` (`fit_with`, `inside_slice`, `inside_half`), `tests/pie.rs` (`long_names_show_in_full`: better_erc-like names on ten slices, each inside its slice, none overlapping, snapshot).
-- ✅ **SPM-8 Compact pie**: after SPM-7 the slices got long; the menu is compact again, like the reference: a smaller ring (`PieStyle` 150 / 52), text 12 down to `MIN_SIZE` 10 and icons 20 (centre 11 and 16), the icon over the name, each name in at most `PieStyle::max_lines` rows (2; the narrow centre halves 3), and a slice's name may move out or in along its slice (five places) to where it fits. The ring still grows when nothing fits, so every name shows in full; better_erc's names take 178 instead of 237. `pie.rs` (`fit_with`, `fit_width`), `tests/pie.rs` (`long_names_show_in_full`: also at most two rows and a ring of at most 190).
-- ✅ **SPM-9 Rotation outputs on the screen axes**: 🐛 fixed: after a full calibration, sideways tilt (rock) and twist were swapped in ve_view3d and better_erc's model, tilt forward was right. The calibrate step filled the fourth output from the rock and the fifth from the twist, while the 3D view turned the fourth about the screen's vertical and the fifth on the screen. Now the three rotation outputs are the screen's axes, in the frame the puck is read in (x right, y up, z towards the viewer): `TiltForward` about x (rx), `SpinClockwise` about y (twist), `TurnClockwise` about z (rock); `Motion::drives` maps rock to `TurnClockwise` and twist to `SpinClockwise`, and `ve_view3d::nav_turn` is the one rotation every 3D consumer takes. The table and prompts say what the content does in full (its right side going down / coming towards you). Files from a full calibration before the fix need a new calibration (or the last two `[[axes]]` swapped). `mapping.rs`, `calibrate.rs`, `ve_view3d/src/camera.rs`; `ve_view3d/tests/puck_calibration.rs` (a real device's calibration through the fake socket into the camera, each motion turning the cube as its prompt said), `tests/convention.rs`.
+- ✅ **SPM-1 spacenavd-client**: `SpaceMouse` reads spacenavd's socket on a thread of its own, in pure Rust without
+  libspnav.
+  - Protocol: `/var/run/spnav.sock`, eight `i32`s per event: motion with six axes, button press and release
+    (`event.rs`).
+  - `poll` drains a channel per frame; `axes` and `held` are the state now; `with_repaint` asks egui for a frame per
+    event.
+  - Reconnects every `Options::retry` (2 s) and says why it is down with the next step (`Status::Down`); a lost
+    connection releases the held buttons and puts the axes at rest.
+  - `FakeSpacenavd` (`fake.rs`) serves the same protocol for tests and for running without the device.
+  - Code: `client.rs`, `event.rs`, `fake.rs`.
+  - Tests: unit tests in `event.rs`; `tests/socket.rs`.
+- ✅ **SPM-2 mapping-and-calibration**: a `Mapping` from raw axes to what the content does, derived by a guided calibrate
+  step or edited by hand.
+  - `Mapping` (serde; shared by every app through SPM-5): a raw axis and sign per `Output`, in what the content does
+    (move right / up, grow, tilt forward, spin clockwise, turn clockwise on the screen: SPM-9), the `Convention`, full
+    scale, dead zone, speeds, the left and right button numbers; `apply` gives a `Nav` per second.
+  - `Convention`: by default the content follows the puck (slide right and the page moves right, push away and it gets
+    smaller, rock right and it turns clockwise on the screen); `Convention::Camera` turns every output around.
+  - `Calibration` asks for one physical `Motion` at a time (slide right, lift up, push away, tilt, rock, twist; hold
+    about 2 s, let go) and each button once, records the events, takes the dominant axis and its sign, and derives the
+    mapping from `Motion::drives`. The full scale is 80 % of the median peak. It flags a mixed motion, an axis used
+    twice or a too-short hold.
+  - `calibration_ui` shows a table of what the page does, with a redo per row and the convention choice; `mapping_ui`
+    edits the mapping by hand with live bars.
+  - Code: `mapping.rs`, `calibrate.rs`, `settings_ui.rs`.
+  - Tests: unit tests in those files; `tests/calibrate.rs`, `tests/convention.rs` (a calibration through the fake
+    socket, the derived signs).
+- ✅ **SPM-3 pie-menu**: `PieMenu` / `PieState`, a pie menu on the device's buttons with the reference menu's behaviour.
+  - A tap fires the button's centre slot; a hold opens a ring at the pointer after 0.25 s (`PieStyle::tap_s`); crossing
+    the outer circle or a click fires the slot under the pointer (it flies off).
+  - The menu stays open while held, so actions chain (re-armed in the centre); release closes it; both buttons give a
+    third ring.
+  - Every slot shows its phosphor icon and name; a free or disabled slot says why below the circle.
+  - Drawn on the foreground layer with ve_theme tokens, taking the clicks while open; names exposed to AccessKit.
+  - Code: `pie.rs`; the `demo` example.
+  - Tests: unit tests in `pie.rs`; `tests/pie.rs` (kittest with snapshot).
+- 💡 **SPM-4 icon-animations**: icons in the pie menu animate once it has been held 1.3 s, as in the reference menu.
+  - The reference's animations: a spin, a stretch along the diagonal, scissors that snip, a floppy that flies up.
+  - Plan: a `Slot::animation` drawn in `pie.rs`.
+- ✅ **SPM-5 one-settings-file**: one `spacemouse.toml` for every app, found as Cargo finds its config, and one settings
+  panel apps embed.
+  - Lookup (`Config`, `config.rs`): `.config/spacemouse.toml` in the current folder and each parent, then
+    `$XDG_CONFIG_HOME` / `~/.config/spacemouse.toml` (read once when the walk met it); merged per key, the nearest file
+    winning (`axes` is one key). A broken file or a wrong type is skipped and said; an unknown key is said.
+  - `Config::save` writes into one file the keys it had and those that differ from the farther files and the defaults,
+    and reports the keys a nearer file still overrides. `Config::adopt` moves an app's old per-app mapping into the
+    user's file once, the file's own keys winning.
+  - `SettingsPanel` (`panel.rs`): Calibrate… (`CalibrateSteps::TwoD` / `Full`), the mapping with a *From* column (user,
+    the project's folder, default, changed), the two saves of SPM-6, Reload, and the files found with their keys plus
+    the places looked at under a fold.
+  - Users: the `demo` example, ve_view3d's `view3d_demo`, better_erc_app's footprint review.
+  - Limits: no pie slot editor, since no app has one.
+  - Tests: unit tests on temp folder trees in `config.rs`; `tests/panel.rs` (kittest).
+- ✅ **SPM-6 save-and-leave-guard**: the panel saves to ~/.config or locally, shows what is unsaved, and asks before a
+  window with unsaved changes closes.
+  - *Save to ~/.config* (the user's file) and *Save locally* (`.config/spacemouse.toml` in the current folder, made when
+    missing; `SaveTarget::User`, `SaveTarget::Local`), each off with the reason when nothing changed or no file can be
+    named.
+  - The tooltip names the file and the keys it will then hold (`Config::plan`, no disk access); the note after saving
+    names the file and the keys written (`Saved::line`).
+  - The changed keys show as *Unsaved* in the warning colour; a calibration taken is in use and unsaved until saved.
+  - `SettingsPanel::leave_guard` holds a window close with unsaved changes and asks: save (then close), *Close without
+    saving* or *Stay*. The demos and better_erc_app call it.
+  - Code: `panel.rs`, `config.rs`.
+  - Tests: `tests/panel.rs` (kittest: both files written on a temp tree, the close question three ways).
+- ✅ **SPM-7 pie-names-in-full**: every slot's name in the pie menu shows in full, and no slice covers a neighbour's
+  name.
+  - The fills are drawn first and the names over them.
+  - Every name is fitted into its slot: one text size for the ring and one for the centre, from the style's down to
+    `MIN_SIZE` (SPM-8), with a wrap width that breaks no word, checked row by row against the slice. Where even the
+    smallest size does not fit, the centre and then the ring grow (up to twice the style's), and the larger radii are
+    the ones hit-tested (`PieState::radii`).
+  - The fit is cached in egui's memory until a name or the style changes.
+  - Code: `pie.rs` (`fit_with`, `inside_slice`, `inside_half`).
+  - Tests: `tests/pie.rs` (`long_names_show_in_full`: better_erc-like names on ten slices, each inside its slice, none
+    overlapping, snapshot).
+- ✅ **SPM-8 compact-pie**: the pie menu is compact like the reference: a smaller ring, smaller text and icons, names in
+  at most two rows.
+  - `PieStyle` defaults: ring 150, centre 52; text 12 (centre 11) down to `MIN_SIZE` 10; icons 20 (centre 16); the icon
+    over the name.
+  - Each name takes at most `PieStyle::max_lines` rows (2; the narrow centre halves one more), and a slice's name may
+    move out or in along its slice (five places) to where it fits.
+  - The ring still grows when nothing fits, so every name shows in full; better_erc's names take a ring of 178.
+  - Code: `pie.rs` (`fit_with`, `fit_width`).
+  - Tests: `tests/pie.rs` (`long_names_show_in_full`: at most two rows and a ring of at most 190).
+- ✅ **SPM-9 rotation-on-screen-axes**: the three rotation outputs are the screen's axes, so rock and twist turn 3D views
+  the way the prompts say.
+  - In the frame the puck is read in (x right, y up, z towards the viewer): `TiltForward` about x (rx), `SpinClockwise`
+    about y (twist), `TurnClockwise` about z (rock); `Motion::drives` maps rock to `TurnClockwise` and twist to
+    `SpinClockwise`.
+  - `ve_view3d::nav_turn` is the one rotation every 3D consumer takes.
+  - The calibrate step's table and prompts say what the content does in full (its right side going down / coming towards
+    you).
+  - Code: `mapping.rs`, `calibrate.rs`, `ve_view3d/src/camera.rs`.
+  - Tests: `ve_view3d/tests/puck_calibration.rs` (a real device's calibration through the fake socket into the camera,
+    each motion turning the cube as its prompt said); `tests/convention.rs`.
 
 ## 3D view (`V3D`)
 
-A 3D view of meshes for egui apps (`ve_view3d`, README there). It knows meshes, not CAD files. First user: a sibling app's footprint review, which shows STEP models and measures their faces.
+A 3D view of meshes for egui apps (`ve_view3d`, README there). It knows meshes, not CAD files. First user: a sibling
+app's footprint review, which shows STEP models and measures their faces.
 
-- ✅ **V3D-1 3D view widget**: `View3d` shows a `Scene` of `Mesh`es (triangles grouped into faces with ids and colours), `LineSet`s (edges as polylines with ids) and overlay `Mark`s (points and segments with labels, drawn over the model by egui's painter). Rendering is offscreen into a texture of its own with depth and 4x MSAA through egui_wgpu's render state (`register_native_texture`), shown as an egui image; a frame is rendered only when the camera, size, hover, selection or scene changed. Faces: headlight with a faint specular and a soft light from above, two-sided; edges: instanced screen-space quads of a fixed width in points, pulled toward the eye, clipped at the near plane; `Rgba8Unorm` target with sRGB encoding in the shader, as egui 0.36 samples its textures. `Camera` (serde): turntable orbit, pan that follows the pointer, zoom about the point under the pointer, fit, top / bottom / front / back / left / right / iso, perspective or orthographic, clip planes from the scene's bounds, the SpaceMouse's `Nav` on all six axes (`View3d::navigate`). `Picker`: a ray against the triangles, a BVH past 10,000 triangles, edges within a tolerance that no face hides; `Pick` names mesh, face, triangle, edge and point. Hover and selection (click, ctrl+click, up to 16 highlighted), double-click centres on a point, the view menu on right-click (`menu_ui`), a note in the view without wgpu. `camera.rs`, `pick.rs`, `scene.rs`, `shapes.rs` (unit tests), `gpu.rs`, `view3d.wgsl`, `view.rs`, `tests/render.rs` (kittest on a real GPU, an iso snapshot), the `view3d_demo` example (board, chip, capacitor, ball, two-click measure, a 176,000-triangle ball). Not checked with a real SpaceMouse or on the web yet.
-- ✅ **V3D-2 Measure dX dY dZ and what the faces say**: `Measurement::between(a, b, scene)` gives the signed offset along X, Y and Z, the distance, and a `Relation`: two parallel flat faces (normals within 0.5°) their gap along the normal, two points on one cylindrical face (all normals square to one axis) its diameter from the picks' blended normals; a sphere or an edge pick gives none. `line` writes it as the footprint review's ruler does (`12.345 mm · dx … · dy … · dz …`), `label` for the segment mark. `measure.rs` (unit tests on a board, a cylinder, a sphere); the `view3d_demo` shows dX, dY, dZ, the distance and the relation.
-- ✅ **V3D-3 Snap to a side**: `axis_rotations` (the 24 signed-permutation rotations), `nearest_axis_rotation` (the smallest turn, on the quaternion's side for a short slerp), `angle_to_nearest`, `SnapAnim` (ease-out slerp over `SnapSettings::duration`, landing exactly on the side), `Release` (a turn let go), `SnapSettings` with its `ui` (`snap.rs`). `View3d::snap` (off by default, a checkbox and the time in the view menu): a SpaceMouse turn or an orbit drag that lets go finishes onto the nearest side; Alt held at release keeps the free angle; a pan or a zoom never snaps. `View3d::paint_overlay` renders the scene through the camera into a rectangle with a tint and no input (a layer over a drawing), `View3d::render_offscreen` renders it without showing it and hands over the egui texture and the wgpu view (for an app's blend pass), `Camera::set_ortho_scale` / `points_per_unit` fix the scale. Tests: `snap.rs` (unit: the 24, the nearest from given rotations, the easing), `tests/snap.rs` (kittest: puck release, drag release, Alt, off), `tests/render.rs` (the overlay at 20 points per unit on a real GPU). First user: better_erc_app's model over the page (P2503).
-- ✅ **V3D-4 X-ray: hidden edges and see-through faces**: `View3d::xray` (off by default; a checkbox in the view menu and `xray_ui`) fades the faces to `View3dStyle::xray_opacity` over a depth prepass (premultiplied alpha, only the nearest surface) and draws the edges behind them with a reversed depth test, thinner (`hidden_width`) and solid or dashed (`HiddenEdges`, a setting); visible edges stay as they were. A hidden edge picks in X-ray (`Picker::pick_through`). Works in `show`, `paint_overlay` and `render_offscreen`. `gpu.rs` (three pipelines), `view3d.wgsl` (`vs_edge_hidden`, `fs_edge_hidden`), `view.rs`; tests: `pick.rs` (a hidden edge picks through), `tests/render.rs` (faded faces, a solid thin and a broken dashed hidden edge, visible edges unchanged, a hidden edge hovered). First user: better_erc_app's 3D view and model over the page (P2503).
-- ✅ **V3D-5 Orthographic or perspective, the field of view a setting**: `View3d::projection_ui` (and `projection_ui` for a camera kept outside a view) switches orthographic and perspective and sets the vertical field of view (5° to 120°), disabled in orthographic with the reason; the view menu shows it. `Camera::set_fov_y` keeps the scale at the target, so only the depth looks different; `Camera::set_scale` fixes the scale at the target and keeps the projection (in perspective the scale holds only on the target's plane), `Camera::magnification` says how much larger a nearer point looks. Tests: `camera.rs` (the scale at the target through fov changes and the switch, a nearer point's magnification), `tests/projection.rs` (kittest: the switch, the field of view disabled in orthographic). First user: better_erc_app's 3D view and model over the page (P2503).
+- ✅ **V3D-1 3d-view-widget**: `View3d` shows meshes, edges and labelled marks with an orbit camera, picking and the
+  SpaceMouse.
+  - Scene: a `Scene` of `Mesh`es (triangles grouped into faces with ids and colours), `LineSet`s (edges as polylines
+    with ids) and overlay `Mark`s (points and segments with labels, drawn over the model by egui's painter).
+  - Rendering: offscreen into a texture of its own with depth and 4x MSAA through egui_wgpu's render state
+    (`register_native_texture`), shown as an egui image; a frame renders only when the camera, size, hover, selection or
+    scene changed. `Rgba8Unorm` target with sRGB encoding in the shader.
+  - Look: faces two-sided, lit by a headlight with a faint specular and a soft light from above; edges are instanced
+    screen-space quads of a fixed width in points, pulled toward the eye, clipped at the near plane.
+  - `Camera` (serde): turntable orbit, pan that follows the pointer, zoom about the point under the pointer, fit, top /
+    bottom / front / back / left / right / iso, perspective or orthographic, clip planes from the scene's bounds; the
+    SpaceMouse's `Nav` on all six axes (`View3d::navigate`).
+  - `Picker`: a ray against the triangles, a BVH past 10,000 triangles (`Picker::BVH_THRESHOLD`), edges within a
+    tolerance that no face hides; a `Pick` names mesh, face, triangle, edge and point. Hover and selection (click,
+    ctrl+click, up to 16 highlighted), double-click centres on a point, the view menu on right-click (`menu_ui`), a note
+    in the view without wgpu (`View3d::without_gpu`).
+  - Code: `ve_view3d/src/` (`camera.rs`, `pick.rs`, `scene.rs`, `shapes.rs`, `gpu.rs`, `view3d.wgsl`, `view.rs`); the
+    `view3d_demo` example (board, chip, capacitor, ball, two-click measure, a 176,000-triangle ball).
+  - Tests: unit tests in `camera.rs`, `pick.rs`, `shapes.rs`; `ve_view3d/tests/render.rs` (kittest on a real GPU,
+    `snapshot_of_the_iso_view`); `tests/puck_calibration.rs` (a calibration through a fake spacenavd turns the view as
+    its prompts said, SPM-9).
+  - Not checked with a real SpaceMouse or on the web.
+- ✅ **V3D-2 measure-dx-dy-dz**: between two picks, the offset along X, Y and Z, the distance, and what the two faces
+  say.
+  - `Measurement::between(a, b, scene)` gives the signed offsets, the distance and a `Relation`.
+  - `Relation`: two parallel flat faces (normals within 0.5°) give their gap along the normal; two points on one
+    cylindrical face (all normals square to one axis) give its diameter from the picks' blended normals; a sphere or an
+    edge pick gives none.
+  - `line` writes it as the footprint review's ruler does (`12.345 mm · dx … · dy … · dz …`), `relation_line` the
+    relation, `label` the segment mark's text.
+  - Code: `ve_view3d/src/measure.rs`; the `view3d_demo` shows dX, dY, dZ, the distance and the relation.
+  - Tests: `measure.rs` (`delta_and_distance_are_signed_in_the_models_axes`,
+    `top_and_bottom_of_a_board_are_parallel_faces`, `two_points_on_a_cylinder_give_its_diameter`,
+    `a_sphere_is_no_cylinder`).
+- ✅ **V3D-3 snap-to-side**: a turn that lets go finishes, eased, onto the nearest of the 24 axis-aligned orientations.
+  - `axis_rotations` (the 24 signed-permutation rotations), `nearest_axis_rotation` (the smallest turn, on the
+    quaternion's side for a short slerp), `angle_to_nearest`, `SnapAnim` (ease-out slerp over `SnapSettings::duration`,
+    0.25 s, landing exactly on the side), `Release` (a turn let go), `SnapSettings::ui`.
+  - `View3d::snap` (off by default; a checkbox and the time in the view menu): a SpaceMouse turn or an orbit drag that
+    lets go snaps; Alt held at release keeps the free angle; a pan or a zoom never snaps.
+  - `View3d::paint_overlay` renders the scene through the camera into a rectangle with a tint and no input (a layer over
+    a drawing); `View3d::render_offscreen` renders it without showing it and hands over the egui texture and the wgpu
+    view (for an app's blend pass); `Camera::set_ortho_scale` and `points_per_unit` fix the scale.
+  - Code: `ve_view3d/src/snap.rs`, `view.rs`.
+  - Tests: `snap.rs` (the 24, the nearest from given rotations, the easing, the release); `tests/snap.rs` (kittest: puck
+    release, drag release, Alt, off); `tests/render.rs` (`the_overlay_draws_at_its_scale`: 20 points per unit on a real
+    GPU).
+  - Refs: first user better_erc_app's model over the page (P2503).
+- ✅ **V3D-4 xray-hidden-edges**: X-ray fades the faces and draws the edges behind them thinner, solid or dashed.
+  - `View3d::xray` (off by default; a checkbox in the view menu and `xray_ui`) fades the faces to
+    `View3dStyle::xray_opacity` (0.25) over a depth prepass (premultiplied alpha, only the nearest surface).
+  - Hidden edges: a reversed depth test, thinner (`View3dStyle::hidden_width`, 0.6), solid or dashed
+    (`HiddenEdges::Thin`, `Dashed` by default); visible edges stay as they are.
+  - A hidden edge picks in X-ray (`Picker::pick_through`). Works in `show`, `paint_overlay` and `render_offscreen`.
+  - Code: `gpu.rs` (the depth, faded and hidden-edge pipelines), `view3d.wgsl` (`vs_edge_hidden`, `fs_edge_hidden`),
+    `view.rs`.
+  - Tests: `pick.rs` (`a_visible_edge_wins_and_a_hidden_one_does_not`: a hidden edge picks through), `tests/render.rs`
+    (`xray_shows_the_edges_behind_the_faces`: faded faces, a solid thin and a dashed hidden edge, visible edges
+    unchanged, a hidden edge hovered).
+  - Refs: first user better_erc_app's 3D view and model over the page (P2503).
+- ✅ **V3D-5 ortho-or-perspective**: orthographic or perspective projection, with the vertical field of view a setting.
+  - `View3d::projection_ui` (and `projection_ui` for a camera kept outside a view) switches the projection and sets the
+    field of view (`Camera::FOV_MIN` 5° to `FOV_MAX` 120°), off in orthographic with the reason; the view menu shows it.
+  - `Camera::set_fov_y` keeps the scale at the target, so only the depth looks different; `Camera::set_scale` fixes the
+    scale at the target and keeps the projection (in perspective it holds only on the target's plane);
+    `Camera::magnification` says how much larger a nearer point looks.
+  - Tests: `camera.rs` (`the_scale_at_the_target_holds`), `tests/projection.rs` (`the_switch_and_the_field_of_view`).
+  - Refs: first user better_erc_app's 3D view and model over the page (P2503).
 
 ## GPU building blocks (`GPU`)
 
-wgpu building blocks for egui widgets that draw more than egui's shapes carry cheaply (`ve_gpu`, README there). Generic: no app's types. First user: eventfull's lanes (event glyphs, series envelopes). ve_backdrop (`Target`), ve_view3d (`GrowBuffer` for the scene) and ve_phosphor (`GrowBuffer` for streamed sweeps, the headless harness) are on it.
+wgpu building blocks for egui widgets that draw more than egui's shapes carry cheaply (`ve_gpu`, README there). Generic:
+no app's types. First user: eventfull's lanes (event glyphs, series envelopes). ve_backdrop (`Target`), ve_view3d
+(`GrowBuffer` for the scene) and ve_phosphor (`GrowBuffer` for streamed sweeps, the headless harness) are on it.
 
-- ✅ **GPU-1 Paint-callback plumbing**: `Target` (egui's pass: format, multisampling, depth; colour target with egui's blend), `ScreenUniform` and `COMMON_WGSL` (points to pixels at the frame's pixels per point, egui's colours, rounding and box-filter coverage, linear output on sRGB targets), `GrowBuffer` (grows to a power of two, reused), `RetainedCallback` (one callback handed to egui each frame for a reference count). `install` / `install_with` / `install_in` put the pipelines into egui_wgpu's callback resources; `frame_stats` reads what the last frame drew and uploaded (`ve_gpu/src/plumbing/`, `renderer.rs`).
-- ✅ **GPU-2 Shape batch**: `Batch` draws instanced shapes in the order added, through one paint callback: rects with corner radius and an inner stroke (`RectStyle`), segments with width and dashes (`LineStyle`, `Dash`), diamonds with fill and stroke, hatching with width, period, slant and an anchor so a caller keeps it in phase with its own axis (`Hatch`). Antialiasing in the shader; rects and axis-aligned segments round to pixels as egui's tessellator does (`snap`). Per-batch clip within the painter's. All batches of a frame go up in one write per buffer; a warm frame allocates nothing in ve_gpu's code (feature `alloc-count`, `ve_gpu_benchmarks` test). Shaders within wgpu's downlevel WebGL2 limits (naga GLSL ES 3.0 test, a device held to the WebGL2 limits). Snapshots of each primitive in both themes and at two pixels a point (`ve_gpu/tests/it/`).
-- ✅ **GPU-3 Range columns**: `Batch::columns` draws a run of `Column`s (x, lowest, highest, mean) mapped by `ColumnStyle` (a linear value map, clip, colours): the band of whole pixels from lowest to highest (columns of one pixel folded into one, at least a pixel high), the two edges as egui strokes a line of their width (GPU-7), mitred at joins, the mean line; each part optional (`shaders/columns.wgsl`).
-- ✅ **GPU-4 Headless harness**: `headless::Headless` picks an adapter (`AdapterPick`: GPU, software, any), renders egui frames into an offscreen target through egui's renderer with ve_gpu installed, reads the pixels back as a `ColorImage` and times each step (`FrameTimes`: UI, tessellation, prepare, encode, wall, GPU pass from timestamps where the adapter has them); `webgl2_limits` holds the device to WebGL2's limits. `HeadlessOptions::format` picks another target format (`Rgba16Float`), `read_f32` reads float pixels back. Native only.
-- ✅ **GPU-5 Columns down y**: `ColumnStyle::axis` (`Axis::X`, `Axis::Y`) runs a column run along x or y, values across it (`ColumnStyle::across_lo`, `across_hi`, `Column::along`): band, edges and mean turned in `columns.wgsl` (`place`), for timelines with time down.
-- ✅ **GPU-6 Gradient rect**: `Batch::gradient` fills a rect from one colour to another along x or y, antialiased, corners on whole pixels (`KIND_GRADIENT` in `shapes.wgsl`).
-- ✅ **GPU-7 Column edges of a width**: `ColumnStyle::edge` is a `Stroke`: the edges are drawn its width in points as egui strokes an open line (`stroke_path`). Wider than 0.9 pixels: a core a pixel narrower than the line, a pixel of fade either side and past each end; thinner: a ridge of the colour times the width in pixels, without ends. A column run keeps its look at 2 pixels a point (eventfull TL-96). `columns.wgsl` (`edge`: three rings of four vertices, sixteen triangles a piece); `tests/it/render.rs` (`*_edges_match_egui`: 1 point at 2 pixels a point, 2.5 points, 0.3 points and the hairline, each pixel for pixel against egui's painter).
+- ✅ **GPU-1 paint-callback-plumbing**: what any wgpu paint callback in egui needs: target, screen uniform, buffers, a
+  retained callback.
+  - `Target`: egui's pass (format, multisampling, depth); colour target with egui's blend.
+  - `ScreenUniform` and `COMMON_WGSL`: points to pixels at the frame's pixels per point, egui's colours, rounding and
+    box-filter coverage, linear output on sRGB targets.
+  - `GrowBuffer` grows to a power of two and is reused; `RetainedCallback` is one callback handed to egui each frame for
+    a reference count.
+  - `install`, `install_with`, `install_in` put the pipelines into egui_wgpu's callback resources (`is_installed`);
+    `frame_stats` reads what the last frame drew and uploaded (`FrameStats`).
+  - Code: `ve_gpu/src/plumbing/`, `renderer.rs`.
+- ✅ **GPU-2 shape-batch**: `Batch` draws instanced shapes in the order added through one paint callback, antialiased in
+  the shader.
+  - Shapes: rects with corner radius and an inner stroke (`RectStyle`), segments with width and dashes (`LineStyle`,
+    `Dash`), diamonds with fill and stroke, hatching with width, period, slant and an anchor that keeps it in phase with
+    the caller's axis (`Hatch`).
+  - Rects and axis-aligned segments round to pixels as egui's tessellator does (`snap`). Per-batch clip within the
+    painter's (`set_clip`).
+  - All batches of a frame go up in one write per buffer; a warm frame allocates nothing in ve_gpu's code (feature
+    `alloc-count`, `FrameStats::allocations`).
+  - Shaders stay within wgpu's downlevel WebGL2 limits: no storage buffers.
+  - Code: `ve_gpu/src/batch/`, `shaders/shapes.wgsl`.
+  - Tests: `ve_gpu/tests/it/render.rs` (pixels, clip, order, 2 pixels a point, one upload per frame, the software
+    adapter, `every_scene_draws_within_webgl2_limits`), `tests/it/shaders.rs` (naga GLSL ES 3.0, no storage buffers),
+    `tests/it/snapshots.rs` (each primitive in both themes and at 2 pixels a point),
+    `ve_gpu_benchmarks/tests/it/main.rs` (`a_warm_frame_allocates_nothing`).
+- ✅ **GPU-3 range-columns**: `Batch::columns` draws a run of `Column`s, each a value's lowest, highest and mean, as
+  band, edges and mean line.
+  - `Column` (`along`, `min`, `max`, `mean`) mapped by `ColumnStyle`: a linear value map (`value_lo`, `value_hi` onto
+    `across_lo`, `across_hi`), clip, colours.
+  - The band covers whole pixels from lowest to highest, at least a pixel high; columns of one pixel fold into one.
+  - The two edges are egui strokes of their width (GPU-7), mitred at joins; then the mean line. Each part is drawn only
+    when its colour is not transparent.
+  - Code: `ve_gpu/src/batch/columns.rs`, `shaders/columns.wgsl`.
+  - Tests: `tests/it/render.rs` (`a_band_spans_the_mapped_values_in_whole_pixels`, `edges_and_mean_follow_the_columns`).
+- ✅ **GPU-4 headless-harness**: renders egui frames with ve_gpu offscreen, reads the pixels back and times each step.
+  - `headless::Headless` picks an adapter (`AdapterPick`: `Gpu`, `Software`, `Any`) and renders through egui's renderer
+    with ve_gpu installed; `read` gives a `ColorImage`.
+  - `FrameTimes`: `ui`, `tessellate`, `prepare`, `encode`, `wall`, and `gpu` from timestamps where the adapter has them.
+  - `HeadlessOptions`: `webgl2_limits` holds the device to WebGL2's limits; `format` picks another target format
+    (`Rgba16Float`), read back with `read_f32`.
+  - Native only. Code: `ve_gpu/src/headless.rs`.
+  - Tests: `tests/it/render.rs` (`a_float_target_reads_back_values_past_white`).
+- ✅ **GPU-5 columns-down-y**: a column run along y with values across x, for timelines with time down.
+  - `ColumnStyle::axis` (`Axis::X`, `Axis::Y`); values across it (`ColumnStyle::across_lo`, `across_hi`), position along
+    it `Column::along`.
+  - Band, edges and mean are turned in `columns.wgsl` (`place`).
+  - Tests: `tests/it/render.rs` (`a_band_down_y_spans_the_mapped_values_across_x`,
+    `edges_and_mean_follow_columns_down_y`).
+- ✅ **GPU-6 gradient-rect**: `Batch::gradient` fills a rect from one colour to another along x or y.
+  - Antialiased, corners on whole pixels (`KIND_GRADIENT` in `shapes.wgsl`).
+  - Tests: `tests/it/render.rs` (`a_gradient_runs_from_its_start_colour_to_its_end_colour`).
+- ✅ **GPU-7 column-edge-width**: column edges drawn at a stroke's width in points, as egui strokes an open line.
+  - `ColumnStyle::edge` is a `Stroke`, drawn as egui's `stroke_path` draws an open line.
+  - Wider than 0.9 pixels: a core a pixel narrower than the line, a pixel of fade either side and past each end.
+    Thinner: a ridge of the colour times the width in pixels, without ends.
+  - A column run keeps its look at 2 pixels a point (eventfull TL-96).
+  - Code: `columns.wgsl` (`edge`: three rings of four vertices, sixteen triangles a piece).
+  - Tests: `tests/it/render.rs` (`edges_one_point_wide_match_egui_at_two_pixels_a_point`, `thick_edges_match_egui`,
+    `thin_edges_match_egui`, `hairline_edges_match_egui`: 1 point at 2 pixels a point, 2.5 points, 0.3 points and the
+    hairline, pixel for pixel against egui's painter).
 
 ## App chrome (`CHR`)
 
-The application chrome every app shares: top bar, side panels, bottom bar, menus, command palette, keyboard. Built piece by piece (K1 to K13 of the chrome design); the parts sit in the existing crates.
+The application chrome every app shares: top bar, side panels, bottom bar, menus, command palette, keyboard. Pieces K1
+to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`, `ve_update`, `ve_shell` and `ve_app`.
 
-- ✅ **CHR-1 Action registry and keymap**: `ve_basics::actions`. An `Action` (stable id, title, menu group path, icon slot, default chords, order, help line, keyboard scope, mnemonic, repeat on hold, toggle, destructive; where it is declared) is declared with `const` builders in the module that owns it and registers itself with `inventory::submit!` (re-exported); `Actions::from_registry()` collects them, `from_list` takes an explicit set, `ids()` lets a test compare the registered set with the expected list. Declaration problems are reported, never a panic: bad or repeated ids (the first by file and line is kept, whatever the link order), groups with an empty part or another spelling of a menu, a mnemonic not in the title or taken in its menu, chords that do not parse or are taken, Enter on a destructive action, a global Alt+letter that opens a top-level menu (`menu_mnemonic`); `warnings()` names chords a text field keeps (Ctrl+C, Ctrl+Z). State: `set_enabled(id, Err(reason))` (trigger and key presses return `Refused::Disabled` with it), `set_checked` for toggles, `set_scopes` for the active keyboard regions; `ActionState` gives keys, default keys, enabled, checked. Dispatch: `handle_input(ctx)` at the frame's start takes bound presses, and the platform's Copy, Cut and Paste (with the pasted text, at most `PASTED_BYTES_MAX`, else `Refused::PasteTooLarge`), out of the input with the text they would type, and runs handlers (`on`, `FnMut(&Fired)`) after egui's lock is released, or queues `Fired` for `take_fired()` (bounded, drops counted). `Focus` decides what stays with widgets, taken as it was before egui handled the frame's input (`attach` installs an input hook that records it), so Escape leaves a field, widget or popup only: a text field keeps typing, its editing chords, Copy, Cut, Paste and macOS Option chords; a focused widget or open popup keeps Enter, Space, Escape, Tab and arrows. Scoped chords win inside their scope; punctuation matches with the Shift its layout needs. `Chord` parses `Ctrl+Shift+S` in any case, where `Ctrl` (also `Cmd`) is the platform's command key (`Platform`, `Chord::of_press`, `label`); one key per chord, no sequences. The keymap file is TOML (`"file.save" = "Ctrl+W"`, a list, `[]` to unbind, nested tables for dotted ids), applied with `apply_keymap(text, file)`: every problem has file and line, the rest applies, a typo keeps the declared chords, a repeated id names both lines, sizes and problem counts are bounded. `rebind` and `reset_keys` are refused, naming the holder, when they would take a chord from another action; `save_keymap(current)` patches the file as it is on disk now, keeping comments, order, unknown ids, refused chords and outside edits, and returns `KeymapSaveError::Changed` when an entry it edits changed there, or `Unreadable`; `keymap_text()` is a preview onto the loaded text. A reset removes every entry of its id, ignored repeats too. Lookups: `find(query, limit)` fuzzy by title and id with one case fold on both sides (matched title chars for marking, bounded; an empty query lists as the menus do), `menu_tree()` (destructive last), `by_chord`, `by_chord_in`, `bound_to` (every scope), `get`, `iter`; `set_scopes` allocates nothing per frame. No drawing: the top bar, menus and palette that read it are later CHR pieces. `ve_basics/src/actions/`, unit tests in `actions/tests/`.
-- ✅ **CHR-2 Perforated light**: `ve_theme::PerforatedLight`, a status light drawn as a square of holes lit from behind (`new(color)`, `tone(tone, tokens)`, `lit`, `holes` 1 to `HOLES_MAX`, 3 by default; from 4 holes a disc). Hole and gap (`Tokens::perforation`, 1 pt each) round to whole pixels, at least one; the field's corner snaps to a pixel and the light is one untextured mesh of axis-aligned quads, so it stays crisp at any scale. Glow (`Perforation::glow`, 0.14 dark, 0.10 light) only fills the metal between two lit holes; unlit holes are `line_strong`. Holes of 3 px and more have their corner pixels at 40 %. `ve_theme/src/perforation.rs`; unit tests check every vertex sits on the pixel grid at 1x, 1.25x and 2x; snapshots `perforation_{dark,light}_{1x,1_25x,2x}` in `ve_theme/tests/ui.rs`. Not yet used by `ve_dash::StatusLight` or the bars (CHR pieces K5, P3).
-- ✅ **CHR-4 Chrome tokens**: `ve_theme::tokens.rs` (K1 of the chrome design, app-chrome.md). `Density` (comfortable, compact) and `Chrome`, one set of bar, row and panel sizes per density (`Chrome::for_density`), every size on the 4 px grid but `text_size` (a type-scale point size) and `toast_max` (a count). `colors.scrim` (black at 50 % dark, 25 % light, under the command palette and the narrow-window drawer). `colors.debug: DebugBadge` (text, fill, line) for the debug-build badge, apart from the status ramps so it never reads as a status; `ve_basics::AppMenu::badge` and `build_info_label` now pick its text colour per theme instead of one fixed orange. `Tokens::high_contrast_dark`/`high_contrast_light` (E2): a black or white ground, AAA text (7:1), lines at 4.5:1. Unit tests: `chrome_sizes_are_on_the_4px_grid`, `high_contrast_sets_reach_aaa_text_and_strong_lines`, `debug_badge_text_is_legible_on_fill_and_surface`; the gallery's Palette swatches show `scrim` and `debug.*`.
-- ✅ **CHR-7 Icons**: `ve_theme::icons` (K13 of the chrome design, frame I1). Feature `phosphor`: the Phosphor regular font, installed by `setup` as its own family (`ICON_FAMILY`) and as a fallback after every text face, so `icons::ph::GEAR_SIX` also works inside a label; MIT, `ve_theme/fonts/LICENSE-Phosphor.txt`. Feature `icons` (on by default, adds resvg): SVG icons whose shapes name a colour slot instead of a colour (`class="f-ink"` fills, `class="s-accent"` strokes; `Slot`: ink, muted, accent, good, warn, crit, bound to `text`, `text_muted`, `focus` and the status solids); the set in `ve_theme/icons/` (`icons::own`: `CAN_FRAME`, `PROBE`, `DONGLE`, `TAPE`), an app adds its own with `SvgIcon::new(name, include_str!(..))`. The convention is checked at load, each break a typed `IconError` (unknown or double class, an unslotted shape in a slotted icon, a view box that is not square, text, images, gradients, opacity, clips, masks, filters, more than `SVG_BYTES_MAX`, `ELEMENTS_MAX` or `LAYERS_MAX`). `Shapes::parse` reads the SVG once (usvg with a style sheet that codes each slot as a paint); every stroke becomes a filled outline, so a stroke of exactly one device pixel is not drawn as tiny-skia's thinner hairline; `Shapes::render` gives one mask per run of one slot in paint order (z-order kept), rendered 4 times supersampled and box-filtered (each layer within 3.5 % of its area, the icon within 2 %, 12 to 32 px). Masks are cached as textures per egui context and (icon, size in pixels), bounded by `CACHE_BYTES_MAX` (32 MiB) with least-recently-used eviction and idle entries dropped after `CACHE_IDLE_PASSES_MAX` passes; painted tinted with each slot's colour at a pixel-aligned corner, texel for pixel (NEAREST), so a theme switch re-tints without rasterising (`raster_count`) and 1.25x stays sharp. `IconImage` is the widget (size from `Tokens::chrome.icon`, 16 pt; `size`, `color(slot, c)`, `ink`); a broken SVG draws a `crit` box and logs once. `ve_spacemouse::icons` re-exports `icons::ph` (feature `phosphor` only, no resvg). The gallery example's Icons page (`icons::gallery::IconsGallery`) shows I1 with its settings (density, one colour, the accent slot). Snapshots `icons_{dark,light}_{1x,1_25x,2x}` and `icons_{dark,light}_compact_1x`, kittests for re-tint, slot overrides, hover, the settings, a fractional size and the texture filter in `ve_theme/tests/icons/`; `just check-features` builds every feature set. `cargo bench -p ve_theme_benchmarks`: the first raster of an icon at a pixel size takes 47 to 112 µs (parse and render, the review's measurement on gpd-omarchy); the 15 µs the design expected was never measured on this pipeline. Limits: `LAYERS_MAX` (16) masks per icon, checked at parse, and `RASTER_BYTES_MAX` (4 MiB) of texture per raster, checked at render, each a typed `IconError`; one supersampled layer is alive at a time while rendering.
-- ✅ **CHR-6 Side panel and rail**: `ve_theme::panel` (K4 of the chrome design, frames B1 to B3). `SidePanel<K>` filled each frame from a closure (`Group` with a title or `key`, `Row` with children, `Icon` glyph or painter, mono `value`, status `light`, `Count` plain or an unread `primary` pill, `selected`, `disabled_because`, `tooltip`); one model in two widths: the list and its rail of the groups (brightest light, unread total, a hover card with summary and key; the active bar on the window's edge). Header with title, the app's `actions`, the ⋯ menu (dock left, dock right, float, collapse to rail, hide, reset width) and collapse. Filter: `/` focuses, matched letters marked in `warning.soft`, group heads keep "0 of 2", the rest folds into "Not matching N", a folded parent of a match opens, the footer says how many match, Esc clears. Rows: hover, selected (fill and 2 px `focus` bar), the 1 px inset focus ring, disabled says why, a cut label is whole in its tooltip; ← → fold, the chevron folds, a click or Enter picks, ↑ ↓ move, `row_menu` for right clicks; a disabled row is a Tab stop showing why on focus. The header is reached by Tab in screen order. The list is flattened once per frame (one pass, filter included) and only the rows in sight are laid out, interacted with and given to accessibility; limits `ROWS_MAX`, `GROUPS_MAX`, `FOLDS_MAX`. Resize on the inner edge (a floating panel's right edge), from any part of its handle in both docks (the handle has an area of its own above the work), keeping the grab's distance to the edge: a `focus` line and grip on hover, the width read out on the footer while dragging, double click resets, Ctrl+Alt+← → step 16 with focus in the panel (← → alone on the handle, a slider to accessibility), a stored `NaN` width counts as unset, under `side_panel_min` it snaps to the rail keeping its width, at most `Chrome::side_panel_max_share` of the room. `SidePanelState` (serde with `serde`): side, floating, `Shown` (open, rail, hidden), width, folds under stable FNV keys of row keys and group titles, view; the filter is not saved. Floating: a window kept inside the window (also when it shrinks), whose head drags it and docks it again on an edge. Hidden: a vertical tab on its edge; shown again it comes back open or on its rail, as it was (`hide`, `unhide`). With the focus inside, the focus follows the panel to the rail's open button, the edge tab or the filter. In a narrow window a docked panel falls back to its rail or its tab without changing the choice, so two panels never run off the window (the design's S11 drawer and inspector steps are K10's). Ctrl+B and Ctrl+Shift+B (`keys` changes or drops them). `PanelSettings`: `PanelForm` (S6: list to rail, views rail and list with `View`s, rail only), `Follow` (S28), `lights` (S29, `ve_theme::LightStyle`: perforated or a plain dot) overrides the app-wide `Tokens::chrome.lights`; `set_density` keeps it. `RevealLink`: a click in the tree reveals the row in the view, a selection in the view reveals it in the tree (unfolds, scrolls, flashes for `Chrome::flash_secs`), hover lights both, `Follow` keeps one in step; `_at` methods take the caller's clock. `show_ui` holds free content under the header instead of rows (an inspector, an app's own controls), one item on its rail (`icon`); `ve_app::ShellOptions::side_panel` is built on it. Snapshots are compared only on the renderer that drew them (llvmpipe, the software renderer the gate uses). The gallery's *Side panel* page (`PanelGallery`); unit tests in `panel/model.rs`, `panel/list.rs`, `panel/state.rs`, `panel/reveal.rs`, `perforation.rs`; kittests in `ve_theme/tests/props/panel.rs`, `panel_edges.rs` and `panel_keyboard.rs` (`panel_cost` measures the frame time, ignored); `ve_app/tests/ui.rs` `side_panel_collapses_hides_and_is_restored`; snapshots `panel_b1_*`, `panel_b2_*` (both densities, dark at 2x), `panel_b3_*`, `panel_filter_*`, `panel_resize_*`, `panel_float_hidden_dark`, `panel_float_light_{1x,2x}`, `panel_dot_light`, `panel_fade_{docked,float}_{dark,light}` (the scroll fade), `panel_flash_{dark,light}` (a reveal's flash at kittest's fixed clock).
-- ✅ **CHR-9 Update bar**: `ve_update` (Zed-style restart into a new install). `UpdateBar` for the title or status bar: the running version as a menu button; once the installed release is not the running one, "New version installed: VERSION (commit, age)" in the info tone and Restart. The menu lists every kept release newest first (label, age, the installer's note in its tone, runs / installed) with "Switch to this one", disabled with the reason (the installed one, a switch under way, the installer's refusal). Restart is disabled with the reason while a switch runs or no program is known; while the app passes `busy(Some(why))` it asks first, "Keep running" the prominent answer. The data comes from the `Releases` trait (`view` a snapshot, `switch` starts, `program` the installed file), so the crate knows no installer. `Relaunch` plans the restart (program, this process's arguments, the window's `Placement`) and closes the window; after `run_native` the app calls `Relaunch::exec`: on Unix the program replaces the process (same pid and parent), the placement waits in a `PlacementStore` file under the pid (`$XDG_RUNTIME_DIR/ve_update`) for `Placement::apply` on the new window's `ViewportBuilder` (size and maximized everywhere, position where the platform allows). `ve_basics::ago` words the age. Unit tests in `model.rs` and `relaunch.rs`; kittests and snapshots `update_bar_{current,newer,confirm,menu}` in `ve_update/tests/it/`.
-- ✅ **CHR-10 Settings panel**: `ve_theme::settings`. `SettingsPanel::show(ui, &mut SettingsState, |s| ..)` calls the app's closure twice a frame: a collect pass records the rows (nothing drawn), the draw pass draws what the layout and the search show; the app edits its own values in place. `s.category(key, title, description, ..)`, `s.section(title, ..)` (a `props::Group`), `s.value(Setting, &mut T, &T, control)` (bound to its default: "changed" and an accent edge, Reset with the default in its tooltip and off with the reason when unchanged, Undo of the reset until the value changes or another row is reset), `s.row(Setting, control)` (the app says `modified` and handles `reset_clicked`), `s.custom(key, keywords, ..)` (free content such as a status card). `Setting`: key, label, description (a visible line, phones have no hover), keywords, `default_text`, `problem` (a warn notice under the control, counted per category), `disabled_because` (the control off, the reason on a line under it), tooltip. Wide (from `narrow_below`, 560 pt by default): header with title, search and optional Close; categories in a sidebar with "N changed", a "fix" lead and the counts in their tooltip; the page capped at a readable width, label and description left, Reset and the control right. Narrow: the categories as cards (title, description, counts, chevron), a tap opens the page with "‹ Settings" back, Esc goes back. Search: label, description, keywords, section and category titles, every word must match, case-insensitive; matches show under their category headings in every category, the sidebar counts them and turns off a category without a match saying so; the rest folds into "N settings not matching" listing each by category; Esc clears, Ctrl+F focuses. `SettingsState` (serde with `serde`): the open category and the phone's page; the search is not saved. `ListEditor`: an ordered string list with Up, Remove and its Undo, Add with a checked field (duplicate or the app's `validate` refused: the reason under the field, Add off with it). The gallery's *Settings* page (`SettingsGallery`); unit tests in `settings/mod.rs`, `settings/search.rs`; kittests in `ve_theme/tests/props/settings.rs` at phone portrait (412×915), phone landscape (915×412) and desktop (1280×800); snapshots `settings_{phone_list,phone_page,landscape,desktop}_{dark,light}`, `settings_desktop_search_dark`.
-- ✅ **CHR-8 Top bar**: `ve_theme::topbar::TopBar` (K3 of the chrome design, section A, frames A1 to A4; feature `icons`). A layout of slots, left to right: window controls on macOS, the brand (`Brand`: name, `BuildInfo`, description, `Logo::None`, `Image`, `Themed`, `Placeholder`), the menus from the action registry (CHR-1), the app's left slot items, the command field in the centre (the document's name and unsaved dot; its whole name and folder in the field's tooltip), the app's right slot items, the build badge (debug an orange `colors.debug` pill, release quiet mono text; opens `ve_basics::AppMenu`), the global actions (square buttons by action id, icons from CHR-7 `Icon::named`), our window controls (`chrome.window_control` wide, close hovers in `crit`; right on Windows and stacking desktops, left on macOS close first, none under a tiling window manager; `Desktop::detect` once per context). Everything the bar runs is an action: menu entries fire with `Source::Menu`, global actions and the field with `Source::Toolbar`; the field, its search button and the menu's *Command palette* fire `app.palette` (`palette_action()`, Ctrl K, registered), whose chord the chips and tooltips show in the platform's words; the bar takes no shortcut itself. `TopBarOutput`: `app_menu`, `refused`, `problems` (`Problem::UnknownAction`, `UnknownIcon`: a missing icon is drawn as a `crit` box), `folded`. The empty bar moves the window wherever the system draws no title bar (ours or no controls) and a double click maximises or restores. Settings (`TopBarSettings`, serde with the feature): S1 `MenuStyle`, S4 `WindowControls`, S5 `BadgePlace`, S13 and S24 `FieldMode`, S23 `MenuButton`. Collapse ladder (A2, `ladder.rs`): the field to `field_width_mid`, the menu row to the menu button, the field to `field_width_min`, the badge to the version, the field to a search button, the slot items, the breadcrumb, the wordmark (a logo carries the menu), the search button, the global actions and the badge into the menu button's menu, the word menu button to an icon button, last the name cut; from 240 pt up every plan fits and keeps `chrome.drag_min` free. Keyboard: F10 focuses the first menu or the menu button, Arrow Down or Enter opens it at its first entry, the arrows walk entries, Enter opens a submenu at its first entry and runs an entry; Alt underlines the menus' letters and Alt with a letter opens that menu (folded: the menu button's menu at that menu's entry); keys are taken only while the bar has focus. Arrow Right and Left across submenus, Escape, focus return after a menu and the entries' own mnemonics are K8's (CHR keyboard regions). Sizes from `Tokens::chrome` (new: `window_control`, `field_width`, `field_width_mid`, `field_width_min`, `drag_min`, `breadcrumb`, `menu_width_min`, `icon_small`, `wordmark_size`, `dirty_dot`) at both densities; the bar's own shapes and the menus' shadows are painted in whole pixels (`pixels.rs`). `ve_theme/src/topbar/`; unit tests on the ladder (every width fits from 240 pt), the pixel grid, the shadow, `fit_middle`, `fit_end`, the desktop probe; kittests `tests/ui/topbar.rs`: snapshots `topbar_a1` to `a4`, `topbar_narrow` (400 and 320 pt), the open menus and the gallery page in both themes, A2, A3 and the narrow bars at both densities, A4 at 1.25x and 2x; no two parts overlap, none leaves the bar and `drag_min` stays free at 13 widths from 240 to 1600 pt in every style, menu button, desktop, badge place and density, with and without a logo; every menu entry, global action, slot item, the palette, the badge's app menu and the window controls reached with pointer clicks at 7 widths down to 240 pt; the keyboard paths; double click and restore; Arrow Down and Ctrl K reach the app. The 27 snapshots are drawn by a software rasteriser and compared pixel for pixel (threshold 0): bit-identical from llvmpipe GL on x86_64 (Mesa 26.2.5, no lavapipe) and from lavapipe on x86_64 (Mesa 26.2.7) and aarch64 (Mesa 26.2.6); the test module says how to accept a new set after a Mesa change. Gallery page *Top bar*. Not yet in `ve_app::Shell` (K10); not yet checked in a real window under Hyprland, GNOME, Windows or macOS.
-- ✅ **CHR-5 Bottom bar**: `ve_dash::BottomBar` (`ve_dash/src/bar/`, K5 of the chrome design). Left items (`Item::link`, `recording` / `paused`, `text`, then the bar's own messages and jobs), right readouts (`Item::readout(id, label, value, chars)`: a mono cell `chars` wide, right-aligned, so a value never moves its neighbours; learned widths are keyed by font size and scale; `tone` for a frame time over budget). Progress strip (S8 `ProgressStrip`): vernier by default (main scale every `space.m`, done ticks `primary`, a 10-in-9-pitch vernier at the progress point whose meeting tick is lit), plain line, off. `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs" with bars, time left and Cancel; the strip shows their mean, `BarOutput::progress`) and `Messages` / `Message` (bounded by `MESSAGES_MAX`, history popover newest first with age, error and warning counts, an action id in `BarOutput::action`). Collapse ladder: the newest message's text, the job's label, the recording's size, then readouts and finally the left items fold into a "⌃ n" item that lists them; every item can fold, the last step leaves only the fold item and the bar is clipped to its rectangle; a folded item keeps what it can do (the fold lists the history with its actions and the jobs with Cancel, is no wider than the window, takes the focus on Enter and gives it back on Escape); items sit below the strip while it shows one, and centred in the bar while no job knows its progress. Context menu (S8, S10) on the whole bar and on every item, an item's own entry first. Density is `Tokens::chrome` (S3); the light style (S29) is `Tokens::chrome.lights` (`LightStyle`, CHR-6), perforated or a dot; `BarSettings` (strip, hidden readouts) is serde with the new `serde` feature. Every shape is built of pixel-aligned quads (`draw.rs`), no feathering; the focus ring is `stroke.thin` inside the item. Tests: `ve_dash/tests/ui/bar.rs` (width fixed across values, no overlap or overflow at 240 to 1600 px in both themes and densities, hover, context menu, keyboard, jobs, clock, snapshots C1, C2, trouble, focus, narrow; the software-renderer set, compared exactly), unit tests in `bar/`; page `cargo run -p ve_dash --example bottom_bar`. Controls (zyablik's G4): `Item::button` and `Item::toggle` (on, it sits on `selection` and reads as selected) report their id in `BarOutput::clicked`; `Item::choice` (a muted label, the selected option, a chevron; as wide as its widest option) opens its options and reports `BarOutput::chosen`; `Item::popover` opens the app's own content (`BottomBar::content(id, ..)`); `Item::disabled_because(reason)` keeps any of them on the bar, muted, reachable by Tab, the reason in its tooltip, a click reporting nothing. Folded, each keeps what it can do in the fold's list (a button, the toggle, the options, the content, or the reason); kittests and snapshots `bar_controls_{dark,light}` in `ve_dash/tests/ui/bar_items.rs`. Open: icons for the message counts are drawn shapes until K13's icons land; `ve_app::Shell::status_bar` still has its own bar (K10); notices and toasts are K6; the bar is one Tab stop per item until K8's regions.
-- ✅ **CHR-12 Split**: `ve_theme::split::Split` (zyablik's G5), two areas side by side (`horizontal`) or one above the other (`vertical`), each drawn in its own clipped child `Ui`. The first area's share is a ratio in `SplitState` (serde with `serde`; `None` or a stored `NaN` is the default), so it survives a restart and follows the window as it is resized. The divider is a 1 px `line`; its handle reaches `space.s` either side and is registered after the areas, so it wins the pointer over what they put near it. On hover, drag and focus the side panel's handle look (a `focus` line and a grip); while dragging the share in a small box. Double click resets (`default_ratio`); with the handle focused the arrows along the split step by `space.xl`; each area keeps its `min_sizes` while both fit, with less room the room is shared by the minimums. A slider to accessibility, named "Resize FIRST and SECOND" (`names`). Unit tests in `split.rs`; kittests in `ve_theme/tests/props/split.rs`.
-- ✅ **CHR-11 The shell on the chrome**: `ve_app::Shell` (K10 of the chrome design, zyablik's G1 to G3) draws `ve_theme::topbar::TopBar` (CHR-8) and `ve_dash::BottomBar` (CHR-5) instead of egui's menu bar and its own status bar. One action registry (`Shell::actions_mut`, CHR-1) holds the shell's actions (`ve_app::SETTINGS`, `QUIT`, `THEME`, `LEFT_PANEL`, `RIGHT_PANEL`, `RESET_LAYOUT`, `DEBUG`, `CENTER`, `ABOUT`, `RESET_UI_MEMORY`; their toggles' checks follow what they switch), one *Open widget* action per registered widget under *View → Open widget* by its group path, and the app's (`ShellOptions::actions`); the shell runs its own and returns the app's in `ShellOutput::fired`; a refused key or entry says why on the bottom bar. The command palette (K7) is not built: its action is off with `PALETTE_NOT_BUILT`, and the command field starts off (S24). Top bar: the app's name, logo (`ShellOptions::logo`), description and build badge (debug orange, CHR-4), the theme and settings buttons, window controls by the desktop (`ShellOptions::desktop` sets it). Bottom bar: the app's items, the session's messages (`Shell::messages`: a widget's send to another machine says how it went) and jobs (`Shell::jobs`), the frame time (`ShellOptions::frame_readout`, from the WID-11 readout, `warn` past the budget, `crit` past twice). A left and a right side panel (CHR-6), each with its own `SidePanelState` saved; the left keeps Ctrl+B and Ctrl+Shift+B, the right is toggled from *View*. `Shell::show(ui, Slots)` takes what the app puts in each frame (G3): the document, top bar slot items (`top_left`, `top_right`), bottom bar items and popover contents, the panels' contents (`left`, `right`; `ShellOptions::slot_panels` declares them for *View*), and the centre: the app's one view (`centre`) or two with a split (`centre_split`, CHR-12, its ratio saved under its key), in place of the tiles; `ShellOutput` returns the bars' and panels' outputs. Settings window on CHR-10's panel: theme, colours, density (S3), status lights (S29), the top bar's S1, S4, S5, S13/S24, S23, the bottom bar's S8 (S10 on the bar's context menu), the app's own. Saved with the layout (no version bump, old saves load): the right panel, splits, both bars' settings, density, lights, the settings page. Examples `shell_demo` (tiles) and `slots_demo` (a single-view app: both panels, bar controls, a split, the app's actions); kittests in `ve_app/tests/ui.rs` and `ve_app/tests/ui/chrome.rs`, snapshots `shell`, `shell_tokyo_night`, `slots_{1600,900}_{dark,light}`. Open: S6, S7 as settings rows (the panels' own menus have S7), S11's narrow steps beyond the panels' own fallback to their rails, S14 to S19 and S26 to S28 rows, the K7 palette, K8's keyboard regions.
-- ✅ **CHR-13 Settings snapshots follow the crate version**: the gallery's About row showed `CARGO_PKG_VERSION`, so release 0.38.1 failed `settings::snapshots_at_phone_landscape_and_desktop_sizes` (27 pixels of `settings_desktop_search_dark`). `SettingsGallery::version` (the crate's by default); the tests set `1.2.3`.
-- ✅ **CHR-14 The shell without eframe**: `ve_shell` (zyablik's review window keeps its shell in a crate without eframe and winit). `ve_shell::Shell::new(&egui::Context, Option<&dyn Load>, ShellOptions)`, `show(ui, Slots) -> ShellOutput` (or `ui`), `save(&mut dyn Save)`, `host_frame(cpu, refresh_hz)` for what the host knows of a frame, `actions_mut`, `messages`, `jobs`, `recorder`, `readout`, `repainter`. Everything of CHR-11 that is not widgets lives here: the top and bottom bars, both side panels, the slots and the centre split, the shell's actions (File, View, Windows, Help), the Settings / About / Debug windows, *Reset storage to defaults*, Quit through `egui::ViewportCommand::Close`, the frame recording. `Load` and `Save` read and write strings by key; `MemoryStorage` keeps them in memory (tests, headless shots). The chrome's state is saved under its own key (`ve_shell`). `Body` is what fills the rest, called at fixed points of `show_with`: `begin`, `centre` (`free` when the slots gave no centre), `end`, `debug`, `action`, `busy`, `reset`. `ve_app::Shell` keeps its API and is now `ve_shell`'s chrome with the widgets as its body: `ve_app::ShellOptions` holds the chrome's options in `shell`, adds `RESET_LAYOUT` and the open-widget actions, and keeps its widgets and tiles under `ve_app_shell` (saves from before load their widgets; the chrome's settings start fresh once). `ve_app::host`: `EframeLoad`, `EframeSave`, `host_frame` for an eframe binary around an eframe-free shell. `just lint` fails when `ve_shell` gains eframe, winit, egui_tiles or ve_widget (`check-shell-deps`). Not a web crate: `ve_theme::Look` is native-only. Headless kittests on a plain context in `ve_shell/tests/it/` (menus, keys, badge, settings, slot item, bottom bar controls, panels and split through a restart, Quit, saved state, a body's hooks); snapshots `shell_{1600,900}_{dark,light}`.
-- ✅ **CHR-15 Colours an app pins**: `ShellOptions::fixed_colors(ColorSource)` for an app whose content draws in a palette of its own (zyablik's timeline): the shell takes that source whatever the saved *Colours* setting, so a desktop theme does not tint the chrome around fixed-colour content. The saved setting is kept and wins again once the app stops pinning. The Settings window shows the *Colours* row off with the reason under it. Kittest `fixed_colours_win_over_the_desktop_theme` in `ve_shell/tests/it/chrome.rs` (a synthetic Tokyo Night: followed without the pin, the brand `bg` with it, the reason in Settings).
+- ✅ **CHR-1 action-registry-keymap**: actions declared where they live, a TOML keymap, and dispatch of chords, menus and
+  clipboard keys.
+  - `Action` (id, title, menu group, icon, default chords, order, help, scope, mnemonic, repeat, toggle, destructive) is
+    built with `const` builders and registered with `inventory::submit!` (re-exported); `Actions::from_registry`,
+    `from_list`, `ids` for a test of the registered set, `menu_order` (`DEFAULT_MENU_ORDER`).
+  - Declaration problems are reported, never a panic (`problems`, `warnings`): bad or repeated ids (the first by file
+    and line kept), bad groups, mnemonics, chords taken or unparsable, Enter on a destructive action, a global
+    Alt+letter that opens a menu (`menu_mnemonic`), chords a text field keeps.
+  - State and dispatch: `set_enabled(id, Err(reason))` (refused with `Refused::Disabled`), `set_checked`, `set_scopes`;
+    `handle_input(ctx)` takes bound presses and the platform's Copy, Cut and Paste (at most `PASTED_BYTES_MAX`, else
+    `Refused::PasteTooLarge`) and runs `on` handlers or queues `Fired` for `take_fired` (at most `FIRED_MAX`, drops
+    counted); `trigger` for menus and buttons.
+  - `Focus` (recorded before egui handles the frame's input, `attach`) leaves typing, editing chords and clipboard keys
+    to a text field, and Enter, Space, Escape, Tab and arrows to a focused widget or popup. Scoped chords win inside
+    their scope.
+  - `Chord` parses `Ctrl+Shift+S` in any case, `Ctrl` being the platform's command key (`Platform`, `of_press`,
+    `label`); one key per chord, no sequences.
+  - Keymap: `apply_keymap(text, file)` (problems with file and line, the rest applies; sizes bounded by
+    `KEYMAP_BYTES_MAX`, `KEYMAP_ENTRIES_MAX`, `KEYMAP_PROBLEMS_MAX`); `rebind` and `reset_keys` refuse to take another
+    action's chord; `save_keymap(current)` patches the file as it is on disk, keeping comments, order and unknown ids
+    (`KeymapSaveError::Changed`, `Unreadable`); `keymap_text`.
+  - Lookups: `find(query, limit)` (fuzzy by title and id, matched characters for marking), `menu_tree`, `by_chord`,
+    `by_chord_in`, `bound_to`, `get`, `iter`.
+  - Code: `ve_basics/src/actions/`. Tests: `ve_basics/src/actions/tests/` (`chords.rs`, `declare.rs`, `dispatch.rs`,
+    `focus.rs`, `keymap.rs`, `lookup.rs`, `save.rs`).
+- ✅ **CHR-2 perforated-light**: `ve_theme::PerforatedLight`, a status light drawn as a square of holes lit from behind,
+  crisp at any scale.
+  - `new(color)`, `tone(tone, tokens)`, `lit`, `holes` (1 to `HOLES_MAX`, 16; `HOLES_DEFAULT` 3; from 4 holes a disc).
+  - Hole and gap (`Tokens::perforation`, 1 pt each) round to whole pixels; the corner snaps to a pixel; one untextured
+    mesh of axis-aligned quads.
+  - Glow (`Perforation::glow`, 0.14 dark, 0.10 light) fills only the metal between two lit holes; unlit holes are
+    `line_strong`; holes of 3 px and more have their corner pixels at 40 %.
+  - `LightStyle` (`Perforated`, `Dot`) picks it app-wide (`Tokens::chrome.lights`); the side panel and the bottom bar's
+    recording light draw it. `ve_dash::StatusLight` does not.
+  - Code: `ve_theme/src/perforation.rs`. Tests: unit tests there (`every_edge_sits_on_the_pixel_grid` at 1x, 1.25x, 2x);
+    `ve_theme/tests/ui.rs` (`perforation_snapshots`: `perforation_{dark,light}_{1x,1_25x,2x}`).
+- ✅ **CHR-4 chrome-tokens**: the chrome's sizes per density, scrim, debug badge and high-contrast colour sets.
+  - `Density` (comfortable, compact) and `Chrome::for_density`: bar, row, panel and control sizes, all on the 4 px grid
+    but `text_size`, `wordmark_size`, `toast_max` and `dirty_dot`.
+  - `colors.scrim` (black at 50 % dark, 25 % light; under the command palette and the narrow-window drawer);
+    `colors.debug: DebugBadge` (text, fill, line) for the debug-build badge, apart from the status ramps.
+  - `ve_basics::AppMenu::badge` and `build_info_label` take the badge's text colour per theme (inlined: ve_basics sits
+    below ve_theme).
+  - `Tokens::high_contrast_dark`, `high_contrast_light`: a black or white ground, AAA text (7:1), lines at 4.5:1.
+  - Code: `ve_theme/src/tokens.rs`; the gallery's Palette shows `scrim` and `debug.*`.
+  - Tests: `tokens.rs` (`chrome_sizes_are_on_the_4px_grid`, `high_contrast_sets_reach_aaa_text_and_strong_lines`,
+    `debug_badge_text_is_legible_on_fill_and_surface`).
+- ✅ **CHR-5 bottom-bar**: `ve_dash::BottomBar`, the status bar: items, readouts, a progress strip, jobs, messages and
+  controls.
+  - Left items (`Item::link`, `recording` / `paused`, `text`, then the bar's messages and jobs); right readouts
+    (`Item::readout(id, label, value, chars)`: a right-aligned mono cell `chars` wide, so a value never moves its
+    neighbours; `tone` for a frame time over budget).
+  - Progress strip (`ProgressStrip`, S8): a vernier by default (main scale every `space.m`, done ticks `primary`, a
+    vernier at the progress point), a plain line, or off.
+  - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
+    with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
+    popover with ages and counts, an action id in `BarOutput::action`).
+  - Controls: `Item::button`, `Item::toggle` (report `BarOutput::clicked`), `Item::choice` (reports
+    `BarOutput::chosen`), `Item::popover` (the app's content, `BottomBar::content`), `Item::disabled_because` (muted,
+    reachable by Tab, the reason in its tooltip).
+  - Collapse ladder: message text, job label, recording size, readouts, then the left items fold into a "⌃ n" item that
+    keeps what each can do; items sit below the strip while it shows, centred in the bar otherwise. Context menu on the
+    bar and every item (S8, S10).
+  - Density from `Tokens::chrome` (S3), lights from `Tokens::chrome.lights` (S29); `BarSettings` (strip, hidden
+    readouts) is serde with the `serde` feature; every shape is pixel-aligned quads (`draw.rs`).
+  - Code: `ve_dash/src/bar/`; the `bottom_bar` example. Tests: `ve_dash/tests/ui/bar.rs` (widths, overlap, 240 to 1600
+    px in both themes and densities, keyboard, jobs, snapshots), `ve_dash/tests/ui/bar_items.rs` (controls,
+    `bar_controls_{dark,light}`), unit tests in `bar/`.
+  - Open: the message counts' icons are drawn shapes, not CHR-7 icons; notices and toasts are K6; one Tab stop per item
+    until the keyboard regions (K8).
+- ✅ **CHR-6 side-panel-rail**: `ve_theme::panel::SidePanel`, a tree panel that collapses to a rail, docks, floats or
+  hides.
+  - Model, filled each frame from a closure: `Group` (title or `key`), `Row` (children, `Icon`, mono `value`, status
+    `light`, `Count` with an unread pill, `selected`, `disabled_because`, `tooltip`); one model in two widths, the list
+    and its rail of groups.
+  - Header: title, the app's `actions`, the ⋯ menu (dock left or right, float, collapse to rail, hide, reset width).
+    Filter: `/` focuses, matches marked, the rest folds into "Not matching N", Esc clears.
+  - Keyboard: ↑ ↓ move, ← → fold, Enter picks, `row_menu` on right click, a disabled row is a Tab stop showing why;
+    Ctrl+B to the rail, Ctrl+Shift+B hides (`keys` changes them).
+  - Resize on the inner edge: double click resets, Ctrl+Alt+← → step, under `Chrome::side_panel_min` it snaps to the
+    rail, at most `Chrome::side_panel_max_share` of the room. A narrow window drops a docked panel to its rail or tab
+    without changing the choice.
+  - Only rows in sight are laid out; limits `ROWS_MAX`, `GROUPS_MAX`, `FOLDS_MAX`.
+  - `SidePanelState` (serde): side, floating, `Shown` (open, rail, hidden), width, folds, view; not the filter. `hide`,
+    `unhide`. `PanelSettings`: `PanelForm` (S6), `Follow` (S28), `lights` (S29) over `Tokens::chrome.lights`.
+  - `RevealLink`: a click in the tree reveals the row in the view and back (unfold, scroll, a flash for
+    `Chrome::flash_secs`), hover lights both; `_at` methods take the caller's clock. `show_ui` holds free content
+    instead of rows; `ShellOptions::side_panel` is built on it.
+  - Code: `ve_theme/src/panel/`; the gallery's *Side panel* page (`PanelGallery`).
+  - Tests: unit tests in `panel/model.rs`, `list.rs`, `state.rs`, `reveal.rs`; `ve_theme/tests/props/panel.rs`,
+    `panel_edges.rs` (`panel_cost`, ignored), `panel_keyboard.rs`; `ve_app/tests/ui.rs`
+    (`side_panel_collapses_hides_and_is_restored`); snapshots `panel_*`, compared only on the renderer that drew them
+    (llvmpipe).
+- ✅ **CHR-7 chrome-icons**: `ve_theme::icons`, the Phosphor font and SVG icons whose shapes name colour slots, cached as
+  tinted masks.
+  - Feature `phosphor`: the Phosphor regular font as its own family (`ICON_FAMILY`) and a fallback after every text
+    face, so `icons::ph::GEAR_SIX` works in a label; MIT, `ve_theme/fonts/LICENSE-Phosphor.txt`.
+  - Feature `icons` (default, adds resvg): SVG icons with `class="f-ink"` fills and `class="s-accent"` strokes (`Slot`:
+    ink, muted, accent, good, warn, crit); the set in `ve_theme/icons/` (`icons::own`: `CAN_FRAME`, `PROBE`, `DONGLE`,
+    `TAPE`); an app adds its own with `SvgIcon::new(name, include_str!(..))`.
+  - Checked at load, each break a typed `IconError` (unknown class, unslotted shape, view box not square, text, images,
+    gradients, clips, masks, filters, past `SVG_BYTES_MAX`, `ELEMENTS_MAX` or `LAYERS_MAX` 16; `RASTER_BYTES_MAX` 4 MiB
+    at render).
+  - `Shapes::parse` once; `Shapes::render` gives one mask per run of one slot in paint order, 4 times supersampled;
+    strokes become filled outlines.
+  - Masks cached per context and (icon, size in pixels), at most `CACHE_BYTES_MAX` (32 MiB), least recently used out,
+    idle ones dropped after `CACHE_IDLE_PASSES_MAX`; tinted at paint, texel for pixel, so a theme switch re-tints
+    without rasterising (`raster_count`).
+  - `IconImage` is the widget (`Tokens::chrome.icon`, 16 pt; `size`, `color(slot, c)`, `ink`); a broken SVG draws a
+    `crit` box. `ve_spacemouse::icons` re-exports `icons::ph`.
+  - Code: `ve_theme/src/icons/`; the gallery's Icons page (`icons::gallery::IconsGallery`). `just check-features` builds
+    every feature set.
+  - Tests: `ve_theme/tests/icons/mod.rs` (`icons_snapshots`: `icons_{dark,light}_{1x,1_25x,2x}` and compact, re-tint,
+    slots, the cache); `cargo bench -p ve_theme_benchmarks` (first raster of an icon: 47 to 112 µs).
+- ✅ **CHR-8 top-bar**: `ve_theme::topbar::TopBar`, the top bar: brand, menus, command field, slot items, badge, global
+  actions, window controls.
+  - Slots, left to right: macOS window controls, the brand (`Brand`: name, `BuildInfo`, description; `Logo::None`,
+    `Image`, `Themed`, `Placeholder`), the menus from the action registry (CHR-1), the app's `left` items, the command
+    field (document name and unsaved dot), the app's `right` items, the build badge (opens `ve_basics::AppMenu`), the
+    global actions (`globals`, icons by `Icon::named`), the window controls by `Desktop::detect`.
+  - Everything is an action: menu entries fire with `Source::Menu`, global actions and the field with `Source::Toolbar`;
+    the field and *Command palette* fire `app.palette` (`palette_action`, Ctrl K).
+  - `TopBarOutput`: `app_menu`, `refused`, `problems` (`Problem::UnknownAction`, `UnknownIcon`), `folded`. The empty bar
+    drags the window; a double click maximises or restores.
+  - `TopBarSettings` (serde): `MenuStyle` (S1), `WindowControls` (S4), `BadgePlace` (S5), `FieldMode` (S13, S24),
+    `MenuButton` (S23).
+  - Collapse ladder (`ladder.rs`): field narrower, menus into the menu button, badge to the version, field to a search
+    button, slot items, breadcrumb, wordmark, global actions and badge into the menu, last the name cut; every plan fits
+    from 240 pt and keeps `chrome.drag_min` free.
+  - Keyboard: F10 focuses the first menu, Arrow Down or Enter opens it, the arrows walk entries, Alt shows and opens the
+    menus' letters. Arrow Right and Left across submenus, Escape and focus return are the keyboard regions' (K8).
+  - Sizes from `Tokens::chrome` at both densities; shapes and menu shadows on whole pixels (`pixels.rs`).
+  - Code: `ve_theme/src/topbar/`; gallery page *Top bar*. Tests: unit tests on the ladder, pixel grid, shadow,
+    `fit_middle`, `fit_end`, the desktop probe; `ve_theme/tests/ui/topbar.rs` (layout at 13 widths, clicks at 7 widths,
+    keyboard, 27 snapshots `topbar_*` compared pixel for pixel from a software rasteriser).
+  - Not checked in a real window under Hyprland, GNOME, Windows or macOS.
+- ✅ **CHR-9 update-bar**: `ve_update::UpdateBar`, the running version and Restart into a newer installed release, or a
+  switch to a kept one.
+  - Once the installed release is not the running one: "New version installed: VERSION (commit, age)" and `RESTART`. The
+    version's menu lists every kept release with `SWITCH`, off with the reason.
+  - Restart is off with the reason while a switch runs or no program is known; with `busy(Some(why))` it asks first.
+  - Data from the `Releases` trait (`view`, `switch`, `program`): the crate knows no installer.
+  - `Relaunch` plans the restart and closes the window; `Relaunch::exec` replaces the process on Unix. The window's
+    `Placement` waits in a `PlacementStore` (`$XDG_RUNTIME_DIR/ve_update`) for `Placement::apply` on the new window.
+  - Code: `ve_update/src/` (`bar.rs`, `model.rs`, `relaunch.rs`); `ve_basics::ago` words the age.
+  - Tests: unit tests in `model.rs`, `relaunch.rs`; `ve_update/tests/it/main.rs` (snapshots
+    `update_bar_{current,newer,confirm,menu}`).
+- ✅ **CHR-10 settings-panel**: `ve_theme::settings::SettingsPanel`, settings in categories with search, reset and undo,
+  wide or narrow.
+  - `SettingsPanel::show(ui, &mut SettingsState, |s| ..)` runs the closure twice a frame (collect, then draw); the app
+    edits its values in place.
+  - `s.category`, `s.section`, `s.value(Setting, &mut T, &T, control)` (bound to its default: "changed", Reset, Undo of
+    the reset), `s.row` (the app says `modified`, handles `reset_clicked`), `s.custom` (free content).
+  - `Setting`: key, label, description, keywords, `default_text`, `problem`, `disabled_because`, tooltip.
+  - Wide from `narrow_below` (`NARROW_BELOW_DEFAULT`, 560 pt): a sidebar of categories with counts. Narrow: categories
+    as cards, a page with "‹ Settings" back.
+  - Search: every word matches label, description, keywords, section or category, case-insensitive; the rest folds into
+    "N settings not matching"; Esc clears, Ctrl+F focuses.
+  - `SettingsState` (serde): the open category and page; not the search. `ListEditor`: an ordered string list with Up,
+    Remove and Undo, Add with a checked field (`validate`).
+  - Code: `ve_theme/src/settings/`; the gallery's *Settings* page (`SettingsGallery`).
+  - Tests: unit tests in `settings/mod.rs`, `settings/search.rs`; `ve_theme/tests/props/settings.rs` at 412×915, 915×412
+    and 1280×800 (snapshots `settings_{phone_list,phone_page,landscape,desktop}_{dark,light}`,
+    `settings_desktop_search_dark`).
+- ✅ **CHR-11 shell-on-chrome**: `ve_app::Shell` draws the chrome: top bar, bottom bar, two side panels, one action
+  registry.
+  - Top bar (CHR-8) and bottom bar (CHR-5) replace egui's menu bar and the shell's own status bar.
+  - One registry (`Shell::actions_mut`, CHR-1): the shell's actions (`SETTINGS`, `QUIT`, `THEME`, `LEFT_PANEL`,
+    `RIGHT_PANEL`, `RESET_LAYOUT`, `DEBUG`, `CENTER`, `ABOUT`, `RESET_UI_MEMORY`), one *Open widget* action per
+    registered widget, the app's (`ShellOptions::actions`, returned in `ShellOutput::fired`).
+  - Bottom bar: the app's items, `Shell::messages`, `Shell::jobs`, the frame time (`ShellOptions::frame_readout`, from
+    WID-11).
+  - `Shell::show(ui, Slots)`: the document, top bar slot items, bottom bar items, panel contents, and the centre: one
+    view (`centre`) or two with a split (`centre_split`, CHR-12).
+  - Settings window on CHR-10's panel: theme, colours, density (S3), lights (S29), the bars' settings, the app's own.
+    Saved with the layout; old saves load.
+  - Examples `shell_demo` (tiles), `slots_demo` (a single-view app).
+  - Tests: `ve_app/tests/ui.rs`, `ve_app/tests/ui/chrome.rs` (snapshots `shell`, `shell_tokyo_night`,
+    `slots_{1600,900}_{dark,light}`).
+  - Open: the command palette (K7; its action off with `PALETTE_NOT_BUILT`), keyboard regions (K8), settings rows S6,
+    S7, S14 to S19, S26 to S28, S11's narrow steps.
+- ✅ **CHR-12 two-area-split**: `ve_theme::split::Split`, two areas side by side or stacked with a draggable divider.
+  - `Split::horizontal`, `vertical` (`SplitAxis`); each area in its own clipped child `Ui`.
+  - The first area's share is a ratio in `SplitState` (serde; `None` or `NaN` is the default), so it survives a restart
+    and follows the window.
+  - A 1 px divider; its handle reaches `space.s` either side and wins the pointer. The side panel's handle look on
+    hover, drag and focus.
+  - Double click resets (`default_ratio`); arrows step by `space.xl`; `min_sizes`; accessible as a slider named by
+    `names`.
+  - Code: `ve_theme/src/split.rs`. Tests: unit tests there; `ve_theme/tests/props/split.rs`.
+  - Refs: zyablik's G5.
+- ✅ **CHR-13 settings-snapshot-version**: the settings gallery's About row takes its version from a field, so tests fix
+  it.
+  - `SettingsGallery::version` (the crate's by default); `ve_theme/tests/props/settings.rs` sets `1.2.3`, so a release
+    leaves the snapshots alone.
+- ✅ **CHR-14 shell-without-eframe**: `ve_shell`, the shell's chrome on a plain `egui::Context`, without eframe or winit.
+  - `Shell::new(&egui::Context, Option<&dyn Load>, ShellOptions)`, `show(ui, Slots) -> ShellOutput` (or `ui`),
+    `save(&mut dyn Save)`, `host_frame(cpu, refresh_hz)`, `actions_mut`, `messages`, `jobs`, `recorder`, `readout`,
+    `repainter`.
+  - Holds everything of CHR-11 that is not widgets: both bars, both side panels, slots and the centre split, the shell's
+    actions, Settings / About / Debug windows, *Reset storage to defaults*, Quit through `egui::ViewportCommand::Close`,
+    the frame recording.
+  - `Load` and `Save` read and write strings by key; `MemoryStorage` keeps them in memory. The chrome's state is saved
+    under `ve_shell`.
+  - `Body` fills the rest, called at fixed points of `show_with`: `begin`, `centre` (`free` without a slot centre),
+    `end`, `debug`, `action`, `busy`, `reset`.
+  - `ve_app::Shell` is this chrome with the widgets as its body: `ve_app::ShellOptions` holds the chrome's in `shell`
+    and keeps its tiles under `ve_app_shell`; `ve_app::host` (`EframeLoad`, `EframeSave`, `host_frame`) for an eframe
+    binary.
+  - `just check-shell-deps` (in `just lint`) fails when `ve_shell` gains eframe, winit, egui_tiles or ve_widget. Not a
+    web crate: `ve_theme::Look` is native-only.
+  - Tests: `ve_shell/tests/it/` (`chrome.rs`, `body.rs`, `storage.rs`: menus, keys, badge, settings, slot item, bar
+    controls, panels and split through a restart, Quit, saved state, the body's hooks; snapshots
+    `shell_{1600,900}_{dark,light}`).
+  - Refs: zyablik's review window.
+- ✅ **CHR-15 pinned-app-colours**: `ShellOptions::fixed_colors(ColorSource)` pins the chrome's colours for an app with a
+  palette of its own.
+  - The shell takes that source whatever the saved *Colours* setting, so a desktop theme does not tint the chrome around
+    fixed-colour content; the saved setting wins again once the app stops pinning.
+  - The Settings window shows the *Colours* row off with the reason.
+  - Tests: `ve_shell/tests/it/chrome.rs` (`fixed_colours_win_over_the_desktop_theme`).
+  - Refs: zyablik's timeline.
 
 ## Extracted from apps (`EXT`)
 
 Code that lives in an app today and belongs here. Port the app in the same piece of work.
 
-- 📋 **EXT-1 Device watcher**: USB device discovery and hotplug list (`device_watcher_ui`, ~500 lines), ported in
-  from a sibling app. Two other in-house GUI apps then depend on it from here.
-- 📋 **EXT-2 Bit-field editor**: `bit_coder_ui` + `bit_coder_core`, ported in from a sibling app (~1.8k lines). See
-  also the bitfield_introspect idea.
-- 📋 **EXT-3 Demo / tutorial overlay player**: scripted cursor, arrows and fading text over the app, ported in
-  from a sibling app's `src/demo` (~470 lines).
-- 💡 **EXT-4 Promise**: one design from the two latest, a sibling app's `promise.rs` and
-  `wire_weaver_client/src/client/promise.rs` (another sibling GUI app's `src/promise.rs` with `UiRepainter` is older). Decide where
-  the shared one lives once they converge.
-- 💡 **EXT-5 Byte array view / editor**: `byte_array_ui`, ported in from a sibling app, barely developed, stays there for
-  now.
-- 💡 **EXT-6 Small helpers**: `PersistentFileDialog`, `label_click_tooltip` and similar, ported in from a sibling app's `util.rs`.
+- 📋 **EXT-1 device-watcher**: USB device discovery and a hotplug list, moved here from a sibling app.
+  - Source: `device_watcher_ui`, about 500 lines.
+  - Two other in-house GUI apps then depend on it from here.
+  - Missing: none of it is in this repo.
+- 📋 **EXT-2 bit-field-editor**: an editor of bit fields, moved here from a sibling app.
+  - Source: `bit_coder_ui` and `bit_coder_core`, about 1,800 lines.
+  - See also the bitfield_introspect idea.
+  - Missing: none of it is in this repo.
+- 📋 **EXT-3 demo-overlay-player**: a scripted demo or tutorial over the app: cursor, arrows and fading text.
+  - Source: a sibling app's `src/demo`, about 470 lines.
+  - Missing: none of it is in this repo.
+- 💡 **EXT-4 promise**: one promise type for UI code waiting on background work, from the two latest designs.
+  - Sources: a sibling app's `promise.rs` and `wire_weaver_client/src/client/promise.rs`; another sibling GUI app's
+    `src/promise.rs` with `UiRepainter` is older.
+  - The repaint side is here already: `ve_shell::Repainter` replaces `UiRepainter`.
+  - Open: where the shared type lives, decided once the two designs converge.
+- 💡 **EXT-5 byte-array-editor**: a view and editor of byte arrays (`byte_array_ui`) from a sibling app.
+  - Barely developed; it stays in the app until it grows.
+- 💡 **EXT-6 small-helpers**: small helpers from a sibling app's `util.rs`: `PersistentFileDialog`, `label_click_tooltip`
+  and similar.
 
 ## Dropped and superseded
 
