@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- The bottom bar's items sit centred when no progress strip shows; room for the strip is kept only while it shows (CHR-5).
+
 ## [0.41.0] - 2026-12-03
 
 ### Added

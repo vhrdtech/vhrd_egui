@@ -233,14 +233,15 @@ impl<'a> BottomBar<'a> {
 
         let painter = ui.painter_at(rect);
         paint::ground(&painter, &m, rect);
-        if let Some(mean) = mean_progress(&job_views) {
+        let progress = mean_progress(&job_views);
+        if let Some(mean) = progress {
             painter.add(Shape::mesh(paint::strip(&m, rect, mean, settings.strip)));
         }
 
         let placed = place(
             &m,
             rect,
-            strip_height(&m, settings.strip),
+            top_inset(&m, progress.map(|_| settings.strip)),
             &left_cells,
             &right_cells,
         );
@@ -248,7 +249,7 @@ impl<'a> BottomBar<'a> {
         let responses = interact(ui, &m, bar_id, &cells, &placed);
 
         let mut out = BarOutput {
-            progress: mean_progress(&job_views),
+            progress,
             action: None,
             clicked: None,
             chosen: None,
@@ -313,20 +314,22 @@ fn fit(ui: &Ui, m: &Metrics, inp: &Inputs, width: f32) -> (Ladder, Vec<Cell>, Ve
     }
 }
 
-/// The height the progress strip takes from the top edge: the divider, and under it the ticks of a vernier.
-fn strip_height(m: &Metrics, mode: ProgressStrip) -> f32 {
+/// The room above the items: the progress strip's height while it shows `strip` (the divider, and under it the
+/// ticks of a vernier), and never less than the room under them, so items sit centred when no strip shows.
+fn top_inset(m: &Metrics, strip: Option<ProgressStrip>) -> f32 {
     let s = &m.tokens;
-    match mode {
-        ProgressStrip::Vernier => s.stroke.thin + 2.0 * s.space.s,
-        ProgressStrip::Plain => s.stroke.thick,
-        ProgressStrip::Off => s.stroke.thin,
-    }
+    let height = match strip {
+        Some(ProgressStrip::Vernier) => s.stroke.thin + 2.0 * s.space.s,
+        Some(ProgressStrip::Plain) => s.stroke.thick,
+        Some(ProgressStrip::Off) | None => s.stroke.thin,
+    };
+    height.max(s.space.xs)
 }
 
 /// Rectangles on whole pixels: the left group from the left edge, the right group from the right edge.
-fn place(m: &Metrics, bar: Rect, strip: f32, left: &[Cell], right: &[Cell]) -> Vec<Placed> {
+fn place(m: &Metrics, bar: Rect, inset: f32, left: &[Cell], right: &[Cell]) -> Vec<Placed> {
     // Items sit below the strip: it never runs through an item's words or glyphs.
-    let top = m.snap(bar.top() + strip);
+    let top = m.snap(bar.top() + inset);
     let height = m.snap(bar.bottom() - m.tokens.space.xs - top);
     let mut out = Vec::new();
     let mut x = m.snap(bar.left() + m.tokens.space.xs);
