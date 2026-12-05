@@ -2236,6 +2236,16 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - The Settings window shows the *Colours* row off with the reason.
   - Tests: `ve_shell/tests/it/chrome.rs` (`fixed_colours_win_over_the_desktop_theme`).
   - Refs: zyablik's timeline.
+- ✅ **CHR-16 left-panel-tabs**: the shell's left panel as tabs: a rail of their icons beside the picked one,
+  collapsing to the rail alone.
+  - `Slots::left_tabs(title, Vec<Tab>, add)`: `Tab` has an id, icon, name, hover summary and count; `add` draws the
+    tab whose id it is given. A click on a rail icon opens the panel at that tab.
+  - The picked tab is saved by its id; `Shell::left_tab` reads it and `Shell::open_left_tab` picks it and opens
+    the panel. A floating panel keeps its rail.
+  - `ve_theme::panel`: `SidePanel::show_view_ui` draws free content per view of form B1; `View::summary`.
+  - `ve_theme::install_icon_font` gives the Phosphor glyphs to an app with text faces of its own.
+  - Tests: `ve_shell/tests/it/tabs.rs`.
+  - Refs: zyablik's REVIEW-29.
 
 ## Extracted from apps (`EXT`)
 

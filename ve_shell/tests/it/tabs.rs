@@ -1,0 +1,101 @@
+//! The left panel as tabs ([`ve_shell::Slots::left_tabs`]): a rail of icons beside the picked tab, only the rail
+//! collapsed, and the picked tab kept by its id.
+
+use egui::{Theme, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use ve_shell::{Load, MemoryStorage, Shell, Slots, Tab};
+
+use crate::review::options;
+
+#[derive(Default)]
+struct Tabbed {
+    shell: Option<Shell>,
+    storage: Option<MemoryStorage>,
+    /// The tabs' order: reversed once `true`.
+    reversed: bool,
+}
+
+impl Tabbed {
+    fn frame(&mut self, ui: &mut egui::Ui) {
+        let storage = self.storage.take();
+        let shell = self.shell.get_or_insert_with(|| {
+            Shell::new(
+                ui.ctx(),
+                storage.as_ref().map(|s| s as &dyn Load),
+                options(),
+            )
+        });
+        let mut tabs = vec![
+            Tab::new("files", "F", "Files").summary("Two files"),
+            Tab::new("jobs", "J", "Jobs").count(3),
+        ];
+        if self.reversed {
+            tabs.reverse();
+        }
+        let slots = Slots::new().left_tabs("Side", tabs, |ui, id| {
+            ui.label(format!("content of {id}"));
+        });
+        let _ = shell.show(ui, slots);
+    }
+}
+
+fn harness(app: Tabbed) -> Harness<'static, Tabbed> {
+    let mut h = Harness::builder()
+        .with_size(vec2(1200.0, 700.0))
+        .with_theme(Theme::Dark)
+        .build_ui_state(|ui, app: &mut Tabbed| app.frame(ui), app);
+    h.run();
+    h
+}
+
+fn shows(h: &Harness<'_, Tabbed>, text: &str) -> bool {
+    h.query_by_label(text).is_some()
+}
+
+fn pick(h: &mut Harness<'_, Tabbed>, label: &str) {
+    h.get_by_label(label).click();
+    h.run();
+}
+
+#[test]
+fn a_tab_opens_collapses_to_icons_and_stays_picked_across_runs() {
+    let mut h = harness(Tabbed::default());
+    assert!(shows(&h, "content of files"));
+    pick(&mut h, "Jobs");
+    assert!(shows(&h, "content of jobs") && !shows(&h, "content of files"));
+
+    pick(&mut h, "Collapse Side");
+    assert!(!shows(&h, "content of jobs"), "only the rail is left");
+    assert!(shows(&h, "Files") && shows(&h, "Jobs"), "both icons stay");
+
+    let mut storage = MemoryStorage::new();
+    h.state().shell.as_ref().unwrap().save(&mut storage);
+    let mut h = harness(Tabbed {
+        storage: Some(storage),
+        reversed: true,
+        ..Default::default()
+    });
+    assert!(!shows(&h, "content of jobs"), "collapsed after a restart");
+    pick(&mut h, "Files");
+    assert!(shows(&h, "content of files"), "an icon opens its tab");
+}
+
+#[test]
+fn the_host_opens_a_tab() {
+    let mut h = harness(Tabbed::default());
+    pick(&mut h, "Collapse Side");
+    h.state_mut().shell.as_mut().unwrap().open_left_tab("jobs");
+    h.run();
+    assert!(shows(&h, "content of jobs"));
+    assert_eq!(h.state().shell.as_ref().unwrap().left_tab(), Some("jobs"));
+}
+
+#[test]
+fn a_floating_panel_keeps_its_rail() {
+    let mut h = harness(Tabbed::default());
+    pick(&mut h, "Side menu");
+    pick(&mut h, "Float");
+    pick(&mut h, "Jobs");
+    assert!(shows(&h, "content of jobs"));
+}

@@ -73,6 +73,31 @@ pub fn number_text(ctx: &egui::Context, text: impl Into<String>, size: f32) -> R
     RichText::new(text).font(number_font(ctx, size))
 }
 
+/// Install only the Phosphor icon font, for an app that keeps text faces of its own.
+///
+/// A family of its own ([`crate::icons::ICON_FAMILY`]) for `IconImage`, and a fallback after every text face so a
+/// glyph of [`crate::icons::ph`] works inside a label; its code points are in the private use area, so it never
+/// shadows a letter. [`install_fonts`] includes it; calling it again is harmless.
+#[cfg(feature = "phosphor")]
+pub fn install_icon_font(ctx: &egui::Context) {
+    let fallback = [FontFamily::Proportional, FontFamily::Monospace]
+        .into_iter()
+        .map(|family| InsertFontFamily {
+            family,
+            priority: FontPriority::Lowest,
+        });
+    ctx.add_font(FontInsert::new(
+        "Phosphor",
+        FontData::from_static(crate::icons::PHOSPHOR),
+        std::iter::once(InsertFontFamily {
+            family: FontFamily::Name(crate::icons::ICON_FAMILY.into()),
+            priority: FontPriority::Highest,
+        })
+        .chain(fallback)
+        .collect(),
+    ));
+}
+
 /// Install the brand fonts as the primary proportional and monospace faces.
 ///
 /// [`crate::setup`] calls this; call it directly only when not using `setup`. Calling it again is harmless
@@ -128,27 +153,8 @@ pub fn install_fonts(ctx: &egui::Context) {
             priority: FontPriority::Lowest,
         }],
     ));
-    // The Phosphor icons: a family of their own for `IconImage`, and a fallback after every text face so a
-    // glyph works inside a label. Its code points are in the private use area, so it never shadows a letter.
     #[cfg(feature = "phosphor")]
-    {
-        let fallback = [FontFamily::Proportional, FontFamily::Monospace]
-            .into_iter()
-            .map(|family| InsertFontFamily {
-                family,
-                priority: FontPriority::Lowest,
-            });
-        ctx.add_font(FontInsert::new(
-            "Phosphor",
-            FontData::from_static(crate::icons::PHOSPHOR),
-            std::iter::once(InsertFontFamily {
-                family: FontFamily::Name(crate::icons::ICON_FAMILY.into()),
-                priority: FontPriority::Highest,
-            })
-            .chain(fallback)
-            .collect(),
-        ));
-    }
+    install_icon_font(ctx);
     // The number family: Plex Mono Bold first, then the regular monospace stack for glyphs Bold lacks.
     let number = || FontFamily::Name(NUMBER_FAMILY.into());
     ctx.add_font(FontInsert::new(

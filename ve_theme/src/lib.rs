@@ -74,6 +74,8 @@ pub mod typography;
 mod ui_ext;
 
 pub use desktop::{ColorSource, DesktopColors, parse_hex, to_hex};
+#[cfg(all(feature = "fonts", feature = "phosphor"))]
+pub use fonts::install_icon_font;
 #[cfg(feature = "fonts")]
 pub use fonts::{
     BRAND_FAMILY, NUMBER_FAMILY, PLEX_MONO, PLEX_MONO_BOLD, PLEX_SANS, PLEX_SANS_BOLD, brand_font,

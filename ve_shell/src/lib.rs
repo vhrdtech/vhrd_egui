@@ -33,6 +33,8 @@
 //!   background jobs ([`Shell::jobs`]) and the frame-time readout.
 //! - The centre: what the app gives in [`Slots`] (one view, or two with a [`ve_theme::split::Split`] whose
 //!   ratio is saved), else what the [`Body`] draws.
+//! - Left panel tabs ([`Slots::left_tabs`], CHR-16): a rail of icons beside the picked tab, the rail alone while
+//!   collapsed; the picked tab is saved by its id.
 //! - Windows: Settings (`ve_theme::settings::SettingsPanel`, CHR-10: appearance, density, the bars, the app's
 //!   own [`ShellOptions::settings`]), About, Debug (the body's sections, egui inspection).
 //! - Quit: closes the window through `egui::ViewportCommand::Close`; while [`Body::busy`] names something, it
@@ -64,7 +66,7 @@ pub use actions::{
 };
 pub use perf::{CAUSES_PER_FRAME_MAX, LOGIC_SCOPE};
 pub use repainter::Repainter;
-pub use slots::{ShellOutput, Slots};
+pub use slots::{ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
 
 use std::time::Duration;
@@ -389,6 +391,19 @@ impl Shell {
         &mut self.actions
     }
 
+    /// The id of the tab picked in a left panel of tabs ([`Slots::left_tabs`]); `None` until one was picked or
+    /// restored, when the first shows.
+    pub fn left_tab(&self) -> Option<&str> {
+        self.state.left_tab.as_deref()
+    }
+
+    /// Picks the left panel's tab `id` and opens the panel, also from its rail or its edge tab: for the host to
+    /// show something there that waits on the person.
+    pub fn open_left_tab(&mut self, id: impl Into<String>) {
+        self.state.left_tab = Some(id.into());
+        self.state.side_panel.shown = ve_theme::panel::Shown::Open;
+    }
+
     /// The session's messages on the bottom bar; any thread may push to a clone.
     pub fn messages(&self) -> &Messages {
         &self.messages
@@ -437,6 +452,7 @@ impl Shell {
             bottom_right,
             bottom_contents,
             left,
+            left_tabs,
             right,
             centre,
         } = slots;
@@ -448,7 +464,7 @@ impl Shell {
         }
         let top = chrome::top_bar(self, ui, body, document, top_left, top_right);
         let bottom = chrome::bottom_bar(self, ui, bottom_left, bottom_right, bottom_contents);
-        let (left, right) = chrome::panels(self, ui, left, right);
+        let (left, right) = chrome::panels(self, ui, left, left_tabs, right);
 
         windows::show(ui.ctx(), self, body);
 
@@ -551,6 +567,7 @@ impl Shell {
         body.reset();
         let fresh = State::new(&self.options);
         self.state.side_panel = fresh.side_panel;
+        self.state.left_tab = fresh.left_tab;
         self.state.right_panel = fresh.right_panel;
         self.state.splits = fresh.splits;
         self.state.top_bar = fresh.top_bar;

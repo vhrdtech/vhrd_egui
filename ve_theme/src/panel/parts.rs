@@ -76,18 +76,20 @@ pub(crate) fn body<K: RowKey>(
                 .layout(Layout::top_down(Align::Min)),
         );
         child.set_clip_rect(body.intersect(ui.clip_rect()));
+        let view = state.view;
         // Framed in the panel's ground, so the scroll fade blends toward it.
         Frame::new().fill(t.colors.surface).show(&mut child, |ui| {
             ui.set_min_size(ui.available_size());
             ScrollArea::vertical()
-                .id_salt(panel.id.with("body"))
+                // Each view keeps its own scroll place.
+                .id_salt((panel.id.with("body"), view))
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     Frame::new()
                         .inner_margin(Margin::symmetric(t.space.l as i8, t.space.s as i8))
                         .show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
-                            add(ui);
+                            add(ui, view);
                         });
                 });
         });
@@ -200,9 +202,13 @@ fn header<K: RowKey>(
     let width_id = panel.id.with("actions width");
     let actions_w = ui.data(|d| d.get_temp::<f32>(width_id)).unwrap_or(0.0);
     let p = ui.painter();
+    let shown_title = match panel.views.get(state.view) {
+        Some(view) if panel.has_views() && panel.custom.is_some() => &view.name,
+        _ => &panel.title,
+    };
     let g = line(
         p,
-        &panel.title,
+        shown_title,
         text_font(t),
         t.colors.title,
         rect.width() - t.space.l - t.space.s - fixed_w - actions_w - gap * 2.0,
@@ -809,14 +815,27 @@ pub(crate) fn floating<K: RowKey>(
     bounds: Rect,
 ) -> Rect {
     let w = width(t, state, bounds);
+    let rail_w = if panel.has_views() {
+        t.chrome.rail_width
+    } else {
+        0.0
+    };
+    let full_w = w + rail_w;
     // A margin of `space.xxl` above and below, never taller than the window.
     let h = (bounds.height() - t.space.xxl * 2.0).max(0.0).round();
     let default = match state.side {
         Side::Left => pos2(bounds.left() + t.space.xxl, bounds.top() + t.space.xxl),
-        Side::Right => pos2(bounds.right() - t.space.xxl - w, bounds.top() + t.space.xxl),
+        Side::Right => pos2(
+            bounds.right() - t.space.xxl - full_w,
+            bounds.top() + t.space.xxl,
+        ),
     };
     // Kept inside the window, also after the window shrinks, so a drag back moves it at once.
-    let pos = clamp_float(state.float_pos().unwrap_or(default), vec2(w, h), bounds);
+    let pos = clamp_float(
+        state.float_pos().unwrap_or(default),
+        vec2(full_w, h),
+        bounds,
+    );
     if state.float_at.is_some() {
         state.float_at = Some([pos.x, pos.y]);
     }
@@ -829,7 +848,7 @@ pub(crate) fn floating<K: RowKey>(
                 .corner_radius(t.radius.l)
                 .shadow(t.shadow.window)
                 .show(ui, |ui| {
-                    let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+                    let (rect, _) = ui.allocate_exact_size(vec2(full_w, h), Sense::hover());
                     fill(ui.painter(), rect, t.radius.l, t.colors.line_strong);
                     fill(
                         ui.painter(),
@@ -837,8 +856,15 @@ pub(crate) fn floating<K: RowKey>(
                         t.radius.l,
                         t.colors.surface,
                     );
-                    let mut child =
-                        ui.new_child(UiBuilder::new().max_rect(rect.shrink(t.stroke.thin)));
+                    let mut inner = rect.shrink(t.stroke.thin);
+                    if rail_w > 0.0 {
+                        let mut rail = inner;
+                        rail.set_width(rail_w);
+                        inner.min.x = rail.right();
+                        let mut rail_ui = ui.new_child(UiBuilder::new().max_rect(rail));
+                        panel.views_rail(&mut rail_ui, t, state);
+                    }
+                    let mut child = ui.new_child(UiBuilder::new().max_rect(inner));
                     body(
                         &mut panel,
                         &mut child,
@@ -854,6 +880,6 @@ pub(crate) fn floating<K: RowKey>(
                 .inner
         })
         .inner;
-    resize(ui, t, panel.id, &panel.title, state, rect, 0.0, bounds);
+    resize(ui, t, panel.id, &panel.title, state, rect, rail_w, bounds);
     rect
 }

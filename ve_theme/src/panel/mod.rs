@@ -63,6 +63,7 @@ use rail::RailItem;
 pub struct View {
     icon: Icon,
     name: String,
+    summary: Option<String>,
     unread: u32,
 }
 
@@ -72,8 +73,15 @@ impl View {
         Self {
             icon: icon.into(),
             name: name.into(),
+            summary: None,
             unread: 0,
         }
+    }
+
+    /// A line under the name on its rail icon's hover card: what the view holds.
+    pub fn summary(mut self, text: impl Into<String>) -> Self {
+        self.summary = Some(text.into());
+        self
     }
 
     /// An unread count on its rail icon.
@@ -117,6 +125,8 @@ impl<K> PanelResponse<K> {
 }
 
 type Actions<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
+/// Free content of a panel, given the view picked on its views rail.
+type Content<'a> = Box<dyn FnOnce(&mut Ui, usize) + 'a>;
 type RowMenu<'a, K> = Box<dyn FnMut(&mut Ui, &K) + 'a>;
 
 /// A side panel: build it each frame, fill it from a closure, keep its [`SidePanelState`] in the app's visual
@@ -134,7 +144,7 @@ pub struct SidePanel<'a, K> {
     link: Option<&'a mut RevealLink<K>>,
     row_menu: Option<RowMenu<'a, K>>,
     icon: Option<Icon>,
-    custom: Option<Actions<'a>>,
+    custom: Option<Content<'a>>,
     collapse_key: Option<KeyboardShortcut>,
     hide_key: Option<KeyboardShortcut>,
 }
@@ -240,10 +250,21 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
     /// Draw the panel with free content under its header instead of rows: an inspector of property parts,
     /// an app's own controls. It scrolls; collapsed, its rail holds one item, the panel's [`Self::icon`].
     pub fn show_ui(
-        mut self,
+        self,
         ui: &mut Ui,
         state: &mut SidePanelState,
         add: impl FnOnce(&mut Ui) + 'a,
+    ) -> PanelResponse<K> {
+        self.show_view_ui(ui, state, |ui, _| add(ui))
+    }
+
+    /// [`Self::show_ui`] for a panel of views (form B1 with [`Self::views`]): `add` is given the index of the
+    /// view picked on the views rail, the header reads its name, and collapsed the rail holds the views' icons.
+    pub fn show_view_ui(
+        mut self,
+        ui: &mut Ui,
+        state: &mut SidePanelState,
+        add: impl FnOnce(&mut Ui, usize) + 'a,
     ) -> PanelResponse<K> {
         self.custom = Some(Box::new(add));
         self.show(ui, state, |_| {})
@@ -356,7 +377,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
     ) -> Rect {
         let c = t.chrome;
         let width = parts::width(t, state, bounds);
-        let views = self.settings.form == PanelForm::RailAndList && !self.views.is_empty();
+        let views = self.has_views();
         let rail_w = if views { c.rail_width } else { 0.0 };
         let side = state.side;
         let rect = egui_panel(side, self.id)
@@ -383,7 +404,12 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         rect
     }
 
-    fn views_rail(&self, ui: &mut Ui, t: &Tokens, state: &mut SidePanelState) {
+    /// Whether a rail of views stands beside the panel's content (form B1).
+    pub(crate) fn has_views(&self) -> bool {
+        self.settings.form == PanelForm::RailAndList && !self.views.is_empty()
+    }
+
+    pub(crate) fn views_rail(&self, ui: &mut Ui, t: &Tokens, state: &mut SidePanelState) {
         let items: Vec<RailItem<'_>> = self
             .views
             .iter()
@@ -391,7 +417,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
             .map(|(i, v)| RailItem {
                 icon: Some(&v.icon),
                 name: &v.name,
-                summary: None,
+                summary: v.summary.as_deref(),
                 key: None,
                 light: None,
                 unread: v.unread,
@@ -431,7 +457,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 let full = ui.max_rect();
                 paint::fill(ui.painter(), full, 0, t.colors.surface);
                 parts::edge_line(ui, t, full, side);
-                if form == PanelForm::RailAndList && !self.views.is_empty() {
+                if self.has_views() {
                     self.views_rail(ui, t, state);
                 } else if self.custom.is_some() {
                     let own = [RailItem {

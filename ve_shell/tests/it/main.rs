@@ -8,6 +8,7 @@ mod body;
 mod chrome;
 mod review;
 mod storage;
+mod tabs;
 
 use egui::{Event, Modifiers, PointerButton, Pos2, Theme, Vec2, vec2};
 use egui_kittest::Harness;

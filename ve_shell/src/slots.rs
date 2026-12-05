@@ -4,7 +4,7 @@
 use egui::Ui;
 use ve_basics::actions::Fired;
 use ve_dash::{BarOutput, Item};
-use ve_theme::panel::PanelResponse;
+use ve_theme::panel::{Icon, PanelResponse};
 use ve_theme::split::Split;
 use ve_theme::topbar::TopBarOutput;
 
@@ -22,6 +22,51 @@ pub(crate) struct TopItem<'a> {
 pub(crate) struct PanelFill<'a> {
     pub title: &'a str,
     pub add: DrawOnce<'a>,
+}
+
+type DrawTab<'a> = Box<dyn FnOnce(&mut Ui, &str) + 'a>;
+
+/// The left panel as tabs this frame: the tabs on its rail and what draws the picked one.
+pub(crate) struct TabsFill<'a> {
+    pub title: &'a str,
+    pub tabs: Vec<Tab>,
+    pub add: DrawTab<'a>,
+}
+
+/// One tab of the left panel ([`Slots::left_tabs`]): its icon on the rail, its name in the panel's header.
+#[derive(Clone, Debug)]
+pub struct Tab {
+    pub(crate) id: String,
+    pub(crate) icon: Icon,
+    pub(crate) name: String,
+    pub(crate) summary: Option<String>,
+    pub(crate) count: u32,
+}
+
+impl Tab {
+    /// A tab keyed by `id`, which the saved state keeps while it is the picked one, so it stays picked across
+    /// runs however the tabs are ordered.
+    pub fn new(id: impl Into<String>, icon: impl Into<Icon>, name: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            icon: icon.into(),
+            name: name.into(),
+            summary: None,
+            count: 0,
+        }
+    }
+
+    /// A line under the name on its icon's hover card: what the tab holds.
+    pub fn summary(mut self, text: impl Into<String>) -> Self {
+        self.summary = Some(text.into());
+        self
+    }
+
+    /// A count on its icon (none while 0).
+    pub fn count(mut self, n: u32) -> Self {
+        self.count = n;
+        self
+    }
 }
 
 /// The centre: the app's single view, or two views with a split between them.
@@ -60,6 +105,7 @@ pub struct Slots<'a> {
     pub(crate) bottom_right: Vec<Item>,
     pub(crate) bottom_contents: Vec<(String, Draw<'a>)>,
     pub(crate) left: Option<PanelFill<'a>>,
+    pub(crate) left_tabs: Option<TabsFill<'a>>,
     pub(crate) right: Option<PanelFill<'a>>,
     pub(crate) centre: Option<Centre<'a>>,
 }
@@ -128,6 +174,24 @@ impl<'a> Slots<'a> {
     pub fn left(mut self, title: &'a str, add: impl FnOnce(&mut Ui) + 'a) -> Self {
         self.left = Some(PanelFill {
             title,
+            add: Box::new(add),
+        });
+        self
+    }
+
+    /// The left side panel as tabs: a rail of their icons beside the picked one's content, drawn by `add` given
+    /// its id; collapsed, only the rail shows and a click on an icon opens that tab. It takes the place of
+    /// [`Self::left`]; `title` names the panel on its edge tab and in its menus. The picked tab is kept with the
+    /// layout; the host moves it with [`crate::Shell::open_left_tab`]. With no tabs the panel is not drawn.
+    pub fn left_tabs(
+        mut self,
+        title: &'a str,
+        tabs: Vec<Tab>,
+        add: impl FnOnce(&mut Ui, &str) + 'a,
+    ) -> Self {
+        self.left_tabs = Some(TabsFill {
+            title,
+            tabs,
             add: Box::new(add),
         });
         self

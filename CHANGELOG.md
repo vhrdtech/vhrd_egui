@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell::Slots::left_tabs`: the left panel as tabs that collapse to a column of icons, the picked one saved; `Shell::open_left_tab` (CHR-16).
+- `ve_theme::panel::SidePanel::show_view_ui` and `View::summary` (CHR-16).
+- `ve_theme::install_icon_font`: the Phosphor icons without the brand text faces (CHR-16).
+
+### Fixed
+
+- A floating side panel with a views rail keeps the rail (CHR-6).
+
 ## [0.41.1] - 2026-12-03
 
 ### Fixed

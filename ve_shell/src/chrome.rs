@@ -4,11 +4,11 @@
 use egui::{Frame, Panel, Ui};
 use ve_basics::AppMenuAction;
 use ve_dash::{BarOutput, BottomBar, Item, Message};
-use ve_theme::panel::{PanelResponse, SidePanel};
+use ve_theme::panel::{PanelForm, PanelResponse, PanelSettings, SidePanel, View};
 use ve_theme::topbar::{Brand, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
-use crate::slots::{Draw, PanelFill, TopItem};
+use crate::slots::{Draw, PanelFill, TabsFill, TopItem};
 use crate::state::State;
 use crate::{Body, Shell, actions};
 
@@ -166,9 +166,15 @@ pub(crate) fn panels(
     shell: &mut Shell,
     ui: &mut Ui,
     left: Option<PanelFill<'_>>,
+    left_tabs: Option<TabsFill<'_>>,
     right: Option<PanelFill<'_>>,
 ) -> (Option<PanelResponse<()>>, Option<PanelResponse<()>>) {
     let Shell { options, state, .. } = shell;
+    let tabbed = left_tabs.is_some();
+    let tabs = left_tabs
+        .filter(|fill| !fill.tabs.is_empty())
+        .map(|fill| tabs_panel(ui, fill, &mut state.side_panel, &mut state.left_tab));
+    let left = left.filter(|_| !tabbed);
     let left = match (left, &mut options.side_panel) {
         (Some(fill), _) => Some(panel(
             ui,
@@ -177,7 +183,7 @@ pub(crate) fn panels(
             &mut state.side_panel,
             true,
         )),
-        (None, Some(add)) => {
+        (None, Some(add)) if !tabbed => {
             let fill = PanelFill {
                 title: &options.side_panel_title,
                 add: Box::new(|ui: &mut Ui| add(ui)),
@@ -190,8 +196,9 @@ pub(crate) fn panels(
                 true,
             ))
         }
-        (None, None) => None,
+        (None, _) => None,
     };
+    let left = tabs.or(left);
     let right = match (right, &mut options.right_panel) {
         (Some(fill), _) => Some(panel(
             ui,
@@ -216,6 +223,49 @@ pub(crate) fn panels(
         (None, None) => None,
     };
     (left, right)
+}
+
+/// The left panel as tabs (`ve_theme`'s form B1): their rail, and the picked one's content. The picked tab is
+/// kept by its id; one that is not there this frame shows the first, and is picked again once it is back.
+fn tabs_panel(
+    ui: &mut Ui,
+    fill: TabsFill<'_>,
+    state: &mut ve_theme::panel::SidePanelState,
+    picked: &mut Option<String>,
+) -> PanelResponse<()> {
+    let TabsFill { title, tabs, add } = fill;
+    let at = picked
+        .as_deref()
+        .and_then(|id| tabs.iter().position(|t| t.id == id))
+        .unwrap_or(0);
+    state.view = at;
+    let views = tabs.iter().map(|t| {
+        let view = View::new(t.icon.clone(), t.name.clone()).unread(t.count);
+        match &t.summary {
+            Some(text) => view.summary(text.clone()),
+            None => view,
+        }
+    });
+    let settings = PanelSettings {
+        form: PanelForm::RailAndList,
+        ..PanelSettings::default()
+    };
+    let ids: Vec<&str> = tabs.iter().map(|t| t.id.as_str()).collect();
+    // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
+    let out = SidePanel::<()>::new("ve_shell_side_panel", title)
+        .settings(settings)
+        .views(views)
+        .show_view_ui(ui, state, |ui, view| {
+            if let Some(id) = ids.get(view) {
+                add(ui, id);
+            }
+        });
+    if state.view != at {
+        *picked = ids.get(state.view).map(|id| (*id).to_owned());
+        // The header and the content were laid out for the tab left.
+        ui.ctx().request_discard("another tab of the side panel");
+    }
+    out
 }
 
 fn panel(

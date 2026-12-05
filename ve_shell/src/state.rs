@@ -21,6 +21,9 @@ pub(crate) struct State {
     /// The left side panel's place, width and whether it shows (CHR-6).
     #[serde(default)]
     pub(crate) side_panel: ve_theme::panel::SidePanelState,
+    /// The id of the tab picked in a left panel of tabs; `None` until a person picks one.
+    #[serde(default)]
+    pub(crate) left_tab: Option<String>,
     /// The right side panel's.
     #[serde(default = "right_panel_state")]
     pub(crate) right_panel: ve_theme::panel::SidePanelState,
@@ -76,6 +79,7 @@ impl State {
         Self {
             version: (SHELL_VERSION, options.layout_version),
             side_panel: ve_theme::panel::SidePanelState::docked(ve_theme::panel::Side::Left),
+            left_tab: None,
             right_panel: right_panel_state(),
             splits: BTreeMap::new(),
             top_bar: top_bar_settings(),
