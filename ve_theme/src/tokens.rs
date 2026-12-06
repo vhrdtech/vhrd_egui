@@ -163,7 +163,56 @@ pub struct Palette {
     pub scrim: Color32,
     /// The debug-build badge (CHR-4).
     pub debug: DebugBadge,
+    /// Kind colours of figures (bit layouts, protocol diagrams), the same pairs as the docs' figures (THM-21).
+    pub figure: Figure,
 }
+
+/// A figure colour: ink for text and marks, and the soft fill it sits on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pair {
+    /// Text, outlines, the bar where a part starts.
+    pub ink: Color32,
+    /// The part's background.
+    pub fill: Color32,
+}
+
+/// The kind colours of figures, as the docs' figures (vhrd_zensical `vz-figures.css`) draw them: a deep fill
+/// with light ink in dark, a pale fill with deep ink in light. Categorical, so no red or orange.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Figure {
+    pub blue: Pair,
+    pub green: Pair,
+    pub purple: Pair,
+    pub teal: Pair,
+    pub pink: Pair,
+    /// Padding, reserved and unused parts.
+    pub neutral: Pair,
+}
+
+const fn pair(ink: u32, fill: u32) -> Pair {
+    Pair {
+        ink: rgb(ink),
+        fill: rgb(fill),
+    }
+}
+
+const FIGURE_DARK: Figure = Figure {
+    blue: pair(0x9cc0ee, 0x1d2c42),
+    green: pair(0x8fd6a1, 0x1c3324),
+    purple: pair(0xcdaeea, 0x2e2240),
+    teal: pair(0x86d6d6, 0x163434),
+    pink: pair(0xeaaecf, 0x40222f),
+    neutral: pair(0x8f8f8f, 0x232325),
+};
+
+const FIGURE_LIGHT: Figure = Figure {
+    blue: pair(0x2f5f9e, 0xdbe7f6),
+    green: pair(0x2e7d43, 0xdcefe0),
+    purple: pair(0x7a3fa0, 0xece0f5),
+    teal: pair(0x1f7070, 0xd7efef),
+    pink: pair(0xa03f78, 0xf5e0ec),
+    neutral: pair(0x7a7a7a, 0xefefef),
+};
 
 /// Spacing scale, points: 2, 4, 8, 12, 16, 24.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -448,6 +497,7 @@ impl Tokens {
                     fill: rgb(0x3a2108),
                     line: rgb(0xa85a12),
                 },
+                figure: FIGURE_DARK,
             },
             space: SPACE,
             radius: RADIUS,
@@ -500,6 +550,7 @@ impl Tokens {
                     fill: rgb(0xfde4cc),
                     line: rgb(0xe07a1f),
                 },
+                figure: FIGURE_LIGHT,
             },
             space: SPACE,
             radius: RADIUS,
@@ -781,6 +832,36 @@ mod tests {
             }
             for cat in c.cat {
                 assert!(!hue::is_alert_hue(cat), "{name} categorical {cat:?}");
+            }
+        }
+    }
+
+    /// Figure kinds are categorical (no alert hue), tell apart from each other, and their ink reads on their fill.
+    #[test]
+    fn figure_pairs_are_categorical_distinct_and_legible() {
+        for (name, t) in [("dark", Tokens::dark()), ("light", Tokens::light())] {
+            let f = t.colors.figure;
+            let kinds = [f.blue, f.green, f.purple, f.teal, f.pink];
+            for (i, a) in kinds.iter().enumerate() {
+                assert!(!hue::is_alert_hue(a.ink), "{name} figure ink {:?}", a.ink);
+                for b in &kinds[i + 1..] {
+                    let d = hue::delta_e(a.ink, b.ink);
+                    assert!(
+                        d >= 0.05,
+                        "{name}: {:?} vs {:?}, OKLab distance {d:.3}",
+                        a.ink,
+                        b.ink
+                    );
+                }
+            }
+            for p in kinds.iter().chain([&f.neutral]) {
+                let d = hue::delta_e(p.ink, p.fill);
+                assert!(
+                    d >= 0.3,
+                    "{name}: ink {:?} on {:?}, OKLab distance {d:.3}",
+                    p.ink,
+                    p.fill
+                );
             }
         }
     }

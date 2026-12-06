@@ -754,6 +754,13 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `the_watcher_applies_a_switch_by_itself`); `ve_app/tests/ui.rs` (`colours_follow_the_desktop_theme_and_the_setting`,
     `snapshot_with_a_desktop_theme`: snapshot `shell_tokyo_night`).
 
+- ✅ **THM-21 figure-colour-pairs**: `Palette::figure` (`Figure` of `Pair`s: ink and fill) holds the kind colours of
+  figures: blue, green, purple, teal, pink and neutral, the same values as the docs' figures (vhrd_zensical
+  `vz-figures.css`, the WireWeaver `bits` fence) in dark and light; pink stands in for the docs' amber, an alert hue.
+  First user: `ve_bits` (BITS-2).
+  - Code: `ve_theme/src/tokens.rs` (`FIGURE_DARK`, `FIGURE_LIGHT`).
+  - Tests: `figure_pairs_are_categorical_distinct_and_legible` (no alert hue, inks apart, ink legible on its fill).
+
 ## Widget frame (`FRM`)
 
 One frame every widget sits in, crate `ve_frame`: a header, the body, an optional footer and sides, size switches

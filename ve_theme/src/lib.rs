@@ -86,8 +86,8 @@ pub use look::{Look, omarchy_colors_path};
 pub use perforation::{HOLES_DEFAULT, HOLES_MAX, LightStyle, PerforatedLight};
 pub use status::{STATUS_GLYPHS, StatusGlyph, status_glyph, status_icon, status_icon_with};
 pub use tokens::{
-    Chrome, DebugBadge, Density, Elevation, Palette, Perforation, Radius, Ramp, Space, Status,
-    Strokes, Tokens, vhrd,
+    Chrome, DebugBadge, Density, Elevation, Figure, Pair, Palette, Perforation, Radius, Ramp,
+    Space, Status, Strokes, Tokens, vhrd,
 };
 pub use ui_ext::{Tone, UiExt};
 

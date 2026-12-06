@@ -12,6 +12,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_bits::BitRegister`: words drawn as a datasheet register, bit numbers above, field names below (BITS-3).
 - `ve_bits::FieldTable`, `Legend` and `BitFigure`: field rows with typed-in values, linked hover, edits for undo (BITS-4).
 - `ve_bits::BitStyle::scale`: the bit views' size apart from the app's zoom; feature `serde` (BITS-6).
+- `ve_theme::Palette::figure`: the docs' figure colour pairs (THM-21). **Breaking:** a `Palette` literal needs the field.
 - `ve_shell::Slots::left_tabs`: the left panel as tabs that collapse to a column of icons, the picked one saved; `Shell::open_left_tab` (CHR-16).
 - `ve_theme::panel::SidePanel::show_view_ui` and `View::summary` (CHR-16).
 - `ve_theme::install_icon_font`: the Phosphor icons without the brand text faces (CHR-16).
