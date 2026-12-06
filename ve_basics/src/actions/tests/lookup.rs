@@ -130,3 +130,10 @@ fn match_query_scores_one_text_as_find_scores_a_title() {
         "a blank query matches nothing"
     );
 }
+
+// A tie in score goes to the tighter placement, so the marks show the run the person typed.
+#[test]
+fn find_marks_the_run_on_a_tie() {
+    let actions = Actions::from_list([Action::new("t.spec", "Show spectrogram")]);
+    assert_eq!(actions.find("spec", 1)[0].title_hits, [5, 6, 7, 8]);
+}
