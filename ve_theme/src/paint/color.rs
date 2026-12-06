@@ -159,7 +159,14 @@ impl From<Color32> for Oklab {
                 )
             }
         };
-        let (r, g, b) = (un(r), un(g), un(b));
+        Self::from_linear_srgb([un(r), un(g), un(b)])
+    }
+}
+
+impl Oklab {
+    /// The colour of linear sRGB channels, which may lie outside `0.0..=1.0` (a colour out of the sRGB gamut,
+    /// such as a spectral colour).
+    pub fn from_linear_srgb([r, g, b]: [f32; 3]) -> Self {
         let l = (0.412_221_47 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
         let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
         let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
@@ -169,9 +176,7 @@ impl From<Color32> for Oklab {
             b: 0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
         }
     }
-}
 
-impl Oklab {
     /// Linear sRGB, unclipped: a channel outside `0.0..=1.0` means the colour is out of the sRGB gamut.
     pub fn to_linear_srgb(self) -> [f32; 3] {
         let l = (self.l + 0.396_337_78 * self.a + 0.215_803_76 * self.b).powi(3);

@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_theme::SpectrumButton`: a prism fans white light into a spectrum over a dark body; the label splits on hover (THM-29).
 - `ve_theme::props::IconExpandButton`: a 24 pt icon button that opens into icon and label over its neighbours (THM-27).
 - Panel lists and the rail: the selection plate and accent bar glide 0.18 s to the new row, far moves jump (CHR-20).
 - `ve_shell` opens the command palette (Ctrl K, the field); `Slots::palette_group` adds app lists. **Breaking:** no `PALETTE_NOT_BUILT` (CHR-22).

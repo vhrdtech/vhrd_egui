@@ -124,6 +124,7 @@ impl Gallery {
             ui.add_enabled(false, egui::Button::new("Disabled"));
         });
         crate::gradient_button::gallery(ui);
+        crate::spectrum_button::gallery(ui);
         ui.horizontal(|ui| {
             for (i, name) in ["Overview", "Signals", "Log"].into_iter().enumerate() {
                 if ui.selectable_label(self.selected == i, name).clicked() {

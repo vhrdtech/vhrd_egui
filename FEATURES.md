@@ -869,16 +869,27 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   `Palette::primary_2`. UI playground block 3.
   - One label colour (`Tokens::on(primary)`), AA on both ends and between (unit test). `disabled_because` greys it
     and the tooltip says why. The sweep and its repaints come from THM-23, the gradient from THM-24.
-  - `cover_polygon` is the covered part of the rounded rectangle, for THM-29 spectrum-button.
+  - `cover_polygon` is the covered part of the rounded rectangle; `SLANT` also leans THM-29 spectrum-button's face.
   - Code: `ve_theme/src/gradient_button.rs`; `primary_2` in `tokens.rs`; the Widgets sheet, section *Buttons*.
   - Tests: `gradient_button::tests` (AA across the gradient, cover all/none/half, slant); `ve_theme/tests/ui/gradient_button.rs`
     (click, disabled, sweep frames normal and ×4, snapshots `gradient_button_{dark,light}`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-29 spectrum-button**: a variant of THM-28 that emulates a prism: white light enters at the sweep's slant
-  and fans out by wavelength (Cauchy dispersion, CIE 1931 colours of 12 wavelength samples, mixed additively, so
-  overlaps stay white and edges turn to fringes); on hover-in the label splits the same way and settles. Full
-  spectrum, red and orange included; a dark body in both themes; mesh only, no shader.
-  - Needs: THM-24, THM-28. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-29 spectrum-button**: `SpectrumButton`, a variant of THM-28 that emulates a prism: white light leaves a
+  face slanted by `SLANT` beyond the right end and fans out to the left by wavelength (Cauchy dispersion), red on
+  top and violet at the bottom. 12 wavelength samples, CIE 1931 colours, mixed additively so overlaps stay white.
+  On hover-in the label splits into 6 wavelength copies and settles over the panel time. Mesh only.
+  - Each sample takes its hue's sRGB cusp (lightness lowered to keep full chroma, hue kept); the samples are white
+    balanced per channel. The face rests one width out, so only the parted fan shows; hovered, it drifts out and
+    back (4 s, `Glide` follower), at rest and under reduced motion it stands still.
+  - Dark body in both themes (the dark `surface_raised`), label AA on every lit point (unit test).
+    `disabled_because` greys it and the tooltip says why. `Oklab::from_linear_srgb` added to THM-24's colours.
+  - Code: `ve_theme/src/spectrum_button/` (`mod.rs` the widget, `light.rs` dispersion, CIE fit, bands); the
+    Widgets sheet, section *Buttons*.
+  - Tests: `spectrum_button::tests` (AA over widths and drift), `spectrum_button::light::tests` (dispersion order,
+    CIE peaks, hue run, white sums, fan geometry); `ve_theme/tests/ui/spectrum_button.rs` (click, disabled,
+    repaints only while hovered, reduced motion, label split frames normal and x4, snapshots
+    `spectrum_button_{dark,light,dark_2x,dark_hovered}`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-30 loading-indicators**: `ve_theme::loading`: `Spinner` (ring with a fading tail), `TypingDots`,
   `RunningBar` (no total), `SkeletonRows` (placeholder rows with a sweep), `ProgressRing` (known value). They run
   in step from the clock and keep a still busy form under reduced motion. UI playground blocks 45 to 48 and 50.
