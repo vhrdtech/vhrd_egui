@@ -1,0 +1,27 @@
+[package]
+name = "ve_bits"
+description = "Bit layouts for egui: every bit of a buffer or register, coloured by the field that holds it, with a field table and editing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+egui.workspace = true
+ve_theme = { path = "../ve_theme", version = "0.41", default-features = false }
+# the bytes as copyable hex in the figure's summary
+ve_basics = { path = "../ve_basics", version = "0.41" }
+
+[dev-dependencies]
+# the eframe options the example starts from (vsync off on Wayland, PLT-11)
+ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
+eframe = { workspace = true, features = ["wgpu"] }
+# the frame the demo puts the views in
+ve_frame = { path = "../ve_frame", version = "0.41" }
+egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+
+[lints]
+workspace = true

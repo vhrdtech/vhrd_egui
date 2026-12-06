@@ -96,6 +96,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   callback), the GPU side in egui_wgpu's callback resources (`renderer.rs`, `shaders/`: within WebGL2's limits),
   `headless.rs` (offscreen frames, readback, timings). `ve_gpu_benchmarks/` times 50 batches of 1000 shapes and
   checks that a warm frame allocates nothing.
+- `ve_bits/` — bit layouts: `Layout` of fields over a buffer (`layout/`: value read, write and parse), `BitStrip`,
+  `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`; the `bits_demo`
+  example, which its kittests include.
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a
   cut list (`FoldRest`), startup crash guard, the frame recorder (`perf/`: the `FrameRecorder` trait, the ring
   behind it in `ring/`, its reads in `ring/read.rs`). `ve_basics_benchmarks/` measures what the recorder costs;
@@ -123,7 +126,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo test --workspace
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle: wasm-clean (PLT-7, PLT-9)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits: wasm-clean (PLT-7, PLT-9)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -132,7 +135,7 @@ run a GUI, say so and describe the manual check.
 ### Web crates
 
 A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls in `ve_dash`, `ve_theme`, `ve_basics`,
-`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3): their code
+`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3) and `ve_bits` (BITS): their code
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
 `just check-wasm` clippies these for `wasm32-unknown-unknown` (`ve_backdrop` twice: `--no-default-features`, the CPU
 painter of a WebGL2 bundle, and `--features wgpu`, the shader of a WebGPU bundle), and each carries its own

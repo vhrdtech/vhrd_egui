@@ -3875,6 +3875,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_bits"
+version = "0.41.1"
+dependencies = [
+ "eframe",
+ "egui",
+ "egui_kittest",
+ "ve_basics",
+ "ve_frame",
+ "ve_native",
+ "ve_theme",
+]
+
+[[package]]
 name = "ve_dash"
 version = "0.41.1"
 dependencies = [

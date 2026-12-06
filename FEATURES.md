@@ -49,6 +49,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_view3d` | 3D view of meshes, edges and marks: offscreen wgpu render with depth and 4x MSAA, orbit camera with preset views, CPU picking with a BVH, the SpaceMouse on six axes. |
 | `ve_update` | The update bar of a native app: a newer installed release and Restart, the kept releases to switch to. |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
+| `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_alloc_count` | A counting global allocator, process-wide; the workspace's only unsafe code. |
 | `ve_basics_benchmarks` | Benchmarks of `ve_basics`: the frame recorder's cost per frame and per scope, on and off. |
 | `ve_theme_benchmarks` | Benchmarks of `ve_theme`: the first raster of an SVG icon per size. |
@@ -2261,6 +2262,54 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `ve_theme::install_icon_font` gives the Phosphor glyphs to an app with text faces of its own.
   - Tests: `ve_shell/tests/it/tabs.rs`.
   - Refs: zyablik's REVIEW-29.
+
+## Bit layouts (`BITS`)
+
+Every bit of a buffer or a register, coloured by the field that holds it, for analyzers and controllers of
+low-level data (`ve_bits`, README there). The look follows the `bits` figure of the WireWeaver book ("Where each bit
+goes"). A web crate: no clock, threads or files.
+
+- ✅ **BITS-1 bit-layout-model**: `Layout` of `Field`s over a buffer, checked, with values read, written and typed.
+  - A field: name, `Kind` (header, tag, flag, value, coded, padding, skipped), `Span`s of bits (more than one for a
+    split field, e.g. a length read from the back), `Endian` across bytes, `Interp` (unsigned, signed, bool, named
+    values, bits), depth, type, text shown in place of the number, note, `Access` (read-only with a reason).
+  - `BitOrder::MsbFirst` (ShrinkWrap, CAN Motorola) or `LsbFirst` (CAN Intel, a register's bit numbers).
+  - `Layout::new` refuses overlaps, empty spans, numbers over 64 bits and more than `LEN_BYTES_MAX` bytes or
+    `FIELDS_MAX` fields (`LayoutError`).
+  - `raw`, `set_raw` (only the field's bits change), `value`, `display`, `flip`, `bit`; `parse` takes decimal, `0x`,
+    `0b`, `0o`, a name or `true`/`false`, with the range in its error. A short buffer is an error, never a panic.
+  - Code: `ve_bits/src/layout/`. Tests: `layout/tests.rs` (the book's reading, both orders and endians, split spans,
+    64-bit fields, bad layouts, parsing).
+- ✅ **BITS-2 byte-strip-view**: `BitStrip` draws bytes as eight bit cells, most significant on the left, the hex under
+  each, wrapped to the width with row offsets.
+  - Cells tinted by kind (`kind_colors`: the theme's categorical colours, neutral padding, skipped hatched), a line
+    where the field changes, the lit field outlined. Missing bytes dashed; bits in no field dim.
+  - Tooltips: bit, byte and position, field, kind and value, what a click does; on the hex the byte in hex, decimal
+    and binary. With `editable` a click flips the bit; a read-only field's bits stay and say why.
+  - Only visible rows are laid out and painted. Each byte is an accessibility node (`byte 6: 0x80`).
+  - Code: `ve_bits/src/strip.rs`. Tests: `tests/it/main.rs` (`every_byte_is_named_with_its_hex`,
+    `a_short_buffer_shows_its_missing_byte`, `a_click_flips_the_bit_under_it`).
+- ✅ **BITS-3 register-word-view**: `BitRegister` draws words of 8 to 64 bits (`Word`) as a datasheet does: bit
+  numbers above, cells, field names below (written upwards where a field is too narrow), the word's hex at the right.
+  - `LsbFirst` makes a word little endian with bit `n` the layout's bit `n`; `MsbFirst` a big-endian word. A word
+    wider than the room splits into rows of 32, 16 or 8 bits.
+  - Hover, tooltips and editing as in the strip. Each row is an accessibility node (`word 0 bits 31-0: 0x8045_800d`).
+  - Code: `ve_bits/src/register.rs`. Tests: `a_read_only_bit_does_not_flip`, `the_register_view_names_its_rows`.
+- ✅ **BITS-4 field-table-editing**: `FieldTable` has one row per field (first bit, bits on the kind's colour, name
+  indented by depth, value, type and note); `Legend` the kinds used; `BitFigure` puts a summary line with the bytes
+  as hex to copy, the strip or the registers (`View`), the legend and the table together.
+  - Editing: a number is typed in (Enter sets it, Esc drops it, a wrong one keeps its message under the box), a flag
+    is a check box, named values a drop-down. Read-only fields' controls are disabled and say why.
+  - Views with the same `id_salt` light up the hovered field in each other; `highlight` lights one from outside.
+    `BitsResponse` gives the hovered field and the `Edit` made, with the bytes before it for the app's undo.
+  - The `bits_demo` example: a WireWeaver reading, a UART control register, a CAN frame that can arrive short; Undo
+    in each frame's footer.
+  - Code: `ve_bits/src/table.rs`, `figure.rs`. Tests: `a_typed_value_sets_the_field`,
+    `a_value_out_of_range_says_so_beside_the_field`, `hovering_a_row_names_its_field`, snapshots `demo_dark`,
+    `demo_light`.
+- 📋 **BITS-5 wireweaver-explain-adapter**: a `Layout` from what `ww_self::explain` read (`Part`: front bits, back
+  nibbles, kind, label, type, value), so `ww explain` and a WireWeaver analyzer show any message this way.
+  - Lives in wire_weaver, next to `ww_self`; vhrd_egui stays free of wire_weaver.
 
 ## Extracted from apps (`EXT`)
 
