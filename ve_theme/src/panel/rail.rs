@@ -69,7 +69,7 @@ pub(crate) fn items(
             Side::Left => x.min,
             Side::Right => x.max - t.stroke.thick,
         };
-        glide::paint(ui.painter(), slot, t, plate, t.radius.m, bar_x);
+        glide::paint(ui.painter(), slot, t, plate, t.radius.m, Some(bar_x));
     }
     clicked
 }

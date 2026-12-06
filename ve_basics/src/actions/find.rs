@@ -218,7 +218,7 @@ fn match_terms(text: &str, terms: &[Vec<char>]) -> Option<(i32, Vec<usize>)> {
 }
 
 /// The best placement of one term as a subsequence: every start tried, the rest matched greedily. Runs of
-/// matched chars, word starts and an early start score; skipped chars cost.
+/// matched chars, word starts and an early start score; skipped chars cost; a tie goes to the shorter span.
 fn match_term(chars: &[char], term: &[char]) -> Option<(i32, Vec<usize>)> {
     let first = *term.first()?;
     let mut best: Option<(i32, Vec<usize>)> = None;
@@ -238,7 +238,12 @@ fn match_term(chars: &[char], term: &[char]) -> Option<(i32, Vec<usize>)> {
             break;
         }
         let score = score_hits(chars, &hits);
-        if best.as_ref().is_none_or(|(b, _)| score > *b) {
+        // On a tie the tighter placement wins, so `spec` marks the run in "Show spectrogram", not S and pec.
+        let span = hits.last().map_or(0, |last| last - start);
+        let better = best.as_ref().is_none_or(|(b, h)| {
+            score > *b || (score == *b && span < h.last().map_or(0, |last| last - h[0]))
+        });
+        if better {
             best = Some((score, hits));
         }
     }

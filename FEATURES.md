@@ -2465,18 +2465,33 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `ve_demo` shows every row state there (`ve_theme::panel::row_states`, shared with the panel gallery).
   - Code: `ve_shell/src/slots.rs` (`ListFill`), `ve_shell/src/chrome.rs` (`panels`).
   - Tests: `ve_demo/tests/it/shell.rs` (`the_right_panel_lists_the_row_states`).
-- 📋 **CHR-19 command-palette**: chrome piece K7 (`PALETTE_NOT_BUILT`), refined by UI playground block 60: it opens
-  in place from the top bar's field, marks the matched letters from CHR-1's `find`, glides its selection plate
-  (THM-23) and shows rows of `Chrome::row` with an icon column and key chips, at most 12, the rest scrolling.
+- ✅ **CHR-19 command-palette**: chrome piece K7, refined by UI playground block 60. `CommandPalette` searches the
+  actions and the app's own groups (pages `@`, tracks `#`); `>` narrows to the commands. It opens in place of the
+  top bar's field (`TopBarOutput::palette_anchor`) over a scrim that leaves the bar clear, through egui's modal
+  layer, with a 0.18 s fade (none with animations off).
+  - Groups in order (commands first), best match first in each, matched letters bold in `primary` (CHR-1's `find`,
+    `match_query`). Rows of `Chrome::row` with an icon column, where each lives and key chips; at most 12 show, the
+    rest scroll.
+  - Keys: Up, Down, Page Up, Page Down move; Enter runs; Tab fills in; Escape closes and gives the focus back. A
+    disabled entry stays listed with its reason in the row, its tooltip and the footer.
+  - Its selection plate glides (CHR-20); ve_shell does not open it yet (CHR-22).
+  - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in
+    `ve_theme/src/topbar/mod.rs` (`palette_from`). Shown on ve_demo's `widgets` page.
+  - Tests: `ve_theme/tests/ui/command_palette.rs`, snapshots `palette_*`; unit tests in `results.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
 - ✅ **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
   glides 0.18 s (THM-23 `Glide`) to the new row; a move over more than 6 rows, or a marker that was not there, jumps;
-  reduced motion shows it at its row at once. Panel list (so the nav list and right list), and the rail's active item.
+  reduced motion shows it at its row at once. Panel list (so the nav list and right list), the rail's active item and the command palette's plate (CHR-19).
   - The marker is one shape painted under the rows; the glide runs on the offset from the top of the content, so
     scrolling carries it. `Glide` no longer repaints for a jump (from = to).
-  - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`.
-  - Tests: `ve_theme/tests/props/nav_glide.rs`.
+  - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`, `ve_theme/src/command_palette/draw.rs` (`list`).
+  - Tests: `ve_theme/tests/props/nav_glide.rs`, `ve_theme/tests/ui/command_palette.rs`
+    (`the_selection_plate_glides_between_rows`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **CHR-22 shell-palette**: `ve_shell` opens `ve_theme::command_palette` from Ctrl K and the top bar's field
+  (`TopBarOutput::palette_anchor`) over the shell's actions, the app's lists as groups; drops `PALETTE_NOT_BUILT`
+  (`ve_shell/src/actions.rs`, the Settings text in `windows.rs`, the re-export in `ve_app`).
+  - Needs: CHR-19 command-palette.
 
 ## Bit layouts (`BITS`)
 

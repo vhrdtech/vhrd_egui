@@ -305,7 +305,14 @@ pub(crate) fn draw<K: RowKey>(ui: &mut Ui, cx: &mut ListCx<'_, K>, flat: &Flat<'
                 pos2(x.min + cx.t.space.s, top),
                 pos2(x.max - cx.t.space.s, top + h),
             );
-            glide::paint(ui.painter(), slot, &cx.t, plate, cx.t.radius.s, plate.min.x);
+            glide::paint(
+                ui.painter(),
+                slot,
+                &cx.t,
+                plate,
+                cx.t.radius.s,
+                Some(plate.min.x),
+            );
         }
         for i in range {
             match &flat.items[i] {

@@ -31,28 +31,24 @@ pub(crate) fn reserve(painter: &Painter) -> egui::layers::ShapeIdx {
     painter.add(Shape::Noop)
 }
 
-/// Fill the reserved place with the plate and, on its edge, the bar.
+/// Fill the reserved place with the plate and, when `bar_x` is given, the bar at that x.
 pub(crate) fn paint(
     painter: &Painter,
     slot: egui::layers::ShapeIdx,
     t: &Tokens,
     plate: Rect,
     radius: u8,
-    bar_x: f32,
+    bar_x: Option<f32>,
 ) {
     let plate = snap(painter, plate);
-    let bar = snap(
-        painter,
-        Rect::from_min_max(
-            pos2(bar_x, plate.min.y),
-            pos2(bar_x + t.stroke.thick, plate.max.y),
-        ),
-    );
-    painter.set(
-        slot,
-        Shape::Vec(vec![
-            RectShape::filled(plate, CornerRadius::same(radius), t.colors.selection).into(),
-            RectShape::filled(bar, CornerRadius::ZERO, t.colors.focus).into(),
-        ]),
-    );
+    let mut shapes =
+        vec![RectShape::filled(plate, CornerRadius::same(radius), t.colors.selection).into()];
+    if let Some(x) = bar_x {
+        let bar = snap(
+            painter,
+            Rect::from_min_max(pos2(x, plate.min.y), pos2(x + t.stroke.thick, plate.max.y)),
+        );
+        shapes.push(RectShape::filled(bar, CornerRadius::ZERO, t.colors.focus).into());
+    }
+    painter.set(slot, Shape::Vec(shapes));
 }
