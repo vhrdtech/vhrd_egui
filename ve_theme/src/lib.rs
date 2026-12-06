@@ -89,8 +89,8 @@ pub use fonts::{
     BRAND_FAMILY, NUMBER_FAMILY, PLEX_MONO, PLEX_MONO_BOLD, PLEX_SANS, PLEX_SANS_BOLD, brand_font,
     install_fonts, number_font, number_text,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub use gradient_button::{GradientButton, SLANT, cover_polygon};
+#[cfg(not(target_arch = "wasm32"))]
 pub use look::{Look, omarchy_colors_path};
 pub use motion::Motion;
 pub use perforation::{HOLES_DEFAULT, HOLES_MAX, LightStyle, PerforatedLight};
