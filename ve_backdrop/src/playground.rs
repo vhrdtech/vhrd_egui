@@ -2,7 +2,7 @@
 //! switch between the shader and the CPU painter, docked cards and floating windows that feed the backdrop
 //! their rectangles. Run it: `cargo run -p ve_backdrop --example backdrop_playground`.
 
-use egui::{CentralPanel, Frame, Id, Order, Panel, RichText, ScrollArea, Ui, Window};
+use egui::{CentralPanel, Frame, Id, Order, Panel, RichText, ScrollArea, Ui};
 use ve_theme::UiExt as _;
 
 use crate::{Backdrop, Lit, Renderer};
@@ -116,13 +116,12 @@ impl Playground {
         let tokens = ve_theme::Tokens::of(ctx, ctx.theme());
         let top = ctx.memory(|m| m.areas().top_layer_id(Order::Middle));
         for (title, text, pos) in WINDOWS.iter().take(self.windows) {
-            let frame =
-                Frame::window(&ctx.global_style()).fill(tokens.colors.surface.gamma_multiply(0.82));
-            let shown = Window::new(*title)
+            let shown = ve_theme::window::Window::new(*title)
                 .default_pos(*pos)
                 .default_width(220.0)
+                .resizable(false)
                 .collapsible(false)
-                .frame(frame)
+                .fill(tokens.colors.surface.gamma_multiply(0.82))
                 .show(ctx, |ui| {
                     ui.label(*text);
                 });
@@ -132,7 +131,7 @@ impl Playground {
                     Lit::new(r.rect)
                         .corner_radius(f32::from(tokens.radius.m))
                         .focused(top == Some(r.layer_id))
-                        .floating(r.dragged())
+                        .floating(ve_theme::window::is_moving(ctx, Id::new(title)))
                         .id(Id::new(title)),
                 );
             }

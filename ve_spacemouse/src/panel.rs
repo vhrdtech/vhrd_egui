@@ -426,7 +426,7 @@ impl SettingsPanel {
         };
         let mut open = true;
         let mut action = CalibrationAction::None;
-        egui::Window::new("Calibrate the SpaceMouse")
+        ve_theme::window::Window::new("Calibrate the SpaceMouse")
             .id(egui::Id::new("ve_spacemouse_calibration_window"))
             .open(&mut open)
             .default_width(460.0)

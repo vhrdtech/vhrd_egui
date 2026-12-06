@@ -72,6 +72,7 @@ mod tokens;
 pub mod topbar;
 pub mod typography;
 mod ui_ext;
+pub mod window;
 
 pub use desktop::{ColorSource, DesktopColors, parse_hex, to_hex};
 #[cfg(all(feature = "fonts", feature = "phosphor"))]

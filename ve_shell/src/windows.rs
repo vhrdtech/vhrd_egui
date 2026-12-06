@@ -1,10 +1,11 @@
 //! The shell's own windows: Settings (CHR-10's panel), About (the app menu, BAS-4), Debug (WID-8).
 
-use egui::{Ui, Window};
+use egui::Ui;
 use ve_dash::ProgressStrip;
 use ve_theme::props::Segmented;
 use ve_theme::settings::{Setting, SettingsPanel, SettingsUi};
 use ve_theme::topbar::{BadgePlace, FieldMode, MenuButton, MenuStyle, WindowControls};
+use ve_theme::window::Window;
 use ve_theme::{Density, LightStyle};
 
 use crate::state::State;

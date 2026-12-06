@@ -794,6 +794,14 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   First user: `ve_bits` (BITS-2).
   - Code: `ve_theme/src/tokens.rs` (`FIGURE_DARK`, `FIGURE_LIGHT`).
   - Tests: `figure_pairs_are_categorical_distinct_and_legible` (no alert hue, inks apart, ink legible on its fill).
+- ✅ **THM-22 compact-window-header**: `ve_theme::window::Window`, a floating window whose header is a widget frame's
+  (26 pt band, 12.5 pt title, fold caret, close button) instead of egui's title bar, a heading plus the window
+  margin above and below it.
+  - A drag on the header moves the window, a double click folds it; a drag on the body does not move it. Folded,
+    the header keeps the window's width. `is_moving` tells a dragged window for the backdrop's light.
+  - Used by the shell's About, Settings and Debug windows, the SpaceMouse calibrate window, the backdrop
+    playground.
+  - Code: `ve_theme/src/window.rs`. Tests: its unit tests (header height, fold, drag, close).
 
 ## Widget frame (`FRM`)
 
