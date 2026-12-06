@@ -40,6 +40,8 @@ mod settings;
 mod text;
 
 pub use gallery::{TopBarGallery, settings_choices};
+pub(crate) use parts::{Ctx, chord_keys};
+pub(crate) use pixels::Pixels;
 pub use settings::{
     BadgePlace, Desktop, FieldMode, MenuButton, MenuStyle, TopBarSettings, WindowControls,
 };
@@ -50,7 +52,6 @@ use ve_basics::{AppMenuAction, BuildInfo};
 
 use crate::Tokens;
 use ladder::{Plan, Widths};
-use parts::Ctx;
 use settings::ControlsAt;
 
 /// Accessible label of the command field and of the search button it collapses to.
@@ -217,6 +218,9 @@ pub struct TopBarOutput {
     pub problems: Vec<Problem>,
     /// What the collapse ladder folded.
     pub folded: Folded,
+    /// The field (`true`) or the search button shown this frame: where the command palette opens
+    /// (`palette_anchor`, CHR-19).
+    pub(crate) palette_from: Option<(Response, bool)>,
 }
 
 /// What the collapse ladder folded this frame; each folded part is behind the menu button.
@@ -385,6 +389,7 @@ impl<'a> TopBar<'a> {
                 badge_in_menu: !plan.badge,
                 name_cut: plan.wordmark && plan.wordmark_width < widths.wordmark,
             },
+            palette_from: None,
         };
         keyboard(ui, &cx, &menus, &plan);
         self.lay_out(ui, &cx, &menus, &plan, &widths, controls, &mut out);
@@ -671,9 +676,11 @@ impl<'a> TopBar<'a> {
         if plan.search_button {
             rx -= cx.square_width();
             let keys = parts::palette_keys(ui.ctx(), self.actions.as_deref());
-            if cx.search_button(ui, rx, &keys).clicked() {
+            let r = cx.search_button(ui, rx, &keys);
+            if r.clicked() {
                 self.palette(out);
             }
+            out.palette_from = Some((r, false));
         }
         rx
     }
@@ -722,9 +729,11 @@ impl<'a> TopBar<'a> {
                 .flatten()
                 .map(|d| (d.name, d.path, d.dirty));
             let keys = parts::palette_keys(ui.ctx(), self.actions.as_deref());
-            if cx.field(ui, fx, plan.field, doc, &keys).clicked() {
+            let r = cx.field(ui, fx, plan.field, doc, &keys);
+            if r.clicked() {
                 self.palette(out);
             }
+            out.palette_from = Some((r, true));
         } else if style == MenuStyle::Classic
             && let Some(doc) = self.document
         {
