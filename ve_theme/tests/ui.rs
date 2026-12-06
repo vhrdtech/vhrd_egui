@@ -115,14 +115,18 @@ fn buttons_are_buttons_and_click() {
 
 #[test]
 fn panel_title_bar_returns_right_side_and_title() {
-    let mut h = Harness::new_ui(|ui| {
+    // egui's `Sides` lays out invisibly on its first frame, so the title's rect is checked once settled.
+    let width = std::rc::Rc::new(std::cell::Cell::new(0.0_f32));
+    let seen = width.clone();
+    let mut h = Harness::new_ui(move |ui| {
         let r = ui.panel_title_bar("Nodes", "all mesh nodes", |ui| {
             ui.button("Add").on_hover_text("add a node")
         });
-        assert!(r.response.rect.width() > 0.0);
+        seen.set(r.response.rect.width());
     });
     ve_theme::setup(&h.ctx);
     h.run();
+    assert!(width.get() > 0.0, "the title's response has a size");
     h.get_by_label("Nodes");
     h.get_by_label("Add");
 }
