@@ -860,9 +860,19 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   overlaps stay white and edges turn to fringes); on hover-in the label splits the same way and settles. Full
   spectrum, red and orange included; a dark body in both themes; mesh only, no shader.
   - Needs: THM-24, THM-28. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-30 loading-indicators**: `ve_theme::loading`: `Spinner` (ring with a fading tail), `TypingDots`,
+- ✅ **THM-30 loading-indicators**: `ve_theme::loading`: `Spinner` (ring with a fading tail), `TypingDots`,
   `RunningBar` (no total), `SkeletonRows` (placeholder rows with a sweep), `ProgressRing` (known value). They run
   in step from the clock and keep a still busy form under reduced motion. UI playground blocks 45 to 48 and 50.
+  - Phase from egui's clock over `Motion::loop_secs` (`loading::phase`), so slow motion slows all together;
+    `.animated(false)` or `animation_time` 0 shows the still form (three-quarter ring, level dots, dotted track,
+    grey rows) and stops the repaints. Every loader takes `.waiting_for(..)`: tooltip and accessible label;
+    `ProgressRing` reports its percent.
+  - Sizes, colours from `Tokens`, tails and fills from THM-24's `paint::arc` and `paint::fill`. The second colour
+    `primary_2` does not exist yet (THM-28): the tail fades from `primary` alone.
+  - The bottom bar's job strip (CHR-5) does not use `RunningBar` yet.
+  - Gallery: the Widgets sheet's *Loading* section, with a switch that runs the loaders (off by default).
+  - Code: `ve_theme/src/loading.rs`. Tests: `loading::tests`; `ve_theme/tests/ui/loading.rs` (repaints, shared
+    phase, slow motion, labels, ring value).
   - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-31 tag-field**: `props::TagField` over `Vec<String>`: chips in a field that grows a row as they wrap;
   Enter or a comma adds, × or two Backspaces remove, a paste splits, a refused tag says why. UI playground block 53.

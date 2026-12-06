@@ -212,6 +212,12 @@ impl Gallery {
         crate::paint::demo(ui);
 
         ui.section_header(
+            "Loading",
+            "Loaders for each kind of wait: spinner, typing dots, running bar, skeleton rows, progress ring (THM-30)",
+        );
+        crate::loading::demo(ui);
+
+        ui.section_header(
             "Palette",
             "Color tokens; hover a swatch for its name and hex",
         );
