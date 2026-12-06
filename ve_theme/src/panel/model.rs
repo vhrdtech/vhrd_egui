@@ -91,6 +91,22 @@ impl<K: RowKey> Row<K> {
         }
     }
 
+    /// The row as an item of a navigation list's rail ([`super::SidePanel::nav`]).
+    pub(crate) fn rail_item(&self) -> super::rail::RailItem<'_> {
+        super::rail::RailItem {
+            icon: self.icon.as_ref(),
+            name: &self.label,
+            summary: self.tooltip.as_deref(),
+            key: None,
+            light: self.light,
+            unread: match self.count {
+                Some(Count::Unread(n)) => n,
+                _ => 0,
+            },
+            active: self.selected,
+        }
+    }
+
     /// The icon before the label.
     pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
         self.icon = Some(icon.into());

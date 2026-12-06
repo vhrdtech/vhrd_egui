@@ -160,19 +160,21 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     nextest (a process per test) does not race.
   - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
     crate.
-- ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, one tab per
+- ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, one page per
   crate: theme gallery, dashboard, bottom bar, frame playground, physics layout, backdrop, 3D view, SpaceMouse, bit
   layouts.
-  - Each page is an app view (WID-12), made the first time its tab shows: the SpaceMouse pages open their socket
-    then, the GPU pages take eframe's wgpu state. The shell owns theme, density and layout; pages follow them.
-  - `ve_demo --page NAME` brings a page forward, `--socket PATH` points the SpaceMouse pages at another spacenavd,
+  - The pages are the places of the shell's navigation list (CHR-18), each with its icon; the picked one fills the
+    centre. A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
+    take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them.
+  - `ve_demo --page NAME` starts at a page, `--socket PATH` points the SpaceMouse pages at another spacenavd,
     `--version` names the commit; completion through `COMPLETE=bash ve_demo`. The 3D view's camera is saved.
   - Kept apart: `ve_backdrop`'s `backdrop_playground` (real window transparency needs its own window; the page shares
     its `Playground`), the `ve_phosphor` binary (its own HDR host), ve_app's `shell_demo` and `slots_demo` (fixtures
     of ve_app's tests, which ve_demo cannot be without a dependency cycle).
-  - Code: `ve_demo/src/lib.rs` (`Demo`, `App`), `ve_demo/src/pages/` (`Key`, `VIEWS`, `Start`, `Page`).
-  - Tests: `pages::tests` (every page has its view and command-line name); `ve_demo/tests/it/` holds the kittests
-    built on the pages (`bits.rs`, `frame.rs`, `settle.rs`, `pie.rs`).
+  - Code: `ve_demo/src/lib.rs` (`Demo`, `App`, `places`), `ve_demo/src/pages/` (`Key`, `PAGES`, `Start`, `Page`).
+  - Tests: `pages::tests` (every page has its place and command-line name); `ve_demo/tests/it/` holds the kittests
+    built on the pages (`bits.rs`, `frame.rs`, `settle.rs`, `pie.rs`) and the app's (`shell.rs`: every page from
+    `--page`, a pick in the list, snapshots `nav_open`, `nav_rail`).
 - ✅ **PLT-15 screen-reader-feature**: the workspace takes eframe, egui and egui_kittest without default features;
   `ve_app`'s `screen_reader` feature (default on) forwards eframe's `accesskit`.
   - Why: AccessKit pulls the D-Bus stack (zbus) into every app and a clean build gets slower.
@@ -2313,6 +2315,17 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     with `SidePanel::restored_from`, so a hidden panel has no edge tab; the hide button's tooltip names the toggle.
   - Code: `ve_theme/src/topbar/mod.rs`, `ve_theme/src/panel/mod.rs`, `ve_shell/src/chrome.rs`.
   - Tests: `ve_app/tests/ui.rs` (`side_panel_collapses_hides_and_is_restored`); snapshots `shell_*`, `slots_*`.
+- ✅ **CHR-18 side-nav-list**: the app's places (pages, views) as the left panel: their icons and names in a list,
+  the picked one in the centre.
+  - `Slots::nav(title, places, centre)` takes `Tab`s (id, icon, name, summary as the tooltip, count) and draws the
+    picked one through `centre`; it takes the place of the left panel and the centre.
+  - Three states: the list; collapsed, a rail of the icons whose click picks the place and keeps the rail (Ctrl+B);
+    hidden, only its toggle at the top bar's left end (CHR-17).
+  - The pick is saved by its id, the first place until one; `Shell::pick_left_tab` picks one without opening the
+    panel, `left_tab` reads it.
+  - `ve_theme::panel::SidePanel::nav`: rows whose rail holds every top-level row, no footer.
+  - Code: `ve_shell/src/chrome.rs` (`nav_panel`), `ve_shell/src/slots.rs`, `ve_theme/src/panel/mod.rs`.
+  - Tests: `ve_shell/tests/it/nav.rs`; `ve_demo/tests/it/shell.rs`.
 
 ## Bit layouts (`BITS`)
 

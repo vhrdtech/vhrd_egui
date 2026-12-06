@@ -104,7 +104,9 @@ pub(crate) fn body<K: RowKey>(
         filter_field(panel, ui, t, state, r);
         top = r.bottom() + t.space.s;
     }
-    let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - c.row), rect.max);
+    // A navigation list has no footer: its count says nothing.
+    let foot_h = if panel.nav { 0.0 } else { c.row };
+    let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - foot_h), rect.max);
     let list_rect = Rect::from_min_max(pos2(rect.left(), top), pos2(rect.right(), foot.top()));
     let typed = state.filter.trim().to_owned();
     let query = Query::new(&typed);
@@ -162,7 +164,9 @@ pub(crate) fn body<K: RowKey>(
     if cut > 0 {
         text.push_str(&format!(" \u{b7} {cut} not shown"));
     }
-    footer(ui, t, foot, &text);
+    if !panel.nav {
+        footer(ui, t, foot, &text);
+    }
 }
 
 /// The row the tree should scroll to while it follows the view: the view's top row, once per change.

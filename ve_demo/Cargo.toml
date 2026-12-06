@@ -45,6 +45,8 @@ ve_widget = { path = "../ve_widget", version = "0.45" }
 [dev-dependencies]
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu", "eframe"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
+# perf::ManualClock: the shell's frame readout on a clock that does not move, for the snapshots
+ve_basics = { path = "../ve_basics", features = ["test-support"] }
 
 [lints]
 workspace = true

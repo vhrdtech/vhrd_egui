@@ -318,6 +318,11 @@ impl Shell {
         &self.chrome
     }
 
+    /// The chrome, to pick the left panel's tab or place ([`ve_shell::Shell::pick_left_tab`]) and the like.
+    pub fn chrome_mut(&mut self) -> &mut ve_shell::Shell {
+        &mut self.chrome
+    }
+
     /// A handle background tasks use to request a repaint.
     pub fn repainter(&self) -> Repainter {
         self.chrome.repainter()

@@ -33,7 +33,15 @@ pub(crate) struct TabsFill<'a> {
     pub add: DrawTab<'a>,
 }
 
+/// The app's places as the left panel's rows this frame, and what draws the picked one in the centre.
+pub(crate) struct NavFill<'a> {
+    pub title: &'a str,
+    pub places: Vec<Tab>,
+    pub centre: DrawTab<'a>,
+}
+
 /// One tab of the left panel ([`Slots::left_tabs`]): its icon on the rail, its name in the panel's header.
+/// Also one place of [`Slots::nav`]: its icon and name in the list, its icon alone on the rail.
 #[derive(Clone, Debug)]
 pub struct Tab {
     pub(crate) id: String,
@@ -106,6 +114,7 @@ pub struct Slots<'a> {
     pub(crate) bottom_contents: Vec<(String, Draw<'a>)>,
     pub(crate) left: Option<PanelFill<'a>>,
     pub(crate) left_tabs: Option<TabsFill<'a>>,
+    pub(crate) nav: Option<NavFill<'a>>,
     pub(crate) right: Option<PanelFill<'a>>,
     pub(crate) centre: Option<Centre<'a>>,
 }
@@ -193,6 +202,26 @@ impl<'a> Slots<'a> {
             title,
             tabs,
             add: Box::new(add),
+        });
+        self
+    }
+
+    /// The app's places (pages, views) as the left panel, a list of their icons and names that collapses to
+    /// a rail of the icons and hides behind its top-bar toggle; the picked one fills the centre, drawn by
+    /// `centre` given its id. It takes the place of [`Self::left`], [`Self::left_tabs`] and [`Self::centre`].
+    /// The picked place is kept with the layout by its id, the first one until a pick; the host moves it with
+    /// [`crate::Shell::open_left_tab`] and reads it with [`crate::Shell::left_tab`]. With no places the panel
+    /// is not drawn and the centre is the body's.
+    pub fn nav(
+        mut self,
+        title: &'a str,
+        places: Vec<Tab>,
+        centre: impl FnOnce(&mut Ui, &str) + 'a,
+    ) -> Self {
+        self.nav = Some(NavFill {
+            title,
+            places,
+            centre: Box::new(centre),
         });
         self
     }

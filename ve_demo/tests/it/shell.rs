@@ -1,10 +1,11 @@
-//! The whole app as eframe starts it: the shell with a tab per page, `--page` bringing one forward and drawing it
-//! inside its tab.
+//! The whole app as eframe starts it: the shell with every page in its navigation list (CHR-18), `--page`
+//! starting at one and drawing it in the centre, a pick in the list showing another.
 
 use egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use ve_demo::pages::{Key, VIEWS};
+use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
+use ve_demo::pages::{Key, PAGES};
 
 /// A socket nobody listens on: the SpaceMouse pages say so and go on.
 fn no_socket() -> std::path::PathBuf {
@@ -26,25 +27,72 @@ fn own_text(key: Key) -> &'static str {
     }
 }
 
+/// The app's options made the same on every machine and run: a fixed build, the brand colours whatever the
+/// desktop theme, no window controls, the frame readout on a clock that does not move.
+fn fixed() -> ve_app::ShellOptions {
+    let mut options = ve_demo::options();
+    options.shell.build_info = ve_basics::BuildInfo {
+        name: "ve_demo",
+        version: "1.2.3",
+        git_sha: "abc1234",
+        build_time: "6 Dec 2026 12:00",
+        debug: false,
+        commit_unix: None,
+    };
+    options.shell.desktop_theme = None;
+    let rec =
+        RingRecorder::with_clock(Settings::default(), ManualClock::new()).expect("valid settings");
+    options
+        .desktop(ve_theme::topbar::Desktop::Tiling)
+        .recorder(Recorder::new(rec))
+}
+
+fn app(page: Option<Key>) -> Harness<'static, ve_demo::App> {
+    let mut h = Harness::builder()
+        .with_size(vec2(1400.0, 900.0))
+        .build_eframe(|cc| ve_demo::App::with_options(cc, fixed(), page, no_socket()));
+    h.run_steps(4);
+    h
+}
+
+fn drawn(h: &Harness<'_, ve_demo::App>, key: Key) -> bool {
+    h.query_all_by_label_contains(own_text(key))
+        .next()
+        .is_some()
+}
+
 #[test]
-fn every_page_opens_in_its_tab_inside_the_shell() {
+fn every_page_opens_in_the_centre_inside_the_shell() {
     for key in Key::ALL {
-        let mut h = Harness::builder()
-            .with_size(vec2(1400.0, 900.0))
-            .build_eframe(|cc| ve_demo::App::new(cc, Some(key), no_socket()));
-        h.run_steps(4);
-        for view in VIEWS {
+        let h = app(Some(key));
+        for page in PAGES {
             assert!(
-                h.query_all_by_label(view.title).next().is_some(),
-                "{key:?}: the tab {} is there",
-                view.title
+                h.query_all_by_label(page.title).next().is_some(),
+                "{key:?}: {} is in the list",
+                page.title
             );
         }
-        assert!(
-            h.query_all_by_label_contains(own_text(key))
-                .next()
-                .is_some(),
-            "{key:?}: the page is drawn"
-        );
+        assert!(drawn(&h, key), "{key:?}: the page is drawn");
+        assert_eq!(h.state().chrome().left_tab(), Some(key.key()));
     }
+}
+
+#[test]
+fn a_pick_in_the_list_shows_that_page_alone() {
+    let mut h = app(Some(Key::Bits));
+    h.get_by_label("Bottom bar").click();
+    h.run_steps(4);
+    assert!(drawn(&h, Key::BottomBar), "the picked page is drawn");
+    assert!(!drawn(&h, Key::Bits), "the page left is not");
+}
+
+/// The app with the list open and on its rail, at the bit layouts.
+#[test]
+fn snapshot_navigation() {
+    let mut h = app(Some(Key::Bits));
+    h.snapshot("nav_open");
+    h.get_by_label("Collapse Pages").click();
+    h.hover_at(egui::pos2(1300.0, 400.0));
+    h.run_steps(4);
+    h.snapshot("nav_rail");
 }

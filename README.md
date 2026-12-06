@@ -4,8 +4,8 @@ egui building blocks and helpers: the common platform for the in-house egui apps
 
 What works and what is planned: [FEATURES.md](FEATURES.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
-See everything: `cargo run -p ve_demo` opens the demo of every crate in one window, one tab each, on the `ve_app`
-shell; `cargo run -p ve_demo -- --page NAME` brings one forward (`--help` lists them).
+See everything: `cargo run -p ve_demo` opens the demo of every crate in one window, one page each, on the `ve_app`
+shell; `cargo run -p ve_demo -- --page NAME` starts at one (`--help` lists them).
 
 The widget frame: `ve_frame` is the frame every widget sits in (header with LED, title, ⓘ, size switch and menu;
 footer; sides; rectangle or hexagon) and `Dock` moves widgets between the grid, a floating window, another OS

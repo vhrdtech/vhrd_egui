@@ -81,7 +81,7 @@ use ve_theme::Tone;
 use ve_theme::topbar::{Desktop, Logo};
 
 use crate::close_dialog::CloseDialog;
-use crate::slots::Centre;
+use crate::slots::{Centre, NavFill};
 use crate::state::State;
 
 /// Draws a part of the shell the app fills in for the whole run (a side panel, the app's settings).
@@ -392,10 +392,16 @@ impl Shell {
         &mut self.actions
     }
 
-    /// The id of the tab picked in a left panel of tabs ([`Slots::left_tabs`]); `None` until one was picked or
-    /// restored, when the first shows.
+    /// The id of the tab picked in a left panel of tabs ([`Slots::left_tabs`]) or of the place picked in a
+    /// navigation list ([`Slots::nav`]); `None` until one was picked or restored, when the first shows.
     pub fn left_tab(&self) -> Option<&str> {
         self.state.left_tab.as_deref()
+    }
+
+    /// Picks the left panel's tab or place `id` ([`Slots::nav`]) and leaves the panel as it shows: for the
+    /// host to start at a place it was asked for.
+    pub fn pick_left_tab(&mut self, id: impl Into<String>) {
+        self.state.left_tab = Some(id.into());
     }
 
     /// Picks the left panel's tab `id` and opens the panel, also from its rail or hidden: for the host to
@@ -454,6 +460,7 @@ impl Shell {
             bottom_contents,
             left,
             left_tabs,
+            nav,
             right,
             centre,
         } = slots;
@@ -465,7 +472,26 @@ impl Shell {
         }
         let top = chrome::top_bar(self, ui, body, document, top_left, top_right);
         let bottom = chrome::bottom_bar(self, ui, bottom_left, bottom_right, bottom_contents);
-        let (left, right) = chrome::panels(self, ui, left, left_tabs, right);
+        let nav = nav.filter(|n| !n.places.is_empty());
+        let (navigated, centre) = match nav {
+            Some(NavFill {
+                title,
+                places,
+                centre: draw,
+            }) => {
+                let (response, picked) = chrome::nav_panel(self, ui, title, &places);
+                let centre = Centre::One(Box::new(move |ui: &mut Ui| {
+                    if let Some(id) = picked {
+                        draw(ui, &id);
+                    }
+                }));
+                (Some(response), Some(centre))
+            }
+            None => (None, centre),
+        };
+        let has_nav = navigated.is_some();
+        let (left, right) = chrome::panels(self, ui, left, left_tabs, right, has_nav);
+        let left = navigated.or(left);
 
         windows::show(ui.ctx(), self, body);
 

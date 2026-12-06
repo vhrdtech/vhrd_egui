@@ -149,6 +149,8 @@ pub struct SidePanel<'a, K> {
     hide_key: Option<KeyboardShortcut>,
     /// What brings the panel back once hidden, when not its edge tab ([`Self::restored_from`]).
     restored_from: Option<String>,
+    /// A navigation list ([`Self::nav`]).
+    nav: bool,
 }
 
 impl<'a, K: RowKey> SidePanel<'a, K> {
@@ -174,7 +176,16 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 Key::B,
             )),
             restored_from: None,
+            nav: false,
         }
+    }
+
+    /// A navigation list: its rows are the places the app shows (pages, views), the selected one the place in
+    /// view. Collapsed, the rail holds every top-level row as its own icon, lit while selected, and a click
+    /// there picks the row ([`PanelResponse::clicked`]) and leaves the panel on its rail.
+    pub fn nav(mut self, nav: bool) -> Self {
+        self.nav = nav;
+        self
     }
 
     /// Hidden, the panel leaves no tab on its edge: the host has its own control that brings it back, named
@@ -495,6 +506,19 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                         } else {
                             state.shown = Shown::Open;
                         }
+                    }
+                } else if self.nav {
+                    let rows: Vec<&Row<K>> = groups.iter().flat_map(|g| &g.rows).collect();
+                    let items: Vec<RailItem<'_>> = rows.iter().map(|r| r.rail_item()).collect();
+                    if let Some(i) = rail::items(
+                        ui,
+                        t,
+                        self.id.with("rows"),
+                        self.settings.lights.unwrap_or(t.chrome.lights),
+                        side,
+                        &items,
+                    ) {
+                        out.clicked = rows.get(i).map(|r| r.key.clone());
                     }
                 } else {
                     let items: Vec<RailItem<'_>> = groups

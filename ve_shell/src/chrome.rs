@@ -4,11 +4,11 @@
 use egui::{Frame, Panel, Ui};
 use ve_basics::AppMenuAction;
 use ve_dash::{BarOutput, BottomBar, Item, Message};
-use ve_theme::panel::{PanelForm, PanelResponse, PanelSettings, SidePanel, View};
+use ve_theme::panel::{Count, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, View};
 use ve_theme::topbar::{Brand, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
-use crate::slots::{Draw, PanelFill, TabsFill, TopItem};
+use crate::slots::{Draw, PanelFill, Tab, TabsFill, TopItem};
 use crate::state::State;
 use crate::{Body, Shell, actions};
 
@@ -166,18 +166,20 @@ fn frame_item(shown: &ve_basics::perf::Shown) -> Item {
 }
 
 /// The left and the right side panel: the app's content this frame, else the options' closure; none without
-/// either. The right one has no keys of its own (Ctrl+B is the left one's); *View → Right panel* toggles it.
+/// either, and no left one where `nav` drew it. The right one has no keys of its own (Ctrl+B is the left
+/// one's); *View → Right panel* toggles it.
 pub(crate) fn panels(
     shell: &mut Shell,
     ui: &mut Ui,
     left: Option<PanelFill<'_>>,
     left_tabs: Option<TabsFill<'_>>,
     right: Option<PanelFill<'_>>,
+    nav: bool,
 ) -> (Option<PanelResponse<()>>, Option<PanelResponse<()>>) {
     let Shell { options, state, .. } = shell;
-    let tabbed = left_tabs.is_some();
+    let tabbed = left_tabs.is_some() || nav;
     let tabs = left_tabs
-        .filter(|fill| !fill.tabs.is_empty())
+        .filter(|fill| !nav && !fill.tabs.is_empty())
         .map(|fill| tabs_panel(ui, fill, &mut state.side_panel, &mut state.left_tab));
     let left = left.filter(|_| !tabbed);
     let left = match (left, &mut options.side_panel) {
@@ -228,6 +230,62 @@ pub(crate) fn panels(
         (None, None) => None,
     };
     (left, right)
+}
+
+/// The app's places as the left panel (CHR-18): a navigation list of their icons and names, without a filter
+/// or a footer; collapsed, a rail of the icons. Returns the panel's response and the id of the place to show,
+/// kept in `picked`: the one picked now or before, else the first.
+pub(crate) fn nav_panel(
+    shell: &mut Shell,
+    ui: &mut Ui,
+    title: &str,
+    places: &[Tab],
+) -> (PanelResponse<()>, Option<String>) {
+    let state = &mut shell.state;
+    let at = state
+        .left_tab
+        .as_deref()
+        .filter(|id| places.iter().any(|p| p.id == *id))
+        .or_else(|| places.first().map(|p| p.id.as_str()))
+        .map(str::to_owned);
+    // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
+    let out = SidePanel::<String>::new("ve_shell_side_panel", title)
+        .nav(true)
+        .filter(false)
+        .restored_from(restore_control(true))
+        .show(ui, &mut state.side_panel, |b| {
+            for p in places {
+                let mut row = Row::new(p.id.clone(), p.name.clone())
+                    .icon(p.icon.clone())
+                    .selected(at.as_deref() == Some(p.id.as_str()));
+                if let Some(text) = &p.summary {
+                    row = row.tooltip(text.clone());
+                }
+                if p.count > 0 {
+                    row = row.count(Count::Unread(p.count));
+                }
+                b.row(row);
+            }
+        });
+    let picked = match &out.clicked {
+        Some(id) => {
+            state.left_tab = Some(id.clone());
+            // The list was drawn with the place left still lit.
+            ui.ctx().request_repaint();
+            Some(id.clone())
+        }
+        None => at,
+    };
+    let response = PanelResponse {
+        clicked: out.clicked.map(|_| ()),
+        double_clicked: out.double_clicked.map(|_| ()),
+        hovered: out.hovered.map(|_| ()),
+        rail_clicked: out.rail_clicked,
+        shown: out.shown,
+        floating: out.floating,
+        rect: out.rect,
+    };
+    (response, picked)
 }
 
 /// The left panel as tabs (`ve_theme`'s form B1): their rail, and the picked one's content. The picked tab is

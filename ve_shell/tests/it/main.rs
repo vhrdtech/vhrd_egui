@@ -6,6 +6,7 @@
 
 mod body;
 mod chrome;
+mod nav;
 mod review;
 mod storage;
 mod tabs;

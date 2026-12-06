@@ -1,4 +1,4 @@
-//! The pages: one per crate's demo, each an app view of the shell (WID-12).
+//! The pages: one per crate's demo, each a place of the shell's navigation list (CHR-18).
 
 pub mod backdrop;
 pub mod bits;
@@ -14,9 +14,9 @@ use std::path::PathBuf;
 
 use eframe::egui_wgpu::RenderState;
 use egui::Ui;
-use ve_app::ViewInfo;
+use ve_theme::icons::ph;
 
-/// What a page is made from when its tab first shows.
+/// What a page is made from when it first shows.
 pub struct Start {
     /// The app's egui context, for pages that repaint from a thread.
     pub ctx: egui::Context,
@@ -43,9 +43,9 @@ impl Start {
     }
 }
 
-/// One page's state, drawn into its tab every frame.
+/// One page's state, drawn into the centre every frame while it is the picked page.
 pub trait Page {
-    /// Draw the page into its tab.
+    /// Draw the page into the shell's centre.
     fn ui(&mut self, ui: &mut Ui);
 
     /// Keep what the page wants back next run.
@@ -54,7 +54,7 @@ pub trait Page {
     }
 }
 
-/// A page by name: its view key, its `--page` value.
+/// A page by name: its key, its `--page` value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, clap::ValueEnum)]
 pub enum Key {
     /// ve_theme: every widget and helper, dark and light.
@@ -77,67 +77,94 @@ pub enum Key {
     Bits,
 }
 
-/// Every page as a view, in [`Key`]'s order.
-pub const VIEWS: &[ViewInfo] = &[
-    view(
+/// A page's place in the navigation list: its `--page` name, title, what it shows and its icon.
+#[derive(Clone, Copy, Debug)]
+pub struct PageInfo {
+    /// The `--page` value and the id the shell keeps the picked page by.
+    pub key: &'static str,
+    /// The name in the list.
+    pub title: &'static str,
+    /// What the page shows: the row's tooltip, the rail icon's hover card.
+    pub about: &'static str,
+    /// A Phosphor glyph.
+    pub icon: &'static str,
+}
+
+/// Every page, in [`Key`]'s order.
+pub const PAGES: &[PageInfo] = &[
+    page(
         "gallery",
         "Theme gallery",
         "ve_theme: every egui widget and UiExt helper dark and light, the property panel, icons, side panel, \
          settings and top bar",
+        ph::PALETTE,
     ),
-    view(
+    page(
         "dash",
         "Dashboard",
         "ve_dash: stat tiles, status lights, sparklines and meters on a simulated mesh, a burndown and a Gantt chart",
+        ph::GAUGE,
     ),
-    view(
+    page(
         "bottom-bar",
         "Bottom bar",
-        "ve_dash: the bottom bar with its settings, jobs and messages; narrow the tab to see it collapse",
+        "ve_dash: the bottom bar with its settings, jobs and messages; narrow the window to see it collapse",
+        ph::SQUARE_HALF_BOTTOM,
     ),
-    view(
+    page(
         "frames",
         "Frame playground",
         "ve_frame: every combination of the widget frame's options in three sizes, rectangles and hexagons",
+        ph::FRAME_CORNERS,
     ),
-    view(
+    page(
         "settle",
         "Physics layout",
         "ve_settle: real frames settling on a physics layout, every parameter a slider, a debug overlay",
+        ph::HEXAGON,
     ),
-    view(
+    page(
         "backdrop",
         "Backdrop",
         "ve_backdrop: the animated dot grid behind frames, every setting a slider",
+        ph::DOTS_NINE,
     ),
-    view(
+    page(
         "view3d",
         "3D view",
         "ve_view3d: procedural meshes, preset views, picking, measuring, the SpaceMouse on six axes",
+        ph::CUBE,
     ),
-    view(
+    page(
         "spacemouse",
         "SpaceMouse",
         "ve_spacemouse: a canvas the puck pans and turns, pie menus on its buttons, the mapping and calibration",
+        ph::JOYSTICK,
     ),
-    view(
+    page(
         "bits",
         "Bit layouts",
         "ve_bits: bytes and registers bit by bit, coloured by field, with a field table and editing",
+        ph::BINARY,
     ),
 ];
 
-const fn view(key: &'static str, title: &'static str, about: &'static str) -> ViewInfo {
-    ViewInfo {
+const fn page(
+    key: &'static str,
+    title: &'static str,
+    about: &'static str,
+    icon: &'static str,
+) -> PageInfo {
+    PageInfo {
         key,
         title,
         about,
-        group_path: "",
+        icon,
     }
 }
 
 impl Key {
-    /// Every page, in tab order.
+    /// Every page, in the navigation list's order.
     pub const ALL: [Self; 9] = [
         Self::Gallery,
         Self::Dash,
@@ -150,12 +177,12 @@ impl Key {
         Self::Bits,
     ];
 
-    /// The view key, as [`VIEWS`] and `--page` name it.
+    /// The page's key, as [`PAGES`] and `--page` name it.
     pub fn key(self) -> &'static str {
-        VIEWS[self as usize].key
+        PAGES[self as usize].key
     }
 
-    /// The page of view key `key`.
+    /// The page of key `key`.
     pub fn of(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|k| k.key() == key)
     }
@@ -183,8 +210,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_page_has_its_view_and_the_same_name_on_the_command_line() {
-        assert_eq!(VIEWS.len(), Key::ALL.len());
+    fn every_page_has_its_place_and_the_same_name_on_the_command_line() {
+        assert_eq!(PAGES.len(), Key::ALL.len());
         for k in Key::ALL {
             let name = k.to_possible_value().expect("no page is hidden");
             assert_eq!(name.get_name(), k.key(), "{k:?}");

@@ -99,7 +99,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_bits/` — bit layouts: `Layout` of fields over a buffer (`layout/`: value read, write and parse), `BitStrip`,
   `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`.
 - `ve_demo/` — every crate's demo in one app on the `ve_app` shell (`ve_demo --page NAME`): one page per crate in
-  `src/pages/`, each an app view made when its tab first shows; the kittests built on the pages in `tests/it/`
+  `src/pages/`, picked in the shell's navigation list and made when first shown; the kittests in `tests/it/`
   (bits, frame, settle, pie). A crate's own example stays only where it needs its own window (backdrop
   transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a
@@ -128,7 +128,7 @@ cargo build --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo test --workspace
-cargo run -p ve_demo  # every crate's demo; `-- --page bits` brings one forward
+cargo run -p ve_demo  # every crate's demo; `-- --page bits` starts at one
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
 just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits: wasm-clean (PLT-7, PLT-9)
 ```

@@ -19,14 +19,14 @@ const VERSION: &str = concat!(
 #[command(
     name = "ve_demo",
     version = VERSION,
-    about = "Every vhrd_egui crate's demo in one window, one tab per crate",
-    after_help = "Examples:\n  ve_demo                      every page, as the layout was left\n  \
-                  ve_demo --page bits          the bit layouts in front\n  \
+    about = "Every vhrd_egui crate's demo in one window, one page per crate",
+    after_help = "Examples:\n  ve_demo                      the page last shown\n  \
+                  ve_demo --page bits          starting at the bit layouts\n  \
                   ve_demo --socket /tmp/s.sock a fake spacenavd for the SpaceMouse and 3D pages\n\n\
                   Completion: source <(COMPLETE=bash ve_demo)"
 )]
 struct Args {
-    /// The page to bring forward
+    /// The page to start at
     #[arg(long, value_enum)]
     page: Option<Key>,
     /// spacenavd's socket, for the SpaceMouse and 3D view pages
