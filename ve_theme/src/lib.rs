@@ -63,8 +63,8 @@ pub mod gallery;
 pub mod hue;
 #[cfg(feature = "phosphor")]
 pub mod icons;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod loading;
+#[cfg(not(target_arch = "wasm32"))]
 mod look;
 pub mod motion;
 pub mod paint;

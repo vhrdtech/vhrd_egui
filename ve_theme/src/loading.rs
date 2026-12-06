@@ -551,7 +551,10 @@ impl Widget for ProgressRing {
         }
         if self.number {
             let text = format!("{}", (self.value * 100.0).round() as u32);
+            #[cfg(feature = "fonts")]
             let font = crate::number_font(ui.ctx(), RING_NUMBER_PT);
+            #[cfg(not(feature = "fonts"))]
+            let font = egui::FontId::monospace(RING_NUMBER_PT);
             ui.painter()
                 .text(centre, egui::Align2::CENTER_CENTER, text, font, c.text);
         }
