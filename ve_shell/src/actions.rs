@@ -1,6 +1,6 @@
 //! The shell's own actions (K10, CHR-11): its menus *File*, *View*, *Windows* and *Help* are entries of the
-//! action registry (`ve_basics::actions`, CHR-1), next to the app's, so the top bar, the keys and later the
-//! command palette read one list.
+//! action registry (`ve_basics::actions`, CHR-1), next to the app's, so the top bar, the keys and the command
+//! palette (CHR-22) read one list.
 
 use ve_basics::actions::{Action, Actions};
 
@@ -22,10 +22,6 @@ pub const CENTER: &str = "windows.center";
 pub const ABOUT: &str = "help.about";
 /// *Help → Reset UI memory*: window positions, scroll offsets and folds forgotten.
 pub const RESET_UI_MEMORY: &str = "help.reset_ui_memory";
-
-/// Why the command palette's entry and field do nothing yet: it is piece K7 of the chrome design.
-pub const PALETTE_NOT_BUILT: &str =
-    "The command palette is not built yet (chrome piece K7); use the menus";
 
 /// The top bar's global actions, left to right.
 pub(crate) const GLOBALS: &[&str] = &[THEME, SETTINGS];
@@ -102,7 +98,7 @@ pub(crate) fn shell_actions(left: bool, right: bool) -> Vec<Action> {
 /// The registry of one shell: its own actions and the app's. Problems in the declarations (a taken key, a
 /// repeated id) are logged; the registry keeps the first.
 pub(crate) fn registry(app: &[Action], left: bool, right: bool) -> Actions {
-    let mut actions = Actions::from_list(
+    let actions = Actions::from_list(
         shell_actions(left, right)
             .into_iter()
             .chain(app.iter().copied()),
@@ -111,10 +107,5 @@ pub(crate) fn registry(app: &[Action], left: bool, right: bool) -> Actions {
     for p in actions.problems() {
         log::warn!("ve_shell: action registry: {p}");
     }
-    // spirit-level: allow(ui-disabled-without-reason) the Err is the reason the menu shows under the entry
-    actions.set_enabled(
-        ve_theme::topbar::PALETTE_ACTION,
-        Err(PALETTE_NOT_BUILT.into()),
-    );
     actions
 }

@@ -9,7 +9,7 @@ use ve_theme::window::Window;
 use ve_theme::{Density, LightStyle};
 
 use crate::state::State;
-use crate::{Body, PALETTE_NOT_BUILT, Shell, ShellOptions};
+use crate::{Body, Shell, ShellOptions};
 
 /// The Settings window's size when it first opens, points.
 /// Why the *Colours* row is off while the app pins its colours (CHR-15).
@@ -193,9 +193,9 @@ fn top_bar_settings(s: &mut SettingsUi<'_>, top_bar: &mut ve_theme::topbar::TopB
                 choice(
                     s,
                     Setting::new("top_bar.field", "Command field")
-                        .description(format!(
-                            "The field in the centre (S13, S24). {PALETTE_NOT_BUILT}."
-                        ))
+                        .description(
+                            "The field in the centre (S13, S24); a click on it opens the command palette",
+                        )
                         .default_text("Document"),
                     &mut top_bar.field,
                     &FieldMode::Document,

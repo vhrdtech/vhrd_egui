@@ -1,10 +1,11 @@
 //! What the app puts into the shell each frame (zyablik's G3): items in the top and bottom bars, the contents of
-//! the left and right side panels, and the centre; and what came back.
+//! the left and right side panels, the centre, the app's lists in the command palette; and what came back.
 
 use egui::Ui;
 use ve_basics::actions::Fired;
 use ve_dash::{BarOutput, Item};
 use ve_theme::Tone;
+use ve_theme::command_palette::{Group, Item as PaletteItem};
 use ve_theme::panel::{Icon, PanelBuilder, PanelResponse};
 use ve_theme::split::Split;
 use ve_theme::topbar::TopBarOutput;
@@ -156,6 +157,7 @@ pub struct Slots<'a> {
     pub(crate) right: Option<PanelFill<'a>>,
     pub(crate) right_list: Option<ListFill<'a>>,
     pub(crate) centre: Option<Centre<'a>>,
+    pub(crate) palette: Vec<Group<'a>>,
 }
 
 impl<'a> Slots<'a> {
@@ -296,6 +298,24 @@ impl<'a> Slots<'a> {
         self
     }
 
+    /// A list of the app's own in the command palette (CHR-22), after the commands and the groups added before:
+    /// pages, tracks, files. It is headed `title`, and `prefix` typed first narrows the palette to it (`@` pages,
+    /// `#` tracks). The entry picked comes back as [`ShellOutput::palette_picked`].
+    pub fn palette_group<'i: 'a>(
+        mut self,
+        title: &'a str,
+        prefix: char,
+        items: impl IntoIterator<Item = PaletteItem<'i>>,
+    ) -> Self {
+        // `Slots` is invariant in its lifetime: items that live longer (`'static` lists) shorten to it here.
+        let mut group = Group::new(title, prefix);
+        for item in items {
+            group = group.item(item);
+        }
+        self.palette.push(group);
+        self
+    }
+
     /// The centre is two views with `split` between them; the shell keeps its ratio under `key` with the layout.
     pub fn centre_split(
         mut self,
@@ -329,4 +349,16 @@ pub struct ShellOutput {
     pub right: Option<PanelResponse<()>>,
     /// The row of the right panel's list ([`Slots::right_list`]) clicked this frame.
     pub right_clicked: Option<String>,
+    /// The entry of an app's group in the command palette ([`Slots::palette_group`]) picked this frame; a command
+    /// picked there fires as from the menus and comes back in [`Self::fired`] when it is the app's.
+    pub palette_picked: Option<PalettePick>,
+}
+
+/// An entry of the app's own picked in the command palette.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PalettePick {
+    /// The title of its group ([`Slots::palette_group`]).
+    pub group: String,
+    /// The entry's id.
+    pub id: String,
 }

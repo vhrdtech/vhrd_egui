@@ -36,6 +36,9 @@
 //!   ratio is saved), else what the [`Body`] draws.
 //! - Left panel tabs ([`Slots::left_tabs`], CHR-16): a rail of icons beside the picked tab, the rail alone while
 //!   collapsed; the picked tab is saved by its id.
+//! - Command palette (`ve_theme::command_palette`, CHR-22): Ctrl K or a click on the top bar's field opens it
+//!   in place of the field over every action; [`Slots::palette_group`] adds the app's own lists, and the entry
+//!   picked comes back as [`ShellOutput::palette_picked`].
 //! - Windows: Settings (`ve_theme::settings::SettingsPanel`, CHR-10: appearance, density, the bars, the app's
 //!   own [`ShellOptions::settings`]), About, Debug (the body's sections, egui inspection).
 //! - Quit: closes the window through `egui::ViewportCommand::Close`; while [`Body::busy`] names something, it
@@ -62,23 +65,25 @@ mod storage;
 mod windows;
 
 pub use actions::{
-    ABOUT, CENTER, DEBUG, LEFT_PANEL, PALETTE_NOT_BUILT, QUIT, RESET_UI_MEMORY, RIGHT_PANEL,
-    SETTINGS, THEME,
+    ABOUT, CENTER, DEBUG, LEFT_PANEL, QUIT, RESET_UI_MEMORY, RIGHT_PANEL, SETTINGS, THEME,
 };
 pub use perf::{CAUSES_PER_FRAME_MAX, LOGIC_SCOPE};
 pub use repainter::Repainter;
-pub use slots::{ShellOutput, Slots, Tab};
+pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
+/// An entry of an app's list in the command palette ([`Slots::palette_group`]).
+pub use ve_theme::command_palette::Item as PaletteItem;
 
 use std::time::Duration;
 
 use egui::{CentralPanel, Ui};
-use ve_basics::actions::{Action, Actions, Fired};
+use ve_basics::actions::{Action, Actions, Fired, Source};
 use ve_basics::perf::{Readout, Recorder, Shown};
 use ve_basics::{AppMenu, BuildInfo};
 use ve_dash::{Jobs, Message, Messages};
 use ve_theme::Tone;
-use ve_theme::topbar::{Desktop, Logo};
+use ve_theme::command_palette::{Anchor, CommandPalette, Group, PaletteState, Picked};
+use ve_theme::topbar::{Desktop, Logo, PALETTE_ACTION};
 
 use crate::close_dialog::CloseDialog;
 use crate::slots::{Centre, NavFill};
@@ -329,6 +334,8 @@ pub struct Shell {
     jobs: Jobs,
     messages: Messages,
     perf: perf::Perf,
+    /// The command palette: open or closed, its query and selection.
+    palette: PaletteState,
 }
 
 impl Shell {
@@ -355,6 +362,7 @@ impl Shell {
             jobs: Jobs::default(),
             messages: Messages::default(),
             perf,
+            palette: PaletteState::default(),
         }
     }
 
@@ -494,6 +502,7 @@ impl Shell {
             right,
             right_list,
             centre,
+            palette,
         } = slots;
 
         self.sync_actions(ui.ctx());
@@ -554,7 +563,11 @@ impl Shell {
         });
         body.end(ui, rec.as_ref());
 
-        let fired = self.run_fired(ui.ctx(), body);
+        let anchor = top.palette_anchor();
+        let mut fired = self.run_fired(ui.ctx(), body, anchor);
+        let palette_picked = self.palette(ui.ctx(), palette);
+        // What the palette ran.
+        fired.extend(self.run_fired(ui.ctx(), body, anchor));
         self.close.ui(ui.ctx(), &self.options.app_name, body.busy());
         self.perf.end(ui.ctx());
         ShellOutput {
@@ -564,6 +577,30 @@ impl Shell {
             left,
             right,
             right_clicked,
+            palette_picked,
+        }
+    }
+
+    /// Whether the command palette is open.
+    pub fn palette_open(&self) -> bool {
+        self.palette.is_open()
+    }
+
+    /// The command palette over the shell's and the app's actions and the app's groups, while it is open; refused
+    /// commands are also said on the bottom bar. Returns the app's entry picked.
+    fn palette(&mut self, ctx: &egui::Context, groups: Vec<Group<'_>>) -> Option<PalettePick> {
+        let out = CommandPalette::new()
+            .id_salt("ve_shell")
+            .actions(&mut self.actions)
+            .groups(groups)
+            .show(ctx, &mut self.palette);
+        for refused in out.refused {
+            self.messages
+                .push(Message::new(Tone::Neutral, refused.to_string()));
+        }
+        match out.picked {
+            Some(Picked::Item { group, id }) => Some(PalettePick { group, id }),
+            Some(Picked::Action(_)) | None => None,
         }
     }
 
@@ -592,7 +629,13 @@ impl Shell {
     }
 
     /// Run the shell's own actions that fired this frame, then the body's; the app's are returned in order.
-    fn run_fired(&mut self, ctx: &egui::Context, body: &mut dyn Body) -> Vec<Fired> {
+    /// `anchor` is where the command palette opens: the top bar's field this frame.
+    fn run_fired(
+        &mut self,
+        ctx: &egui::Context,
+        body: &mut dyn Body,
+        anchor: Anchor,
+    ) -> Vec<Fired> {
         let mut app = Vec::new();
         for fired in self.actions.take_fired() {
             match fired.id {
@@ -612,6 +655,9 @@ impl Shell {
                     }
                 }
                 RESET_UI_MEMORY => ve_basics::reset_egui_memory(ctx),
+                // Picked in the palette itself, which closed on the pick.
+                PALETTE_ACTION if fired.source == Source::Palette => {}
+                PALETTE_ACTION => self.palette.toggle(anchor),
                 id if body.action(id) => {}
                 _ => app.push(fired),
             }

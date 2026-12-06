@@ -1,9 +1,9 @@
 //! The whole app as eframe starts it: the shell with every page in its navigation list (CHR-18), `--page`
-//! starting at one and drawing it in the centre, a pick in the list showing another.
+//! starting at one and drawing it in the centre, a pick in the list or the command palette showing another.
 
 use egui::vec2;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_demo::pages::{Key, PAGES};
 
@@ -89,6 +89,52 @@ fn a_pick_in_the_list_shows_that_page_alone() {
     h.run_steps(4);
     assert!(drawn(&h, Key::BottomBar), "the picked page is drawn");
     assert!(!drawn(&h, Key::Bits), "the page left is not");
+}
+
+/// The pages are the command palette's `@` group (CHR-22): Ctrl K opens it, `@ bottom` leaves the bottom bar
+/// page, and Enter shows that page alone.
+#[test]
+fn a_pick_in_the_palette_shows_that_page() {
+    let mut h = app(Some(Key::Bits));
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run_steps(4);
+    assert!(
+        h.state().chrome().palette_open(),
+        "Ctrl K opens the palette"
+    );
+    let icons = |h: &Harness<'_, ve_demo::App>| h.query_all_by_label("Icons").count();
+    assert_eq!(
+        icons(&h),
+        2,
+        "every page is listed beside the navigation list"
+    );
+    h.event(egui::Event::Text("@ bottom".to_owned()));
+    h.run_steps(4);
+    assert_eq!(icons(&h), 1, "typing filters the other pages out");
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert!(!h.state().chrome().palette_open(), "a pick closes it");
+    assert_eq!(h.state().chrome().left_tab(), Some(Key::BottomBar.key()));
+    assert!(drawn(&h, Key::BottomBar), "the picked page is drawn");
+    assert!(!drawn(&h, Key::Bits), "the page left is not");
+}
+
+/// Escape closes the palette and gives the top bar's field the focus back.
+#[test]
+fn escape_closes_the_palette_with_the_focus_back() {
+    use ve_theme::topbar::FIELD_LABEL;
+    let mut h = app(Some(Key::Bits));
+    h.get_by_label(FIELD_LABEL).click();
+    h.run_steps(4);
+    assert!(h.state().chrome().palette_open(), "the field opens it");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(4);
+    assert!(!h.state().chrome().palette_open(), "Escape closes it");
+    assert!(
+        h.get_by_label(FIELD_LABEL).accesskit_node().is_focused(),
+        "the field has the focus back"
+    );
+    assert!(drawn(&h, Key::Bits), "the page stays");
 }
 
 /// The app with the list open and on its rail, at the bit layouts.
