@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-06
+
 ### Added
 
 - `ve_bits::Grouping`: the strip splits each byte into nibbles or octal digits, a digit under each part (BITS-7).
