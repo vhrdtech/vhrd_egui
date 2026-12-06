@@ -775,7 +775,7 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Refs: P2605#13nov-1624.
 - ✅ **THM-18 desktop-theme-colours**: `ColorSource` chooses where the colours come from: the desktop theme, the
   brand, or the brand with a fixed accent.
-  - `ColorSource` is a setting saved as `"desktop"` (the default), `"brand"` or `"#rrggbb"`; serde behind the
+  - `ColorSource` is a setting saved as `"desktop"`, `"brand"` (the default) or `"#rrggbb"`; serde behind the
     `serde` feature.
   - *Desktop* reads omarchy's `colors.toml` (`omarchy_colors_path`, `DesktopColors::parse`): its accent goes into
     `accent`, `primary`, `focus` and the selection of both styles (`Tokens::with_accent`); its background,

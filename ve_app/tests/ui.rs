@@ -469,13 +469,17 @@ fn colours_follow_the_desktop_theme_and_the_setting() {
             .colors
             .accent
     };
+    // the brand colours until the desktop theme is picked
+    assert_eq!(accent(&h), ve_theme::Tokens::dark().colors.accent);
+    click(&mut h, "File");
+    click(&mut h, "Settings…");
+    h.get_by_label("Desktop theme").click();
+    h.run();
     assert_eq!(accent(&h), ve_theme::parse_hex("#7aa2f7").unwrap());
     assert_eq!(
         h.ctx.style_of(egui::Theme::Dark).visuals.panel_fill,
         ve_theme::parse_hex("#1a1b26").unwrap()
     );
-    click(&mut h, "File");
-    click(&mut h, "Settings…");
     h.get_by_label_contains("Following the desktop theme");
     h.get_by_label("Brand").click();
     h.run();
@@ -493,6 +497,7 @@ fn snapshot_with_a_desktop_theme() {
     let file = tokyo_night("snapshot");
     let mut opts = options();
     opts.shell.desktop_theme = Some(file.clone());
+    opts.shell.fixed_colors = Some(ve_theme::ColorSource::Desktop);
     let mut h = harness(opts);
     h.run();
     h.snapshot("shell_tokyo_night");

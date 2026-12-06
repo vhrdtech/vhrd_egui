@@ -27,6 +27,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_dash`: the progress strip defaults to the plain line; the vernier stays a setting (CHR-5).
 - `ve_demo`: the bottom bar page drives the shell's own bar instead of drawing a second one (PLT-14).
 - `ve_demo`: pages grouped by crate, the shell's first; the gallery's sheets are pages of their own (PLT-14).
+- `ve_theme`: `ColorSource` defaults to the brand colours; following the desktop theme is a choice (THM-18).
 
 ## [0.45.0] - 2026-12-06
 

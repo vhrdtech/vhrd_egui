@@ -67,7 +67,7 @@ impl IconsGallery {
                 .on_hover_text("Every slot of the SVG icons in the ink colour");
             ui.separator();
             ui.label("Accent slot").on_hover_text(
-                "The colour drawn where the SVG icons use the accent (the desktop accent by default)",
+                "The colour drawn where the SVG icons use the accent (the theme's accent by default)",
             );
             for slot in [Slot::Accent, Slot::Good, Slot::Warn, Slot::Crit] {
                 ui.selectable_value(&mut self.accent, slot, slot.name())

@@ -257,7 +257,15 @@ fn fixed_colours_win_over_the_desktop_theme() {
     let panel = |h: &Harness<'_, App>| h.ctx.style_of(Theme::Dark).visuals.panel_fill;
 
     let following = options().desktop_theme(Some(file.clone()));
-    let h = harness_with(following, None, size, Theme::Dark);
+    let mut h = harness_with(following, None, size, Theme::Dark);
+    assert_eq!(
+        panel(&h),
+        ve_theme::Tokens::dark().colors.bg,
+        "the brand by default"
+    );
+    click(&mut h, "Settings…");
+    h.get_by_label("Desktop theme").click();
+    h.run();
     assert_eq!(panel(&h), ve_theme::parse_hex("#1a1b26").unwrap());
 
     let fixed = options()

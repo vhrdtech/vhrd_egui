@@ -108,9 +108,9 @@ pub fn to_hex(c: Color32) -> String {
 pub enum ColorSource {
     /// The desktop theme (omarchy's `colors.toml`) when there is one: its accent in both styles, its
     /// background and text in the style of its mode; the brand colours where there is none.
-    #[default]
     Desktop,
-    /// The vhrd brand colours.
+    /// The vhrd brand colours: the default.
+    #[default]
     Brand,
     /// The brand colours with this accent.
     Fixed(Color32),
