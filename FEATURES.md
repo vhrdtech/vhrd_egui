@@ -253,6 +253,21 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     (`frames_are_recorded_with_rows_per_widget_and_the_panel_left_out`, `two_widgets_of_one_type_have_a_row_each`,
     `a_discarded_pass_is_part_of_its_frame`, `the_readout_says_idle_after_a_pause`, `repaint_causes_are_recorded`);
     `recording_a_frame_allocates_only_egui_s_cause_list` in `ve_shell/src/perf.rs`.
+- ✅ **WID-12 app-views**: the app's own views as tiles, drawn each frame from the app's state, which need not be
+  `Send` and never goes into the widgets' `Context`.
+  - `ShellOptions::views` names them (`ViewInfo`: key, title, about, group path); `Shell::show_views` draws them
+    through the app's `Views`. The tiles hold a `View` widget naming the key (`Widget::app_view`).
+  - One tab per view. *View → Open widget* and every ➕ list the views with the widgets; opening an open view
+    brings its tab forward. A closed view keeps its state, since the app holds it.
+  - The frame's ⓘ says `ViewInfo::about`; `Views::frame_spec` adds an LED, stats or sizes.
+  - `Shell::with_load` builds the shell on a plain egui context from any `Load`; `Shell::save` writes to any
+    `Save`. eframe's `new` and `save` go through them.
+  - Code: `ve_app/src/views.rs`, `ve_app/src/tiles.rs`, `ve_app/src/actions.rs`.
+  - Tests: `ve_app/tests/ui/views.rs`.
+- ✅ **WID-13 default-layout-tree**: `ShellOptions::default_layout` takes a `Layout` of splits with shares, tabs,
+  widgets and views for a fresh start and *View → Reset layout*; `default_widgets` is its tabs case.
+  - Code: `ve_app/src/layout.rs`.
+  - Tests: `layout.rs` (`splits_keep_their_order_and_shares`), `ve_app/tests/ui/views.rs`.
 
 ## Dashboard building blocks (`DASH`)
 

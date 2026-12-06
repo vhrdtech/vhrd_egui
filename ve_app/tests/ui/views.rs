@@ -1,0 +1,196 @@
+//! The app's views (WID-12) and the default layout (WID-13): views drawn from an app state the shell never
+//! holds, laid out in splits, one tab each, closed and opened again with their state, saved and restored
+//! through a store of the test's own ([`Shell::with_load`]).
+
+use egui::vec2;
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use ve_app::ve_shell::{Load, MemoryStorage};
+use ve_app::{Layout, Shell, ShellOptions, Slots, ViewInfo, Views};
+use ve_widget::context::Context;
+
+use crate::{click, fixed, hover};
+
+const VIEWS: &[ViewInfo] = &[
+    ViewInfo {
+        key: "alpha",
+        title: "Alpha",
+        about: "The first view",
+        group_path: "",
+    },
+    ViewInfo {
+        key: "beta",
+        title: "Beta",
+        about: "The second view",
+        group_path: "",
+    },
+    ViewInfo {
+        key: "gamma",
+        title: "Gamma",
+        about: "The third view, with a count",
+        group_path: "",
+    },
+];
+
+/// Alpha and Beta side by side, Gamma across the whole width under them.
+fn options() -> ShellOptions {
+    fixed(
+        ShellOptions::new("Views", ve_basics::build_info!())
+            .views(VIEWS)
+            .default_layout(|| {
+                Layout::Vertical(vec![
+                    (
+                        2.0,
+                        Layout::Horizontal(vec![
+                            (1.0, Layout::View("alpha")),
+                            (2.0, Layout::View("beta")),
+                        ]),
+                    ),
+                    (1.0, Layout::View("gamma")),
+                ])
+            }),
+    )
+}
+
+/// The app's state: not `Send` (an `Rc`), as a UI-thread state is.
+#[derive(Default)]
+struct Board {
+    count: std::rc::Rc<std::cell::Cell<u32>>,
+}
+
+impl Views for Board {
+    fn ui(&mut self, key: &str, ui: &mut egui::Ui) {
+        match key {
+            "alpha" => ui.label("Alpha body"),
+            "beta" => ui.label("Beta body"),
+            _ => {
+                ui.label(format!("Gamma count {}", self.count.get()));
+                if ui.button("Count").clicked() {
+                    self.count.set(self.count.get() + 1);
+                }
+                ui.label("")
+            }
+        };
+    }
+}
+
+struct Host {
+    shell: Option<Shell>,
+    board: Board,
+    load: Option<MemoryStorage>,
+}
+
+impl Host {
+    fn shell(&self) -> &Shell {
+        self.shell.as_ref().expect("built in the first frame")
+    }
+}
+
+fn harness(load: Option<MemoryStorage>) -> Harness<'static, Host> {
+    let host = Host {
+        shell: None,
+        board: Board::default(),
+        load,
+    };
+    let mut h = Harness::builder()
+        .with_size(vec2(900.0, 600.0))
+        .build_ui_state(
+            |ui, host: &mut Host| {
+                let shell = host.shell.get_or_insert_with(|| {
+                    let load = host.load.as_ref().map(|l| l as &dyn Load);
+                    Shell::with_load(ui.ctx(), load, Context::new(Box::new(())), options())
+                });
+                shell.show_views(ui, Slots::new(), &mut host.board);
+            },
+            host,
+        );
+    h.run();
+    h
+}
+
+fn centre(h: &Harness<'_, Host>, label: &str) -> egui::Pos2 {
+    h.get_by_label(label).rect().center()
+}
+
+/// Open the ☰ menu of the lowest frame (Gamma's) and pick `entry`.
+fn lowest_menu(h: &mut Harness<'_, Host>, entry: &str) {
+    let menu = h
+        .query_all_by_label("☰")
+        .max_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .expect("a frame menu");
+    menu.click();
+    h.run();
+    // the frame menu is the newest layer: its entry is the last of that name
+    h.query_all_by_label(entry)
+        .last()
+        .unwrap_or_else(|| panic!("no entry {entry}"))
+        .click();
+    h.run();
+}
+
+#[test]
+fn the_default_layout_puts_each_view_in_its_split() {
+    let h = harness(None);
+    let (alpha, beta, gamma) = (
+        centre(&h, "Alpha body"),
+        centre(&h, "Beta body"),
+        centre(&h, "Gamma count 0"),
+    );
+    assert!(beta.x > alpha.x, "Beta right of Alpha");
+    assert!(gamma.y > alpha.y && gamma.y > beta.y, "Gamma under both");
+    for title in ["Alpha", "Beta", "Gamma"] {
+        h.get_by_label(title);
+    }
+}
+
+#[test]
+fn a_closed_view_opens_again_as_it_was_and_only_once() {
+    let mut h = harness(None);
+    h.get_by_label("Count").click();
+    h.run();
+    h.get_by_label("Gamma count 1");
+
+    lowest_menu(&mut h, "Close");
+    assert!(!h.state().shell().is_view_open("gamma"), "closed");
+    assert!(h.query_by_label("Gamma count 1").is_none(), "not drawn");
+
+    click(&mut h, "View");
+    hover(&mut h, "Open widget");
+    click(&mut h, "Gamma");
+    assert!(h.state().shell().is_view_open("gamma"), "open again");
+    h.get_by_label("Gamma count 1");
+
+    click(&mut h, "View");
+    hover(&mut h, "Open widget");
+    click(&mut h, "Gamma");
+    let gammas = h
+        .state()
+        .shell()
+        .widgets()
+        .filter(|w| w.app_view() == Some("gamma"))
+        .count();
+    assert_eq!(gammas, 1, "opening an open view brings it forward");
+}
+
+#[test]
+fn the_layout_is_saved_and_restored_through_a_store() {
+    let mut h = harness(None);
+    lowest_menu(&mut h, "Close");
+    let mut store = MemoryStorage::new();
+    h.state_mut()
+        .shell
+        .as_mut()
+        .expect("built")
+        .save(&mut store);
+
+    let h = harness(Some(store));
+    let shell = h.state().shell();
+    assert!(
+        shell.is_view_open("alpha") && shell.is_view_open("beta"),
+        "kept"
+    );
+    assert!(
+        !shell.is_view_open("gamma"),
+        "still closed after the restart"
+    );
+}

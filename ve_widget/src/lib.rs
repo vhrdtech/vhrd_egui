@@ -69,6 +69,12 @@ pub trait Widget {
         true
     }
 
+    /// The key of the app view this widget stands for (`ve_app`'s views, WID-12): the host draws it from the
+    /// app's own state each frame and never calls [`Self::ui`]. `None`, the default, for every other widget.
+    fn app_view(&self) -> Option<&str> {
+        None
+    }
+
     /// Called once before each call to [`Self::ui`],
     /// and additionally also called when the UI is hidden, but [`egui::Context::request_repaint`] was called.
     fn logic(&mut self, cx: &Context) {

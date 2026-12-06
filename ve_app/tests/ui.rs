@@ -29,6 +29,10 @@ use ve_widget::context::Context;
 #[path = "ui/chrome.rs"]
 mod chrome;
 
+/// The app's views and the default layout (WID-12, WID-13).
+#[path = "ui/views.rs"]
+mod views;
+
 /// Demo options with a fixed build info, so the snapshot doesn't change with every commit.
 fn options() -> ShellOptions {
     fixed(demo::options())

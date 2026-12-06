@@ -1,7 +1,9 @@
-//! The open-widget menu, built from the `WidgetInfo` registry (WID-3).
+//! The open-widget menu, built from the `WidgetInfo` registry (WID-3) and the app's views (WID-12).
 
 use egui::Ui;
 use ve_widget::WidgetInfo;
+
+use crate::views::{ViewInfo, ViewTable};
 
 /// Every widget registered with `inventory::submit!(WidgetInfo { .. })` in the binary, sorted by group path
 /// and title.
@@ -11,22 +13,63 @@ pub fn registered_widgets() -> Vec<&'static WidgetInfo> {
     all
 }
 
-/// Draw the registered widgets passing `filter` as nested menus, one submenu per `group_path` segment
-/// (`"display/analog"` → *display → analog → …*); widgets with an empty path come last, at the top level.
-/// Returns the widget clicked this frame.
-pub(crate) fn ui(ui: &mut Ui, filter: fn(&WidgetInfo) -> bool) -> Option<&'static WidgetInfo> {
-    let widgets: Vec<_> = registered_widgets()
+/// An entry of the open-widget menu: a registered widget or one of the app's views.
+#[derive(Clone, Copy)]
+pub(crate) enum Pick {
+    Widget(&'static WidgetInfo),
+    View(&'static ViewInfo),
+}
+
+impl Pick {
+    fn group_path(self) -> &'static str {
+        match self {
+            Self::Widget(w) => w.group_path,
+            Self::View(v) => v.group_path,
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::Widget(w) => w.base_title,
+            Self::View(v) => v.title,
+        }
+    }
+
+    fn tooltip(self) -> String {
+        match self {
+            Self::Widget(w) if w.tags.is_empty() => format!("Open a new {} as a tab", w.base_title),
+            Self::Widget(w) => format!(
+                "Open a new {} as a tab\nTags: {}",
+                w.base_title,
+                w.tags.join(", ")
+            ),
+            Self::View(v) => format!(
+                "{}\nOpens its tab, or brings it forward when it is open",
+                v.about
+            ),
+        }
+    }
+}
+
+/// Draw the registered widgets passing `filter` and the app's views as nested menus, one submenu per group
+/// path segment (`"display/analog"` → *display → analog → …*); entries with an empty path come last, at the
+/// top level. Returns the entry clicked this frame.
+pub(crate) fn ui(ui: &mut Ui, filter: fn(&WidgetInfo) -> bool, views: ViewTable) -> Option<Pick> {
+    let mut picks: Vec<Pick> = registered_widgets()
         .into_iter()
         .filter(|w| filter(w))
+        .map(Pick::Widget)
+        .chain(views.0.iter().map(Pick::View))
         .collect();
-    if widgets.is_empty() {
+    if picks.is_empty() {
         ui.weak("No widgets registered")
             .on_hover_text("Register widgets with inventory::submit!(WidgetInfo { .. })");
         return None;
     }
-    let entries: Vec<_> = widgets
+    picks.sort_by_key(|p| (p.group_path(), p.title()));
+    let entries: Vec<_> = picks
         .iter()
-        .map(|w| (segments(w.group_path), *w))
+        .map(|p| (segments(p.group_path()), *p))
         .collect();
     level(ui, &entries)
 }
@@ -35,8 +78,8 @@ fn segments(path: &str) -> Vec<&str> {
     path.split('/').filter(|s| !s.is_empty()).collect()
 }
 
-/// One menu level: submenus for the first path segment, then the widgets that end here.
-fn level(ui: &mut Ui, entries: &[(Vec<&str>, &'static WidgetInfo)]) -> Option<&'static WidgetInfo> {
+/// One menu level: submenus for the first path segment, then the entries that end here.
+fn level(ui: &mut Ui, entries: &[(Vec<&str>, Pick)]) -> Option<Pick> {
     let mut picked = None;
     let mut groups: Vec<&str> = entries
         .iter()
@@ -47,26 +90,17 @@ fn level(ui: &mut Ui, entries: &[(Vec<&str>, &'static WidgetInfo)]) -> Option<&'
         let inner: Vec<_> = entries
             .iter()
             .filter(|(path, _)| path.first() == Some(&group))
-            .map(|(path, w)| (path[1..].to_vec(), *w))
+            .map(|(path, p)| (path[1..].to_vec(), *p))
             .collect();
         ui.menu_button(group, |ui| {
-            if let Some(w) = level(ui, &inner) {
-                picked = Some(w);
+            if let Some(p) = level(ui, &inner) {
+                picked = Some(p);
             }
         });
     }
-    for (_, w) in entries.iter().filter(|(path, _)| path.is_empty()) {
-        let tooltip = if w.tags.is_empty() {
-            format!("Open a new {} as a tab", w.base_title)
-        } else {
-            format!(
-                "Open a new {} as a tab\nTags: {}",
-                w.base_title,
-                w.tags.join(", ")
-            )
-        };
-        if ui.button(w.base_title).on_hover_text(tooltip).clicked() {
-            picked = Some(*w);
+    for (_, p) in entries.iter().filter(|(path, _)| path.is_empty()) {
+        if ui.button(p.title()).on_hover_text(p.tooltip()).clicked() {
+            picked = Some(*p);
             ui.close();
         }
     }

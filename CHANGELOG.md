@@ -10,6 +10,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_shell::Slots::left_tabs`: the left panel as tabs that collapse to a column of icons, the picked one saved; `Shell::open_left_tab` (CHR-16).
 - `ve_theme::panel::SidePanel::show_view_ui` and `View::summary` (CHR-16).
 - `ve_theme::install_icon_font`: the Phosphor icons without the brand text faces (CHR-16).
+- `ve_app` views: an app's own views as tabs, drawn from its non-`Send` state through `Shell::show_views` (WID-12).
+- `ve_app::ShellOptions::default_layout`: a fresh layout of splits and tabs (WID-13).
+- `ve_app::Shell::with_load` and `Shell::save`: the shell on a plain egui context with any store (WID-12).
 
 ### Fixed
 

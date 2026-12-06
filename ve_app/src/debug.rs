@@ -14,6 +14,7 @@ pub(crate) fn debug(ui: &mut Ui, tree: &mut Tree, widgets: &mut Widgets, behavio
     let (moves, mut picked) = (ve_frame::Moves::default(), Vec::new());
     let mut pass = Pass {
         behavior,
+        views: &mut crate::views::NoViews,
         widgets,
         moves: &moves,
         picked: &mut picked,

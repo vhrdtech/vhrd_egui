@@ -8,6 +8,8 @@ use ve_frame::{Dock, SlotId};
 use ve_shell::{Load, Save};
 use ve_widget::Widget;
 
+use crate::layout::Layout;
+
 /// Storage key of the widgets and tiles. JSON, not eframe's RON: typetag's internally tagged
 /// widgets need `deserialize_any`, which serde_json handles fully.
 const KEY: &str = "ve_app_shell";
@@ -15,6 +17,12 @@ const KEY: &str = "ve_app_shell";
 /// Bump when [`State`] changes shape in a way old saves can't be read into.
 /// 2: widgets live in a dock with their frame state, the trees name them (FRM-7).
 const SHELL_VERSION: u32 = 2;
+
+/// The egui id of the main window's tile tree.
+pub(crate) const TREE_ID: &str = "ve_app_tiles";
+
+/// What a fresh layout is made of ([`crate::ShellOptions::default_layout`]).
+pub(crate) type Defaults = Box<dyn Fn() -> Layout>;
 
 /// A tile tree; its panes name widgets of [`State::widgets`].
 pub(crate) type Tree = egui_tiles::Tree<SlotId>;
@@ -35,8 +43,8 @@ pub(crate) struct State {
 }
 
 impl State {
-    pub(crate) fn new(default_widgets: fn() -> Vec<Box<dyn Widget>>, layout_version: u32) -> Self {
-        let (widgets, tree) = default_layout(default_widgets);
+    pub(crate) fn new(defaults: &Defaults, layout_version: u32) -> Self {
+        let (widgets, tree) = default_layout(defaults);
         Self {
             version: (SHELL_VERSION, layout_version),
             widgets,
@@ -48,17 +56,17 @@ impl State {
     /// The saved state when there is one from this layout version, else a fresh one.
     pub(crate) fn load(
         storage: Option<&dyn Load>,
-        default_widgets: fn() -> Vec<Box<dyn Widget>>,
+        defaults: &Defaults,
         layout_version: u32,
     ) -> Self {
         let Some(json) = storage.and_then(|s| s.get_string(KEY)) else {
-            return Self::new(default_widgets, layout_version);
+            return Self::new(defaults, layout_version);
         };
         match Self::from_json(&json, layout_version) {
             Ok(state) => state,
             Err(reason) => {
                 log::info!("ve_app: starting with the default layout, {reason}");
-                Self::new(default_widgets, layout_version)
+                Self::new(defaults, layout_version)
             }
         }
     }
@@ -84,12 +92,7 @@ impl State {
     }
 }
 
-/// The app's default widgets as tabs of the main window (or nothing).
-pub(crate) fn default_layout(default_widgets: fn() -> Vec<Box<dyn Widget>>) -> (Widgets, Tree) {
-    let mut widgets = Dock::new();
-    let ids = default_widgets()
-        .into_iter()
-        .map(|w| widgets.add(w))
-        .collect();
-    (widgets, egui_tiles::Tree::new_tabs("ve_app_tiles", ids))
+/// The app's default layout of the main window.
+pub(crate) fn default_layout(defaults: &Defaults) -> (Widgets, Tree) {
+    defaults().build()
 }

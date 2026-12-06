@@ -1,4 +1,4 @@
-//! Widgets as egui_tiles panes (WID-3), each in its frame (FRM-7).
+//! Widgets and the app's views as egui_tiles panes (WID-3, WID-12), each in its frame (FRM-7).
 
 use egui::{Id, Response, Ui, UiKind, WidgetText};
 use egui_tiles::{SimplificationOptions, Tile, TileId, Tiles, UiResponse};
@@ -8,6 +8,8 @@ use ve_widget::context::Context;
 use ve_widget::{Widget, WidgetInfo};
 
 use crate::state::{Tree, Widgets};
+use crate::views::{ViewTable, Views};
+use crate::widget_menu::Pick;
 
 /// The tile settings that outlive a frame, and what was picked in an open-widget menu.
 pub(crate) struct Behavior {
@@ -18,12 +20,18 @@ pub(crate) struct Behavior {
     pub(crate) tab_bar_height: f32,
     pub(crate) gap_width: f32,
     pub(crate) widget_filter: fn(&WidgetInfo) -> bool,
+    /// The app's views (WID-12).
+    pub(crate) views: ViewTable,
     /// Picked in a menu this frame: open it in that OS window, in that tabs container or next to the others.
-    pub(crate) open_request: Option<(&'static WidgetInfo, Option<TileId>, ViewportSlot)>,
+    pub(crate) open_request: Option<(Pick, Option<TileId>, ViewportSlot)>,
 }
 
 impl Behavior {
-    pub(crate) fn new(cx: Context, widget_filter: fn(&WidgetInfo) -> bool) -> Self {
+    pub(crate) fn new(
+        cx: Context,
+        widget_filter: fn(&WidgetInfo) -> bool,
+        views: ViewTable,
+    ) -> Self {
         Self {
             cx,
             recorder: None,
@@ -39,6 +47,7 @@ impl Behavior {
             tab_bar_height: 24.0,
             gap_width: 2.0,
             widget_filter,
+            views,
             open_request: None,
         }
     }
@@ -80,10 +89,11 @@ impl Behavior {
     }
 }
 
-/// The egui_tiles behavior of one frame for one OS window: draws the widgets in their frames, their tab titles
-/// and the ➕ open-widget menu of each tab bar, and collects what the frames' menus picked.
+/// The egui_tiles behavior of one frame for one OS window: draws the widgets and views in their frames, their
+/// tab titles and the ➕ open-widget menu of each tab bar, and collects what the frames' menus picked.
 pub(crate) struct Pass<'a> {
     pub(crate) behavior: &'a mut Behavior,
+    pub(crate) views: &'a mut dyn Views,
     pub(crate) widgets: &'a mut Widgets,
     pub(crate) moves: &'a Moves,
     pub(crate) picked: &'a mut Vec<(SlotId, FrameAction)>,
@@ -108,9 +118,13 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
             let action = framed(
                 ui,
                 slot,
-                &self.behavior.cx,
-                self.behavior.recorder.as_ref(),
-                self.moves,
+                Drawn {
+                    cx: &self.behavior.cx,
+                    rec: self.behavior.recorder.as_ref(),
+                    moves: self.moves,
+                    views: &mut *self.views,
+                    table: self.behavior.views,
+                },
                 true,
             );
             self.picked.extend(action.map(|a| (*id, a)));
@@ -120,7 +134,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
 
     fn tab_title_for_pane(&mut self, id: &SlotId) -> WidgetText {
         match self.widgets.get(*id) {
-            Some(slot) => slot.widget.widget_text(),
+            Some(slot) => self.behavior.views.title(slot.widget.as_ref()),
             None => "closed".into(),
         }
     }
@@ -163,10 +177,10 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         _scroll_offset: &mut f32,
     ) {
         ui.add_space(4.0);
-        let filter = self.behavior.widget_filter;
+        let (filter, views) = (self.behavior.widget_filter, self.behavior.views);
         let r = ui.menu_button("➕", |ui| {
-            if let Some(info) = crate::widget_menu::ui(ui, filter) {
-                self.behavior.open_request = Some((info, Some(tile_id), self.viewport));
+            if let Some(pick) = crate::widget_menu::ui(ui, filter, views) {
+                self.behavior.open_request = Some((pick, Some(tile_id), self.viewport));
                 ui.close_kind(UiKind::Menu);
             }
         });
@@ -186,19 +200,46 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
     }
 }
 
-/// Draw a widget in its frame: what [`Widget::frame_spec`] gives plus the menu. In a tile the frame fills the
-/// pane without a border of its own and leaves the title to the tab; floating, it is the whole window.
+/// What a frame needs to draw the widget or view in it, this frame.
+pub(crate) struct Drawn<'a> {
+    pub(crate) cx: &'a Context,
+    pub(crate) rec: Option<&'a Recorder>,
+    pub(crate) moves: &'a Moves,
+    pub(crate) views: &'a mut dyn Views,
+    pub(crate) table: ViewTable,
+}
+
+/// Draw a widget in its frame: what [`Widget::frame_spec`] gives plus the menu; an app view the same way, drawn
+/// by the app's [`Views`]. In a tile the frame fills the pane without a border of its own and leaves the title
+/// to the tab; floating, it is the whole window.
 pub(crate) fn framed(
     ui: &mut Ui,
     slot: &mut Slot<Box<dyn Widget>>,
-    cx: &Context,
-    rec: Option<&Recorder>,
-    moves: &Moves,
+    drawn: Drawn<'_>,
     in_tile: bool,
 ) -> Option<FrameAction> {
+    let Drawn {
+        cx,
+        rec,
+        moves,
+        views,
+        table,
+    } = drawn;
     let Slot { id, widget, frame } = slot;
     let instance = id.0;
-    let spec = widget.frame_spec();
+    let view = widget.app_view().map(str::to_owned);
+    let spec = match &view {
+        Some(key) => {
+            let mut spec = views.frame_spec(key);
+            if spec.about.is_empty() {
+                spec.about = table
+                    .get(key)
+                    .map_or_else(String::new, |v| v.about.to_owned());
+            }
+            spec
+        }
+        None => widget.frame_spec(),
+    };
     let closeable = if widget.is_closeable() {
         Ok(())
     } else {
@@ -206,7 +247,8 @@ pub(crate) fn framed(
     };
     let moves = moves.clone().close(closeable);
     let widget_id = Id::new("ve_app_widget").with(id.0);
-    let mut f = WidgetFrame::new(widget.widget_text().text())
+    let title = table.title(widget.as_ref());
+    let mut f = WidgetFrame::new(title.text())
         .id_salt(("ve_app", id.0))
         .moves(&moves)
         .fill(in_tile)
@@ -234,9 +276,13 @@ pub(crate) fn framed(
                 });
         });
     }
+    let base_title = table.base_title(widget.as_ref());
     f.show_area(ui, frame, |ui, area| {
-        let _g = rec.map(|r| r.scope_of(widget.base_title(), instance));
-        widget.ui_sized(ui, cx, widget_id, area.size, area.height);
+        let _g = rec.map(|r| r.scope_of(base_title, instance));
+        match &view {
+            Some(key) => views.ui(key, ui),
+            None => widget.ui_sized(ui, cx, widget_id, area.size, area.height),
+        }
     })
     .action
 }

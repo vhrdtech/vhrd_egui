@@ -19,6 +19,12 @@
 //! [`Slots`] it fills this frame (top bar items, bottom bar items, the side panels' contents, the centre as one
 //! view or a [`ve_theme::split::Split`] of two) and runs the actions [`ShellOutput::fired`] names.
 //!
+//! An app whose state can't live in the widgets' [`Context`] (not `Send`, tied to the UI thread) shows its parts
+//! as views (WID-12): it names them in [`ShellOptions::views`] and draws them each frame through [`Views`],
+//! handed to [`Shell::show_views`]. They are tabs like the widgets', one of each, moved, split, closed and
+//! opened again by the user. [`ShellOptions::default_layout`] arranges widgets and views in splits and tabs
+//! ([`Layout`], WID-13).
+//!
 //! [`Shell::new`] turns on the VHRD theme (`ve_theme::Look`: following the desktop theme by default, a setting in
 //! the Settings window, THM-18) and non-selectable labels
 //! (`ve_basics::setup_labels`), restores the saved layout and calls [`Widget::init`] on every widget.
@@ -65,17 +71,21 @@
 mod actions;
 mod debug;
 pub mod host;
+mod layout;
 pub mod prelude;
 mod state;
 mod tiles;
+mod views;
 mod widget_menu;
 
 pub use actions::RESET_LAYOUT;
+pub use layout::Layout;
 pub use ve_shell;
 pub use ve_shell::{
     ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, PALETTE_NOT_BUILT, QUIT,
     RESET_UI_MEMORY, RIGHT_PANEL, Repainter, SETTINGS, ShellOutput, Slots, THEME,
 };
+pub use views::{ViewInfo, Views};
 pub use widget_menu::registered_widgets;
 
 use std::path::PathBuf;
@@ -86,15 +96,17 @@ use ve_basics::actions::Action;
 use ve_basics::perf::{Readout, Recorder, Shown};
 use ve_dash::{Jobs, Message, Messages};
 use ve_frame::{Applied, FrameAction, FrameState, Moves, Parcel, Remote, SlotId, ViewportSlot};
-use ve_shell::{Body, Load};
+use ve_shell::{Body, Load, Save};
 use ve_theme::Tone;
 use ve_theme::topbar::{Desktop, Logo};
 use ve_widget::Widget;
 use ve_widget::context::Context;
 
 use crate::host::{EframeLoad, EframeSave};
-use crate::state::State;
-use crate::tiles::{Behavior, Pass};
+use crate::state::{Defaults, State};
+use crate::tiles::{Behavior, Drawn, Pass};
+use crate::views::{NoViews, View, ViewTable};
+use crate::widget_menu::Pick;
 
 /// Draws a part of the shell the app fills in (side panel, app settings), with the widgets' shared context.
 pub type UiFn = Box<dyn FnMut(&mut Ui, &Context)>;
@@ -105,8 +117,11 @@ pub struct ShellOptions {
     /// The chrome's options: name, description, build, logo, actions, persistence, the panels' titles, the
     /// look, the recorder.
     pub shell: ve_shell::ShellOptions,
-    /// The widgets of a fresh layout (first start, *View → Reset layout*), opened as tabs.
-    pub default_widgets: fn() -> Vec<Box<dyn Widget>>,
+    /// The layout of a fresh start and of *View → Reset layout*: [`Self::default_widgets`] as tabs, or
+    /// [`Self::default_layout`].
+    pub default_layout: Box<dyn Fn() -> Layout>,
+    /// The app's own views (WID-12), drawn through [`Views`].
+    pub views: &'static [ViewInfo],
     /// Which registered widgets the open-widget menus offer, e.g. by [`ve_widget::WidgetInfo::tags`].
     pub widget_filter: fn(&ve_widget::WidgetInfo) -> bool,
     /// Contents of the left side panel (`ve_theme::panel::SidePanel`: docks left or right, floats, collapses to
@@ -139,7 +154,8 @@ impl ShellOptions {
     pub fn new(app_name: impl Into<String>, build_info: BuildInfo) -> Self {
         Self {
             shell: ve_shell::ShellOptions::new(app_name, build_info).resets(RESETS),
-            default_widgets: Vec::new,
+            default_layout: Box::new(|| Layout::Tabs(Vec::new())),
+            views: &[],
             widget_filter: |_| true,
             side_panel: None,
             right_panel: None,
@@ -162,9 +178,21 @@ impl ShellOptions {
         frame_readout(on: bool);
     }
 
-    /// See [`Self::default_widgets`].
+    /// A fresh layout of `widgets` as tabs, the first one active.
     pub fn default_widgets(mut self, widgets: fn() -> Vec<Box<dyn Widget>>) -> Self {
-        self.default_widgets = widgets;
+        self.default_layout = Box::new(move || Layout::tabs_of(widgets()));
+        self
+    }
+
+    /// See [`Self::default_layout`].
+    pub fn default_layout(mut self, layout: impl Fn() -> Layout + 'static) -> Self {
+        self.default_layout = Box::new(layout);
+        self
+    }
+
+    /// See [`Self::views`].
+    pub fn views(mut self, views: &'static [ViewInfo]) -> Self {
+        self.views = views;
         self
     }
 
@@ -223,7 +251,7 @@ pub struct Shell {
     cx: Context,
     state: State,
     behavior: Behavior,
-    default_widgets: fn() -> Vec<Box<dyn Widget>>,
+    defaults: Defaults,
     remote: Option<Box<dyn Remote>>,
     /// The app's name, for the titles of the other OS windows.
     app_name: String,
@@ -232,9 +260,27 @@ pub struct Shell {
 impl Shell {
     /// Set up theme and labels, restore the saved layout (if [`ShellOptions::persist`]) and init every widget.
     pub fn new(cc: &eframe::CreationContext<'_>, cx: Context, options: ShellOptions) -> Self {
+        let load = cc.storage.map(EframeLoad);
+        Self::with_load(
+            &cc.egui_ctx,
+            load.as_ref().map(|l| l as &dyn Load),
+            cx,
+            options,
+        )
+    }
+
+    /// [`Self::new`] on a plain egui context, restoring from `load` (if [`ShellOptions::persist`]): a host
+    /// that is not eframe, a test with a store of its own. [`Self::save`] writes to the same keys.
+    pub fn with_load(
+        ctx: &egui::Context,
+        load: Option<&dyn Load>,
+        cx: Context,
+        options: ShellOptions,
+    ) -> Self {
         let ShellOptions {
             mut shell,
-            default_widgets,
+            default_layout: defaults,
+            views,
             widget_filter,
             side_panel,
             right_panel,
@@ -242,27 +288,22 @@ impl Shell {
             remote,
         } = options;
         let app_actions = std::mem::take(&mut shell.actions);
-        shell.actions = actions::widget_actions(widget_filter);
+        shell.actions = actions::widget_actions(widget_filter, views);
         shell.actions.extend(app_actions);
         shell.side_panel = with_context(side_panel, &cx);
         shell.right_panel = with_context(right_panel, &cx);
         shell.settings = with_context(settings, &cx);
         let layout_version = shell.layout_version;
         let app_name = shell.app_name.clone();
-        let load = cc.storage.filter(|_| shell.persist).map(EframeLoad);
-        let state = State::load(
-            load.as_ref().map(|l| l as &dyn Load),
-            default_widgets,
-            layout_version,
-        );
-        let chrome =
-            ve_shell::Shell::new(&cc.egui_ctx, load.as_ref().map(|l| l as &dyn Load), shell);
+        let load = load.filter(|_| shell.persist);
+        let state = State::load(load, &defaults, layout_version);
+        let chrome = ve_shell::Shell::new(ctx, load, shell);
         let mut app = Self {
             chrome,
-            behavior: Behavior::new(cx.clone(), widget_filter),
+            behavior: Behavior::new(cx.clone(), widget_filter, ViewTable(views)),
             cx,
             state,
-            default_widgets,
+            defaults,
             remote,
             app_name,
         };
@@ -336,7 +377,20 @@ impl Shell {
         Ok(())
     }
 
+    /// Open the app's view `key` ([`ShellOptions::views`]) as a tab next to the others, or bring its tab
+    /// forward when it is open.
+    pub fn open_view(&mut self, key: &str) {
+        self.tiles(&mut NoViews)
+            .open_view(key, None, ViewportSlot::MAIN);
+    }
+
+    /// Whether the app's view `key` is open: in a tile, floating or in another OS window.
+    pub fn is_view_open(&self, key: &str) -> bool {
+        self.widgets().any(|w| w.app_view() == Some(key))
+    }
+
     /// Every open widget, in the order they were opened: tiles, floating windows and other OS windows alike.
+    /// An app view is one too ([`Widget::app_view`]).
     pub fn widgets(&self) -> impl Iterator<Item = &dyn Widget> {
         self.state.widgets.iter().map(|s| s.widget.as_ref())
     }
@@ -356,18 +410,55 @@ impl Shell {
     /// side panels, windows, the centre (the app's view, or the tiles), floating widgets, the other OS windows,
     /// the quit dialog. Returns the app's actions that fired and what the bars and panels reported.
     pub fn show(&mut self, ui: &mut Ui, slots: Slots<'_>) -> ShellOutput {
+        self.show_views(ui, slots, &mut NoViews)
+    }
+
+    /// [`Self::show`] with the app's views drawn by `views` ([`ShellOptions::views`], WID-12).
+    pub fn show_views(
+        &mut self,
+        ui: &mut Ui,
+        slots: Slots<'_>,
+        views: &mut dyn Views,
+    ) -> ShellOutput {
+        let messages = self.chrome.messages().clone();
         let mut body = Tiles {
             cx: &self.cx,
             state: &mut self.state,
             behavior: &mut self.behavior,
-            default_widgets: self.default_widgets,
+            defaults: &self.defaults,
+            views,
             remote: self.remote.as_deref_mut(),
-            messages: self.chrome.messages().clone(),
+            messages,
             app_name: &self.app_name,
             moves: Moves::default(),
             picked: Vec::new(),
         };
         self.chrome.show_with(ui, slots, &mut body)
+    }
+
+    /// Write the chrome's state and, with [`ShellOptions::persist`] on, the layout and widgets to `storage`.
+    /// [`eframe::App::save`] does this to eframe's storage.
+    pub fn save(&mut self, storage: &mut dyn Save) {
+        self.chrome.save(storage);
+        if self.chrome.options().persist {
+            self.state.save(storage);
+        }
+    }
+
+    /// The widgets as the chrome's body, outside a frame.
+    fn tiles<'a>(&'a mut self, views: &'a mut dyn Views) -> Tiles<'a> {
+        Tiles {
+            cx: &self.cx,
+            state: &mut self.state,
+            behavior: &mut self.behavior,
+            defaults: &self.defaults,
+            views,
+            remote: self.remote.as_deref_mut(),
+            messages: self.chrome.messages().clone(),
+            app_name: &self.app_name,
+            moves: Moves::default(),
+            picked: Vec::new(),
+        }
     }
 
     fn init_widgets(&mut self) {
@@ -382,11 +473,7 @@ impl eframe::App for Shell {
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        let mut storage = EframeSave(storage);
-        self.chrome.save(&mut storage);
-        if self.chrome.options().persist {
-            self.state.save(&mut storage);
-        }
+        Shell::save(self, &mut EframeSave(storage));
     }
 
     fn persist_egui_memory(&self) -> bool {
@@ -407,7 +494,8 @@ struct Tiles<'a> {
     cx: &'a Context,
     state: &'a mut State,
     behavior: &'a mut Behavior,
-    default_widgets: fn() -> Vec<Box<dyn Widget>>,
+    defaults: &'a Defaults,
+    views: &'a mut dyn Views,
     remote: Option<&'a mut (dyn Remote + 'static)>,
     messages: Messages,
     app_name: &'a str,
@@ -436,6 +524,7 @@ impl Body for Tiles<'_> {
             } else {
                 let mut pass = Pass {
                     behavior: &mut *self.behavior,
+                    views: &mut *self.views,
                     widgets: &mut *widgets,
                     moves: &self.moves,
                     picked: &mut self.picked,
@@ -444,9 +533,17 @@ impl Body for Tiles<'_> {
                 tree.ui(&mut pass, ui);
             }
         }
-        let (cx, moves) = (self.cx, &self.moves);
+        let (cx, moves, table) = (self.cx, &self.moves, self.behavior.views);
+        let views = &mut *self.views;
         let floating = widgets.show_windows(ui, ViewportSlot::MAIN, |ui, slot| {
-            tiles::framed(ui, slot, cx, rec, moves, false)
+            let drawn = Drawn {
+                cx,
+                rec,
+                moves,
+                views: &mut *views,
+                table,
+            };
+            tiles::framed(ui, slot, drawn, false)
         });
         self.picked.extend(floating);
     }
@@ -458,6 +555,7 @@ impl Body for Tiles<'_> {
         extra.retain(|n, _| open.contains(&ViewportSlot(*n)));
         let (cx, moves, behavior, picked) =
             (self.cx, &self.moves, &mut *self.behavior, &mut self.picked);
+        let views = &mut *self.views;
         widgets.show_viewports(ui.ctx(), self.app_name, |widgets, ui, viewport| {
             let tree = extra
                 .entry(viewport.0)
@@ -466,6 +564,7 @@ impl Body for Tiles<'_> {
             if !tree.is_empty() {
                 let mut pass = Pass {
                     behavior: &mut *behavior,
+                    views: &mut *views,
                     widgets: &mut *widgets,
                     moves,
                     picked: &mut *picked,
@@ -473,8 +572,16 @@ impl Body for Tiles<'_> {
                 };
                 tree.ui(&mut pass, ui);
             }
+            let table = behavior.views;
             let floating = widgets.show_windows(ui, viewport, |ui, slot| {
-                tiles::framed(ui, slot, cx, rec, moves, false)
+                let drawn = Drawn {
+                    cx,
+                    rec,
+                    moves,
+                    views: &mut *views,
+                    table,
+                };
+                tiles::framed(ui, slot, drawn, false)
             });
             picked.extend(floating);
         });
@@ -482,8 +589,14 @@ impl Body for Tiles<'_> {
         for (id, action) in std::mem::take(&mut self.picked) {
             self.apply(id, action);
         }
-        if let Some((info, parent, viewport)) = self.behavior.open_request.take() {
-            self.open_registered(info, parent, viewport);
+        match self.behavior.open_request.take() {
+            Some((Pick::Widget(info), parent, viewport)) => {
+                self.open_registered(info, parent, viewport);
+            }
+            Some((Pick::View(view), parent, viewport)) => {
+                self.open_view(view.key, parent, viewport);
+            }
+            None => {}
         }
     }
 
@@ -495,6 +608,10 @@ impl Body for Tiles<'_> {
     fn action(&mut self, id: &str) -> bool {
         if id == RESET_LAYOUT {
             self.reset();
+            return true;
+        }
+        if let Some(key) = actions::opened_view(id) {
+            self.open_view(key, None, ViewportSlot::MAIN);
             return true;
         }
         match actions::open_widget_actions().iter().find(|w| w.id == id) {
@@ -511,13 +628,19 @@ impl Body for Tiles<'_> {
             .widgets
             .iter()
             .filter(|s| !s.widget.is_closeable())
-            .map(|s| s.widget.widget_text().text().to_owned())
+            .map(|s| {
+                self.behavior
+                    .views
+                    .title(s.widget.as_ref())
+                    .text()
+                    .to_owned()
+            })
             .collect()
     }
 
     /// Every widget closed and the default ones opened again.
     fn reset(&mut self) {
-        let (widgets, tree) = state::default_layout(self.default_widgets);
+        let (widgets, tree) = state::default_layout(self.defaults);
         self.state.widgets = widgets;
         self.state.tree = tree;
         self.state.extra.clear();
@@ -544,6 +667,40 @@ impl Tiles<'_> {
         };
         if let Some(tree) = tree {
             tiles::open(tree, id, parent);
+        }
+    }
+
+    /// Open the app's view `key` in `viewport`, in the tabs container `parent` or next to the others; when it is
+    /// open already, bring it forward where it is.
+    fn open_view(&mut self, key: &str, parent: Option<egui_tiles::TileId>, viewport: ViewportSlot) {
+        let open = self
+            .state
+            .widgets
+            .iter()
+            .find(|s| s.widget.app_view() == Some(key))
+            .map(|s| (s.id, s.frame.placement));
+        let Some((id, placement)) = open else {
+            let mut frame = FrameState::default();
+            frame.placement.viewport = viewport;
+            let id = self.state.widgets.add_with(View::boxed(key), frame);
+            if let Some(tree) = self.tree_of(viewport) {
+                tiles::open(tree, id, parent);
+            }
+            return;
+        };
+        if placement.floating {
+            return;
+        }
+        if let Some(tree) = self.tree_of(placement.viewport) {
+            tree.make_active(|_, tile| matches!(tile, egui_tiles::Tile::Pane(p) if *p == id));
+        }
+    }
+
+    /// The tile tree of an OS window, while it has one.
+    fn tree_of(&mut self, viewport: ViewportSlot) -> Option<&mut state::Tree> {
+        match viewport.is_main() {
+            true => Some(&mut self.state.tree),
+            false => self.state.extra.get_mut(&viewport.0),
         }
     }
 
