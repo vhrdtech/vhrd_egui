@@ -753,7 +753,6 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `every_source_keeps_the_contrast`), `look::tests` (`follows_the_file_and_falls_back_to_brand`,
     `the_watcher_applies_a_switch_by_itself`); `ve_app/tests/ui.rs` (`colours_follow_the_desktop_theme_and_the_setting`,
     `snapshot_with_a_desktop_theme`: snapshot `shell_tokyo_night`).
-
 - ✅ **THM-21 figure-colour-pairs**: `Palette::figure` (`Figure` of `Pair`s: ink and fill) holds the kind colours of
   figures: blue, green, purple, teal, pink and neutral, the same values as the docs' figures (vhrd_zensical
   `vz-figures.css`, the WireWeaver `bits` fence) in dark and light; pink stands in for the docs' amber, an alert hue.
@@ -2289,8 +2288,10 @@ goes"). A web crate: no clock, threads or files.
     64-bit fields, bad layouts, parsing).
 - ✅ **BITS-2 byte-strip-view**: `BitStrip` draws bytes as eight bit cells, most significant on the left, the hex under
   each, wrapped to the width with row offsets.
-  - Cells tinted by kind (`kind_colors`: the theme's categorical colours, neutral padding, skipped hatched), a line
-    where the field changes, the lit field outlined. Missing bytes dashed; bits in no field dim.
+  - Drawn as the docs' `bits` figure: each kind's soft fill with its digits in the kind's ink (`kind_colors`, the
+    theme's figure pairs, THM-21), a bar where a field starts (on the side its first bit faces), skipped bits
+    hatched, the hex under each byte at the digits' size, the lit field brighter and outlined. Missing bytes
+    dashed; bits in no field dim.
   - Tooltips: bit, byte and position, field, kind and value, what a click does; on the hex the byte in hex, decimal
     and binary. With `editable` a click flips the bit; a read-only field's bits stay and say why.
   - Only visible rows are laid out and painted. Each byte is an accessibility node (`byte 6: 0x80`).
@@ -2305,6 +2306,8 @@ goes"). A web crate: no clock, threads or files.
 - ✅ **BITS-4 field-table-editing**: `FieldTable` has one row per field (first bit, bits on the kind's colour, name
   indented by depth, value, type and note); `Legend` the kinds used; `BitFigure` puts a summary line with the bytes
   as hex to copy, the strip or the registers (`View`), the legend and the table together.
+  - Looks like the docs' table: hairlines between rows, names as code, bits on their kind's colours; the app's text
+    size, whatever the bits' scale.
   - Editing: a number is typed in (Enter sets it, Esc drops it, a wrong one keeps its message under the box), a flag
     is a check box, named values a drop-down. Read-only fields' controls are disabled and say why.
   - Views with the same `id_salt` light up the hovered field in each other; `highlight` lights one from outside.
@@ -2314,11 +2317,13 @@ goes"). A web crate: no clock, threads or files.
   - Code: `ve_bits/src/table.rs`, `figure.rs`. Tests: `a_typed_value_sets_the_field`,
     `a_value_out_of_range_says_so_beside_the_field`, `hovering_a_row_names_its_field`, snapshots `demo_dark`,
     `demo_light`.
-- ✅ **BITS-6 bit-view-scale**: `BitStyle::scale` (`with_scale`, `SCALE_MIN` 0.5 to `SCALE_MAX` 4) grows the cells,
-  gaps and text of every view, the table's controls and the legend too, apart from the app's zoom.
+- ✅ **BITS-6 bit-view-scale**: `BitStyle::scale` (`with_scale`, `SCALE_MIN` 0.5 to `SCALE_MAX` 4) grows the drawn
+  bits (cells, gaps, digits, hex, bit numbers, names) of the strip and the registers apart from the app's zoom; the
+  summary, legend and table keep the app's text size.
   - Feature `serde`: `BitStyle` as serde types, so an app keeps its size with its settings; a scale that is no
     number reads as 1.
-  - The demo's Bit size slider (starts at 150 %) and Reset to 100 %.
+  - The demo's Bit size slider (starts at 150 %) and Reset to 100 %, a System / Dark / Light switch, and a grip on
+    each frame's corner to see the bytes wrap, a register split into rows and the body scroll.
   - Code: `ve_bits/src/look.rs` (`resolved`, `scale_ui`). Tests: `the_scale_grows_the_bits`, snapshot `demo_dark` at
     150 %, `demo_light` at 100 %.
 - 📋 **BITS-5 wireweaver-explain-adapter**: a `Layout` from what `ww_self::explain` read (`Part`: front bits, back

@@ -7,7 +7,9 @@
 //!   reserved and read-only bits.
 //! - A CAN frame with Intel (LSB first) signals; "Cut the last byte" shows a frame that arrived short.
 //!
-//! The Bit size slider on top scales the bits, the legend and the tables apart from the app's zoom.
+//! On top: light, dark or the system's colours, and the Bit size slider, which scales the drawn bits apart from
+//! the app's zoom. Each frame has a grip at its bottom right corner: make it narrow or short to see the bytes
+//! wrap, a register split into rows and the body scroll.
 //!
 //! Run: `cargo run -p ve_bits --example bits_demo`
 
@@ -153,6 +155,8 @@ pub struct Panel {
     pub view: View,
     pub undo: Vec<Edit>,
     pub frame: FrameState,
+    /// The frame's height at first, points at 100 %; the grip changes it.
+    pub height: f32,
 }
 
 impl Panel {
@@ -161,6 +165,7 @@ impl Panel {
         about: &'static str,
         (layout, bytes): (Layout, Vec<u8>),
         view: View,
+        height: f32,
     ) -> Self {
         Self {
             title,
@@ -170,10 +175,11 @@ impl Panel {
             view,
             undo: Vec::new(),
             frame: FrameState::default(),
+            height,
         }
     }
 
-    /// The frame with the figure, Undo in its footer.
+    /// The frame with the figure, Undo in its footer, a grip at its corner.
     pub fn ui(&mut self, ui: &mut Ui, style: BitStyle, cut: bool) {
         let Self {
             title,
@@ -183,19 +189,32 @@ impl Panel {
             view,
             undo,
             frame,
+            height,
         } = self;
         let shown = if cut { bytes.len() - 1 } else { bytes.len() };
         let last = undo.last().map(|e| e.label.clone());
         let undo_clicked = std::cell::Cell::new(false);
-        let r = WidgetFrame::new(*title)
-            .about(*about)
-            .footer(|ui| undo_clicked.set(undo_button(ui, last.as_deref())))
-            .show(ui, frame, |ui, _| {
-                BitFigure::editable(layout, &mut bytes[..shown])
-                    .id_salt(*title)
-                    .view(*view)
-                    .style(style)
-                    .show(ui)
+        let size = egui::vec2(
+            ui.available_width(),
+            *height * style.clamped_scale().max(1.0),
+        );
+        let r = egui::Resize::default()
+            .id_salt(*title)
+            .default_size(size)
+            .min_size([160.0, 120.0])
+            .show(ui, |ui| {
+                WidgetFrame::new(*title)
+                    .about(*about)
+                    .fill(true)
+                    .scroll(true)
+                    .footer(|ui| undo_clicked.set(undo_button(ui, last.as_deref())))
+                    .show(ui, frame, |ui, _| {
+                        BitFigure::editable(layout, &mut bytes[..shown])
+                            .id_salt(*title)
+                            .view(*view)
+                            .style(style)
+                            .show(ui)
+                    })
             });
         if let Some(edit) = r.inner.edit {
             undo.push(edit);
@@ -245,18 +264,21 @@ impl Demo {
                      start on a byte, the string's length sits in the last nibble",
                     reading(),
                     View::Strip,
+                    400.0,
                 ),
                 Panel::new(
                     "UART control register",
                     "A 32-bit register of a made-up UART, bit 31 on the left as a reference manual draws it",
                     uart_control(),
                     View::Register(Word::W32),
+                    640.0,
                 ),
                 Panel::new(
                     "CAN frame 0x123",
                     "Eight bytes with Intel (LSB first) signals of a made-up motor controller",
                     can_frame(),
                     View::Strip,
+                    470.0,
                 ),
             ],
             cut: false,
@@ -266,6 +288,8 @@ impl Demo {
 
     pub fn ui(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
+            egui::widgets::global_theme_preference_buttons(ui);
+            ui.separator();
             ui.add(
                 egui::Slider::new(&mut self.scale, SCALE_MIN..=SCALE_MAX)
                     .text("Bit size")
@@ -273,8 +297,8 @@ impl Demo {
                     .custom_parser(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok().map(|v| v / 100.0)),
             )
             .on_hover_text(
-                "Scales the bits, the legend and the field tables, apart from the app's own zoom (Ctrl +/-); \
-                 100 % is the default size",
+                "Scales the drawn bits (strip and registers) apart from the app's own zoom (Ctrl +/-); the \
+                 legend and the tables keep the app's text size; 100 % is the default",
             );
             if ui
                 .add_enabled(self.scale != 1.0, egui::Button::new("Reset to 100 %"))
@@ -296,7 +320,9 @@ impl Demo {
             .on_hover_text("Shows the frame as an analyzer sees one that arrived short: the missing byte dashed");
         can.ui(ui, style, self.cut);
         ui.label(
-            RichText::new("Hover a bit or a row: the field lights up in both.")
+            RichText::new(
+                "Hover a bit or a row: the field lights up in both. Drag a frame's corner to resize it.",
+            )
                 .color(ui.visuals().weak_text_color()),
         );
     }

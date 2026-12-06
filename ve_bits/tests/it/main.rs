@@ -244,7 +244,7 @@ fn demo_harness(dark: bool, scale: f32) -> Harness<'static> {
     let mut d = demo::Demo::new();
     d.scale = scale;
     let mut h = Harness::builder()
-        .with_size(vec2(1100.0, 1300.0 * scale.max(1.0)))
+        .with_size(vec2(1100.0, 1850.0 * scale.max(1.0)))
         .build_ui(move |ui| {
             ve_theme::setup(ui.ctx());
             ui.ctx().set_theme(if dark {

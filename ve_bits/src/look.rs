@@ -1,24 +1,25 @@
-//! What every view shares: sizes, kind colours, the linked hover, the buffer and what a view returns.
+//! What every view shares: sizes, kind colours, the cell painter, the linked hover, the buffer and what a view
+//! returns.
 
-use egui::{Color32, Context, FontId, Id, Response, Ui, Vec2};
-use ve_theme::Tokens;
+use egui::{Align2, Context, FontId, Id, Rect, Response, Stroke, StrokeKind, Ui, Vec2};
+use ve_theme::{Pair, Tokens};
 
-use crate::layout::{Kind, Layout};
+use crate::layout::{BitOrder, Kind, Layout};
 
 /// Smallest [`BitStyle::scale`].
 pub const SCALE_MIN: f32 = 0.5;
 /// Largest [`BitStyle::scale`].
 pub const SCALE_MAX: f32 = 4.0;
 
-/// Sizes of the views, points at scale 1, and the scale they are drawn at.
+/// Sizes of the drawn bits, points at scale 1, and the scale they are drawn at.
 ///
-/// The defaults suit the theme's 12.5-point monospace. `scale` grows cells, gaps and the views' text (the table's
-/// too) apart from the app's own zoom, so the bits can be large while the rest of the app stays as it is.
+/// `scale` grows the cells, gaps and digits of the strip and the registers apart from the app's zoom; the legend
+/// and the field table keep the app's text size.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct BitStyle {
-    /// How large the views are drawn: 1 the defaults, from [`SCALE_MIN`] to [`SCALE_MAX`].
+    /// How large the bits are drawn: 1 the defaults, from [`SCALE_MIN`] to [`SCALE_MAX`].
     pub scale: f32,
     /// One bit's cell.
     pub cell: Vec2,
@@ -28,6 +29,8 @@ pub struct BitStyle {
     pub byte_gap: f32,
     /// Between two rows.
     pub row_gap: f32,
+    /// The bar on the cell where a field starts.
+    pub start_bar: f32,
     /// The bit numbers above a register's cells.
     pub number_height: f32,
     /// The bit numbers' font, points.
@@ -36,26 +39,24 @@ pub struct BitStyle {
     pub name_height: f32,
     /// The most the names may take when a field is too narrow for its name and it is written upwards.
     pub name_height_max: f32,
-    /// How much of a kind's colour tints its cells: 0 none, 1 all.
-    pub tint: f32,
-    /// The tint of the highlighted field's cells.
-    pub tint_highlight: f32,
+    /// How much of its ink the highlighted field's fill takes: 0 none, 1 all.
+    pub highlight: f32,
 }
 
 impl Default for BitStyle {
     fn default() -> Self {
         Self {
             scale: 1.0,
-            cell: Vec2::new(11.0, 18.0),
-            hex_height: 16.0,
-            byte_gap: 5.0,
+            cell: Vec2::new(14.0, 22.0),
+            hex_height: 20.0,
+            byte_gap: 6.0,
             row_gap: 8.0,
-            number_height: 13.0,
-            number_font_pt: 8.0,
-            name_height: 18.0,
-            name_height_max: 72.0,
-            tint: 0.22,
-            tint_highlight: 0.5,
+            start_bar: 2.0,
+            number_height: 14.0,
+            number_font_pt: 9.0,
+            name_height: 20.0,
+            name_height_max: 80.0,
+            highlight: 0.3,
         }
     }
 }
@@ -85,55 +86,27 @@ impl BitStyle {
             hex_height: self.hex_height * f,
             byte_gap: self.byte_gap * f,
             row_gap: self.row_gap * f,
+            start_bar: self.start_bar * f,
             number_height: self.number_height * f,
             number_font_pt: self.number_font_pt * f,
             name_height: self.name_height * f,
             name_height_max: self.name_height_max * f,
-            tint: self.tint,
-            tint_highlight: self.tint_highlight,
+            highlight: self.highlight,
         }
     }
 }
 
-/// Grows the text and the controls of `ui` by `scale`: the table and the legend follow the bits.
-pub(crate) fn scale_ui(ui: &mut Ui, scale: f32) {
-    if scale == 1.0 {
-        return;
+/// The colours of a kind: the theme's figure pairs, as the docs' figures draw them.
+pub fn kind_colors(tokens: &Tokens, kind: Kind) -> Pair {
+    let f = &tokens.colors.figure;
+    match kind {
+        Kind::Header => f.blue,
+        Kind::Tag => f.purple,
+        Kind::Flag => f.teal,
+        Kind::Value => f.green,
+        Kind::Coded => f.pink,
+        Kind::Padding | Kind::Skipped => f.neutral,
     }
-    let style = ui.style_mut();
-    for font in style.text_styles.values_mut() {
-        font.size *= scale;
-    }
-    let s = &mut style.spacing;
-    s.item_spacing *= scale;
-    s.button_padding *= scale;
-    s.interact_size *= scale;
-    s.indent *= scale;
-    s.combo_width *= scale;
-    s.icon_width *= scale;
-    s.icon_width_inner *= scale;
-    s.icon_spacing *= scale;
-}
-
-/// The colour of a kind: its ink (text, outlines) and its cell fill at `tint`.
-///
-/// Fields use the theme's categorical colours, which avoid the alert hues; padding and skipped bits are
-/// neutral.
-pub fn kind_colors(tokens: &Tokens, kind: Kind, tint: f32) -> (Color32, Color32) {
-    let c = &tokens.colors;
-    let ink = match kind {
-        Kind::Tag => c.cat[0],
-        Kind::Flag => c.cat[1],
-        Kind::Header => c.cat[2],
-        Kind::Coded => c.cat[3],
-        Kind::Value => c.cat[4],
-        Kind::Padding | Kind::Skipped => c.text_muted,
-    };
-    let fill = match kind {
-        Kind::Padding | Kind::Skipped => c.surface_raised.lerp_to_gamma(ink, tint * 0.7),
-        _ => c.surface.lerp_to_gamma(ink, tint),
-    };
-    (ink, fill)
 }
 
 /// The monospace font of the theme at `scale`.
@@ -141,9 +114,83 @@ pub(crate) fn mono(tokens: &Tokens, scale: f32) -> FontId {
     FontId::monospace(tokens.type_scale.monospace.size * scale)
 }
 
-/// The small monospace font at `scale`: hex, offsets, names.
+/// The small monospace font at `scale`: offsets, names.
 pub(crate) fn mono_small(tokens: &Tokens, scale: f32) -> FontId {
     FontId::monospace(tokens.type_scale.caption.size * scale)
+}
+
+/// Paints bit cells the same way in every view: the kind's fill, the digit in its ink, a bar where a field
+/// starts, the lit field brighter, the hovered bit outlined.
+pub(crate) struct Cells<'a> {
+    pub(crate) tokens: &'a Tokens,
+    pub(crate) st: &'a BitStyle,
+    pub(crate) layout: &'a Layout,
+    pub(crate) font: FontId,
+    pub(crate) lit: Option<usize>,
+    pub(crate) hovered_bit: Option<usize>,
+}
+
+impl Cells<'_> {
+    /// The fill and ink of field `f`, its fill brighter when it is lit.
+    pub(crate) fn colors(&self, f: usize) -> Pair {
+        let p = kind_colors(self.tokens, self.layout.fields()[f].kind);
+        if self.lit == Some(f) {
+            Pair {
+                ink: p.ink,
+                fill: p.fill.lerp_to_gamma(p.ink, self.st.highlight),
+            }
+        } else {
+            p
+        }
+    }
+
+    /// Cell `cell` showing bit `bit`, `set` its value (`None` past the buffer's end).
+    pub(crate) fn paint(&self, ui: &Ui, cell: Rect, bit: usize, set: Option<bool>) {
+        let painter = ui.painter();
+        let neutral = self.tokens.colors.figure.neutral;
+        let ink = match self.layout.owner(bit) {
+            Some(f) => {
+                let p = self.colors(f);
+                painter.rect_filled(cell, 0.0, p.fill);
+                if self.layout.fields()[f].kind == Kind::Skipped {
+                    painter.line_segment(
+                        [cell.left_bottom(), cell.right_top()],
+                        Stroke::new(1.0, neutral.ink.gamma_multiply(0.4)),
+                    );
+                }
+                if self.layout.starts(bit) {
+                    // The side the field's first bit faces: the left MSB first, the right LSB first.
+                    let x = match self.layout.order() {
+                        BitOrder::MsbFirst => cell.left() + self.st.start_bar * 0.5,
+                        BitOrder::LsbFirst => cell.right() - self.st.start_bar * 0.5,
+                    };
+                    painter.vline(x, cell.y_range(), Stroke::new(self.st.start_bar, p.ink));
+                }
+                p.ink
+            }
+            None => neutral.ink.gamma_multiply(0.5),
+        };
+        if self.hovered_bit == Some(bit) {
+            painter.rect_stroke(
+                cell.shrink(1.0),
+                2.0,
+                Stroke::new(1.0, self.tokens.colors.focus),
+                StrokeKind::Inside,
+            );
+        }
+        let glyph = match set {
+            Some(true) => "1",
+            Some(false) => "0",
+            None => "·",
+        };
+        painter.text(
+            cell.center(),
+            Align2::CENTER_CENTER,
+            glyph,
+            self.font.clone(),
+            ink,
+        );
+    }
 }
 
 /// The bytes a view shows, and may change.

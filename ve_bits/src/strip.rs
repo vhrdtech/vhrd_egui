@@ -3,13 +3,11 @@
 use std::fmt::Debug;
 use std::hash::Hash;
 
-use egui::{
-    Align2, Color32, CornerRadius, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2,
-};
+use egui::{Align2, Color32, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
 use ve_theme::Tokens;
 
-use crate::layout::{Kind, Layout};
-use crate::look::{self, BitStyle, BitsResponse, Buf, Edit, Hover};
+use crate::layout::Layout;
+use crate::look::{self, BitStyle, BitsResponse, Buf, Cells, Edit, Hover};
 
 /// Every byte of a buffer as eight bit cells, most significant on the left, coloured by the field that holds
 /// each bit, with the byte's hex under them.
@@ -180,17 +178,15 @@ impl<'a> BitStrip<'a> {
         };
         r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, label.clone()));
         let cells = Rect::from_min_size(rect.min, vec2(rect.width(), st.cell.y));
-        paint_cells(
-            ui,
+        let cells_paint = Cells {
             tokens,
+            st: &st,
             layout,
-            self.buf.bytes(),
-            &st,
-            cells,
-            b,
+            font: look::mono(tokens, st.scale),
             lit,
-            shared.bit,
-        );
+            hovered_bit: shared.bit,
+        };
+        paint_cells(ui, &cells_paint, self.buf.bytes(), cells, b);
         paint_byte_frame(ui, tokens, st.scale, rect, cells, value);
 
         let mut now = None;
@@ -242,82 +238,20 @@ fn cell_pos(cells: Rect, p: Pos2, cell_w: f32) -> u8 {
 }
 
 /// The cells of byte `b`, most significant on the left.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a painter of one byte, given what it needs from the strip"
-)]
-fn paint_cells(
-    ui: &Ui,
-    tokens: &Tokens,
-    layout: &Layout,
-    bytes: &[u8],
-    st: &BitStyle,
-    cells: Rect,
-    b: usize,
-    lit: Option<usize>,
-    hovered_bit: Option<usize>,
-) {
-    let painter = ui.painter();
-    let font = look::mono(tokens, st.scale);
-    let c = &tokens.colors;
-    let owners: Vec<Option<usize>> = (0..8)
-        .map(|i| layout.owner(layout.order().bit_at(b, 7 - i)))
-        .collect();
+fn paint_cells(ui: &Ui, cells_paint: &Cells<'_>, bytes: &[u8], cells: Rect, b: usize) {
+    let st = cells_paint.st;
+    let layout = cells_paint.layout;
     for i in 0..8_usize {
         let pos = 7 - i as u8;
         let bit = layout.order().bit_at(b, pos);
         let cell = Rect::from_min_size(cells.min + vec2(i as f32 * st.cell.x, 0.0), st.cell);
-        let set = bytes.get(b).map(|v| v & (1 << pos) != 0);
-        let (ink, text) = match owners[i] {
-            Some(f) => {
-                let kind = layout.fields()[f].kind;
-                let tint = if lit == Some(f) {
-                    st.tint_highlight
-                } else {
-                    st.tint
-                };
-                let (ink, fill) = look::kind_colors(tokens, kind, tint);
-                painter.rect_filled(cell, CornerRadius::ZERO, fill);
-                if kind == Kind::Skipped {
-                    hatch(ui, cell, c.line);
-                }
-                (
-                    ink,
-                    if kind == Kind::Padding {
-                        c.text_muted
-                    } else {
-                        c.text
-                    },
-                )
-            }
-            None => (c.text_muted, c.text_muted.gamma_multiply(0.6)),
-        };
-        if i > 0 && owners[i] != owners[i - 1] {
-            painter.vline(cell.left(), cell.y_range(), Stroke::new(1.5, ink));
-        }
-        if hovered_bit == Some(bit) {
-            painter.rect_stroke(
-                cell.shrink(1.0),
-                2.0,
-                Stroke::new(1.0, c.focus),
-                StrokeKind::Inside,
-            );
-        }
-        let glyph = match set {
-            Some(true) => "1",
-            Some(false) => "0",
-            None => "·",
-        };
-        painter.text(
-            cell.center(),
-            Align2::CENTER_CENTER,
-            glyph,
-            font.clone(),
-            text,
-        );
+        cells_paint.paint(ui, cell, bit, bytes.get(b).map(|v| v & (1 << pos) != 0));
     }
-    if let Some(f) = lit {
-        outline_runs(ui, tokens, st, cells, &owners, f);
+    if let Some(f) = cells_paint.lit {
+        let owners: Vec<Option<usize>> = (0..8)
+            .map(|i| layout.owner(layout.order().bit_at(b, 7 - i)))
+            .collect();
+        outline_runs(ui, cells_paint.tokens, st, cells, &owners, f);
     }
 }
 
@@ -364,21 +298,16 @@ fn paint_byte_frame(
 ) {
     let painter = ui.painter();
     let c = &tokens.colors;
-    let radius = f32::from(tokens.radius.s);
+    let radius = f32::from(tokens.radius.m);
     match value {
         Some(v) => {
-            painter.rect_stroke(
-                rect,
-                radius,
-                Stroke::new(1.0, c.line_strong),
-                StrokeKind::Inside,
-            );
+            painter.rect_stroke(rect, radius, Stroke::new(1.0, c.line), StrokeKind::Inside);
             painter.hline(rect.x_range(), cells.bottom(), Stroke::new(1.0, c.line));
             painter.text(
                 pos2(rect.center().x, (cells.bottom() + rect.bottom()) * 0.5),
                 Align2::CENTER_CENTER,
                 format!("{v:02x}"),
-                look::mono_small(tokens, scale),
+                look::mono(tokens, scale),
                 c.text_muted,
             );
         }
@@ -400,19 +329,11 @@ fn paint_byte_frame(
                 pos2(rect.center().x, (cells.bottom() + rect.bottom()) * 0.5),
                 Align2::CENTER_CENTER,
                 "--",
-                look::mono_small(tokens, scale),
+                look::mono(tokens, scale),
                 c.text_muted,
             );
         }
     }
-}
-
-/// A diagonal line across a skipped cell.
-pub(crate) fn hatch(ui: &Ui, cell: Rect, color: Color32) {
-    ui.painter().line_segment(
-        [cell.left_bottom(), cell.right_top()],
-        Stroke::new(1.0, color),
-    );
 }
 
 #[cfg(test)]

@@ -86,7 +86,6 @@ impl<'a> BitFigure<'a> {
             let bytes = self.buf.bytes();
             let hex: Vec<String> = bytes.iter().map(|b| format!("{b:02x}")).collect();
             ui.horizontal_wrapped(|ui| {
-                crate::look::scale_ui(ui, self.style.clamped_scale());
                 ui.label(
                     RichText::new(format!(
                         "{} bits of fields in {} bytes:",
@@ -109,7 +108,7 @@ impl<'a> BitFigure<'a> {
                     .word(word)
                     .show(ui),
             };
-            Legend::new(self.layout).style(self.style).show(ui);
+            Legend::new(self.layout).show(ui);
             let table = FieldTable::with(self.layout, self.buf.reborrow())
                 .id_salt(self.salt)
                 .style(self.style)

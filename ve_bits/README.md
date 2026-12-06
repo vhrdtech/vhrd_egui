@@ -14,8 +14,11 @@ Views take `&[u8]` to show the bytes or `&mut [u8]` to edit them: a click flips 
 table. An edit comes back as an `Edit` with the bytes before it, for the app's undo. Views with the same `id_salt`
 light up the hovered field in each other.
 
-`BitStyle::default().with_scale(1.5)` draws every view larger, its table and legend included, apart from the
-app's zoom; with the feature `serde` an app saves the style with its settings.
+The bits look like the WireWeaver book's `bits` figure: each kind's colour pair from the theme
+(`ve_theme::Palette::figure`), digits in the kind's ink, a bar where a field starts.
+
+`BitStyle::default().with_scale(1.5)` draws the strip and the registers larger apart from the app's zoom; the
+legend and the table keep the app's text size. With the feature `serde` an app saves the style with its settings.
 
 ## Use
 

@@ -437,6 +437,12 @@ impl Layout {
         self.owner.get(bit).copied().flatten().map(|i| i as usize)
     }
 
+    /// Whether bit `bit` is the first of a span of its field: where the views draw the field's start bar.
+    pub fn starts(&self, bit: usize) -> bool {
+        self.owner(bit)
+            .is_some_and(|f| self.fields[f].spans.iter().any(|s| s.start == bit))
+    }
+
     /// The kinds the fields use, in legend order.
     pub fn kinds(&self) -> Vec<Kind> {
         Kind::ALL

@@ -8,7 +8,7 @@ use egui::{
     Checkbox, ComboBox, Grid, Id, Key, Rect, Response, RichText, Sense, Stroke, StrokeKind,
     TextEdit, Ui, vec2,
 };
-use ve_theme::Tokens;
+use ve_theme::{Pair, Tokens};
 
 use crate::layout::{Interp, Layout, NUMBER_BITS_MAX, bits_text};
 use crate::look::{self, BitStyle, BitsResponse, Buf, Edit, Hover};
@@ -72,35 +72,28 @@ impl<'a> FieldTable<'a> {
     /// Draws the table.
     pub fn show(mut self, ui: &mut Ui) -> BitsResponse {
         let tokens = Tokens::of_ui(ui);
-        self.style = self.style.resolved();
-        let scale = self.style.scale;
-        ui.scope(|ui| {
-            look::scale_ui(ui, scale);
-            self.grid(ui, &tokens)
-        })
-        .inner
-    }
-
-    fn grid(&mut self, ui: &mut Ui, tokens: &Tokens) -> BitsResponse {
-        let scale = self.style.scale;
+        let tokens = &tokens;
         let key = look::link_key(self.salt);
         let id = ui.id().with(("ve_bits::table", self.salt));
         let lit = self.highlight.or(look::hovered(ui.ctx(), key).field);
         let row_fill = tokens.colors.hover;
         let grid = Grid::new(id)
             .num_columns(5)
-            .spacing([tokens.space.l * scale, tokens.space.xs * scale])
+            .spacing([tokens.space.l, tokens.space.m])
             .with_row_color(move |row, _| (lit.map(|f| f + 1) == Some(row)).then_some(row_fill))
             .show(ui, |ui| {
                 let mut now = None;
                 let mut edit = None;
-                let muted = tokens.colors.text_muted;
-                for h in ["bit", "bits", "field", "value", "type"] {
-                    ui.label(RichText::new(h).strong().color(muted));
-                }
+                let mut bottoms = Vec::new();
+                let header: Vec<Response> = ["bit", "bits", "field", "value", "type"]
+                    .into_iter()
+                    .map(|h| ui.label(RichText::new(h).strong()))
+                    .collect();
+                bottoms.extend(header.iter().map(|r| r.rect.bottom()).reduce(f32::max));
                 ui.end_row();
                 for i in 0..self.layout.fields().len() {
-                    let (hovered, e) = self.row(ui, tokens, id, i, lit == Some(i));
+                    let (hovered, e, bottom) = self.row(ui, tokens, id, i, lit == Some(i));
+                    bottoms.push(bottom);
                     if hovered {
                         now = Some(Hover {
                             field: Some(i),
@@ -110,10 +103,16 @@ impl<'a> FieldTable<'a> {
                     edit = edit.or(e);
                     ui.end_row();
                 }
-                (now, edit)
+                (now, edit, bottoms)
             });
-        let (now, edit) = grid.inner;
+        let (now, edit, bottoms) = grid.inner;
         let response = grid.response;
+        // A hairline under each row, as the docs' tables have.
+        let line = egui::Stroke::new(1.0, tokens.colors.line);
+        for y in bottoms {
+            let y = y + tokens.space.m * 0.5;
+            ui.painter().hline(response.rect.x_range(), y, line);
+        }
         look::report(ui, key, id, now);
         BitsResponse {
             response,
@@ -130,7 +129,7 @@ impl<'a> FieldTable<'a> {
         id: Id,
         i: usize,
         lit: bool,
-    ) -> (bool, Option<Edit>) {
+    ) -> (bool, Option<Edit>, f32) {
         let layout = self.layout;
         let f = &layout.fields()[i];
         let muted = tokens.colors.text_muted;
@@ -146,24 +145,19 @@ impl<'a> FieldTable<'a> {
                     .color(muted),
             )
             .on_hover_text(format!("{} bits: {}", f.width(), spans.join(", then ")));
-        let tint = if lit {
-            self.style.tint_highlight
-        } else {
-            self.style.tint
-        };
         let chip = chip(
             ui,
             tokens,
             layout,
             self.buf.bytes(),
             i,
-            (tint, self.style.scale),
+            self.style.highlight,
             lit,
         );
         let name = ui
             .horizontal(|ui| {
-                ui.add_space(f.depth as f32 * tokens.space.l * self.style.scale);
-                ui.label(&f.name)
+                ui.add_space(f.depth as f32 * tokens.space.l);
+                ui.label(RichText::new(&f.name).code())
             })
             .inner
             .on_hover_text(f.kind.about());
@@ -176,8 +170,13 @@ impl<'a> FieldTable<'a> {
             note.push_str(n);
         }
         let ty = ui.label(RichText::new(note).color(muted));
-        let hovered = [at, chip, name, value, ty].iter().any(Response::hovered);
-        (hovered, edit)
+        let cells = [at, chip, name, value, ty];
+        let hovered = cells.iter().any(Response::hovered);
+        let bottom = cells
+            .iter()
+            .map(|r| r.rect.bottom())
+            .fold(f32::NEG_INFINITY, f32::max);
+        (hovered, edit, bottom)
     }
 
     /// The value: a label, or the control that edits it.
@@ -274,7 +273,7 @@ impl<'a> FieldTable<'a> {
             .edit_text(i, self.buf.bytes())
             .unwrap_or_else(|_| "--".to_owned());
         let mut text: String = ui.data(|d| d.get_temp(text_id)).unwrap_or(current);
-        let font = look::mono(tokens, self.style.scale);
+        let font = look::mono(tokens, 1.0);
         let char_w = ui.fonts_mut(|f| f.glyph_width(&font, '0'));
         let chars = edit_chars(&layout.fields()[i].interp, layout.fields()[i].width());
         ui.vertical(|ui| {
@@ -363,7 +362,7 @@ fn chip(
     layout: &Layout,
     bytes: &[u8],
     i: usize,
-    (tint, scale): (f32, f32),
+    highlight: f32,
     lit: bool,
 ) -> Response {
     let f = &layout.fields()[i];
@@ -390,11 +389,14 @@ fn chip(
             .collect();
         groups.join(" ")
     };
-    let (ink, fill) = look::kind_colors(tokens, f.kind, tint);
+    let Pair { ink, mut fill } = look::kind_colors(tokens, f.kind);
+    if lit {
+        fill = fill.lerp_to_gamma(ink, highlight);
+    }
     let galley = ui
         .painter()
-        .layout_no_wrap(text, look::mono(tokens, scale), ink);
-    let pad = vec2(tokens.space.s, tokens.space.xs * 0.5) * scale;
+        .layout_no_wrap(text, look::mono(tokens, 1.0), ink);
+    let pad = vec2(tokens.space.s, tokens.space.xs * 0.5);
     let (rect, r) = ui.allocate_exact_size(galley.size() + 2.0 * pad, Sense::hover());
     let radius = f32::from(tokens.radius.s);
     ui.painter().rect_filled(rect, radius, fill);
@@ -414,42 +416,30 @@ fn chip(
 #[must_use = "call .show(ui)"]
 pub struct Legend<'a> {
     layout: &'a Layout,
-    style: BitStyle,
 }
 
 impl<'a> Legend<'a> {
     /// The legend of `layout`.
     pub fn new(layout: &'a Layout) -> Self {
-        Self {
-            layout,
-            style: BitStyle::default(),
-        }
-    }
-
-    /// Tints and scale.
-    pub fn style(mut self, style: BitStyle) -> Self {
-        self.style = style;
-        self
+        Self { layout }
     }
 
     /// Draws the legend.
     pub fn show(self, ui: &mut Ui) -> Response {
         let tokens = Tokens::of_ui(ui);
-        let st = self.style.resolved();
         ui.horizontal_wrapped(|ui| {
-            look::scale_ui(ui, st.scale);
             for kind in self.layout.kinds() {
-                let (ink, fill) = look::kind_colors(&tokens, kind, st.tint_highlight);
+                let Pair { ink, fill } = look::kind_colors(&tokens, kind);
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = tokens.space.s * st.scale;
-                    let side = tokens.type_scale.body.size * 0.8 * st.scale;
+                    ui.spacing_mut().item_spacing.x = tokens.space.s;
+                    let side = tokens.type_scale.body.size * 0.8;
                     let (rect, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
                     swatch(ui, rect, fill, ink, f32::from(tokens.radius.s));
                     ui.label(kind.name())
                 })
                 .response
                 .on_hover_text(kind.about());
-                ui.add_space(tokens.space.m * st.scale);
+                ui.add_space(tokens.space.m);
             }
         })
         .response

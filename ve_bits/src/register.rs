@@ -4,11 +4,12 @@
 use std::fmt::Debug;
 use std::hash::Hash;
 
-use egui::{Align2, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use ve_theme::Tokens;
 
-use crate::layout::{BitOrder, Kind, Layout};
-use crate::look::{self, BitStyle, BitsResponse, Buf, Edit, Hover};
+use crate::layout::{BitOrder, Layout};
+use crate::look::{self, BitStyle, BitsResponse, Buf, Cells, Edit, Hover};
+use ve_theme::Pair;
 
 /// The width of a register.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -278,7 +279,6 @@ impl<'a> BitRegister<'a> {
         let st = self.style;
         let painter = ui.painter();
         let c = &tokens.colors;
-        let font = look::mono(tokens, st.scale);
         let small = look::mono_small(tokens, st.scale);
         let numbers = egui::FontId::monospace(st.number_font_pt);
         let bytes = self.buf.bytes();
@@ -286,7 +286,14 @@ impl<'a> BitRegister<'a> {
         let bits: Vec<usize> = (0..row.bits)
             .map(|i| self.bit_of(row.word, row.high - i))
             .collect();
-        let owners: Vec<Option<usize>> = bits.iter().map(|&b| self.layout.owner(b)).collect();
+        let cells = Cells {
+            tokens,
+            st: &st,
+            layout: self.layout,
+            font: look::mono(tokens, st.scale),
+            lit,
+            hovered_bit,
+        };
         for (i, &bit) in bits.iter().enumerate() {
             let x = rect.left() + self.cell_x(i);
             let cell = Rect::from_min_size(pos2(x, cells_top), st.cell);
@@ -297,53 +304,7 @@ impl<'a> BitRegister<'a> {
                 numbers.clone(),
                 c.text_muted,
             );
-            let (ink, text) = match owners[i] {
-                Some(f) => {
-                    let kind = self.layout.fields()[f].kind;
-                    let tint = if lit == Some(f) {
-                        st.tint_highlight
-                    } else {
-                        st.tint
-                    };
-                    let (ink, fill) = look::kind_colors(tokens, kind, tint);
-                    painter.rect_filled(cell, CornerRadius::ZERO, fill);
-                    if kind == Kind::Skipped {
-                        crate::strip::hatch(ui, cell, c.line);
-                    }
-                    (
-                        ink,
-                        if kind == Kind::Padding {
-                            c.text_muted
-                        } else {
-                            c.text
-                        },
-                    )
-                }
-                None => (c.line_strong, c.text_muted.gamma_multiply(0.6)),
-            };
-            if i > 0 && owners[i] != owners[i - 1] {
-                painter.vline(cell.left(), cell.y_range(), Stroke::new(1.5, ink));
-            }
-            if hovered_bit == Some(bit) {
-                painter.rect_stroke(
-                    cell.shrink(1.0),
-                    2.0,
-                    Stroke::new(1.0, c.focus),
-                    StrokeKind::Inside,
-                );
-            }
-            let glyph = match self.layout.bit(bit, bytes) {
-                Some(true) => "1",
-                Some(false) => "0",
-                None => "·",
-            };
-            painter.text(
-                cell.center(),
-                Align2::CENTER_CENTER,
-                glyph,
-                font.clone(),
-                text,
-            );
+            cells.paint(ui, cell, bit, self.layout.bit(bit, bytes));
         }
         // Byte outlines.
         for byte in 0..row.bits / 8 {
@@ -351,12 +312,12 @@ impl<'a> BitRegister<'a> {
             let r = Rect::from_min_size(pos2(left, cells_top), vec2(8.0 * st.cell.x, st.cell.y));
             painter.rect_stroke(
                 r,
-                f32::from(tokens.radius.s),
-                Stroke::new(1.0, c.line_strong),
+                f32::from(tokens.radius.m),
+                Stroke::new(1.0, c.line),
                 StrokeKind::Inside,
             );
         }
-        self.paint_names(ui, tokens, rect, row, lit);
+        self.paint_names(ui, &cells, rect, row);
         let value = match self.word_value(row.word) {
             Some(v) if row.high == self.word.bits() - 1 => word_text(v, self.word.bits()),
             Some(_) => String::new(),
@@ -418,8 +379,10 @@ impl<'a> BitRegister<'a> {
 
     /// A box under each run of a field's cells with the field's name: across where it fits, else upwards, cut
     /// to the band.
-    fn paint_names(&self, ui: &Ui, tokens: &Tokens, rect: Rect, row: Row, lit: Option<usize>) {
+    fn paint_names(&self, ui: &Ui, cells: &Cells<'_>, rect: Rect, row: Row) {
         let st = self.style;
+        let tokens = cells.tokens;
+        let lit = cells.lit;
         let painter = ui.painter();
         let top = rect.top() + st.number_height + st.cell.y + 2.0;
         for (start, end, f) in self.runs(row) {
@@ -429,12 +392,7 @@ impl<'a> BitRegister<'a> {
                 vec2(self.run_width(start, end), rect.bottom() - top - 2.0),
             );
             let field = &self.layout.fields()[f];
-            let tint = if lit == Some(f) {
-                st.tint_highlight
-            } else {
-                st.tint
-            };
-            let (ink, fill) = look::kind_colors(tokens, field.kind, tint);
+            let Pair { ink, fill } = cells.colors(f);
             let radius = f32::from(tokens.radius.s);
             painter.rect_filled(band, radius, fill);
             if lit == Some(f) {
@@ -488,7 +446,7 @@ fn word_text(v: u64, width: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout::{Field, Span};
+    use crate::layout::{Field, Kind, Span};
 
     #[test]
     fn words_read_as_numbers_in_both_orders() {
