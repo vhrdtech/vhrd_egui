@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_theme::motion`: `Tokens::motion` durations and easing, `fade`, `toggle`, `Glide`; slow-motion switch in the Debug window (THM-23).
+- `ve_theme::props::ScalarField::stepper`: − and + buttons that repeat while held, keys, wheel with focus, limits say why (THM-33).
 - `ve_shell::Slots::right_list`: the right panel as a list of rows with a rail, like the left (CHR-21).
 - `ve_shell::Tab::light`, `Shell::top_bar_settings` and `top_bar_settings_mut`; `ve_theme::panel::row_states` (CHR-18).
 
