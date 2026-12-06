@@ -13,15 +13,19 @@ use egui::Ui;
 use pages::{Bottom, Key, PAGES, Page, Start};
 use ve_app::ve_shell::Tab;
 use ve_app::{Shell, ShellOptions, Slots};
+use ve_theme::Tone;
 
 /// The navigation list's title, in the left panel's header and menus.
 pub const NAV_TITLE: &str = "Pages";
+
+/// The right panel's title: every state a panel row can be in.
+pub const RIGHT_TITLE: &str = "Panel rows";
 
 /// The shell's options: a left panel the app fills each frame with its pages.
 pub fn options() -> ShellOptions {
     ShellOptions::new("vhrd_egui demo", ve_basics::build_info!())
         .description("Every vhrd_egui crate's demo, one page each.")
-        .slot_panels(true, false)
+        .slot_panels(true, true)
         .default_layout(pages::tiles::default_layout)
 }
 
@@ -57,6 +61,18 @@ impl Demo {
         }
     }
 
+    /// Whether the page `key` is made: it has shown once.
+    pub fn is_made(&self, key: Key) -> bool {
+        self.open.contains_key(&key)
+    }
+
+    /// The page `key`'s view of the shell's top bar settings.
+    pub fn top(&mut self, key: &str, settings: &mut ve_theme::topbar::TopBarSettings) {
+        if let Some(k) = Key::of(key) {
+            self.page(k).top(settings);
+        }
+    }
+
     /// The page `key`, made now if it is new.
     fn page(&mut self, key: Key) -> &mut Box<dyn Page> {
         let Self { start, open } = self;
@@ -71,15 +87,17 @@ impl Demo {
     }
 }
 
-/// The pages as places of the navigation list: icon, title, what each shows.
-pub fn places() -> Vec<Tab> {
+/// The pages as places of the navigation list: icon, title, what each shows, and a light: on for the pages made
+/// already, off for those made the first time they show.
+pub fn places(made: impl Fn(Key) -> bool) -> Vec<Tab> {
     Key::ALL
         .iter()
         .zip(PAGES)
-        .map(|(k, p)| {
+        .map(|(&k, p)| {
             let tab = Tab::new(p.key, p.icon, p.title)
                 .summary(p.about)
-                .group(p.group);
+                .group(p.group)
+                .light(if made(k) { Tone::Good } else { Tone::Off });
             if k.is_body() { tab.body() } else { tab }
         })
         .collect()
@@ -123,6 +141,11 @@ impl App {
     pub fn chrome(&self) -> &ve_app::ve_shell::Shell {
         self.shell.chrome()
     }
+
+    /// The chrome, to change its settings as the Settings window does.
+    pub fn chrome_mut(&mut self) -> &mut ve_app::ve_shell::Shell {
+        self.shell.chrome_mut()
+    }
 }
 
 impl eframe::App for App {
@@ -139,8 +162,15 @@ impl eframe::App for App {
             self.demo.bottom(key, &mut bar);
         }
         let Bottom { left, right, .. } = bar;
+        if let Some(key) = &picked {
+            self.demo
+                .top(key, self.shell.chrome_mut().top_bar_settings_mut());
+        }
+        let places = places(|k| self.demo.is_made(k));
         let demo = &mut self.demo;
-        let mut slots = Slots::new().nav(NAV_TITLE, places(), |ui, key| demo.ui(key, ui));
+        let mut slots = Slots::new()
+            .nav(NAV_TITLE, places, |ui, key| demo.ui(key, ui))
+            .right_list(RIGHT_TITLE, ve_theme::panel::row_states);
         for item in left {
             slots = slots.bottom_left(item);
         }

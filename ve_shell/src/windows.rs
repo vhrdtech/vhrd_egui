@@ -282,15 +282,10 @@ fn bottom_bar_settings(s: &mut SettingsUi<'_>, bottom_bar: &mut ve_dash::BarSett
                     s,
                     Setting::new("bottom_bar.strip", "Progress strip")
                         .description("Along the bar's top edge while jobs run (S8)")
-                        .default_text("Vernier"),
+                        .default_text("Plain"),
                     &mut bottom_bar.strip,
                     &ProgressStrip::default(),
                     &[
-                        (
-                            ProgressStrip::Vernier,
-                            "Vernier",
-                            "Ticks with a vernier at the progress point",
-                        ),
                         (ProgressStrip::Plain, "Plain", "A plain line"),
                         (
                             ProgressStrip::Off,

@@ -160,12 +160,20 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     nextest (a process per test) does not race.
   - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
     crate.
+- ✅ **PLT-16 snapshots-alone-and-workspace**: a crate's kittest snapshots come out the same tested alone
+  (`cargo nextest run -p CRATE`) and in the workspace. Alone, egui went without its `default_fonts` (the emoji and
+  symbol fallbacks), which the workspace turns on through eframe, so glyphs like ⚙ were missing and seven
+  `ve_theme` panel snapshots and the props snapshots differed.
+  - Every crate with kittests takes egui with `default_fonts` as a dev-dependency, as every app has it.
+  - Left: `ve_view3d` does not build alone (winit without a platform feature).
 - ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, its pages
-  grouped by crate: the shell's parts first (top bar, bottom bar, side panel, settings, tiles), then the theme's
+  grouped by crate: the shell's parts first (top bar, bottom bar, settings, tiles), then the theme's
   widgets, property panel and icons, dashboard, frame playground, physics layout, backdrop, 3D view, SpaceMouse, bit
   layouts.
   - The pages are the places of the shell's navigation list (CHR-18), each with its icon, under a caption per
-    group; the picked one fills the centre. The bottom bar page drives the window's own bar. The tiles page is the
+    group, with a light that is on once the page is made; the picked one fills the centre. The top bar and bottom
+    bar pages drive the window's own bars; the side panels are the window's own two, the right one showing every
+    row state. The tiles page is the
     shell's own tiles of two small widgets (`pages/tiles.rs`), each tile under the frame-header tab bar (WID-14). A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
     take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them.
   - `ve_demo --page NAME` starts at a page, `--socket PATH` points the SpaceMouse pages at another spacenavd,
@@ -2196,9 +2204,9 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Left items (`Item::link`, `recording` / `paused`, `text`, then the bar's messages and jobs); right readouts
     (`Item::readout(id, label, value, chars)`: a right-aligned mono cell `chars` wide, so a value never moves its
     neighbours; `tone` for a frame time over budget).
-  - Progress strip (`ProgressStrip`, S8): a plain line by default, a vernier (main scale every `space.m`, done
-    ticks `primary`, a vernier at the progress point; its sliding scale read as a glitch, so it is not the
-    default), or off.
+  - Progress strip (`ProgressStrip`, S8): a plain line by default, or off. The vernier strip is gone: its
+    sliding scale read as a glitch, and the bar is wide enough for a fine reading without it; a saved `Vernier`
+    loads as the plain line.
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).
@@ -2405,6 +2413,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     picked one through `centre`; it takes the place of the left panel and the centre.
   - `Tab::group(caption)`: a run of places with the same caption sits under it as a folding group; the rail shows
     each place's icon. `Tab::body()`: picked, the place shows the shell's body (a `ve_app` shell's tiles).
+    `Tab::light(tone)`: a status light at the row's end, in the shell's light style.
   - Three states: the list; collapsed, a rail of the icons whose click picks the place and keeps the rail (Ctrl+B);
     hidden, only its toggle at the top bar's left end (CHR-17).
   - The pick is saved by its id, the first place until one; `Shell::pick_left_tab` picks one without opening the
@@ -2412,6 +2421,13 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `ve_theme::panel::SidePanel::nav`: rows whose rail holds every top-level row, no footer.
   - Code: `ve_shell/src/chrome.rs` (`nav_panel`), `ve_shell/src/slots.rs`, `ve_theme/src/panel/mod.rs`.
   - Tests: `ve_shell/tests/it/nav.rs`; `ve_demo/tests/it/shell.rs`.
+- ✅ **CHR-21 right-panel-list**: the right side panel as a list like the left one: `Slots::right_list(title,
+  build)` takes `ve_theme` panel rows (icons, lights, counts, folding groups) with a filter and, collapsed, a rail
+  of the icons; the row clicked comes back as `ShellOutput::right_clicked`. Its toggle at the top bar's right end
+  steps it open, rail, hidden (CHR-17).
+  - `ve_demo` shows every row state there (`ve_theme::panel::row_states`, shared with the panel gallery).
+  - Code: `ve_shell/src/slots.rs` (`ListFill`), `ve_shell/src/chrome.rs` (`panels`).
+  - Tests: `ve_demo/tests/it/shell.rs` (`the_right_panel_lists_the_row_states`).
 - 📋 **CHR-19 command-palette**: chrome piece K7 (`PALETTE_NOT_BUILT`), refined by UI playground block 60: it opens
   in place from the top bar's field, marks the matched letters from CHR-1's `find`, glides its selection plate
   (THM-23) and shows rows of `Chrome::row` with an icon column and key chips, at most 12, the rest scrolling.

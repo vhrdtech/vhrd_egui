@@ -20,9 +20,10 @@ ve_frame = { path = "../ve_frame", version = "0.46", optional = true }
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
+# egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
+egui = { workspace = true, features = ["default_fonts"] }
 # the tests use the `frame` and `serde` features
 ve_settle = { path = ".", features = ["frame", "serde"] }
-egui.workspace = true
 serde.workspace = true
 ve_frame = { path = "../ve_frame", version = "0.46" }
 egui_kittest = { workspace = true, features = ["wgpu", "eframe"] }

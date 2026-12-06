@@ -15,9 +15,8 @@ fn no_socket() -> std::path::PathBuf {
 /// A text only `key`'s page shows: it is made and drawn.
 fn own_text(key: Key) -> &'static str {
     match key {
-        Key::TopBar => "Width",
+        Key::TopBar => "Collapsed menu",
         Key::BottomBar => "Start a job",
-        Key::SidePanel => "Rail only",
         Key::Settings => "Which device the remote drives",
         Key::Tiles => "Load",
         Key::Widgets => "labels and running text",
@@ -118,12 +117,12 @@ fn the_bottom_bar_page_drives_the_shells_own_bar() {
         h.state().chrome().jobs().len() == 1,
         "the job runs on the shell's jobs"
     );
-    h.get_by_label("Vernier").click();
+    h.get_by_label("Off").click();
     h.run_steps(4);
     let picked = h.state().chrome().bottom_bar_settings().strip;
     assert_eq!(
         picked,
-        ve_dash::ProgressStrip::Vernier,
+        ve_dash::ProgressStrip::Off,
         "the strip is the shell's"
     );
 
@@ -150,4 +149,34 @@ fn the_tiles_page_shows_the_shells_tiles() {
     h.run_steps(4);
     assert!(drawn(&h, Key::Tiles), "a pick in the list shows the tiles");
     assert!(!drawn(&h, Key::Bits), "and nothing of the page left");
+}
+
+/// The top bar page changes the window's own bar, and follows a change made elsewhere (the Settings window).
+#[test]
+fn the_top_bar_page_drives_the_shells_own_bar() {
+    use ve_theme::topbar::MenuStyle;
+    let mut h = app(Some(Key::TopBar));
+    h.get_by_label("Classic").click();
+    h.run_steps(4);
+    let style = h.state().chrome().top_bar_settings().menu_style;
+    assert_eq!(style, MenuStyle::Classic, "the page's pick is the shell's");
+    h.state_mut().chrome_mut().top_bar_settings_mut().menu_style = MenuStyle::Button;
+    h.run_steps(4);
+    let style = h.state().chrome().top_bar_settings().menu_style;
+    assert_eq!(
+        style,
+        MenuStyle::Button,
+        "a change elsewhere is not undone by the page"
+    );
+}
+
+/// The right panel is a list like the left one: its rows, and its toggle at the top bar's right end.
+#[test]
+fn the_right_panel_lists_the_row_states() {
+    let h = app(Some(Key::Widgets));
+    assert!(
+        h.query_by_label("status light and count").is_some(),
+        "its rows"
+    );
+    assert!(h.query_by_label("Right panel").is_some(), "its toggle");
 }
