@@ -43,17 +43,6 @@ pub(crate) fn focus_ring(painter: &Painter, t: &Tokens, rect: Rect) {
     }
 }
 
-/// A vertical bar `width` wide on the left of `rect` (the selected row's mark, the active rail item's).
-pub(crate) fn left_bar(painter: &Painter, rect: Rect, width: f32, color: Color32) {
-    let r = snap(painter, rect);
-    fill(
-        painter,
-        Rect::from_min_max(r.min, pos2(r.min.x + width, r.max.y)),
-        0,
-        color,
-    );
-}
-
 /// The chrome's text font at `t.chrome.text_size`.
 pub(crate) fn text_font(t: &Tokens) -> FontId {
     FontId::proportional(t.chrome.text_size)

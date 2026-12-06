@@ -9,6 +9,11 @@
 mod command_palette;
 #[path = "ui/gradient_button.rs"]
 mod gradient_button;
+#[cfg(feature = "phosphor")]
+#[path = "ui/icon_expand.rs"]
+mod icon_expand;
+#[path = "ui/loading.rs"]
+mod loading;
 #[path = "ui/motion.rs"]
 mod motion;
 #[path = "ui/paint.rs"]

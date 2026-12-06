@@ -214,6 +214,12 @@ impl Gallery {
         crate::paint::demo(ui);
 
         ui.section_header(
+            "Loading",
+            "Loaders for each kind of wait: spinner, typing dots, running bar, skeleton rows, progress ring (THM-30)",
+        );
+        crate::loading::demo(ui);
+
+        ui.section_header(
             "Palette",
             "Color tokens; hover a swatch for its name and hex",
         );
@@ -277,8 +283,12 @@ pub struct PropsGallery {
     selected: usize,
     filter: String,
     tags: Vec<String>,
+    #[cfg(feature = "phosphor")]
+    icon_clicks: u32,
     paths: [String; 4],
     dropped: Vec<String>,
+    #[cfg(feature = "phosphor")]
+    card: u8,
 }
 
 impl Default for PropsGallery {
@@ -294,7 +304,11 @@ impl Default for PropsGallery {
             selected: 1,
             filter: String::new(),
             tags: crate::props::tag_field_gallery_tags(),
+            #[cfg(feature = "phosphor")]
+            icon_clicks: 0,
             dropped: Vec::new(),
+            #[cfg(feature = "phosphor")]
+            card: 1,
             paths: [
                 "/home/ana/captures/bench-2/can0".to_owned(),
                 "/srv/lab/data/2026/12/rig-a/run-14/raw".to_owned(),
@@ -474,6 +488,10 @@ impl PropsGallery {
                             });
                     });
                 crate::props::tag_field_gallery(ui, &mut self.tags);
+                #[cfg(feature = "phosphor")]
+                crate::props::card_picker_gallery(ui, &mut self.card);
+                #[cfg(feature = "phosphor")]
+                crate::props::icon_expand_gallery(ui, &mut self.icon_clicks);
                 crate::props::switch_gallery(ui);
                 crate::props::drop_zone_gallery(ui, &mut self.dropped);
                 SubPane::new("Paths")

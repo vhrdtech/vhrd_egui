@@ -1,5 +1,6 @@
 //! The demo of every vhrd_egui crate in one app: the ve_app shell with a navigation list of the crates' demos
-//! in its left panel (CHR-18) and the picked one in the centre, each page made the first time it shows.
+//! in its left panel (CHR-18) and the picked one in the centre, each page made the first time it shows. The
+//! pages are also a group of the command palette (`@`, CHR-22): picking one there shows it.
 //!
 //! Run: `cargo run -p ve_demo`, or `cargo run -p ve_demo -- --page bits` to start at one page. The pages are
 //! in [`pages`]; the kittests in `tests/it/` drive them one by one.
@@ -11,12 +12,15 @@ use std::path::PathBuf;
 
 use egui::Ui;
 use pages::{Bottom, Key, PAGES, Page, Start};
-use ve_app::ve_shell::Tab;
+use ve_app::ve_shell::{PaletteItem, Tab};
 use ve_app::{Shell, ShellOptions, Slots};
 use ve_theme::Tone;
 
 /// The navigation list's title, in the left panel's header and menus.
 pub const NAV_TITLE: &str = "Pages";
+
+/// The command palette's group of pages, which `@` narrows to.
+pub const PAGES_GROUP: &str = "Pages";
 
 /// The right panel's title: every state a panel row can be in.
 pub const RIGHT_TITLE: &str = "Panel rows";
@@ -103,6 +107,16 @@ pub fn places(made: impl Fn(Key) -> bool) -> Vec<Tab> {
         .collect()
 }
 
+/// The pages as entries of the command palette: title, crate, icon, what each shows.
+pub fn palette_pages() -> impl Iterator<Item = PaletteItem<'static>> {
+    PAGES.iter().map(|p| {
+        PaletteItem::new(p.key, p.title)
+            .detail(p.group)
+            .icon(p.icon)
+            .help(p.about)
+    })
+}
+
 /// The app eframe runs: the shell around the pages.
 pub struct App {
     shell: Shell,
@@ -170,14 +184,23 @@ impl eframe::App for App {
         let demo = &mut self.demo;
         let mut slots = Slots::new()
             .nav(NAV_TITLE, places, |ui, key| demo.ui(key, ui))
-            .right_list(RIGHT_TITLE, ve_theme::panel::row_states);
+            .right_list(RIGHT_TITLE, ve_theme::panel::row_states)
+            .palette_group(PAGES_GROUP, '@', palette_pages());
         for item in left {
             slots = slots.bottom_left(item);
         }
         for item in right {
             slots = slots.bottom_right(item);
         }
-        self.bottom = Some(self.shell.show(ui, slots).bottom);
+        let out = self.shell.show(ui, slots);
+        if let Some(pick) = out.palette_picked
+            && pick.group == PAGES_GROUP
+        {
+            self.shell.chrome_mut().pick_left_tab(pick.id);
+            // This frame's centre still shows the page left.
+            ui.ctx().request_repaint();
+        }
+        self.bottom = Some(out.bottom);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

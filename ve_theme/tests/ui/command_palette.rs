@@ -432,3 +432,23 @@ fn palette_snapshots() {
         }
     }
 }
+
+/// The selection plate glides to the next row (CHR-20): a key repaints for the panel time, none under reduced
+/// motion.
+#[test]
+fn the_selection_plate_glides_between_rows() {
+    let (mut h, seen) = harness(Theme::Dark, 1.0);
+    open(&mut h, &seen);
+    type_text(&mut h, "spec");
+    h.ctx.all_styles_mut(|s| s.animation_time = 0.0);
+    h.key_press(Key::ArrowDown);
+    let still = h.run();
+    h.ctx.all_styles_mut(|s| s.animation_time = 0.1);
+    h.key_press(Key::ArrowDown);
+    let gliding = h.run();
+    // 0.18 s at 0.05 s a frame is a few frames more than a key alone.
+    assert!(
+        gliding >= still + 2,
+        "glide {gliding} frames, still {still}"
+    );
+}

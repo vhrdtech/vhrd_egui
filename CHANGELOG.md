@@ -8,13 +8,19 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_theme::SpectrumButton`: a prism fans white light into a spectrum over a dark body; the label splits on hover (THM-29).
+- `ve_theme::props::IconExpandButton`: a 24 pt icon button that opens into icon and label over its neighbours (THM-27).
+- Panel lists and the rail: the selection plate and accent bar glide 0.18 s to the new row, far moves jump (CHR-20).
+- `ve_shell` opens the command palette (Ctrl K, the field); `Slots::palette_group` adds app lists. **Breaking:** no `PALETTE_NOT_BUILT` (CHR-22).
 - `ve_theme::command_palette`: one search over commands and app lists, opened in place of the top bar's field (CHR-19).
 - `ve_theme::props::Switch` and `Checkbox`: animated knob, self-drawing mark, bounce, indeterminate bar (THM-25, THM-26).
 - `ve_theme::GradientButton` and `Palette::primary_2`: a primary button whose cover slides off along a slant to show a gradient (THM-28).
+- `ve_theme::loading`: `Spinner`, `TypingDots`, `RunningBar`, `SkeletonRows`, `ProgressRing`, in step from the clock, still under reduced motion (THM-30).
 - `ve_theme::motion`: `Tokens::motion` durations and easing, `fade`, `toggle`, `Glide`; slow-motion switch in the Debug window (THM-23).
 - `ve_theme::props::ScalarField::stepper`: − and + buttons that repeat while held, keys, wheel with focus, limits say why (THM-33).
 - `ve_theme::props::TagField`: removable tag chips that wrap, refusals that say why, suggestions; `ve_basics::actions::match_query` (THM-31).
+- `ve_frame::WidgetFrame::edge`: `Edge::Glow` lights the frame's edge from the pointer, a spin or a corner (FRM-20).
 - `ve_theme::paint`: gradient meshes: n-stop linear, OKLCH hue ramp, conic arc, ring with falloff, additive light (THM-24).
+- `ve_theme::props::CardPicker`: one choice out of a few as 64 pt cards with icon, title, description and radio mark (THM-34).
 - `ve_theme::props::PathField`: a path as clickable steps, typed on F2, middle steps folded into a menu (THM-32).
 - `ve_theme::props::DropZone`: a box to drop files on or click to browse, refusals say why, 32 pt compact form (THM-35).
 - `ve_shell::Slots::right_list`: the right panel as a list of rows with a rail, like the left (CHR-21).

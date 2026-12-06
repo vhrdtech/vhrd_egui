@@ -38,6 +38,7 @@
 //! ```
 
 mod demo;
+pub(crate) mod glide;
 mod list;
 mod model;
 pub(crate) mod paint;

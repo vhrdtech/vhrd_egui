@@ -46,9 +46,21 @@ use crate::{Tokens, Tone};
 mod tag_field;
 pub use tag_field::{Refused, TAG_CHARS_MAX, TAGS_MAX, TagField};
 pub(crate) use tag_field::{gallery as tag_field_gallery, gallery_tags as tag_field_gallery_tags};
+#[cfg(feature = "phosphor")]
+mod icon_expand;
+#[cfg(feature = "phosphor")]
+pub use icon_expand::IconExpandButton;
+#[cfg(feature = "phosphor")]
+pub(crate) use icon_expand::gallery as icon_expand_gallery;
 mod drop_zone;
 pub(crate) use drop_zone::gallery as drop_zone_gallery;
 pub use drop_zone::{DROP_ZONE_COMPACT_HEIGHT, DROP_ZONE_HEIGHT, DropZone, DropZoneResponse};
+#[cfg(feature = "phosphor")]
+mod card_picker;
+#[cfg(feature = "phosphor")]
+pub(crate) use card_picker::gallery as card_picker_gallery;
+#[cfg(feature = "phosphor")]
+pub use card_picker::{CARD_HEIGHT, CARD_WIDTH_MIN, CARDS_MAX, CardPicker};
 mod path_field;
 pub use path_field::{PATH_CHARS_MAX, PathField, PathFieldResponse};
 mod switch;

@@ -66,6 +66,7 @@ mod gradient_button;
 pub mod hue;
 #[cfg(feature = "phosphor")]
 pub mod icons;
+pub mod loading;
 #[cfg(not(target_arch = "wasm32"))]
 mod look;
 pub mod motion;

@@ -1863,7 +1863,7 @@ fn playground_pair(theme: egui::Theme, name: &str) {
     ve_theme::setup(&h.ctx);
     playground::Axes {
         tall: true,
-        scroll: false,
+        ..Default::default()
     }
     .set(&h.ctx);
     h.run();

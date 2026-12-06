@@ -5,6 +5,7 @@ use egui::{
     CursorIcon, Id, Rect, Response, RichText, Sense, Ui, Vec2, WidgetInfo, WidgetType, pos2, vec2,
 };
 
+use super::glide;
 use super::model::Icon;
 use super::paint::{self, fill, focus_ring, key_chip};
 use super::state::Side;
@@ -33,6 +34,10 @@ pub(crate) fn items(
     let button = t.chrome.bar_button;
     let mut clicked = None;
     ui.add_space(t.space.s);
+    // The active item's marker, under the items, glides from the first item's top (CHR-20).
+    let slot = glide::reserve(ui.painter());
+    let top = ui.cursor().top();
+    let mut active = None;
     for (i, item) in items.iter().enumerate() {
         let row = ui
             .allocate_space(vec2(ui.available_width(), button + t.space.s))
@@ -41,8 +46,11 @@ pub(crate) fn items(
             pos2(row.center().x, row.top() + button * 0.5),
             Vec2::splat(button),
         );
+        if item.active {
+            active = Some((i, rect.top() - top));
+        }
         let r = ui.interact(rect, id.with(("rail", i)), Sense::click());
-        paint_item(ui, t, (lights, side), item, (row, rect), &r);
+        paint_item(ui, t, lights, item, (row, rect), &r);
         let name = item.name.to_owned();
         r.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, item.active, &name));
         let r = r
@@ -52,46 +60,45 @@ pub(crate) fn items(
             clicked = Some(i);
         }
     }
+    let marker_id = id.with("rail marker");
+    if let Some(y) = glide::offset(
+        ui,
+        marker_id,
+        active.map(|a| a.0),
+        active.map_or(0.0, |a| a.1),
+    ) {
+        let x = ui.max_rect().x_range();
+        let plate = Rect::from_center_size(
+            pos2(x.center(), top + y + button * 0.5),
+            Vec2::splat(button),
+        );
+        let bar_x = match side {
+            Side::Left => x.min,
+            Side::Right => x.max - t.stroke.thick,
+        };
+        glide::paint(ui.painter(), slot, t, plate, t.radius.m, Some(bar_x));
+    }
     clicked
 }
 
 /// One item: its ground, the active bar on the window's edge of the rail, the icon, then its unread pill or
-/// light in the top corner. `place` is the rail's lights and side, `rects` the item's row and button.
+/// light in the top corner. `rects` the item's row and button.
 fn paint_item(
     ui: &Ui,
     t: &Tokens,
-    place: (LightStyle, Side),
+    lights: LightStyle,
     item: &RailItem<'_>,
     rects: (Rect, Rect),
     r: &Response,
 ) {
-    let (lights, side) = place;
     let (row, rect) = rects;
     if !ui.is_rect_visible(row) {
         return;
     }
     let p = ui.painter();
-    let ground = if item.active {
-        t.colors.selection
-    } else if r.hovered() {
-        t.colors.hover
-    } else {
-        t.colors.surface
-    };
-    if item.active || r.hovered() {
-        fill(p, rect, t.radius.m, ground);
-    }
-    if item.active {
-        let x = match side {
-            Side::Left => row.left(),
-            Side::Right => row.right() - t.stroke.thick,
-        };
-        paint::left_bar(
-            p,
-            Rect::from_min_max(pos2(x, rect.top()), pos2(x + t.stroke.thick, rect.bottom())),
-            t.stroke.thick,
-            t.colors.focus,
-        );
+    // The active item's plate and bar are the glided marker's, painted under the items.
+    if !item.active && r.hovered() {
+        fill(p, rect, t.radius.m, t.colors.hover);
     }
     let ink = if item.active || r.hovered() {
         t.colors.text

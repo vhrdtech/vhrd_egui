@@ -856,9 +856,14 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Code: `ve_theme/src/props/switch.rs` (`Checkbox`, `trace`). Tests: `props::switch::tests` (trace),
     `ve_theme/tests/props/switch.rs` (click, indeterminate, disabled).
   - Design: P2605 `design/ui-sandbox-ideas.md`, block 6.
-- 📋 **THM-27 icon-expand-button**: `IconExpandButton`, a 24 pt icon button that widens into icon and label on hover
-  or focus, painted over its neighbours so nothing moves. UI playground block 1.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-27 icon-expand-button**: `props::IconExpandButton`, a 24 pt icon button that widens into icon and label
+  on hover or focus, painted over its neighbours on a foreground layer so nothing moves. UI playground block 1.
+  - The fill runs from `surface_raised` to `primary` and the label fades in over the hover time (`motion::fade`);
+    `leftwards` opens it to the left at a right edge; `disabled_because` still opens it and says why on hover.
+  - Shown in the Property panel gallery's *Icon buttons* sub-pane.
+  - Code: `ve_theme/src/props/icon_expand.rs`. Tests: `ve_theme/tests/ui/icon_expand.rs` (24 pt slot, neighbour
+    stays, click), gallery snapshots.
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-28 gradient-hover-button**: `GradientButton`, a `primary_button` look whose `primary` cover slides off along
   a 13 pt slant (`SLANT`) over the panel time on hover or focus and reveals a gradient from `primary` to the new
   `Palette::primary_2`. UI playground block 3.
@@ -885,9 +890,19 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     repaints only while hovered, reduced motion, label split frames normal and x4, snapshots
     `spectrum_button_{dark,light,dark_2x,dark_hovered}`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-30 loading-indicators**: `ve_theme::loading`: `Spinner` (ring with a fading tail), `TypingDots`,
+- ✅ **THM-30 loading-indicators**: `ve_theme::loading`: `Spinner` (ring with a fading tail), `TypingDots`,
   `RunningBar` (no total), `SkeletonRows` (placeholder rows with a sweep), `ProgressRing` (known value). They run
   in step from the clock and keep a still busy form under reduced motion. UI playground blocks 45 to 48 and 50.
+  - Phase from egui's clock over `Motion::loop_secs` (`loading::phase`), so slow motion slows all together;
+    `.animated(false)` or `animation_time` 0 shows the still form (three-quarter ring, level dots, dotted track,
+    grey rows) and stops the repaints. Every loader takes `.waiting_for(..)`: tooltip and accessible label;
+    `ProgressRing` reports its percent.
+  - Sizes, colours from `Tokens`, tails and fills from THM-24's `paint::arc` and `paint::fill`. The second colour
+    `primary_2` does not exist yet (THM-28): the tail fades from `primary` alone.
+  - The bottom bar's job strip (CHR-5) does not use `RunningBar` yet.
+  - Gallery: the Widgets sheet's *Loading* section, with a switch that runs the loaders (off by default).
+  - Code: `ve_theme/src/loading.rs`. Tests: `loading::tests`; `ve_theme/tests/ui/loading.rs` (repaints, shared
+    phase, slow motion, labels, ring value).
   - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-31 tag-field**: `props::TagField` over `Vec<String>`: chips in a field that grows a row as they wrap;
   Enter or a comma adds, × or two Backspaces remove, a paste splits, a refused tag says why. UI playground block 53.
@@ -926,8 +941,11 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Code: `ve_theme/src/props/stepper.rs`, `props.rs` (`ScalarField::stepper`); gallery: Property panel sheet;
     tests in `ve_theme/tests/props.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as 64 pt cards with icon, title,
-  description and a radio mark; arrows move the pick, disabled cards say why. UI playground block 59.
+- ✅ **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as 64 pt cards with icon, title,
+  description and a radio mark; cards wrap, arrows move the pick over cards that are on, a card that is off says
+  why. One tab stop (feature `phosphor`); the selection marker glides (`motion::Glide`). UI playground block 59.
+  - Code: `ve_theme/src/props/card_picker.rs`; gallery: Property panel sheet, sub-pane "Cards"; tests in
+    `ve_theme/tests/props/card_picker.rs` (snapshots `card_picker_{dark,light}`).
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-35 drop-zone**: `props::DropZone`: a dashed 72 pt box (32 pt one-row form) that lights while files hover
   the window, returns the dropped files and fires the caller's picker on click. UI playground block 36.
@@ -1203,10 +1221,22 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - Only software GL is switched: the example windows paint through wgpu on Vulkan.
   - The pixel budgets of ve_dash's `tolerant()` (DASH-21) and ve_frame's `tolerant()` answer the same cause.
   - Refs: as the mesh dashboard app APP-105.
-- 📋 **FRM-20 glow-edge**: `WidgetFrame::edge(Edge::Glow(..))`: a 1.5 pt edge along the frame's outline (rectangle
+- ✅ **FRM-20 glow-edge**: `WidgetFrame::edge(Edge::Glow(..))`: a 1.5 pt edge along the frame's outline (rectangle
   and hexagon) lit by a gradient whose centre follows the pointer (`Follow`), turns (`Spin`) or stays (`Still`);
   a faint inner wash; the body keeps its size. UI playground block 14.
-  - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
+  - `Edge` (`Plain`, the default, or `Glow(GlowMode)`; `ALL`, `label`, `about`, serde). The band lies just inside
+    the outline (inner corner radius 6 − 1.5 pt, hexagon faces moved in parallel); the wash fills the rest of the
+    8 pt pad and fades toward the body. Both are `ve_theme::paint` rings in `primary`.
+  - `Follow` and `Still`: a radial falloff over 0.6 of the frame's longer side (0.65 with the pointer on it); the
+    wash at 6 % (10 %). `Follow` glides to the pointer with `motion::Glide` and back to the top left corner when
+    it leaves. `Spin`: a conic lobe turning once in four loop times; under reduced motion it stands at the top left.
+    Repaints only while the light moves; a bare frame has no glow.
+  - Shown on the frames page (*edge* picker, `ve_demo/src/pages/frame.rs`).
+  - Code: `ve_frame/src/edge.rs`; the builder and one call in `show_area` (`ve_frame/src/frame.rs`).
+  - Tests: `edge::tests` (parallel insets, falloff, lobe, spin period); `ve_demo/tests/it/glow.rs` (glide frames,
+    reduced motion, spin repaints, body size, bare frame, the page's picker and tooltips; snapshots
+    `glow_{dark,light}_{1x,2x}`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 
 ## Physics layout (`SETL`)
 
@@ -2402,12 +2432,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     view (`centre`) or two with a split (`centre_split`, CHR-12).
   - Settings window on CHR-10's panel: theme, colours, density (S3), lights (S29), the bars' settings, the app's own.
     Saved with the layout; old saves load.
-  - The top bar starts with the menu row and the command field in the centre (form C); until the palette is
-    built, a click on the field says so on the bottom bar.
+  - The top bar starts with the menu row and the command field in the centre (form C); a click on the field opens
+    the command palette (CHR-22).
   - Examples `shell_demo` (tiles), `slots_demo` (a single-view app).
   - Tests: `ve_app/tests/ui.rs`, `ve_app/tests/ui/chrome.rs` (snapshots `shell`, `shell_tokyo_night`,
     `slots_{1600,900}_{dark,light}`).
-  - Open: the command palette (K7; its action off with `PALETTE_NOT_BUILT`), keyboard regions (K8), settings rows S6,
+  - Open: keyboard regions (K8), settings rows S6,
     S7, S14 to S19, S26 to S28, S11's narrow steps.
 - ✅ **CHR-12 two-area-split**: `ve_theme::split::Split`, two areas side by side or stacked with a draggable divider.
   - `Split::horizontal`, `vertical` (`SplitAxis`); each area in its own clipped child `Ui`.
@@ -2507,19 +2537,33 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     rest scroll.
   - Keys: Up, Down, Page Up, Page Down move; Enter runs; Tab fills in; Escape closes and gives the focus back. A
     disabled entry stays listed with its reason in the row, its tooltip and the footer.
-  - The selection plate does not glide yet (CHR-20); ve_shell does not open it yet (CHR-22).
+  - Its selection plate glides (CHR-20); `ve_shell` opens it (CHR-22).
   - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in
     `ve_theme/src/topbar/mod.rs` (`palette_from`). Shown on ve_demo's `widgets` page.
   - Tests: `ve_theme/tests/ui/command_palette.rs`, snapshots `palette_*`; unit tests in `results.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
-- 📋 **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
-  glides 0.18 s to the new row; far moves jump. Side panel, rail, left tabs, the navigation list and the command
-  palette's rows (CHR-19). UI playground block 42.
-  - Needs: THM-23, CHR-18 side-nav-list. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **CHR-22 shell-palette**: `ve_shell` opens `ve_theme::command_palette` from Ctrl K and the top bar's field
-  (`TopBarOutput::palette_anchor`) over the shell's actions, the app's lists as groups; drops `PALETTE_NOT_BUILT`
-  (`ve_shell/src/actions.rs`, the Settings text in `windows.rs`, the re-export in `ve_app`).
-  - Needs: CHR-19 command-palette.
+- ✅ **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
+  glides 0.18 s (THM-23 `Glide`) to the new row; a move over more than 6 rows, or a marker that was not there, jumps;
+  reduced motion shows it at its row at once. Panel list (so the nav list and right list), the rail's active item and the command palette's plate (CHR-19).
+  - The marker is one shape painted under the rows; the glide runs on the offset from the top of the content, so
+    scrolling carries it. `Glide` no longer repaints for a jump (from = to).
+  - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`, `ve_theme/src/command_palette/draw.rs` (`list`).
+  - Tests: `ve_theme/tests/props/nav_glide.rs`, `ve_theme/tests/ui/command_palette.rs`
+    (`the_selection_plate_glides_between_rows`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **CHR-22 shell-palette**: `ve_shell` opens `ve_theme::command_palette` from its action `app.palette` (Ctrl K,
+  the top bar's field, the menu's *Command palette*), in place of the field (`TopBarOutput::palette_anchor`).
+  - It lists the shell's and the app's actions; Enter fires one as the menus do, so an app action comes back in
+    `ShellOutput::fired`. A refused one stays listed with its reason and is also said on the bottom bar.
+  - `Slots::palette_group(title, prefix, items)` adds a list of the app's own (`PaletteItem`s) after the
+    commands; the entry picked comes back as `ShellOutput::palette_picked` (`PalettePick`: group, id).
+    `Shell::palette_open` says whether it is open.
+  - `ve_demo`: its pages are the group *Pages* (`@`); a pick shows that page (`Shell::pick_left_tab`).
+  - `PALETTE_NOT_BUILT` is gone, with its Settings text and its re-export in `ve_app`.
+  - Code: `ve_shell/src/lib.rs` (`Shell::palette`, `run_fired`), `ve_shell/src/slots.rs`, `ve_demo/src/lib.rs`
+    (`palette_pages`).
+  - Tests: `ve_shell/tests/it/palette.rs`; `ve_demo/tests/it/shell.rs` (`a_pick_in_the_palette_shows_that_page`,
+    `escape_closes_the_palette_with_the_focus_back`).
 
 ## Bit layouts (`BITS`)
 

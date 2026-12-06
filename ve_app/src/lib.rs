@@ -84,8 +84,8 @@ pub use actions::RESET_LAYOUT;
 pub use layout::Layout;
 pub use ve_shell;
 pub use ve_shell::{
-    ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, PALETTE_NOT_BUILT, QUIT,
-    RESET_UI_MEMORY, RIGHT_PANEL, Repainter, SETTINGS, ShellOutput, Slots, THEME,
+    ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, QUIT, RESET_UI_MEMORY,
+    RIGHT_PANEL, Repainter, SETTINGS, ShellOutput, Slots, THEME,
 };
 pub use views::{ViewInfo, Views};
 pub use widget_menu::registered_widgets;

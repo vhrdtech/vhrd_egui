@@ -9,6 +9,7 @@ use ve_dash::{
 };
 use ve_theme::Tokens;
 
+use crate::edge::Edge;
 use crate::hex::{self, HexFace, SideItem, Wing};
 use crate::menu::{self, Moves};
 use crate::size::{Height, HeightMode, Size, SizeHints, SizeMode, auto_height};
@@ -166,6 +167,7 @@ pub struct WidgetFrame<'a> {
     scroll_fallback: bool,
     float_look: FloatLook,
     land_mode: LandMode,
+    edge_look: Edge,
     /// Worked out when the frame is drawn: its border, its shadow, and whether the header has the fold
     /// control (a floating frame).
     edge: Stroke,
@@ -207,6 +209,7 @@ impl<'a> WidgetFrame<'a> {
             scroll_fallback: true,
             float_look: FloatLook::default(),
             land_mode: LandMode::default(),
+            edge_look: Edge::Plain,
             edge: Stroke::NONE,
             shadow: None,
             foldable: false,
@@ -299,6 +302,13 @@ impl<'a> WidgetFrame<'a> {
     /// Rectangle (the default) or hexagon.
     pub fn shape(mut self, shape: Shape) -> Self {
         self.shape = shape;
+        self
+    }
+
+    /// The plain border (the default), or one lit by a glow ([`Edge::Glow`], FRM-20). The glow lies inside the
+    /// outline, so the body keeps its size; a bare frame has no edge to light.
+    pub fn edge(mut self, edge: Edge) -> Self {
+        self.edge_look = edge;
         self
     }
 
@@ -555,6 +565,10 @@ impl<'a> WidgetFrame<'a> {
         let full = whole.filter(|_| state.folding).map(Vec2::from);
         let edge = self.edge;
         let (land_mode, title) = (self.land_mode, self.title.clone());
+        let glow = match self.edge_look {
+            Edge::Glow(mode) if !self.bare => Some(mode),
+            _ => None,
+        };
         let status = self.led.as_ref().map(|(status, _)| *status);
         let draw = |ui: &mut Ui, state: &mut FrameState| {
             ui.push_id(("ve_frame", salt), |ui| match shape {
@@ -611,6 +625,10 @@ impl<'a> WidgetFrame<'a> {
             }
         }
         landing_glow(ui, &theme, state, r.response.rect, shape);
+        if let Some(mode) = glow {
+            let id = ui.id().with(("ve_frame::glow", salt));
+            crate::edge::paint_glow(ui, id, (r.response.rect, shape), mode);
+        }
         state.drawn = Some(r.response.rect);
         state.body = Some(r.body_rect);
         if full.is_none() && !state.settling {

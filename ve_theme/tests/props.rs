@@ -27,6 +27,10 @@ mod settings;
 #[path = "props/split.rs"]
 mod split;
 
+/// The selection marker's glide (CHR-20).
+#[path = "props/nav_glide.rs"]
+mod nav_glide;
+
 /// The path field (THM-32).
 #[path = "props/path_field.rs"]
 mod path_field;
@@ -35,6 +39,10 @@ mod path_field;
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;
 
+/// The card picker (THM-34); needs the `phosphor` feature.
+#[cfg(feature = "phosphor")]
+#[path = "props/card_picker.rs"]
+mod card_picker;
 /// The drop zone (THM-35).
 #[path = "props/drop_zone.rs"]
 mod drop_zone;
