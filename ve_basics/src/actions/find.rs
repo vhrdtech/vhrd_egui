@@ -42,11 +42,7 @@ impl Actions {
     /// first, at most `limit`. Disabled actions are found too (the palette shows why they cannot run). An empty
     /// query lists them as the menus do, then those in no menu by title.
     pub fn find(&self, query: &str, limit: usize) -> Vec<Found> {
-        let query: String = query.chars().take(QUERY_CHARS_MAX).collect();
-        let terms: Vec<Vec<char>> = query
-            .split_whitespace()
-            .map(|t| t.chars().map(fold).collect())
-            .collect();
+        let terms = terms(query);
         if terms.is_empty() {
             return self
                 .menu_order_ids()
@@ -184,6 +180,26 @@ impl Building {
             first,
         )
     }
+}
+
+/// The palette's match of `query` in one `text`, scored as [`Actions::find`] scores a title: every word of
+/// `query` a subsequence of `text`, case folded. `None` when a word does not match or `query` is blank; else the
+/// score (higher is better) and the indices of the matched chars of `text`, sorted, for marking them.
+pub fn match_query(text: &str, query: &str) -> Option<(i32, Vec<usize>)> {
+    let terms = terms(query);
+    if terms.is_empty() {
+        return None;
+    }
+    match_terms(text, &terms)
+}
+
+/// The words of `query`, case folded, after its first [`QUERY_CHARS_MAX`] chars.
+fn terms(query: &str) -> Vec<Vec<char>> {
+    let query: String = query.chars().take(QUERY_CHARS_MAX).collect();
+    query
+        .split_whitespace()
+        .map(|t| t.chars().map(fold).collect())
+        .collect()
 }
 
 /// Every term matched in `text`, each anywhere: the summed score and the matched char indices, sorted.

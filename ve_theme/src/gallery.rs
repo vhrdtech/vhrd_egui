@@ -268,6 +268,7 @@ pub struct PropsGallery {
     layers: [bool; 3],
     selected: usize,
     filter: String,
+    tags: Vec<String>,
 }
 
 impl Default for PropsGallery {
@@ -282,6 +283,7 @@ impl Default for PropsGallery {
             layers: [true, true, false],
             selected: 1,
             filter: String::new(),
+            tags: crate::props::tag_field_gallery_tags(),
         }
     }
 }
@@ -454,6 +456,7 @@ impl PropsGallery {
                                 }
                             });
                     });
+                crate::props::tag_field_gallery(ui, &mut self.tags);
                 SubPane::new("Folded")
                     .default_open(false)
                     .summary("3 settings inside")

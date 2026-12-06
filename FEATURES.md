@@ -855,8 +855,23 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   `RunningBar` (no total), `SkeletonRows` (placeholder rows with a sweep), `ProgressRing` (known value). They run
   in step from the clock and keep a still busy form under reduced motion. UI playground blocks 45 to 48 and 50.
   - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-31 tag-field**: `props::TagField` over `Vec<String>`: chips in a field that grows a row as they wrap;
+- ✅ **THM-31 tag-field**: `props::TagField` over `Vec<String>`: chips in a field that grows a row as they wrap;
   Enter or a comma adds, × or two Backspaces remove, a paste splits, a refused tag says why. UI playground block 53.
+  - Backspace on the empty editor marks the last chip and the line under the field says so; a second removes it.
+  - Refused (a duplicate in any case, past `TAG_CHARS_MAX` / `TAGS_MAX` or the caller's `max_chars` /
+    `max_tags`, the caller's `validate`): the text stays typed and the line under the field says why
+    (`Refused`) while the text is unchanged.
+  - Optional `suggestions` in a list under the field, matched as the palette matches
+    (`ve_basics::actions::match_query`, shared with `Actions::find`), tags left out; arrows pick, Enter or a
+    click adds. Neutral chips; `category` colours a tag from `Palette::cat`. `disabled_because` keeps the chips.
+  - Sizes: field 24 pt, chips 18 pt high, 6 pt padding, pill radius 9 pt, 4 pt gaps, 11 pt text, × 10 pt in a
+    14 pt hit area; a row adds 22 pt.
+  - Not built: the design's optional one-row form for a table cell, ending in `+N` with a popup.
+  - Code: `ve_theme/src/props/tag_field.rs`; the gallery's *Property panel* page, sub-pane *Tags*.
+  - Tests: `ve_theme/tests/props/tag_field.rs` (`tag_field_enter_and_comma_add`, `tag_field_paste_splits`,
+    `tag_field_removes_by_cross_and_two_backspaces`, `tag_field_refusal_says_why`, `tag_field_suggestion_by_keys`,
+    `tag_field_suggestion_by_click`, `tag_field_disabled_says_why`; snapshots `tag_field_rows`,
+    `tag_field_suggestions`); unit tests in `props::tag_field::tests`.
   - Design: P2605 `design/ui-sandbox-ideas.md`.
 - 📋 **THM-32 path-field**: `props::PathField`: a path as clickable steps, edited as text on F2 or a click past the
   end; inner label, browse button firing the caller's picker, middle steps folded into a popup; no I/O inside.

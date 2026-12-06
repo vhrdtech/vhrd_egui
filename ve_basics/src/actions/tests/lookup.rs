@@ -112,3 +112,21 @@ fn the_menu_tree_follows_groups_and_order() {
     let names: Vec<_> = menus.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["View", "Edit", "File", "Help"]);
 }
+
+#[test]
+fn match_query_scores_one_text_as_find_scores_a_title() {
+    let (score, hits) = match_query("Firmware", "fw").expect("f and w are in order");
+    assert_eq!(hits, [0, 4]);
+    let (prefix, _) = match_query("firmware", "fir").expect("a prefix");
+    assert!(prefix > score, "a run at the start beats a spread match");
+    assert_eq!(
+        match_query("FIRMWARE", "ware").map(|(_, h)| h),
+        Some(vec![4, 5, 6, 7])
+    );
+    assert_eq!(match_query("firmware", "wf"), None, "order counts");
+    assert_eq!(
+        match_query("firmware", "  "),
+        None,
+        "a blank query matches nothing"
+    );
+}
