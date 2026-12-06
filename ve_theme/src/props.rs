@@ -35,6 +35,8 @@ use egui::{
     Theme, Ui, UiBuilder, Vec2, Widget, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
 };
 
+mod stepper;
+
 use crate::{Tokens, Tone};
 
 /// Give `ui` (and what it holds) the ve_theme style of its theme: the tokens' visuals, spacing and type scale.
@@ -772,6 +774,12 @@ pub struct ScalarField<'a> {
     tooltip: Option<WidgetText>,
     disabled_because: Option<String>,
     id_salt: Option<Id>,
+    /// The stepper's step (THM-33), see [`ScalarField::stepper`].
+    step: Option<f64>,
+    /// Set by the stepper around the field: the button steps to take, and the step they are made of.
+    pending: (i32, f64),
+    /// The field sits inside its stepper already.
+    inner: bool,
 }
 
 impl<'a> ScalarField<'a> {
@@ -802,7 +810,18 @@ impl<'a> ScalarField<'a> {
             tooltip: None,
             disabled_because: None,
             id_salt: None,
+            step: None,
+            pending: (0, 0.0),
+            inner: false,
         }
+    }
+
+    /// A − and a + button around the field, each step `step`: held, the buttons repeat; the arrow keys step a
+    /// focused field (Shift: a tenth) and so does the wheel over it, only with focus. A button at the range
+    /// limit is disabled and says so on hover.
+    pub fn stepper(mut self, step: f64) -> Self {
+        self.step = Some(step);
+        self
     }
 
     /// The unit at the right (`mm`, `°`, `%`).
@@ -887,6 +906,9 @@ struct Editing {
 
 impl Widget for ScalarField<'_> {
     fn ui(mut self, ui: &mut Ui) -> Response {
+        if let (Some(step), false) = (self.step, self.inner) {
+            return stepper::show(self, step, ui);
+        }
         let t = Tokens::of_ui(ui);
         let theme = theme_of(ui);
         let enabled = ui.is_enabled() && self.disabled_because.is_none();
@@ -911,6 +933,29 @@ impl Widget for ScalarField<'_> {
         let mut editing: Option<Editing> = ui.data(|d| d.get_temp(edit_id));
         if !enabled {
             editing = None;
+        }
+
+        // Stepper: the buttons' steps, the keys and the wheel
+        if enabled && let Some(step) = self.step {
+            let mut n = self.pending.0;
+            if editing.is_none() && response.has_focus() {
+                let unit = if ui.input(|i| i.modifiers.shift) {
+                    step * 0.1
+                } else {
+                    step
+                };
+                n = stepper::keys_and_wheel(ui, &response);
+                self.pending.1 = unit;
+                n += self.pending.0;
+            }
+            if n != 0 {
+                let p = 10f64.powi(self.decimals as i32);
+                let new = self.clamp(((value + n as f64 * self.pending.1) * p).round() / p);
+                if new != value {
+                    value = (self.get_set)(Some(new));
+                    response.mark_changed();
+                }
+            }
         }
 
         // Start typing on a click (not a drag) or Enter while focused

@@ -844,8 +844,10 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   end; inner label, browse button firing the caller's picker, middle steps folded into a popup; no I/O inside.
   UI playground blocks 52 and 8.
   - Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-33 scalar-stepper**: `ScalarField::stepper(step)`: − and + buttons that repeat while held, keys step, the
+- ✅ **THM-33 scalar-stepper**: `ScalarField::stepper(step)`: − and + buttons that repeat while held, keys step, the
   wheel only with focus, a button at its limit disabled with the reason. UI playground block 58.
+  - Code: `ve_theme/src/props/stepper.rs`, `props.rs` (`ScalarField::stepper`); gallery: Property panel sheet;
+    tests in `ve_theme/tests/props.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`.
 - 📋 **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as 64 pt cards with icon, title,
   description and a radio mark; arrows move the pick, disabled cards say why. UI playground block 59.

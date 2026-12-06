@@ -285,3 +285,57 @@ fn facts_settle_when_a_value_grows() {
     let node = h.get_by_label_contains("the same: reviewed");
     assert_eq!(node.rect().left(), x0);
 }
+
+/// The + and − buttons step by `step`; a button at the range limit is disabled
+#[test]
+fn stepper_buttons_step_and_stop_at_limits() {
+    let mut h = harness(1_i32, |ui, v| {
+        ui.add(ScalarField::new(v).stepper(1.0).range(0.0..=2.0));
+    });
+    h.get_by_label("Increase").click();
+    h.run();
+    assert_eq!(*h.state(), 2);
+    assert!(h.get_by_label("Increase").accesskit_node().is_disabled());
+    h.get_by_label("Decrease").click();
+    h.run();
+    h.get_by_label("Decrease").click();
+    h.run();
+    assert_eq!(*h.state(), 0);
+    assert!(h.get_by_label("Decrease").accesskit_node().is_disabled());
+}
+
+/// A focused field steps on the arrow keys; an unfocused one doesn't
+#[test]
+fn stepper_keys_need_focus() {
+    let mut h = harness(5.0_f64, |ui, v| {
+        ui.add(ScalarField::new(v).stepper(0.5).decimals(1));
+    });
+    h.key_press(egui::Key::ArrowUp);
+    h.run();
+    assert_eq!(*h.state(), 5.0);
+    h.get_by_role(egui::accesskit::Role::Slider).focus();
+    h.run();
+    h.key_press(egui::Key::ArrowUp);
+    h.run();
+    assert_eq!(*h.state(), 5.5);
+    h.key_press(egui::Key::ArrowDown);
+    h.run();
+    h.key_press(egui::Key::ArrowDown);
+    h.run();
+    assert_eq!(*h.state(), 4.5);
+}
+
+/// A disabled stepper doesn't step
+#[test]
+fn stepper_disabled_does_not_step() {
+    let mut h = harness(1_i32, |ui, v| {
+        ui.add(
+            ScalarField::new(v)
+                .stepper(1.0)
+                .disabled_because(Some("locked")),
+        );
+    });
+    h.get_by_label("Increase").click();
+    h.run();
+    assert_eq!(*h.state(), 1);
+}

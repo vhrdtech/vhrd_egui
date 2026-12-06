@@ -254,6 +254,7 @@ pub struct PropsGallery {
     width: u8,
     scalar: f64,
     angle: f32,
+    stepper: i32,
     vec3: [f64; 3],
     blend: u8,
     layers: [bool; 3],
@@ -267,6 +268,7 @@ impl Default for PropsGallery {
             width: 2,
             scalar: 7.0,
             angle: 90.0,
+            stepper: 4,
             vec3: [10.1, 7.124, 100.0],
             blend: 0,
             layers: [true, true, false],
@@ -359,6 +361,14 @@ impl PropsGallery {
                                             .decimals(1)
                                             .range(-360.0..=360.0)
                                             .tooltip("Counter-clockwise"),
+                                    )
+                                });
+                                PropertyRow::new("Stepper").show(ui, |ui| {
+                                    ui.add(
+                                        ScalarField::new(&mut self.stepper)
+                                            .stepper(1.0)
+                                            .range(0.0..=8.0)
+                                            .tooltip("Count: − and + hold to repeat"),
                                     )
                                 });
                                 PropertyRow::new("Vec3 property").show(ui, |ui| {
