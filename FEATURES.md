@@ -782,6 +782,49 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   First user: `ve_bits` (BITS-2).
   - Code: `ve_theme/src/tokens.rs` (`FIGURE_DARK`, `FIGURE_LIGHT`).
   - Tests: `figure_pairs_are_categorical_distinct_and_legible` (no alert hue, inks apart, ink legible on its fill).
+- 📋 **THM-23 motion-tokens**: `Tokens::motion` (hover 0.12 s, toggle 0.14 s, panel 0.18 s, loop 1.6 s, out-cubic)
+  and `ve_theme::motion` (`fade`, `toggle`, `Glide`, an animated position), so every animated piece shares its times.
+  - Follows `Style::animation_time` (0: no motion); a slow-motion switch in the shell's Debug window.
+  - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
+- 📋 **THM-24 gradient-painter**: `ve_theme::paint`, meshes whose vertex colours follow a function: n-stop linear
+  gradient over a rounded rectangle, OKLCH hue ramp, conic arc strip, ring along any outline with a radial falloff,
+  additive colour. CPU only, so glow, wgpu, the browser and kittest snapshots all draw it.
+  - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
+- 📋 **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over 0.14 s, a check
+  mark drawn in the knob, a hover ring, a stretch while pressed. UI playground block 7.
+  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself and which bounces once
+  on checking; an indeterminate bar. UI playground block 6.
+  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-27 icon-expand-button**: `IconExpandButton`, a 24 pt icon button that widens into icon and label on hover
+  or focus, painted over its neighbours so nothing moves. UI playground block 1.
+  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-28 gradient-hover-button**: a `primary_button` look whose cover slides off along a slant on hover and
+  reveals a gradient from `primary` to a new `Palette::primary_2`. UI playground block 3.
+  - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-29 spectrum-button**: a variant of THM-28: an OKLCH hue-ramp fill that flows while hovered and a short
+  red, green and blue split of the label on hover-in, drawn with additive mesh colours, no shader.
+  - Needs: THM-28; open: whether the spectrum skips the alert hues. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-30 loading-indicators**: `ve_theme::loading`: `Spinner` (ring with a fading tail), `TypingDots`,
+  `RunningBar` (no total), `SkeletonRows` (placeholder rows with a sweep), `ProgressRing` (known value). They run
+  in step from the clock and keep a still busy form under reduced motion. UI playground blocks 45 to 48 and 50.
+  - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-31 tag-field**: `props::TagField` over `Vec<String>`: chips in a field that grows a row as they wrap;
+  Enter or a comma adds, × or two Backspaces remove, a paste splits, a refused tag says why. UI playground block 53.
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-32 path-field**: `props::PathField`: a path as clickable steps, edited as text on F2 or a click past the
+  end; inner label, browse button firing the caller's picker, middle steps folded into a popup; no I/O inside.
+  UI playground blocks 52 and 8.
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-33 scalar-stepper**: `ScalarField::stepper(step)`: − and + buttons that repeat while held, keys step, the
+  wheel only with focus, a button at its limit disabled with the reason. UI playground block 58.
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as 64 pt cards with icon, title,
+  description and a radio mark; arrows move the pick, disabled cards say why. UI playground block 59.
+  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-35 drop-zone**: `props::DropZone`: a dashed 72 pt box (32 pt one-row form) that lights while files hover
+  the window, returns `egui::DroppedFile`s and fires the caller's picker on click. UI playground block 36.
+  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
 
 ## Widget frame (`FRM`)
 
@@ -1044,6 +1087,10 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - Only software GL is switched: the example windows paint through wgpu on Vulkan.
   - The pixel budgets of ve_dash's `tolerant()` (DASH-21) and ve_frame's `tolerant()` answer the same cause.
   - Refs: as the mesh dashboard app APP-105.
+- 📋 **FRM-20 glow-edge**: `WidgetFrame::edge(Edge::Glow(..))`: a 1.5 pt edge along the frame's outline (rectangle
+  and hexagon) lit by a gradient whose centre follows the pointer (`Follow`), turns (`Spin`) or stays (`Still`);
+  a faint inner wash; the body keeps its size. UI playground block 14.
+  - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
 
 ## Physics layout (`SETL`)
 
@@ -2291,6 +2338,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `ve_theme::install_icon_font` gives the Phosphor glyphs to an app with text faces of its own.
   - Tests: `ve_shell/tests/it/tabs.rs`.
   - Refs: zyablik's REVIEW-29.
+- 📋 **CHR-19 command-palette**: chrome piece K7 (`PALETTE_NOT_BUILT`), refined by UI playground block 60: it opens
+  in place from the top bar's field, marks the matched letters from CHR-1's `find`, glides its selection plate
+  (THM-23) and shows rows of `Chrome::row` with an icon column and key chips, at most 12, the rest scrolling.
+  - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
+- 📋 **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
+  glides 0.18 s to the new row; far moves jump. Side panel, rail, left tabs and the navigation list. UI playground
+  block 42.
+  - Needs: THM-23, CHR-18 side-nav-list. Design: P2605 `design/ui-sandbox-ideas.md`.
 
 ## Bit layouts (`BITS`)
 
