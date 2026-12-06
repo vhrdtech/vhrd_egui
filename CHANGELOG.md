@@ -15,6 +15,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_demo`: the top bar page drives the window's own bar; a right panel; no side panel page (PLT-14).
 - **Breaking:** `ve_shell::ShellOutput` gains `right_clicked` (CHR-21).
 
+### Fixed
+
+- Snapshot tests render the same run per crate and in the workspace: egui's fallback fonts in both (PLT-16).
+
 ## [0.46.0] - 2026-12-06
 
 ### Added
