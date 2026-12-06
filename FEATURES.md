@@ -859,9 +859,16 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
 - 📋 **THM-27 icon-expand-button**: `IconExpandButton`, a 24 pt icon button that widens into icon and label on hover
   or focus, painted over its neighbours so nothing moves. UI playground block 1.
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-28 gradient-hover-button**: a `primary_button` look whose cover slides off along a slant on hover and
-  reveals a gradient from `primary` to a new `Palette::primary_2`. UI playground block 3.
-  - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-28 gradient-hover-button**: `GradientButton`, a `primary_button` look whose `primary` cover slides off along
+  a 13 pt slant (`SLANT`) over the panel time on hover or focus and reveals a gradient from `primary` to the new
+  `Palette::primary_2`. UI playground block 3.
+  - One label colour (`Tokens::on(primary)`), AA on both ends and between (unit test). `disabled_because` greys it
+    and the tooltip says why. The sweep and its repaints come from THM-23, the gradient from THM-24.
+  - `cover_polygon` is the covered part of the rounded rectangle, for THM-29 spectrum-button.
+  - Code: `ve_theme/src/gradient_button.rs`; `primary_2` in `tokens.rs`; the Widgets sheet, section *Buttons*.
+  - Tests: `gradient_button::tests` (AA across the gradient, cover all/none/half, slant); `ve_theme/tests/ui/gradient_button.rs`
+    (click, disabled, sweep frames normal and ×4, snapshots `gradient_button_{dark,light}`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 - 📋 **THM-29 spectrum-button**: a variant of THM-28 that emulates a prism: white light enters at the sweep's slant
   and fans out by wavelength (Cauchy dispersion, CIE 1931 colours of 12 wavelength samples, mixed additively, so
   overlaps stay white and edges turn to fringes); on hover-in the label splits the same way and settles. Full
