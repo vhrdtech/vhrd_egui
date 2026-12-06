@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the workspace takes eframe, egui and egui_kittest with `default-features = false`; each crate turns on what it uses (PLT-15).
+- `ve_app`: AccessKit (screen reader support) is the cargo feature `screen_reader`, on by default; `default-features = false` drops zbus (PLT-15).
+
 ## [0.42.0] - 2026-12-06
 
 ### Added

@@ -38,9 +38,9 @@ members = [
 unsafe_code = "forbid"
 
 [workspace.dependencies]
-egui = "0.36"
-eframe = "0.36"
-egui_kittest = "0.36"
+egui = { version = "0.36", default-features = false }
+eframe = { version = "0.36", default-features = false }
+egui_kittest = { version = "0.36", default-features = false }
 egui-wgpu = { version = "0.36", default-features = false }
 egui_tiles = "0.17"
 log = "0.4"

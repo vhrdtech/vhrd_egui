@@ -31,7 +31,7 @@ ve_backdrop = { path = "../ve_backdrop", version = "0.42" }
 ve_basics = { path = "../ve_basics", version = "0.42" }
 ve_dash = { path = "../ve_dash", version = "0.42" }
 ve_frame = { path = "../ve_frame", version = "0.42" }
-eframe = { workspace = true, features = ["wgpu"] }
+eframe = { workspace = true, features = ["default_fonts", "wayland", "wgpu", "x11"] }
 egui_kittest = { workspace = true, features = ["wgpu", "eframe"] }
 ve_theme = { path = "../ve_theme", version = "0.42" }
 

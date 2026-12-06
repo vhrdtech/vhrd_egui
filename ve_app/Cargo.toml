@@ -8,6 +8,13 @@ authors.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["screen_reader"]
+# Screen reader support: eframe's AccessKit bridge, which exposes the UI to the OS accessibility service. On Linux it
+# pulls in the D-Bus stack (zbus), a sizeable part of a clean build. An app that doesn't need it takes ve_app with
+# `default-features = false`.
+screen_reader = ["eframe/accesskit"]
+
 [dependencies]
 egui.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
@@ -27,7 +34,7 @@ ve_widget = { path = "../ve_widget", version = "0.42" }
 [dev-dependencies]
 # the eframe options the example starts from (vsync off on Wayland, PLT-11)
 ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
-eframe = { workspace = true, features = ["persistence", "wgpu"] }
+eframe = { workspace = true, features = ["default_fonts", "persistence", "wayland", "wgpu", "x11"] }
 egui_kittest = { workspace = true, features = ["eframe", "snapshot", "wgpu"] }
 ve_alloc_count = { path = "../ve_alloc_count" }
 ve_basics = { path = "../ve_basics", features = ["test-support"] }

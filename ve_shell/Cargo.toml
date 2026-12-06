@@ -18,6 +18,8 @@ ve_dash = { path = "../ve_dash", version = "0.42", features = ["serde"] }
 ve_theme = { path = "../ve_theme", version = "0.42", features = ["serde"] }
 
 [dev-dependencies]
+# the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)
+egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 ve_alloc_count = { path = "../ve_alloc_count" }
 ve_basics = { path = "../ve_basics", features = ["test-support"] }
