@@ -4,7 +4,8 @@
 use egui::Ui;
 use ve_basics::actions::Fired;
 use ve_dash::{BarOutput, Item};
-use ve_theme::panel::{Icon, PanelResponse};
+use ve_theme::Tone;
+use ve_theme::panel::{Icon, PanelBuilder, PanelResponse};
 use ve_theme::split::Split;
 use ve_theme::topbar::TopBarOutput;
 
@@ -25,6 +26,13 @@ pub(crate) struct PanelFill<'a> {
 }
 
 type DrawTab<'a> = Box<dyn FnOnce(&mut Ui, &str) + 'a>;
+type BuildList<'a> = Box<dyn FnOnce(&mut PanelBuilder<String>) + 'a>;
+
+/// The right panel as a list this frame: its title and what adds its rows.
+pub(crate) struct ListFill<'a> {
+    pub title: &'a str,
+    pub build: BuildList<'a>,
+}
 
 /// The left panel as tabs this frame: the tabs on its rail and what draws the picked one.
 pub(crate) struct TabsFill<'a> {
@@ -49,6 +57,8 @@ pub struct Tab {
     pub(crate) name: String,
     pub(crate) summary: Option<String>,
     pub(crate) count: u32,
+    /// Its status light.
+    pub(crate) light: Option<Tone>,
     /// The caption of the group it sits in, in a navigation list.
     pub(crate) group: Option<String>,
     /// A place whose centre is the body's (the tiles of a `ve_app` shell), in a navigation list.
@@ -65,9 +75,17 @@ impl Tab {
             name: name.into(),
             summary: None,
             count: 0,
+            light: None,
             group: None,
             body: false,
         }
+    }
+
+    /// In a navigation list ([`Slots::nav`]): a status light at the row's end, drawn in the shell's light
+    /// style (dot, perforated or app lights).
+    pub fn light(mut self, tone: Tone) -> Self {
+        self.light = Some(tone);
+        self
     }
 
     /// In a navigation list ([`Slots::nav`]): the place sits under `caption`, with the places before and after
@@ -136,6 +154,7 @@ pub struct Slots<'a> {
     pub(crate) left_tabs: Option<TabsFill<'a>>,
     pub(crate) nav: Option<NavFill<'a>>,
     pub(crate) right: Option<PanelFill<'a>>,
+    pub(crate) right_list: Option<ListFill<'a>>,
     pub(crate) centre: Option<Centre<'a>>,
 }
 
@@ -255,6 +274,21 @@ impl<'a> Slots<'a> {
         self
     }
 
+    /// The right side panel as a list of `ve_theme` panel rows (icons, lights, counts, folding groups), with a
+    /// filter and, collapsed, a rail of the icons; the row clicked comes back as
+    /// [`ShellOutput::right_clicked`]. It takes the place of [`Self::right`].
+    pub fn right_list(
+        mut self,
+        title: &'a str,
+        build: impl FnOnce(&mut PanelBuilder<String>) + 'a,
+    ) -> Self {
+        self.right_list = Some(ListFill {
+            title,
+            build: Box::new(build),
+        });
+        self
+    }
+
     /// The centre is the app's one view (a single-view app), in place of what the [`crate::Body`] draws there;
     /// the body still draws over it (`ve_app`: floating widgets, other OS windows).
     pub fn centre(mut self, add: impl FnOnce(&mut Ui) + 'a) -> Self {
@@ -293,4 +327,6 @@ pub struct ShellOutput {
     pub left: Option<PanelResponse<()>>,
     /// The right side panel's response, when there is one.
     pub right: Option<PanelResponse<()>>,
+    /// The row of the right panel's list ([`Slots::right_list`]) clicked this frame.
+    pub right_clicked: Option<String>,
 }
