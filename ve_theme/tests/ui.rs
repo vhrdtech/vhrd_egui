@@ -7,6 +7,8 @@
 #[cfg(feature = "icons")]
 #[path = "ui/command_palette.rs"]
 mod command_palette;
+#[path = "ui/gradient_button.rs"]
+mod gradient_button;
 #[cfg(feature = "phosphor")]
 #[path = "ui/icon_expand.rs"]
 mod icon_expand;

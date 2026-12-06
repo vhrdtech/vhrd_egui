@@ -123,6 +123,7 @@ impl Gallery {
             ui.danger_button("Delete", "Danger button: destroys something; say what");
             ui.add_enabled(false, egui::Button::new("Disabled"));
         });
+        crate::gradient_button::gallery(ui);
         ui.horizontal(|ui| {
             for (i, name) in ["Overview", "Signals", "Log"].into_iter().enumerate() {
                 if ui.selectable_label(self.selected == i, name).clicked() {
@@ -278,6 +279,7 @@ pub struct PropsGallery {
     #[cfg(feature = "phosphor")]
     icon_clicks: u32,
     paths: [String; 4],
+    dropped: Vec<String>,
 }
 
 impl Default for PropsGallery {
@@ -295,6 +297,7 @@ impl Default for PropsGallery {
             tags: crate::props::tag_field_gallery_tags(),
             #[cfg(feature = "phosphor")]
             icon_clicks: 0,
+            dropped: Vec::new(),
             paths: [
                 "/home/ana/captures/bench-2/can0".to_owned(),
                 "/srv/lab/data/2026/12/rig-a/run-14/raw".to_owned(),
@@ -476,6 +479,8 @@ impl PropsGallery {
                 crate::props::tag_field_gallery(ui, &mut self.tags);
                 #[cfg(feature = "phosphor")]
                 crate::props::icon_expand_gallery(ui, &mut self.icon_clicks);
+                crate::props::switch_gallery(ui);
+                crate::props::drop_zone_gallery(ui, &mut self.dropped);
                 SubPane::new("Paths")
                     .summary("4 fields")
                     .show(ui, |ui| paths_ui(ui, &mut self.paths));
