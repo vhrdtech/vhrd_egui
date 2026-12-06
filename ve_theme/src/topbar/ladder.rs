@@ -48,6 +48,9 @@ pub(crate) struct Widths {
     /// Window controls at the right and at the left end.
     pub controls_right: f32,
     pub controls_left: f32,
+    /// The side panels' toggles at the left and the right end, with their gaps; they never fold.
+    pub toggle_left: f32,
+    pub toggle_right: f32,
     /// Whether the wordmark may go: only with a logo left to carry the menu.
     pub wordmark_may_go: bool,
 }
@@ -126,6 +129,7 @@ impl Plan {
         };
         2.0 * w.edge
             + w.controls_left
+            + w.toggle_left
             + w.logo
             + wordmark
             + menus
@@ -136,6 +140,7 @@ impl Plan {
             + items(&w.right[w.right.len() - self.right_shown..])
             + badge
             + items(&w.globals[w.globals.len() - self.globals_shown..])
+            + w.toggle_right
             + w.controls_right
     }
 }
@@ -295,6 +300,8 @@ mod tests {
             globals: vec![32.0, 32.0],
             controls_right: 132.0,
             controls_left: 0.0,
+            toggle_left: 0.0,
+            toggle_right: 0.0,
             wordmark_may_go: true,
         }
     }

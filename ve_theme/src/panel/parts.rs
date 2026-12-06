@@ -269,16 +269,14 @@ fn header<K: RowKey>(
         {
             state.floating = false;
         }
-        let hide = bar_button(
-            &mut bar,
-            t,
-            "×",
-            &format!("Hide {}", panel.title),
-            "Hide (Ctrl+Shift+B); its tab on the edge brings it back",
-        );
+        let tip = match &panel.restored_from {
+            Some(control) => format!("Hide (Ctrl+Shift+B); {control} brings it back"),
+            None => "Hide (Ctrl+Shift+B); its tab on the edge brings it back".to_owned(),
+        };
+        let hide = bar_button(&mut bar, t, "×", &format!("Hide {}", panel.title), &tip);
         if hide.clicked() {
             state.hide();
-            if hide.has_focus() {
+            if hide.has_focus() && panel.restored_from.is_none() {
                 super::focus_next(ui, panel.id, super::FocusNext::EdgeTab);
             }
         }

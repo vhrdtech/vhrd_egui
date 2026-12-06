@@ -163,8 +163,24 @@ pub mod own {
     /// A tape (a recording) with the play mark in the accent.
     pub static TAPE: SvgIcon = SvgIcon::new("tape", include_str!("../../icons/tape.svg"));
 
+    /// A window with its left side panel: the toggle of a left panel.
+    pub static SIDEBAR_LEFT: SvgIcon =
+        SvgIcon::new("sidebar-left", include_str!("../../icons/sidebar-left.svg"));
+    /// A window with its right side panel: the toggle of a right panel.
+    pub static SIDEBAR_RIGHT: SvgIcon = SvgIcon::new(
+        "sidebar-right",
+        include_str!("../../icons/sidebar-right.svg"),
+    );
+
     /// Every icon of this module.
-    pub static ALL: [&SvgIcon; 4] = [&CAN_FRAME, &PROBE, &DONGLE, &TAPE];
+    pub static ALL: [&SvgIcon; 6] = [
+        &CAN_FRAME,
+        &PROBE,
+        &DONGLE,
+        &TAPE,
+        &SIDEBAR_LEFT,
+        &SIDEBAR_RIGHT,
+    ];
 }
 
 /// An icon: a Phosphor glyph or (feature `icons`) an SVG icon.

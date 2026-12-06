@@ -161,6 +161,7 @@ pub struct TopBar<'a> {
     globals: &'a [&'a str],
     left: Vec<SlotItem<'a>>,
     right: Vec<SlotItem<'a>>,
+    toggles: [Option<&'a str>; 2],
 }
 
 /// Something wrong in what the app gave the bar; the bar still draws, with a `crit` box where an icon is
@@ -232,6 +233,7 @@ impl<'a> TopBar<'a> {
             globals: &[],
             left: Vec::new(),
             right: Vec::new(),
+            toggles: [None, None],
         }
     }
 
@@ -269,6 +271,14 @@ impl<'a> TopBar<'a> {
     /// with the action's icon (`crate::icons::Icon::named`); one without a known icon is a [`Problem`].
     pub fn globals(mut self, ids: &'a [&'a str]) -> Self {
         self.globals = ids;
+        self
+    }
+
+    /// The side panels' toggles, by action id (toggle actions such as `view.left_panel`): the left one first
+    /// in the bar, the right one last before the window controls. Each is a square button with its action's
+    /// icon, pressed while the action is checked. They never fold, so a hidden panel is one click away.
+    pub fn panel_toggles(mut self, left: Option<&'a str>, right: Option<&'a str>) -> Self {
+        self.toggles = [left, right];
         self
     }
 
@@ -438,6 +448,16 @@ impl<'a> TopBar<'a> {
             } else {
                 0.0
             },
+            toggle_left: if self.toggles[0].is_some() {
+                cx.square_width() + t.space.s
+            } else {
+                0.0
+            },
+            toggle_right: if self.toggles[1].is_some() {
+                cx.square_width() + t.space.s
+            } else {
+                0.0
+            },
             wordmark_may_go: has_logo,
         }
     }
@@ -512,6 +532,10 @@ impl<'a> TopBar<'a> {
             x = cx.window_controls(ui, x, true);
         }
         x += w.edge;
+        if let Some(id) = self.toggles[0] {
+            self.toggle(ui, cx, x, id, out);
+            x += w.toggle_left;
+        }
         let has_logo = !matches!(self.brand.logo, Logo::None);
         let collapsed = !plan.menu_row;
         let kind = self.settings.menu_button;
@@ -586,6 +610,11 @@ impl<'a> TopBar<'a> {
             rx = cx.window_controls(ui, rx, false);
         }
         rx -= w.edge - t.space.s;
+        if let Some(id) = self.toggles[1] {
+            rx -= cx.square_width();
+            self.toggle(ui, cx, rx, id, out);
+            rx -= t.space.s;
+        }
         let shown = &self.globals[self.globals.len() - plan.globals_shown..];
         for &gid in shown.iter().rev() {
             rx -= cx.square_width();
@@ -618,6 +647,14 @@ impl<'a> TopBar<'a> {
             }
         }
         rx
+    }
+
+    /// A panel toggle's button at `x`: a global action's.
+    fn toggle(&mut self, ui: &mut Ui, cx: &Ctx, x: f32, id: &str, out: &mut TopBarOutput) {
+        match self.actions.as_deref_mut() {
+            Some(actions) => cx.global(ui, x, id, actions, out),
+            None => out.problems.push(Problem::UnknownAction(id.to_owned())),
+        }
     }
 
     /// The centre between `left_end` and `rx`: the field, or style A's title. The field is centred on the

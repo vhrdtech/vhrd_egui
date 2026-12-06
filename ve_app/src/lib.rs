@@ -40,7 +40,8 @@
 //!   shell's *File* (Settings, Quit), *View* (Open widget, the panels, theme, reset layout), *Windows* (Debug,
 //!   center), *Help* (About, reset UI memory), and the app's own ([`ShellOptions::actions`]).
 //! - Side panels (`ve_theme::panel::SidePanel`, CHR-6): a left and a right one, each docking, floating,
-//!   collapsing to its rail, hiding behind an edge tab and resizing; their places and widths are saved.
+//!   collapsing to its rail, hiding (its toggle at the top bar's end brings it back) and resizing; their places
+//!   and widths are saved.
 //! - Bottom bar (`ve_dash::BottomBar`, CHR-5): the app's items, the session's messages ([`Shell::messages`]),
 //!   background jobs ([`Shell::jobs`]) and the frame-time readout.
 //! - Windows (WID-8): Settings (`ve_theme::settings::SettingsPanel`, CHR-10: appearance, density, the bars, the
@@ -126,7 +127,7 @@ pub struct ShellOptions {
     /// Which registered widgets the open-widget menus offer, e.g. by [`ve_widget::WidgetInfo::tags`].
     pub widget_filter: fn(&ve_widget::WidgetInfo) -> bool,
     /// Contents of the left side panel (`ve_theme::panel::SidePanel`: docks left or right, floats, collapses to
-    /// its rail, hides behind an edge tab, resizes); [`Slots::left`] gives it per frame instead.
+    /// its rail, hides behind its top-bar toggle, resizes); [`Slots::left`] gives it per frame instead.
     pub side_panel: Option<UiFn>,
     /// Contents of the right side panel; [`Slots::right`] gives it per frame instead.
     pub right_panel: Option<UiFn>,

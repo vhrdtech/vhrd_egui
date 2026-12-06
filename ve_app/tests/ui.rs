@@ -346,9 +346,16 @@ fn a_tiled_widget_has_one_row_of_chrome() {
     for label in ["status: idle", "info", "width: auto", "height: auto", "☰"] {
         in_bar(label);
     }
-    assert_eq!(h.query_all_by_label("☰").count(), 1, "one ☰: the active widget's");
+    assert_eq!(
+        h.query_all_by_label("☰").count(),
+        1,
+        "one ☰: the active widget's"
+    );
     let body = h.get_by_label("Busy").rect();
-    assert!(body.top() >= bar.bottom(), "the body {body:?} starts under the bar {bar:?}");
+    assert!(
+        body.top() >= bar.bottom(),
+        "the body {body:?} starts under the bar {bar:?}"
+    );
     h.get_by_label("width: auto").click();
     h.run();
     let sizes: Vec<_> = h.state().frames().map(|f| f.size).collect();
@@ -752,8 +759,8 @@ fn repaint_causes_are_recorded() {
 }
 
 /// The shell's side panel (CHR-6): its « collapses it to the rail, » opens it, *View → Left panel* hides it
-/// behind its edge tab and the tab brings it back; the rail survives a restart, and a save from before the panel
-/// (`side_panel_open`) still loads.
+/// and its toggle at the top bar's left end brings it back, with no tab on the window's edge (CHR-17); the rail
+/// survives a restart, and a save from before the panel (`side_panel_open`) still loads.
 #[test]
 fn side_panel_collapses_hides_and_is_restored() {
     let mut h = harness(options());
@@ -773,11 +780,16 @@ fn side_panel_collapses_hides_and_is_restored() {
     click(&mut h, "View");
     click(&mut h, "Left panel");
     assert!(h.query_by_label("Navigation menu").is_none(), "hidden");
-    h.get_by_label("Show Navigation").click();
-    h.run();
+    assert!(h.query_by_label("Show Navigation").is_none(), "no edge tab");
+    let toggle = button(&h, "Left panel").expect("the toggle in the top bar");
+    assert!(
+        toggle.x < 40.0 && toggle.y < 40.0,
+        "at the bar's left end: {toggle:?}"
+    );
+    pclick(&mut h, toggle);
     assert!(
         h.query_by_label("Navigation menu").is_some(),
-        "the tab brings it back"
+        "the toggle brings it back"
     );
 
     h.get_by_label("Collapse Navigation").click();

@@ -181,7 +181,7 @@ impl<'a> Slots<'a> {
 
     /// The left side panel as tabs: a rail of their icons beside the picked one's content, drawn by `add` given
     /// its id; collapsed, only the rail shows and a click on an icon opens that tab. It takes the place of
-    /// [`Self::left`]; `title` names the panel on its edge tab and in its menus. The picked tab is kept with the
+    /// [`Self::left`]; `title` names the panel in its menus. The picked tab is kept with the
     /// layout; the host moves it with [`crate::Shell::open_left_tab`]. With no tabs the panel is not drawn.
     pub fn left_tabs(
         mut self,

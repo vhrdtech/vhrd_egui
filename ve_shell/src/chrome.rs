@@ -48,6 +48,7 @@ pub(crate) fn top_bar(
     right: Vec<TopItem<'_>>,
 ) -> TopBarOutput {
     let height = Tokens::of_ui(ui).chrome.top_bar;
+    let [has_left, has_right] = shell.options.panels();
     let Shell {
         options,
         state,
@@ -66,7 +67,11 @@ pub(crate) fn top_bar(
         .show(ui, |ui| {
             let mut bar = TopBar::new(&brand, &state.top_bar)
                 .menus(actions)
-                .globals(actions::GLOBALS);
+                .globals(actions::GLOBALS)
+                .panel_toggles(
+                    has_left.then_some(actions::LEFT_PANEL),
+                    has_right.then_some(actions::RIGHT_PANEL),
+                );
             if let Some(d) = options.desktop {
                 bar = bar.desktop(d);
             }
@@ -253,6 +258,7 @@ fn tabs_panel(
     let ids: Vec<&str> = tabs.iter().map(|t| t.id.as_str()).collect();
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
     let out = SidePanel::<()>::new("ve_shell_side_panel", title)
+        .restored_from(restore_control(true))
         .settings(settings)
         .views(views)
         .show_view_ui(ui, state, |ui, view| {
@@ -276,9 +282,18 @@ fn panel(
     keys: bool,
 ) -> PanelResponse<()> {
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
-    let mut p = SidePanel::<()>::new(id, fill.title);
+    let mut p = SidePanel::<()>::new(id, fill.title).restored_from(restore_control(keys));
     if !keys {
         p = p.keys(None, None);
     }
     p.show_ui(ui, state, fill.add)
+}
+
+/// What brings a hidden panel back: its toggle in the top bar, at the bar's end on the panel's side.
+fn restore_control(left: bool) -> &'static str {
+    if left {
+        "the panel button at the top bar's left end"
+    } else {
+        "the panel button at the top bar's right end"
+    }
 }

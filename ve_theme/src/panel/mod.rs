@@ -106,7 +106,7 @@ pub struct PanelResponse<K> {
     pub shown: Shown,
     /// Whether it floats.
     pub floating: bool,
-    /// The panel's rectangle, the edge tab's while hidden.
+    /// The panel's rectangle, the edge tab's while hidden ([`Rect::NOTHING`] without one).
     pub rect: Rect,
 }
 
@@ -147,6 +147,8 @@ pub struct SidePanel<'a, K> {
     custom: Option<Content<'a>>,
     collapse_key: Option<KeyboardShortcut>,
     hide_key: Option<KeyboardShortcut>,
+    /// What brings the panel back once hidden, when not its edge tab ([`Self::restored_from`]).
+    restored_from: Option<String>,
 }
 
 impl<'a, K: RowKey> SidePanel<'a, K> {
@@ -171,7 +173,15 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 Modifiers::COMMAND | Modifiers::SHIFT,
                 Key::B,
             )),
+            restored_from: None,
         }
+    }
+
+    /// Hidden, the panel leaves no tab on its edge: the host has its own control that brings it back, named
+    /// in the hide button's tooltip ("the left panel button in the top bar").
+    pub fn restored_from(mut self, control: impl Into<String>) -> Self {
+        self.restored_from = Some(control.into());
+        self
     }
 
     /// What the rows are, plural, for the footer and the filter's hint ("tracks").
@@ -299,6 +309,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         let mut out = PanelResponse::new(state);
         let shown = fit_shown(&t, state, bounds);
         out.rect = match (self.settings.form, shown) {
+            (_, Shown::Hidden) if self.restored_from.is_some() => Rect::NOTHING,
             (_, Shown::Hidden) => parts::edge_tab(ui, &t, self.id, &self.title, state, bounds),
             (PanelForm::RailOnly, _) | (_, Shown::Rail) => {
                 self.docked_rail(ui, &t, state, &groups, &mut out)
@@ -326,7 +337,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 }
             } else {
                 state.hide();
-                if inside {
+                if inside && self.restored_from.is_none() {
                     focus_next(ui, self.id, FocusNext::EdgeTab);
                 }
             }

@@ -8,10 +8,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_frame::WidgetFrame::header_shown` and `show_controls`: the header's controls drawn elsewhere, such as a tab bar (WID-14).
+- `ve_theme`: `TopBar::panel_toggles`, `SidePanel::restored_from`, icons `sidebar-left` and `sidebar-right` (CHR-17).
 
 ### Changed
 
 - `ve_app`: the tiles' tab bar is the frame header; a tiled widget takes one row, not two (WID-14).
+- `ve_shell`: each side panel has a toggle at its end of the top bar; hidden, it leaves no edge tab (CHR-17).
 
 ## [0.45.0] - 2026-12-06
 

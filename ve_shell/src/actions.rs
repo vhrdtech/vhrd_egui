@@ -10,7 +10,7 @@ pub const SETTINGS: &str = "app.settings";
 pub const QUIT: &str = "app.quit";
 /// The theme switch on the top bar: dark and light in turn.
 pub const THEME: &str = "view.theme";
-/// *View → Left panel*: show the left side panel or hide it behind its edge tab.
+/// *View → Left panel*, and its toggle at the top bar's left end: show the left side panel or hide it.
 pub const LEFT_PANEL: &str = "view.left_panel";
 /// *View → Right panel*: the same for the right one.
 pub const RIGHT_PANEL: &str = "view.right_panel";
@@ -82,7 +82,8 @@ pub(crate) fn shell_actions(left: bool, right: bool) -> Vec<Action> {
                 .group("View")
                 .order(20)
                 .toggle()
-                .help("Show the left side panel, or hide it behind its edge tab"),
+                .icon("sidebar-left")
+                .help("Show the left side panel, or hide it; this button stays"),
         );
     }
     if right {
@@ -91,7 +92,8 @@ pub(crate) fn shell_actions(left: bool, right: bool) -> Vec<Action> {
                 .group("View")
                 .order(30)
                 .toggle()
-                .help("Show the right side panel, or hide it behind its edge tab"),
+                .icon("sidebar-right")
+                .help("Show the right side panel, or hide it; this button stays"),
         );
     }
     list

@@ -2146,6 +2146,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `light`, `Count` with an unread pill, `selected`, `disabled_because`, `tooltip`); one model in two widths, the list
     and its rail of groups.
   - Header: title, the app's `actions`, the ⋯ menu (dock left or right, float, collapse to rail, hide, reset width).
+  - Hidden, it leaves a vertical tab on its edge, or nothing with `restored_from(control)` for a host with its own
+    toggle (CHR-17).
     Filter: `/` focuses, matches marked, the rest folds into "Not matching N", Esc clears.
   - Keyboard: ↑ ↓ move, ← → fold, Enter picks, `row_menu` on right click, a disabled row is a Tab stop showing why;
     Ctrl+B to the rail, Ctrl+Shift+B hides (`keys` changes them).
@@ -2169,7 +2171,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     face, so `icons::ph::GEAR_SIX` works in a label; MIT, `ve_theme/fonts/LICENSE-Phosphor.txt`.
   - Feature `icons` (default, adds resvg): SVG icons with `class="f-ink"` fills and `class="s-accent"` strokes (`Slot`:
     ink, muted, accent, good, warn, crit); the set in `ve_theme/icons/` (`icons::own`: `CAN_FRAME`, `PROBE`, `DONGLE`,
-    `TAPE`); an app adds its own with `SvgIcon::new(name, include_str!(..))`.
+    `TAPE`, `SIDEBAR_LEFT`, `SIDEBAR_RIGHT`); an app adds its own with `SvgIcon::new(name, include_str!(..))`.
   - Checked at load, each break a typed `IconError` (unknown class, unslotted shape, view box not square, text, images,
     gradients, clips, masks, filters, past `SVG_BYTES_MAX`, `ELEMENTS_MAX` or `LAYERS_MAX` 16; `RASTER_BYTES_MAX` 4 MiB
     at render).
@@ -2189,7 +2191,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Slots, left to right: macOS window controls, the brand (`Brand`: name, `BuildInfo`, description; `Logo::None`,
     `Image`, `Themed`, `Placeholder`), the menus from the action registry (CHR-1), the app's `left` items, the command
     field (document name and unsaved dot), the app's `right` items, the build badge (opens `ve_basics::AppMenu`), the
-    global actions (`globals`, icons by `Icon::named`), the window controls by `Desktop::detect`.
+    global actions (`globals`, icons by `Icon::named`), the window controls by `Desktop::detect`; the side panels'
+    toggles at both ends (`panel_toggles`, CHR-17).
   - Everything is an action: menu entries fire with `Source::Menu`, global actions and the field with `Source::Toolbar`;
     the field and *Command palette* fire `app.palette` (`palette_action`, Ctrl K).
   - `TopBarOutput`: `app_menu`, `refused`, `problems` (`Problem::UnknownAction`, `UnknownIcon`), `folded`. The empty bar
@@ -2302,6 +2305,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `ve_theme::install_icon_font` gives the Phosphor glyphs to an app with text faces of its own.
   - Tests: `ve_shell/tests/it/tabs.rs`.
   - Refs: zyablik's REVIEW-29.
+- ✅ **CHR-17 top-bar-panel-toggles**: each side panel has a toggle at its end of the top bar; hidden, it leaves
+  nothing else on screen.
+  - `TopBar::panel_toggles(left, right)` takes toggle action ids: square buttons with the action's icon, pressed
+    while it is checked, first and last in the bar; they never fold.
+  - `ve_shell` passes `LEFT_PANEL` and `RIGHT_PANEL` (icons `sidebar-left`, `sidebar-right`) and draws its panels
+    with `SidePanel::restored_from`, so a hidden panel has no edge tab; the hide button's tooltip names the toggle.
+  - Code: `ve_theme/src/topbar/mod.rs`, `ve_theme/src/panel/mod.rs`, `ve_shell/src/chrome.rs`.
+  - Tests: `ve_app/tests/ui.rs` (`side_panel_collapses_hides_and_is_restored`); snapshots `shell_*`, `slots_*`.
 
 ## Bit layouts (`BITS`)
 

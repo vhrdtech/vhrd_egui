@@ -28,7 +28,8 @@
 //!   shell's *File* (Settings, Quit), *View* (the panels, theme), *Windows* (Debug, center), *Help* (About, reset
 //!   UI memory), and the app's own ([`ShellOptions::actions`]).
 //! - Side panels (`ve_theme::panel::SidePanel`, CHR-6): a left and a right one, each docking, floating,
-//!   collapsing to its rail, hiding behind an edge tab and resizing; their places and widths are saved.
+//!   collapsing to its rail, hiding (its toggle at the top bar's end brings it back) and resizing; their places
+//!   and widths are saved.
 //! - Bottom bar (`ve_dash::BottomBar`, CHR-5): the app's items, the session's messages ([`Shell::messages`]),
 //!   background jobs ([`Shell::jobs`]) and the frame-time readout.
 //! - The centre: what the app gives in [`Slots`] (one view, or two with a [`ve_theme::split::Split`] whose
@@ -108,7 +109,7 @@ pub struct ShellOptions {
     pub resets: String,
     /// Contents of the left side panel; [`Slots::left`] gives it per frame instead.
     pub side_panel: Option<UiFn>,
-    /// The left side panel's title, in its header and on its edge tab.
+    /// The left side panel's title, in its header and its menus.
     pub side_panel_title: String,
     /// Contents of the right side panel; [`Slots::right`] gives it per frame instead.
     pub right_panel: Option<UiFn>,
@@ -272,7 +273,7 @@ impl ShellOptions {
     }
 
     /// Whether the app has a left and a right panel.
-    fn panels(&self) -> [bool; 2] {
+    pub(crate) fn panels(&self) -> [bool; 2] {
         [
             self.side_panel.is_some() || self.slot_panels[0],
             self.right_panel.is_some() || self.slot_panels[1],
@@ -397,7 +398,7 @@ impl Shell {
         self.state.left_tab.as_deref()
     }
 
-    /// Picks the left panel's tab `id` and opens the panel, also from its rail or its edge tab: for the host to
+    /// Picks the left panel's tab `id` and opens the panel, also from its rail or hidden: for the host to
     /// show something there that waits on the person.
     pub fn open_left_tab(&mut self, id: impl Into<String>) {
         self.state.left_tab = Some(id.into());
@@ -581,7 +582,7 @@ impl Shell {
 /// What *Reset storage to defaults* puts back of the shell, for its confirm dialog ([`ShellOptions::resets`]).
 pub const RESETS: &str = "the panels, the splits, the bars, the open windows and the theme switch";
 
-/// Show a panel (open, or on its rail as it was) or hide it behind its edge tab.
+/// Show a panel (open, or on its rail as it was) or hide it; its toggle in the top bar stays.
 fn toggle_panel(panel: &mut ve_theme::panel::SidePanelState) {
     if panel.shown == ve_theme::panel::Shown::Hidden {
         panel.unhide();
