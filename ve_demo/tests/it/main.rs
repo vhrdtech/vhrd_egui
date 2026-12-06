@@ -6,6 +6,7 @@
 
 mod bits;
 mod frame;
+mod glow;
 mod pie;
 mod settle;
 mod shell;

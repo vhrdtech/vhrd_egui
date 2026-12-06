@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme::motion`: `Tokens::motion` durations and easing, `fade`, `toggle`, `Glide`; slow-motion switch in the Debug window (THM-23).
 - `ve_theme::props::ScalarField::stepper`: − and + buttons that repeat while held, keys, wheel with focus, limits say why (THM-33).
 - `ve_theme::props::TagField`: removable tag chips that wrap, refusals that say why, suggestions; `ve_basics::actions::match_query` (THM-31).
+- `ve_frame::WidgetFrame::edge`: `Edge::Glow` lights the frame's edge from the pointer, a spin or a corner (FRM-20).
 - `ve_theme::paint`: gradient meshes: n-stop linear, OKLCH hue ramp, conic arc, ring with falloff, additive light (THM-24).
 - `ve_theme::props::PathField`: a path as clickable steps, typed on F2, middle steps folded into a menu (THM-32).
 - `ve_shell::Slots::right_list`: the right panel as a list of rows with a rail, like the left (CHR-21).

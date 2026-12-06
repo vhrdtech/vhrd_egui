@@ -14,6 +14,8 @@
 //! gathers around the frames, more around the floating ones and the one on top. *backdrop* turns it off,
 //! *glass* turns its emulated transparency on, *backdrop settings* opens its own settings beside the grid.
 //!
+//! *edge* lights every frame's edge with a glow that follows the pointer, runs round or stays (FRM-20).
+//!
 //! Run: `cargo run -p ve_demo -- --page frames`
 
 use egui::{Align, Layout, RichText, Ui};
@@ -21,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use ve_backdrop::{Backdrop, Lit};
 use ve_dash::{Blocks, Meter, Sparkline, StatusLight, Theme};
 use ve_frame::{
-    Applied, Dock, FloatLook, FrameAction, Height, HexFace, LandMode, Machine, Moves, Parcel,
+    Applied, Dock, Edge, FloatLook, FrameAction, Height, HexFace, LandMode, Machine, Moves, Parcel,
     Remote, Shape, SideItem, Size, SizeHints, Slot, SlotId, Status, ViewportSlot, WidgetFrame,
     Wing, outer_width,
 };
@@ -40,13 +42,15 @@ fn axes_id() -> egui::Id {
     egui::Id::new("ve_frame_playground_axes")
 }
 
-/// The two toggles behind `axes_id`.
+/// The toggles behind `axes_id`, and the frames' edge.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Axes {
     /// The demo widgets offer a tall form: the height switch beside the width one is live.
     pub tall: bool,
     /// The bodies scroll on both axes when their place is smaller than their content.
     pub scroll: bool,
+    /// The frames' edge: plain or lit by a glow (FRM-20).
+    pub edge: Edge,
 }
 
 impl Axes {
@@ -567,6 +571,7 @@ pub fn draw_hosted(
     if axes.scroll {
         f = f.scroll(true);
     }
+    f = f.edge(axes.edge);
     if opts.menu {
         f = f.moves(moves).menu(|ui| {
             if ui
@@ -902,6 +907,21 @@ impl Playground {
                  floating window smaller, or pin a tall form in a small window. Off (the default): the \
                  content pushes the frame out or is cut off",
             );
+            ui.separator();
+            let label = ui
+                .label("edge")
+                .on_hover_text("The frames' edge: the plain border, or one lit by a glow (FRM-20)");
+            egui::ComboBox::from_id_salt("frame_edge")
+                .selected_text(axes.edge.label())
+                .show_ui(ui, |ui| {
+                    for edge in Edge::ALL {
+                        ui.selectable_value(&mut axes.edge, edge, edge.label())
+                            .on_hover_text(edge.about());
+                    }
+                })
+                .response
+                .labelled_by(label.id)
+                .on_hover_text(axes.edge.about());
             axes.set(ui.ctx());
         });
         ui.separator();
