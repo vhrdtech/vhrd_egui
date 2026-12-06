@@ -60,6 +60,7 @@ mod desktop;
 #[cfg(feature = "fonts")]
 mod fonts;
 pub mod gallery;
+mod gradient_button;
 pub mod hue;
 #[cfg(feature = "phosphor")]
 pub mod icons;
@@ -89,6 +90,7 @@ pub use fonts::{
     install_fonts, number_font, number_text,
 };
 #[cfg(not(target_arch = "wasm32"))]
+pub use gradient_button::{GradientButton, SLANT, cover_polygon};
 pub use look::{Look, omarchy_colors_path};
 pub use motion::Motion;
 pub use perforation::{HOLES_DEFAULT, HOLES_MAX, LightStyle, PerforatedLight};
