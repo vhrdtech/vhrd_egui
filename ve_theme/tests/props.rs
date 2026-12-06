@@ -35,7 +35,8 @@ mod path_field;
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;
 
-/// The card picker (THM-34).
+/// The card picker (THM-34); needs the `phosphor` feature.
+#[cfg(feature = "phosphor")]
 #[path = "props/card_picker.rs"]
 mod card_picker;
 

@@ -190,7 +190,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
         let radius = CornerRadius::same(t.radius.m);
         let mut rects = Vec::with_capacity(cards.len());
         let mut responses = Vec::with_capacity(cards.len());
-        for i in 0..cards.len() {
+        for (i, &enabled) in on.iter().enumerate() {
             let r = layout.rect(rect, gap, i);
             rects.push(r);
             let sense = match (on[i], Some(i) == current) {
@@ -199,7 +199,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
                 (true, false) => Sense::CLICK,
             };
             let resp = ui.interact(r, card_id(i), sense);
-            let hover = motion::fade(ui, card_id(i).with("hover"), resp.hovered() && on[i]);
+            let hover = motion::fade(ui, card_id(i).with("hover"), resp.hovered() && enabled);
             let fill = input_fill(&t, theme).lerp_to_gamma(t.colors.hover, 0.6 * hover);
             let line = t.colors.line.lerp_to_gamma(t.colors.line_strong, hover);
             ui.painter().rect(

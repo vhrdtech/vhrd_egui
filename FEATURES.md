@@ -903,7 +903,7 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as 64 pt cards with icon, title,
   description and a radio mark; cards wrap, arrows move the pick over cards that are on, a card that is off says
-  why. One tab stop; the selection marker glides (`motion::Glide`). UI playground block 59.
+  why. One tab stop (feature `phosphor`); the selection marker glides (`motion::Glide`). UI playground block 59.
   - Code: `ve_theme/src/props/card_picker.rs`; gallery: Property panel sheet, sub-pane "Cards"; tests in
     `ve_theme/tests/props/card_picker.rs` (snapshots `card_picker_{dark,light}`).
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.

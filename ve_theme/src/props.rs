@@ -44,8 +44,11 @@ use crate::{Tokens, Tone};
 mod tag_field;
 pub use tag_field::{Refused, TAG_CHARS_MAX, TAGS_MAX, TagField};
 pub(crate) use tag_field::{gallery as tag_field_gallery, gallery_tags as tag_field_gallery_tags};
+#[cfg(feature = "phosphor")]
 mod card_picker;
+#[cfg(feature = "phosphor")]
 pub(crate) use card_picker::gallery as card_picker_gallery;
+#[cfg(feature = "phosphor")]
 pub use card_picker::{CARD_HEIGHT, CARD_WIDTH_MIN, CARDS_MAX, CardPicker};
 mod path_field;
 pub use path_field::{PATH_CHARS_MAX, PathField, PathFieldResponse};
