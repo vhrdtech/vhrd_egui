@@ -16,6 +16,7 @@ use super::{
 };
 use crate::Tokens;
 use crate::icons::ph;
+use crate::panel::glide;
 use crate::topbar::{Ctx, Pixels};
 
 /// Where the parts below the input go.
@@ -264,6 +265,10 @@ pub(super) fn list(
                 nothing(ui, t, &cx, &state.query);
             }
             let moved = ui.input(|i| i.pointer.delta() != Vec2::ZERO);
+            // The selection plate sits under the rows and glides from the top of the content (CHR-20).
+            let slot = glide::reserve(ui.painter());
+            let top = ui.cursor().top();
+            let mut plate = None;
             let mut n = 0;
             for s in &sheet.sections {
                 header(ui, t, &cx, &s.title);
@@ -276,11 +281,24 @@ pub(super) fn list(
                         state.selected = n;
                         ui.ctx().request_repaint();
                     }
+                    if n == state.selected {
+                        plate = Some((n, r.rect));
+                    }
                     if n == state.selected && state.scroll {
                         ui.scroll_to_rect(r.rect, None);
                     }
                     n += 1;
                 }
+            }
+            let at = plate.map(|(i, rect)| (i, rect.top() - top));
+            let id = sheet.id.with("plate");
+            if let Some(y) = glide::offset(ui, id, at.map(|a| a.0), at.map_or(0.0, |a| a.1)) {
+                let rect = plate.map_or(Rect::NOTHING, |(_, r)| r);
+                let at = Rect::from_x_y_ranges(
+                    rect.shrink2(vec2(t.space.xs, 0.0)).x_range(),
+                    (top + y)..=(top + y + rect.height()),
+                );
+                glide::paint(ui.painter(), slot, t, at, t.radius.m, None);
             }
         });
     state.scroll = false;
@@ -317,13 +335,6 @@ fn row_ui(ui: &mut Ui, t: &Tokens, cx: &Ctx, row: &Row, selected: bool) -> Respo
     r.widget_info(|| {
         WidgetInfo::selected(WidgetType::SelectableLabel, enabled, selected, &row.title)
     });
-    if selected {
-        // TODO(CHR-20): the plate glides between rows once THM-23's Glide lands.
-        let mut p = cx.pixels();
-        let plate = p.snap(rect.shrink2(vec2(t.space.xs, 0.0)));
-        p.rounded(plate, f32::from(t.radius.m), c.selection);
-        ui.painter().add(p.finish());
-    }
     let cy = rect.center().y;
     let ink = if enabled { c.text } else { c.off };
     let gs = t.chrome.icon;

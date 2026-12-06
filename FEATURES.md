@@ -2514,15 +2514,20 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     rest scroll.
   - Keys: Up, Down, Page Up, Page Down move; Enter runs; Tab fills in; Escape closes and gives the focus back. A
     disabled entry stays listed with its reason in the row, its tooltip and the footer.
-  - The selection plate does not glide yet (CHR-20); ve_shell does not open it yet (CHR-22).
+  - Its selection plate glides (CHR-20); ve_shell does not open it yet (CHR-22).
   - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in
     `ve_theme/src/topbar/mod.rs` (`palette_from`). Shown on ve_demo's `widgets` page.
   - Tests: `ve_theme/tests/ui/command_palette.rs`, snapshots `palette_*`; unit tests in `results.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
-- 📋 **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
-  glides 0.18 s to the new row; far moves jump. Side panel, rail, left tabs, the navigation list and the command
-  palette's rows (CHR-19). UI playground block 42.
-  - Needs: THM-23, CHR-18 side-nav-list. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
+  glides 0.18 s (THM-23 `Glide`) to the new row; a move over more than 6 rows, or a marker that was not there, jumps;
+  reduced motion shows it at its row at once. Panel list (so the nav list and right list), the rail's active item and the command palette's plate (CHR-19).
+  - The marker is one shape painted under the rows; the glide runs on the offset from the top of the content, so
+    scrolling carries it. `Glide` no longer repaints for a jump (from = to).
+  - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`, `ve_theme/src/command_palette/draw.rs` (`list`).
+  - Tests: `ve_theme/tests/props/nav_glide.rs`, `ve_theme/tests/ui/command_palette.rs`
+    (`the_selection_plate_glides_between_rows`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 - 📋 **CHR-22 shell-palette**: `ve_shell` opens `ve_theme::command_palette` from Ctrl K and the top bar's field
   (`TopBarOutput::palette_anchor`) over the shell's actions, the app's lists as groups; drops `PALETTE_NOT_BUILT`
   (`ve_shell/src/actions.rs`, the Settings text in `windows.rs`, the re-export in `ve_app`).
