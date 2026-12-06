@@ -19,7 +19,7 @@ const VERSION: &str = concat!(
 #[command(
     name = "ve_demo",
     version = VERSION,
-    about = "Every vhrd_egui crate's demo in one window, one page per crate",
+    about = "Every vhrd_egui crate's demo in one window, its pages grouped by crate",
     after_help = "Examples:\n  ve_demo                      the page last shown\n  \
                   ve_demo --page bits          starting at the bit layouts\n  \
                   ve_demo --socket /tmp/s.sock a fake spacenavd for the SpaceMouse and 3D pages\n\n\

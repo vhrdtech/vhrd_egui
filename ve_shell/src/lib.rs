@@ -500,12 +500,19 @@ impl Shell {
                 centre: draw,
             }) => {
                 let (response, picked) = chrome::nav_panel(self, ui, title, &places);
-                let centre = Centre::One(Box::new(move |ui: &mut Ui| {
-                    if let Some(id) = picked {
-                        draw(ui, &id);
-                    }
-                }));
-                (Some(response), Some(centre))
+                let body_place = picked
+                    .as_deref()
+                    .and_then(|id| places.iter().find(|p| p.id == id))
+                    .is_some_and(|p| p.body);
+                // a body place leaves the centre free for the body
+                let centre = (!body_place).then(|| {
+                    Centre::One(Box::new(move |ui: &mut Ui| {
+                        if let Some(id) = picked {
+                            draw(ui, &id);
+                        }
+                    }))
+                });
+                (Some(response), centre)
             }
             None => (None, centre),
         };

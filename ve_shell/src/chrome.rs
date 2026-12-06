@@ -4,7 +4,9 @@
 use egui::{Frame, Panel, Ui};
 use ve_basics::AppMenuAction;
 use ve_dash::{BarOutput, BottomBar, Item, Message};
-use ve_theme::panel::{Count, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, View};
+use ve_theme::panel::{
+    Count, Group, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, View,
+};
 use ve_theme::topbar::{Brand, PanelToggle, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
@@ -261,7 +263,7 @@ pub(crate) fn nav_panel(
         .filter(false)
         .controlled_by(restore_control(true))
         .show(ui, &mut state.side_panel, |b| {
-            for p in places {
+            let row = |p: &Tab| {
                 let mut row = Row::new(p.id.clone(), p.name.clone())
                     .icon(p.icon.clone())
                     .selected(at.as_deref() == Some(p.id.as_str()));
@@ -271,7 +273,22 @@ pub(crate) fn nav_panel(
                 if p.count > 0 {
                     row = row.count(Count::Unread(p.count));
                 }
-                b.row(row);
+                row
+            };
+            // runs of places with the same caption make a group; places without one are rows of their own
+            for run in places.chunk_by(|a, b| a.group == b.group) {
+                match run.first().and_then(|p| p.group.as_ref()) {
+                    Some(caption) => b.group(Group::new(caption.clone()), |g| {
+                        for p in run {
+                            g.row(row(p));
+                        }
+                    }),
+                    None => {
+                        for p in run {
+                            b.row(row(p));
+                        }
+                    }
+                }
             }
         });
     let picked = match &out.clicked {

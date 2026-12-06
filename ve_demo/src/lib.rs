@@ -22,6 +22,7 @@ pub fn options() -> ShellOptions {
     ShellOptions::new("vhrd_egui demo", ve_basics::build_info!())
         .description("Every vhrd_egui crate's demo, one page each.")
         .slot_panels(true, false)
+        .default_layout(pages::tiles::default_layout)
 }
 
 /// The pages opened so far.
@@ -72,9 +73,15 @@ impl Demo {
 
 /// The pages as places of the navigation list: icon, title, what each shows.
 pub fn places() -> Vec<Tab> {
-    PAGES
+    Key::ALL
         .iter()
-        .map(|p| Tab::new(p.key, p.icon, p.title).summary(p.about))
+        .zip(PAGES)
+        .map(|(k, p)| {
+            let tab = Tab::new(p.key, p.icon, p.title)
+                .summary(p.about)
+                .group(p.group);
+            if k.is_body() { tab.body() } else { tab }
+        })
         .collect()
 }
 

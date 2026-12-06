@@ -160,11 +160,13 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     nextest (a process per test) does not race.
   - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
     crate.
-- ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, one page per
-  crate: theme gallery, dashboard, bottom bar, frame playground, physics layout, backdrop, 3D view, SpaceMouse, bit
+- ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, its pages
+  grouped by crate: the shell's parts first (top bar, bottom bar, side panel, settings, tiles), then the theme's
+  widgets, property panel and icons, dashboard, frame playground, physics layout, backdrop, 3D view, SpaceMouse, bit
   layouts.
-  - The pages are the places of the shell's navigation list (CHR-18), each with its icon; the picked one fills the
-    centre. A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
+  - The pages are the places of the shell's navigation list (CHR-18), each with its icon, under a caption per
+    group; the picked one fills the centre. The bottom bar page drives the window's own bar. The tiles page is the
+    shell's own tiles of two small widgets (`pages/tiles.rs`), each tile under the frame-header tab bar (WID-14). A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
     take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them.
   - `ve_demo --page NAME` starts at a page, `--socket PATH` points the SpaceMouse pages at another spacenavd,
     `--version` names the commit; completion through `COMPLETE=bash ve_demo`. The 3D view's camera is saved.
@@ -2343,6 +2345,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   the picked one in the centre.
   - `Slots::nav(title, places, centre)` takes `Tab`s (id, icon, name, summary as the tooltip, count) and draws the
     picked one through `centre`; it takes the place of the left panel and the centre.
+  - `Tab::group(caption)`: a run of places with the same caption sits under it as a folding group; the rail shows
+    each place's icon. `Tab::body()`: picked, the place shows the shell's body (a `ve_app` shell's tiles).
   - Three states: the list; collapsed, a rail of the icons whose click picks the place and keeps the rail (Ctrl+B);
     hidden, only its toggle at the top bar's left end (CHR-17).
   - The pick is saved by its id, the first place until one; `Shell::pick_left_tab` picks one without opening the

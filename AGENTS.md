@@ -98,8 +98,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   checks that a warm frame allocates nothing.
 - `ve_bits/` — bit layouts: `Layout` of fields over a buffer (`layout/`: value read, write and parse), `BitStrip`,
   `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`.
-- `ve_demo/` — every crate's demo in one app on the `ve_app` shell (`ve_demo --page NAME`): one page per crate in
-  `src/pages/`, picked in the shell's navigation list and made when first shown; the kittests in `tests/it/`
+- `ve_demo/` — every crate's demo in one app on the `ve_app` shell (`ve_demo --page NAME`): the crates' pages in
+  `src/pages/`, grouped by crate in the shell's navigation list, made when first shown; the kittests in `tests/it/`
   (bits, frame, settle, pie). A crate's own example stays only where it needs its own window (backdrop
   transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a

@@ -49,6 +49,10 @@ pub struct Tab {
     pub(crate) name: String,
     pub(crate) summary: Option<String>,
     pub(crate) count: u32,
+    /// The caption of the group it sits in, in a navigation list.
+    pub(crate) group: Option<String>,
+    /// A place whose centre is the body's (the tiles of a `ve_app` shell), in a navigation list.
+    pub(crate) body: bool,
 }
 
 impl Tab {
@@ -61,7 +65,23 @@ impl Tab {
             name: name.into(),
             summary: None,
             count: 0,
+            group: None,
+            body: false,
         }
+    }
+
+    /// In a navigation list ([`Slots::nav`]): the place sits under `caption`, with the places before and after
+    /// it that have the same one.
+    pub fn group(mut self, caption: impl Into<String>) -> Self {
+        self.group = Some(caption.into());
+        self
+    }
+
+    /// In a navigation list ([`Slots::nav`]): picked, the place shows the shell's body in the centre (a
+    /// `ve_app` shell's tiles of widgets) instead of what the list's `centre` draws.
+    pub fn body(mut self) -> Self {
+        self.body = true;
+        self
     }
 
     /// A line under the name on its icon's hover card: what the tab holds.

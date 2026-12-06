@@ -1,6 +1,7 @@
 # ve_demo
 
-Every vhrd_egui crate's demo in one window, on the `ve_app` shell: one page per crate, picked in the left panel.
+Every vhrd_egui crate's demo in one window, on the `ve_app` shell: the crates' pages, grouped by crate in the
+left panel, the shell's own parts first.
 
 ```sh
 cargo run -p ve_demo                       # the page last shown
@@ -8,11 +9,17 @@ cargo run -p ve_demo -- --page bits        # start at one page; --help lists the
 cargo run -p ve_demo -- --socket PATH      # another spacenavd socket for the SpaceMouse and 3D view pages
 ```
 
-| Page | Crate | Shows |
+| Page | Group | Shows |
 |---|---|---|
-| `gallery` | ve_theme | every egui widget and helper dark and light, property panel, icons, side panel, settings, top bar |
+| `top-bar` | Shell | the top bar with its settings, its collapse ladder at several widths |
+| `bottom-bar` | Shell | this window's bottom bar: its strip, jobs and messages; narrow the window to see it collapse |
+| `side-panel` | Shell | the side panel and its rail: filter, fold, resize, dock, float, hide |
+| `settings` | Shell | the settings panel: categories, search, reset with undo, problems |
+| `tiles` | Shell | the `ve_app` shell's own tiles of widgets, the frame header as each tile's tab bar |
+| `widgets` | ve_theme | every egui widget and helper, dark and light |
+| `props` | ve_theme | the property-panel widgets |
+| `icons` | ve_theme | the Phosphor and SVG icons with their colour slots |
 | `dash` | ve_dash | a simulated mesh dashboard, burndown and Gantt chart |
-| `bottom-bar` | ve_dash | the bottom bar, its jobs and messages; narrow the window to see it collapse |
 | `frames` | ve_frame | every option of the widget frame, rectangles and hexagons, docking and moving |
 | `settle` | ve_settle | real frames settling on the physics layout, every parameter a slider |
 | `backdrop` | ve_backdrop | the animated grid behind frames, every setting a slider |
@@ -20,8 +27,8 @@ cargo run -p ve_demo -- --socket PATH      # another spacenavd socket for the Sp
 | `spacemouse` | ve_spacemouse | a canvas the puck moves, pie menus, the mapping and calibration |
 | `bits` | ve_bits | bytes and registers bit by bit, field table, editing |
 
-The left panel lists the pages with their icons; the picked one fills the centre and is made the first time it
-shows. The panel collapses to a rail of the icons (Ctrl+B) and hides behind its button at the top bar's left end
+The left panel lists the pages with their icons under a caption per group; the picked one fills the centre and is
+made the first time it shows. The panel collapses to a rail of the icons (Ctrl+B) and hides behind its button at the top bar's left end
 (Ctrl+Shift+B); the picked page and the panel's place are saved.
 
 Two demos keep their own window: `cargo run -p ve_backdrop --example backdrop_playground` (real window

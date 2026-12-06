@@ -1,4 +1,5 @@
-//! The pages: one per crate's demo, each a place of the shell's navigation list (CHR-18).
+//! The pages: each crate's demos, places of the shell's navigation list grouped by crate (CHR-18), the shell's
+//! chrome first.
 
 pub mod backdrop;
 pub mod bits;
@@ -8,6 +9,7 @@ pub mod frame;
 pub mod gallery;
 pub mod settle;
 pub mod spacemouse;
+pub mod tiles;
 pub mod view3d;
 
 use std::path::PathBuf;
@@ -86,12 +88,24 @@ pub struct Bottom<'a> {
 /// A page by name: its key, its `--page` value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, clap::ValueEnum)]
 pub enum Key {
+    /// ve_theme: the top bar, its settings and collapse ladder.
+    TopBar,
+    /// ve_dash on the shell: the bottom bar, its jobs and messages.
+    BottomBar,
+    /// ve_theme: the side panel and its rail.
+    SidePanel,
+    /// ve_theme: the settings panel.
+    Settings,
+    /// ve_app: the shell's tiles of widgets with their tab bars.
+    Tiles,
     /// ve_theme: every widget and helper, dark and light.
-    Gallery,
+    Widgets,
+    /// ve_theme: the property-panel widgets.
+    Props,
+    /// ve_theme: the icons.
+    Icons,
     /// ve_dash: the btop-style dashboard and day charts.
     Dash,
-    /// ve_dash: the bottom bar and its collapse ladder.
-    BottomBar,
     /// ve_frame: every option of the widget frame.
     Frames,
     /// ve_settle: frames on the physics layout.
@@ -106,11 +120,13 @@ pub enum Key {
     Bits,
 }
 
-/// A page's place in the navigation list: its `--page` name, title, what it shows and its icon.
+/// A page's place in the navigation list: its `--page` name, group, title, what it shows and its icon.
 #[derive(Clone, Copy, Debug)]
 pub struct PageInfo {
     /// The `--page` value and the id the shell keeps the picked page by.
     pub key: &'static str,
+    /// The caption of its group in the list: the crate, or the shell's chrome.
+    pub group: &'static str,
     /// The name in the list.
     pub title: &'static str,
     /// What the page shows: the row's tooltip, the rail icon's hover card.
@@ -119,73 +135,128 @@ pub struct PageInfo {
     pub icon: &'static str,
 }
 
+/// The caption of the shell's own parts.
+const CHROME: &str = "Shell";
+
 /// Every page, in [`Key`]'s order.
 pub const PAGES: &[PageInfo] = &[
     page(
-        "gallery",
-        "Theme gallery",
-        "ve_theme: every egui widget and UiExt helper dark and light, the property panel, icons, side panel, \
-         settings and top bar",
-        ph::PALETTE,
-    ),
-    page(
-        "dash",
-        "Dashboard",
-        "ve_dash: stat tiles, status lights, sparklines and meters on a simulated mesh, a burndown and a Gantt chart",
-        ph::GAUGE,
+        "top-bar",
+        CHROME,
+        "Top bar",
+        "ve_theme: the top bar with its settings, and its collapse ladder at several widths",
+        ph::BROWSER,
     ),
     page(
         "bottom-bar",
+        CHROME,
         "Bottom bar",
-        "ve_dash: the bottom bar with its settings, jobs and messages; narrow the window to see it collapse",
+        "ve_dash: this window's bottom bar with its strip, jobs and messages; narrow the window to see it collapse",
         ph::SQUARE_HALF_BOTTOM,
     ),
     page(
+        "side-panel",
+        CHROME,
+        "Side panel",
+        "ve_theme: the side panel and its rail: filter, fold, resize, dock, float, hide, reveal",
+        ph::SIDEBAR,
+    ),
+    page(
+        "settings",
+        CHROME,
+        "Settings",
+        "ve_theme: the settings panel: categories, search, reset with undo, problems",
+        ph::GEAR_SIX,
+    ),
+    page(
+        "tiles",
+        CHROME,
+        "Tiles",
+        "ve_app: the shell's tiles of widgets, the frame header as each tile's tab bar",
+        ph::SQUARES_FOUR,
+    ),
+    page(
+        "widgets",
+        "ve_theme",
+        "Widgets",
+        "Every egui widget and UiExt helper, dark and light",
+        ph::PALETTE,
+    ),
+    page(
+        "props",
+        "ve_theme",
+        "Property panel",
+        "Pane, sub-pane, group, property rows, number and axis fields, list",
+        ph::SLIDERS_HORIZONTAL,
+    ),
+    page(
+        "icons",
+        "ve_theme",
+        "Icons",
+        "Phosphor and SVG icons with colour slots",
+        ph::SMILEY,
+    ),
+    page(
+        "dash",
+        "ve_dash",
+        "Dashboard",
+        "Stat tiles, status lights, sparklines and meters on a simulated mesh, a burndown and a Gantt chart",
+        ph::GAUGE,
+    ),
+    page(
         "frames",
+        "ve_frame",
         "Frame playground",
-        "ve_frame: every combination of the widget frame's options in three sizes, rectangles and hexagons",
+        "Every combination of the widget frame's options in three sizes, rectangles and hexagons",
         ph::FRAME_CORNERS,
     ),
     page(
         "settle",
+        "ve_settle",
         "Physics layout",
-        "ve_settle: real frames settling on a physics layout, every parameter a slider, a debug overlay",
+        "Real frames settling on a physics layout, every parameter a slider, a debug overlay",
         ph::HEXAGON,
     ),
     page(
         "backdrop",
+        "ve_backdrop",
         "Backdrop",
-        "ve_backdrop: the animated dot grid behind frames, every setting a slider",
+        "The animated dot grid behind frames, every setting a slider",
         ph::DOTS_NINE,
     ),
     page(
         "view3d",
+        "ve_view3d",
         "3D view",
-        "ve_view3d: procedural meshes, preset views, picking, measuring, the SpaceMouse on six axes",
+        "Procedural meshes, preset views, picking, measuring, the SpaceMouse on six axes",
         ph::CUBE,
     ),
     page(
         "spacemouse",
+        "ve_spacemouse",
         "SpaceMouse",
-        "ve_spacemouse: a canvas the puck pans and turns, pie menus on its buttons, the mapping and calibration",
+        "A canvas the puck pans and turns, pie menus on its buttons, the mapping and calibration",
         ph::JOYSTICK,
     ),
     page(
         "bits",
+        "ve_bits",
         "Bit layouts",
-        "ve_bits: bytes and registers bit by bit, coloured by field, with a field table and editing",
+        "Bytes and registers bit by bit, coloured by field, with a field table and editing",
         ph::BINARY,
     ),
 ];
 
 const fn page(
     key: &'static str,
+    group: &'static str,
     title: &'static str,
     about: &'static str,
     icon: &'static str,
 ) -> PageInfo {
     PageInfo {
         key,
+        group,
         title,
         about,
         icon,
@@ -194,10 +265,16 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 9] = [
-        Self::Gallery,
-        Self::Dash,
+    pub const ALL: [Self; 15] = [
+        Self::TopBar,
         Self::BottomBar,
+        Self::SidePanel,
+        Self::Settings,
+        Self::Tiles,
+        Self::Widgets,
+        Self::Props,
+        Self::Icons,
+        Self::Dash,
         Self::Frames,
         Self::Settle,
         Self::Backdrop,
@@ -216,12 +293,23 @@ impl Key {
         Self::ALL.into_iter().find(|k| k.key() == key)
     }
 
+    /// Whether the page is the shell's body (its tiles) rather than a page of its own.
+    pub fn is_body(self) -> bool {
+        self == Self::Tiles
+    }
+
     /// The page's state, made from `start`.
     pub fn start(self, start: &Start) -> Box<dyn Page> {
         match self {
-            Self::Gallery => Box::new(gallery::Page::default()),
-            Self::Dash => Box::new(dash::Page::new(start)),
+            Self::TopBar => Box::new(gallery::TopBar::default()),
             Self::BottomBar => Box::new(bottom_bar::Page::new(start)),
+            Self::SidePanel => Box::new(gallery::SidePanel::default()),
+            Self::Settings => Box::new(gallery::Settings::default()),
+            Self::Tiles => Box::new(tiles::Page),
+            Self::Widgets => Box::new(gallery::Widgets::default()),
+            Self::Props => Box::new(gallery::Props::default()),
+            Self::Icons => Box::new(gallery::Icons::default()),
+            Self::Dash => Box::new(dash::Page::new(start)),
             Self::Frames => Box::new(frame::Page::new(start)),
             Self::Settle => Box::new(settle::Sandbox::on(start, settle::Scene::Rectangles)),
             Self::Backdrop => Box::new(backdrop::Page::new(start)),

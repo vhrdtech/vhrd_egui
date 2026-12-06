@@ -15,9 +15,15 @@ fn no_socket() -> std::path::PathBuf {
 /// A text only `key`'s page shows: it is made and drawn.
 fn own_text(key: Key) -> &'static str {
     match key {
-        Key::Gallery => "Widgets",
-        Key::Dash => "ve_dash",
+        Key::TopBar => "Width",
         Key::BottomBar => "Start a job",
+        Key::SidePanel => "Rail only",
+        Key::Settings => "Which device the remote drives",
+        Key::Tiles => "Load",
+        Key::Widgets => "labels and running text",
+        Key::Props => "Scalar property",
+        Key::Icons => "One colour",
+        Key::Dash => "ve_dash",
         Key::Frames => "meter blocks",
         Key::Settle => "Pause",
         Key::Backdrop => "Renderer",
@@ -121,10 +127,27 @@ fn the_bottom_bar_page_drives_the_shells_own_bar() {
         "the strip is the shell's"
     );
 
-    h.get_by_label("Theme gallery").click();
+    h.get_by_label("Widgets").click();
     h.run_steps(4);
     assert!(
         h.query_all_by_label_contains(link).next().is_none(),
         "another page: the page's items leave the bar"
     );
+}
+
+/// The tiles page is the shell's own tiles: its widgets each sit in a tile under the frame-header tab bar.
+#[test]
+fn the_tiles_page_shows_the_shells_tiles() {
+    let h = app(Some(Key::Tiles));
+    for tab in ["Load", "Wave"] {
+        assert!(
+            h.query_all_by_label_contains(tab).next().is_some(),
+            "the {tab} widget's tab"
+        );
+    }
+    let mut h = app(Some(Key::Bits));
+    h.get_by_label("Tiles").click();
+    h.run_steps(4);
+    assert!(drawn(&h, Key::Tiles), "a pick in the list shows the tiles");
+    assert!(!drawn(&h, Key::Bits), "and nothing of the page left");
 }
