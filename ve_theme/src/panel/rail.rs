@@ -37,8 +37,7 @@ pub(crate) fn items(
     // The active item's marker, under the items, glides from the first item's top (CHR-20).
     let slot = glide::reserve(ui.painter());
     let top = ui.cursor().top();
-    let pitch = button + t.space.s;
-    let active = items.iter().position(|it| it.active);
+    let mut active = None;
     for (i, item) in items.iter().enumerate() {
         let row = ui
             .allocate_space(vec2(ui.available_width(), button + t.space.s))
@@ -47,6 +46,9 @@ pub(crate) fn items(
             pos2(row.center().x, row.top() + button * 0.5),
             Vec2::splat(button),
         );
+        if item.active {
+            active = Some((i, rect.top() - top));
+        }
         let r = ui.interact(rect, id.with(("rail", i)), Sense::click());
         paint_item(ui, t, lights, item, (row, rect), &r);
         let name = item.name.to_owned();
@@ -59,7 +61,12 @@ pub(crate) fn items(
         }
     }
     let marker_id = id.with("rail marker");
-    if let Some(y) = glide::offset(ui, marker_id, active, active.unwrap_or(0) as f32 * pitch) {
+    if let Some(y) = glide::offset(
+        ui,
+        marker_id,
+        active.map(|a| a.0),
+        active.map_or(0.0, |a| a.1),
+    ) {
         let x = ui.max_rect().x_range();
         let plate = Rect::from_center_size(
             pos2(x.center(), top + y + button * 0.5),
