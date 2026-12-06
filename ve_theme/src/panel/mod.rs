@@ -41,7 +41,7 @@ mod demo;
 mod list;
 mod model;
 pub(crate) mod paint;
-mod parts;
+pub(crate) mod parts;
 mod rail;
 mod reveal;
 mod state;
@@ -148,11 +148,17 @@ pub struct SidePanel<'a, K> {
     custom: Option<Content<'a>>,
     collapse_key: Option<KeyboardShortcut>,
     hide_key: Option<KeyboardShortcut>,
-    /// What brings the panel back once hidden, when not its edge tab ([`Self::restored_from`]).
-    restored_from: Option<String>,
+    /// The host's control of the panel's state, when it has one ([`Self::controlled_by`]).
+    controlled_by: Option<String>,
     /// A navigation list ([`Self::nav`]).
     nav: bool,
 }
+
+/// The key that collapses a panel to its rail and opens it again, unless [`SidePanel::keys`] gives another.
+pub const COLLAPSE_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::B);
+/// The key that hides a panel and brings it back, unless [`SidePanel::keys`] gives another.
+pub const HIDE_KEY: KeyboardShortcut =
+    KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::B);
 
 impl<'a, K: RowKey> SidePanel<'a, K> {
     /// A panel keyed by `id_salt` (unique per window), titled `title`.
@@ -171,12 +177,9 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
             row_menu: None,
             icon: None,
             custom: None,
-            collapse_key: Some(KeyboardShortcut::new(Modifiers::COMMAND, Key::B)),
-            hide_key: Some(KeyboardShortcut::new(
-                Modifiers::COMMAND | Modifiers::SHIFT,
-                Key::B,
-            )),
-            restored_from: None,
+            collapse_key: Some(COLLAPSE_KEY),
+            hide_key: Some(HIDE_KEY),
+            controlled_by: None,
             nav: false,
         }
     }
@@ -189,10 +192,12 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         self
     }
 
-    /// Hidden, the panel leaves no tab on its edge: the host has its own control that brings it back, named
-    /// in the hide button's tooltip ("the left panel button in the top bar").
-    pub fn restored_from(mut self, control: impl Into<String>) -> Self {
-        self.restored_from = Some(control.into());
+    /// The host has its own control of the panel's state, named by `control` ("the panel button at the top
+    /// bar's left end"), such as the top bar's panel toggle with its menu: the panel then has none of its own.
+    /// No collapse, menu, dock or hide button in its header, no open button at its rail's foot, no tab on its
+    /// edge while hidden. Its keys (Ctrl+B, Ctrl+Shift+B) still work.
+    pub fn controlled_by(mut self, control: impl Into<String>) -> Self {
+        self.controlled_by = Some(control.into());
         self
     }
 
@@ -321,7 +326,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         let mut out = PanelResponse::new(state);
         let shown = fit_shown(&t, state, bounds);
         out.rect = match (self.settings.form, shown) {
-            (_, Shown::Hidden) if self.restored_from.is_some() => Rect::NOTHING,
+            (_, Shown::Hidden) if self.controlled_by.is_some() => Rect::NOTHING,
             (_, Shown::Hidden) => parts::edge_tab(ui, &t, self.id, &self.title, state, bounds),
             (PanelForm::RailOnly, _) | (_, Shown::Rail) => {
                 self.docked_rail(ui, &t, state, &groups, &mut out)
@@ -349,7 +354,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 }
             } else {
                 state.hide();
-                if inside && self.restored_from.is_none() {
+                if inside && self.controlled_by.is_none() {
                     focus_next(ui, self.id, FocusNext::EdgeTab);
                 }
             }
@@ -553,7 +558,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                         }
                     }
                 }
-                if form != PanelForm::RailOnly {
+                if form != PanelForm::RailOnly && self.controlled_by.is_none() {
                     let name = format!("Open {}", self.title);
                     let r = rail::foot(ui, t, expand_glyph(side), &name, "Open the panel (Ctrl+B)");
                     if take_focus(ui, self.id, FocusNext::RailFoot) {

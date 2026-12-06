@@ -239,12 +239,15 @@ fn panels_and_split_keep_their_sizes_through_a_restart() {
 #[test]
 fn panels_hide_and_come_back() {
     let mut h = harness();
-    click(&mut h, "View");
-    click(&mut h, "Right panel");
-    assert!(
-        h.query_by_label("Candidates and the decision bar go here.")
-            .is_none()
-    );
+    // the toggle steps open, rail, hidden, open
+    for _ in 0..2 {
+        click(&mut h, "View");
+        click(&mut h, "Right panel");
+        assert!(
+            h.query_by_label("Candidates and the decision bar go here.")
+                .is_none()
+        );
+    }
     click(&mut h, "View");
     click(&mut h, "Right panel");
     h.get_by_label("Candidates and the decision bar go here.");

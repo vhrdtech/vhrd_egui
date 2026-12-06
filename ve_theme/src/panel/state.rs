@@ -153,6 +153,27 @@ impl SidePanelState {
         self.shown = Shown::Hidden;
     }
 
+    /// Show the panel open, on its rail (docked again if it floated) or hidden.
+    pub fn show(&mut self, shown: Shown) {
+        match shown {
+            Shown::Open => self.shown = Shown::Open,
+            Shown::Rail => {
+                self.shown = Shown::Rail;
+                self.floating = false;
+            }
+            Shown::Hidden => self.hide(),
+        }
+    }
+
+    /// The next of the three states, as a single toggle steps through them: open, rail, hidden, open.
+    pub fn cycle(&mut self) {
+        self.show(match self.shown {
+            Shown::Open => Shown::Rail,
+            Shown::Rail => Shown::Hidden,
+            Shown::Hidden => Shown::Open,
+        });
+    }
+
     /// Bring a hidden panel back as it was before [`Self::hide`]: open or on its rail.
     pub fn unhide(&mut self) {
         self.shown = match self.before_hidden {

@@ -719,6 +719,65 @@ impl Ctx {
         }
     }
 
+    /// A side panel's toggle at `x` (CHR-17): its icon draws the panel's state and moves between the states, a
+    /// click runs its action, a right-click opens the panel's menu.
+    pub(crate) fn panel_toggle(
+        &self,
+        ui: &mut Ui,
+        x: f32,
+        toggle: &mut super::PanelToggle<'_>,
+        actions: &mut Actions,
+        out: &mut super::TopBarOutput,
+    ) {
+        let id = toggle.action;
+        let Some(action) = actions.get(id) else {
+            out.problems.push(Problem::UnknownAction(id.to_owned()));
+            return;
+        };
+        let t = &self.tokens;
+        let title = action.action.title().to_owned();
+        let mut tip = title.clone();
+        if let Some(k) = action.keys.first() {
+            tip.push_str(&format!(" ({})", k.label(ui.ctx())));
+        }
+        if !action.action.help_text().is_empty() {
+            tip.push('\n');
+            tip.push_str(action.action.help_text());
+        }
+        tip.push_str("\nRight-click: open, rail or hidden, dock, float, width");
+        let rect = self.button_rect(x, t.chrome.bar_button);
+        let r = ui.interact(rect, self.id.with(("panel toggle", id)), Sense::click());
+        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &title));
+        let look = Look::of(&r, false);
+        self.plate(ui, &r, rect, look);
+        let ink = if look == Look::Rest {
+            self.tokens.colors.text_muted
+        } else {
+            self.tokens.colors.text
+        };
+        panel_glyph(
+            ui,
+            t,
+            self.id.with(("panel glyph", id)),
+            rect,
+            toggle.state,
+            ink,
+        );
+        let r = r.on_hover_text(tip);
+        if r.clicked()
+            && let Err(e) = actions.trigger(id, Source::Toolbar)
+        {
+            out.refused.push(e);
+        }
+        let keys = [
+            ui.ctx().format_shortcut(&crate::panel::COLLAPSE_KEY),
+            ui.ctx().format_shortcut(&crate::panel::HIDE_KEY),
+        ];
+        r.context_menu(|ui| {
+            crate::panel::parts::state_menu(ui, t, toggle.title, toggle.state, &keys, true);
+        });
+    }
+
     /// The window controls from `x`: at the left end close, minimise, maximise (x is their left edge); at the
     /// right end minimise, maximise, close (x is their right edge). Returns the other edge.
     pub(crate) fn window_controls(&self, ui: &mut Ui, x: f32, left: bool) -> f32 {
@@ -834,4 +893,53 @@ fn document_whole(name: &str, path: &str, dirty: bool) -> String {
         s.push_str("\nUnsaved changes");
     }
     s
+}
+
+/// How much of the glyph's width the panel strip takes, open and on its rail.
+const STRIP_OPEN: f32 = 0.44;
+const STRIP_RAIL: f32 = 0.2;
+
+/// A window outline with the panel as a strip on its side: wide open, narrow on its rail, gone hidden, set in
+/// from the edge while it floats. The strip's width and inset follow the state over the style's animation time.
+fn panel_glyph(
+    ui: &Ui,
+    t: &Tokens,
+    id: Id,
+    rect: Rect,
+    state: &crate::panel::SidePanelState,
+    ink: Color32,
+) {
+    use crate::panel::{Shown, Side};
+    let side = t.chrome.icon;
+    let outer = Rect::from_center_size(rect.center(), vec2(side, side * 0.82));
+    let target = match state.shown {
+        Shown::Open => STRIP_OPEN,
+        Shown::Rail => STRIP_RAIL,
+        Shown::Hidden => 0.0,
+    };
+    let time = ui.style().animation_time;
+    let ctx = ui.ctx();
+    let f = ctx.animate_value_with_time(id.with("width"), target, time);
+    let floating = state.floating && state.shown == Shown::Open;
+    let inset =
+        ctx.animate_value_with_time(id.with("inset"), if floating { 2.0 } else { 0.0 }, time);
+    let stroke = egui::Stroke::new(t.stroke.medium, ink);
+    let radius = f32::from(t.radius.s);
+    let p = ui.painter();
+    p.rect_stroke(outer, radius, stroke, egui::StrokeKind::Inside);
+    if f <= 0.01 {
+        return;
+    }
+    let w = (outer.width() - 2.0 * inset) * f;
+    let strip = match state.side {
+        Side::Left => Rect::from_min_size(
+            outer.min + vec2(inset, inset),
+            vec2(w, outer.height() - 2.0 * inset),
+        ),
+        Side::Right => Rect::from_min_max(
+            egui::pos2(outer.max.x - inset - w, outer.min.y + inset),
+            outer.max - vec2(inset, inset),
+        ),
+    };
+    p.rect_filled(strip, radius, ink.gamma_multiply(0.85));
 }

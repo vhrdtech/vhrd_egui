@@ -8,7 +8,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_frame::WidgetFrame::header_shown` and `show_controls`: the header's controls drawn elsewhere, such as a tab bar (WID-14).
-- `ve_theme`: `TopBar::panel_toggles`, `SidePanel::restored_from`, icons `sidebar-left` and `sidebar-right` (CHR-17).
+- `ve_theme`: `TopBar::panel_toggles` with `PanelToggle`, `SidePanel::controlled_by`, `SidePanelState::show` and `cycle` (CHR-17).
+- `ve_theme`: icons `sidebar-left` and `sidebar-right`; `ve_shell::Shell::left_panel_state`, `right_panel_state` (CHR-17).
 - `ve_shell::Slots::nav`: the app's places as a left panel of icons and names, the picked one in the centre (CHR-18).
 - `ve_shell::Shell::pick_left_tab`, `ve_app::Shell::chrome_mut`, `ve_theme::panel::SidePanel::nav` (CHR-18).
 - `ve_theme::window::Window`: a floating window with a frame-header-sized title bar (THM-22).
@@ -17,7 +18,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Changed
 
 - `ve_app`: the tiles' tab bar is the frame header; a tiled widget takes one row, not two (WID-14).
-- `ve_shell`: each side panel has a toggle at its end of the top bar; hidden, it leaves no edge tab (CHR-17).
+- `ve_shell`: each side panel's top-bar toggle is its only control: click steps open, rail, hidden; right-click menu (CHR-17).
 - `ve_demo`: the pages are a navigation list with icons, one page in the centre; no tiles of pages (PLT-14).
 - `ve_shell`: the top bar starts with the command field in the centre (CHR-11).
 - `ve_shell`, `ve_spacemouse`, `ve_backdrop`: their windows take the compact header (THM-22).

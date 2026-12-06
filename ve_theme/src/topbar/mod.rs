@@ -161,7 +161,32 @@ pub struct TopBar<'a> {
     globals: &'a [&'a str],
     left: Vec<SlotItem<'a>>,
     right: Vec<SlotItem<'a>>,
-    toggles: [Option<&'a str>; 2],
+    toggles: [Option<PanelToggle<'a>>; 2],
+}
+
+/// A side panel's toggle in the top bar (CHR-17): its only control of the panel's state. A click runs
+/// `action`, which steps the panel open, rail, hidden; the icon draws the state and moves between them; a
+/// right-click opens the panel's menu (the three states, dock left or right, float, reset width) on `state`.
+pub struct PanelToggle<'a> {
+    pub(crate) action: &'a str,
+    pub(crate) title: &'a str,
+    pub(crate) state: &'a mut crate::panel::SidePanelState,
+}
+
+impl<'a> PanelToggle<'a> {
+    /// The toggle of the panel titled `title`, whose click runs `action` (a toggle action such as
+    /// `view.left_panel`) and whose icon and menu show and change `state`.
+    pub fn new(
+        action: &'a str,
+        title: &'a str,
+        state: &'a mut crate::panel::SidePanelState,
+    ) -> Self {
+        Self {
+            action,
+            title,
+            state,
+        }
+    }
 }
 
 /// Something wrong in what the app gave the bar; the bar still draws, with a `crit` box where an icon is
@@ -274,10 +299,14 @@ impl<'a> TopBar<'a> {
         self
     }
 
-    /// The side panels' toggles, by action id (toggle actions such as `view.left_panel`): the left one first
-    /// in the bar, the right one last before the window controls. Each is a square button with its action's
-    /// icon, pressed while the action is checked. They never fold, so a hidden panel is one click away.
-    pub fn panel_toggles(mut self, left: Option<&'a str>, right: Option<&'a str>) -> Self {
+    /// The side panels' toggles ([`PanelToggle`]): the left one first in the bar, the right one last before the
+    /// window controls. Each is a square button drawing its panel's state. They never fold, so a hidden panel
+    /// is one click away.
+    pub fn panel_toggles(
+        mut self,
+        left: Option<PanelToggle<'a>>,
+        right: Option<PanelToggle<'a>>,
+    ) -> Self {
         self.toggles = [left, right];
         self
     }
@@ -532,8 +561,8 @@ impl<'a> TopBar<'a> {
             x = cx.window_controls(ui, x, true);
         }
         x += w.edge;
-        if let Some(id) = self.toggles[0] {
-            self.toggle(ui, cx, x, id, out);
+        if self.toggles[0].is_some() {
+            self.toggle(ui, cx, x, 0, out);
             x += w.toggle_left;
         }
         let has_logo = !matches!(self.brand.logo, Logo::None);
@@ -610,9 +639,9 @@ impl<'a> TopBar<'a> {
             rx = cx.window_controls(ui, rx, false);
         }
         rx -= w.edge - t.space.s;
-        if let Some(id) = self.toggles[1] {
+        if self.toggles[1].is_some() {
             rx -= cx.square_width();
-            self.toggle(ui, cx, rx, id, out);
+            self.toggle(ui, cx, rx, 1, out);
             rx -= t.space.s;
         }
         let shown = &self.globals[self.globals.len() - plan.globals_shown..];
@@ -649,11 +678,16 @@ impl<'a> TopBar<'a> {
         rx
     }
 
-    /// A panel toggle's button at `x`: a global action's.
-    fn toggle(&mut self, ui: &mut Ui, cx: &Ctx, x: f32, id: &str, out: &mut TopBarOutput) {
+    /// The panel toggle `which` (0 left, 1 right) at `x`.
+    fn toggle(&mut self, ui: &mut Ui, cx: &Ctx, x: f32, which: usize, out: &mut TopBarOutput) {
+        let Some(toggle) = self.toggles[which].as_mut() else {
+            return;
+        };
         match self.actions.as_deref_mut() {
-            Some(actions) => cx.global(ui, x, id, actions, out),
-            None => out.problems.push(Problem::UnknownAction(id.to_owned())),
+            Some(actions) => cx.panel_toggle(ui, x, toggle, actions, out),
+            None => out
+                .problems
+                .push(Problem::UnknownAction(toggle.action.to_owned())),
         }
     }
 

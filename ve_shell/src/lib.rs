@@ -411,6 +411,16 @@ impl Shell {
         self.state.side_panel.shown = ve_theme::panel::Shown::Open;
     }
 
+    /// The left side panel's state: open, rail or hidden, docked or floating, its width.
+    pub fn left_panel_state(&self) -> &ve_theme::panel::SidePanelState {
+        &self.state.side_panel
+    }
+
+    /// The right side panel's state.
+    pub fn right_panel_state(&self) -> &ve_theme::panel::SidePanelState {
+        &self.state.right_panel
+    }
+
     /// The session's messages on the bottom bar; any thread may push to a clone.
     pub fn messages(&self) -> &Messages {
         &self.messages
@@ -620,9 +630,5 @@ pub const RESETS: &str = "the panels, the splits, the bars, the open windows and
 
 /// Show a panel (open, or on its rail as it was) or hide it; its toggle in the top bar stays.
 fn toggle_panel(panel: &mut ve_theme::panel::SidePanelState) {
-    if panel.shown == ve_theme::panel::Shown::Hidden {
-        panel.unhide();
-    } else {
-        panel.hide();
-    }
+    panel.cycle();
 }

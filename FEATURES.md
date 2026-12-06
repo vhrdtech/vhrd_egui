@@ -2322,14 +2322,23 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `ve_theme::install_icon_font` gives the Phosphor glyphs to an app with text faces of its own.
   - Tests: `ve_shell/tests/it/tabs.rs`.
   - Refs: zyablik's REVIEW-29.
-- ✅ **CHR-17 top-bar-panel-toggles**: each side panel has a toggle at its end of the top bar; hidden, it leaves
-  nothing else on screen.
-  - `TopBar::panel_toggles(left, right)` takes toggle action ids: square buttons with the action's icon, pressed
-    while it is checked, first and last in the bar; they never fold.
-  - `ve_shell` passes `LEFT_PANEL` and `RIGHT_PANEL` (icons `sidebar-left`, `sidebar-right`) and draws its panels
-    with `SidePanel::restored_from`, so a hidden panel has no edge tab; the hide button's tooltip names the toggle.
-  - Code: `ve_theme/src/topbar/mod.rs`, `ve_theme/src/panel/mod.rs`, `ve_shell/src/chrome.rs`.
-  - Tests: `ve_app/tests/ui.rs` (`side_panel_collapses_hides_and_is_restored`); snapshots `shell_*`, `slots_*`.
+- ✅ **CHR-17 top-bar-panel-toggles**: each side panel's toggle at its end of the top bar is the panel's only
+  control: a click steps it open, rail, hidden, open; its icon draws the state and animates between them.
+  - `TopBar::panel_toggles(left, right)` takes `PanelToggle`s (the action a click runs, the panel's title, its
+    `SidePanelState`): square buttons first and last in the bar that never fold. The icon is a window outline
+    with the panel as a strip on its side, wide open, narrow on its rail, gone hidden, set in while it floats;
+    the strip moves over the style's animation time.
+  - A right-click opens the panel's menu on the toggle: open, rail, hidden (with Ctrl+B, Ctrl+Shift+B), dock left
+    or right, float, reset width (`state_menu`, shared with a free panel's ⋯).
+  - `SidePanel::controlled_by(control)`: the panel has no buttons of its own (no ⋯, collapse, dock or hide in its
+    header, no open button at its rail's foot) and no tab on its edge while hidden; its keys still work.
+    `SidePanelState::show` and `cycle` set and step the state.
+  - `ve_shell` passes `LEFT_PANEL` and `RIGHT_PANEL`, whose actions now step the panel, and reads the state back
+    with `Shell::left_panel_state` and `right_panel_state`.
+  - Code: `ve_theme/src/topbar/mod.rs`, `ve_theme/src/topbar/parts.rs` (`panel_toggle`, `panel_glyph`),
+    `ve_theme/src/panel/`, `ve_shell/src/chrome.rs`.
+  - Tests: `ve_app/tests/ui.rs` (`side_panel_collapses_hides_and_is_restored`), `ve_shell/tests/it/nav.rs`
+    (`the_toggles_menu_sets_the_state_docks_and_floats`); snapshots `shell_*`, `slots_*`, `nav_*`.
 - ✅ **CHR-18 side-nav-list**: the app's places (pages, views) as the left panel: their icons and names in a list,
   the picked one in the centre.
   - `Slots::nav(title, places, centre)` takes `Tab`s (id, icon, name, summary as the tooltip, count) and draws the

@@ -83,7 +83,7 @@ pub(crate) fn shell_actions(left: bool, right: bool) -> Vec<Action> {
                 .order(20)
                 .toggle()
                 .icon("sidebar-left")
-                .help("Show the left side panel, or hide it; this button stays"),
+                .help("Step the left side panel: open, rail, hidden, open; this button stays"),
         );
     }
     if right {
@@ -93,7 +93,7 @@ pub(crate) fn shell_actions(left: bool, right: bool) -> Vec<Action> {
                 .order(30)
                 .toggle()
                 .icon("sidebar-right")
-                .help("Show the right side panel, or hide it; this button stays"),
+                .help("Step the right side panel: open, rail, hidden, open; this button stays"),
         );
     }
     list

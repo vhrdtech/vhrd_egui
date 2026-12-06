@@ -85,6 +85,22 @@ pub fn press_release<S>(h: &mut Harness<'_, S>, p: Pos2) {
     h.step();
 }
 
+/// A right click at `p` with the pointer, then run until the UI settles.
+pub fn right_click<S>(h: &mut Harness<'_, S>, p: Pos2) {
+    h.hover_at(p);
+    h.step();
+    for pressed in [true, false] {
+        h.event(Event::PointerButton {
+            pos: p,
+            button: PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        h.step();
+    }
+    h.run();
+}
+
 /// [`press_release`], then run until the UI settles.
 pub fn pclick<S>(h: &mut Harness<'_, S>, p: Pos2) {
     press_release(h, p);

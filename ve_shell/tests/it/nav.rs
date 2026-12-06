@@ -1,10 +1,12 @@
 //! The app's places as the left panel ([`ve_shell::Slots::nav`], CHR-18): a list of icons and names whose pick
-//! fills the centre, a rail of the icons collapsed, the top-bar toggle hidden, the pick kept across runs.
+//! fills the centre, a rail of the icons collapsed, the top-bar toggle hidden, the pick kept across runs; the
+//! top-bar toggle as the panel's only control (CHR-17).
 
 use egui::{Theme, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use ve_shell::{Load, MemoryStorage, Shell, Slots, Tab};
+use ve_theme::panel::Shown;
 
 use crate::click;
 use crate::review::options;
@@ -49,6 +51,10 @@ fn shows(h: &Harness<'_, Nav>, text: &str) -> bool {
     h.query_by_label(text).is_some()
 }
 
+fn shown(h: &Harness<'_, Nav>) -> Shown {
+    h.state().shell.as_ref().unwrap().left_panel_state().shown
+}
+
 fn pick(h: &mut Harness<'_, Nav>, label: &str) {
     h.get_by_label(label).click();
     h.run();
@@ -65,8 +71,16 @@ fn a_place_fills_the_centre_from_the_list_the_rail_and_a_restart() {
     assert!(shows(&h, "centre shows jobs") && !shows(&h, "centre shows files"));
     assert!(!shows(&h, "2 rows"), "no footer under a navigation list");
 
-    pick(&mut h, "Collapse Places");
-    assert!(shows(&h, "Open Places"), "on its rail");
+    assert!(
+        !shows(&h, "Collapse Places") && !shows(&h, "Places menu"),
+        "the panel has no controls of its own"
+    );
+    click(&mut h, "Left panel");
+    assert_eq!(shown(&h), Shown::Rail, "one click: its rail");
+    assert!(
+        !shows(&h, "Open Places"),
+        "no open button at the rail's foot"
+    );
     assert!(
         shows(&h, "Files") && shows(&h, "Jobs"),
         "every place's icon"
@@ -76,13 +90,14 @@ fn a_place_fills_the_centre_from_the_list_the_rail_and_a_restart() {
         shows(&h, "centre shows files"),
         "a rail icon picks its place"
     );
-    assert!(shows(&h, "Open Places"), "and the panel stays on its rail");
+    assert_eq!(shown(&h), Shown::Rail, "and the panel stays on its rail");
 
     click(&mut h, "Left panel");
-    assert!(!shows(&h, "Files") && !shows(&h, "Open Places"), "hidden");
+    assert_eq!(shown(&h), Shown::Hidden, "two clicks: hidden");
+    assert!(!shows(&h, "Files"), "hidden");
     assert!(shows(&h, "centre shows files"), "the centre stays");
     click(&mut h, "Left panel");
-    assert!(shows(&h, "Open Places"), "back on its rail");
+    assert_eq!(shown(&h), Shown::Open, "three clicks: open again");
 
     let mut storage = MemoryStorage::new();
     h.state().shell.as_ref().unwrap().save(&mut storage);
@@ -97,9 +112,48 @@ fn a_place_fills_the_centre_from_the_list_the_rail_and_a_restart() {
 #[test]
 fn the_host_picks_a_place_without_opening_the_panel() {
     let mut h = harness(Nav::default());
-    pick(&mut h, "Collapse Places");
+    click(&mut h, "Left panel");
     h.state_mut().shell.as_mut().unwrap().pick_left_tab("jobs");
     h.run();
     assert!(shows(&h, "centre shows jobs"));
-    assert!(shows(&h, "Open Places"), "still on its rail");
+    assert_eq!(shown(&h), Shown::Rail, "still on its rail");
+}
+
+/// Click the menu entry whose label starts with `name` (the label carries its shortcut).
+fn item(h: &mut Harness<'_, Nav>, name: &str) {
+    h.get_all_by_label_contains(name)
+        .find(|n| {
+            n.accesskit_node()
+                .label()
+                .is_some_and(|l| l.starts_with(name))
+        })
+        .unwrap_or_else(|| panic!("no menu entry {name}"))
+        .click();
+    h.run();
+}
+
+/// Open the left panel toggle's menu.
+fn menu(h: &mut Harness<'_, Nav>) {
+    let at = crate::button(h, "Left panel").expect("the left panel toggle");
+    crate::right_click(h, at);
+}
+
+#[test]
+fn the_toggles_menu_sets_the_state_docks_and_floats() {
+    let mut h = harness(Nav::default());
+    menu(&mut h);
+    item(&mut h, "Hidden");
+    assert_eq!(shown(&h), Shown::Hidden, "the menu's Hidden");
+    menu(&mut h);
+    item(&mut h, "Rail");
+    assert_eq!(shown(&h), Shown::Rail, "the menu's Rail");
+    menu(&mut h);
+    item(&mut h, "Open");
+    menu(&mut h);
+    item(&mut h, "Float");
+    let state = h.state().shell.as_ref().unwrap().left_panel_state();
+    assert!(
+        state.shown == Shown::Open && state.floating,
+        "open and floating"
+    );
 }

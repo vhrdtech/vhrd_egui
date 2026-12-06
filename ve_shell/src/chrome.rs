@@ -5,7 +5,7 @@ use egui::{Frame, Panel, Ui};
 use ve_basics::AppMenuAction;
 use ve_dash::{BarOutput, BottomBar, Item, Message};
 use ve_theme::panel::{Count, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, View};
-use ve_theme::topbar::{Brand, TopBar, TopBarOutput};
+use ve_theme::topbar::{Brand, PanelToggle, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
 use crate::slots::{Draw, PanelFill, Tab, TabsFill, TopItem};
@@ -55,6 +55,12 @@ pub(crate) fn top_bar(
         actions,
         ..
     } = shell;
+    let crate::state::State {
+        top_bar,
+        side_panel,
+        right_panel,
+        ..
+    } = state;
     let brand = Brand::new(&options.app_name, &options.build_info)
         .description(&options.description)
         .resets(&options.resets)
@@ -65,13 +71,14 @@ pub(crate) fn top_bar(
         .show_separator_line(false)
         .frame(Frame::NONE)
         .show(ui, |ui| {
-            let mut bar = TopBar::new(&brand, &state.top_bar)
+            let left_toggle =
+                has_left.then(|| PanelToggle::new(actions::LEFT_PANEL, "Left", side_panel));
+            let right_toggle =
+                has_right.then(|| PanelToggle::new(actions::RIGHT_PANEL, "Right", right_panel));
+            let mut bar = TopBar::new(&brand, top_bar)
                 .menus(actions)
                 .globals(actions::GLOBALS)
-                .panel_toggles(
-                    has_left.then_some(actions::LEFT_PANEL),
-                    has_right.then_some(actions::RIGHT_PANEL),
-                );
+                .panel_toggles(left_toggle, right_toggle);
             if let Some(d) = options.desktop {
                 bar = bar.desktop(d);
             }
@@ -252,7 +259,7 @@ pub(crate) fn nav_panel(
     let out = SidePanel::<String>::new("ve_shell_side_panel", title)
         .nav(true)
         .filter(false)
-        .restored_from(restore_control(true))
+        .controlled_by(restore_control(true))
         .show(ui, &mut state.side_panel, |b| {
             for p in places {
                 let mut row = Row::new(p.id.clone(), p.name.clone())
@@ -316,7 +323,7 @@ fn tabs_panel(
     let ids: Vec<&str> = tabs.iter().map(|t| t.id.as_str()).collect();
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
     let out = SidePanel::<()>::new("ve_shell_side_panel", title)
-        .restored_from(restore_control(true))
+        .controlled_by(restore_control(true))
         .settings(settings)
         .views(views)
         .show_view_ui(ui, state, |ui, view| {
@@ -340,14 +347,14 @@ fn panel(
     keys: bool,
 ) -> PanelResponse<()> {
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
-    let mut p = SidePanel::<()>::new(id, fill.title).restored_from(restore_control(keys));
+    let mut p = SidePanel::<()>::new(id, fill.title).controlled_by(restore_control(keys));
     if !keys {
         p = p.keys(None, None);
     }
     p.show_ui(ui, state, fill.add)
 }
 
-/// What brings a hidden panel back: its toggle in the top bar, at the bar's end on the panel's side.
+/// What controls a panel's state: its toggle in the top bar, at the bar's end on the panel's side.
 fn restore_control(left: bool) -> &'static str {
     if left {
         "the panel button at the top bar's left end"

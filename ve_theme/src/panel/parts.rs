@@ -197,9 +197,14 @@ fn header<K: RowKey>(
     let floating = float_bounds.is_some();
     let size = t.chrome.bar_button;
     let gap = t.space.xs;
-    // The panel's own buttons: ⋯ and collapse docked, ⋯, dock and hide floating.
-    let fixed = if floating { 3.0 } else { 2.0 };
-    let fixed_w = fixed * size + (fixed - 1.0) * gap;
+    let controlled = panel.controlled_by.is_some();
+    // The panel's own buttons: ⋯ and collapse docked, ⋯, dock and hide floating; none when the host controls it.
+    let fixed: f32 = match (controlled, floating) {
+        (true, _) => 0.0,
+        (false, true) => 3.0,
+        (false, false) => 2.0,
+    };
+    let fixed_w = (fixed * size + (fixed - 1.0) * gap).max(0.0);
     let buttons = rect.shrink2(vec2(t.space.s, 0.0));
     // Everything is added left to right, in the order Tab reaches it; the app's actions end where the panel's
     // buttons start, so their width is the one they took last frame (a change redoes the frame).
@@ -244,6 +249,9 @@ fn header<K: RowKey>(
                 .request_discard("the side panel's actions changed width");
         }
     }
+    if controlled {
+        return;
+    }
     let mut bar = ui.new_child(
         UiBuilder::new()
             .max_rect(Rect::from_min_max(
@@ -273,14 +281,11 @@ fn header<K: RowKey>(
         {
             state.floating = false;
         }
-        let tip = match &panel.restored_from {
-            Some(control) => format!("Hide (Ctrl+Shift+B); {control} brings it back"),
-            None => "Hide (Ctrl+Shift+B); its tab on the edge brings it back".to_owned(),
-        };
-        let hide = bar_button(&mut bar, t, "×", &format!("Hide {}", panel.title), &tip);
+        let tip = "Hide (Ctrl+Shift+B); its tab on the edge brings it back";
+        let hide = bar_button(&mut bar, t, "×", &format!("Hide {}", panel.title), tip);
         if hide.clicked() {
             state.hide();
-            if hide.has_focus() && panel.restored_from.is_none() {
+            if hide.has_focus() {
                 super::focus_next(ui, panel.id, super::FocusNext::EdgeTab);
             }
         }
@@ -340,12 +345,43 @@ fn drag_head(
 
 /// The ⋯ menu: dock left, dock right, float, collapse to rail, hide, reset width.
 fn menu<K>(ui: &mut Ui, t: &Tokens, panel: &SidePanel<'_, K>, state: &mut SidePanelState) {
+    let key = |k: Option<egui::KeyboardShortcut>| {
+        k.map(|k| ui.ctx().format_shortcut(&k)).unwrap_or_default()
+    };
+    let keys = [key(panel.collapse_key), key(panel.hide_key)];
+    state_menu(ui, t, &panel.title, state, &keys, false);
+}
+
+/// The panel's state as a menu, for its ⋯ and for a host's control of it: dock left, dock right, float; with
+/// `shown`, open, rail and hidden as a choice, else collapse to rail and hide; reset width. `keys` are the
+/// collapse and hide shortcuts' text.
+pub(crate) fn state_menu(
+    ui: &mut Ui,
+    t: &Tokens,
+    title: &str,
+    state: &mut SidePanelState,
+    keys: &[String; 2],
+    shown: bool,
+) {
     ui.set_min_width(t.chrome.side_panel_min);
     ui.label(
-        RichText::new(format!("{} panel", panel.title).to_uppercase())
+        RichText::new(format!("{title} panel").to_uppercase())
             .font(t.type_scale.caption.font_id())
             .color(t.colors.text_muted),
     );
+    if shown {
+        for (s, name, key) in [
+            (Shown::Open, "Open", ""),
+            (Shown::Rail, "Rail", keys[0].as_str()),
+            (Shown::Hidden, "Hidden", keys[1].as_str()),
+        ] {
+            let b = Button::selectable(state.shown == s, name).shortcut_text(key);
+            if ui.add(b).clicked() {
+                state.show(s);
+            }
+        }
+        ui.separator();
+    }
     let left = !state.floating && state.side == Side::Left;
     let right = !state.floating && state.side == Side::Right;
     if ui.add(Button::selectable(left, "Dock left")).clicked() {
@@ -362,22 +398,21 @@ fn menu<K>(ui: &mut Ui, t: &Tokens, panel: &SidePanel<'_, K>, state: &mut SidePa
     {
         state.floating = true;
     }
-    let key = |k: Option<egui::KeyboardShortcut>| {
-        k.map(|k| ui.ctx().format_shortcut(&k)).unwrap_or_default()
-    };
-    let collapse = key(panel.collapse_key);
-    let hide = key(panel.hide_key);
-    if ui
-        .add(Button::new("Collapse to rail").shortcut_text(collapse))
-        .clicked()
-    {
-        state.shown = Shown::Rail;
-        state.floating = false;
+    if !shown {
+        if ui
+            .add(Button::new("Collapse to rail").shortcut_text(keys[0].as_str()))
+            .clicked()
+        {
+            state.show(Shown::Rail);
+        }
+        if ui
+            .add(Button::new("Hide").shortcut_text(keys[1].as_str()))
+            .clicked()
+        {
+            state.hide();
+        }
+        ui.separator();
     }
-    if ui.add(Button::new("Hide").shortcut_text(hide)).clicked() {
-        state.hide();
-    }
-    ui.separator();
     let reset = ui.add_enabled(state.set_width().is_some(), Button::new("Reset width"));
     if reset.clicked() {
         state.width = None;

@@ -758,42 +758,41 @@ fn repaint_causes_are_recorded() {
     assert!(causes.iter().all(|c| c.frames > 0));
 }
 
-/// The shell's side panel (CHR-6): its « collapses it to the rail, » opens it, *View → Left panel* hides it
-/// and its toggle at the top bar's left end brings it back, with no tab on the window's edge (CHR-17); the rail
-/// survives a restart, and a save from before the panel (`side_panel_open`) still loads.
+/// The shell's side panel (CHR-6) and its toggle at the top bar's left end, its only control (CHR-17): a click
+/// steps it open, rail, hidden, open; the panel has no buttons of its own and leaves no tab on the window's
+/// edge; the rail survives a restart, and a save from before the panel (`side_panel_open`) still loads.
 #[test]
 fn side_panel_collapses_hides_and_is_restored() {
+    use ve_theme::panel::Shown;
+    let shown = |h: &Harness<'_, Shell>| h.state().chrome().left_panel_state().shown;
     let mut h = harness(options());
     h.state_mut()
         .open_widget(Box::new(demo::widgets::Note::default()));
+    assert_eq!(shown(&h), Shown::Open, "open at start");
     assert!(
-        h.query_by_label("Navigation menu").is_some(),
-        "open at start"
+        h.query_by_label("Navigation menu").is_none()
+            && h.query_by_label("Collapse Navigation").is_none(),
+        "no buttons of its own"
     );
-    h.get_by_label("Collapse Navigation").click();
-    h.run();
-    assert!(h.query_by_label("Navigation menu").is_none());
-    h.get_by_label("Open Navigation").click();
-    h.run();
-    assert!(h.query_by_label("Navigation menu").is_some());
-
-    click(&mut h, "View");
-    click(&mut h, "Left panel");
-    assert!(h.query_by_label("Navigation menu").is_none(), "hidden");
-    assert!(h.query_by_label("Show Navigation").is_none(), "no edge tab");
     let toggle = button(&h, "Left panel").expect("the toggle in the top bar");
     assert!(
         toggle.x < 40.0 && toggle.y < 40.0,
         "at the bar's left end: {toggle:?}"
     );
     pclick(&mut h, toggle);
+    assert_eq!(shown(&h), Shown::Rail);
     assert!(
-        h.query_by_label("Navigation menu").is_some(),
-        "the toggle brings it back"
+        h.query_by_label("Open Navigation").is_none(),
+        "no open button on the rail"
     );
+    pclick(&mut h, toggle);
+    assert_eq!(shown(&h), Shown::Hidden);
+    assert!(h.query_by_label("Show Navigation").is_none(), "no edge tab");
+    click(&mut h, "View");
+    click(&mut h, "Left panel");
+    assert_eq!(shown(&h), Shown::Open, "View → Left panel steps it too");
 
-    h.get_by_label("Collapse Navigation").click();
-    h.run();
+    pclick(&mut h, toggle);
     let mut storage = MemStorage::default();
     eframe::App::save(h.state_mut(), &mut storage);
     let saved = storage.0.get(CHROME_KEY).expect("saved").clone();
@@ -801,10 +800,7 @@ fn side_panel_collapses_hides_and_is_restored() {
     let storage: &'static MemStorage = Box::leak(Box::new(storage));
     let mut h = restored(storage, options());
     h.run();
-    assert!(
-        h.query_by_label("Open Navigation").is_some(),
-        "still the rail after a restart"
-    );
+    assert_eq!(shown(&h), Shown::Rail, "still the rail after a restart");
 
     let old = saved.replace(
         "\"side_panel\":",
@@ -821,10 +817,7 @@ fn side_panel_collapses_hides_and_is_restored() {
         3,
         "an old save loads, its widgets kept"
     );
-    assert!(
-        h.query_by_label("Navigation menu").is_some(),
-        "the panel open"
-    );
+    assert_eq!(shown(&h), Shown::Open, "the panel open");
 }
 
 /// The keys the shell saves under: the chrome's state (`ve_shell`) and the widgets with their tiles.

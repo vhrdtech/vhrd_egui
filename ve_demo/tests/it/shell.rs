@@ -91,7 +91,7 @@ fn a_pick_in_the_list_shows_that_page_alone() {
 fn snapshot_navigation() {
     let mut h = app(Some(Key::Bits));
     h.snapshot("nav_open");
-    h.get_by_label("Collapse Pages").click();
+    h.get_by_label("Left panel").click();
     h.hover_at(egui::pos2(1300.0, 400.0));
     h.run_steps(4);
     h.snapshot("nav_rail");

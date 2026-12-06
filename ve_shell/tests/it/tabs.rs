@@ -65,7 +65,7 @@ fn a_tab_opens_collapses_to_icons_and_stays_picked_across_runs() {
     pick(&mut h, "Jobs");
     assert!(shows(&h, "content of jobs") && !shows(&h, "content of files"));
 
-    pick(&mut h, "Collapse Side");
+    crate::click(&mut h, "Left panel");
     assert!(!shows(&h, "content of jobs"), "only the rail is left");
     assert!(shows(&h, "Files") && shows(&h, "Jobs"), "both icons stay");
 
@@ -84,7 +84,7 @@ fn a_tab_opens_collapses_to_icons_and_stays_picked_across_runs() {
 #[test]
 fn the_host_opens_a_tab() {
     let mut h = harness(Tabbed::default());
-    pick(&mut h, "Collapse Side");
+    crate::click(&mut h, "Left panel");
     h.state_mut().shell.as_mut().unwrap().open_left_tab("jobs");
     h.run();
     assert!(shows(&h, "content of jobs"));
@@ -94,8 +94,13 @@ fn the_host_opens_a_tab() {
 #[test]
 fn a_floating_panel_keeps_its_rail() {
     let mut h = harness(Tabbed::default());
-    pick(&mut h, "Side menu");
-    pick(&mut h, "Float");
+    let at = crate::button(&h, "Left panel").expect("the left panel toggle");
+    crate::right_click(&mut h, at);
+    h.get_all_by_label_contains("Float")
+        .next()
+        .expect("Float in the toggle's menu")
+        .click();
+    h.run();
     pick(&mut h, "Jobs");
     assert!(shows(&h, "content of jobs"));
 }
