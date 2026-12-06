@@ -194,9 +194,9 @@ fn top_bar_settings(s: &mut SettingsUi<'_>, top_bar: &mut ve_theme::topbar::TopB
                         .description(format!(
                             "The field in the centre (S13, S24). {PALETTE_NOT_BUILT}."
                         ))
-                        .default_text("None"),
+                        .default_text("Document"),
                     &mut top_bar.field,
-                    &FieldMode::None,
+                    &FieldMode::Document,
                     &[
                         (FieldMode::None, "None", "No field; the centre stays free"),
                         (

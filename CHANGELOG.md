@@ -17,6 +17,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: the tiles' tab bar is the frame header; a tiled widget takes one row, not two (WID-14).
 - `ve_shell`: each side panel has a toggle at its end of the top bar; hidden, it leaves no edge tab (CHR-17).
 - `ve_demo`: the pages are a navigation list with icons, one page in the centre; no tiles of pages (PLT-14).
+- `ve_shell`: the top bar starts with the command field in the centre (CHR-11).
 
 ## [0.45.0] - 2026-12-06
 

@@ -93,7 +93,7 @@ fn harness(load: Option<MemoryStorage>) -> Harness<'static, Host> {
         load,
     };
     let mut h = Harness::builder()
-        .with_size(vec2(900.0, 600.0))
+        .with_size(vec2(1100.0, 600.0))
         .build_ui_state(
             |ui, host: &mut Host| {
                 let shell = host.shell.get_or_insert_with(|| {

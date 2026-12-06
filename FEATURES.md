@@ -2251,6 +2251,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     view (`centre`) or two with a split (`centre_split`, CHR-12).
   - Settings window on CHR-10's panel: theme, colours, density (S3), lights (S29), the bars' settings, the app's own.
     Saved with the layout; old saves load.
+  - The top bar starts with the menu row and the command field in the centre (form C); until the palette is
+    built, a click on the field says so on the bottom bar.
   - Examples `shell_demo` (tiles), `slots_demo` (a single-view app).
   - Tests: `ve_app/tests/ui.rs`, `ve_app/tests/ui/chrome.rs` (snapshots `shell`, `shell_tokyo_night`,
     `slots_{1600,900}_{dark,light}`).

@@ -66,12 +66,10 @@ fn right_panel_state() -> ve_theme::panel::SidePanelState {
     ve_theme::panel::SidePanelState::docked(ve_theme::panel::Side::Right)
 }
 
-/// The top bar as the shell starts it: no command field while the command palette is not built (K7).
+/// The top bar as the shell starts it: the menu row and the command field in the centre (C, the pick). Until
+/// the command palette is built (K7) the field says so when clicked.
 fn top_bar_settings() -> ve_theme::topbar::TopBarSettings {
-    ve_theme::topbar::TopBarSettings {
-        field: ve_theme::topbar::FieldMode::None,
-        ..Default::default()
-    }
+    ve_theme::topbar::TopBarSettings::default()
 }
 
 impl State {

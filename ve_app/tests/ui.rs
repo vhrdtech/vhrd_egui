@@ -74,7 +74,7 @@ fn tokyo_night(name: &str) -> std::path::PathBuf {
 
 fn harness(options: ShellOptions) -> Harness<'static, Shell> {
     let mut h = Harness::builder()
-        .with_size(vec2(800.0, 500.0))
+        .with_size(vec2(1100.0, 500.0))
         .build_eframe(|cc| Shell::new(cc, Context::new(Box::new(())), options));
     h.run();
     h
