@@ -51,9 +51,10 @@ use std::sync::Arc;
 use egui::{Frame, Id, Key, KeyboardShortcut, Modifiers, Rect, Ui, UiBuilder, pos2};
 
 pub use demo::{PanelGallery, set_density};
-pub use model::{Count, Group, Icon, IconPainter, PanelBuilder, Row, RowKey};
+pub use list::ROWS_MAX;
+pub use model::{Count, GROUPS_MAX, Group, Icon, IconPainter, PanelBuilder, Row, RowKey};
 pub use reveal::RevealLink;
-pub use state::{Follow, PanelForm, PanelSettings, Shown, Side, SidePanelState};
+pub use state::{FOLDS_MAX, Follow, PanelForm, PanelSettings, Shown, Side, SidePanelState};
 
 use crate::Tokens;
 use rail::RailItem;
