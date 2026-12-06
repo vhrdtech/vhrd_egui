@@ -27,6 +27,8 @@ eframe = { workspace = true, features = ["wgpu"] }
 # the frame the demo puts the views in
 ve_frame = { path = "../ve_frame", version = "0.41" }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+# the brand fonts in the demo and its snapshots, whether or not the workspace build turns them on
+ve_theme = { path = "../ve_theme", version = "0.41" }
 
 [lints]
 workspace = true
