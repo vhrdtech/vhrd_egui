@@ -35,9 +35,17 @@ mod path_field;
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;
 
+/// The drop zone (THM-35).
+#[path = "props/drop_zone.rs"]
+mod drop_zone;
+
 /// The tag field (THM-31).
 #[path = "props/tag_field.rs"]
 mod tag_field;
+
+/// The switch and the check box (THM-25, THM-26).
+#[path = "props/switch.rs"]
+mod switch;
 
 fn props_snapshot(theme: Theme, name: &str) {
     let mut gallery = PropsGallery::default();

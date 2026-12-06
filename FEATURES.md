@@ -843,18 +843,32 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `along`, thin strips); `ve_theme/tests/ui/paint.rs` (snapshots `paint_{dark,light}_{1x,2x}`, captions and
     tooltips in a wrapping row).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
-- 📋 **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over 0.14 s, a check
-  mark drawn in the knob, a hover ring, a stretch while pressed. UI playground block 7.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself and which bounces once
-  on checking; an indeterminate bar. UI playground block 6.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over the toggle time, a
+  check mark drawn in the knob, a hover ring, a knob that stretches 3 pt while pressed. Label, tooltip,
+  `disabled_because`; reads as a checkbox to accessibility tools.
+  - Colours from `Tokens` only; time and easing from `ve_theme::motion` (`toggle`, `fade`), so slow and reduced
+    motion apply. Shown in the gallery's props page, sub-pane Switches.
+  - Code: `ve_theme/src/props/switch.rs` (`Switch`). Tests: `ve_theme/tests/props/switch.rs` (click, disabled,
+    repaint only while moving, reduced motion).
+  - Design: P2605 `design/ui-sandbox-ideas.md`, block 7.
+- ✅ **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself (`trace`) over the toggle
+  time and which bounces once on checking (out-back); an indeterminate bar (`indeterminate(true)`, a look only).
+  - Code: `ve_theme/src/props/switch.rs` (`Checkbox`, `trace`). Tests: `props::switch::tests` (trace),
+    `ve_theme/tests/props/switch.rs` (click, indeterminate, disabled).
+  - Design: P2605 `design/ui-sandbox-ideas.md`, block 6.
 - 📋 **THM-27 icon-expand-button**: `IconExpandButton`, a 24 pt icon button that widens into icon and label on hover
   or focus, painted over its neighbours so nothing moves. UI playground block 1.
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-28 gradient-hover-button**: a `primary_button` look whose cover slides off along a slant on hover and
-  reveals a gradient from `primary` to a new `Palette::primary_2`. UI playground block 3.
-  - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-28 gradient-hover-button**: `GradientButton`, a `primary_button` look whose `primary` cover slides off along
+  a 13 pt slant (`SLANT`) over the panel time on hover or focus and reveals a gradient from `primary` to the new
+  `Palette::primary_2`. UI playground block 3.
+  - One label colour (`Tokens::on(primary)`), AA on both ends and between (unit test). `disabled_because` greys it
+    and the tooltip says why. The sweep and its repaints come from THM-23, the gradient from THM-24.
+  - `cover_polygon` is the covered part of the rounded rectangle, for THM-29 spectrum-button.
+  - Code: `ve_theme/src/gradient_button.rs`; `primary_2` in `tokens.rs`; the Widgets sheet, section *Buttons*.
+  - Tests: `gradient_button::tests` (AA across the gradient, cover all/none/half, slant); `ve_theme/tests/ui/gradient_button.rs`
+    (click, disabled, sweep frames normal and ×4, snapshots `gradient_button_{dark,light}`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 - 📋 **THM-29 spectrum-button**: a variant of THM-28 that emulates a prism: white light enters at the sweep's slant
   and fans out by wavelength (Cauchy dispersion, CIE 1931 colours of 12 wavelength samples, mixed additively, so
   overlaps stay white and edges turn to fringes); on hover-in the label splits the same way and settles. Full
@@ -904,9 +918,17 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
 - 📋 **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as 64 pt cards with icon, title,
   description and a radio mark; arrows move the pick, disabled cards say why. UI playground block 59.
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-35 drop-zone**: `props::DropZone`: a dashed 72 pt box (32 pt one-row form) that lights while files hover
-  the window, returns `egui::DroppedFile`s and fires the caller's picker on click. UI playground block 36.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-35 drop-zone**: `props::DropZone`: a dashed 72 pt box (32 pt one-row form) that lights while files hover
+  the window, returns the dropped files and fires the caller's picker on click. UI playground block 36.
+  - Files come back as `egui::DroppedFileHandle` (path on desktop, bare name on the web, bytes through the handle),
+    only those dropped with the pointer on the box. A click or Enter / Space reports `browse`; no I/O inside.
+  - `accept` refuses a file with a reason, `max_files` caps a drop; reasons stay in a reserved line under the box
+    until the next drop. Lit state: radial `paint::fill` glow and `motion::fade`, "Release to drop".
+  - Disabled: nothing dropped or browsed; the box's tooltip gives the reason.
+  - Shown on the gallery's props page (sub-pane *Drop zones*).
+  - Code: `ve_theme/src/props/drop_zone.rs`. Tests: `ve_theme/tests/props/drop_zone.rs` (heights, drop on and
+    beside the box, click, refusal, cap, disabled, hover; snapshots `drop_zone_{dark,dark_lit,light}`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 
 ## Widget frame (`FRM`)
 

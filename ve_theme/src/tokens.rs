@@ -135,6 +135,9 @@ pub struct Palette {
     pub accent_alt: Color32,
     /// Fill of the one main action per view ([`crate::UiExt::primary_button`]).
     pub primary: Color32,
+    /// The colour `primary` runs to in a gradient ([`crate::GradientButton`], THM-28): a blue neighbour of the
+    /// brand teal; the on-colour of `primary` is AA on both.
+    pub primary_2: Color32,
     /// Status: healthy / online (`status.ok.solid`).
     pub good: Color32,
     /// Status: degraded / attention (`status.warning.solid`).
@@ -481,6 +484,7 @@ impl Tokens {
                 accent: rgb(0x118ea1),     // signal.can, chart-darkened
                 accent_alt: rgb(0xaa74d4), // signal.analog, chart-darkened
                 primary: vhrd::signal_dark::CAN,
+                primary_2: rgb(0x5b9cff),
                 good: vhrd::status_dark::ok::SOLID,
                 warn: vhrd::status_dark::warning::SOLID,
                 crit: vhrd::status_dark::error::SOLID,
@@ -535,6 +539,7 @@ impl Tokens {
                 accent: vhrd::signal::CAN,
                 accent_alt: vhrd::signal::ANALOG,
                 primary: vhrd::signal::CAN,
+                primary_2: rgb(0x1a5fb4),
                 good: vhrd::status::ok::SOLID,
                 warn: vhrd::status::warning::SOLID,
                 crit: vhrd::status::error::SOLID,
