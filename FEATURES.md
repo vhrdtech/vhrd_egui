@@ -856,9 +856,14 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Code: `ve_theme/src/props/switch.rs` (`Checkbox`, `trace`). Tests: `props::switch::tests` (trace),
     `ve_theme/tests/props/switch.rs` (click, indeterminate, disabled).
   - Design: P2605 `design/ui-sandbox-ideas.md`, block 6.
-- 📋 **THM-27 icon-expand-button**: `IconExpandButton`, a 24 pt icon button that widens into icon and label on hover
-  or focus, painted over its neighbours so nothing moves. UI playground block 1.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-27 icon-expand-button**: `props::IconExpandButton`, a 24 pt icon button that widens into icon and label
+  on hover or focus, painted over its neighbours on a foreground layer so nothing moves. UI playground block 1.
+  - The fill runs from `surface_raised` to `primary` and the label fades in over the hover time (`motion::fade`);
+    `leftwards` opens it to the left at a right edge; `disabled_because` still opens it and says why on hover.
+  - Shown in the Property panel gallery's *Icon buttons* sub-pane.
+  - Code: `ve_theme/src/props/icon_expand.rs`. Tests: `ve_theme/tests/ui/icon_expand.rs` (24 pt slot, neighbour
+    stays, click), gallery snapshots.
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-28 gradient-hover-button**: `GradientButton`, a `primary_button` look whose `primary` cover slides off along
   a 13 pt slant (`SLANT`) over the panel time on hover or focus and reveals a gradient from `primary` to the new
   `Palette::primary_2`. UI playground block 3.

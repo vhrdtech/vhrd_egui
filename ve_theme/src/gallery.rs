@@ -282,6 +282,8 @@ pub struct PropsGallery {
     selected: usize,
     filter: String,
     tags: Vec<String>,
+    #[cfg(feature = "phosphor")]
+    icon_clicks: u32,
     paths: [String; 4],
     dropped: Vec<String>,
     #[cfg(feature = "phosphor")]
@@ -301,6 +303,8 @@ impl Default for PropsGallery {
             selected: 1,
             filter: String::new(),
             tags: crate::props::tag_field_gallery_tags(),
+            #[cfg(feature = "phosphor")]
+            icon_clicks: 0,
             dropped: Vec::new(),
             #[cfg(feature = "phosphor")]
             card: 1,
@@ -485,6 +489,8 @@ impl PropsGallery {
                 crate::props::tag_field_gallery(ui, &mut self.tags);
                 #[cfg(feature = "phosphor")]
                 crate::props::card_picker_gallery(ui, &mut self.card);
+                #[cfg(feature = "phosphor")]
+                crate::props::icon_expand_gallery(ui, &mut self.icon_clicks);
                 crate::props::switch_gallery(ui);
                 crate::props::drop_zone_gallery(ui, &mut self.dropped);
                 SubPane::new("Paths")
