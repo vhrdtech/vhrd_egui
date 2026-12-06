@@ -35,6 +35,10 @@ mod path_field;
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;
 
+/// The card picker (THM-34).
+#[path = "props/card_picker.rs"]
+mod card_picker;
+
 /// The tag field (THM-31).
 #[path = "props/tag_field.rs"]
 mod tag_field;
