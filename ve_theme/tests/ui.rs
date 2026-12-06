@@ -9,6 +9,8 @@
 mod command_palette;
 #[path = "ui/gradient_button.rs"]
 mod gradient_button;
+#[path = "ui/loading.rs"]
+mod loading;
 #[path = "ui/motion.rs"]
 mod motion;
 #[path = "ui/paint.rs"]

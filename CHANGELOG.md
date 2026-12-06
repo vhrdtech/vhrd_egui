@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme::command_palette`: one search over commands and app lists, opened in place of the top bar's field (CHR-19).
 - `ve_theme::props::Switch` and `Checkbox`: animated knob, self-drawing mark, bounce, indeterminate bar (THM-25, THM-26).
 - `ve_theme::GradientButton` and `Palette::primary_2`: a primary button whose cover slides off along a slant to show a gradient (THM-28).
+- `ve_theme::loading`: `Spinner`, `TypingDots`, `RunningBar`, `SkeletonRows`, `ProgressRing`, in step from the clock, still under reduced motion (THM-30).
 - `ve_theme::motion`: `Tokens::motion` durations and easing, `fade`, `toggle`, `Glide`; slow-motion switch in the Debug window (THM-23).
 - `ve_theme::props::ScalarField::stepper`: − and + buttons that repeat while held, keys, wheel with focus, limits say why (THM-33).
 - `ve_theme::props::TagField`: removable tag chips that wrap, refusals that say why, suggestions; `ve_basics::actions::match_query` (THM-31).
