@@ -16,7 +16,7 @@ use crate::state::{AWAY_SECS, FOLD_SECS, FrameAction, FrameState, GLOW_SECS, Lan
 use crate::switch::{self, Axis};
 
 /// Height of the header row.
-pub(crate) const HEADER_H: f32 = 26.0;
+pub const HEADER_H: f32 = 26.0;
 /// Height of a hexagon's footer band.
 pub(crate) const HEX_FOOTER_H: f32 = 24.0;
 /// Padding around the body, and at the header's ends.
@@ -158,6 +158,7 @@ pub struct WidgetFrame<'a> {
     fill: bool,
     bare: bool,
     title_shown: bool,
+    header_shown: bool,
     hex_wings: bool,
     hex_bar: f32,
     fold_in_grid: bool,
@@ -198,6 +199,7 @@ impl<'a> WidgetFrame<'a> {
             fill: false,
             bare: false,
             title_shown: true,
+            header_shown: true,
             hex_wings: false,
             hex_bar: hex::BAR_THICKNESS,
             fold_in_grid: false,
@@ -326,6 +328,13 @@ impl<'a> WidgetFrame<'a> {
     /// the frame in the ⓘ tooltip.
     pub fn title_shown(mut self, shown: bool) -> Self {
         self.title_shown = shown;
+        self
+    }
+
+    /// Leave the header row out, for a place that draws it itself: a tile's tab bar draws the LED and the
+    /// title in its tab and the controls with [`Self::show_controls`]. A hexagon keeps its header.
+    pub fn header_shown(mut self, shown: bool) -> Self {
+        self.header_shown = shown;
         self
     }
 
@@ -480,7 +489,7 @@ impl<'a> WidgetFrame<'a> {
         // What the body can have of the room the frame was given.
         let room = vec2(
             finite(avail.x - 2.0 * border - learned.sides_w - 2.0 * PAD),
-            finite(avail.y - 2.0 * border - HEADER_H - learned.footer_h - 2.0 * PAD),
+            finite(avail.y - 2.0 * border - self.header_h() - learned.footer_h - 2.0 * PAD),
         );
         let shape = self.shape;
         let sized = (floating && state.window_size.is_some())
@@ -740,6 +749,7 @@ impl<'a> WidgetFrame<'a> {
         body: impl FnOnce(&mut Ui, &BodyArea) -> R,
     ) -> FrameResponse<R> {
         let header_min = self.header_min_width(ui, theme);
+        let header_h = self.header_h();
         let border = if self.bare { 0.0 } else { 1.0 };
         // The body may be narrower than the header needs: the rest is left empty beside it.
         let least_w = (header_min - learned.sides_w - 2.0 * PAD).max(0.0);
@@ -777,7 +787,7 @@ impl<'a> WidgetFrame<'a> {
                 ));
             }
             let top = ui.cursor().min;
-            ui.add_space(HEADER_H);
+            ui.add_space(header_h);
             let mut dividers = Vec::new();
             let mut sides_w = 0.0;
             let mid = ui.horizontal_top(|ui| {
@@ -846,22 +856,25 @@ impl<'a> WidgetFrame<'a> {
         let line = Stroke::new(1.0, theme.border);
         let header_rect = Rect::from_min_max(
             pos2(inside.left(), laid.top.y),
-            pos2(inside.right(), laid.top.y + HEADER_H),
+            pos2(inside.right(), laid.top.y + header_h),
         );
         let painter = ui.painter();
         // The header is the strongest band; the sides and the footer are a quiet step off the body.
         let round = if self.bare { 0 } else { 5 };
         let bottom = laid.footer_top.unwrap_or(inside.bottom());
-        let mut fills = vec![egui::Shape::rect_filled(
-            header_rect,
-            CornerRadius {
-                nw: round,
-                ne: round,
-                sw: 0,
-                se: 0,
-            },
-            header_fill(theme),
-        )];
+        let mut fills = Vec::new();
+        if header_h > 0.0 {
+            fills.push(egui::Shape::rect_filled(
+                header_rect,
+                CornerRadius {
+                    nw: round,
+                    ne: round,
+                    sw: 0,
+                    se: 0,
+                },
+                header_fill(theme),
+            ));
+        }
         let quiet = quiet_fill(theme);
         let mut edges = laid.dividers.iter();
         let band = |x: egui::Rangef, radius: CornerRadius| {
@@ -898,7 +911,9 @@ impl<'a> WidgetFrame<'a> {
             ));
         }
         painter.set(laid.fills, egui::Shape::Vec(fills));
-        painter.hline(inside.x_range(), header_rect.bottom(), line);
+        if header_h > 0.0 {
+            painter.hline(inside.x_range(), header_rect.bottom(), line);
+        }
         if let Some(y) = laid.footer_top {
             painter.hline(inside.x_range(), y, line);
         }
@@ -910,7 +925,11 @@ impl<'a> WidgetFrame<'a> {
             );
         }
         self.note_overflow(ui, state, laid.overflow);
-        let action = self.header(ui, theme, state, header_rect);
+        let action = if header_h > 0.0 {
+            self.header(ui, theme, state, header_rect)
+        } else {
+            None
+        };
         FrameResponse {
             inner: laid.inner,
             size,
@@ -1138,6 +1157,63 @@ impl<'a> WidgetFrame<'a> {
         self.moves.is_some() || self.layout_menu || !self.menu.is_empty()
     }
 
+    /// The header row's height: none for a rectangle drawn without it ([`Self::header_shown`]).
+    fn header_h(&self) -> f32 {
+        if self.header_shown || self.shape == Shape::Hex {
+            HEADER_H
+        } else {
+            0.0
+        }
+    }
+
+    /// Draw only the header's controls into `rect`, right-aligned: the app's header items, the ⓘ, the size
+    /// switches, the overflow warning and the ☰; returns the menu pick. For a place that shows the LED and the
+    /// title itself, such as a tile's tab bar, while the frame is drawn with [`Self::header_shown`] off.
+    pub fn show_controls(
+        mut self,
+        ui: &mut Ui,
+        state: &mut FrameState,
+        rect: Rect,
+    ) -> Option<FrameAction> {
+        let theme = Theme::from_tokens(&Tokens::of_ui(ui));
+        self.led = None;
+        self.title_shown = false;
+        self.foldable = false;
+        let fallback = if self.scroll_fallback {
+            state.overflow_scroll
+        } else {
+            Vec2b::FALSE
+        };
+        self.warned = (fallback.x && !self.scroll.x) || (fallback.y && !self.scroll.y);
+        self.header(ui, &theme, state, rect)
+    }
+
+    /// The width [`Self::show_controls`] takes for a frame in `state` (whose overflow adds the warning).
+    pub fn controls_width(&self, state: &FrameState) -> f32 {
+        let mut width = PAD;
+        if self.has_info() {
+            width += INFO + GAP;
+        }
+        if self.sizes.is_some() {
+            width += switch::pair_width(PAIR_GAP) + GAP;
+        }
+        let fallback = if self.scroll_fallback {
+            state.overflow_scroll
+        } else {
+            Vec2b::FALSE
+        };
+        if (fallback.x && !self.scroll.x) || (fallback.y && !self.scroll.y) {
+            width += WARN + GAP;
+        }
+        if self.has_menu() {
+            width += MENU_W + GAP;
+        }
+        for (item, _) in &self.header_items {
+            width += item + GAP;
+        }
+        width
+    }
+
     /// The least width the header needs: its controls and the start of the title.
     fn header_min_width(&self, ui: &Ui, theme: &Theme) -> f32 {
         let title = ui
@@ -1200,16 +1276,7 @@ impl<'a> WidgetFrame<'a> {
             }
         }
         if let Some((status, why)) = self.led {
-            let r = h.add(
-                StatusLight::dot_only(status)
-                    .diameter(LED_DOT)
-                    .theme(theme.clone()),
-            );
-            let label = format!("status: {why}");
-            r.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label.clone())
-            });
-            r.on_hover_text(why);
+            header_led(&mut h, theme, status, &why);
         }
         let title = self.title;
         let title_shown = self.title_shown;
@@ -1624,6 +1691,12 @@ pub fn menu_open_look(theme: &Theme) -> (Color32, Stroke) {
 }
 
 /// Button visuals without a box at rest: a soft fill and outline only under the pointer or while open.
+/// The look of the header's buttons (the ☰): no box until hovered, for a button beside them in a place that
+/// shows the header's controls (a tile's tab bar).
+pub fn header_button_look(ui: &mut Ui) {
+    blend_button(ui, &Theme::from_tokens(&Tokens::of_ui(ui)));
+}
+
 fn blend_button(ui: &mut Ui, theme: &Theme) {
     let lit = theme.border.gamma_multiply(0.6);
     let outline = Stroke::new(1.0, theme.border);
@@ -1847,8 +1920,22 @@ const LED: f32 = LED_DOT * 1.9;
 /// Room kept for the ☰ button.
 const MENU_W: f32 = 24.0;
 
-fn title_font() -> FontId {
+/// The header title's font, for a place that shows the title in place of the header (a tab).
+pub fn title_font() -> FontId {
     FontId::proportional(12.5)
+}
+
+/// The header's LED, for a place that shows it in place of the header (a tab): its dot, `why` as its tooltip
+/// and its accessible name.
+pub fn header_led(ui: &mut Ui, theme: &Theme, status: Status, why: &str) -> Response {
+    let r = ui.add(
+        StatusLight::dot_only(status)
+            .diameter(LED_DOT)
+            .theme(theme.clone()),
+    );
+    let label = format!("status: {why}");
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label.clone()));
+    r.on_hover_text(why)
 }
 
 /// The frame's own width around a body `body_width` wide (padding and border, no sides): what a layout adds to

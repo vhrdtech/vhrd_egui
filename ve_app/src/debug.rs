@@ -19,6 +19,8 @@ pub(crate) fn debug(ui: &mut Ui, tree: &mut Tree, widgets: &mut Widgets, behavio
         moves: &moves,
         picked: &mut picked,
         viewport: ViewportSlot::MAIN,
+        bar: crate::tab::BarLook::of(ui),
+        bar_tabs: 0,
     };
     ui.collapsing("Active tiles", |ui| {
         for tile_id in tree.active_tiles() {

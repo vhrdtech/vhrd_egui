@@ -328,6 +328,36 @@ fn widget_pops_out_of_the_tiles_and_back() {
     assert_eq!(h.state().widgets().count(), 2);
 }
 
+/// WID-14: a widget in a tile takes one row of chrome. Its tab holds the LED and the title, the same row its
+/// ⓘ, size switches and ☰; the body starts under that row, and the switches there act on the widget's frame.
+#[test]
+fn a_tiled_widget_has_one_row_of_chrome() {
+    let mut h = harness(options());
+    h.get_by_label("Level 0.0").click();
+    h.run();
+    let bar = h.get_by_label("Level 0.0").rect();
+    let in_bar = |label: &str| {
+        let r = h.get_by_label(label).rect();
+        assert!(
+            bar.y_range().contains(r.center().y),
+            "{label} at {r:?} is not in the tab bar {bar:?}"
+        );
+    };
+    for label in ["status: idle", "info", "width: auto", "height: auto", "☰"] {
+        in_bar(label);
+    }
+    assert_eq!(h.query_all_by_label("☰").count(), 1, "one ☰: the active widget's");
+    let body = h.get_by_label("Busy").rect();
+    assert!(body.top() >= bar.bottom(), "the body {body:?} starts under the bar {bar:?}");
+    h.get_by_label("width: auto").click();
+    h.run();
+    let sizes: Vec<_> = h.state().frames().map(|f| f.size).collect();
+    assert!(
+        sizes.contains(&ve_frame::SizeMode::Min),
+        "the switch in the bar set the frame's width: {sizes:?}"
+    );
+}
+
 /// Another OS window has tiles of its own; the layout with it survives a restart.
 #[test]
 fn widget_goes_to_another_os_window_and_is_restored_there() {

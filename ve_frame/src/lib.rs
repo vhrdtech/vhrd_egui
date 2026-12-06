@@ -61,8 +61,9 @@ mod switch;
 
 pub use dock::{Applied, Dock, Slot, SlotId};
 pub use frame::{
-    BodyArea, FloatLook, FrameResponse, OVERFLOW_ON, Shape, WidgetFrame, forward_scroll,
-    header_fill, menu_open_look, outer_width, quiet_fill,
+    BodyArea, FloatLook, FrameResponse, HEADER_H, OVERFLOW_ON, Shape, WidgetFrame, forward_scroll,
+    header_button_look, header_fill, header_led, menu_open_look, outer_width, quiet_fill,
+    title_font,
 };
 pub use ghost::ghost_slot;
 pub use hex::{HexFace, SideItem, Wing};

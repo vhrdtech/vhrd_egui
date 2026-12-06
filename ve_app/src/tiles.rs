@@ -1,11 +1,13 @@
 //! Widgets and the app's views as egui_tiles panes (WID-3, WID-12), each in its frame (FRM-7).
 
-use egui::{Id, Response, Ui, UiKind, WidgetText};
-use egui_tiles::{SimplificationOptions, Tile, TileId, Tiles, UiResponse};
+use egui::{Color32, Id, Response, Sense, Stroke, Ui, UiKind, WidgetText, vec2};
+use egui_tiles::{SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse};
 use ve_basics::perf::Recorder;
 use ve_frame::{FrameAction, Moves, Slot, SlotId, ViewportSlot, WidgetFrame};
 use ve_widget::context::Context;
-use ve_widget::{Widget, WidgetInfo};
+use ve_widget::{FrameSpec, Widget, WidgetInfo};
+
+use crate::tab;
 
 use crate::state::{Tree, Widgets};
 use crate::views::{ViewTable, Views};
@@ -44,7 +46,7 @@ impl Behavior {
                 join_nested_linear_containers: false,
                 ..Default::default()
             },
-            tab_bar_height: 24.0,
+            tab_bar_height: ve_frame::HEADER_H,
             gap_width: 2.0,
             widget_filter,
             views,
@@ -98,6 +100,10 @@ pub(crate) struct Pass<'a> {
     pub(crate) moves: &'a Moves,
     pub(crate) picked: &'a mut Vec<(SlotId, FrameAction)>,
     pub(crate) viewport: ViewportSlot,
+    /// The tab bar's colours: the frame header's.
+    pub(crate) bar: tab::BarLook,
+    /// How many tabs the tab bar being drawn holds.
+    pub(crate) bar_tabs: usize,
 }
 
 impl Pass<'_> {
@@ -168,27 +174,95 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         true
     }
 
+    fn tab_ui(
+        &mut self,
+        tiles: &mut Tiles<SlotId>,
+        ui: &mut Ui,
+        id: Id,
+        tile_id: TileId,
+        state: &TabState,
+    ) -> Response {
+        let led = match tiles.get(tile_id) {
+            Some(Tile::Pane(slot)) => self.widgets.get(*slot).and_then(|s| {
+                let spec = match s.widget.app_view() {
+                    Some(key) => self.views.frame_spec(key),
+                    None => s.widget.frame_spec(),
+                };
+                spec.led
+            }),
+            _ => None,
+        };
+        let title = self.tab_title_for_tile(tiles, tile_id).text().to_owned();
+        let look = tab::Tab {
+            title: &title,
+            led: led.as_ref().map(|(s, why)| (*s, why.as_str())),
+            active: state.active,
+            alone: self.bar_tabs <= 1,
+            closable: state.closable,
+            dragged: state.is_being_dragged,
+            draggable: self.is_tile_draggable(tiles, tile_id),
+        };
+        let drawn = tab::show(ui, id, &look);
+        if drawn.close && self.on_tab_close(tiles, tile_id) {
+            tiles.remove(tile_id);
+        }
+        self.on_tab_button(tiles, tile_id, drawn.response)
+    }
+
+    fn drag_ui(&mut self, tiles: &Tiles<SlotId>, ui: &mut Ui, tile_id: TileId) {
+        let title = match tiles.get(tile_id) {
+            Some(Tile::Pane(id)) => self.tab_title_for_pane(id),
+            _ => "tiles".into(),
+        };
+        tab::drag_preview(ui, title.text());
+    }
+
+    /// The active widget's controls (its ⓘ, size switches, overflow warning and ☰, as its frame header
+    /// would show them) and the ➕ open-widget menu, right to left.
     fn top_bar_right_ui(
         &mut self,
-        _tiles: &Tiles<SlotId>,
+        tiles: &Tiles<SlotId>,
         ui: &mut Ui,
         tile_id: TileId,
-        _tabs: &egui_tiles::Tabs,
+        tabs: &egui_tiles::Tabs,
         _scroll_offset: &mut f32,
     ) {
-        ui.add_space(4.0);
+        // Called before the bar's tabs are drawn: they read it.
+        self.bar_tabs = tabs.children.len();
         let (filter, views) = (self.behavior.widget_filter, self.behavior.views);
-        let r = ui.menu_button("➕", |ui| {
+        tab::add_button(ui, |ui| {
             if let Some(pick) = crate::widget_menu::ui(ui, filter, views) {
                 self.behavior.open_request = Some((pick, Some(tile_id), self.viewport));
                 ui.close_kind(UiKind::Menu);
             }
         });
-        r.response.on_hover_text("Open a widget as a new tab here");
+        let Some(active) = tabs.active else {
+            return;
+        };
+        let Some(Tile::Pane(slot_id)) = tiles.get(active) else {
+            return;
+        };
+        let Some(slot) = self.widgets.get_mut(*slot_id) else {
+            return;
+        };
+        let spec = Spec::of(slot.widget.as_ref(), &*self.views, views, self.moves);
+        let f = spec.frame(*slot_id);
+        let width = f.controls_width(&slot.frame).min(ui.available_width());
+        let (rect, _) = ui.allocate_exact_size(vec2(width, ui.available_height()), Sense::hover());
+        let action = f.show_controls(ui, &mut slot.frame, rect);
+        self.picked.extend(action.map(|a| (*slot_id, a)));
     }
 
     fn tab_bar_height(&self, _style: &egui::Style) -> f32 {
         self.behavior.tab_bar_height
+    }
+
+    fn tab_bar_color(&self, _visuals: &egui::Visuals) -> Color32 {
+        self.bar.fill
+    }
+
+    fn tab_bar_hline_stroke(&self, _visuals: &egui::Visuals) -> Stroke {
+        Stroke::new(1.0, self.bar.line)
     }
 
     fn gap_width(&self, _style: &egui::Style) -> f32 {
@@ -209,9 +283,85 @@ pub(crate) struct Drawn<'a> {
     pub(crate) table: ViewTable,
 }
 
-/// Draw a widget in its frame: what [`Widget::frame_spec`] gives plus the menu; an app view the same way, drawn
-/// by the app's [`Views`]. In a tile the frame fills the pane without a border of its own and leaves the title
-/// to the tab; floating, it is the whole window.
+/// Everything a widget's or view's frame shows around its body this frame: what [`Widget::frame_spec`] (or the
+/// app's [`Views::frame_spec`]) gives, the title, and where its menu may move it.
+pub(crate) struct Spec {
+    view: Option<String>,
+    title: String,
+    base_title: &'static str,
+    frame: FrameSpec,
+    moves: Moves,
+}
+
+impl Spec {
+    pub(crate) fn of(
+        widget: &dyn Widget,
+        views: &dyn Views,
+        table: ViewTable,
+        moves: &Moves,
+    ) -> Self {
+        let view = widget.app_view().map(str::to_owned);
+        let frame = match &view {
+            Some(key) => {
+                let mut spec = views.frame_spec(key);
+                if spec.about.is_empty() {
+                    spec.about = table
+                        .get(key)
+                        .map_or_else(String::new, |v| v.about.to_owned());
+                }
+                spec
+            }
+            None => widget.frame_spec(),
+        };
+        let closeable = if widget.is_closeable() {
+            Ok(())
+        } else {
+            Err("the widget is busy".to_owned())
+        };
+        Self {
+            view,
+            title: table.title(widget).text().to_owned(),
+            base_title: table.base_title(widget),
+            frame,
+            moves: moves.clone().close(closeable),
+        }
+    }
+
+    /// The frame of widget `id`, without a body yet.
+    pub(crate) fn frame(&self, id: SlotId) -> WidgetFrame<'_> {
+        let spec = &self.frame;
+        let mut f = WidgetFrame::new(&self.title)
+            .id_salt(("ve_app", id.0))
+            .moves(&self.moves)
+            .about(&spec.about)
+            .scroll(spec.scroll);
+        if let Some((status, why)) = &spec.led {
+            f = f.led(*status, why);
+        }
+        if let Some(sizes) = spec.sizes {
+            f = f.sizes(sizes);
+        }
+        if !spec.stats.is_empty() {
+            let stats = &spec.stats;
+            f = f.info(move |ui| {
+                egui::Grid::new("ve_app_widget_stats")
+                    .num_columns(2)
+                    .show(ui, |ui| {
+                        for (label, value) in stats {
+                            ui.weak(label);
+                            ui.label(value);
+                            ui.end_row();
+                        }
+                    });
+            });
+        }
+        f
+    }
+}
+
+/// Draw a widget in its frame; an app view the same way, drawn by the app's [`Views`]. In a tile the frame
+/// fills the pane without a border or a header of its own: the tab bar shows its LED, title and controls
+/// ([`Pass::top_bar_right_ui`]). Floating, it is the whole window.
 pub(crate) fn framed(
     ui: &mut Ui,
     slot: &mut Slot<Box<dyn Widget>>,
@@ -225,61 +375,18 @@ pub(crate) fn framed(
         views,
         table,
     } = drawn;
+    let spec = Spec::of(slot.widget.as_ref(), &*views, table, moves);
     let Slot { id, widget, frame } = slot;
     let instance = id.0;
-    let view = widget.app_view().map(str::to_owned);
-    let spec = match &view {
-        Some(key) => {
-            let mut spec = views.frame_spec(key);
-            if spec.about.is_empty() {
-                spec.about = table
-                    .get(key)
-                    .map_or_else(String::new, |v| v.about.to_owned());
-            }
-            spec
-        }
-        None => widget.frame_spec(),
-    };
-    let closeable = if widget.is_closeable() {
-        Ok(())
-    } else {
-        Err("the widget is busy".to_owned())
-    };
-    let moves = moves.clone().close(closeable);
     let widget_id = Id::new("ve_app_widget").with(id.0);
-    let title = table.title(widget.as_ref());
-    let mut f = WidgetFrame::new(title.text())
-        .id_salt(("ve_app", id.0))
-        .moves(&moves)
+    let f = spec
+        .frame(*id)
         .fill(in_tile)
         .bare(in_tile)
-        .title_shown(!in_tile)
-        .about(spec.about);
-    if let Some((status, why)) = spec.led {
-        f = f.led(status, why);
-    }
-    if let Some(sizes) = spec.sizes {
-        f = f.sizes(sizes);
-    }
-    f = f.scroll(spec.scroll);
-    if !spec.stats.is_empty() {
-        let stats = spec.stats;
-        f = f.info(move |ui| {
-            egui::Grid::new("ve_app_widget_stats")
-                .num_columns(2)
-                .show(ui, |ui| {
-                    for (label, value) in &stats {
-                        ui.weak(label);
-                        ui.label(value);
-                        ui.end_row();
-                    }
-                });
-        });
-    }
-    let base_title = table.base_title(widget.as_ref());
+        .header_shown(!in_tile);
     f.show_area(ui, frame, |ui, area| {
-        let _g = rec.map(|r| r.scope_of(base_title, instance));
-        match &view {
+        let _g = rec.map(|r| r.scope_of(spec.base_title, instance));
+        match &spec.view {
             Some(key) => views.ui(key, ui),
             None => widget.ui_sized(ui, cx, widget_id, area.size, area.height),
         }

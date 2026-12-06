@@ -292,6 +292,16 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   widgets and views for a fresh start and *View → Reset layout*; `default_widgets` is its tabs case.
   - Code: `ve_app/src/layout.rs`.
   - Tests: `layout.rs` (`splits_keep_their_order_and_shares`), `ve_app/tests/ui/views.rs`.
+- ✅ **WID-14 tile-tab-bar**: the tiles' tab bar is the frame header, so a widget in a tile takes one row of
+  chrome.
+  - The bar has the header's band and line; each tab shows the widget's LED and title (the header's font), a ×
+    when it can close, and a `focus` bar under the active one when the bar holds several.
+  - Right of the tabs: the active widget's header items, ⓘ, size switches, overflow warning and ☰
+    (`WidgetFrame::show_controls`), then the ➕ open-widget menu in the header's button look.
+  - In a tile the frame leaves its header out (`WidgetFrame::header_shown`); floating, it keeps it.
+  - Code: `ve_app/src/tab.rs`, `ve_app/src/tiles.rs` (`Spec`, `Pass::tab_ui`, `top_bar_right_ui`).
+  - Tests: `ve_app/tests/ui.rs` (`a_tiled_widget_has_one_row_of_chrome`), snapshots `shell`,
+    `shell_tokyo_night`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -798,7 +808,8 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - Builder: `WidgetFrame::new(title)` with `.led(status, why)`, `.about(text)` and `.info(|ui| ..)` (the ⓘ
     tooltip), `.sizes(hints)` (the size switches), `.moves(&moves)` / `.menu(|ui| ..)` (the ☰ menu),
     `.footer(|ui| ..)`; `.fill(true)` takes the room given (tiles), `.bare(true)` drops its own background,
-    `.title_shown(false)` leaves the title to a tab.
+    `.title_shown(false)` leaves the title to a tab, `.header_shown(false)` the whole header to a tab bar, which
+    draws the controls with `show_controls` and the tab with `header_led`, `title_font` (WID-14).
   - `show(ui, &mut state, |ui, size| ..)` returns `FrameResponse { inner, size, height, overflow, action, response,
     body_rect, side_clicks }`; `show_area` hands the body a `BodyArea`.
   - The title is cut with an ellipsis when the frame is narrow; ⓘ, switches and ☰ have no box and light up only
@@ -921,7 +932,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - `Widget` has `frame_spec() -> FrameSpec { led, about, stats, sizes, scroll }` and
     `ui_sized(ui, cx, id, size, height)`, both with defaults.
   - `Shell` keeps its widgets in a `Dock<Box<dyn Widget>>`; in a tile the frame fills the pane without a border
-    and leaves the title to the tab.
+    or header, which the tab bar shows (WID-14).
   - The ☰ pops a widget out and back, sends it to another OS window (tiles of its own, `State::extra`), closes it
     (disabled with the reason while busy) or sends it to another machine through `ShellOptions::remote`
     (`Shell::receive(parcel)` on the other side; the bottom bar says how the send went).

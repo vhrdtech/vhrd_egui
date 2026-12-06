@@ -74,6 +74,7 @@ pub mod host;
 mod layout;
 pub mod prelude;
 mod state;
+mod tab;
 mod tiles;
 mod views;
 mod widget_menu;
@@ -529,6 +530,8 @@ impl Body for Tiles<'_> {
                     moves: &self.moves,
                     picked: &mut self.picked,
                     viewport: ViewportSlot::MAIN,
+                    bar: tab::BarLook::of(ui),
+                    bar_tabs: 0,
                 };
                 tree.ui(&mut pass, ui);
             }
@@ -569,6 +572,8 @@ impl Body for Tiles<'_> {
                     moves,
                     picked: &mut *picked,
                     viewport,
+                    bar: tab::BarLook::of(ui),
+                    bar_tabs: 0,
                 };
                 tree.ui(&mut pass, ui);
             }

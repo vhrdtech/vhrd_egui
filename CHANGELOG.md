@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_frame::WidgetFrame::header_shown` and `show_controls`: the header's controls drawn elsewhere, such as a tab bar (WID-14).
+
+### Changed
+
+- `ve_app`: the tiles' tab bar is the frame header; a tiled widget takes one row, not two (WID-14).
+
 ## [0.45.0] - 2026-12-06
 
 ### Added
