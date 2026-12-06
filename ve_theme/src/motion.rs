@@ -281,7 +281,7 @@ impl Glide {
         let secs = self.effective_secs(ui);
         let now = ui.input(|i| i.time);
         ui.data(|d| d.get_temp::<GlideState>(self.id))
-            .is_some_and(|s| s.progress(now, secs) < 1.0)
+            .is_some_and(|s| s.from != s.to && s.progress(now, secs) < 1.0)
     }
 
     fn effective_secs(self, ui: &Ui) -> f32 {
@@ -309,7 +309,7 @@ impl Glide {
             },
         };
         ui.data_mut(|d| d.insert_temp(self.id, state));
-        if state.progress(now, secs) < 1.0 {
+        if state.from != state.to && state.progress(now, secs) < 1.0 {
             ui.ctx().request_repaint();
         }
         state.at(now, secs, m.easing)

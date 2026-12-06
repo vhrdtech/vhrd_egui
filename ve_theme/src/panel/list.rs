@@ -14,10 +14,9 @@ use egui::{
 };
 
 use super::PanelResponse;
+use super::glide;
 use super::model::{Count, Group, Query, Row, RowKey, matches};
-use super::paint::{
-    self, fill, focus_ring, galley_at, left_bar, line, mono_font, snap_pos, text_font,
-};
+use super::paint::{self, fill, focus_ring, galley_at, line, mono_font, snap_pos, text_font};
 use super::reveal::RevealLink;
 use super::state::SidePanelState;
 use crate::{LightStyle, Tokens, Tone};
@@ -289,7 +288,25 @@ pub(crate) fn draw<K: RowKey>(ui: &mut Ui, cx: &mut ListCx<'_, K>, flat: &Flat<'
         cx.reveal = None;
         cx.follow = None;
     }
+    let selected = flat
+        .items
+        .iter()
+        .position(|it| matches!(it, Item::Row { row, .. } if row.selected));
+    let marker_id = cx.id.with("selection marker");
     let out = area.show_rows(ui, h, flat.items.len(), |ui, range| {
+        // The marker's place under the rows; its offset glides from the top of the content (CHR-20).
+        let slot = glide::reserve(ui.painter());
+        let origin = ui.cursor().top() - range.start as f32 * h;
+        let sel = selected.map(|i| i as f32 * h);
+        if let Some(y) = glide::offset(ui, marker_id, selected, sel.unwrap_or(0.0)) {
+            let x = ui.max_rect().x_range();
+            let top = origin + y;
+            let plate = Rect::from_min_max(
+                pos2(x.min + cx.t.space.s, top),
+                pos2(x.max - cx.t.space.s, top + h),
+            );
+            glide::paint(ui.painter(), slot, &cx.t, plate, cx.t.radius.s, plate.min.x);
+        }
         for i in range {
             match &flat.items[i] {
                 Item::Head {
@@ -523,7 +540,8 @@ fn row_ui<K: RowKey>(
 fn background(ui: &Ui, t: &Tokens, rect: Rect, ground: Ground, flash: f32) {
     let p = ui.painter();
     let base = match ground {
-        Ground::Selected => t.colors.selection,
+        // The selection's plate and bar are the glided marker's, painted under the rows.
+        Ground::Selected => Color32::TRANSPARENT,
         Ground::Linked => t.colors.status.info.hover,
         Ground::Hovered => t.colors.hover,
         Ground::Plain => Color32::TRANSPARENT,
@@ -536,9 +554,6 @@ fn background(ui: &Ui, t: &Tokens, rect: Rect, ground: Ground, flash: f32) {
             t.radius.s,
             t.colors.focus.gamma_multiply(t.chrome.flash * flash),
         );
-    }
-    if ground == Ground::Selected {
-        left_bar(p, rect, t.stroke.thick, t.colors.focus);
     }
 }
 

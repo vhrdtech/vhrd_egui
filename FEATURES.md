@@ -2469,10 +2469,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   in place from the top bar's field, marks the matched letters from CHR-1's `find`, glides its selection plate
   (THM-23) and shows rows of `Chrome::row` with an icon column and key chips, at most 12, the rest scrolling.
   - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
-- 📋 **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
-  glides 0.18 s to the new row; far moves jump. Side panel, rail, left tabs and the navigation list. UI playground
-  block 42.
-  - Needs: THM-23, CHR-18 side-nav-list. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
+  glides 0.18 s (THM-23 `Glide`) to the new row; a move over more than 6 rows, or a marker that was not there, jumps;
+  reduced motion shows it at its row at once. Panel list (so the nav list and right list), and the rail's active item.
+  - The marker is one shape painted under the rows; the glide runs on the offset from the top of the content, so
+    scrolling carries it. `Glide` no longer repaints for a jump (from = to).
+  - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`.
+  - Tests: `ve_theme/tests/props/nav_glide.rs`.
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 
 ## Bit layouts (`BITS`)
 
