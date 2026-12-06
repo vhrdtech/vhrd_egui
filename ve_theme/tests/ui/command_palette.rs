@@ -17,7 +17,7 @@ use ve_theme::command_palette::{
     Anchor, CommandPalette, Group, INPUT_LABEL, Item, PaletteState, Picked, ROWS_SHOWN_MAX,
 };
 use ve_theme::topbar::{
-    Brand, FIELD_LABEL, PALETTE_ACTION, TopBar, TopBarSettings, palette_action,
+    Brand, Desktop, FIELD_LABEL, PALETTE_ACTION, TopBar, TopBarSettings, palette_action,
 };
 
 const INFO: BuildInfo = BuildInfo {
@@ -106,7 +106,11 @@ fn harness(theme: Theme, ppp: f32) -> (Harness<'static>, Rc<RefCell<Seen>>) {
             let top = ui
                 .scope_builder(UiBuilder::new().max_rect(full), |ui| {
                     ui.allocate_ui(vec2(full.width(), t.chrome.top_bar), |ui| {
-                        TopBar::new(&brand, &settings).menus(&mut acts).show(ui)
+                        // pinned: Auto reads the host's desktop and would move the bar per PC
+                        TopBar::new(&brand, &settings)
+                            .menus(&mut acts)
+                            .desktop(Desktop::Stacking)
+                            .show(ui)
                     })
                     .inner
                 })
