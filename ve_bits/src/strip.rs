@@ -3,7 +3,7 @@
 use std::fmt::Debug;
 use std::hash::Hash;
 
-use egui::{Align2, Color32, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Align2, Color32, Id, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use ve_theme::Tokens;
 
 use crate::layout::Layout;
@@ -186,8 +186,9 @@ impl<'a> BitStrip<'a> {
             lit,
             hovered_bit: shared.bit,
         };
-        paint_cells(ui, &cells_paint, self.buf.bytes(), cells, b);
-        paint_byte_frame(ui, tokens, st.scale, rect, cells, value);
+        let bits = byte_bits(&cells_paint, self.buf.bytes(), b);
+        cells_paint.paint_byte(ui, rect, bits, true);
+        paint_hex(ui, &cells_paint, rect, cells, value);
 
         let mut now = None;
         let mut edit = None;
@@ -237,103 +238,34 @@ fn cell_pos(cells: Rect, p: Pos2, cell_w: f32) -> u8 {
     7 - i
 }
 
-/// The cells of byte `b`, most significant on the left.
-fn paint_cells(ui: &Ui, cells_paint: &Cells<'_>, bytes: &[u8], cells: Rect, b: usize) {
-    let st = cells_paint.st;
-    let layout = cells_paint.layout;
-    for i in 0..8_usize {
+/// The bits of byte `b` from left to right (most significant first) with their values.
+fn byte_bits(cells_paint: &Cells<'_>, bytes: &[u8], b: usize) -> [(usize, Option<bool>); 8] {
+    std::array::from_fn(|i| {
         let pos = 7 - i as u8;
-        let bit = layout.order().bit_at(b, pos);
-        let cell = Rect::from_min_size(cells.min + vec2(i as f32 * st.cell.x, 0.0), st.cell);
-        cells_paint.paint(ui, cell, bit, bytes.get(b).map(|v| v & (1 << pos) != 0));
-    }
-    if let Some(f) = cells_paint.lit {
-        let owners: Vec<Option<usize>> = (0..8)
-            .map(|i| layout.owner(layout.order().bit_at(b, 7 - i)))
-            .collect();
-        outline_runs(ui, cells_paint.tokens, st, cells, &owners, f);
-    }
+        let bit = cells_paint.layout.order().bit_at(b, pos);
+        (bit, bytes.get(b).map(|v| v & (1 << pos) != 0))
+    })
 }
 
-/// The runs of field `f`'s cells in a byte, outlined in the focus colour.
-fn outline_runs(
-    ui: &Ui,
-    tokens: &Tokens,
-    st: &BitStyle,
-    cells: Rect,
-    owners: &[Option<usize>],
-    f: usize,
-) {
-    let mut i = 0;
-    while i < owners.len() {
-        if owners[i] != Some(f) {
-            i += 1;
-            continue;
-        }
-        let start = i;
-        while i < owners.len() && owners[i] == Some(f) {
-            i += 1;
-        }
-        let run = Rect::from_min_max(
-            cells.min + vec2(start as f32 * st.cell.x, 0.0),
-            pos2(cells.left() + i as f32 * st.cell.x, cells.bottom()),
-        );
-        ui.painter().rect_stroke(
-            run,
-            2.0,
-            Stroke::new(1.5, tokens.colors.focus),
-            StrokeKind::Inside,
-        );
-    }
-}
-
-/// The byte's outline and its hex line; a missing byte dashed.
-fn paint_byte_frame(
-    ui: &Ui,
-    tokens: &Tokens,
-    scale: f32,
-    rect: Rect,
-    cells: Rect,
-    value: Option<u8>,
-) {
+/// The byte's hex under its cells, `--` for a missing byte.
+fn paint_hex(ui: &Ui, cells_paint: &Cells<'_>, rect: Rect, cells: Rect, value: Option<u8>) {
     let painter = ui.painter();
+    let tokens = cells_paint.tokens;
     let c = &tokens.colors;
-    let radius = f32::from(tokens.radius.m);
-    match value {
+    let hex = match value {
         Some(v) => {
-            painter.rect_stroke(rect, radius, Stroke::new(1.0, c.line), StrokeKind::Inside);
             painter.hline(rect.x_range(), cells.bottom(), Stroke::new(1.0, c.line));
-            painter.text(
-                pos2(rect.center().x, (cells.bottom() + rect.bottom()) * 0.5),
-                Align2::CENTER_CENTER,
-                format!("{v:02x}"),
-                look::mono(tokens, scale),
-                c.text_muted,
-            );
+            format!("{v:02x}")
         }
-        None => {
-            let corners = [
-                rect.left_top(),
-                rect.right_top(),
-                rect.right_bottom(),
-                rect.left_bottom(),
-                rect.left_top(),
-            ];
-            painter.extend(Shape::dashed_line(
-                &corners,
-                Stroke::new(1.0, c.line_strong),
-                3.0,
-                3.0,
-            ));
-            painter.text(
-                pos2(rect.center().x, (cells.bottom() + rect.bottom()) * 0.5),
-                Align2::CENTER_CENTER,
-                "--",
-                look::mono(tokens, scale),
-                c.text_muted,
-            );
-        }
-    }
+        None => "--".to_owned(),
+    };
+    painter.text(
+        pos2(rect.center().x, (cells.bottom() + rect.bottom()) * 0.5),
+        Align2::CENTER_CENTER,
+        hex,
+        look::mono(tokens, cells_paint.st.scale),
+        c.text_muted,
+    );
 }
 
 #[cfg(test)]

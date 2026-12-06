@@ -2290,8 +2290,9 @@ goes"). A web crate: no clock, threads or files.
   each, wrapped to the width with row offsets.
   - Drawn as the docs' `bits` figure: each kind's soft fill with its digits in the kind's ink (`kind_colors`, the
     theme's figure pairs, THM-21), a bar where a field starts (on the side its first bit faces), skipped bits
-    hatched, the hex under each byte at the digits' size, the lit field brighter and outlined. Missing bytes
-    dashed; bits in no field dim.
+    hatched, the hex under each byte at the digits' size. The cells keep inside the byte's rounded box, bars
+    included (`Cells::paint_byte`, shared with the registers). Highlight by colour only: the lit field brighter,
+    the bit under the pointer in its colours swapped. Missing bytes dashed; bits in no field dim.
   - Tooltips: bit, byte and position, field, kind and value, what a click does; on the hex the byte in hex, decimal
     and binary. With `editable` a click flips the bit; a read-only field's bits stay and say why.
   - Only visible rows are laid out and painted. Each byte is an accessibility node (`byte 6: 0x80`).

@@ -262,11 +262,9 @@ fn demo_harness(dark: bool, scale: f32) -> Harness<'static> {
 #[test]
 fn snapshot_demo_dark() {
     let mut h = demo_harness(true, 1.5);
-    // Light up temperature: the strip and the table share the hover.
-    h.get_all_by_label("temperature")
-        .next()
-        .expect("the reading has a temperature")
-        .hover();
+    // A bit of temperature under the pointer: its colours swap, the field lights up in the table too.
+    let byte = h.get_by_label("byte 4: 0x66").rect();
+    h.hover_at(pos2(byte.left() + byte.width() * 0.3, byte.top() + 8.0));
     h.run();
     h.snapshot_options("demo_dark", &tolerant());
 }

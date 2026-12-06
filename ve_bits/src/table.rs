@@ -400,14 +400,6 @@ fn chip(
     let (rect, r) = ui.allocate_exact_size(galley.size() + 2.0 * pad, Sense::hover());
     let radius = f32::from(tokens.radius.s);
     ui.painter().rect_filled(rect, radius, fill);
-    if lit {
-        ui.painter().rect_stroke(
-            rect,
-            radius,
-            Stroke::new(1.5, tokens.colors.focus),
-            StrokeKind::Inside,
-        );
-    }
     ui.painter().galley(rect.min + pad, galley, ink);
     r.on_hover_text(format!("{} ({})", f.kind.name(), f.kind.about()))
 }

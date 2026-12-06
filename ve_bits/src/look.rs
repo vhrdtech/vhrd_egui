@@ -1,7 +1,10 @@
 //! What every view shares: sizes, kind colours, the cell painter, the linked hover, the buffer and what a view
 //! returns.
 
-use egui::{Align2, Context, FontId, Id, Rect, Response, Stroke, StrokeKind, Ui, Vec2};
+use egui::{
+    Align2, Color32, Context, CornerRadius, FontId, Id, Rect, Response, Stroke, StrokeKind, Ui,
+    Vec2, pos2,
+};
 use ve_theme::{Pair, Tokens};
 
 use crate::layout::{BitOrder, Kind, Layout};
@@ -119,8 +122,8 @@ pub(crate) fn mono_small(tokens: &Tokens, scale: f32) -> FontId {
     FontId::monospace(tokens.type_scale.caption.size * scale)
 }
 
-/// Paints bit cells the same way in every view: the kind's fill, the digit in its ink, a bar where a field
-/// starts, the lit field brighter, the hovered bit outlined.
+/// Paints bytes of bit cells the same way in every view: the kind's fill, the digit in its ink, a bar where a field
+/// starts, the lit field brighter, the hovered bit in its colours swapped.
 pub(crate) struct Cells<'a> {
     pub(crate) tokens: &'a Tokens,
     pub(crate) st: &'a BitStyle,
@@ -144,38 +147,135 @@ impl Cells<'_> {
         }
     }
 
-    /// Cell `cell` showing bit `bit`, `set` its value (`None` past the buffer's end).
-    pub(crate) fn paint(&self, ui: &Ui, cell: Rect, bit: usize, set: Option<bool>) {
+    /// The corner radius of a byte's box.
+    pub(crate) fn byte_radius(&self) -> f32 {
+        f32::from(self.tokens.radius.m) * self.st.scale
+    }
+
+    /// One byte's eight cells inside its box `frame`, `bits` from left to right with their values (`None` past the
+    /// buffer's end), and the box's border, dashed when the byte is missing. The cells keep inside the box's rounded
+    /// corners, as the docs' figure clips them; `hex_below` keeps the bottom corners for the hex line under them.
+    pub(crate) fn paint_byte(
+        &self,
+        ui: &Ui,
+        frame: Rect,
+        bits: [(usize, Option<bool>); 8],
+        hex_below: bool,
+    ) {
+        let border = BYTE_BORDER;
+        let inner = Rect::from_min_max(
+            frame.min + Vec2::splat(border),
+            pos2(
+                frame.right() - border,
+                if hex_below {
+                    frame.top() + self.st.cell.y
+                } else {
+                    frame.bottom() - border
+                },
+            ),
+        );
+        let w = inner.width() / 8.0;
+        let r = (self.byte_radius() - border).max(0.0);
+        let r = CornerRadius::from(r);
+        for (i, &(bit, set)) in bits.iter().enumerate() {
+            let cell = Rect::from_min_size(
+                pos2(inner.left() + i as f32 * w, inner.top()),
+                Vec2::new(w, inner.height()),
+            );
+            let mut corners = CornerRadius::ZERO;
+            if i == 0 {
+                corners.nw = r.nw;
+                corners.sw = if hex_below { 0 } else { r.sw };
+            }
+            if i == 7 {
+                corners.ne = r.ne;
+                corners.se = if hex_below { 0 } else { r.se };
+            }
+            self.paint_cell(ui, cell, corners, bit, set);
+        }
+        let c = &self.tokens.colors;
+        if bits.iter().all(|(_, set)| set.is_none()) {
+            // A byte past the buffer's end: its box dashed.
+            let corners = [
+                frame.left_top(),
+                frame.right_top(),
+                frame.right_bottom(),
+                frame.left_bottom(),
+                frame.left_top(),
+            ];
+            let stroke = Stroke::new(border, c.line_strong);
+            ui.painter()
+                .extend(egui::Shape::dashed_line(&corners, stroke, 3.0, 3.0));
+        } else {
+            let stroke = Stroke::new(border, c.line);
+            ui.painter()
+                .rect_stroke(frame, self.byte_radius(), stroke, StrokeKind::Inside);
+        }
+    }
+
+    /// Cell `cell` with `corners` showing bit `bit`: the hovered bit in its colours swapped.
+    fn paint_cell(
+        &self,
+        ui: &Ui,
+        cell: Rect,
+        corners: CornerRadius,
+        bit: usize,
+        set: Option<bool>,
+    ) {
         let painter = ui.painter();
         let neutral = self.tokens.colors.figure.neutral;
-        let ink = match self.layout.owner(bit) {
-            Some(f) => {
-                let p = self.colors(f);
-                painter.rect_filled(cell, 0.0, p.fill);
-                if self.layout.fields()[f].kind == Kind::Skipped {
-                    painter.line_segment(
-                        [cell.left_bottom(), cell.right_top()],
-                        Stroke::new(1.0, neutral.ink.gamma_multiply(0.4)),
-                    );
-                }
-                if self.layout.starts(bit) {
-                    // The side the field's first bit faces: the left MSB first, the right LSB first.
-                    let x = match self.layout.order() {
-                        BitOrder::MsbFirst => cell.left() + self.st.start_bar * 0.5,
-                        BitOrder::LsbFirst => cell.right() - self.st.start_bar * 0.5,
-                    };
-                    painter.vline(x, cell.y_range(), Stroke::new(self.st.start_bar, p.ink));
-                }
-                p.ink
-            }
-            None => neutral.ink.gamma_multiply(0.5),
+        let owner = self.layout.owner(bit);
+        let mut p = match owner {
+            Some(f) => self.colors(f),
+            None => Pair {
+                ink: neutral.ink.gamma_multiply(0.5),
+                fill: Color32::TRANSPARENT,
+            },
         };
         if self.hovered_bit == Some(bit) {
-            painter.rect_stroke(
-                cell.shrink(1.0),
-                2.0,
-                Stroke::new(1.0, self.tokens.colors.focus),
-                StrokeKind::Inside,
+            let fill = if owner.is_some() {
+                p.fill
+            } else {
+                neutral.fill
+            };
+            p = Pair {
+                ink: fill,
+                fill: p.ink,
+            };
+        }
+        let start = owner.is_some() && self.layout.starts(bit);
+        if start {
+            // The bar where the field starts, on the side its first bit faces: the cell in ink, then the fill
+            // beside the bar, so the bar follows the box's rounded corner.
+            let bar = self.st.start_bar;
+            let ink = owner.map_or(p.ink, |f| self.colors(f).ink);
+            painter.rect_filled(cell, corners, ink);
+            let (rest, rest_corners) = match self.layout.order() {
+                BitOrder::MsbFirst => (
+                    Rect::from_min_max(pos2(cell.left() + bar, cell.top()), cell.max),
+                    CornerRadius {
+                        nw: 0,
+                        sw: 0,
+                        ..corners
+                    },
+                ),
+                BitOrder::LsbFirst => (
+                    Rect::from_min_max(cell.min, pos2(cell.right() - bar, cell.bottom())),
+                    CornerRadius {
+                        ne: 0,
+                        se: 0,
+                        ..corners
+                    },
+                ),
+            };
+            painter.rect_filled(rest, rest_corners, p.fill);
+        } else {
+            painter.rect_filled(cell, corners, p.fill);
+        }
+        if owner.is_some_and(|f| self.layout.fields()[f].kind == Kind::Skipped) {
+            painter.line_segment(
+                [cell.left_bottom(), cell.right_top()],
+                Stroke::new(1.0, p.ink.gamma_multiply(0.4)),
             );
         }
         let glyph = match set {
@@ -188,10 +288,13 @@ impl Cells<'_> {
             Align2::CENTER_CENTER,
             glyph,
             self.font.clone(),
-            ink,
+            p.ink,
         );
     }
 }
+
+/// The border of a byte's box, points: a hairline at every scale.
+const BYTE_BORDER: f32 = 1.0;
 
 /// The bytes a view shows, and may change.
 pub(crate) enum Buf<'a> {

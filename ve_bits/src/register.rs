@@ -4,7 +4,7 @@
 use std::fmt::Debug;
 use std::hash::Hash;
 
-use egui::{Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Align2, Id, Rect, Sense, Ui, pos2, vec2};
 use ve_theme::Tokens;
 
 use crate::layout::{BitOrder, Layout};
@@ -294,28 +294,22 @@ impl<'a> BitRegister<'a> {
             lit,
             hovered_bit,
         };
-        for (i, &bit) in bits.iter().enumerate() {
-            let x = rect.left() + self.cell_x(i);
-            let cell = Rect::from_min_size(pos2(x, cells_top), st.cell);
+        for i in 0..bits.len() {
+            let x = rect.left() + self.cell_x(i) + st.cell.x * 0.5;
             painter.text(
-                pos2(cell.center().x, rect.top() + st.number_height * 0.5),
+                pos2(x, rect.top() + st.number_height * 0.5),
                 Align2::CENTER_CENTER,
                 (row.high - i).to_string(),
                 numbers.clone(),
                 c.text_muted,
             );
-            cells.paint(ui, cell, bit, self.layout.bit(bit, bytes));
         }
-        // Byte outlines.
-        for byte in 0..row.bits / 8 {
+        for (byte, chunk) in bits.as_chunks::<8>().0.iter().enumerate() {
             let left = rect.left() + self.cell_x(byte * 8);
-            let r = Rect::from_min_size(pos2(left, cells_top), vec2(8.0 * st.cell.x, st.cell.y));
-            painter.rect_stroke(
-                r,
-                f32::from(tokens.radius.m),
-                Stroke::new(1.0, c.line),
-                StrokeKind::Inside,
-            );
+            let frame =
+                Rect::from_min_size(pos2(left, cells_top), vec2(8.0 * st.cell.x, st.cell.y));
+            let byte_bits = std::array::from_fn(|i| (chunk[i], self.layout.bit(chunk[i], bytes)));
+            cells.paint_byte(ui, frame, byte_bits, false);
         }
         self.paint_names(ui, &cells, rect, row);
         let value = match self.word_value(row.word) {
@@ -382,7 +376,6 @@ impl<'a> BitRegister<'a> {
     fn paint_names(&self, ui: &Ui, cells: &Cells<'_>, rect: Rect, row: Row) {
         let st = self.style;
         let tokens = cells.tokens;
-        let lit = cells.lit;
         let painter = ui.painter();
         let top = rect.top() + st.number_height + st.cell.y + 2.0;
         for (start, end, f) in self.runs(row) {
@@ -395,14 +388,6 @@ impl<'a> BitRegister<'a> {
             let Pair { ink, fill } = cells.colors(f);
             let radius = f32::from(tokens.radius.s);
             painter.rect_filled(band, radius, fill);
-            if lit == Some(f) {
-                painter.rect_stroke(
-                    band,
-                    radius,
-                    Stroke::new(1.5, tokens.colors.focus),
-                    StrokeKind::Inside,
-                );
-            }
             let whole =
                 painter.layout_no_wrap(field.name.clone(), look::mono_small(tokens, st.scale), ink);
             if whole.size().x + 4.0 <= band.width() {
