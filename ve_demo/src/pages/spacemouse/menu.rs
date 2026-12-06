@@ -1,4 +1,4 @@
-//! The demo's pie menu, shared with the kittests (`tests/pie.rs` includes this file).
+//! The demo's pie menu, shared with the kittests (`tests/it/pie.rs` uses it).
 
 use ve_spacemouse::{PieMenu, Slot, icons};
 
@@ -82,7 +82,9 @@ pub fn menu(can: Can) -> PieMenu<Action> {
             ),
             None,
         ],
-        free_hint: "Nothing assigned to this slot yet: set it in examples/demo/menu.rs".into(),
+        free_hint:
+            "Nothing assigned to this slot yet: set it in ve_demo/src/pages/spacemouse/menu.rs"
+                .into(),
         ..Default::default()
     }
 }

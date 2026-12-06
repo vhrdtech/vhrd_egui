@@ -18,7 +18,7 @@
 //! look on with `ve_theme::setup(ctx)`, which also installs the brand fonts. ve_dash's own
 //! `install_fonts` is deprecated and forwards to `ve_theme::install_fonts`.
 //!
-//! Run the demo: `cargo run -p ve_dash --example dash_demo`.
+//! Run the demo: `cargo run -p ve_demo -- --page dash`.
 
 mod bar;
 mod burndown;

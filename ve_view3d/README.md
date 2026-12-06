@@ -10,7 +10,7 @@ It knows meshes, not CAD files. A reader (a STEP reader, a procedural shape) han
 
 Everything is in one world frame, Z up, in the caller's unit (millimetres for a footprint model).
 
-Try it: `cargo run -p ve_view3d --example view3d_demo`. It shows a board with a chip, a capacitor and a ball, the preset views, the pick under the pointer, a two-click measure (dX, dY, dZ, the distance, and the gap of parallel faces or a cylinder's diameter), a 176,000-triangle ball for speed, and the SpaceMouse with ve_spacemouse's shared settings panel (the mapping from `spacemouse.toml`, *Calibrate…*). `-- --socket PATH` connects to another spacenavd socket.
+Try it: `cargo run -p ve_demo -- --page view3d`. It shows a board with a chip, a capacitor and a ball, the preset views, the pick under the pointer, a two-click measure (dX, dY, dZ, the distance, and the gap of parallel faces or a cylinder's diameter), a 176,000-triangle ball for speed, and the SpaceMouse with ve_spacemouse's shared settings panel (the mapping from `spacemouse.toml`, *Calibrate…*). `-- --socket PATH` connects to another spacenavd socket.
 
 ## Use
 

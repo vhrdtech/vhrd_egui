@@ -46,7 +46,7 @@
 //! # });
 //! ```
 //!
-//! Try everything: `cargo run -p ve_frame --example playground`.
+//! Try everything: `cargo run -p ve_demo -- --page frames`.
 
 mod dock;
 mod frame;

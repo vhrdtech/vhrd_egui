@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_demo`: every crate's demo in one window on the `ve_app` shell, one tab each; `--page NAME` (PLT-14).
+
+### Removed
+
+- The demo examples of ve_bits, ve_dash, ve_frame, ve_settle, ve_spacemouse, ve_theme, ve_view3d: now ve_demo pages (PLT-14).
+
 ## [0.43.0] - 2026-12-06
 
 ### Changed

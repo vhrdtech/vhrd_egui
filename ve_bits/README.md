@@ -38,6 +38,6 @@ if let Some(edit) = r.edit {
 ```
 
 Run the demo (a WireWeaver message, a UART control register, a CAN frame):
-`cargo run -p ve_bits --example bits_demo`.
+`cargo run -p ve_demo -- --page bits`.
 
 A web crate: it builds for `wasm32-unknown-unknown` (`just check-wasm`).

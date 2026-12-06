@@ -77,7 +77,7 @@ if let Some(source) = look.ui(ui) {
 ```
 
 What `Style` can't express goes into a `UiExt` helper in `ve_theme` (primary / danger button, section header,
-muted label, badge). Tune the look in the gallery (`cargo run -p ve_theme --example gallery`) and update its
+muted label, badge). Tune the look in the gallery (`cargo run -p ve_demo -- --page gallery`) and update its
 snapshots.
 
 ### Status colour never alone, categorical colours avoid red and orange
@@ -157,7 +157,7 @@ picks from the `Size` it is given; `.tall(h)` adds the height axis, read as `are
 controls on the sides or in the footer. Content that can outgrow its place scrolls (`.scroll(..)`; otherwise the
 frame scrolls it anyway and warns). A `ve_app` widget returns these from `Widget::frame_spec` and draws by size
 and height in `Widget::ui_sized`; the shell adds the menu (pop out, other window, other machine). Try:
-`cargo run -p ve_frame --example playground`.
+`cargo run -p ve_demo -- --page frames`.
 
 ### Panels
 

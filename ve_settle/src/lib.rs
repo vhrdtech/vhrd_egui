@@ -13,8 +13,8 @@
 //! The crate has no dependencies and knows nothing about egui: feed it
 //! sizes, read back rectangles. The feature `frame` adds [`frames`]:
 //! `ve_frame` widgets drawn on the bodies, their shapes and sizes read
-//! from the frames (it pulls in egui and `ve_frame`). The sandbox example
-//! (`cargo run -p ve_settle --example sandbox`) puts a slider on every
+//! from the frames (it pulls in egui and `ve_frame`). The sandbox, a page of
+//! ve_demo (`cargo run -p ve_demo -- --page settle`), puts a slider on every
 //! parameter and draws the bodies, forces, tension and home spots.
 //!
 //! ```

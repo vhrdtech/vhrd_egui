@@ -14,7 +14,7 @@
 //! Views with the same `id_salt` light up the hovered field in each other. Each view takes `&[u8]` to show or
 //! `&mut [u8]` to edit; an edit comes back as an [`Edit`] holding the bytes before it, for the app's undo.
 //!
-//! Run the demo: `cargo run -p ve_bits --example bits_demo`.
+//! Run the demo: `cargo run -p ve_demo -- --page bits`.
 
 mod figure;
 mod layout;

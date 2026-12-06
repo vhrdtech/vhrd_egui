@@ -2,90 +2,23 @@
 //! picking with hover and selection, a two-pick measure, and the SpaceMouse on all six axes.
 //!
 //! ```sh
-//! cargo run -p ve_view3d --example view3d_demo                               # spacenavd's socket
-//! cargo run -p ve_view3d --example view3d_demo -- --socket /tmp/spnav.sock   # another one, e.g. a fake
+//! cargo run -p ve_demo -- --page view3d                               # spacenavd's socket
+//! cargo run -p ve_demo -- --page view3d --socket /tmp/spnav.sock      # another one, e.g. a fake
 //! ```
 //!
-//! The camera is saved with the window state (eframe persistence); the puck's mapping is the shared one in
+//! The camera is saved with the app's state (eframe persistence); the puck's mapping is the shared one in
 //! `spacemouse.toml` (ve_spacemouse's settings panel), so a calibration here applies to every app.
 
-use std::path::PathBuf;
-
 use egui::{Color32, RichText};
-use glam::Vec3;
 use ve_spacemouse::{CalibrateSteps, Options, SettingsPanel, SpaceMouse, Status};
-use ve_view3d::{Camera, Mark, Measurement, Mesh, Pick, Scene, View3d, ViewPreset, shapes};
+use ve_view3d::glam::Vec3;
+use ve_view3d::{Mark, Measurement, Mesh, Pick, Scene, View3d, ViewPreset, shapes};
 
-const CAMERA_KEY: &str = "ve_view3d_camera";
+/// The key the camera is saved under.
+pub const CAMERA_KEY: &str = "ve_view3d_camera";
 
-fn main() -> eframe::Result {
-    let mut socket = PathBuf::from(ve_spacemouse::DEFAULT_SOCKET);
-    let mut args = std::env::args().skip(1);
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "--socket" => match args.next() {
-                Some(p) => socket = PathBuf::from(p),
-                None => {
-                    eprintln!("--socket needs a path");
-                    std::process::exit(2);
-                }
-            },
-            "-h" | "--help" => {
-                println!("3D view demo: turn, pan, zoom, pick and measure procedural meshes.\n");
-                println!(
-                    "Usage: view3d_demo [--socket PATH]   (default {})",
-                    ve_spacemouse::DEFAULT_SOCKET
-                );
-                return Ok(());
-            }
-            other => {
-                eprintln!("unknown argument {other:?}; see --help");
-                std::process::exit(2);
-            }
-        }
-    }
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1280.0, 800.0])
-            .with_title("3D view demo"),
-        renderer: eframe::Renderer::Wgpu,
-        ..ve_native::native_options()
-    };
-    eframe::run_native(
-        "ve_view3d demo",
-        options,
-        Box::new(move |cc| {
-            ve_theme::setup(&cc.egui_ctx);
-            let mut view = match &cc.wgpu_render_state {
-                Some(rs) => View3d::new(rs),
-                None => View3d::without_gpu(),
-            };
-            view.set_scene(demo_scene(false));
-            match cc
-                .storage
-                .and_then(|s| eframe::get_value::<Camera>(s, CAMERA_KEY))
-            {
-                Some(camera) => view.camera = camera,
-                None => view.view(ViewPreset::Iso),
-            }
-            let settings = SettingsPanel::load(CalibrateSteps::Full);
-            let mouse = SpaceMouse::start(Options {
-                socket,
-                ..Default::default()
-            })
-            .with_repaint(&cc.egui_ctx);
-            Ok(Box::new(Demo {
-                view,
-                mouse,
-                settings,
-                big: false,
-                measure: Vec::new(),
-            }))
-        }),
-    )
-}
-
-struct Demo {
+/// The view, the puck and what is measured.
+pub struct Page {
     view: View3d,
     mouse: SpaceMouse,
     settings: SettingsPanel,
@@ -93,6 +26,34 @@ struct Demo {
     big: bool,
     /// Up to two picks; with two, the measurement between them is shown.
     measure: Vec<Pick>,
+}
+
+impl Page {
+    /// The scene on `start`'s wgpu state, the camera as the last run left it, the puck on `start`'s socket.
+    pub fn new(start: &super::Start) -> Self {
+        let mut view = match &start.gpu {
+            Some(rs) => View3d::new(rs),
+            None => View3d::without_gpu(),
+        };
+        view.set_scene(demo_scene(false));
+        match &start.camera {
+            Some(camera) => view.camera = *camera,
+            None => view.view(ViewPreset::Iso),
+        }
+        let settings = SettingsPanel::load(CalibrateSteps::Full);
+        let mouse = SpaceMouse::start(Options {
+            socket: start.socket.clone(),
+            ..Default::default()
+        })
+        .with_repaint(&start.ctx);
+        Self {
+            view,
+            mouse,
+            settings,
+            big: false,
+            measure: Vec::new(),
+        }
+    }
 }
 
 /// A board with a chip on it (body and gull-wing leads, each lead its own face), a capacitor and a ball.
@@ -190,12 +151,12 @@ fn describe(p: &Pick) -> String {
     )
 }
 
-impl eframe::App for Demo {
-    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+impl super::Page for Page {
+    fn save(&self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, CAMERA_KEY, &self.view.camera);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui) {
         let events = self.mouse.poll();
         self.settings.feed(&events, ui.input(|i| i.time));
         if !self.settings.calibrating() {

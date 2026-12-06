@@ -50,6 +50,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_update` | The update bar of a native app: a newer installed release and Restart, the kept releases to switch to. |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
+| `ve_demo` | Every crate's demo in one app on the `ve_app` shell, one tab per crate; the kittests built on the demos. |
 | `ve_alloc_count` | A counting global allocator, process-wide; the workspace's only unsafe code. |
 | `ve_basics_benchmarks` | Benchmarks of `ve_basics`: the frame recorder's cost per frame and per scope, on and off. |
 | `ve_theme_benchmarks` | Benchmarks of `ve_theme`: the first raster of an SVG icon per size. |
@@ -159,6 +160,19 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     nextest (a process per test) does not race.
   - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
     crate.
+- ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, one tab per
+  crate: theme gallery, dashboard, bottom bar, frame playground, physics layout, backdrop, 3D view, SpaceMouse, bit
+  layouts.
+  - Each page is an app view (WID-12), made the first time its tab shows: the SpaceMouse pages open their socket
+    then, the GPU pages take eframe's wgpu state. The shell owns theme, density and layout; pages follow them.
+  - `ve_demo --page NAME` brings a page forward, `--socket PATH` points the SpaceMouse pages at another spacenavd,
+    `--version` names the commit; completion through `COMPLETE=bash ve_demo`. The 3D view's camera is saved.
+  - Kept apart: `ve_backdrop`'s `backdrop_playground` (real window transparency needs its own window; the page shares
+    its `Playground`), the `ve_phosphor` binary (its own HDR host), ve_app's `shell_demo` and `slots_demo` (fixtures
+    of ve_app's tests, which ve_demo cannot be without a dependency cycle).
+  - Code: `ve_demo/src/lib.rs` (`Demo`, `App`), `ve_demo/src/pages/` (`Key`, `VIEWS`, `Start`, `Page`).
+  - Tests: `pages::tests` (every page has its view and command-line name); `ve_demo/tests/it/` holds the kittests
+    built on the pages (`bits.rs`, `frame.rs`, `settle.rs`, `pie.rs`).
 - ✅ **PLT-15 screen-reader-feature**: the workspace takes eframe, egui and egui_kittest without default features;
   `ve_app`'s `screen_reader` feature (default on) forwards eframe's `accesskit`.
   - Why: AccessKit pulls the D-Bus stack (zbus) into every app and a clean build gets slower.
@@ -166,8 +180,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Each crate names what it uses: libraries only `persistence` where needed, examples and tests
     `default_fonts`, `wayland`, `wgpu`, `x11`. `ve_native` takes the workspace's eframe.
   - Not carried over from eframe's defaults: `links`, `web_screen_reader` and `winit/default` (apps choose them).
-  - Left: tests and examples of `ve_app` and `ve_settle` use `egui_kittest/eframe`, which turns AccessKit on in
-    their dev builds.
+  - Left: tests and examples of `ve_app`, tests of `ve_settle` and `ve_demo` use `egui_kittest/eframe`, which turns
+    AccessKit on in their dev builds.
 
 ## Widgets (`WID`)
 
@@ -282,7 +296,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 ## Dashboard building blocks (`DASH`)
 
 btop-style pieces for status dashboards and day charts, crate `ve_dash`. First consumer: a private mesh node
-dashboard app. The in-repo demo is `ve_dash/examples/dash_demo.rs`, synthetic data only, rendered through wgpu with
+dashboard app. The in-repo demo is the Dashboard page of ve_demo (`ve_demo/src/pages/dash.rs`), synthetic data only, rendered through wgpu with
 continuous repaint. Dark-first: the dark theme is the VHRD brand dark variant (vhrd_brand `web/palette.json`), with
 the series accents derived from the brand CAN-teal and analog-purple signal hues, darkened into the chart lightness
 band. The pair's CVD separation sits in the labels-required band, so every chart carries a direct text label, and
@@ -357,7 +371,7 @@ status colours always come with a text label.
     steady width re-runs the pass, so nothing lags a frame.
   - `SteadyColumn::link` is a clickable cell; `info_icon` is a painted ⓘ whose tooltip holds the details a row has
     no room for.
-  - Code: `ve_dash/src/column.rs`, `ve_dash/src/info.rs`, `ve_dash/src/steady.rs`; shown in `dash_demo`.
+  - Code: `ve_dash/src/column.rs`, `ve_dash/src/info.rs`, `ve_dash/src/steady.rs`; shown in ve_demo's Dashboard page.
   - Tests: `ve_dash/tests/ui.rs` (`steady_column_aligns_rows_and_truncates`, `steady_of_keeps_the_widest`,
     `info_icon_shows_its_tooltip`, `steady_column_link_truncates_keeps_neighbours_and_clicks`).
 - ✅ **DASH-15 action-chip**: `ActionChip`, a clickable text chip (language switch, mode toggles) that lights up
@@ -376,14 +390,14 @@ status colours always come with a text label.
     colour pulled 40 % toward the text colour.
   - `age_label` formats ages; `Sparkline::clock(fn(i64) -> String)` adds the sample's absolute time beside its
     age (`1.2 · -12m · 21:40`).
-  - Code: `ve_dash/src/sparkline.rs`; shown in `dash_demo`.
+  - Code: `ve_dash/src/sparkline.rs`; shown in ve_demo's Dashboard page.
   - Tests: `ve_dash/tests/ui.rs` (`sparkline_time_axis`, snapshot `sparkline_axis`), `ages_read_short` in
     `sparkline.rs`.
 - ✅ **DASH-18 sparkline-colour-by-value**: `Sparkline::color_by(|v| colour)` colours the line, its fill and the
   hover dot smoothly by value.
   - A colour table sampled over the range and a path stroke coloured by height, so any chart can show green → red
     or any ramp.
-  - Code: `ve_dash/src/sparkline.rs`; shown in `dash_demo`.
+  - Code: `ve_dash/src/sparkline.rs`; shown in ve_demo's Dashboard page.
   - Tests: `ve_dash/tests/ui.rs` (`sparkline_color_by_value_and_readout_flips`, snapshot `sparkline_gradient`).
 - ✅ **DASH-19 sparkline-readout-placement**: the hover readout is drawn on the tooltip layer, not clipped to the
   chart.
@@ -420,7 +434,7 @@ status colours always come with a text label.
   - Every size, dash and strength is a field of `BurndownStyle`.
   - `Day`: civil dates without a date crate (`from_ymd`, `parse` with month-only dates, `month_end`, `weekday`,
     `label`).
-  - Code: `ve_dash/src/burndown.rs`, `ve_dash/src/day.rs`; shown in `dash_demo`. Made for the mesh dashboard app's
+  - Code: `ve_dash/src/burndown.rs`, `ve_dash/src/day.rs`; shown in ve_demo's Dashboard page. Made for the mesh dashboard app's
     tasks view.
   - Tests: unit tests in `burndown.rs` and `day.rs`; `ve_dash/tests/ui.rs` (`burndown_snapshot_and_hover`,
     `burndown_survives_empty_and_garbage`).
@@ -436,7 +450,7 @@ status colours always come with a text label.
     data).
   - A tooltip per item or row; `GanttResponse` answers the clicked and hovered row and item ids and
     `view_changed`. All sizes, zoom limits and speeds are in `GanttStyle`.
-  - Code: `ve_dash/src/gantt.rs`; shown in `dash_demo`.
+  - Code: `ve_dash/src/gantt.rs`; shown in ve_demo's Dashboard page.
   - Tests: unit tests in `gantt.rs` (`zoom_keeps_the_anchor_and_the_limits`, `arrows_route_forward_and_round`,
     `groups_get_headers_when_they_change`); `ve_dash/tests/ui.rs` (`gantt_snapshot`,
     `gantt_clicks_zooms_and_pans`).
@@ -451,7 +465,7 @@ status colours always come with a text label.
   - Every size and colour of the overlay is a `GanttStyle` field, not the `Theme`'s: `marker_width`,
     `marker_font_size`, `risk_color`, `met_color`, `critical_width`, `critical_color`, `tick_color`, `tick_width`,
     `tick_overhang`, `slack_alpha`.
-  - Code: `ve_dash/src/gantt.rs`; shown in `dash_demo`.
+  - Code: `ve_dash/src/gantt.rs`; shown in ve_demo's Dashboard page.
   - Tests: `gantt.rs` (`data_range_includes_markers`, `schedule_overrun_detection`); `ve_dash/tests/ui.rs`
     (`gantt_schedule_snapshot`).
 - ✅ **DASH-25 status-glyph-tone**: a status glyph on Gantt rows and burndown legend entries is drawn in its own
@@ -648,9 +662,9 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `panel_title_bar_returns_right_side_and_title`).
 - ✅ **THM-5 theme-gallery**: `ve_theme::gallery::Gallery` shows every egui widget, every helper and the palette
   swatches, the tuning tool.
-  - `cargo run -p ve_theme --example gallery`: dark and light side by side; further pages for the property panel
+  - `cargo run -p ve_demo -- --page gallery`: dark and light side by side; further pages for the property panel
     (THM-17), icons (CHR-7), side panel (CHR-6), settings (CHR-10) and top bar (CHR-8).
-  - Code: `ve_theme/src/gallery.rs`, `ve_theme/examples/gallery.rs`.
+  - Code: `ve_theme/src/gallery.rs`, `ve_demo/src/pages/gallery.rs`.
   - Tests: snapshots `gallery_dark` / `gallery_light` (wgpu) and AccessKit checks on the helpers (labels, button
     role, click, tooltips) in `ve_theme/tests/ui.rs`.
 - 💡 **THM-6 token-hot-reload**: in debug builds, read the tokens from a RON file and re-apply on change, as
@@ -795,7 +809,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     moves around the switch (staying on screen; where it cannot follow, the pointer is moved with
     `ViewportCommand::CursorPosition`, which Wayland ignores); in a grid the enclosing scroll area scrolls back.
   - Code: `ve_frame/src/frame.rs`.
-  - Tests: `frame::tests::header_is_the_strongest_band`; `ve_frame/tests/ui.rs`
+  - Tests: `frame::tests::header_is_the_strongest_band`; `ve_demo/tests/it/frame.rs`
     (`info_and_led_explain_themselves`, `the_header_stands_out_from_sides_and_footer`,
     `the_menu_button_shows_that_its_menu_is_open`, `the_size_switch_stays_under_the_pointer`,
     `the_size_switch_anchor_keeps_the_window_on_screen`, `the_size_switch_stays_put_in_a_scrolled_grid`).
@@ -811,7 +825,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     the smallest hint, SETL-20).
   - Code: `ve_frame/src/size.rs`, `ve_frame/src/state.rs`.
   - Tests: `size::tests`, `frame::tests` (`min_is_exact_whatever_the_room`, `nom_and_wide_get_at_least_their_hint`);
-    `ve_frame/tests/ui.rs` (`size_switch_cycles_and_the_body_follows`, `auto_follows_the_room_without_flipping`,
+    `ve_demo/tests/it/frame.rs` (`size_switch_cycles_and_the_body_follows`, `auto_follows_the_room_without_flipping`,
     `min_body_is_exactly_the_hinted_size`, `a_layouts_pick_overrules_what_auto_would_choose`,
     `a_layout_gives_a_hexagon_in_the_grid_its_size`).
 - ✅ **FRM-3 sides-and-hexagons**: side columns for rectangles; `Shape::Hex`, a flat-topped hexagon with bars or
@@ -832,7 +846,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     clips to rectangles only, so the content keeps inside the outline with those helpers.
   - Code: `ve_frame/src/hex.rs`.
   - Tests: `hex::tests` (`bars_run_along_the_faces_and_meet_at_the_vertex`, `a_turned_box_is_hit_through_the_rotation`,
-    `wings_narrow_to_the_vertex_and_hold_their_rectangle`); `ve_frame/tests/ui.rs` (`sides_work_on_both_shapes`,
+    `wings_narrow_to_the_vertex_and_hold_their_rectangle`); `ve_demo/tests/it/frame.rs` (`sides_work_on_both_shapes`,
     `hexagon_wings_hold_content_when_asked_for`, `a_rotated_button_in_a_side_bar_clicks_and_explains_itself`,
     `a_short_side_bar_says_what_it_left_out`), snapshots `frames_hex`, `hex_bars`, `hex_wings`.
 - ✅ **FRM-4 moves**: the ☰ menu pops a widget out as a floating window, sends it to another OS window, or closes
@@ -863,7 +877,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     at most); `Follow` scrolls there. With nested scroll areas the host calls `forward_scroll(ui)` in the outer
     one.
   - Code: `ve_frame/src/dock.rs`, `state.rs`, `menu.rs`, `ghost.rs`.
-  - Tests: `dock::tests`; `ve_frame/tests/ui.rs` (`pops_out_as_a_window_and_back`,
+  - Tests: `dock::tests`; `ve_demo/tests/it/frame.rs` (`pops_out_as_a_window_and_back`,
     `goes_to_another_os_window_and_back`, `a_floating_window_resizes_within_its_minimum`,
     `a_floating_window_does_not_grow_by_itself`, `a_popped_out_widget_opens_where_it_sat`,
     `a_floating_hexagon_resizes`, `a_moved_widget_glows_where_it_landed_then_stops`,
@@ -884,9 +898,9 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - No transport ships with it: that is the app's.
   - Code: `ve_frame/src/remote.rs`, `ve_frame/src/menu.rs`.
   - Tests: `dock::tests` (`a_sent_widget_leaves_only_when_the_send_worked`,
-    `menus_offer_the_remote_only_when_there_is_one`); `ve_frame/tests/ui.rs`
+    `menus_offer_the_remote_only_when_there_is_one`); `ve_demo/tests/it/frame.rs`
     (`goes_to_another_machine_and_arrives_with_its_state`, `no_transport_keeps_the_entry_disabled_with_the_reason`).
-- ✅ **FRM-6 playground**: `cargo run -p ve_frame --example playground` shows every option of the frame, and the
+- ✅ **FRM-6 playground**: `cargo run -p ve_demo -- --page frames` shows every option of the frame, and the
   kittests drive it headless.
   - Two tabs: *Rectangles* (2⁶ options: LED, ⓘ, size switch, menu, footer, sides, × tiny / medium / big = 192)
     and *Hexagons* (288: the options with no sides, side bars or wings; everything-on first), titled by their
@@ -899,7 +913,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     painter), lit by every frame in view as a `Lit` (drawn rectangle, floating, focused; at most `MAX_LIT`); a
     hexagon goes by its bounding rectangle. The shader comes in as a dev-dependency only.
   - `draw_hosted` / `Host` let a hosting app (the ve_settle sandbox) draw the playground's frames.
-  - Tests: `ve_frame/tests/ui.rs` (`the_matrix_has_every_combination`, `nothing_goes_past_the_right_edge`,
+  - Tests: `ve_demo/tests/it/frame.rs` (`the_matrix_has_every_combination`, `nothing_goes_past_the_right_edge`,
     `the_playground_has_a_tab_per_shape`, `an_example_explains_itself`, `the_backdrop_is_drawn_and_lit_by_the_frames`),
     snapshots `frames_rect`, `frames_hex`, `matrix`, `tab_hexagons`, `backdrop`, `playground_pair_dark` / `_light`,
     within 40 failing pixels (`tolerant()`).
@@ -921,8 +935,8 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     egui's embedded viewports.
 - ✅ **FRM-8 drop-panel**: the mesh dashboard app's panels are `WidgetFrame`s, and `ve_dash::Panel` is gone.
   - `ve_dash::Panel`, `PanelSize`, `panel()` and `SizeMode: From<PanelSize>` were dropped (DASH-7, DASH-17).
-  - ve_dash's `dash_demo` example and its `dash_panel` snapshot use `WidgetFrame`, so ve_dash dev-depends on
-    ve_frame.
+  - ve_dash's `dash_panel` snapshot uses `WidgetFrame`, so ve_dash dev-depends on ve_frame; so does ve_demo's
+    Dashboard page.
   - Refs: the mesh dashboard app APP-108.
 - 💡 **FRM-9 open-ends**: known gaps of the frame, each small.
   - A hexagon cannot `fill` a tile; it keeps its own size.
@@ -946,7 +960,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - The layout hooks (`set_auto_pick`, `body_rect`, `open_size`, `is_hex`, `set_layout_size`, `fold_in_grid`) are
     about laying frames out, not about one layout.
   - `ve_frame/README.md` documents the hooks; the playground's ☆ (on in the app, off in the tests) is one.
-  - Tests: `ve_frame/tests/ui.rs` (`an_apps_header_item_works`, `own_menu_entry_reaches_the_widget`).
+  - Tests: `ve_demo/tests/it/frame.rs` (`an_apps_header_item_works`, `own_menu_entry_reaches_the_widget`).
 - ✅ **FRM-11 height-switch**: a height axis beside the width, with its own switch, and both switches painted as
   glyphs.
   - `HeightMode` (auto / min / nom / tall) in `FrameState::height` (saved; travels in a `Parcel`); the body is told
@@ -1052,9 +1066,9 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
     (`World::contacts`).
   - Code: `ve_settle/src/` (`world.rs`, `params.rs`, `geom.rs`). Tests: `ve_settle/tests/core.rs`; doc examples in
     `lib.rs`.
-- ✅ **SETL-2 settle-sandbox**: an eframe example with real `ve_frame` widgets on a world, a slider on every parameter
+- ✅ **SETL-2 settle-sandbox**: a ve_demo page with real `ve_frame` widgets on a world, a slider on every parameter
   and a debug overlay.
-  - Run: `cargo run -p ve_settle --example sandbox`; `-- hexagons` opens the second tab.
+  - Run: `cargo run -p ve_demo -- --page settle`; the *Hexagons* tab is the second scene.
   - Scenes: the tabs *Rectangles* (the default) and *Hexagons* above the arena (`Scene`), the frame playground's demo
     widgets on the `ve_backdrop` grid (SETL-7). Each fills 1.8 windows, so the arena runs past the bottom and scrolls;
     it is seeded once the arena has a real size and topped up below the lowest widget when the window grows.
@@ -1068,7 +1082,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - Speed: frames per second, a chart of the frame times of the last 10 s with min / p50 / max / p95 / p99, and the
     solver's time per frame (`Perf`, `percentile`).
   - "Grow to the right" turns the scene a quarter: gravity left, the right side open, scrolling sideways.
-  - Code: `ve_settle/examples/sandbox/` (`main.rs`, `app.rs`). The first plain-box scenes live on as headless worlds in
+  - Code: `ve_demo/src/pages/settle.rs`. The first plain-box scenes live on as headless worlds in
     `ve_settle/tests/scenes.rs`.
 - ✅ **SETL-3 sandbox-ui-tests**: egui_kittest drives the sandbox like a person and checks the layout's promises on every
   frame.
@@ -1078,7 +1092,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - The sandbox's own: it starts with rectangles and fills the window as it grows, the wheel scrolls and moves nothing,
     Add widget, a double click, Remove selected, Clear scene and Reset, pause and step, window resize, the overlay
     switches.
-  - Tests: `ve_settle/tests/sandbox.rs` (`the_sandbox_starts_with_rectangles_and_fills_the_window_as_it_grows`,
+  - Tests: `ve_demo/tests/it/settle.rs` (`the_sandbox_starts_with_rectangles_and_fills_the_window_as_it_grows`,
     `scrolling_shows_the_bottom_and_moves_nothing`, `adding_and_removing_widgets`,
     `pause_stops_the_world_and_step_runs_one_step`, `resizing_the_window_keeps_everything_between_the_walls`,
     `the_overlay_layers_switch`); the frames kittests are SETL-7's.
@@ -1112,7 +1126,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
     bounds.
   - Off by default: `Frames::auto_pick` is false; the sandbox's "Layout picks sizes" turns it on. A frame with a size of
     its own shows the forms that fit that size instead (SETL-42).
-  - Tests: kittest `the_layout_picks_the_size_of_a_frame_on_auto_from_the_room_in_its_row` (`tests/sandbox.rs`).
+  - Tests: kittest `the_layout_picks_the_size_of_a_frame_on_auto_from_the_room_in_its_row` (`ve_demo/tests/it/settle.rs`).
   - Missing: the pick inside the solver (a row is judged by rectangles, also for hexagons that nest); heights; weighing
     which frame of a row gets the room; a frame that went wide gives the room back only when pressed, not when a new
     neighbour would fit beside it at nom.
@@ -1148,13 +1162,13 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - Drag: dragging a frame by anything that is not a control moves its body (a hexagon is held by its outline); the
     frame's controls keep their clicks. `Frames::placed` lists every frame as drawn, which is all a `ve_backdrop::Lit`
     needs.
-  - Sandbox scenes (SETL-2): the frame playground's `Demo` widgets (included from `ve_frame/examples/playground`),
-    twelve kinds mixed (`mixed`, `seat` in `examples/sandbox/app.rs`), on the `ve_backdrop` grid lit by the frames
+  - Sandbox scenes (SETL-2): the frame playground's `Demo` widgets (`ve_demo/src/pages/frame.rs`),
+    twelve kinds mixed (`mixed`, `seat` in `ve_demo/src/pages/settle.rs`), on the `ve_backdrop` grid lit by the frames
     (floating ones first, at most `MAX_LIT`); switches for the size pick, ghost slots, landing place, follow, fold,
     backdrop and glass. `Scene::params`: the bottom open, homes off (`home_stiffness` 0), `max_speed` the glide speed,
     `push_out` on.
   - Tests: unit tests in `src/frames.rs` (outline, folded band, cleared ids, free room, room of a row, size estimates);
-    kittests in `tests/sandbox.rs` (`each_scene_fills_the_window_runs_past_the_bottom_and_rests`,
+    kittests in `ve_demo/tests/it/settle.rs` (`each_scene_fills_the_window_runs_past_the_bottom_and_rests`,
     `the_size_switch_changes_the_body_and_the_neighbours_make_room`, `a_hexagons_body_and_outline_follow_its_size`,
     `popping_out_and_back_keeps_the_world_calm`, `a_ghost_keeps_the_place_of_a_widget_that_floats`,
     `a_widget_put_back_out_of_view_is_followed_or_lands_where_its_window_is`,
@@ -1285,7 +1299,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - `World::max_overlap` measures a bulged rectangle against an outline as they meet: rectangle and outline.
   - With `Params::push_out` (SETL-19) the hexagon keeps up altogether.
   - Tests: `a_hexagon_keeps_up_with_the_neighbour_that_is_pushed_onto_it` (`tests/polygon.rs`); the frames kittests
-    allow 16 points (`OUTLINE_DIP` in `tests/sandbox.rs`).
+    allow 16 points (`OUTLINE_DIP` in `ve_demo/tests/it/settle.rs`).
   - Missing: without `push_out` (worlds with homes) up to 9 points remain; a row made too full by hand between hard
     walls leaves a hexagon up to 14 points deep until it has left the row (SETL-18); a hexagon dragged through a pack
     dips up to 18 points (SETL-28).
@@ -1341,7 +1355,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - Tests: `tests/robust.rs` (`any_parameters_then_the_defaults_in_a_world_that_grows_down`,
     `any_parameters_then_the_defaults_in_a_world_that_grows_to_the_right`, `a_change_of_parameters_puts_no_energy_in`);
     kittests `any_parameters_then_default_parameters_in_a_scene_that_scrolls_down` and
-    `any_parameters_then_default_parameters_in_a_scene_that_scrolls_sideways` (`tests/sandbox.rs`).
+    `any_parameters_then_default_parameters_in_a_scene_that_scrolls_sideways` (`ve_demo/tests/it/settle.rs`).
   - Limits: with wild parameters bodies may overlap beyond their cores while they move; the top or left side cannot be
     the open one (content cannot grow to negative coordinates).
 - 🚧 **SETL-20 hexagon-vertex-attraction**: two outlines lying face to face line up the vertices at the ends of those
@@ -1376,7 +1390,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - What a lifted body pushes into others, every pass and pair together, is a glide a step (as for outlines, SETL-17);
     the yielder keeps at most half a glide of speed (`World::step`).
   - Tests: kittests `popping_out_and_back_keeps_the_world_calm`,
-    `the_size_switch_changes_the_body_and_the_neighbours_make_room` (`tests/sandbox.rs`).
+    `the_size_switch_changes_the_body_and_the_neighbours_make_room` (`ve_demo/tests/it/settle.rs`).
   - Limits: a field seeded into itself (thirty panels at once) moves up to 35 points in a frame while it comes apart
     (`FIELD_FRAME_MOVE`, 40, in `tests/scenes.rs`).
 - ✅ **SETL-22 group-drag**: dragging one of a group of bodies stuck together moves the group; Alt takes the grabbed one
@@ -1401,7 +1415,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - A push that would take a body through a hard wall moves it up to the wall first, and only the rest moves its
     neighbour (`hard_take` in `World::pairs_pass`): a row a little too full between two walls does not shuttle its
     middle body back and forth.
-  - Tests: `tests/core.rs` (`a_pushed_body_stops_within_a_short_way`); kittests in `tests/sandbox.rs`
+  - Tests: `tests/core.rs` (`a_pushed_body_stops_within_a_short_way`); kittests in `ve_demo/tests/it/settle.rs`
     (`a_frame_dropped_near_the_bottom_stays_where_it_is_dropped`,
     `resizing_the_window_keeps_everything_between_the_walls`).
 - ✅ **SETL-24 record-and-replay**: the sandbox records a session from Rec to Stop, and a test replays it frame by frame.
@@ -1420,10 +1434,10 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - `VE_SETTLE_REPLAY=<file> cargo test -p ve_settle --test sandbox replay -- --nocapture` replays a recording with the
     promises of `Watch` (no overlap, no jump) and prints each drop; a recording worth keeping goes to
     `ve_settle/tests/recordings/` with an assertion.
-  - Code: the sandbox example (`examples/sandbox/app.rs`); the optional `serde` feature (`Params`, `Walls`, `Side`,
+  - Code: the sandbox page (`ve_demo/src/pages/settle.rs`); the optional `serde` feature (`Params`, `Walls`, `Side`,
     `Settling`) carries the snapshot.
   - Limits: typed text (the sandbox has no text fields) and touch are not recorded.
-  - Tests: `tests/sandbox.rs` (kittests `the_recorder_records_from_rec_to_stop_and_shows_the_saved_path`,
+  - Tests: `ve_demo/tests/it/settle.rs` (kittests `the_recorder_records_from_rec_to_stop_and_shows_the_saved_path`,
     `a_recorded_session_replays_to_the_same_world`; `replay`).
 - ✅ **SETL-25 drop-stays-put**: a frame dropped at a wall or next to a widget stays there: corrections of its place give
   it no speed.
@@ -1435,7 +1449,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
     step that lifted bodies push together (`spend_net`, SETL-21): a small frame dragged up into a big one does not throw
     it.
   - Two bodies let go next to each other rest flush.
-  - Tests: `tests/core.rs` (`two_bodies_dropped_next_to_each_other_stay_together`); kittests in `tests/sandbox.rs`
+  - Tests: `tests/core.rs` (`two_bodies_dropped_next_to_each_other_stay_together`); kittests in `ve_demo/tests/it/settle.rs`
     (`a_frame_dropped_past_a_side_wall_comes_to_rest_against_it`;
     `recording_a_frame_dragged_into_a_big_one_does_not_throw_it`, which replays
     `tests/recordings/drag-into-a-big-frame.json`).
@@ -1456,7 +1470,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - Sandbox: a pin in each frame's header (a drawing pin, filled while pinned) and "Pin in place" / "Unpin" in the ☰
     menu, both through ve_frame's generic hooks (FRM-10). A recording keeps it.
   - Limits: no keyboard shortcut.
-  - Tests: `tests/pin.rs`; kittest `a_pinned_frame_stays_put_and_unpins_from_its_menu` (`tests/sandbox.rs`).
+  - Tests: `tests/pin.rs`; kittest `a_pinned_frame_stays_put_and_unpins_from_its_menu` (`ve_demo/tests/it/settle.rs`).
 - ✅ **SETL-28 hexagon-honeycomb**: hexagons are laid out as a honeycomb, and a hexagon let go near the pack glides into
   a free cell.
   - Gravity alone packs hexagons tip to tip against its wall, so the pack is laid out, not waited for. Once nested, the
@@ -1637,7 +1651,7 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
   - Tests: `the_edge_zones_scroll_toward_their_edge` (`frames.rs`); `tests/dash.rs`
     (`a_panel_held_at_the_bottom_edge_scrolls_the_page_on_past_its_end`,
     `a_panel_resized_at_the_bottom_edge_grows_past_it`); kittest
-    `a_frame_in_the_layout_folds_only_when_the_host_lets_it` (`tests/sandbox.rs`; its `Watch` follows a held body from
+    `a_frame_in_the_layout_folds_only_when_the_host_lets_it` (`ve_demo/tests/it/settle.rs`; its `Watch` follows a held body from
     where it is let go); ve_frame's `a_frame_folds_in_a_grid_when_the_layout_asks_for_it`.
 
 ## Backdrop (`BACK`)
@@ -1837,7 +1851,7 @@ A digital-phosphor scope view made to show what an HDR screen adds (`ve_phosphor
   - Every slot shows its phosphor icon and name; a free or disabled slot says why below the circle.
   - Drawn on the foreground layer with ve_theme tokens, taking the clicks while open; names exposed to AccessKit.
   - Code: `pie.rs`; the `demo` example.
-  - Tests: unit tests in `pie.rs`; `tests/pie.rs` (kittest with snapshot).
+  - Tests: unit tests in `pie.rs`; `ve_demo/tests/it/pie.rs` (kittest with snapshot).
 - 💡 **SPM-4 icon-animations**: icons in the pie menu animate once it has been held 1.3 s, as in the reference menu.
   - The reference's animations: a spin, a stretch along the diagonal, scissors that snip, a floppy that flies up.
   - Plan: a `Slot::animation` drawn in `pie.rs`.
@@ -1852,7 +1866,7 @@ A digital-phosphor scope view made to show what an HDR screen adds (`ve_phosphor
   - `SettingsPanel` (`panel.rs`): Calibrate… (`CalibrateSteps::TwoD` / `Full`), the mapping with a *From* column (user,
     the project's folder, default, changed), the two saves of SPM-6, Reload, and the files found with their keys plus
     the places looked at under a fold.
-  - Users: the `demo` example, ve_view3d's `view3d_demo`, better_erc_app's footprint review.
+  - Users: ve_demo's SpaceMouse and 3D view pages, better_erc_app's footprint review.
   - Limits: no pie slot editor, since no app has one.
   - Tests: unit tests on temp folder trees in `config.rs`; `tests/panel.rs` (kittest).
 - ✅ **SPM-6 save-and-leave-guard**: the panel saves to ~/.config or locally, shows what is unsaved, and asks before a
@@ -1876,7 +1890,7 @@ A digital-phosphor scope view made to show what an HDR screen adds (`ve_phosphor
     the ones hit-tested (`PieState::radii`).
   - The fit is cached in egui's memory until a name or the style changes.
   - Code: `pie.rs` (`fit_with`, `inside_slice`, `inside_half`).
-  - Tests: `tests/pie.rs` (`long_names_show_in_full`: better_erc-like names on ten slices, each inside its slice, none
+  - Tests: `ve_demo/tests/it/pie.rs` (`long_names_show_in_full`: better_erc-like names on ten slices, each inside its slice, none
     overlapping, snapshot).
 - ✅ **SPM-8 compact-pie**: the pie menu is compact like the reference: a smaller ring, smaller text and icons, names in
   at most two rows.
@@ -1886,7 +1900,7 @@ A digital-phosphor scope view made to show what an HDR screen adds (`ve_phosphor
     move out or in along its slice (five places) to where it fits.
   - The ring still grows when nothing fits, so every name shows in full; better_erc's names take a ring of 178.
   - Code: `pie.rs` (`fit_with`, `fit_width`).
-  - Tests: `tests/pie.rs` (`long_names_show_in_full`: at most two rows and a ring of at most 190).
+  - Tests: `ve_demo/tests/it/pie.rs` (`long_names_show_in_full`: at most two rows and a ring of at most 190).
 - ✅ **SPM-9 rotation-on-screen-axes**: the three rotation outputs are the screen's axes, so rock and twist turn 3D views
   the way the prompts say.
   - In the frame the puck is read in (x right, y up, z towards the viewer): `TiltForward` about x (rx), `SpinClockwise`
@@ -1920,8 +1934,8 @@ app's footprint review, which shows STEP models and measures their faces.
     tolerance that no face hides; a `Pick` names mesh, face, triangle, edge and point. Hover and selection (click,
     ctrl+click, up to 16 highlighted), double-click centres on a point, the view menu on right-click (`menu_ui`), a note
     in the view without wgpu (`View3d::without_gpu`).
-  - Code: `ve_view3d/src/` (`camera.rs`, `pick.rs`, `scene.rs`, `shapes.rs`, `gpu.rs`, `view3d.wgsl`, `view.rs`); the
-    `view3d_demo` example (board, chip, capacitor, ball, two-click measure, a 176,000-triangle ball).
+  - Code: `ve_view3d/src/` (`camera.rs`, `pick.rs`, `scene.rs`, `shapes.rs`, `gpu.rs`, `view3d.wgsl`, `view.rs`); ve_demo's
+    3D view page (board, chip, capacitor, ball, two-click measure, a 176,000-triangle ball).
   - Tests: unit tests in `camera.rs`, `pick.rs`, `shapes.rs`; `ve_view3d/tests/render.rs` (kittest on a real GPU,
     `snapshot_of_the_iso_view`); `tests/puck_calibration.rs` (a calibration through a fake spacenavd turns the view as
     its prompts said, SPM-9).
@@ -1934,7 +1948,7 @@ app's footprint review, which shows STEP models and measures their faces.
     edge pick gives none.
   - `line` writes it as the footprint review's ruler does (`12.345 mm · dx … · dy … · dz …`), `relation_line` the
     relation, `label` the segment mark's text.
-  - Code: `ve_view3d/src/measure.rs`; the `view3d_demo` shows dX, dY, dZ, the distance and the relation.
+  - Code: `ve_view3d/src/measure.rs`; ve_demo's 3D view page shows dX, dY, dZ, the distance and the relation.
   - Tests: `measure.rs` (`delta_and_distance_are_signed_in_the_models_axes`,
     `top_and_bottom_of_a_board_are_parallel_faces`, `two_points_on_a_cylinder_give_its_diameter`,
     `a_sphere_is_no_cylinder`).
@@ -2305,7 +2319,7 @@ goes"). A web crate: no clock, threads or files.
   - Tooltips: bit, byte and position, field, kind and value, what a click does; on the hex the byte in hex, decimal
     and binary. With `editable` a click flips the bit; a read-only field's bits stay and say why.
   - Only visible rows are laid out and painted. Each byte is an accessibility node (`byte 6: 0x80`).
-  - Code: `ve_bits/src/strip.rs`. Tests: `tests/it/main.rs` (`every_byte_is_named_with_its_hex`,
+  - Code: `ve_bits/src/strip.rs`. Tests: `ve_demo/tests/it/bits.rs` (`every_byte_is_named_with_its_hex`,
     `a_short_buffer_shows_its_missing_byte`, `a_click_flips_the_bit_under_it`).
 - ✅ **BITS-3 register-word-view**: `BitRegister` draws words of 8 to 64 bits (`Word`) as a datasheet does: bit
   numbers above, cells, field names below (written upwards where a field is too narrow), the word's hex at the right.
@@ -2322,7 +2336,7 @@ goes"). A web crate: no clock, threads or files.
     is a check box, named values a drop-down. Read-only fields' controls are disabled and say why.
   - Views with the same `id_salt` light up the hovered field in each other; `highlight` lights one from outside.
     `BitsResponse` gives the hovered field and the `Edit` made, with the bytes before it for the app's undo.
-  - The `bits_demo` example: a WireWeaver reading, a UART control register, a CAN frame that can arrive short; Undo
+  - ve_demo's Bit layouts page: a WireWeaver reading, a UART control register, a CAN frame that can arrive short; Undo
     in each frame's footer.
   - Code: `ve_bits/src/table.rs`, `figure.rs`. Tests: `a_typed_value_sets_the_field`,
     `a_value_out_of_range_says_so_beside_the_field`, `hovering_a_row_names_its_field`, snapshots `demo_dark`,

@@ -1,14 +1,9 @@
 //! Headless UI tests of the bit views through egui_kittest, on the demo's layouts.
 //!
-//! After an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_bits --test it` and commit the PNGs
+//! After an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_demo --test it` and commit the PNGs
 //! under `tests/snapshots/`.
 
-#[path = "../../examples/bits_demo.rs"]
-#[expect(
-    dead_code,
-    reason = "the demo's main and the parts the tests don't use"
-)]
-mod demo;
+use ve_demo::pages::bits as demo;
 
 use std::cell::RefCell;
 use std::rc::Rc;

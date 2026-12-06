@@ -66,7 +66,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - `ve_theme::setup(&cc.egui_ctx)` at startup installs the IBM Plex fonts and the dark and light styles; egui follows the system preference.
   - On the desktop, `ve_theme::Look::setup(&cc.egui_ctx, source)` instead: the colours follow the desktop theme (omarchy's accent, background and text) and change with it, with a setting for the brand colours or a fixed accent (THM-18). Every colour stays legible whatever the theme.
   - Colours, spacing, radii and type come from `Tokens` (`ui.tokens()`), never hex literals or `Color32` in app code. What `Style` can't express goes into a `UiExt` helper.
-  - The look is tuned in the gallery (`cargo run -p ve_theme --example gallery`), and its snapshots are updated with it.
+  - The look is tuned in the gallery (`cargo run -p ve_demo -- --page gallery`), and its snapshots are updated with it.
   - Why: one place to change the look, and apps that look like one family. [UX checklist "the same task done the same way in every app"]
   - Example: `ui.tokens().colors.warn` for a warning, not `Color32::from_rgb(230, 140, 0)`.
 - **Status colour never carries meaning alone.** [ui-guide.md; Apple HIG Accessibility "doesn't rely on any single method"]
@@ -147,7 +147,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - What a widget has to say goes into the frame's parts: its state on the LED, what it is and its stats into the ⓘ, its smallest fixed form and its normal and wide arrangements into the sizes, extra controls on the sides or in the footer.
   - Content that can outgrow its place scrolls.
   - Why: every panel in every app has the same handles, so people learn them once. [Nielsen 4]
-  - Example: a `ve_app` widget returns a `FrameSpec` from `Widget::frame_spec`; try `cargo run -p ve_frame --example playground`.
+  - Example: a `ve_app` widget returns a `FrameSpec` from `Widget::frame_spec`; try `cargo run -p ve_demo -- --page frames`.
 - **The UI keeps its shape.** [another in-house app "Minimize surprises"]
   - Prefer all options shown, some greyed out with a reason, over a UI that changes shape with state.
   - Why: people find things where they were last time.

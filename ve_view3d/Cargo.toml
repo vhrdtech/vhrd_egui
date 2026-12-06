@@ -17,13 +17,15 @@ serde.workspace = true
 ve_spacemouse = { path = "../ve_spacemouse", version = "0.43", default-features = false }
 
 [dev-dependencies]
-# the eframe options the example starts from (vsync off on Wayland, PLT-11)
-ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
-eframe = { workspace = true, features = ["default_fonts", "persistence", "wayland", "wgpu", "x11"] }
+# the crate doc's example takes eframe's creation context
+eframe = { workspace = true, features = ["wgpu"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
-ve_theme = { path = "../ve_theme", version = "0.43" }
 ve_spacemouse = { path = "../ve_spacemouse", version = "0.43" }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 [lints]
 workspace = true
+
+# eframe is used by the crate doc's example only, which cargo-machete does not read.
+[package.metadata.cargo-machete]
+ignored = ["eframe"]

@@ -1,13 +1,10 @@
 //! The pie menu in a headless egui (SPM-3): the demo's menu driven the way a person would, with the device's
 //! buttons and the mouse. Time is the harness's own (0.05 s a step), so nothing depends on the host.
 //!
-//! After an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_spacemouse --test pie` and commit the
+//! After an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_demo --test it` and commit the
 //! PNGs under `tests/snapshots/`.
-#![cfg(feature = "icons")]
 
-#[path = "../examples/demo/menu.rs"]
-#[allow(dead_code)]
-mod menu;
+use ve_demo::pages::spacemouse::menu;
 
 use egui::{Pos2, pos2, vec2};
 use egui_kittest::Harness;

@@ -3878,13 +3878,9 @@ dependencies = [
 name = "ve_bits"
 version = "0.43.0"
 dependencies = [
- "eframe",
  "egui",
- "egui_kittest",
  "serde",
  "ve_basics",
- "ve_frame",
- "ve_native",
  "ve_theme",
 ]
 
@@ -3892,29 +3888,49 @@ dependencies = [
 name = "ve_dash"
 version = "0.43.0"
 dependencies = [
- "eframe",
  "egui",
  "egui_kittest",
  "serde",
  "ve_frame",
- "ve_native",
  "ve_theme",
  "web-time",
 ]
 
 [[package]]
-name = "ve_frame"
+name = "ve_demo"
 version = "0.43.0"
 dependencies = [
+ "clap",
+ "clap_complete",
  "eframe",
  "egui",
  "egui_kittest",
  "image",
  "serde",
  "serde_json",
+ "ve_app",
+ "ve_backdrop",
+ "ve_basics",
+ "ve_bits",
+ "ve_dash",
+ "ve_frame",
+ "ve_native",
+ "ve_settle",
+ "ve_spacemouse",
+ "ve_theme",
+ "ve_view3d",
+ "ve_widget",
+]
+
+[[package]]
+name = "ve_frame"
+version = "0.43.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
  "ve_backdrop",
  "ve_dash",
- "ve_native",
  "ve_theme",
 ]
 
@@ -3982,18 +3998,11 @@ dependencies = [
 name = "ve_settle"
 version = "0.43.0"
 dependencies = [
- "eframe",
  "egui",
  "egui_kittest",
  "serde",
- "serde_json",
- "ve_backdrop",
- "ve_basics",
- "ve_dash",
  "ve_frame",
- "ve_native",
  "ve_settle",
- "ve_theme",
 ]
 
 [[package]]
@@ -4015,14 +4024,12 @@ dependencies = [
 name = "ve_spacemouse"
 version = "0.43.0"
 dependencies = [
- "eframe",
  "egui",
  "egui_kittest",
  "log",
  "serde",
  "tempfile",
  "toml",
- "ve_native",
  "ve_theme",
 ]
 
@@ -4043,7 +4050,6 @@ dependencies = [
 name = "ve_theme"
 version = "0.43.0"
 dependencies = [
- "eframe",
  "egui",
  "egui-phosphor",
  "egui_kittest",
@@ -4052,7 +4058,6 @@ dependencies = [
  "serde",
  "serde_json",
  "ve_basics",
- "ve_native",
 ]
 
 [[package]]
@@ -4085,9 +4090,7 @@ dependencies = [
  "image",
  "serde",
  "ve_gpu",
- "ve_native",
  "ve_spacemouse",
- "ve_theme",
 ]
 
 [[package]]

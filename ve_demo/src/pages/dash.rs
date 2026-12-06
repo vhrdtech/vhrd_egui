@@ -7,12 +7,11 @@
 //! data) lives in its own private app; this demo stays here so the crate shows off and
 //! exercises every block without external dependencies.
 //!
-//! Renders through wgpu and repaints continuously: vsync paces the loop at the
-//! display's refresh rate, the charts scroll one sample per frame.
+//! Repaints continuously while its tab shows: vsync paces the loop at the display's refresh rate, the charts
+//! scroll one sample per frame. The colours follow the app's theme.
 //!
-//! Run: `cargo run -p ve_dash --example dash_demo`
+//! Run: `cargo run -p ve_demo -- --page dash`
 
-use eframe::egui;
 use egui::{Align2, FontId, RichText, Ui, vec2};
 use ve_dash::{
     Blocks, BurnSeries, Burndown, Day, Decay, Gantt, GanttBar, GanttLink, GanttMarker,
@@ -20,21 +19,6 @@ use ve_dash::{
     StatusLight, SteadyColumn, Theme, Trend,
 };
 use ve_frame::{FrameState, WidgetFrame};
-
-fn main() -> eframe::Result {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([900.0, 980.0])
-            .with_title("ve_dash demo"),
-        renderer: eframe::Renderer::Wgpu,
-        ..ve_native::native_options()
-    };
-    eframe::run_native(
-        "ve_dash demo",
-        options,
-        Box::new(|cc| Ok(Box::new(App::new(cc)))),
-    )
-}
 
 struct Node {
     name: &'static str,
@@ -101,7 +85,8 @@ impl Node {
     }
 }
 
-struct App {
+/// The simulated mesh dashboard and the release charts.
+pub struct Page {
     theme: Theme,
     nodes: Vec<Node>,
     /// Exponentially smoothed frames per second, for the header tile.
@@ -310,11 +295,10 @@ impl Tasks {
     }
 }
 
-impl App {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let theme = Theme::dark();
-        theme.apply(&cc.egui_ctx);
-        ve_theme::install_fonts(&cc.egui_ctx);
+impl Page {
+    /// The simulated nodes and the made-up releases, in the colours of `start`'s theme.
+    pub fn new(start: &super::Start) -> Self {
+        let theme = Theme::from_tokens(&ve_theme::Tokens::of(&start.ctx, start.ctx.theme()));
         let mut nodes = vec![
             Node::new("demo-pc", 0x9e37),
             Node::new("node-two", 0x9e38),
@@ -474,9 +458,15 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+impl super::Page for Page {
+    fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        let theme = Theme::from_tokens(&ve_theme::Tokens::of_ui(ui));
+        if theme.bg != self.theme.bg {
+            // The bars of the charts keep their colours: made again in the new theme's.
+            self.tasks = Tasks::new(&theme);
+        }
+        self.theme = theme;
         // One sample per frame: with continuous repaint and vsync the charts
         // scroll at the display's refresh rate.
         let dt = ctx.input(|i| i.stable_dt).clamp(1e-4, 0.1);

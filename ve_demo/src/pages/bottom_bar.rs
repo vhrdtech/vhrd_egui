@@ -1,35 +1,16 @@
-//! Gallery page for the bottom bar (CHR-5): the bar at the bottom of a window with the settings that shape it
-//! in a side panel (strip, density, theme, readouts), buttons that start jobs and push messages, and a
-//! window you can narrow to watch the collapse ladder.
+//! The bottom bar page (CHR-5): the bar at the bottom of the tab with the settings that shape it (strip,
+//! readouts), buttons that start jobs and push messages; narrow the tab to watch the collapse ladder. Density and
+//! theme are the app's: the shell's Settings and theme switch.
 //!
-//! Run: `cargo run -p ve_dash --example bottom_bar`
+//! Run: `cargo run -p ve_demo -- --page bottom-bar`
 
-use eframe::egui;
 use ve_dash::{BarSettings, BottomBar, Item, Jobs, Message, Messages, ProgressStrip};
-use ve_theme::{Chrome, Density, Tokens, Tone, UiExt as _};
+use ve_theme::{Tone, UiExt as _};
 
-fn main() -> eframe::Result {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1100.0, 420.0])
-            .with_title("ve_dash bottom bar"),
-        renderer: eframe::Renderer::Wgpu,
-        ..Default::default()
-    };
-    eframe::run_native(
-        "ve_dash bottom bar",
-        options,
-        Box::new(|cc| {
-            ve_theme::setup(&cc.egui_ctx);
-            Ok(Box::<Gallery>::default())
-        }),
-    )
-}
-
+/// The bar's settings, its jobs and messages, and what the page last did.
 #[derive(Default)]
-struct Gallery {
+pub struct Page {
     settings: BarSettings,
-    density: Density,
     jobs: Jobs,
     messages: Messages,
     running: Vec<(ve_dash::Job, f32)>,
@@ -37,19 +18,8 @@ struct Gallery {
     last_action: Option<String>,
 }
 
-impl Gallery {
-    /// Density (S3) and the light style (S29) are tokens: set them for both themes.
-    fn apply_tokens(&self, ctx: &egui::Context) {
-        for theme in [egui::Theme::Dark, egui::Theme::Light] {
-            let mut t = Tokens::for_theme(theme);
-            t.chrome = Chrome::for_density(self.density);
-            t.apply(ctx, theme);
-        }
-    }
-}
-
-impl eframe::App for Gallery {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+impl super::Page for Page {
+    fn ui(&mut self, ui: &mut egui::Ui) {
         let dt = ui.input(|i| i.stable_dt);
         // Jobs advance by themselves; a cancelled one stops.
         self.running.retain_mut(|(job, f)| {
@@ -111,29 +81,7 @@ impl eframe::App for Gallery {
                     ui.selectable_value(&mut self.settings.strip, v, n);
                 }
             });
-            let density = self.density;
-            ui.horizontal(|ui| {
-                ui.label("Density");
-                ui.selectable_value(&mut self.density, Density::Comfortable, "Comfortable");
-                ui.selectable_value(&mut self.density, Density::Compact, "Compact");
-            });
-            ui.horizontal(|ui| {
-                let mut dark = ui.visuals().dark_mode;
-                ui.label("Theme");
-                let before = dark;
-                ui.selectable_value(&mut dark, true, "Dark");
-                ui.selectable_value(&mut dark, false, "Light");
-                if dark != before {
-                    ui.ctx().set_theme(if dark {
-                        egui::Theme::Dark
-                    } else {
-                        egui::Theme::Light
-                    });
-                }
-            });
-            if density != self.density || ui.input(|i| i.time) < 0.2 {
-                self.apply_tokens(ui.ctx());
-            }
+            ui.weak("Density and theme: the app's Settings and its theme switch.");
             ui.label("Readouts: right-click the bar.");
             ui.separator();
             ui.horizontal(|ui| {

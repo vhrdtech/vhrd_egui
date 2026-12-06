@@ -4,16 +4,19 @@ egui building blocks and helpers: the common platform for the in-house egui apps
 
 What works and what is planned: [FEATURES.md](FEATURES.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
+See everything: `cargo run -p ve_demo` opens the demo of every crate in one window, one tab each, on the `ve_app`
+shell; `cargo run -p ve_demo -- --page NAME` brings one forward (`--help` lists them).
+
 The widget frame: `ve_frame` is the frame every widget sits in (header with LED, title, ⓘ, size switch and menu;
 footer; sides; rectangle or hexagon) and `Dock` moves widgets between the grid, a floating window, another OS
-window and another machine. Try it with `cargo run -p ve_frame --example playground`: every combination of the
+window and another machine. Try it with `cargo run -p ve_demo -- --page frames`: every combination of the
 options in three widget sizes; click a size switch, open a ☰ menu, drag the *Auto room* slider. The shell
 (`cargo run -p ve_app --example shell_demo`) hosts its widgets in the same frame.
 
 Physics layout prototype: `ve_settle` (rectangles and convex outlines that settle under gravity, home springs,
 walls and contacts; no egui dependency; with the feature `frame`, `ve_frame` widgets on the bodies). Try it with
-`cargo run -p ve_settle --example sandbox`: real frames on the `ve_backdrop` grid in two scenes, Rectangles and
-Hexagons (`-- hexagons` starts with those), a slider on every parameter, a debug overlay, drag, add and remove
+`cargo run -p ve_demo -- --page settle`: real frames on the `ve_backdrop` grid in two scenes, Rectangles and
+Hexagons, a slider on every parameter, a debug overlay, drag, add and remove
 widgets, pause and single-step.
 
 HDR digital-phosphor scope: `ve_phosphor` draws a scope picture on the GPU (a compute shader rasterises
@@ -35,7 +38,7 @@ past SDR white while the UI stays at it. The demo: `cargo run -p ve_phosphor --r
 
 SpaceMouse: `ve_spacemouse` pans and zooms a view with a 3Dconnexion puck through spacenavd and opens a pie menu
 on its buttons (tap for one action, hold for a ring of eight); a calibrate step measures which way is which. Try it
-with `cargo run -p ve_spacemouse --example demo` (README in the crate).
+with `cargo run -p ve_demo -- --page spacemouse` (README in the crate).
 
 New app: `just new NAME` (the `ve_template` command, `egui_app_skill/SKILL.md`) generates an app with the stack's
 basics, theme, launcher entry, `--version`, headless UI tests and a `ve_app.json` that lets an agent upgrade it later.

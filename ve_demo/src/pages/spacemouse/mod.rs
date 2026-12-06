@@ -2,16 +2,15 @@
 //! mapping as settings and the calibrate step.
 //!
 //! ```sh
-//! cargo run -p ve_spacemouse --example demo                              # spacenavd's socket
-//! cargo run -p ve_spacemouse --example demo -- --socket /tmp/spnav.sock  # another one, e.g. a fake
+//! cargo run -p ve_demo -- --page spacemouse                           # spacenavd's socket
+//! cargo run -p ve_demo -- --page spacemouse --socket /tmp/spnav.sock  # another one, e.g. a fake
 //! ```
 //!
 //! The mapping is the shared one in `spacemouse.toml` (`~/.config`, or a project's `.config` above the current
 //! folder): a calibration here applies to every app on ve_spacemouse.
 
-mod menu;
+pub mod menu;
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use egui::emath::Rot2;
@@ -22,59 +21,8 @@ use ve_spacemouse::{
 };
 use ve_theme::UiExt;
 
-fn main() -> eframe::Result {
-    let mut socket = PathBuf::from(ve_spacemouse::DEFAULT_SOCKET);
-    let mut args = std::env::args().skip(1);
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "--socket" => match args.next() {
-                Some(p) => socket = PathBuf::from(p),
-                None => {
-                    eprintln!("--socket needs a path");
-                    std::process::exit(2);
-                }
-            },
-            "-h" | "--help" => {
-                println!(
-                    "SpaceMouse demo: pan and zoom a canvas with the puck, pie menus on its buttons.\n"
-                );
-                println!(
-                    "Usage: demo [--socket PATH]   (default {})",
-                    ve_spacemouse::DEFAULT_SOCKET
-                );
-                return Ok(());
-            }
-            other => {
-                eprintln!("unknown argument {other:?}; see --help");
-                std::process::exit(2);
-            }
-        }
-    }
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1280.0, 800.0])
-            .with_title("SpaceMouse demo"),
-        renderer: eframe::Renderer::Wgpu,
-        ..ve_native::native_options()
-    };
-    eframe::run_native(
-        "ve_spacemouse demo",
-        options,
-        Box::new(move |cc| {
-            ve_theme::setup(&cc.egui_ctx);
-            // All six motions: a rock turns this canvas on the screen.
-            let settings = SettingsPanel::load(CalibrateSteps::Full);
-            let mouse = SpaceMouse::start(Options {
-                socket,
-                ..Default::default()
-            })
-            .with_repaint(&cc.egui_ctx);
-            Ok(Box::new(Demo::new(mouse, settings)))
-        }),
-    )
-}
-
-struct Demo {
+/// The canvas, the puck, its pie menu and settings.
+pub struct Page {
     mouse: SpaceMouse,
     settings: SettingsPanel,
     pie: PieState,
@@ -93,8 +41,19 @@ struct Demo {
     log: Vec<String>,
 }
 
-impl Demo {
-    fn new(mouse: SpaceMouse, settings: SettingsPanel) -> Self {
+impl Page {
+    /// The canvas with the puck on `start`'s socket; all six motions, so a rock turns the canvas.
+    pub fn new(start: &super::Start) -> Self {
+        let settings = SettingsPanel::load(CalibrateSteps::Full);
+        let mouse = SpaceMouse::start(Options {
+            socket: start.socket.clone(),
+            ..Default::default()
+        })
+        .with_repaint(&start.ctx);
+        Self::with(mouse, settings)
+    }
+
+    fn with(mouse: SpaceMouse, settings: SettingsPanel) -> Self {
         let dots = (0..12)
             .map(|i| {
                 let a = i as f32 * 0.52;
@@ -277,8 +236,8 @@ impl Demo {
     }
 }
 
-impl eframe::App for Demo {
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+impl super::Page for Page {
+    fn ui(&mut self, ui: &mut Ui) {
         let events = self.mouse.poll();
         let dt = ui.input(|i| i.stable_dt).min(0.1);
 

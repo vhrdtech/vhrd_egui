@@ -1,0 +1,50 @@
+[package]
+name = "ve_demo"
+description = "Every vhrd_egui crate's demo in one app on the ve_app shell, one tab per crate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "ve_demo"
+path = "src/main.rs"
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[dependencies]
+egui.workspace = true
+eframe = { workspace = true, features = ["default_fonts", "persistence", "wayland", "wgpu", "x11"] }
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+clap_complete.workspace = true
+ve_app = { path = "../ve_app", version = "0.43" }
+ve_backdrop = { path = "../ve_backdrop", version = "0.43" }
+ve_basics = { path = "../ve_basics", version = "0.43" }
+ve_bits = { path = "../ve_bits", version = "0.43" }
+ve_dash = { path = "../ve_dash", version = "0.43" }
+ve_frame = { path = "../ve_frame", version = "0.43" }
+ve_native = { path = "../ve_native", version = "0.43", default-features = false, features = [
+  "wgpu",
+] }
+ve_settle = { path = "../ve_settle", version = "0.43", features = [
+  "frame",
+  "serde",
+] }
+ve_spacemouse = { path = "../ve_spacemouse", version = "0.43" }
+ve_theme = { path = "../ve_theme", version = "0.43" }
+ve_view3d = { path = "../ve_view3d", version = "0.43" }
+ve_widget = { path = "../ve_widget", version = "0.43" }
+
+[dev-dependencies]
+egui_kittest = { workspace = true, features = ["snapshot", "wgpu", "eframe"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints]
+workspace = true

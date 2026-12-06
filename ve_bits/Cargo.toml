@@ -20,15 +20,5 @@ ve_theme = { path = "../ve_theme", version = "0.43", default-features = false }
 # the bytes as copyable hex in the figure's summary
 ve_basics = { path = "../ve_basics", version = "0.43" }
 
-[dev-dependencies]
-# the eframe options the example starts from (vsync off on Wayland, PLT-11)
-ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
-eframe = { workspace = true, features = ["wgpu"] }
-# the frame the demo puts the views in
-ve_frame = { path = "../ve_frame", version = "0.43" }
-egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
-# the brand fonts in the demo and its snapshots, whether or not the workspace build turns them on
-ve_theme = { path = "../ve_theme", version = "0.43" }
-
 [lints]
 workspace = true

@@ -31,6 +31,7 @@ members = [
     "ve_gpu_benchmarks",
     "ve_update",
     "ve_bits",
+    "ve_demo",
 ]
 
 # Crates that opt in with `[lints] workspace = true`; ve_alloc_count holds the only unsafe code, with its own table.
@@ -55,6 +56,9 @@ toml = { version = "1", default-features = false }
 # ve_theme icons (CHR-7): SVG to coverage masks, no text, no system fonts, no raster images.
 resvg = { version = "0.45", default-features = false }
 egui-phosphor = { version = "0.14", default-features = false, features = ["regular"] }
+# ve_demo's command line: `--page`, `--socket`, `--version` and shell completion.
+clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+clap_complete = { version = "4", default-features = false, features = ["unstable-dynamic"] }
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

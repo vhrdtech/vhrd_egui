@@ -3,7 +3,7 @@
 The VHRD design system for egui: brand tokens applied as dark and light egui styles, the brand fonts and type
 scale, `UiExt` helpers, the property-panel widgets, the perforated status light and icons. `ve_theme::setup(ctx)`
 turns it on; the crate docs (`cargo doc -p ve_theme --open`) have the whole API and
-`cargo run -p ve_theme --example gallery` shows every part, in dark and light.
+`cargo run -p ve_demo -- --page gallery` shows every part, in dark and light.
 
 ## Features
 

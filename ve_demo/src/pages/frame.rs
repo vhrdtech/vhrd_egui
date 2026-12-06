@@ -14,9 +14,8 @@
 //! gathers around the frames, more around the floating ones and the one on top. *backdrop* turns it off,
 //! *glass* turns its emulated transparency on, *backdrop settings* opens its own settings beside the grid.
 //!
-//! Run: `cargo run -p ve_frame --example playground`
+//! Run: `cargo run -p ve_demo -- --page frames`
 
-use eframe::egui;
 use egui::{Align, Layout, RichText, Ui};
 use serde::{Deserialize, Serialize};
 use ve_backdrop::{Backdrop, Lit};
@@ -26,33 +25,6 @@ use ve_frame::{
     Remote, Shape, SideItem, Size, SizeHints, Slot, SlotId, Status, ViewportSlot, WidgetFrame,
     Wing, outer_width,
 };
-
-#[allow(dead_code)] // the UI tests include this file as a module and start their own harness
-fn main() -> eframe::Result {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1280.0, 800.0])
-            .with_title("Frame playground"),
-        renderer: eframe::Renderer::Wgpu,
-        ..ve_native::native_options()
-    };
-    eframe::run_native(
-        "ve_frame playground",
-        options,
-        Box::new(|cc| {
-            ve_theme::setup(&cc.egui_ctx);
-            // the shader when eframe runs on wgpu, the CPU painter otherwise; alive, unlike in the tests
-            let backdrop = match &cc.wgpu_render_state {
-                Some(render_state) => Backdrop::with_wgpu(render_state),
-                None => Backdrop::new(),
-            };
-            let mut playground = Playground::matrix();
-            playground.backdrop = backdrop;
-            playground.stars = true;
-            Ok(Box::new(App(playground)))
-        }),
-    )
-}
 
 /// Egui memory id for the live `Blocks` setting the demo widgets' meters read (set by
 /// `Playground::content`'s combo box, read by `Demo::body`): simplest way to reach a
@@ -68,7 +40,7 @@ fn axes_id() -> egui::Id {
     egui::Id::new("ve_frame_playground_axes")
 }
 
-/// The two toggles behind [`axes_id`].
+/// The two toggles behind `axes_id`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Axes {
     /// The demo widgets offer a tall form: the height switch beside the width one is live.
@@ -89,11 +61,25 @@ impl Axes {
     }
 }
 
-struct App(Playground);
+/// The playground as the demo shows it: the backdrop alive, on the shader when eframe runs on wgpu, and stars on.
+pub struct Page(pub Playground);
 
-impl eframe::App for App {
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show(ui, |ui| self.0.ui(ui));
+impl Page {
+    /// The matrix of widgets on `start`'s wgpu state, if any.
+    pub fn new(start: &super::Start) -> Self {
+        let mut playground = Playground::matrix();
+        playground.backdrop = match &start.gpu {
+            Some(render_state) => Backdrop::with_wgpu(render_state),
+            None => Backdrop::new(),
+        };
+        playground.stars = true;
+        Self(playground)
+    }
+}
+
+impl super::Page for Page {
+    fn ui(&mut self, ui: &mut Ui) {
+        self.0.ui(ui);
     }
 }
 

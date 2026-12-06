@@ -1,15 +1,9 @@
 //! The sandbox driven like a person through egui_kittest (SETL-3): real `ve_frame` widgets on the bodies
 //! of the world (SETL-7), in its two scenes, rectangles and hexagons. On every frame no two solid bodies
 //! overlap and nothing jumps; after each change the world comes to rest. (The sandbox's first scenes of
-//! plain boxes and tiles live on as headless worlds in `tests/scenes.rs`.)
+//! plain boxes and tiles live on as headless worlds in `ve_settle/tests/scenes.rs`.)
 
-// A native-only test (reads and writes recording files on disk), not part of what ships to the web;
-// `ve_settle`'s lib stays wasm-gated (PLT-9).
-#![allow(clippy::disallowed_methods)]
-
-#[path = "../examples/sandbox/app.rs"]
-#[allow(dead_code)]
-mod app;
+use ve_demo::pages::settle as app;
 
 use std::collections::HashMap;
 

@@ -11,33 +11,14 @@
 //! the app's zoom. Each frame has a grip at its bottom right corner: make it narrow or short to see the bytes
 //! wrap, a register split into rows and the body scroll.
 //!
-//! Run: `cargo run -p ve_bits --example bits_demo`
+//! Run: `cargo run -p ve_demo -- --page bits`
 
-use eframe::egui;
 use egui::{RichText, Ui};
 use ve_bits::{
     BitFigure, BitOrder, BitStyle, Edit, Endian, Field, Interp, Kind, Layout, SCALE_MAX, SCALE_MIN,
     Span, View, Word,
 };
 use ve_frame::{FrameState, WidgetFrame};
-
-fn main() -> eframe::Result {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1100.0, 1300.0])
-            .with_title("ve_bits demo"),
-        renderer: eframe::Renderer::Wgpu,
-        ..ve_native::native_options()
-    };
-    eframe::run_native(
-        "ve_bits demo",
-        options,
-        Box::new(|cc| {
-            ve_theme::setup(&cc.egui_ctx);
-            Ok(Box::new(Demo::new()))
-        }),
-    )
-}
 
 /// The weather station reading: `station: "roof"`, `temperature: 21.50 °C`, `humidity: Some(48 %)`,
 /// `battery_low: false`.
@@ -328,10 +309,8 @@ impl Demo {
     }
 }
 
-impl eframe::App for Demo {
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.ui(ui));
-        });
+impl crate::pages::Page for Demo {
+    fn ui(&mut self, ui: &mut Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| Demo::ui(self, ui));
     }
 }

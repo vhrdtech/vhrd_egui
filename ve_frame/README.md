@@ -4,7 +4,7 @@ The frame every vhrd egui widget sits in: a header (LED, title, ⓘ, the width a
 body (optionally scrolled), an optional footer and sides, as a rectangle or a hexagon; sizes per axis (width
 auto / min / nom / wide, height auto / min / nom / tall); moves between the grid, a
 floating egui window, another OS window and another machine. The crate docs (`cargo doc -p ve_frame --open`)
-have the whole API; `cargo run -p ve_frame --example playground` shows every part.
+have the whole API; `cargo run -p ve_demo -- --page frames` shows every part.
 
 ## Sizes on two axes
 

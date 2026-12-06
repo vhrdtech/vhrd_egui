@@ -2,10 +2,9 @@
 //!
 //! AccessKit queries drive the size switch and the menu (pop out and back, another OS window, another
 //! machine); wgpu snapshots guard the look. After an intended visual change:
-//! `UPDATE_SNAPSHOTS=1 cargo test -p ve_frame --test ui` and commit the PNGs under `tests/snapshots/`.
+//! `UPDATE_SNAPSHOTS=1 cargo test -p ve_demo --test it` and commit the PNGs under `tests/snapshots/`.
 
-#[path = "../examples/playground/main.rs"]
-mod playground;
+use ve_demo::pages::frame as playground;
 
 use egui::vec2;
 use egui_kittest::kittest::{NodeT, Queryable};

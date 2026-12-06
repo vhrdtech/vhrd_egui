@@ -7,7 +7,7 @@
 - **The settings** (`Config`, `SettingsPanel`) are shared by every app: one `spacemouse.toml`, found the way Cargo finds its config, so one calibration and one set of speeds apply everywhere. The panel is the same in every app.
 - **The pie menu** (`PieMenu`) opens on the device's buttons, the way a pie menu over KiCad does on the same socket: tap for one action, hold for a ring of eight.
 
-Try it: `cargo run -p ve_spacemouse --example demo`. It shows a canvas of dots that the puck moves, zooms and turns, pie menus on both buttons, the mapping as settings, and *Calibrate…*. `-- --socket PATH` connects to another socket.
+Try it: `cargo run -p ve_demo -- --page spacemouse`. It shows a canvas of dots that the puck moves, zooms and turns, pie menus on both buttons, the mapping as settings, and *Calibrate…*. `-- --socket PATH` connects to another socket.
 
 ## Setup
 

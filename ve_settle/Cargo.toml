@@ -20,20 +20,12 @@ ve_frame = { path = "../ve_frame", version = "0.43", optional = true }
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
-# the eframe options the example starts from (vsync off on Wayland, PLT-11)
-ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
-# the sandbox and its tests use the `frame` feature
+# the tests use the `frame` and `serde` features
 ve_settle = { path = ".", features = ["frame", "serde"] }
 egui.workspace = true
 serde.workspace = true
-serde_json = "1"
-ve_backdrop = { path = "../ve_backdrop", version = "0.43" }
-ve_basics = { path = "../ve_basics", version = "0.43" }
-ve_dash = { path = "../ve_dash", version = "0.43" }
 ve_frame = { path = "../ve_frame", version = "0.43" }
-eframe = { workspace = true, features = ["default_fonts", "wayland", "wgpu", "x11"] }
 egui_kittest = { workspace = true, features = ["wgpu", "eframe"] }
-ve_theme = { path = "../ve_theme", version = "0.43" }
 
 [lints]
 workspace = true

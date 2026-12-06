@@ -54,7 +54,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `ve_theme/icons/` with colour slots, rasterised by resvg into cached masks; `ve_theme_benchmarks/` times the
   raster), the property-panel widgets (`props.rs`: pane, sub-pane, group, property row, scalar and vec fields,
   segmented, toggle chip, list view), the top bar (`topbar/`: `TopBar`, the collapse ladder in `ladder.rs`, the
-  pixel-grid painter in `pixels.rs`), the gallery example.
+  pixel-grid painter in `pixels.rs`).
 - `ve_dash/` — btop-style dashboard blocks (theme from `ve_theme` tokens, sparkline, meter with a fixed or
   auto block count, tiles) and day charts (`Day`, burndown, Gantt; every tunable in a `*Style` struct).
 - `ve_phosphor/` — the HDR digital-phosphor scope: `Phosphor` (GPU state: compute sweeps into atomic hit counts,
@@ -71,12 +71,12 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_frame/` — the frame every widget sits in: `WidgetFrame` (header with LED, title, ⓘ, the width and height
   switches drawn in `switch.rs`, menu; body scroll and its overflow fallback; footer; sides; rectangle or
   hexagon), sizes per axis (`SizeMode` / `HeightMode`, `SizeHints`, `auto_size` / `auto_height`), `Dock`
-  (moves between grid, egui window, OS window), `Remote` (send to another machine), the playground example.
+  (moves between grid, egui window, OS window), `Remote` (send to another machine).
 - `ve_settle/` — the physics layout: `World` of bodies (rectangles, convex outlines) that settle under gravity,
   homes, walls and contacts, no dependencies (`world.rs`, `geom.rs`, `params.rs`; `nest.rs`: free cells for an
   outline, the honeycomb pack); with the feature `frame`, `frames.rs` draws `ve_frame` widgets on the bodies
-  (`Frames`: outline and size from the frame, pop out and back, the size pick for frames on auto). The sandbox example (real frames in two scenes, rectangles and hexagons);
-  its kittests include the example; `tests/scenes.rs` keeps the first plain-box scenes as headless worlds.
+  (`Frames`: outline and size from the frame, pop out and back, the size pick for frames on auto);
+  `tests/scenes.rs` keeps the first plain-box scenes as headless worlds.
 - `ve_shell/` — the shell's chrome on a plain `egui::Context`, no eframe (`just check-shell-deps`): top bar, two
   side panels, bottom bar (`chrome.rs`), the shell's actions (`actions.rs`), `Slots` (`slots.rs`), Settings /
   About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest.
@@ -85,11 +85,11 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `ve_app::prelude` for widget code, the `shell_demo` and `slots_demo` examples.
 - `ve_spacemouse/` — 3D mouse input through spacenavd: `SpaceMouse` (the socket client on a thread, `client.rs`;
   the protocol in `event.rs`; `FakeSpacenavd` in `fake.rs` for tests), `Mapping` and `Nav` (`mapping.rs`), the
-  calibrate step (`calibrate.rs`) and `mapping_ui` (`settings_ui.rs`), `PieMenu` (`pie.rs`); the demo example.
+  calibrate step (`calibrate.rs`) and `mapping_ui` (`settings_ui.rs`), `PieMenu` (`pie.rs`).
   Not a web crate (Unix socket, a thread).
 - `ve_view3d/` — the 3D view: `Scene` of `Mesh`es, `LineSet`s and `Mark`s (`scene.rs`), `Camera` and `Projector`
   (`camera.rs`), CPU picking with a BVH (`pick.rs`), the offscreen wgpu renderer with depth and 4x MSAA
-  (`gpu.rs`, `view3d.wgsl`), the `View3d` widget (`view.rs`), procedural `shapes`, the `view3d_demo` example.
+  (`gpu.rs`, `view3d.wgsl`), the `View3d` widget (`view.rs`), procedural `shapes`.
   Rendering needs eframe's wgpu renderer; without it the view says so and picking still works.
 - `ve_gpu/` — wgpu building blocks for egui widgets: `plumbing/` (`Target`, `ScreenUniform` with `COMMON_WGSL`,
   `GrowBuffer`, `RetainedCallback`), `Batch` (`batch/`: shapes and range columns, drawn in order through one
@@ -97,8 +97,11 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `headless.rs` (offscreen frames, readback, timings). `ve_gpu_benchmarks/` times 50 batches of 1000 shapes and
   checks that a warm frame allocates nothing.
 - `ve_bits/` — bit layouts: `Layout` of fields over a buffer (`layout/`: value read, write and parse), `BitStrip`,
-  `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`; the `bits_demo`
-  example, which its kittests include.
+  `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`.
+- `ve_demo/` — every crate's demo in one app on the `ve_app` shell (`ve_demo --page NAME`): one page per crate in
+  `src/pages/`, each an app view made when its tab first shows; the kittests built on the pages in `tests/it/`
+  (bits, frame, settle, pie). A crate's own example stays only where it needs its own window (backdrop
+  transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a
   cut list (`FoldRest`), startup crash guard, the frame recorder (`perf/`: the `FrameRecorder` trait, the ring
   behind it in `ring/`, its reads in `ring/read.rs`). `ve_basics_benchmarks/` measures what the recorder costs;
@@ -125,6 +128,7 @@ cargo build --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo test --workspace
+cargo run -p ve_demo  # every crate's demo; `-- --page bits` brings one forward
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
 just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits: wasm-clean (PLT-7, PLT-9)
 ```
@@ -144,7 +148,7 @@ painter of a WebGL2 bundle, and `--features wgpu`, the shader of a WebGPU bundle
 fails lint instead of needing a by-hand audit (PLT-9). `web_time::Instant`/`SystemTime` are the sanctioned
 replacements (native: a re-export of `std::time`, web: `Performance.now()`/`Date.now()`) — because they resolve to
 the same path as `std::time` on native, clippy still flags them, so the few legitimate call sites (and native-only
-test/example code that never ships to wasm, e.g. `ve_settle`'s sandbox example and tests, `ve_backdrop`'s wallpaper
+test/example code that never ships to wasm, e.g. `ve_backdrop`'s wallpaper
 lookup and Hyprland listener, which are cfg'd off on wasm32) carry a local `#[allow(clippy::disallowed_methods)]`
 with a short reason; a new one needs the same conscious annotation, not a blanket allow.
 

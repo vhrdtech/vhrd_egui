@@ -3,19 +3,13 @@
 //! widgets on the `ve_backdrop` grid, a slider on every parameter and a
 //! debug overlay (SETL-2). Two scenes: rectangles and hexagons.
 //!
-//! The headless tests in `tests/sandbox.rs` and `tests/frames.rs` include
-//! this file and drive it like a person, so everything they read is `pub`.
+//! The headless tests in `tests/it/settle.rs` drive it like a person, so everything they read is `pub`.
+//!
+//! Run: `cargo run -p ve_demo -- --page settle`
 
-// A native-only example (eframe/wgpu, ve_backdrop), not part of what ships to the web, so it's fine for
-// its tape recorder (SETL-24) to use the real clock and filesystem; `ve_settle`'s lib stays wasm-gated (PLT-9).
-#![allow(clippy::disallowed_methods)]
+/// The frame playground's demo widgets: one widget, every option of the frame.
+pub use super::frame as playground;
 
-// The frame playground's demo widgets: one widget, every option of the frame.
-#[path = "../../../ve_frame/examples/playground/main.rs"]
-#[allow(dead_code)]
-pub mod playground;
-
-use eframe::egui;
 use egui::{
     Align2, Button, CentralPanel, Color32, FontId, Frame, Id, Panel, Pos2, ScrollArea, Sense,
     Slider, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2,
@@ -262,7 +256,7 @@ pub struct Sandbox {
     rng: u32,
     /// What the sandbox was given since Rec was pressed, frame by frame,
     /// and the world as it was then (SETL-24): Stop (or F9 again) writes it
-    /// under /tmp, and `tests/sandbox.rs` replays such a file. `None`: not
+    /// under /tmp, and `tests/it/settle.rs` replays such a file. `None`: not
     /// recording.
     pub recording: Option<Recording>,
     /// Rec or Stop was pressed: carried out at the start of the next frame.
@@ -295,8 +289,17 @@ impl Sandbox {
         ve_theme::setup(&cc.egui_ctx);
         cc.egui_ctx
             .all_styles_mut(|style| style.interaction.selectable_labels = false);
+        Self::build(cc.wgpu_render_state.as_ref(), scene)
+    }
+
+    /// The sandbox as a page of the demo: the app's theme and labels are the shell's.
+    pub fn on(start: &super::Start, scene: Scene) -> Self {
+        Self::build(start.gpu.as_ref(), scene)
+    }
+
+    fn build(gpu: Option<&eframe::egui_wgpu::RenderState>, scene: Scene) -> Self {
         // the shader when eframe runs on wgpu, the CPU painter otherwise
-        let backdrop = match &cc.wgpu_render_state {
+        let backdrop = match gpu {
             Some(render_state) => Backdrop::with_wgpu(render_state),
             None => Backdrop::new(),
         };
@@ -396,7 +399,6 @@ impl Sandbox {
         }
     }
 
-    #[allow(dead_code)] // tests/sandbox.rs
     /// Replay `rec`: its world steps, and its world from the start (a
     /// recording without a snapshot starts at the scene's start).
     pub fn replay(&mut self, rec: &Recording) {
@@ -408,7 +410,6 @@ impl Sandbox {
         }
     }
 
-    #[allow(dead_code)] // tests/sandbox.rs
     /// Start a replay from a snapshot: the next frame is the recording's first.
     pub fn start_replay(&mut self) {
         self.replay_held = false;
@@ -776,7 +777,7 @@ impl Sandbox {
             if ui
                 .danger_button(
                     "Clear scene",
-                    "Remove every widget and keep the parameters: an empty arena to build a case in by hand (Add widget, double-click the arena). Reset seeds the scene again.",
+                    "Remove every widget and keep the parameters: an empty arena to build a case in by hand (Add widget, double-click the arena); Reset seeds the scene again",
                 )
                 .clicked()
             {
@@ -785,7 +786,7 @@ impl Sandbox {
             if ui
                 .danger_button(
                     "Reset",
-                    "Remove every widget, put the parameters back to the scene's defaults and seed the scene's widgets again.",
+                    "Remove every widget, put the parameters back to the scene's defaults and seed the scene's widgets again",
                 )
                 .clicked()
             {
@@ -2338,7 +2339,6 @@ impl Sandbox {
     fn saved_message(&mut self, ctx: &egui::Context) -> String {
         match self.save_recording() {
             Ok(path) => {
-                eprintln!("ve_settle sandbox: recording saved to {}", path.display());
                 self.last_saved = Some((path.display().to_string(), ctx.input(|i| i.time)));
                 format!("Recording saved to {}", path.display())
             }
@@ -2487,7 +2487,6 @@ fn mods_bits(m: egui::Modifiers) -> u8 {
         | (m.command as u8) << 4
 }
 
-#[allow(dead_code)] // the replay in tests/sandbox.rs
 fn mods_of(bits: u8) -> egui::Modifiers {
     egui::Modifiers {
         alt: bits & 1 != 0,
@@ -2511,7 +2510,6 @@ impl RecFrame {
         }
     }
 
-    #[allow(dead_code)] // the replay in tests/sandbox.rs
     pub fn modifiers(&self) -> egui::Modifiers {
         mods_of(self.mods)
     }
@@ -2556,7 +2554,6 @@ impl RecEvent {
     }
 
     /// The event to give egui again, with the modifiers `mods` held.
-    #[allow(dead_code)] // the replay in tests/sandbox.rs
     pub fn to_egui(&self, mods: egui::Modifiers) -> Option<egui::Event> {
         use egui::{Event, MouseWheelUnit, PointerButton, TouchPhase};
         Some(match self {
@@ -2604,6 +2601,12 @@ impl RecEvent {
 
 impl eframe::App for Sandbox {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        super::Page::ui(self, ui);
+    }
+}
+
+impl super::Page for Sandbox {
+    fn ui(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         let bg = ui.tokens().colors.bg;
         // a pass egui runs again has the same input: handled and recorded once

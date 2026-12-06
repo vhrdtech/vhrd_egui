@@ -35,7 +35,7 @@
 //! - `icons` (features `phosphor` and `icons`): the Phosphor regular font (`icons::ph`) and SVG icons with
 //!   colour slots bound to tokens, rasterised per size into cached masks tinted at paint (`IconImage`, CHR-7).
 //! - [`gallery`]: every egui widget and helper in one view, the tuning tool (THM-5);
-//!   `cargo run -p ve_theme --example gallery`.
+//!   `cargo run -p ve_demo -- --page gallery`.
 //!
 //! Labels stay selectable unless the app also calls `ve_basics::setup_labels` (after `setup`).
 //!

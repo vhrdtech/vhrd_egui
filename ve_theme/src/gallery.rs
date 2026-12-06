@@ -1,7 +1,7 @@
 //! Every egui widget and every [`UiExt`] helper in one view (THM-5): the tool for tuning tokens, and the
 //! content of the `gallery_dark.png` / `gallery_light.png` snapshots.
 //!
-//! `cargo run -p ve_theme --example gallery` shows dark and light side by side. Apps can also put
+//! `cargo run -p ve_demo -- --page gallery` shows dark and light side by side. Apps can also put
 //! [`Gallery::ui`] in a debug window to check their own token overrides.
 
 use egui::{Color32, Frame, Margin, RichText, Theme, Ui};
