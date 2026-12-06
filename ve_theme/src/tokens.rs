@@ -433,6 +433,8 @@ pub struct Tokens {
     pub type_scale: TypeScale,
     pub chrome: Chrome,
     pub perforation: Perforation,
+    /// Durations and easing of every animation (THM-23).
+    pub motion: crate::motion::Motion,
 }
 
 const fn rgb(hex: u32) -> Color32 {
@@ -514,6 +516,7 @@ impl Tokens {
                 gap: 1.0,
                 glow: 0.14,
             },
+            motion: crate::motion::Motion::new(),
         }
     }
 
@@ -567,6 +570,7 @@ impl Tokens {
                 gap: 1.0,
                 glow: 0.10,
             },
+            motion: crate::motion::Motion::new(),
         }
     }
 

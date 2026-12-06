@@ -50,6 +50,7 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         .collapsible(true)
         .scroll([true, true])
         .show(ctx, |ui| {
+            ve_theme::motion::slow_switch(ui);
             body.debug(ui);
             ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });

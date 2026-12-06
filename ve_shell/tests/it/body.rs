@@ -134,6 +134,18 @@ fn the_body_adds_debug_sections_and_runs_its_actions() {
     click(&mut h, "Debug");
     h.get_by_label("The body's section");
     h.get_by_label("egui");
+
+    // THM-23: the Debug window slows every theme animation down and back.
+    let slow = format!("Slow motion ×{}", ve_theme::motion::SLOW_FACTOR);
+    h.get_by_label(&slow).click();
+    h.run();
+    assert_eq!(
+        ve_theme::motion::slow_factor(&h.ctx),
+        ve_theme::motion::SLOW_FACTOR
+    );
+    h.get_by_label(&slow).click();
+    h.run();
+    assert_eq!(ve_theme::motion::slow_factor(&h.ctx), 1.0);
 }
 
 #[test]

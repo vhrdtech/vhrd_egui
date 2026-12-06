@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme::motion`: `Tokens::motion` durations and easing, `fade`, `toggle`, `Glide`; slow-motion switch in the Debug window (THM-23).
+
 ## [0.46.0] - 2026-12-06
 
 ### Added

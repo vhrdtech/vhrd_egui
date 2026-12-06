@@ -21,6 +21,8 @@
 //!   place of [`setup`] and follows a desktop theme switch live (THM-18).
 //! - [`hue`]: OKLab distance and the red / orange hue range reserved for error and warning, to test that
 //!   categorical colours (labels, chips, series, hosts, models) stay out of it and apart from each other (THM-10).
+//! - [`motion`]: [`Motion`] tokens (durations, easing) and the helpers every animation shares: `fade`,
+//!   `toggle`, `Glide`; reduced motion and a slow-down for tuning (THM-23).
 //! - [`props`]: property-panel widgets: pane, sub-pane, group, property row, number and axis fields,
 //!   segmented choice, toggle chip, list view (THM-17).
 //! - [`panel`]: the side panel and its rail: groups of rows, filter, resize, dock, float, hide, and the link
@@ -61,6 +63,7 @@ pub mod hue;
 pub mod icons;
 #[cfg(not(target_arch = "wasm32"))]
 mod look;
+pub mod motion;
 pub mod panel;
 mod perforation;
 pub mod props;
@@ -84,6 +87,7 @@ pub use fonts::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use look::{Look, omarchy_colors_path};
+pub use motion::Motion;
 pub use perforation::{HOLES_DEFAULT, HOLES_MAX, LightStyle, PerforatedLight};
 pub use status::{STATUS_GLYPHS, StatusGlyph, status_glyph, status_icon, status_icon_with};
 pub use tokens::{

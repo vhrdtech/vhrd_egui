@@ -23,6 +23,7 @@ pub struct Gallery {
     combo: usize,
     toggle: bool,
     selected: usize,
+    motion: crate::motion::MotionDemo,
 }
 
 impl Default for Gallery {
@@ -36,6 +37,7 @@ impl Default for Gallery {
             combo: 0,
             toggle: true,
             selected: 1,
+            motion: crate::motion::MotionDemo::default(),
         }
     }
 }
@@ -184,6 +186,12 @@ impl Gallery {
             "Fold rest: the rest of a cut list, collapsed by default; click to show them",
         );
         ui.separator();
+
+        ui.section_header(
+            "Motion",
+            "Motion tokens and helpers (THM-23): fade, toggle, a glide; reduced motion, slow motion",
+        );
+        self.motion.ui(ui);
 
         ui.section_header(
             "Status",

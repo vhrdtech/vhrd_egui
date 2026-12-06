@@ -808,9 +808,19 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Used by the shell's About, Settings and Debug windows, the SpaceMouse calibrate window, the backdrop
     playground.
   - Code: `ve_theme/src/window.rs`. Tests: its unit tests (header height, fold, drag, close).
-- 📋 **THM-23 motion-tokens**: `Tokens::motion` (hover 0.12 s, toggle 0.14 s, panel 0.18 s, loop 1.6 s, out-cubic)
-  and `ve_theme::motion` (`fade`, `toggle`, `Glide`, an animated position), so every animated piece shares its times.
-  - Follows `Style::animation_time` (0: no motion); a slow-motion switch in the shell's Debug window.
+- ✅ **THM-23 motion-tokens**: `Tokens::motion` (`Motion`: hover 0.12 s, toggle 0.14 s, panel 0.18 s, loop 1.6 s,
+  `Easing::CubicOut`) and `ve_theme::motion`, so every animated piece shares its times: `fade` (hover time),
+  `toggle` (toggle time), `Glide` (a value, point or rectangle running to a new target over the panel time, from
+  where it is shown when the target changes mid-way; `jump` for a move too far), `duration` for any other time.
+  - Reduced motion: `Style::animation_time` 0 makes every transition 0 s; the loop keeps its period and `reduced`
+    tells a loader to show its still form. Slow motion: `set_slow` multiplies every duration; `slow_switch` (×4)
+    sits in the shell's Debug window and the gallery.
+  - Time from egui's input only (web-clean); repaints only while something moves.
+  - Gallery: the Widgets sheet's *Motion* section (token values, a fade swatch, a toggle knob, a glide plate).
+  - Code: `ve_theme/src/motion.rs`; the switch in `ve_shell/src/windows.rs`.
+  - Tests: `motion::tests` (brand set, easing ends, slow and reduced, toggle timing, glide retarget, jump, slowed,
+    reduced); `ve_theme/tests/ui/motion.rs` (frames a glide repaints: normal, ×4, reduced; switch and tooltips);
+    `ve_shell/tests/it/body.rs` (`the_body_adds_debug_sections_and_runs_its_actions`: the Debug switch).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
 - 📋 **THM-24 gradient-painter**: `ve_theme::paint`, meshes whose vertex colours follow a function: n-stop linear
   gradient over a rounded rectangle, OKLCH hue ramp, conic arc strip, ring along any outline with a radial falloff,
