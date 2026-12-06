@@ -843,12 +843,19 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `along`, thin strips); `ve_theme/tests/ui/paint.rs` (snapshots `paint_{dark,light}_{1x,2x}`, captions and
     tooltips in a wrapping row).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
-- 📋 **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over 0.14 s, a check
-  mark drawn in the knob, a hover ring, a stretch while pressed. UI playground block 7.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself and which bounces once
-  on checking; an indeterminate bar. UI playground block 6.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over the toggle time, a
+  check mark drawn in the knob, a hover ring, a knob that stretches 3 pt while pressed. Label, tooltip,
+  `disabled_because`; reads as a checkbox to accessibility tools.
+  - Colours from `Tokens` only; time and easing from `ve_theme::motion` (`toggle`, `fade`), so slow and reduced
+    motion apply. Shown in the gallery's props page, sub-pane Switches.
+  - Code: `ve_theme/src/props/switch.rs` (`Switch`). Tests: `ve_theme/tests/props/switch.rs` (click, disabled,
+    repaint only while moving, reduced motion).
+  - Design: P2605 `design/ui-sandbox-ideas.md`, block 7.
+- ✅ **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself (`trace`) over the toggle
+  time and which bounces once on checking (out-back); an indeterminate bar (`indeterminate(true)`, a look only).
+  - Code: `ve_theme/src/props/switch.rs` (`Checkbox`, `trace`). Tests: `props::switch::tests` (trace),
+    `ve_theme/tests/props/switch.rs` (click, indeterminate, disabled).
+  - Design: P2605 `design/ui-sandbox-ideas.md`, block 6.
 - 📋 **THM-27 icon-expand-button**: `IconExpandButton`, a 24 pt icon button that widens into icon and label on hover
   or focus, painted over its neighbours so nothing moves. UI playground block 1.
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
