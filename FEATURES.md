@@ -1210,10 +1210,22 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - Only software GL is switched: the example windows paint through wgpu on Vulkan.
   - The pixel budgets of ve_dash's `tolerant()` (DASH-21) and ve_frame's `tolerant()` answer the same cause.
   - Refs: as the mesh dashboard app APP-105.
-- 📋 **FRM-20 glow-edge**: `WidgetFrame::edge(Edge::Glow(..))`: a 1.5 pt edge along the frame's outline (rectangle
+- ✅ **FRM-20 glow-edge**: `WidgetFrame::edge(Edge::Glow(..))`: a 1.5 pt edge along the frame's outline (rectangle
   and hexagon) lit by a gradient whose centre follows the pointer (`Follow`), turns (`Spin`) or stays (`Still`);
   a faint inner wash; the body keeps its size. UI playground block 14.
-  - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
+  - `Edge` (`Plain`, the default, or `Glow(GlowMode)`; `ALL`, `label`, `about`, serde). The band lies just inside
+    the outline (inner corner radius 6 − 1.5 pt, hexagon faces moved in parallel); the wash fills the rest of the
+    8 pt pad and fades toward the body. Both are `ve_theme::paint` rings in `primary`.
+  - `Follow` and `Still`: a radial falloff over 0.6 of the frame's longer side (0.65 with the pointer on it); the
+    wash at 6 % (10 %). `Follow` glides to the pointer with `motion::Glide` and back to the top left corner when
+    it leaves. `Spin`: a conic lobe turning once in four loop times; under reduced motion it stands at the top left.
+    Repaints only while the light moves; a bare frame has no glow.
+  - Shown on the frames page (*edge* picker, `ve_demo/src/pages/frame.rs`).
+  - Code: `ve_frame/src/edge.rs`; the builder and one call in `show_area` (`ve_frame/src/frame.rs`).
+  - Tests: `edge::tests` (parallel insets, falloff, lobe, spin period); `ve_demo/tests/it/glow.rs` (glide frames,
+    reduced motion, spin repaints, body size, bare frame, the page's picker and tooltips; snapshots
+    `glow_{dark,light}_{1x,2x}`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 
 ## Physics layout (`SETL`)
 
