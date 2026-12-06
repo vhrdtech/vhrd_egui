@@ -160,6 +160,11 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     nextest (a process per test) does not race.
   - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
     crate.
+- 🐛 **PLT-16 snapshots-differ-by-arch**: seven `ve_theme` `panel::` snapshot tests (`panel_dot_light`,
+  `panel_flash_*`, `panel_fade_*`, B1/B2, `float_hidden`) fail on x86_64 PCs by 150-300 px while they pass on
+  aarch64, where they were recorded. Serial runs fail too, so it is not the test race of PLT-13.
+  - Fix: find the pixels that differ (likely sub-pixel light and fade painting), then either paint them on whole
+    pixels or give these snapshots a threshold that holds on both.
 - ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, its pages
   grouped by crate: the shell's parts first (top bar, bottom bar, settings, tiles), then the theme's
   widgets, property panel and icons, dashboard, frame playground, physics layout, backdrop, 3D view, SpaceMouse, bit
