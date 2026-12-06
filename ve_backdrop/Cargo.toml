@@ -40,7 +40,7 @@ wgpu = { version = "30", default-features = false, features = [
 [dev-dependencies]
 # the eframe options the example starts from (vsync off on Wayland, PLT-11)
 ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
-eframe = { workspace = true, features = ["wgpu"] }
+eframe = { workspace = true, features = ["default_fonts", "wayland", "wgpu", "x11"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 ve_theme = { path = "../ve_theme", version = "0.41" }
 egui-wgpu.workspace = true

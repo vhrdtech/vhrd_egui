@@ -158,6 +158,15 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     nextest (a process per test) does not race.
   - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
     crate.
+- ✅ **PLT-15 screen-reader-feature**: the workspace takes eframe, egui and egui_kittest without default features;
+  `ve_app`'s `screen_reader` feature (default on) forwards eframe's `accesskit`.
+  - Why: AccessKit pulls the D-Bus stack (zbus) into every app and a clean build gets slower.
+  - Off: `ve_app = { ..., default-features = false }`; `cargo tree -p ve_app --no-default-features -e normal -i zbus` is empty.
+  - Each crate names what it uses: libraries only `persistence` where needed, examples and tests
+    `default_fonts`, `wayland`, `wgpu`, `x11`. `ve_native` takes the workspace's eframe.
+  - Not carried over from eframe's defaults: `links`, `web_screen_reader` and `winit/default` (apps choose them).
+  - Left: tests and examples of `ve_app` and `ve_settle` use `egui_kittest/eframe`, which turns AccessKit on in
+    their dev builds.
 
 ## Widgets (`WID`)
 

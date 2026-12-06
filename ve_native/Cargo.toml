@@ -19,10 +19,9 @@ glow = ["dep:eframe", "eframe/glow"]
 wgpu = ["dep:eframe", "eframe/wgpu_no_default_features"]
 
 [dependencies]
-# Not the workspace's eframe: that one has default features on, which a member cannot turn off. Same version (PLT-1).
 # Wayland support on, since the options exist for it; X11 and the rest stay the app's choice.
-eframe = { version = "0.36", default-features = false, features = ["wayland"], optional = true }
+eframe = { workspace = true, features = ["wayland"], optional = true }
 
 [dev-dependencies]
 # the wgpu re-export the env test compares present modes with
-eframe = { version = "0.36", default-features = false, features = ["glow", "wgpu_no_default_features", "wayland"] }
+eframe = { workspace = true, features = ["glow", "wgpu_no_default_features", "wayland"] }

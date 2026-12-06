@@ -29,4 +29,6 @@ alloc-count = ["dep:ve_alloc_count"]
 test-support = []
 
 [dev-dependencies]
+# the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)
+egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }

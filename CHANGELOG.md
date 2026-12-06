@@ -14,6 +14,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app::ShellOptions::default_layout`: a fresh layout of splits and tabs (WID-13).
 - `ve_app::Shell::with_load` and `Shell::save`: the shell on a plain egui context with any store (WID-12).
 
+### Changed
+
+- **Breaking:** the workspace takes eframe, egui and egui_kittest with `default-features = false`; each crate turns on what it uses (PLT-15).
+- `ve_app`: AccessKit (screen reader support) is the cargo feature `screen_reader`, on by default; `default-features = false` drops zbus (PLT-15).
+
 ### Fixed
 
 - A floating side panel with a views rail keeps the rail (CHR-6).
