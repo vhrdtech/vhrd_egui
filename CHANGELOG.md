@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-07
+
 ### Added
 
 - `ve_theme::SpectrumButton`: a prism fans white light into a spectrum over a dark body; the label splits on hover (THM-29).

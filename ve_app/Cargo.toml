@@ -24,12 +24,12 @@ log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 typetag.workspace = true
-ve_basics = { path = "../ve_basics", version = "0.46" }
-ve_dash = { path = "../ve_dash", version = "0.46", features = ["serde"] }
-ve_frame = { path = "../ve_frame", version = "0.46" }
-ve_theme = { path = "../ve_theme", version = "0.46", features = ["serde"] }
-ve_shell = { path = "../ve_shell", version = "0.46" }
-ve_widget = { path = "../ve_widget", version = "0.46" }
+ve_basics = { path = "../ve_basics", version = "0.47" }
+ve_dash = { path = "../ve_dash", version = "0.47", features = ["serde"] }
+ve_frame = { path = "../ve_frame", version = "0.47" }
+ve_theme = { path = "../ve_theme", version = "0.47", features = ["serde"] }
+ve_shell = { path = "../ve_shell", version = "0.47" }
+ve_widget = { path = "../ve_widget", version = "0.47" }
 
 [dev-dependencies]
 # the eframe options the example starts from (vsync off on Wayland, PLT-11)

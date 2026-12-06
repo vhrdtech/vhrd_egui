@@ -19,9 +19,9 @@ serde = ["dep:serde"]
 
 [dependencies]
 egui.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.46", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.47", default-features = false }
 egui-wgpu = { workspace = true, optional = true }
-ve_gpu = { path = "../ve_gpu", version = "0.46", optional = true }
+ve_gpu = { path = "../ve_gpu", version = "0.47", optional = true }
 bytemuck = { version = "1.25", features = ["derive"], optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { version = "1", optional = true }
@@ -42,7 +42,7 @@ wgpu = { version = "30", default-features = false, features = [
 ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
 eframe = { workspace = true, features = ["default_fonts", "wayland", "wgpu", "x11"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
-ve_theme = { path = "../ve_theme", version = "0.46" }
+ve_theme = { path = "../ve_theme", version = "0.47" }
 egui-wgpu.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 
