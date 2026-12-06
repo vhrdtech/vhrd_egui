@@ -1,12 +1,13 @@
 //! The ve_theme gallery's sheets, each a page of its own: every egui widget and `UiExt` helper dark and light,
-//! the property-panel widgets (THM-17), the icons (CHR-7), the side panel (CHR-6), the settings panel (CHR-10)
-//! and the top bar (CHR-8). The tool for tuning tokens (THM-5).
+//! the property-panel widgets (THM-17), the icons (CHR-7), the settings panel (CHR-10) and the top bar (CHR-8).
+//! The tool for tuning tokens (THM-5). The side panel (CHR-6) is the window's own two panels.
 //!
-//! Run: `cargo run -p ve_demo -- --page widgets` (or `props`, `icons`, `side-panel`, `settings`, `top-bar`)
+//! Run: `cargo run -p ve_demo -- --page widgets` (or `props`, `icons`, `settings`, `top-bar`)
 
-use ve_theme::gallery::{Gallery, PanelGallery, PropsGallery, SettingsGallery};
+use ve_theme::UiExt as _;
+use ve_theme::gallery::{Gallery, PropsGallery, SettingsGallery};
 use ve_theme::icons::gallery::IconsGallery;
-use ve_theme::topbar::TopBarGallery;
+use ve_theme::topbar::{TopBarGallery, TopBarSettings};
 
 /// Every egui widget and `UiExt` helper, dark and light side by side.
 #[derive(Default)]
@@ -38,18 +39,6 @@ impl super::Page for Icons {
     }
 }
 
-/// The side panel and its rail: filter, fold, resize, dock, float, hide, reveal.
-#[derive(Default)]
-pub struct SidePanel(PanelGallery);
-
-impl super::Page for SidePanel {
-    fn ui(&mut self, ui: &mut egui::Ui) {
-        let theme = ui.ctx().theme();
-        let height = ui.available_height();
-        self.0.themed(ui, theme, height);
-    }
-}
-
 /// The settings panel: categories, search, reset with undo, problems.
 #[derive(Default)]
 pub struct Settings(SettingsGallery);
@@ -61,12 +50,33 @@ impl super::Page for Settings {
     }
 }
 
-/// The top bar with its settings and its collapse ladder at several widths.
+/// The top bar's settings, which change this window's own bar, and the bar at a width of your choice in dark and
+/// light, to see its collapse ladder.
 #[derive(Default)]
-pub struct TopBar(TopBarGallery);
+pub struct TopBar {
+    gallery: TopBarGallery,
+    /// The settings as the page shows and changes them.
+    settings: TopBarSettings,
+    /// The shell's settings as last read: a difference is a change made on the page.
+    seen: TopBarSettings,
+}
 
 impl super::Page for TopBar {
+    fn top(&mut self, settings: &mut TopBarSettings) {
+        if self.settings == self.seen {
+            self.settings = *settings;
+        } else {
+            *settings = self.settings;
+        }
+        self.seen = self.settings;
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui) {
-        egui::ScrollArea::vertical().show(ui, |ui| self.0.ui(ui));
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.muted_label(
+                "These choices change this window's top bar; below it, the bar at the width you pick, dark and light",
+            );
+            self.gallery.ui_on(ui, &mut self.settings);
+        });
     }
 }

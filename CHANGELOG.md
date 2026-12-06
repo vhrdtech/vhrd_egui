@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell::Slots::right_list`: the right panel as a list of rows with a rail, like the left (CHR-21).
+- `ve_shell::Tab::light`, `Shell::top_bar_settings` and `top_bar_settings_mut`; `ve_theme::panel::row_states` (CHR-18).
+
+### Changed
+
+- `ve_demo`: the top bar page drives the window's own bar; a right panel; no side panel page (PLT-14).
+- **Breaking:** `ve_shell::ShellOutput` gains `right_clicked` (CHR-21).
+
 ## [0.46.0] - 2026-12-06
 
 ### Added

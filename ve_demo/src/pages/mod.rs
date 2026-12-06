@@ -66,6 +66,11 @@ pub trait Page {
         let _ = storage;
     }
 
+    /// Read and change the shell's top bar settings while it is the page shown; called before [`Page::ui`].
+    fn top(&mut self, settings: &mut ve_theme::topbar::TopBarSettings) {
+        let _ = settings;
+    }
+
     /// Put the page's items on the shell's bottom bar while it is the page shown; called before
     /// [`Page::ui`].
     fn bottom(&mut self, bar: &mut Bottom<'_>) {
@@ -92,8 +97,6 @@ pub enum Key {
     TopBar,
     /// ve_dash on the shell: the bottom bar, its jobs and messages.
     BottomBar,
-    /// ve_theme: the side panel and its rail.
-    SidePanel,
     /// ve_theme: the settings panel.
     Settings,
     /// ve_app: the shell's tiles of widgets with their tab bars.
@@ -153,13 +156,6 @@ pub const PAGES: &[PageInfo] = &[
         "Bottom bar",
         "ve_dash: this window's bottom bar with its strip, jobs and messages; narrow the window to see it collapse",
         ph::SQUARE_HALF_BOTTOM,
-    ),
-    page(
-        "side-panel",
-        CHROME,
-        "Side panel",
-        "ve_theme: the side panel and its rail: filter, fold, resize, dock, float, hide, reveal",
-        ph::SIDEBAR,
     ),
     page(
         "settings",
@@ -265,10 +261,9 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 14] = [
         Self::TopBar,
         Self::BottomBar,
-        Self::SidePanel,
         Self::Settings,
         Self::Tiles,
         Self::Widgets,
@@ -303,7 +298,6 @@ impl Key {
         match self {
             Self::TopBar => Box::new(gallery::TopBar::default()),
             Self::BottomBar => Box::new(bottom_bar::Page::new(start)),
-            Self::SidePanel => Box::new(gallery::SidePanel::default()),
             Self::Settings => Box::new(gallery::Settings::default()),
             Self::Tiles => Box::new(tiles::Page),
             Self::Widgets => Box::new(gallery::Widgets::default()),

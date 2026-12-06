@@ -146,6 +146,14 @@ impl TopBarGallery {
         }
     }
 
+    /// [`Self::ui`] on `settings` in place of the gallery's own: its choices change them, and the bars show
+    /// them (a host passes its real bar's settings).
+    pub fn ui_on(&mut self, ui: &mut Ui, settings: &mut TopBarSettings) {
+        std::mem::swap(&mut self.settings, settings);
+        self.ui(ui);
+        std::mem::swap(&mut self.settings, settings);
+    }
+
     fn bar(&mut self, ui: &mut Ui, i: usize) {
         let info = BuildInfo {
             debug: self.debug,

@@ -1,5 +1,5 @@
 //! The bottom bar (CHR-5, section C of the chrome design): status items on the left, fixed-width readouts on the
-//! right, an optional progress strip along the top edge (a vernier by default), the background jobs and the
+//! right, an optional progress strip along the top edge (a plain line by default, or a vernier), the background jobs and the
 //! session's messages as popovers, and a collapse ladder that ends in a state that fits any width.
 //!
 //! ```ignore
