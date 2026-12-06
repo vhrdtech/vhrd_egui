@@ -72,13 +72,24 @@ impl<'a> FieldTable<'a> {
     /// Draws the table.
     pub fn show(mut self, ui: &mut Ui) -> BitsResponse {
         let tokens = Tokens::of_ui(ui);
+        self.style = self.style.resolved();
+        let scale = self.style.scale;
+        ui.scope(|ui| {
+            look::scale_ui(ui, scale);
+            self.grid(ui, &tokens)
+        })
+        .inner
+    }
+
+    fn grid(&mut self, ui: &mut Ui, tokens: &Tokens) -> BitsResponse {
+        let scale = self.style.scale;
         let key = look::link_key(self.salt);
         let id = ui.id().with(("ve_bits::table", self.salt));
         let lit = self.highlight.or(look::hovered(ui.ctx(), key).field);
         let row_fill = tokens.colors.hover;
         let grid = Grid::new(id)
             .num_columns(5)
-            .spacing([tokens.space.l, tokens.space.xs])
+            .spacing([tokens.space.l * scale, tokens.space.xs * scale])
             .with_row_color(move |row, _| (lit.map(|f| f + 1) == Some(row)).then_some(row_fill))
             .show(ui, |ui| {
                 let mut now = None;
@@ -89,7 +100,7 @@ impl<'a> FieldTable<'a> {
                 }
                 ui.end_row();
                 for i in 0..self.layout.fields().len() {
-                    let (hovered, e) = self.row(ui, &tokens, id, i, lit == Some(i));
+                    let (hovered, e) = self.row(ui, tokens, id, i, lit == Some(i));
                     if hovered {
                         now = Some(Hover {
                             field: Some(i),
@@ -140,10 +151,18 @@ impl<'a> FieldTable<'a> {
         } else {
             self.style.tint
         };
-        let chip = chip(ui, tokens, layout, self.buf.bytes(), i, tint, lit);
+        let chip = chip(
+            ui,
+            tokens,
+            layout,
+            self.buf.bytes(),
+            i,
+            (tint, self.style.scale),
+            lit,
+        );
         let name = ui
             .horizontal(|ui| {
-                ui.add_space(f.depth as f32 * tokens.space.l);
+                ui.add_space(f.depth as f32 * tokens.space.l * self.style.scale);
                 ui.label(&f.name)
             })
             .inner
@@ -253,9 +272,9 @@ impl<'a> FieldTable<'a> {
         let err_id = id.with(("error", i));
         let current = layout
             .edit_text(i, self.buf.bytes())
-            .unwrap_or_else(|e| e.to_string());
+            .unwrap_or_else(|_| "--".to_owned());
         let mut text: String = ui.data(|d| d.get_temp(text_id)).unwrap_or(current);
-        let font = look::mono(tokens);
+        let font = look::mono(tokens, self.style.scale);
         let char_w = ui.fonts_mut(|f| f.glyph_width(&font, '0'));
         let chars = edit_chars(&layout.fields()[i].interp, layout.fields()[i].width());
         ui.vertical(|ui| {
@@ -344,7 +363,7 @@ fn chip(
     layout: &Layout,
     bytes: &[u8],
     i: usize,
-    tint: f32,
+    (tint, scale): (f32, f32),
     lit: bool,
 ) -> Response {
     let f = &layout.fields()[i];
@@ -372,8 +391,10 @@ fn chip(
         groups.join(" ")
     };
     let (ink, fill) = look::kind_colors(tokens, f.kind, tint);
-    let galley = ui.painter().layout_no_wrap(text, look::mono(tokens), ink);
-    let pad = vec2(tokens.space.s, tokens.space.xs * 0.5);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text, look::mono(tokens, scale), ink);
+    let pad = vec2(tokens.space.s, tokens.space.xs * 0.5) * scale;
     let (rect, r) = ui.allocate_exact_size(galley.size() + 2.0 * pad, Sense::hover());
     let radius = f32::from(tokens.radius.s);
     ui.painter().rect_filled(rect, radius, fill);
@@ -393,31 +414,42 @@ fn chip(
 #[must_use = "call .show(ui)"]
 pub struct Legend<'a> {
     layout: &'a Layout,
+    style: BitStyle,
 }
 
 impl<'a> Legend<'a> {
     /// The legend of `layout`.
     pub fn new(layout: &'a Layout) -> Self {
-        Self { layout }
+        Self {
+            layout,
+            style: BitStyle::default(),
+        }
+    }
+
+    /// Tints and scale.
+    pub fn style(mut self, style: BitStyle) -> Self {
+        self.style = style;
+        self
     }
 
     /// Draws the legend.
     pub fn show(self, ui: &mut Ui) -> Response {
         let tokens = Tokens::of_ui(ui);
+        let st = self.style.resolved();
         ui.horizontal_wrapped(|ui| {
+            look::scale_ui(ui, st.scale);
             for kind in self.layout.kinds() {
-                let (ink, fill) =
-                    look::kind_colors(&tokens, kind, BitStyle::default().tint_highlight);
+                let (ink, fill) = look::kind_colors(&tokens, kind, st.tint_highlight);
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = tokens.space.s;
-                    let side = tokens.type_scale.body.size * 0.8;
+                    ui.spacing_mut().item_spacing.x = tokens.space.s * st.scale;
+                    let side = tokens.type_scale.body.size * 0.8 * st.scale;
                     let (rect, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
                     swatch(ui, rect, fill, ink, f32::from(tokens.radius.s));
                     ui.label(kind.name())
                 })
                 .response
                 .on_hover_text(kind.about());
-                ui.add_space(tokens.space.m);
+                ui.add_space(tokens.space.m * st.scale);
             }
         })
         .response

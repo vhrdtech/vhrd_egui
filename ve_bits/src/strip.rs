@@ -81,12 +81,13 @@ impl<'a> BitStrip<'a> {
     /// Draws the strip.
     pub fn show(mut self, ui: &mut Ui) -> BitsResponse {
         let tokens = Tokens::of_ui(ui);
+        self.style = self.style.resolved();
         let st = self.style;
         let key = look::link_key(self.salt);
         let id = ui.id().with(("ve_bits::strip", self.salt));
         let n_bytes = self.layout.len_bytes().max(self.buf.bytes().len()).max(1);
         let byte_size = vec2(8.0 * st.cell.x, st.cell.y + st.hex_height);
-        let small = look::mono_small(&tokens);
+        let small = look::mono_small(&tokens, st.scale);
         let offset_text = |b: usize| format!("{b:#0w$x}", w = 2 + hex_digits(n_bytes - 1));
         let offset_w = ui
             .painter()
@@ -190,7 +191,7 @@ impl<'a> BitStrip<'a> {
             lit,
             shared.bit,
         );
-        paint_byte_frame(ui, tokens, rect, cells, value);
+        paint_byte_frame(ui, tokens, st.scale, rect, cells, value);
 
         let mut now = None;
         let mut edit = None;
@@ -257,7 +258,7 @@ fn paint_cells(
     hovered_bit: Option<usize>,
 ) {
     let painter = ui.painter();
-    let font = look::mono(tokens);
+    let font = look::mono(tokens, st.scale);
     let c = &tokens.colors;
     let owners: Vec<Option<usize>> = (0..8)
         .map(|i| layout.owner(layout.order().bit_at(b, 7 - i)))
@@ -353,7 +354,14 @@ fn outline_runs(
 }
 
 /// The byte's outline and its hex line; a missing byte dashed.
-fn paint_byte_frame(ui: &Ui, tokens: &Tokens, rect: Rect, cells: Rect, value: Option<u8>) {
+fn paint_byte_frame(
+    ui: &Ui,
+    tokens: &Tokens,
+    scale: f32,
+    rect: Rect,
+    cells: Rect,
+    value: Option<u8>,
+) {
     let painter = ui.painter();
     let c = &tokens.colors;
     let radius = f32::from(tokens.radius.s);
@@ -370,7 +378,7 @@ fn paint_byte_frame(ui: &Ui, tokens: &Tokens, rect: Rect, cells: Rect, value: Op
                 pos2(rect.center().x, (cells.bottom() + rect.bottom()) * 0.5),
                 Align2::CENTER_CENTER,
                 format!("{v:02x}"),
-                look::mono_small(tokens),
+                look::mono_small(tokens, scale),
                 c.text_muted,
             );
         }
@@ -392,7 +400,7 @@ fn paint_byte_frame(ui: &Ui, tokens: &Tokens, rect: Rect, cells: Rect, value: Op
                 pos2(rect.center().x, (cells.bottom() + rect.bottom()) * 0.5),
                 Align2::CENTER_CENTER,
                 "--",
-                look::mono_small(tokens),
+                look::mono_small(tokens, scale),
                 c.text_muted,
             );
         }

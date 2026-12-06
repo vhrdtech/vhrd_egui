@@ -7,17 +7,22 @@
 //!   reserved and read-only bits.
 //! - A CAN frame with Intel (LSB first) signals; "Cut the last byte" shows a frame that arrived short.
 //!
+//! The Bit size slider on top scales the bits, the legend and the tables apart from the app's zoom.
+//!
 //! Run: `cargo run -p ve_bits --example bits_demo`
 
 use eframe::egui;
 use egui::{RichText, Ui};
-use ve_bits::{BitFigure, BitOrder, Edit, Endian, Field, Interp, Kind, Layout, Span, View, Word};
+use ve_bits::{
+    BitFigure, BitOrder, BitStyle, Edit, Endian, Field, Interp, Kind, Layout, SCALE_MAX, SCALE_MIN,
+    Span, View, Word,
+};
 use ve_frame::{FrameState, WidgetFrame};
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([760.0, 1000.0])
+            .with_inner_size([1100.0, 1300.0])
             .with_title("ve_bits demo"),
         renderer: eframe::Renderer::Wgpu,
         ..ve_native::native_options()
@@ -169,7 +174,7 @@ impl Panel {
     }
 
     /// The frame with the figure, Undo in its footer.
-    pub fn ui(&mut self, ui: &mut Ui, cut: bool) {
+    pub fn ui(&mut self, ui: &mut Ui, style: BitStyle, cut: bool) {
         let Self {
             title,
             about,
@@ -189,6 +194,7 @@ impl Panel {
                 BitFigure::editable(layout, &mut bytes[..shown])
                     .id_salt(*title)
                     .view(*view)
+                    .style(style)
                     .show(ui)
             });
         if let Some(edit) = r.inner.edit {
@@ -219,6 +225,8 @@ fn undo_button(ui: &mut Ui, last: Option<&str>) -> bool {
 pub struct Demo {
     pub panels: [Panel; 3],
     pub cut: bool,
+    /// The bit views' scale, apart from the app's zoom.
+    pub scale: f32,
 }
 
 impl Default for Demo {
@@ -252,18 +260,41 @@ impl Demo {
                 ),
             ],
             cut: false,
+            scale: 1.5,
         }
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
-        let [wire, register, can] = &mut self.panels;
-        wire.ui(ui, false);
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::Slider::new(&mut self.scale, SCALE_MIN..=SCALE_MAX)
+                    .text("Bit size")
+                    .custom_formatter(|v, _| format!("{:.0} %", v * 100.0))
+                    .custom_parser(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok().map(|v| v / 100.0)),
+            )
+            .on_hover_text(
+                "Scales the bits, the legend and the field tables, apart from the app's own zoom (Ctrl +/-); \
+                 100 % is the default size",
+            );
+            if ui
+                .add_enabled(self.scale != 1.0, egui::Button::new("Reset to 100 %"))
+                .on_hover_text("Puts the bit size back to the default")
+                .on_disabled_hover_text("The bit size is the default already")
+                .clicked()
+            {
+                self.scale = 1.0;
+            }
+        });
         ui.add_space(8.0);
-        register.ui(ui, false);
+        let style = BitStyle::default().with_scale(self.scale);
+        let [wire, register, can] = &mut self.panels;
+        wire.ui(ui, style, false);
+        ui.add_space(8.0);
+        register.ui(ui, style, false);
         ui.add_space(8.0);
         ui.checkbox(&mut self.cut, "Cut the last byte of the CAN frame")
             .on_hover_text("Shows the frame as an analyzer sees one that arrived short: the missing byte dashed");
-        can.ui(ui, self.cut);
+        can.ui(ui, style, self.cut);
         ui.label(
             RichText::new("Hover a bit or a row: the field lights up in both.")
                 .color(ui.visuals().weak_text_color()),

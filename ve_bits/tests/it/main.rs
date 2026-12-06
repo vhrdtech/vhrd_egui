@@ -240,10 +240,11 @@ fn hovering_a_row_names_its_field() {
     assert_eq!(s.borrow().hovered, Some(1));
 }
 
-fn demo_harness(dark: bool) -> Harness<'static> {
+fn demo_harness(dark: bool, scale: f32) -> Harness<'static> {
     let mut d = demo::Demo::new();
+    d.scale = scale;
     let mut h = Harness::builder()
-        .with_size(vec2(760.0, 1180.0))
+        .with_size(vec2(1100.0, 1300.0 * scale.max(1.0)))
         .build_ui(move |ui| {
             ve_theme::setup(ui.ctx());
             ui.ctx().set_theme(if dark {
@@ -260,7 +261,7 @@ fn demo_harness(dark: bool) -> Harness<'static> {
 
 #[test]
 fn snapshot_demo_dark() {
-    let mut h = demo_harness(true);
+    let mut h = demo_harness(true, 1.5);
     // Light up temperature: the strip and the table share the hover.
     h.get_all_by_label("temperature")
         .next()
@@ -272,8 +273,30 @@ fn snapshot_demo_dark() {
 
 #[test]
 fn snapshot_demo_light() {
-    let mut h = demo_harness(false);
+    let mut h = demo_harness(false, 1.0);
     h.snapshot_options("demo_light", &tolerant());
+}
+
+#[test]
+fn the_scale_grows_the_bits() {
+    let (layout, bytes) = demo::reading();
+    let mut h = Harness::builder()
+        .with_size(vec2(1200.0, 300.0))
+        .build_ui(move |ui| {
+            ve_theme::setup(ui.ctx());
+            BitStrip::new(&layout, &bytes).id_salt("one").show(ui);
+            BitStrip::new(&layout, &bytes)
+                .id_salt("two")
+                .style(BitStyle::default().with_scale(2.0))
+                .show(ui);
+        });
+    h.run();
+    let widths: Vec<f32> = h
+        .get_all_by_label("byte 0: 0x72")
+        .map(|n| n.rect().width())
+        .collect();
+    assert_eq!(widths.len(), 2);
+    assert!((widths[1] - 2.0 * widths[0]).abs() < 0.5, "{widths:?}");
 }
 
 #[test]

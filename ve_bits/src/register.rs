@@ -123,13 +123,14 @@ impl<'a> BitRegister<'a> {
     /// Draws the registers.
     pub fn show(mut self, ui: &mut Ui) -> BitsResponse {
         let tokens = Tokens::of_ui(ui);
+        self.style = self.style.resolved();
         let st = self.style;
         let key = look::link_key(self.salt);
         let id = ui.id().with(("ve_bits::register", self.salt));
         let width = self.word.bits();
         let n_bits = 8 * self.layout.len_bytes().max(self.buf.bytes().len()).max(1);
         let words = n_bits.div_ceil(width);
-        let small = look::mono_small(&tokens);
+        let small = look::mono_small(&tokens, st.scale);
         let value_w = ui
             .painter()
             .layout_no_wrap(word_text(0, width), small.clone(), tokens.colors.text)
@@ -277,8 +278,8 @@ impl<'a> BitRegister<'a> {
         let st = self.style;
         let painter = ui.painter();
         let c = &tokens.colors;
-        let font = look::mono(tokens);
-        let small = look::mono_small(tokens);
+        let font = look::mono(tokens, st.scale);
+        let small = look::mono_small(tokens, st.scale);
         let numbers = egui::FontId::monospace(st.number_font_pt);
         let bytes = self.buf.bytes();
         let cells_top = rect.top() + st.number_height;
@@ -399,7 +400,7 @@ impl<'a> BitRegister<'a> {
     /// The height a row's names take: across where they fit, upwards where a field is too narrow.
     fn names_height(&self, ui: &Ui, tokens: &Tokens, row: Row) -> f32 {
         let st = self.style;
-        let font = look::mono_small(tokens);
+        let font = look::mono_small(tokens, st.scale);
         let mut h = st.name_height;
         for (start, end, f) in self.runs(row) {
             let name = &self.layout.fields()[f].name;
@@ -444,7 +445,8 @@ impl<'a> BitRegister<'a> {
                     StrokeKind::Inside,
                 );
             }
-            let whole = painter.layout_no_wrap(field.name.clone(), look::mono_small(tokens), ink);
+            let whole =
+                painter.layout_no_wrap(field.name.clone(), look::mono_small(tokens, st.scale), ink);
             if whole.size().x + 4.0 <= band.width() {
                 let at = pos2(band.center().x - whole.size().x * 0.5, top + 1.0);
                 painter.galley(at, whole, ink);
@@ -452,7 +454,7 @@ impl<'a> BitRegister<'a> {
             }
             let mut job = egui::text::LayoutJob::simple_singleline(
                 field.name.clone(),
-                look::mono_small(tokens),
+                look::mono_small(tokens, st.scale),
                 ink,
             );
             job.wrap.max_width = band.height() - 4.0;

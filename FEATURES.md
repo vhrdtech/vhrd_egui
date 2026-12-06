@@ -2307,6 +2307,13 @@ goes"). A web crate: no clock, threads or files.
   - Code: `ve_bits/src/table.rs`, `figure.rs`. Tests: `a_typed_value_sets_the_field`,
     `a_value_out_of_range_says_so_beside_the_field`, `hovering_a_row_names_its_field`, snapshots `demo_dark`,
     `demo_light`.
+- ✅ **BITS-6 bit-view-scale**: `BitStyle::scale` (`with_scale`, `SCALE_MIN` 0.5 to `SCALE_MAX` 4) grows the cells,
+  gaps and text of every view, the table's controls and the legend too, apart from the app's zoom.
+  - Feature `serde`: `BitStyle` as serde types, so an app keeps its size with its settings; a scale that is no
+    number reads as 1.
+  - The demo's Bit size slider (starts at 150 %) and Reset to 100 %.
+  - Code: `ve_bits/src/look.rs` (`resolved`, `scale_ui`). Tests: `the_scale_grows_the_bits`, snapshot `demo_dark` at
+    150 %, `demo_light` at 100 %.
 - 📋 **BITS-5 wireweaver-explain-adapter**: a `Layout` from what `ww_self::explain` read (`Part`: front bits, back
   nibbles, kind, label, type, value), so `ww explain` and a WireWeaver analyzer show any message this way.
   - Lives in wire_weaver, next to `ww_self`; vhrd_egui stays free of wire_weaver.

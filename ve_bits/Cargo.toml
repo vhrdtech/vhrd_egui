@@ -9,8 +9,13 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+# BitStyle as serde types, so an app saves its size and tints with its settings.
+serde = ["dep:serde", "egui/serde"]
+
 [dependencies]
 egui.workspace = true
+serde = { workspace = true, optional = true }
 ve_theme = { path = "../ve_theme", version = "0.41", default-features = false }
 # the bytes as copyable hex in the figure's summary
 ve_basics = { path = "../ve_basics", version = "0.41" }

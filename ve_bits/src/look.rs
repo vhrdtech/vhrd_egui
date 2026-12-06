@@ -5,9 +5,21 @@ use ve_theme::Tokens;
 
 use crate::layout::{Kind, Layout};
 
-/// Sizes of the views, points. The defaults suit the theme's 12.5-point monospace.
+/// Smallest [`BitStyle::scale`].
+pub const SCALE_MIN: f32 = 0.5;
+/// Largest [`BitStyle::scale`].
+pub const SCALE_MAX: f32 = 4.0;
+
+/// Sizes of the views, points at scale 1, and the scale they are drawn at.
+///
+/// The defaults suit the theme's 12.5-point monospace. `scale` grows cells, gaps and the views' text (the table's
+/// too) apart from the app's own zoom, so the bits can be large while the rest of the app stays as it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 pub struct BitStyle {
+    /// How large the views are drawn: 1 the defaults, from [`SCALE_MIN`] to [`SCALE_MAX`].
+    pub scale: f32,
     /// One bit's cell.
     pub cell: Vec2,
     /// The hex line under a byte of the strip.
@@ -33,6 +45,7 @@ pub struct BitStyle {
 impl Default for BitStyle {
     fn default() -> Self {
         Self {
+            scale: 1.0,
             cell: Vec2::new(11.0, 18.0),
             hex_height: 16.0,
             byte_gap: 5.0,
@@ -45,6 +58,61 @@ impl Default for BitStyle {
             tint_highlight: 0.5,
         }
     }
+}
+
+impl BitStyle {
+    /// This style drawn at `scale`.
+    pub fn with_scale(mut self, scale: f32) -> Self {
+        self.scale = scale;
+        self
+    }
+
+    /// The scale within [`SCALE_MIN`] and [`SCALE_MAX`]; 1 when it is no number (a hand-edited settings file).
+    pub fn clamped_scale(&self) -> f32 {
+        if self.scale.is_finite() {
+            self.scale.clamp(SCALE_MIN, SCALE_MAX)
+        } else {
+            1.0
+        }
+    }
+
+    /// The sizes multiplied by the scale, as a view draws them; `scale` stays for the fonts. Once per `show`.
+    pub(crate) fn resolved(self) -> Self {
+        let f = self.clamped_scale();
+        Self {
+            scale: f,
+            cell: self.cell * f,
+            hex_height: self.hex_height * f,
+            byte_gap: self.byte_gap * f,
+            row_gap: self.row_gap * f,
+            number_height: self.number_height * f,
+            number_font_pt: self.number_font_pt * f,
+            name_height: self.name_height * f,
+            name_height_max: self.name_height_max * f,
+            tint: self.tint,
+            tint_highlight: self.tint_highlight,
+        }
+    }
+}
+
+/// Grows the text and the controls of `ui` by `scale`: the table and the legend follow the bits.
+pub(crate) fn scale_ui(ui: &mut Ui, scale: f32) {
+    if scale == 1.0 {
+        return;
+    }
+    let style = ui.style_mut();
+    for font in style.text_styles.values_mut() {
+        font.size *= scale;
+    }
+    let s = &mut style.spacing;
+    s.item_spacing *= scale;
+    s.button_padding *= scale;
+    s.interact_size *= scale;
+    s.indent *= scale;
+    s.combo_width *= scale;
+    s.icon_width *= scale;
+    s.icon_width_inner *= scale;
+    s.icon_spacing *= scale;
 }
 
 /// The colour of a kind: its ink (text, outlines) and its cell fill at `tint`.
@@ -68,14 +136,14 @@ pub fn kind_colors(tokens: &Tokens, kind: Kind, tint: f32) -> (Color32, Color32)
     (ink, fill)
 }
 
-/// The monospace font of the theme.
-pub(crate) fn mono(tokens: &Tokens) -> FontId {
-    tokens.type_scale.monospace.font_id()
+/// The monospace font of the theme at `scale`.
+pub(crate) fn mono(tokens: &Tokens, scale: f32) -> FontId {
+    FontId::monospace(tokens.type_scale.monospace.size * scale)
 }
 
-/// The small monospace font: bit numbers, offsets.
-pub(crate) fn mono_small(tokens: &Tokens) -> FontId {
-    FontId::monospace(tokens.type_scale.caption.size)
+/// The small monospace font at `scale`: hex, offsets, names.
+pub(crate) fn mono_small(tokens: &Tokens, scale: f32) -> FontId {
+    FontId::monospace(tokens.type_scale.caption.size * scale)
 }
 
 /// The bytes a view shows, and may change.

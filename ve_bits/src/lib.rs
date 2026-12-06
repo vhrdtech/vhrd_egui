@@ -28,7 +28,7 @@ pub use layout::{
     Access, BitOrder, Endian, FIELDS_MAX, Field, Interp, Kind, LEN_BYTES_MAX, Layout, LayoutError,
     NUMBER_BITS_MAX, ParseError, Span, Value, ValueError,
 };
-pub use look::{BitStyle, BitsResponse, Edit, kind_colors};
+pub use look::{BitStyle, BitsResponse, Edit, SCALE_MAX, SCALE_MIN, kind_colors};
 pub use register::{BitRegister, Word};
 pub use strip::BitStrip;
 pub use table::{CHIP_BITS_MAX, FieldTable, Legend};
