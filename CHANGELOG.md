@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-06
+
 ### Changed
 
 - **Breaking:** the workspace takes eframe, egui and egui_kittest with `default-features = false`; each crate turns on what it uses (PLT-15).
