@@ -2421,12 +2421,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     view (`centre`) or two with a split (`centre_split`, CHR-12).
   - Settings window on CHR-10's panel: theme, colours, density (S3), lights (S29), the bars' settings, the app's own.
     Saved with the layout; old saves load.
-  - The top bar starts with the menu row and the command field in the centre (form C); until the palette is
-    built, a click on the field says so on the bottom bar.
+  - The top bar starts with the menu row and the command field in the centre (form C); a click on the field opens
+    the command palette (CHR-22).
   - Examples `shell_demo` (tiles), `slots_demo` (a single-view app).
   - Tests: `ve_app/tests/ui.rs`, `ve_app/tests/ui/chrome.rs` (snapshots `shell`, `shell_tokyo_night`,
     `slots_{1600,900}_{dark,light}`).
-  - Open: the command palette (K7; its action off with `PALETTE_NOT_BUILT`), keyboard regions (K8), settings rows S6,
+  - Open: keyboard regions (K8), settings rows S6,
     S7, S14 to S19, S26 to S28, S11's narrow steps.
 - ✅ **CHR-12 two-area-split**: `ve_theme::split::Split`, two areas side by side or stacked with a draggable divider.
   - `Split::horizontal`, `vertical` (`SplitAxis`); each area in its own clipped child `Ui`.
@@ -2526,7 +2526,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     rest scroll.
   - Keys: Up, Down, Page Up, Page Down move; Enter runs; Tab fills in; Escape closes and gives the focus back. A
     disabled entry stays listed with its reason in the row, its tooltip and the footer.
-  - Its selection plate glides (CHR-20); ve_shell does not open it yet (CHR-22).
+  - Its selection plate glides (CHR-20); `ve_shell` opens it (CHR-22).
   - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in
     `ve_theme/src/topbar/mod.rs` (`palette_from`). Shown on ve_demo's `widgets` page.
   - Tests: `ve_theme/tests/ui/command_palette.rs`, snapshots `palette_*`; unit tests in `results.rs`.
@@ -2540,10 +2540,19 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Tests: `ve_theme/tests/props/nav_glide.rs`, `ve_theme/tests/ui/command_palette.rs`
     (`the_selection_plate_glides_between_rows`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **CHR-22 shell-palette**: `ve_shell` opens `ve_theme::command_palette` from Ctrl K and the top bar's field
-  (`TopBarOutput::palette_anchor`) over the shell's actions, the app's lists as groups; drops `PALETTE_NOT_BUILT`
-  (`ve_shell/src/actions.rs`, the Settings text in `windows.rs`, the re-export in `ve_app`).
-  - Needs: CHR-19 command-palette.
+- ✅ **CHR-22 shell-palette**: `ve_shell` opens `ve_theme::command_palette` from its action `app.palette` (Ctrl K,
+  the top bar's field, the menu's *Command palette*), in place of the field (`TopBarOutput::palette_anchor`).
+  - It lists the shell's and the app's actions; Enter fires one as the menus do, so an app action comes back in
+    `ShellOutput::fired`. A refused one stays listed with its reason and is also said on the bottom bar.
+  - `Slots::palette_group(title, prefix, items)` adds a list of the app's own (`PaletteItem`s) after the
+    commands; the entry picked comes back as `ShellOutput::palette_picked` (`PalettePick`: group, id).
+    `Shell::palette_open` says whether it is open.
+  - `ve_demo`: its pages are the group *Pages* (`@`); a pick shows that page (`Shell::pick_left_tab`).
+  - `PALETTE_NOT_BUILT` is gone, with its Settings text and its re-export in `ve_app`.
+  - Code: `ve_shell/src/lib.rs` (`Shell::palette`, `run_fired`), `ve_shell/src/slots.rs`, `ve_demo/src/lib.rs`
+    (`palette_pages`).
+  - Tests: `ve_shell/tests/it/palette.rs`; `ve_demo/tests/it/shell.rs` (`a_pick_in_the_palette_shows_that_page`,
+    `escape_closes_the_palette_with_the_focus_back`).
 
 ## Bit layouts (`BITS`)
 

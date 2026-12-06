@@ -1,18 +1,24 @@
 //! A single-view review app on the shell, as an eframe-free crate keeps it: its own state, both side panels, an
-//! item in the top bar, controls on the bottom bar, a split between two views, its own actions.
+//! item in the top bar, controls on the bottom bar, a split between two views, its own actions, its broadcasts
+//! as a group of the command palette.
 
 use egui::Ui;
 use ve_basics::BuildInfo;
 use ve_basics::actions::Action;
 use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_dash::Item;
-use ve_shell::{Shell, ShellOptions, Slots};
+use ve_shell::{PaletteItem, Shell, ShellOptions, Slots};
 use ve_theme::split::Split;
 
 /// The loads, 10 % to 100 % in steps of 10.
 pub const LOADS: [&str; 10] = [
     "10 %", "20 %", "30 %", "40 %", "50 %", "60 %", "70 %", "80 %", "90 %", "100 %",
 ];
+
+/// The broadcasts, in the left panel and the palette's group.
+pub const BROADCASTS: [&str; 2] = ["bench-18nov2026", "stream-01dec2026"];
+/// The palette's group of broadcasts.
+pub const BROADCASTS_GROUP: &str = "Broadcasts";
 
 /// Play or pause from the cursor.
 pub const PLAY: &str = "transport.play";
@@ -128,8 +134,13 @@ impl Review {
                     ui.label("detector · running");
                 })
                 .bottom_right(load)
+                .palette_group(
+                    BROADCASTS_GROUP,
+                    '@',
+                    BROADCASTS.map(|b| PaletteItem::new(b, b).detail("recording")),
+                )
                 .left("Broadcasts", |ui| {
-                    for (i, name) in ["bench-18nov2026", "stream-01dec2026"].iter().enumerate() {
+                    for (i, name) in BROADCASTS.iter().enumerate() {
                         if ui.selectable_label(*open == Some(i), *name).clicked() {
                             *open = Some(i);
                         }
@@ -153,6 +164,10 @@ impl Review {
         );
         if imported {
             log.push("import".to_owned());
+        }
+        if let Some(pick) = &out.palette_picked {
+            self.open = BROADCASTS.iter().position(|b| *b == pick.id);
+            log.push(format!("palette {} {}", pick.group, pick.id));
         }
         for fired in &out.fired {
             match fired.id {

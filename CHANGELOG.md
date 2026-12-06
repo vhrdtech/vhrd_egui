@@ -9,6 +9,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_theme::props::IconExpandButton`: a 24 pt icon button that opens into icon and label over its neighbours (THM-27).
 - Panel lists and the rail: the selection plate and accent bar glide 0.18 s to the new row, far moves jump (CHR-20).
+- `ve_shell` opens the command palette (Ctrl K, the field); `Slots::palette_group` adds app lists. **Breaking:** no `PALETTE_NOT_BUILT` (CHR-22).
 - `ve_theme::command_palette`: one search over commands and app lists, opened in place of the top bar's field (CHR-19).
 - `ve_theme::props::Switch` and `Checkbox`: animated knob, self-drawing mark, bounce, indeterminate bar (THM-25, THM-26).
 - `ve_theme::GradientButton` and `Palette::primary_2`: a primary button whose cover slides off along a slant to show a gradient (THM-28).
