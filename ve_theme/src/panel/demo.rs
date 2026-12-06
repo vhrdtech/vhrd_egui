@@ -7,8 +7,8 @@ use egui::{
 
 use super::paint::{fill, snap, snap_pos};
 use super::{
-    Count, Follow, Group, Icon, PanelForm, PanelSettings, RevealLink, Row, Side, SidePanel,
-    SidePanelState, View,
+    Count, Follow, Group, Icon, PanelBuilder, PanelForm, PanelSettings, RevealLink, Row, Side,
+    SidePanel, SidePanelState, View,
 };
 use crate::props::Segmented;
 use crate::{Density, LightStyle, Tokens, Tone};
@@ -303,7 +303,7 @@ impl PanelGallery {
 
     fn states_panel(&mut self, ui: &mut Ui, theme: Theme) {
         // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
-        SidePanel::new(("gallery states", theme), "Devices")
+        SidePanel::<String>::new(("gallery states", theme), "Devices")
             .noun("devices")
             .filter(false)
             .settings(PanelSettings {
@@ -311,24 +311,7 @@ impl PanelGallery {
                 ..self.settings
             })
             .keys(None, None)
-            .show(ui, &mut self.states, |list| {
-                list.group(Group::new("Row states").icon("⚙"), |g| {
-                    let dev = |k: &'static str| Row::new(k, k).icon("⚙");
-                    g.row(dev("rest"))
-                        .row(dev("hovered"))
-                        .row(dev("selected").selected(true))
-                        .row(dev("focused (keyboard)"))
-                        .row(dev("disabled: offline").light(Tone::Off).disabled_because(Some(
-                            "typec dongle is offline. Plug it in or press Rescan (F5) to enable.",
-                        )))
-                        .row(Row::new("long", "nucleo-g0b1re with a very long product name and serial").icon("⚙").light(Tone::Good))
-                        .row(dev("status light and count").light(Tone::Warn).count(Count::Plain(12)))
-                        .row(dev("unread count").count(Count::Unread(3)));
-                });
-                list.group(Group::new("A folded group").default_open(false), |g| {
-                    g.row(Row::new("hidden a", "hidden a")).row(Row::new("hidden b", "hidden b"));
-                });
-            });
+            .show(ui, &mut self.states, row_states);
     }
 
     /// The linked view: every track as a row with a head, scrolled on its own.
@@ -474,4 +457,40 @@ pub fn set_density(ctx: &egui::Context, density: Density) {
         };
         t.apply(ctx, theme);
     }
+}
+
+/// Every state a row can be in, one row each, and a folded group: the rows of the gallery's *Devices* panel,
+/// for any panel that shows them (`ve_demo`'s right panel).
+pub fn row_states(list: &mut PanelBuilder<String>) {
+    let dev = |k: &str| Row::new(k.to_owned(), k).icon("⚙");
+    list.group(Group::new("Row states").icon("⚙"), |g| {
+        g.row(dev("rest"))
+            .row(dev("hovered"))
+            .row(dev("selected").selected(true))
+            .row(dev("focused (keyboard)"))
+            .row(
+                dev("disabled: offline")
+                    .light(Tone::Off)
+                    .disabled_because(Some(
+                        "typec dongle is offline. Plug it in or press Rescan (F5) to enable.",
+                    )),
+            )
+            .row(
+                Row::new(
+                    "long".to_owned(),
+                    "nucleo-g0b1re with a very long product name and serial",
+                )
+                .icon("⚙")
+                .light(Tone::Good),
+            )
+            .row(
+                dev("status light and count")
+                    .light(Tone::Warn)
+                    .count(Count::Plain(12)),
+            )
+            .row(dev("unread count").count(Count::Unread(3)));
+    });
+    list.group(Group::new("A folded group").default_open(false), |g| {
+        g.row(dev("hidden a")).row(dev("hidden b"));
+    });
 }
