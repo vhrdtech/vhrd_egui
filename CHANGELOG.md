@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_theme::GradientButton` and `Palette::primary_2`: a primary button whose cover slides off along a slant to show a gradient (THM-28).
 - `ve_theme::motion`: `Tokens::motion` durations and easing, `fade`, `toggle`, `Glide`; slow-motion switch in the Debug window (THM-23).
 - `ve_theme::props::ScalarField::stepper`: − and + buttons that repeat while held, keys, wheel with focus, limits say why (THM-33).
 - `ve_theme::props::TagField`: removable tag chips that wrap, refusals that say why, suggestions; `ve_basics::actions::match_query` (THM-31).
