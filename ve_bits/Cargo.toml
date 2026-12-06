@@ -16,9 +16,9 @@ serde = ["dep:serde", "egui/serde"]
 [dependencies]
 egui.workspace = true
 serde = { workspace = true, optional = true }
-ve_theme = { path = "../ve_theme", version = "0.45", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.46", default-features = false }
 # the bytes as copyable hex in the figure's summary
-ve_basics = { path = "../ve_basics", version = "0.45" }
+ve_basics = { path = "../ve_basics", version = "0.46" }
 
 [lints]
 workspace = true

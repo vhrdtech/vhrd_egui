@@ -17,14 +17,14 @@ icons = ["ve_theme/phosphor"]
 egui.workspace = true
 serde.workspace = true
 log.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.45", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.46", default-features = false }
 # spacemouse.toml: the shared settings files (SPM-5)
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse", "display"] }
 
 [dev-dependencies]
 tempfile = "3"
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
-ve_theme = { path = "../ve_theme", version = "0.45" }
+ve_theme = { path = "../ve_theme", version = "0.46" }
 
 [lints]
 workspace = true
