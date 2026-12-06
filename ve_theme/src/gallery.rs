@@ -278,6 +278,8 @@ pub struct PropsGallery {
     tags: Vec<String>,
     paths: [String; 4],
     dropped: Vec<String>,
+    #[cfg(feature = "phosphor")]
+    card: u8,
 }
 
 impl Default for PropsGallery {
@@ -294,6 +296,8 @@ impl Default for PropsGallery {
             filter: String::new(),
             tags: crate::props::tag_field_gallery_tags(),
             dropped: Vec::new(),
+            #[cfg(feature = "phosphor")]
+            card: 1,
             paths: [
                 "/home/ana/captures/bench-2/can0".to_owned(),
                 "/srv/lab/data/2026/12/rig-a/run-14/raw".to_owned(),
@@ -473,6 +477,8 @@ impl PropsGallery {
                             });
                     });
                 crate::props::tag_field_gallery(ui, &mut self.tags);
+                #[cfg(feature = "phosphor")]
+                crate::props::card_picker_gallery(ui, &mut self.card);
                 crate::props::switch_gallery(ui);
                 crate::props::drop_zone_gallery(ui, &mut self.dropped);
                 SubPane::new("Paths")

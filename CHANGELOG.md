@@ -14,6 +14,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme::props::ScalarField::stepper`: − and + buttons that repeat while held, keys, wheel with focus, limits say why (THM-33).
 - `ve_theme::props::TagField`: removable tag chips that wrap, refusals that say why, suggestions; `ve_basics::actions::match_query` (THM-31).
 - `ve_theme::paint`: gradient meshes: n-stop linear, OKLCH hue ramp, conic arc, ring with falloff, additive light (THM-24).
+- `ve_theme::props::CardPicker`: one choice out of a few as 64 pt cards with icon, title, description and radio mark (THM-34).
 - `ve_theme::props::PathField`: a path as clickable steps, typed on F2, middle steps folded into a menu (THM-32).
 - `ve_theme::props::DropZone`: a box to drop files on or click to browse, refusals say why, 32 pt compact form (THM-35).
 - `ve_shell::Slots::right_list`: the right panel as a list of rows with a rail, like the left (CHR-21).
