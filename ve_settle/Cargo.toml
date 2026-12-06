@@ -16,7 +16,7 @@ serde = ["dep:serde"]
 # The core has no dependencies at all; egui and ve_frame come with the `frame` feature only, serde with `serde`.
 [dependencies]
 egui = { workspace = true, optional = true }
-ve_frame = { path = "../ve_frame", version = "0.43", optional = true }
+ve_frame = { path = "../ve_frame", version = "0.44", optional = true }
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
@@ -24,7 +24,7 @@ serde = { workspace = true, optional = true }
 ve_settle = { path = ".", features = ["frame", "serde"] }
 egui.workspace = true
 serde.workspace = true
-ve_frame = { path = "../ve_frame", version = "0.43" }
+ve_frame = { path = "../ve_frame", version = "0.44" }
 egui_kittest = { workspace = true, features = ["wgpu", "eframe"] }
 
 [lints]

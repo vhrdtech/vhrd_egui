@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-06
+
 ### Added
 
 - `ve_demo`: every crate's demo in one window on the `ve_app` shell, one tab each; `--page NAME` (PLT-14).
