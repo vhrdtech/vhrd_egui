@@ -187,91 +187,7 @@ impl TopBarGallery {
     }
 
     fn settings_ui(&mut self, ui: &mut Ui) {
-        let s = &mut self.settings;
-        choice(
-            ui,
-            "Menus (S1)",
-            &mut s.menu_style,
-            &[
-                (
-                    MenuStyle::RowAndField,
-                    "Row and field",
-                    "The menu row and the command field (the pick)",
-                ),
-                (
-                    MenuStyle::Classic,
-                    "Classic",
-                    "A menu row, the document as a title, search as a button",
-                ),
-                (
-                    MenuStyle::Button,
-                    "Button",
-                    "One menu button, the document as a breadcrumb",
-                ),
-            ],
-        );
-        choice(
-            ui,
-            "Collapsed menu (S23)",
-            &mut s.menu_button,
-            &[
-                (
-                    MenuButton::Name,
-                    "Name",
-                    "The app's name is the button (the pick)",
-                ),
-                (MenuButton::Mark, "Mark", "The logo is the button"),
-                (MenuButton::Dots, "Dots", "A grid of dots"),
-                (MenuButton::Word, "Menu", "The word Menu"),
-                (MenuButton::Lines, "Lines", "Three lines"),
-            ],
-        );
-        choice(
-            ui,
-            "Field (S13, S24)",
-            &mut s.field,
-            &[
-                (
-                    FieldMode::Document,
-                    "Document",
-                    "The document's name until clicked (the pick)",
-                ),
-                (
-                    FieldMode::Search,
-                    "Search",
-                    "Always \"Search or run a command\"",
-                ),
-                (
-                    FieldMode::None,
-                    "None",
-                    "No field; Ctrl K still opens the palette",
-                ),
-            ],
-        );
-        choice(
-            ui,
-            "Badge (S5)",
-            &mut s.badge,
-            &[
-                (BadgePlace::Right, "Right", "At the right end (the pick)"),
-                (
-                    BadgePlace::ByName,
-                    "By the name",
-                    "Right after the app's name",
-                ),
-            ],
-        );
-        choice(
-            ui,
-            "Window controls (S4)",
-            &mut s.window_controls,
-            &[
-                (WindowControls::Auto, "Auto", "From the desktop below"),
-                (WindowControls::Ours, "Ours", "Ours, on the desktop's side"),
-                (WindowControls::System, "System", "The system's title bar"),
-                (WindowControls::None, "None", "No controls"),
-            ],
-        );
+        settings_choices(ui, &mut self.settings);
         choice(
             ui,
             "Desktop",
@@ -323,4 +239,93 @@ impl TopBarGallery {
                 .on_hover_text("Without a logo the wordmark starts at the edge and never folds");
         });
     }
+}
+
+/// The top bar's settings as rows of choices: menus (S1), collapsed menu (S23), field (S13, S24), badge (S5),
+/// window controls (S4). A host passes its real bar's settings.
+pub fn settings_choices(ui: &mut Ui, s: &mut TopBarSettings) {
+    choice(
+        ui,
+        "Menus (S1)",
+        &mut s.menu_style,
+        &[
+            (
+                MenuStyle::RowAndField,
+                "Row and field",
+                "The menu row and the command field (the pick)",
+            ),
+            (
+                MenuStyle::Classic,
+                "Classic",
+                "A menu row, the document as a title, search as a button",
+            ),
+            (
+                MenuStyle::Button,
+                "Button",
+                "One menu button, the document as a breadcrumb",
+            ),
+        ],
+    );
+    choice(
+        ui,
+        "Collapsed menu (S23)",
+        &mut s.menu_button,
+        &[
+            (
+                MenuButton::Name,
+                "Name",
+                "The app's name is the button (the pick)",
+            ),
+            (MenuButton::Mark, "Mark", "The logo is the button"),
+            (MenuButton::Dots, "Dots", "A grid of dots"),
+            (MenuButton::Word, "Menu", "The word Menu"),
+            (MenuButton::Lines, "Lines", "Three lines"),
+        ],
+    );
+    choice(
+        ui,
+        "Field (S13, S24)",
+        &mut s.field,
+        &[
+            (
+                FieldMode::Document,
+                "Document",
+                "The document's name until clicked (the pick)",
+            ),
+            (
+                FieldMode::Search,
+                "Search",
+                "Always \"Search or run a command\"",
+            ),
+            (
+                FieldMode::None,
+                "None",
+                "No field; Ctrl K still opens the palette",
+            ),
+        ],
+    );
+    choice(
+        ui,
+        "Badge (S5)",
+        &mut s.badge,
+        &[
+            (BadgePlace::Right, "Right", "At the right end (the pick)"),
+            (
+                BadgePlace::ByName,
+                "By the name",
+                "Right after the app's name",
+            ),
+        ],
+    );
+    choice(
+        ui,
+        "Window controls (S4)",
+        &mut s.window_controls,
+        &[
+            (WindowControls::Auto, "Auto", "From the desktop below"),
+            (WindowControls::Ours, "Ours", "Ours, on the desktop's side"),
+            (WindowControls::System, "System", "The system's title bar"),
+            (WindowControls::None, "None", "No controls"),
+        ],
+    );
 }

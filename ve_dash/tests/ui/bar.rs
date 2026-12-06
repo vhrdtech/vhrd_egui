@@ -401,28 +401,22 @@ fn every_item_can_fold_and_the_fold_stays_on_the_bar() {
     }
 }
 
-/// The vernier never runs through an item: items sit under the strip.
+/// The strip never runs through an item: items sit under it.
 #[test]
 fn items_sit_below_the_strip() {
     for (theme, density) in COMBOS {
-        for strip in [ProgressStrip::Vernier, ProgressStrip::Plain] {
-            let mut h = harness(Cfg::new(900.0, theme, density));
-            h.state_mut().settings.strip = strip;
-            let job = h.state().jobs.start("Spectrogram L3");
-            job.set(0.3);
-            h.run();
-            let o = out(&h);
-            let tokens = Tokens::of(&h.ctx, theme);
-            let room = match strip {
-                ProgressStrip::Vernier => tokens.stroke.thin + 2.0 * tokens.space.s,
-                _ => tokens.stroke.thick,
-            };
-            for (id, r) in &o.items {
-                assert!(
-                    r.top() >= o.rect.top() + room - 0.01,
-                    "{strip:?}: {id} reaches into the strip: {r:?}"
-                );
-            }
+        let mut h = harness(Cfg::new(900.0, theme, density));
+        h.state_mut().settings.strip = ProgressStrip::Plain;
+        let job = h.state().jobs.start("Spectrogram L3");
+        job.set(0.3);
+        h.run();
+        let o = out(&h);
+        let room = Tokens::of(&h.ctx, theme).stroke.thick;
+        for (id, r) in &o.items {
+            assert!(
+                r.top() >= o.rect.top() + room - 0.01,
+                "{id} reaches into the strip: {r:?}"
+            );
         }
     }
 }
@@ -523,9 +517,10 @@ fn the_context_menu_works_on_the_ground_and_on_items() {
         h.run();
         assert_eq!(h.state().settings.strip, ProgressStrip::Off);
         right_click_item(&mut h, "messages");
-        h.get_by_label("Vernier").click_accesskit(); // a radio: the pointer click misses its node here
+        assert!(h.query_by_label("Vernier").is_none(), "the vernier is gone");
+        h.get_by_label("Plain line").click_accesskit(); // a radio: the pointer click misses its node here
         h.run();
-        assert_eq!(h.state().settings.strip, ProgressStrip::Vernier);
+        assert_eq!(h.state().settings.strip, ProgressStrip::Plain);
         // On a readout: its own "Hide" entry.
         right_click_item(&mut h, "frame");
         h.get_by_label("Hide frame").click();
@@ -726,16 +721,12 @@ fn c1_snapshots() {
     }
 }
 
-/// Frame C2: the strip off, plain and vernier over the same bar.
+/// Frame C2: the strip off and plain over the same bar.
 #[test]
 fn c2_snapshots() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (theme, t) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
-        for (strip, s) in [
-            (ProgressStrip::Off, "off"),
-            (ProgressStrip::Plain, "plain"),
-            (ProgressStrip::Vernier, "vernier"),
-        ] {
+        for (strip, s) in [(ProgressStrip::Off, "off"), (ProgressStrip::Plain, "plain")] {
             results.extend(snapshot(
                 short(900.0, theme, Density::Comfortable, 1.0),
                 &format!("bar_c2_{s}_{t}"),

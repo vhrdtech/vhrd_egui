@@ -24,6 +24,8 @@ ve_alloc_count = { path = "../ve_alloc_count", version = "0.46", optional = true
 pollster = "1"
 
 [dev-dependencies]
+# egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
+egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 egui-wgpu.workspace = true
 ve_theme = { path = "../ve_theme", version = "0.46" }

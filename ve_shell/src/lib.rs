@@ -436,6 +436,16 @@ impl Shell {
         &self.state.bottom_bar
     }
 
+    /// The top bar's settings: menus, field, badge, collapsed menu, window controls.
+    pub fn top_bar_settings(&self) -> &ve_theme::topbar::TopBarSettings {
+        &self.state.top_bar
+    }
+
+    /// The top bar's settings to change, as the Settings window does.
+    pub fn top_bar_settings_mut(&mut self) -> &mut ve_theme::topbar::TopBarSettings {
+        &mut self.state.top_bar
+    }
+
     /// The bottom bar's settings to change, as its context menu and the Settings window do.
     pub fn bottom_bar_settings_mut(&mut self) -> &mut ve_dash::BarSettings {
         &mut self.state.bottom_bar
@@ -482,6 +492,7 @@ impl Shell {
             left_tabs,
             nav,
             right,
+            right_list,
             centre,
         } = slots;
 
@@ -517,7 +528,8 @@ impl Shell {
             None => (None, centre),
         };
         let has_nav = navigated.is_some();
-        let (left, right) = chrome::panels(self, ui, left, left_tabs, right, has_nav);
+        let (left, right, right_clicked) =
+            chrome::panels(self, ui, left, left_tabs, right, right_list, has_nav);
         let left = navigated.or(left);
 
         windows::show(ui.ctx(), self, body);
@@ -551,6 +563,7 @@ impl Shell {
             bottom,
             left,
             right,
+            right_clicked,
         }
     }
 

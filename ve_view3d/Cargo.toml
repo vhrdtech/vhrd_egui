@@ -17,6 +17,8 @@ serde.workspace = true
 ve_spacemouse = { path = "../ve_spacemouse", version = "0.46", default-features = false }
 
 [dev-dependencies]
+# egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
+egui = { workspace = true, features = ["default_fonts"] }
 # the crate doc's example takes eframe's creation context
 eframe = { workspace = true, features = ["wgpu"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
