@@ -10,7 +10,7 @@ use ve_theme::panel::{
 use ve_theme::topbar::{Brand, PanelToggle, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
-use crate::slots::{Draw, PanelFill, Tab, TabsFill, TopItem};
+use crate::slots::{Draw, ListFill, PanelFill, Tab, TabsFill, TopItem};
 use crate::state::State;
 use crate::{Body, Shell, actions};
 
@@ -183,8 +183,13 @@ pub(crate) fn panels(
     left: Option<PanelFill<'_>>,
     left_tabs: Option<TabsFill<'_>>,
     right: Option<PanelFill<'_>>,
+    right_list: Option<ListFill<'_>>,
     nav: bool,
-) -> (Option<PanelResponse<()>>, Option<PanelResponse<()>>) {
+) -> (
+    Option<PanelResponse<()>>,
+    Option<PanelResponse<()>>,
+    Option<String>,
+) {
     let Shell { options, state, .. } = shell;
     let tabbed = left_tabs.is_some() || nav;
     let tabs = left_tabs
@@ -215,6 +220,15 @@ pub(crate) fn panels(
         (None, _) => None,
     };
     let left = tabs.or(left);
+    if let Some(fill) = right_list {
+        // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
+        let out = SidePanel::<String>::new("ve_shell_right_panel", fill.title)
+            .controlled_by(restore_control(false))
+            .keys(None, None)
+            .show(ui, &mut state.right_panel, fill.build);
+        let clicked = out.clicked.clone();
+        return (left, Some(unkeyed(out)), clicked);
+    }
     let right = match (right, &mut options.right_panel) {
         (Some(fill), _) => Some(panel(
             ui,
@@ -238,7 +252,20 @@ pub(crate) fn panels(
         }
         (None, None) => None,
     };
-    (left, right)
+    (left, right, None)
+}
+
+/// A panel's response without the key of its rows.
+fn unkeyed(out: PanelResponse<String>) -> PanelResponse<()> {
+    PanelResponse {
+        clicked: out.clicked.map(|_| ()),
+        double_clicked: out.double_clicked.map(|_| ()),
+        hovered: out.hovered.map(|_| ()),
+        rail_clicked: out.rail_clicked,
+        shown: out.shown,
+        floating: out.floating,
+        rect: out.rect,
+    }
 }
 
 /// The app's places as the left panel (CHR-18): a navigation list of their icons and names, without a filter
@@ -273,6 +300,9 @@ pub(crate) fn nav_panel(
                 if p.count > 0 {
                     row = row.count(Count::Unread(p.count));
                 }
+                if let Some(tone) = p.light {
+                    row = row.light(tone);
+                }
                 row
             };
             // runs of places with the same caption make a group; places without one are rows of their own
@@ -300,16 +330,7 @@ pub(crate) fn nav_panel(
         }
         None => at,
     };
-    let response = PanelResponse {
-        clicked: out.clicked.map(|_| ()),
-        double_clicked: out.double_clicked.map(|_| ()),
-        hovered: out.hovered.map(|_| ()),
-        rail_clicked: out.rail_clicked,
-        shown: out.shown,
-        floating: out.floating,
-        rect: out.rect,
-    };
-    (response, picked)
+    (unkeyed(out), picked)
 }
 
 /// The left panel as tabs (`ve_theme`'s form B1): their rail, and the picked one's content. The picked tab is

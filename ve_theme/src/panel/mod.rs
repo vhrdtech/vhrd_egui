@@ -50,7 +50,7 @@ use std::sync::Arc;
 
 use egui::{Frame, Id, Key, KeyboardShortcut, Modifiers, Rect, Ui, UiBuilder, pos2};
 
-pub use demo::{PanelGallery, set_density};
+pub use demo::{PanelGallery, row_states, set_density};
 pub use list::ROWS_MAX;
 pub use model::{Count, GROUPS_MAX, Group, Icon, IconPainter, PanelBuilder, Row, RowKey};
 pub use reveal::RevealLink;

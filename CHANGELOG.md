@@ -8,6 +8,23 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_theme::props::PathField`: a path as clickable steps, typed on F2, middle steps folded into a menu (THM-32).
+- `ve_shell::Slots::right_list`: the right panel as a list of rows with a rail, like the left (CHR-21).
+- `ve_shell::Tab::light`, `Shell::top_bar_settings` and `top_bar_settings_mut`; `ve_theme::panel::row_states` (CHR-18).
+
+### Changed
+
+- `ve_demo`: the top bar page drives the window's own bar; a right panel; no side panel page (PLT-14).
+- `ve_demo`: the top bar page holds only the bar's settings; the theme pages show the window's theme only (PLT-14).
+- `ve_theme::topbar::settings_choices`: the top bar's settings as rows of choices, for a host's own page (CHR-8).
+- **Breaking:** `ve_shell::ShellOutput` gains `right_clicked` (CHR-21).
+
+### Removed
+
+- **Breaking:** `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s vernier and tick fields; a saved vernier loads as the plain line (CHR-5).
+
+### Fixed
+
+- Snapshot tests render the same run per crate and in the workspace: egui's fallback fonts in both (PLT-16).
 
 ## [0.46.0] - 2026-12-06
 
