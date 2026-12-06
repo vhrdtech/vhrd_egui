@@ -175,7 +175,7 @@ pub const PAGES: &[PageInfo] = &[
         "widgets",
         "ve_theme",
         "Widgets",
-        "Every egui widget and UiExt helper, dark and light",
+        "Every egui widget and UiExt helper, in the window's theme",
         ph::PALETTE,
     ),
     page(

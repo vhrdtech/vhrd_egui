@@ -39,7 +39,7 @@ mod pixels;
 mod settings;
 mod text;
 
-pub use gallery::TopBarGallery;
+pub use gallery::{TopBarGallery, settings_choices};
 pub use settings::{
     BadgePlace, Desktop, FieldMode, MenuButton, MenuStyle, TopBarSettings, WindowControls,
 };

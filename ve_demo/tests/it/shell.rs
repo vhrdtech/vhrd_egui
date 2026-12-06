@@ -15,7 +15,7 @@ fn no_socket() -> std::path::PathBuf {
 /// A text only `key`'s page shows: it is made and drawn.
 fn own_text(key: Key) -> &'static str {
     match key {
-        Key::TopBar => "Width",
+        Key::TopBar => "Collapsed menu",
         Key::BottomBar => "Start a job",
         Key::Settings => "Which device the remote drives",
         Key::Tiles => "Load",
@@ -117,12 +117,12 @@ fn the_bottom_bar_page_drives_the_shells_own_bar() {
         h.state().chrome().jobs().len() == 1,
         "the job runs on the shell's jobs"
     );
-    h.get_by_label("Vernier").click();
+    h.get_by_label("Off").click();
     h.run_steps(4);
     let picked = h.state().chrome().bottom_bar_settings().strip;
     assert_eq!(
         picked,
-        ve_dash::ProgressStrip::Vernier,
+        ve_dash::ProgressStrip::Off,
         "the strip is the shell's"
     );
 

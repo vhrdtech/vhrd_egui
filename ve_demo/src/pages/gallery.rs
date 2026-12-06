@@ -1,4 +1,4 @@
-//! The ve_theme gallery's sheets, each a page of its own: every egui widget and `UiExt` helper dark and light,
+//! The ve_theme gallery's sheets, each a page of its own: every egui widget and `UiExt` helper in the window's theme,
 //! the property-panel widgets (THM-17), the icons (CHR-7), the settings panel (CHR-10) and the top bar (CHR-8).
 //! The tool for tuning tokens (THM-5). The side panel (CHR-6) is the window's own two panels.
 //!
@@ -7,7 +7,7 @@
 use ve_theme::UiExt as _;
 use ve_theme::gallery::{Gallery, PropsGallery, SettingsGallery};
 use ve_theme::icons::gallery::IconsGallery;
-use ve_theme::topbar::{TopBarGallery, TopBarSettings};
+use ve_theme::topbar::{TopBarSettings, settings_choices};
 
 /// Every egui widget and `UiExt` helper, dark and light side by side.
 #[derive(Default)]
@@ -15,7 +15,7 @@ pub struct Widgets(Gallery);
 
 impl super::Page for Widgets {
     fn ui(&mut self, ui: &mut egui::Ui) {
-        egui::ScrollArea::vertical().show(ui, |ui| self.0.side_by_side(ui));
+        egui::ScrollArea::vertical().show(ui, |ui| self.0.ui(ui));
     }
 }
 
@@ -25,7 +25,7 @@ pub struct Props(PropsGallery);
 
 impl super::Page for Props {
     fn ui(&mut self, ui: &mut egui::Ui) {
-        egui::ScrollArea::vertical().show(ui, |ui| self.0.side_by_side(ui));
+        egui::ScrollArea::vertical().show(ui, |ui| self.0.ui(ui));
     }
 }
 
@@ -35,7 +35,8 @@ pub struct Icons(IconsGallery);
 
 impl super::Page for Icons {
     fn ui(&mut self, ui: &mut egui::Ui) {
-        egui::ScrollArea::vertical().show(ui, |ui| self.0.side_by_side(ui));
+        self.0.settings(ui);
+        egui::ScrollArea::vertical().show(ui, |ui| self.0.ui(ui));
     }
 }
 
@@ -50,11 +51,9 @@ impl super::Page for Settings {
     }
 }
 
-/// The top bar's settings, which change this window's own bar, and the bar at a width of your choice in dark and
-/// light, to see its collapse ladder.
+/// The top bar's settings, which change this window's own bar; narrow the window to see its collapse ladder.
 #[derive(Default)]
 pub struct TopBar {
-    gallery: TopBarGallery,
     /// The settings as the page shows and changes them.
     settings: TopBarSettings,
     /// The shell's settings as last read: a difference is a change made on the page.
@@ -74,9 +73,9 @@ impl super::Page for TopBar {
     fn ui(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.muted_label(
-                "These choices change this window's top bar; below it, the bar at the width you pick, dark and light",
+                "These choices change this window's top bar; narrow the window to see it fold",
             );
-            self.gallery.ui_on(ui, &mut self.settings);
+            settings_choices(ui, &mut self.settings);
         });
     }
 }

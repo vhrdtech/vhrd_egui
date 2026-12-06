@@ -15,7 +15,7 @@ cargo run -p ve_demo -- --socket PATH      # another spacenavd socket for the Sp
 | `bottom-bar` | Shell | this window's bottom bar: its strip, jobs and messages; narrow the window to see it collapse |
 | `settings` | Shell | the settings panel: categories, search, reset with undo, problems |
 | `tiles` | Shell | the `ve_app` shell's own tiles of widgets, the frame header as each tile's tab bar |
-| `widgets` | ve_theme | every egui widget and helper, dark and light |
+| `widgets` | ve_theme | every egui widget and helper, in the window's theme |
 | `props` | ve_theme | the property-panel widgets |
 | `icons` | ve_theme | the Phosphor and SVG icons with their colour slots |
 | `dash` | ve_dash | a simulated mesh dashboard, burndown and Gantt chart |

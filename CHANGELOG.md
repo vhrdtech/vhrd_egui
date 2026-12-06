@@ -13,6 +13,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Changed
 
 - `ve_demo`: the top bar page drives the window's own bar; a right panel; no side panel page (PLT-14).
+- `ve_demo`: the top bar page holds only the bar's settings; the theme pages show the window's theme only (PLT-14).
+- `ve_theme::topbar::settings_choices`: the top bar's settings as rows of choices, for a host's own page (CHR-8).
 - **Breaking:** `ve_shell::ShellOutput` gains `right_clicked` (CHR-21).
 
 ### Fixed
