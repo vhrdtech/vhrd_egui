@@ -21,11 +21,6 @@ ve_theme = { path = "../ve_theme", version = "0.43", default-features = false }
 # spacemouse.toml: the shared settings files (SPM-5)
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse", "display"] }
 
-[[example]]
-name = "demo"
-# The demo's pie menu shows Phosphor icons.
-required-features = ["icons"]
-
 [dev-dependencies]
 # the eframe options the example starts from (vsync off on Wayland, PLT-11)
 ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
