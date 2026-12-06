@@ -843,12 +843,19 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `along`, thin strips); `ve_theme/tests/ui/paint.rs` (snapshots `paint_{dark,light}_{1x,2x}`, captions and
     tooltips in a wrapping row).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
-- 📋 **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over 0.14 s, a check
-  mark drawn in the knob, a hover ring, a stretch while pressed. UI playground block 7.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself and which bounces once
-  on checking; an indeterminate bar. UI playground block 6.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over the toggle time, a
+  check mark drawn in the knob, a hover ring, a knob that stretches 3 pt while pressed. Label, tooltip,
+  `disabled_because`; reads as a checkbox to accessibility tools.
+  - Colours from `Tokens` only; time and easing from `ve_theme::motion` (`toggle`, `fade`), so slow and reduced
+    motion apply. Shown in the gallery's props page, sub-pane Switches.
+  - Code: `ve_theme/src/props/switch.rs` (`Switch`). Tests: `ve_theme/tests/props/switch.rs` (click, disabled,
+    repaint only while moving, reduced motion).
+  - Design: P2605 `design/ui-sandbox-ideas.md`, block 7.
+- ✅ **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself (`trace`) over the toggle
+  time and which bounces once on checking (out-back); an indeterminate bar (`indeterminate(true)`, a look only).
+  - Code: `ve_theme/src/props/switch.rs` (`Checkbox`, `trace`). Tests: `props::switch::tests` (trace),
+    `ve_theme/tests/props/switch.rs` (click, indeterminate, disabled).
+  - Design: P2605 `design/ui-sandbox-ideas.md`, block 6.
 - 📋 **THM-27 icon-expand-button**: `IconExpandButton`, a 24 pt icon button that widens into icon and label on hover
   or focus, painted over its neighbours so nothing moves. UI playground block 1.
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
@@ -2468,14 +2475,28 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `ve_demo` shows every row state there (`ve_theme::panel::row_states`, shared with the panel gallery).
   - Code: `ve_shell/src/slots.rs` (`ListFill`), `ve_shell/src/chrome.rs` (`panels`).
   - Tests: `ve_demo/tests/it/shell.rs` (`the_right_panel_lists_the_row_states`).
-- 📋 **CHR-19 command-palette**: chrome piece K7 (`PALETTE_NOT_BUILT`), refined by UI playground block 60: it opens
-  in place from the top bar's field, marks the matched letters from CHR-1's `find`, glides its selection plate
-  (THM-23) and shows rows of `Chrome::row` with an icon column and key chips, at most 12, the rest scrolling.
+- ✅ **CHR-19 command-palette**: chrome piece K7, refined by UI playground block 60. `CommandPalette` searches the
+  actions and the app's own groups (pages `@`, tracks `#`); `>` narrows to the commands. It opens in place of the
+  top bar's field (`TopBarOutput::palette_anchor`) over a scrim that leaves the bar clear, through egui's modal
+  layer, with a 0.18 s fade (none with animations off).
+  - Groups in order (commands first), best match first in each, matched letters bold in `primary` (CHR-1's `find`,
+    `match_query`). Rows of `Chrome::row` with an icon column, where each lives and key chips; at most 12 show, the
+    rest scroll.
+  - Keys: Up, Down, Page Up, Page Down move; Enter runs; Tab fills in; Escape closes and gives the focus back. A
+    disabled entry stays listed with its reason in the row, its tooltip and the footer.
+  - The selection plate does not glide yet (CHR-20); ve_shell does not open it yet (CHR-22).
+  - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in
+    `ve_theme/src/topbar/mod.rs` (`palette_from`). Shown on ve_demo's `widgets` page.
+  - Tests: `ve_theme/tests/ui/command_palette.rs`, snapshots `palette_*`; unit tests in `results.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
 - 📋 **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
-  glides 0.18 s to the new row; far moves jump. Side panel, rail, left tabs and the navigation list. UI playground
-  block 42.
+  glides 0.18 s to the new row; far moves jump. Side panel, rail, left tabs, the navigation list and the command
+  palette's rows (CHR-19). UI playground block 42.
   - Needs: THM-23, CHR-18 side-nav-list. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **CHR-22 shell-palette**: `ve_shell` opens `ve_theme::command_palette` from Ctrl K and the top bar's field
+  (`TopBarOutput::palette_anchor`) over the shell's actions, the app's lists as groups; drops `PALETTE_NOT_BUILT`
+  (`ve_shell/src/actions.rs`, the Settings text in `windows.rs`, the re-export in `ve_app`).
+  - Needs: CHR-19 command-palette.
 
 ## Bit layouts (`BITS`)
 

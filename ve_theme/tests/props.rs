@@ -44,6 +44,10 @@ mod card_picker;
 #[path = "props/tag_field.rs"]
 mod tag_field;
 
+/// The switch and the check box (THM-25, THM-26).
+#[path = "props/switch.rs"]
+mod switch;
+
 fn props_snapshot(theme: Theme, name: &str) {
     let mut gallery = PropsGallery::default();
     let mut h = Harness::builder()

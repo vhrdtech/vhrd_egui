@@ -476,6 +476,7 @@ impl PropsGallery {
                 crate::props::tag_field_gallery(ui, &mut self.tags);
                 #[cfg(feature = "phosphor")]
                 crate::props::card_picker_gallery(ui, &mut self.card);
+                crate::props::switch_gallery(ui);
                 SubPane::new("Paths")
                     .summary("4 fields")
                     .show(ui, |ui| paths_ui(ui, &mut self.paths));
