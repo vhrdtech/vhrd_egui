@@ -6,6 +6,8 @@
 
 #[path = "ui/motion.rs"]
 mod motion;
+#[path = "ui/paint.rs"]
+mod paint;
 #[cfg(feature = "icons")]
 #[path = "ui/topbar.rs"]
 mod topbar;

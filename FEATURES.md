@@ -830,9 +830,18 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     reduced); `ve_theme/tests/ui/motion.rs` (frames a glide repaints: normal, ×4, reduced; switch and tooltips);
     `ve_shell/tests/it/body.rs` (`the_body_adds_debug_sections_and_runs_its_actions`: the Debug switch).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
-- 📋 **THM-24 gradient-painter**: `ve_theme::paint`, meshes whose vertex colours follow a function: n-stop linear
+- ✅ **THM-24 gradient-painter**: `ve_theme::paint`, meshes whose vertex colours follow a function: n-stop linear
   gradient over a rounded rectangle, OKLCH hue ramp, conic arc strip, ring along any outline with a radial falloff,
   additive colour. CPU only, so glow, wgpu, the browser and kittest snapshots all draw it.
+  - `fill` (columns and rows at most 4 pt apart, exact corners), `ring`, `arc`, `strip` (a `Spot` per vertex:
+    position, place along, side); `Gradient` (`Mix::Gamma` or `Oklab`), `HueRamp`, `Oklch` with chroma gamut
+    clipping; `linear`, `radial`, `conic` place a ramp on a shape; `additive` is premultiplied alpha 0. Edges get a
+    one-pixel feather, as egui's shapes.
+  - Shown in the gallery's Gradients section.
+  - Code: `ve_theme/src/paint/` (`mod.rs`, `color.rs`, `mesh.rs`, `demo.rs`).
+  - Tests: `paint::color::tests`, `paint::mesh::tests` (area, step, feather, outline direction, ring width, arc
+    `along`, thin strips); `ve_theme/tests/ui/paint.rs` (snapshots `paint_{dark,light}_{1x,2x}`, captions and
+    tooltips in a wrapping row).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
 - 📋 **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over 0.14 s, a check
   mark drawn in the knob, a hover ring, a stretch while pressed. UI playground block 7.

@@ -206,6 +206,12 @@ impl Gallery {
         });
 
         ui.section_header(
+            "Gradients",
+            "Meshes coloured per vertex: linear, hue ramp, conic, ring, additive (THM-24)",
+        );
+        crate::paint::demo(ui);
+
+        ui.section_header(
             "Palette",
             "Color tokens; hover a swatch for its name and hex",
         );

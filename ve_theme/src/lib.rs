@@ -23,6 +23,8 @@
 //!   categorical colours (labels, chips, series, hosts, models) stay out of it and apart from each other (THM-10).
 //! - [`motion`]: [`Motion`] tokens (durations, easing) and the helpers every animation shares: `fade`,
 //!   `toggle`, `Glide`; reduced motion and a slow-down for tuning (THM-23).
+//! - [`paint`]: shapes whose colour changes over them (n-stop linear, OKLCH hue ramp, conic arc, ring with a
+//!   falloff, additive light) as CPU meshes with a colour per vertex (THM-24).
 //! - [`props`]: property-panel widgets: pane, sub-pane, group, property row, number and axis fields,
 //!   segmented choice, toggle chip, list view (THM-17).
 //! - [`panel`]: the side panel and its rail: groups of rows, filter, resize, dock, float, hide, and the link
@@ -64,6 +66,7 @@ pub mod icons;
 #[cfg(not(target_arch = "wasm32"))]
 mod look;
 pub mod motion;
+pub mod paint;
 pub mod panel;
 mod perforation;
 pub mod props;
