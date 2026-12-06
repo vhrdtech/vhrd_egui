@@ -17,6 +17,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme::topbar::settings_choices`: the top bar's settings as rows of choices, for a host's own page (CHR-8).
 - **Breaking:** `ve_shell::ShellOutput` gains `right_clicked` (CHR-21).
 
+### Removed
+
+- **Breaking:** `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s vernier and tick fields; a saved vernier loads as the plain line (CHR-5).
+
 ### Fixed
 
 - Snapshot tests render the same run per crate and in the workspace: egui's fallback fonts in both (PLT-16).

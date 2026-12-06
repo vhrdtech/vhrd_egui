@@ -2195,9 +2195,9 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Left items (`Item::link`, `recording` / `paused`, `text`, then the bar's messages and jobs); right readouts
     (`Item::readout(id, label, value, chars)`: a right-aligned mono cell `chars` wide, so a value never moves its
     neighbours; `tone` for a frame time over budget).
-  - Progress strip (`ProgressStrip`, S8): a plain line by default, a vernier (main scale every `space.m`, done
-    ticks `primary`, a vernier at the progress point; its sliding scale read as a glitch, so it is not the
-    default), or off.
+  - Progress strip (`ProgressStrip`, S8): a plain line by default, or off. The vernier strip is gone: its
+    sliding scale read as a glitch, and the bar is wide enough for a fine reading without it; a saved `Vernier`
+    loads as the plain line.
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).
