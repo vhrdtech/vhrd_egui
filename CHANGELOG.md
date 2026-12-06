@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-06
+
 ### Added
 
 - `ve_bits`: `Layout` of fields over a buffer, read, written and parsed per field (BITS-1).

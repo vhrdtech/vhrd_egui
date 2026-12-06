@@ -13,13 +13,13 @@ workspace = true
 
 [dependencies]
 egui.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.41", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.42", default-features = false }
 # the age of a release, as the build label words it
-ve_basics = { path = "../ve_basics", version = "0.41" }
+ve_basics = { path = "../ve_basics", version = "0.42" }
 
 [dev-dependencies]
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
-ve_theme = { path = "../ve_theme", version = "0.41" }
+ve_theme = { path = "../ve_theme", version = "0.42" }
 
 [[test]]
 name = "it"
