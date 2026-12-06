@@ -35,6 +35,10 @@ mod path_field;
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;
 
+/// The drop zone (THM-35).
+#[path = "props/drop_zone.rs"]
+mod drop_zone;
+
 /// The tag field (THM-31).
 #[path = "props/tag_field.rs"]
 mod tag_field;

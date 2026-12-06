@@ -918,9 +918,17 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
 - 📋 **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as 64 pt cards with icon, title,
   description and a radio mark; arrows move the pick, disabled cards say why. UI playground block 59.
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-35 drop-zone**: `props::DropZone`: a dashed 72 pt box (32 pt one-row form) that lights while files hover
-  the window, returns `egui::DroppedFile`s and fires the caller's picker on click. UI playground block 36.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-35 drop-zone**: `props::DropZone`: a dashed 72 pt box (32 pt one-row form) that lights while files hover
+  the window, returns the dropped files and fires the caller's picker on click. UI playground block 36.
+  - Files come back as `egui::DroppedFileHandle` (path on desktop, bare name on the web, bytes through the handle),
+    only those dropped with the pointer on the box. A click or Enter / Space reports `browse`; no I/O inside.
+  - `accept` refuses a file with a reason, `max_files` caps a drop; reasons stay in a reserved line under the box
+    until the next drop. Lit state: radial `paint::fill` glow and `motion::fade`, "Release to drop".
+  - Disabled: nothing dropped or browsed; the box's tooltip gives the reason.
+  - Shown on the gallery's props page (sub-pane *Drop zones*).
+  - Code: `ve_theme/src/props/drop_zone.rs`. Tests: `ve_theme/tests/props/drop_zone.rs` (heights, drop on and
+    beside the box, click, refusal, cap, disabled, hover; snapshots `drop_zone_{dark,dark_lit,light}`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 
 ## Widget frame (`FRM`)
 
