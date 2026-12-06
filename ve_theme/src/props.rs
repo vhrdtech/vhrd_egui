@@ -17,6 +17,7 @@
 //!   scroll bar; [`filter_field`] above it.
 //! - [`PathField`]: a path as clickable steps, edited as text on F2 or a click past the steps (THM-32).
 //! - [`notice`] and [`hint`]: a status line in its tone, and the small line that says why something is off.
+//! - [`Switch`] and [`Checkbox`]: animated two-state controls (THM-25, THM-26, `props/switch.rs`).
 //! - [`TagField`]: removable tag chips in a field that grows a row as they wrap (THM-31, `props/tag_field.rs`).
 //!
 //! Every interactive part takes its tooltip, and every part that can be disabled takes the reason
@@ -46,6 +47,9 @@ pub use tag_field::{Refused, TAG_CHARS_MAX, TAGS_MAX, TagField};
 pub(crate) use tag_field::{gallery as tag_field_gallery, gallery_tags as tag_field_gallery_tags};
 mod path_field;
 pub use path_field::{PATH_CHARS_MAX, PathField, PathFieldResponse};
+mod switch;
+pub(crate) use switch::gallery as switch_gallery;
+pub use switch::{CHECKBOX_BOX, Checkbox, SWITCH_KNOB, SWITCH_TRACK, Switch, trace};
 
 /// Give `ui` (and what it holds) the ve_theme style of its theme: the tokens' visuals, spacing and type scale.
 /// For an app that keeps egui's own style elsewhere and wants one panel in the vhrd look; an app that called
