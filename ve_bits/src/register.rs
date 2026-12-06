@@ -308,8 +308,9 @@ impl<'a> BitRegister<'a> {
             let left = rect.left() + self.cell_x(byte * 8);
             let frame =
                 Rect::from_min_size(pos2(left, cells_top), vec2(8.0 * st.cell.x, st.cell.y));
-            let byte_bits = std::array::from_fn(|i| (chunk[i], self.layout.bit(chunk[i], bytes)));
-            cells.paint_byte(ui, frame, byte_bits, false);
+            let byte_bits: [(usize, Option<bool>); 8] =
+                std::array::from_fn(|i| (chunk[i], self.layout.bit(chunk[i], bytes)));
+            cells.paint_box(ui, frame, &byte_bits, false);
         }
         self.paint_names(ui, &cells, rect, row);
         let value = match self.word_value(row.word) {
@@ -417,7 +418,7 @@ impl<'a> BitRegister<'a> {
 
 /// A word as `0x` hex digits, `_` every four.
 fn word_text(v: u64, width: usize) -> String {
-    let digits = format!("{v:0w$x}", w = width / 4);
+    let digits = format!("{v:0w$X}", w = width / 4);
     let mut out = String::from("0x");
     for (i, ch) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i) % 4 == 0 {
@@ -456,7 +457,7 @@ mod tests {
 
     #[test]
     fn word_text_groups_by_four() {
-        assert_eq!(word_text(0x2c0d, 32), "0x0000_2c0d");
-        assert_eq!(word_text(0xab, 8), "0xab");
+        assert_eq!(word_text(0x2c0d, 32), "0x0000_2C0D");
+        assert_eq!(word_text(0xab, 8), "0xAB");
     }
 }

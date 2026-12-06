@@ -9,7 +9,7 @@ use ve_theme::Tokens;
 use crate::layout::Layout;
 use crate::look::{BitStyle, BitsResponse, Buf};
 use crate::register::{BitRegister, Word};
-use crate::strip::BitStrip;
+use crate::strip::{BitStrip, Grouping};
 use crate::table::{FieldTable, Legend};
 
 /// How the figure draws the bits.
@@ -38,6 +38,7 @@ pub struct BitFigure<'a> {
     salt: Id,
     style: BitStyle,
     view: View,
+    grouping: Grouping,
 }
 
 impl<'a> BitFigure<'a> {
@@ -58,6 +59,7 @@ impl<'a> BitFigure<'a> {
             salt: Id::new("ve_bits"),
             style: BitStyle::default(),
             view: View::default(),
+            grouping: Grouping::default(),
         }
     }
 
@@ -79,12 +81,18 @@ impl<'a> BitFigure<'a> {
         self
     }
 
+    /// Bytes, nibbles or octal digits in the strip; the registers keep whole bytes.
+    pub fn grouping(mut self, grouping: Grouping) -> Self {
+        self.grouping = grouping;
+        self
+    }
+
     /// Draws the figure.
     pub fn show(mut self, ui: &mut Ui) -> BitsResponse {
         let tokens = Tokens::of_ui(ui);
         ui.vertical(|ui| {
             let bytes = self.buf.bytes();
-            let hex: Vec<String> = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            let hex: Vec<String> = bytes.iter().map(|b| format!("{b:02X}")).collect();
             ui.horizontal_wrapped(|ui| {
                 ui.label(
                     RichText::new(format!(
@@ -101,6 +109,7 @@ impl<'a> BitFigure<'a> {
                 View::Strip => BitStrip::with(self.layout, self.buf.reborrow())
                     .id_salt(self.salt)
                     .style(self.style)
+                    .grouping(self.grouping)
                     .show(ui),
                 View::Register(word) => BitRegister::with(self.layout, self.buf.reborrow())
                     .id_salt(self.salt)

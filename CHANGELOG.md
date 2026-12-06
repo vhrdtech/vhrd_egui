@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_bits::Grouping`: the strip splits each byte into nibbles or octal digits, a digit under each part (BITS-7).
+
+### Changed
+
+- `ve_bits`: hex digits in capitals under the bytes, in the summary, the register words and the values (BITS-2).
+
 ## [0.44.0] - 2026-12-06
 
 ### Added

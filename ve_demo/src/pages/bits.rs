@@ -7,16 +7,16 @@
 //!   reserved and read-only bits.
 //! - A CAN frame with Intel (LSB first) signals; "Cut the last byte" shows a frame that arrived short.
 //!
-//! On top: light, dark or the system's colours, and the Bit size slider, which scales the drawn bits apart from
-//! the app's zoom. Each frame has a grip at its bottom right corner: make it narrow or short to see the bytes
+//! On top: light, dark or the system's colours, the Bit size slider, which scales the drawn bits apart from the
+//! app's zoom, and whether the strips split each byte into nibbles or octal digits. Each frame has a grip at its bottom right corner: make it narrow or short to see the bytes
 //! wrap, a register split into rows and the body scroll.
 //!
 //! Run: `cargo run -p ve_demo -- --page bits`
 
 use egui::{RichText, Ui};
 use ve_bits::{
-    BitFigure, BitOrder, BitStyle, Edit, Endian, Field, Interp, Kind, Layout, SCALE_MAX, SCALE_MIN,
-    Span, View, Word,
+    BitFigure, BitOrder, BitStyle, Edit, Endian, Field, Grouping, Interp, Kind, Layout, SCALE_MAX,
+    SCALE_MIN, Span, View, Word,
 };
 use ve_frame::{FrameState, WidgetFrame};
 
@@ -161,7 +161,7 @@ impl Panel {
     }
 
     /// The frame with the figure, Undo in its footer, a grip at its corner.
-    pub fn ui(&mut self, ui: &mut Ui, style: BitStyle, cut: bool) {
+    pub fn ui(&mut self, ui: &mut Ui, style: BitStyle, grouping: Grouping, cut: bool) {
         let Self {
             title,
             about,
@@ -194,6 +194,7 @@ impl Panel {
                             .id_salt(*title)
                             .view(*view)
                             .style(style)
+                            .grouping(grouping)
                             .show(ui)
                     })
             });
@@ -227,6 +228,8 @@ pub struct Demo {
     pub cut: bool,
     /// The bit views' scale, apart from the app's zoom.
     pub scale: f32,
+    /// Whole bytes, nibbles or octal digits in the strips.
+    pub grouping: Grouping,
 }
 
 impl Default for Demo {
@@ -264,6 +267,7 @@ impl Demo {
             ],
             cut: false,
             scale: 1.5,
+            grouping: Grouping::Bytes,
         }
     }
 
@@ -289,17 +293,27 @@ impl Demo {
             {
                 self.scale = 1.0;
             }
+            ui.separator();
+            ve_theme::props::Segmented::new(&mut self.grouping)
+                .item(Grouping::Bytes, "Bytes", "In the strips each byte is one box with its two hex digits under it")
+                .item(Grouping::Nibbles, "Nibbles", "In the strips each byte splits into two boxes of four bits, a hex digit under each")
+                .item(
+                    Grouping::Octal,
+                    "Octal",
+                    "In the strips each byte splits into boxes of two, three and three bits, an octal digit under each",
+                )
+                .show(ui);
         });
         ui.add_space(8.0);
         let style = BitStyle::default().with_scale(self.scale);
         let [wire, register, can] = &mut self.panels;
-        wire.ui(ui, style, false);
+        wire.ui(ui, style, self.grouping, false);
         ui.add_space(8.0);
-        register.ui(ui, style, false);
+        register.ui(ui, style, self.grouping, false);
         ui.add_space(8.0);
         ui.checkbox(&mut self.cut, "Cut the last byte of the CAN frame")
             .on_hover_text("Shows the frame as an analyzer sees one that arrived short: the missing byte dashed");
-        can.ui(ui, style, self.cut);
+        can.ui(ui, style, self.grouping, self.cut);
         ui.label(
             RichText::new(
                 "Hover a bit or a row: the field lights up in both. Drag a frame's corner to resize it.",

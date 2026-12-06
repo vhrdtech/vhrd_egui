@@ -12,7 +12,9 @@ use egui::accesskit::Role;
 use egui::{Key, Pos2, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{Queryable, by};
-use ve_bits::{BitFigure, BitStrip, BitStyle, BitsResponse, Edit, FieldTable, View, Word};
+use ve_bits::{
+    BitFigure, BitStrip, BitStyle, BitsResponse, Edit, FieldTable, Grouping, View, Word,
+};
 
 /// A few anti-aliased pixels differ between the PCs' wgpu renderers; a real change moves far more.
 fn tolerant() -> egui_kittest::SnapshotOptions {
@@ -96,7 +98,7 @@ fn every_byte_is_named_with_its_hex() {
         .iter()
         .enumerate()
     {
-        h.get_by_label(&format!("byte {i}: 0x{b:02x}"));
+        h.get_by_label(&format!("byte {i}: 0x{b:02X}"));
     }
 }
 
@@ -160,7 +162,7 @@ fn a_read_only_bit_does_not_flip() {
             record(&view, r);
         });
     h.run();
-    let row = h.get_by_label("word 0 bits 31-0: 0x8045_800d").rect();
+    let row = h.get_by_label("word 0 bits 31-0: 0x8045_800D").rect();
     let st = BitStyle::default();
     // BUSY is bit 31, the leftmost cell; EN is bit 0, the rightmost of the fourth byte.
     let y = row.top() + st.cell.y * 0.5;
@@ -293,6 +295,87 @@ fn the_scale_grows_the_bits() {
 }
 
 #[test]
+fn a_click_in_an_octal_part_flips_its_bit() {
+    let (layout, bytes) = demo::reading();
+    let s = seen(bytes);
+    let view = s.clone();
+    let mut h = Harness::builder()
+        .with_size(vec2(900.0, 120.0))
+        .build_ui(move |ui| {
+            ve_theme::setup(ui.ctx());
+            let mut bytes = view.borrow().bytes.clone();
+            let r = BitStrip::editable(&layout, &mut bytes)
+                .grouping(Grouping::Octal)
+                .show(ui);
+            view.borrow_mut().bytes = bytes;
+            record(&view, r);
+        });
+    h.run();
+    let byte8 = h.get_by_label("byte 8: 0x04").rect();
+    let st = BitStyle::default();
+    // Bit 2 is the left cell of the last part: five cells and two gaps in.
+    let x = byte8.left() + 5.5 * st.cell.x + 2.0 * st.group_gap;
+    click_at(&mut h, pos2(x, byte8.top() + st.cell.y * 0.5));
+    let s = s.borrow();
+    assert_eq!(
+        s.bytes[8], 0x00,
+        "bit 2 of byte 8, in the length of station, is cleared"
+    );
+    assert_eq!(s.edits.len(), 1);
+}
+
+#[test]
+fn split_bytes_are_wider_by_their_gaps() {
+    let (layout, bytes) = demo::reading();
+    let mut h = Harness::builder()
+        .with_size(vec2(1200.0, 300.0))
+        .build_ui(move |ui| {
+            ve_theme::setup(ui.ctx());
+            for g in Grouping::ALL {
+                BitStrip::new(&layout, &bytes)
+                    .id_salt(g)
+                    .grouping(g)
+                    .show(ui);
+            }
+        });
+    h.run();
+    let widths: Vec<f32> = h
+        .get_all_by_label("byte 0: 0x72")
+        .map(|n| n.rect().width())
+        .collect();
+    let gap = BitStyle::default().group_gap;
+    assert_eq!(widths.len(), 3);
+    assert!(
+        (widths[1] - widths[0] - gap).abs() < 0.5,
+        "nibbles: {widths:?}"
+    );
+    assert!(
+        (widths[2] - widths[0] - 2.0 * gap).abs() < 0.5,
+        "octal: {widths:?}"
+    );
+}
+
+#[test]
+fn snapshot_groupings() {
+    let (layout, bytes) = demo::reading();
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0, 300.0))
+        .build_ui(move |ui| {
+            ve_theme::setup(ui.ctx());
+            ui.ctx().set_theme(egui::Theme::Dark);
+            for g in Grouping::ALL {
+                BitStrip::new(&layout, &bytes[..8])
+                    .id_salt(g)
+                    .grouping(g)
+                    .bytes_per_row(9)
+                    .show(ui);
+            }
+        });
+    h.run();
+    h.snapshot_options("groupings", &tolerant());
+}
+
+#[test]
 fn the_register_view_names_its_rows() {
     let (layout, bytes) = demo::uart_control();
     let mut h = Harness::builder()
@@ -306,11 +389,11 @@ fn the_register_view_names_its_rows() {
     h.run();
     // Too narrow for 32 cells: the word splits into rows of 16 or 8.
     assert!(
-        h.query_by_label("word 0 bits 31-0: 0x8045_800d").is_none(),
+        h.query_by_label("word 0 bits 31-0: 0x8045_800D").is_none(),
         "a narrow view splits the word"
     );
     h.get_by(|n| {
         n.label()
-            .is_some_and(|l| l.starts_with("word 0 bits 31-") && l.ends_with("0x8045_800d"))
+            .is_some_and(|l| l.starts_with("word 0 bits 31-") && l.ends_with("0x8045_800D"))
     });
 }

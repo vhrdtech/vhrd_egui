@@ -5,7 +5,8 @@
 //! - [`Layout`] (BITS-1): checked [`Field`]s over a buffer, each on [`Span`]s of bits counted in a
 //!   [`BitOrder`]; read, write and parse a field's value ([`Layout::value`], [`Layout::set_raw`],
 //!   [`Layout::parse`]). No egui.
-//! - [`BitStrip`] (BITS-2): bytes as eight bit cells with their hex, wrapped to the width.
+//! - [`BitStrip`] (BITS-2): bytes as eight bit cells with their hex, wrapped to the width; split into nibbles or
+//!   octal digits by [`Grouping`] (BITS-7).
 //! - [`BitRegister`] (BITS-3): words of a [`Word`], bit numbers above and field names below, as a datasheet
 //!   draws a register.
 //! - [`FieldTable`] and [`Legend`] (BITS-4): one row per field, values typed in when editing; the kinds used.
@@ -30,5 +31,5 @@ pub use layout::{
 };
 pub use look::{BitStyle, BitsResponse, Edit, SCALE_MAX, SCALE_MIN, kind_colors};
 pub use register::{BitRegister, Word};
-pub use strip::BitStrip;
+pub use strip::{BitStrip, Grouping};
 pub use table::{CHIP_BITS_MAX, FieldTable, Legend};

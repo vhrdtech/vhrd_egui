@@ -26,10 +26,12 @@ pub struct BitStyle {
     pub scale: f32,
     /// One bit's cell.
     pub cell: Vec2,
-    /// The hex line under a byte of the strip.
+    /// The digits under a byte of the strip.
     pub hex_height: f32,
     /// Between two bytes.
     pub byte_gap: f32,
+    /// Between the parts of a byte the strip splits into nibbles or octal digits ([`crate::Grouping`]).
+    pub group_gap: f32,
     /// Between two rows.
     pub row_gap: f32,
     /// The bar on the cell where a field starts.
@@ -53,6 +55,7 @@ impl Default for BitStyle {
             cell: Vec2::new(14.0, 22.0),
             hex_height: 20.0,
             byte_gap: 6.0,
+            group_gap: 2.0,
             row_gap: 8.0,
             start_bar: 2.0,
             number_height: 14.0,
@@ -88,6 +91,7 @@ impl BitStyle {
             cell: self.cell * f,
             hex_height: self.hex_height * f,
             byte_gap: self.byte_gap * f,
+            group_gap: self.group_gap * f,
             row_gap: self.row_gap * f,
             start_bar: self.start_bar * f,
             number_height: self.number_height * f,
@@ -147,19 +151,20 @@ impl Cells<'_> {
         }
     }
 
-    /// The corner radius of a byte's box.
+    /// The corner radius of a box of cells.
     pub(crate) fn byte_radius(&self) -> f32 {
         f32::from(self.tokens.radius.m) * self.st.scale
     }
 
-    /// One byte's eight cells inside its box `frame`, `bits` from left to right with their values (`None` past the
-    /// buffer's end), and the box's border, dashed when the byte is missing. The cells keep inside the box's rounded
-    /// corners, as the docs' figure clips them; `hex_below` keeps the bottom corners for the hex line under them.
-    pub(crate) fn paint_byte(
+    /// A box `frame` of cells: a byte or a part of one, `bits` from left to right with their values (`None` past
+    /// the buffer's end), and the box's border, dashed when the bits are missing. The cells keep inside the box's
+    /// rounded corners, as the docs' figure clips them; `hex_below` keeps the bottom corners for the digits under
+    /// them.
+    pub(crate) fn paint_box(
         &self,
         ui: &Ui,
         frame: Rect,
-        bits: [(usize, Option<bool>); 8],
+        bits: &[(usize, Option<bool>)],
         hex_below: bool,
     ) {
         let border = BYTE_BORDER;
@@ -174,7 +179,7 @@ impl Cells<'_> {
                 },
             ),
         );
-        let w = inner.width() / 8.0;
+        let w = inner.width() / bits.len() as f32;
         let r = (self.byte_radius() - border).max(0.0);
         let r = CornerRadius::from(r);
         for (i, &(bit, set)) in bits.iter().enumerate() {
@@ -187,7 +192,7 @@ impl Cells<'_> {
                 corners.nw = r.nw;
                 corners.sw = if hex_below { 0 } else { r.sw };
             }
-            if i == 7 {
+            if i + 1 == bits.len() {
                 corners.ne = r.ne;
                 corners.se = if hex_below { 0 } else { r.se };
             }
@@ -195,7 +200,7 @@ impl Cells<'_> {
         }
         let c = &self.tokens.colors;
         if bits.iter().all(|(_, set)| set.is_none()) {
-            // A byte past the buffer's end: its box dashed.
+            // Bits past the buffer's end: their box dashed.
             let corners = [
                 frame.left_top(),
                 frame.right_top(),

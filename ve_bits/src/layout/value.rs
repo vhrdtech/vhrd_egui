@@ -41,7 +41,7 @@ pub(crate) fn bits_text(raw: u64, width: usize) -> String {
     if width <= 8 {
         format!("0b{raw:0width$b}")
     } else {
-        format!("0x{raw:0digits$x}", digits = width.div_ceil(4))
+        format!("0x{raw:0digits$X}", digits = width.div_ceil(4))
     }
 }
 

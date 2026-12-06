@@ -2314,10 +2314,10 @@ goes"). A web crate: no clock, threads or files.
   - Drawn as the docs' `bits` figure: each kind's soft fill with its digits in the kind's ink (`kind_colors`, the
     theme's figure pairs, THM-21), a bar where a field starts (on the side its first bit faces), skipped bits
     hatched, the hex under each byte at the digits' size. The cells keep inside the byte's rounded box, bars
-    included (`Cells::paint_byte`, shared with the registers). Highlight by colour only: the lit field brighter,
+    included (`Cells::paint_box`, shared with the registers). Highlight by colour only: the lit field brighter,
     the bit under the pointer in its colours swapped. Missing bytes dashed; bits in no field dim.
-  - Tooltips: bit, byte and position, field, kind and value, what a click does; on the hex the byte in hex, decimal
-    and binary. With `editable` a click flips the bit; a read-only field's bits stay and say why.
+  - Tooltips: bit, byte and position, field, kind and value, what a click does; on the hex the byte in hex, decimal,
+    octal and binary. Hex digits are capitals everywhere in ve_bits. With `editable` a click flips the bit; a read-only field's bits stay and say why.
   - Only visible rows are laid out and painted. Each byte is an accessibility node (`byte 6: 0x80`).
   - Code: `ve_bits/src/strip.rs`. Tests: `ve_demo/tests/it/bits.rs` (`every_byte_is_named_with_its_hex`,
     `a_short_buffer_shows_its_missing_byte`, `a_click_flips_the_bit_under_it`).
@@ -2325,7 +2325,7 @@ goes"). A web crate: no clock, threads or files.
   numbers above, cells, field names below (written upwards where a field is too narrow), the word's hex at the right.
   - `LsbFirst` makes a word little endian with bit `n` the layout's bit `n`; `MsbFirst` a big-endian word. A word
     wider than the room splits into rows of 32, 16 or 8 bits.
-  - Hover, tooltips and editing as in the strip. Each row is an accessibility node (`word 0 bits 31-0: 0x8045_800d`).
+  - Hover, tooltips and editing as in the strip. Each row is an accessibility node (`word 0 bits 31-0: 0x8045_800D`).
   - Code: `ve_bits/src/register.rs`. Tests: `a_read_only_bit_does_not_flip`, `the_register_view_names_its_rows`.
 - ✅ **BITS-4 field-table-editing**: `FieldTable` has one row per field (first bit, bits on the kind's colour, name
   indented by depth, value, type and note); `Legend` the kinds used; `BitFigure` puts a summary line with the bytes
@@ -2350,6 +2350,14 @@ goes"). A web crate: no clock, threads or files.
     each frame's corner to see the bytes wrap, a register split into rows and the body scroll.
   - Code: `ve_bits/src/look.rs` (`resolved`, `scale_ui`). Tests: `the_scale_grows_the_bits`, snapshot `demo_dark` at
     150 %, `demo_light` at 100 %.
+- ✅ **BITS-7 nibble-octal-grouping**: `BitStrip::grouping` (and `BitFigure::grouping`) splits each byte of the strip:
+  `Grouping::Bytes` one box with two hex digits, `Nibbles` two boxes of four bits with a hex digit each, `Octal` boxes
+  of two, three and three bits with an octal digit each (`0o245`).
+  - Each part is a box of its own, rounded as a byte is, `BitStyle::group_gap` apart; bytes keep `byte_gap`. Clicks
+    and hover find the bit across the gaps. Registers keep whole bytes.
+  - The demo's Bytes / Nibbles / Octal switch beside the Bit size slider.
+  - Code: `ve_bits/src/strip.rs` (`Grouping`, `parts`). Tests: `strip::tests`, `a_click_in_an_octal_part_flips_its_bit`,
+    `split_bytes_are_wider_by_their_gaps`, snapshot `groupings`.
 - 📋 **BITS-5 wireweaver-explain-adapter**: a `Layout` from what `ww_self::explain` read (`Part`: front bits, back
   nibbles, kind, label, type, value), so `ww explain` and a WireWeaver analyzer show any message this way.
   - Lives in wire_weaver, next to `ww_self`; vhrd_egui stays free of wire_weaver.

@@ -5,7 +5,8 @@ controllers that work with low-level data: a decoded frame, a packed message, an
 
 - `Layout`: `Field`s over a buffer, each on `Span`s of bits counted MSB first or LSB first (`BitOrder`), checked
   for overlaps. Read, write and parse a field's value (`value`, `set_raw`, `parse`); no egui in this part.
-- `BitStrip`: bytes as eight bit cells with their hex, wrapped to the width.
+- `BitStrip`: bytes as eight bit cells with their hex, wrapped to the width; split into nibbles or octal
+  digits by `Grouping`.
 - `BitRegister`: words of 8 to 64 bits as a datasheet draws a register, bit numbers above and field names below.
 - `FieldTable` and `Legend`: one row per field with its bits, value and type; the kinds in use.
 - `BitFigure`: a summary line with the bytes as hex, the strip or the registers, the legend and the table.
