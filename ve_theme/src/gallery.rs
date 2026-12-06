@@ -275,6 +275,7 @@ pub struct PropsGallery {
     selected: usize,
     filter: String,
     tags: Vec<String>,
+    paths: [String; 4],
 }
 
 impl Default for PropsGallery {
@@ -290,6 +291,12 @@ impl Default for PropsGallery {
             selected: 1,
             filter: String::new(),
             tags: crate::props::tag_field_gallery_tags(),
+            paths: [
+                "/home/ana/captures/bench-2/can0".to_owned(),
+                "/srv/lab/data/2026/12/rig-a/run-14/raw".to_owned(),
+                "can0.motor.config.current_limit".to_owned(),
+                "Settings › Display › Colours".to_owned(),
+            ],
         }
     }
 }
@@ -463,6 +470,9 @@ impl PropsGallery {
                             });
                     });
                 crate::props::tag_field_gallery(ui, &mut self.tags);
+                SubPane::new("Paths")
+                    .summary("4 fields")
+                    .show(ui, |ui| paths_ui(ui, &mut self.paths));
                 SubPane::new("Folded")
                     .default_open(false)
                     .summary("3 settings inside")
@@ -470,5 +480,44 @@ impl PropsGallery {
                         hint(ui, "The body of a folded sub-pane");
                     });
             });
+    }
+}
+
+/// The path fields (THM-32): label and browse, a folded middle, other separators, a disabled one.
+fn paths_ui(ui: &mut Ui, paths: &mut [String; 4]) {
+    use crate::props::PathField;
+    let [folder, deep, node, page] = paths;
+    let r = PathField::new(folder)
+        .label("Folder")
+        .browse("Choose the capture folder…")
+        .validate(|p| {
+            if p.starts_with('/') {
+                Ok(())
+            } else {
+                Err(format!("{p} is not an absolute path: start it with /"))
+            }
+        })
+        .tooltip("Path field: steps to click, F2 or a click past them to type")
+        .show(ui);
+    if let Some(p) = r.picked {
+        *folder = p;
+    }
+    let r = PathField::new(deep)
+        .width(240.0)
+        .tooltip("The middle steps fold into … when they do not fit")
+        .show(ui);
+    if let Some(p) = r.picked {
+        *deep = p;
+    }
+    let r = PathField::new(node).separator('.').label("Node").show(ui);
+    if let Some(p) = r.picked {
+        *node = p;
+    }
+    let r = PathField::new(page)
+        .separator('›')
+        .disabled_because(Some("the settings tree is still loading"))
+        .show(ui);
+    if let Some(p) = r.picked {
+        *page = p;
     }
 }

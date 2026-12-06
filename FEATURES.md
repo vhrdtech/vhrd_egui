@@ -882,9 +882,19 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `tag_field_suggestion_by_click`, `tag_field_disabled_says_why`; snapshots `tag_field_rows`,
     `tag_field_suggestions`); unit tests in `props::tag_field::tests`.
   - Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-32 path-field**: `props::PathField`: a path as clickable steps, edited as text on F2 or a click past the
+- ✅ **THM-32 path-field**: `props::PathField`: a path as clickable steps, edited as text on F2 or a click past the
   end; inner label, browse button firing the caller's picker, middle steps folded into a popup; no I/O inside.
   UI playground blocks 52 and 8.
+  - Any separator char (`/`, `\`, `.`, `›`); a leading one is a root step. Steps but the last are links that
+    return the path through them (`PathFieldResponse::picked`); the caller decides what a pick does.
+  - Enter applies a typed path through the caller's `validate`, Esc keeps the old one; a refusal stays beside
+    the field in a line reserved whenever there is a `validate`. Typed text is capped at `PATH_CHARS_MAX`.
+  - Steps that do not fit fold into `…`, whose menu lists them; the first step and at least the last two stay.
+  - Disabled: no picks, edits or browse; the field's tooltip gives the reason over every part.
+  - Shown on the gallery's props page (sub-pane *Paths*).
+  - Code: `ve_theme/src/props/path_field.rs`. Tests: its unit tests (split, fold), `ve_theme/tests/props/path_field.rs`
+    (pick, fold menu, click and F2 editing, refusal, Esc, browse, disabled reason; snapshots
+    `path_field_{dark,light}_{1x,2x}`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-33 scalar-stepper**: `ScalarField::stepper(step)`: − and + buttons that repeat while held, keys step, the
   wheel only with focus, a button at its limit disabled with the reason. UI playground block 58.
