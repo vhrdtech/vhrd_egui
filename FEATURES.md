@@ -849,9 +849,14 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
 - 📋 **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself and which bounces once
   on checking; an indeterminate bar. UI playground block 6.
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-27 icon-expand-button**: `IconExpandButton`, a 24 pt icon button that widens into icon and label on hover
-  or focus, painted over its neighbours so nothing moves. UI playground block 1.
-  - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-27 icon-expand-button**: `props::IconExpandButton`, a 24 pt icon button that widens into icon and label
+  on hover or focus, painted over its neighbours on a foreground layer so nothing moves. UI playground block 1.
+  - The fill runs from `surface_raised` to `primary` and the label fades in over the hover time (`motion::fade`);
+    `leftwards` opens it to the left at a right edge; `disabled_because` still opens it and says why on hover.
+  - Shown in the Property panel gallery's *Icon buttons* sub-pane.
+  - Code: `ve_theme/src/props/icon_expand.rs`. Tests: `ve_theme/tests/ui/icon_expand.rs` (24 pt slot, neighbour
+    stays, click), gallery snapshots.
+  - Design: P2605 `design/ui-sandbox-ideas.md`.
 - 📋 **THM-28 gradient-hover-button**: a `primary_button` look whose cover slides off along a slant on hover and
   reveals a gradient from `primary` to a new `Palette::primary_2`. UI playground block 3.
   - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.

@@ -4,6 +4,9 @@
 //! `gallery_light.png`; AccessKit queries check that the helpers are labelled and carry their tooltips.
 //! After an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_theme --test ui` and commit the PNGs.
 
+#[cfg(feature = "phosphor")]
+#[path = "ui/icon_expand.rs"]
+mod icon_expand;
 #[path = "ui/motion.rs"]
 mod motion;
 #[path = "ui/paint.rs"]
