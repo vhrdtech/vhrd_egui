@@ -21,6 +21,8 @@
 //!   place of [`setup`] and follows a desktop theme switch live (THM-18).
 //! - [`hue`]: OKLab distance and the red / orange hue range reserved for error and warning, to test that
 //!   categorical colours (labels, chips, series, hosts, models) stay out of it and apart from each other (THM-10).
+//! - [`paint`]: shapes whose colour changes over them (n-stop linear, OKLCH hue ramp, conic arc, ring with a
+//!   falloff, additive light) as CPU meshes with a colour per vertex (THM-24).
 //! - [`props`]: property-panel widgets: pane, sub-pane, group, property row, number and axis fields,
 //!   segmented choice, toggle chip, list view (THM-17).
 //! - [`panel`]: the side panel and its rail: groups of rows, filter, resize, dock, float, hide, and the link
@@ -61,6 +63,7 @@ pub mod hue;
 pub mod icons;
 #[cfg(not(target_arch = "wasm32"))]
 mod look;
+pub mod paint;
 pub mod panel;
 mod perforation;
 pub mod props;

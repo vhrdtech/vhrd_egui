@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme::paint`: gradient meshes: n-stop linear, OKLCH hue ramp, conic arc, ring with falloff, additive light (THM-24).
+
 ## [0.46.0] - 2026-12-06
 
 ### Added
