@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme::props::PathField`: a path as clickable steps, typed on F2, middle steps folded into a menu (THM-32).
+
 ## [0.46.0] - 2026-12-06
 
 ### Added

@@ -27,6 +27,10 @@ mod settings;
 #[path = "props/split.rs"]
 mod split;
 
+/// The path field (THM-32).
+#[path = "props/path_field.rs"]
+mod path_field;
+
 /// The side panel from the keyboard, and the low findings of its review (CHR-6).
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;
