@@ -802,9 +802,11 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
 - 📋 **THM-28 gradient-hover-button**: a `primary_button` look whose cover slides off along a slant on hover and
   reveals a gradient from `primary` to a new `Palette::primary_2`. UI playground block 3.
   - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
-- 📋 **THM-29 spectrum-button**: a variant of THM-28: an OKLCH hue-ramp fill that flows while hovered and a short
-  red, green and blue split of the label on hover-in, drawn with additive mesh colours, no shader.
-  - Needs: THM-28; open: whether the spectrum skips the alert hues. Design: P2605 `design/ui-sandbox-ideas.md`.
+- 📋 **THM-29 spectrum-button**: a variant of THM-28 that emulates a prism: white light enters at the sweep's slant
+  and fans out by wavelength (Cauchy dispersion, CIE 1931 colours of 12 wavelength samples, mixed additively, so
+  overlaps stay white and edges turn to fringes); on hover-in the label splits the same way and settles. Full
+  spectrum, red and orange included; a dark body in both themes; mesh only, no shader.
+  - Needs: THM-24, THM-28. Design: P2605 `design/ui-sandbox-ideas.md`.
 - 📋 **THM-30 loading-indicators**: `ve_theme::loading`: `Spinner` (ring with a fading tail), `TypingDots`,
   `RunningBar` (no total), `SkeletonRows` (placeholder rows with a sweep), `ProgressRing` (known value). They run
   in step from the clock and keep a still busy form under reduced motion. UI playground blocks 45 to 48 and 50.
