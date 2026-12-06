@@ -31,6 +31,10 @@ mod split;
 #[path = "props/panel_keyboard.rs"]
 mod panel_keyboard;
 
+/// The tag field (THM-31).
+#[path = "props/tag_field.rs"]
+mod tag_field;
+
 fn props_snapshot(theme: Theme, name: &str) {
     let mut gallery = PropsGallery::default();
     let mut h = Harness::builder()

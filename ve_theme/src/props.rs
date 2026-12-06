@@ -16,6 +16,7 @@
 //! - [`ListView`]: rows with a selected-row fill, a status word in a learned-width lead column, a slim accent
 //!   scroll bar; [`filter_field`] above it.
 //! - [`notice`] and [`hint`]: a status line in its tone, and the small line that says why something is off.
+//! - [`TagField`]: removable tag chips in a field that grows a row as they wrap (THM-31, `props/tag_field.rs`).
 //!
 //! Every interactive part takes its tooltip, and every part that can be disabled takes the reason
 //! (`disabled_because`), shown on hover: the UI guide's "disabled things say why" by construction. Colours,
@@ -36,6 +37,10 @@ use egui::{
 };
 
 use crate::{Tokens, Tone};
+
+mod tag_field;
+pub use tag_field::{Refused, TAG_CHARS_MAX, TAGS_MAX, TagField};
+pub(crate) use tag_field::{gallery as tag_field_gallery, gallery_tags as tag_field_gallery_tags};
 
 /// Give `ui` (and what it holds) the ve_theme style of its theme: the tokens' visuals, spacing and type scale.
 /// For an app that keeps egui's own style elsewhere and wants one panel in the vhrd look; an app that called

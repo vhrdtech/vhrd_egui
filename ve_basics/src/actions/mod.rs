@@ -47,7 +47,7 @@ pub use inventory;
 
 pub use chord::{CHORD_CHARS_MAX, Chord, ChordError, Platform};
 pub use doc::KeymapSaveError;
-pub use find::{Found, MenuItem, MenuNode, QUERY_CHARS_MAX};
+pub use find::{Found, MenuItem, MenuNode, QUERY_CHARS_MAX, match_query};
 pub use input::{Focus, PASTED_BYTES_MAX};
 pub use keymap::{
     KEYMAP_BYTES_MAX, KEYMAP_CHORDS_PER_ACTION_MAX, KEYMAP_ENTRIES_MAX, KEYMAP_PROBLEMS_MAX,
