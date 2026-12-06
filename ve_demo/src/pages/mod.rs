@@ -27,11 +27,20 @@ pub struct Start {
     pub socket: PathBuf,
     /// The 3D view's camera as the last run left it.
     pub camera: Option<ve_view3d::Camera>,
+    /// The shell's jobs, shown on its bottom bar.
+    pub jobs: ve_dash::Jobs,
+    /// The shell's messages, shown on its bottom bar.
+    pub messages: ve_dash::Messages,
 }
 
 impl Start {
-    /// From eframe's creation context: its egui context, wgpu state and saved camera.
-    pub fn new(cc: &eframe::CreationContext<'_>, socket: PathBuf) -> Self {
+    /// From eframe's creation context (its egui context, wgpu state and saved camera) and the shell's
+    /// `chrome` (its jobs and messages).
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        socket: PathBuf,
+        chrome: &ve_app::ve_shell::Shell,
+    ) -> Self {
         Self {
             ctx: cc.egui_ctx.clone(),
             gpu: cc.wgpu_render_state.clone(),
@@ -39,6 +48,8 @@ impl Start {
             camera: cc
                 .storage
                 .and_then(|s| eframe::get_value(s, view3d::CAMERA_KEY)),
+            jobs: chrome.jobs().clone(),
+            messages: chrome.messages().clone(),
         }
     }
 }
@@ -52,6 +63,24 @@ pub trait Page {
     fn save(&self, storage: &mut dyn eframe::Storage) {
         let _ = storage;
     }
+
+    /// Put the page's items on the shell's bottom bar while it is the page shown; called before
+    /// [`Page::ui`].
+    fn bottom(&mut self, bar: &mut Bottom<'_>) {
+        let _ = bar;
+    }
+}
+
+/// The shell's bottom bar as a page sees it: its settings, what it did last frame, the items to add.
+pub struct Bottom<'a> {
+    /// The bar's settings: the strip, the readouts.
+    pub settings: &'a mut ve_dash::BarSettings,
+    /// What the bar reported last frame (a message's action, the item clicked); `None` on the first.
+    pub last: Option<&'a ve_dash::BarOutput>,
+    /// Items for the bar's left, after the shell's own.
+    pub left: Vec<ve_dash::Item>,
+    /// Items for the bar's right, before the frame readout.
+    pub right: Vec<ve_dash::Item>,
 }
 
 /// A page by name: its key, its `--page` value.
@@ -192,7 +221,7 @@ impl Key {
         match self {
             Self::Gallery => Box::new(gallery::Page::default()),
             Self::Dash => Box::new(dash::Page::new(start)),
-            Self::BottomBar => Box::new(bottom_bar::Page::default()),
+            Self::BottomBar => Box::new(bottom_bar::Page::new(start)),
             Self::Frames => Box::new(frame::Page::new(start)),
             Self::Settle => Box::new(settle::Sandbox::on(start, settle::Scene::Rectangles)),
             Self::Backdrop => Box::new(backdrop::Page::new(start)),

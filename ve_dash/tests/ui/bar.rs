@@ -405,18 +405,24 @@ fn every_item_can_fold_and_the_fold_stays_on_the_bar() {
 #[test]
 fn items_sit_below_the_strip() {
     for (theme, density) in COMBOS {
-        let mut h = harness(Cfg::new(900.0, theme, density));
-        let job = h.state().jobs.start("Spectrogram L3");
-        job.set(0.3);
-        h.run();
-        let o = out(&h);
-        let tokens = Tokens::of(&h.ctx, theme);
-        let strip = tokens.stroke.thin + 2.0 * tokens.space.s;
-        for (id, r) in &o.items {
-            assert!(
-                r.top() >= o.rect.top() + strip - 0.01,
-                "{id} reaches into the strip: {r:?}"
-            );
+        for strip in [ProgressStrip::Vernier, ProgressStrip::Plain] {
+            let mut h = harness(Cfg::new(900.0, theme, density));
+            h.state_mut().settings.strip = strip;
+            let job = h.state().jobs.start("Spectrogram L3");
+            job.set(0.3);
+            h.run();
+            let o = out(&h);
+            let tokens = Tokens::of(&h.ctx, theme);
+            let room = match strip {
+                ProgressStrip::Vernier => tokens.stroke.thin + 2.0 * tokens.space.s,
+                _ => tokens.stroke.thick,
+            };
+            for (id, r) in &o.items {
+                assert!(
+                    r.top() >= o.rect.top() + room - 0.01,
+                    "{strip:?}: {id} reaches into the strip: {r:?}"
+                );
+            }
         }
     }
 }

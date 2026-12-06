@@ -12,6 +12,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_shell::Slots::nav`: the app's places as a left panel of icons and names, the picked one in the centre (CHR-18).
 - `ve_shell::Shell::pick_left_tab`, `ve_app::Shell::chrome_mut`, `ve_theme::panel::SidePanel::nav` (CHR-18).
 - `ve_theme::window::Window`: a floating window with a frame-header-sized title bar (THM-22).
+- `ve_shell::Shell::bottom_bar_settings` and `bottom_bar_settings_mut` (CHR-5).
 
 ### Changed
 
@@ -20,6 +21,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_demo`: the pages are a navigation list with icons, one page in the centre; no tiles of pages (PLT-14).
 - `ve_shell`: the top bar starts with the command field in the centre (CHR-11).
 - `ve_shell`, `ve_spacemouse`, `ve_backdrop`: their windows take the compact header (THM-22).
+- `ve_dash`: the progress strip defaults to the plain line; the vernier stays a setting (CHR-5).
+- `ve_demo`: the bottom bar page drives the shell's own bar instead of drawing a second one (PLT-14).
 
 ## [0.45.0] - 2026-12-06
 

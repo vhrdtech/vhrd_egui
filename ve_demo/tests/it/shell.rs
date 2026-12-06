@@ -96,3 +96,35 @@ fn snapshot_navigation() {
     h.run_steps(4);
     h.snapshot("nav_rail");
 }
+
+#[test]
+fn the_bottom_bar_page_drives_the_shells_own_bar() {
+    let mut h = app(Some(Key::BottomBar));
+    let link = "dev0 · USB · 12 Mbit/s";
+    assert_eq!(
+        h.query_all_by_label_contains(link).count(),
+        1,
+        "the page's link is on the shell's bar, and there is no second bar"
+    );
+    h.get_by_label("Start a job").click();
+    h.run_steps(4);
+    assert!(
+        h.state().chrome().jobs().len() == 1,
+        "the job runs on the shell's jobs"
+    );
+    h.get_by_label("Vernier").click();
+    h.run_steps(4);
+    let picked = h.state().chrome().bottom_bar_settings().strip;
+    assert_eq!(
+        picked,
+        ve_dash::ProgressStrip::Vernier,
+        "the strip is the shell's"
+    );
+
+    h.get_by_label("Theme gallery").click();
+    h.run_steps(4);
+    assert!(
+        h.query_all_by_label_contains(link).next().is_none(),
+        "another page: the page's items leave the bar"
+    );
+}

@@ -421,6 +421,16 @@ impl Shell {
         &self.jobs
     }
 
+    /// The bottom bar's settings (strip, readouts).
+    pub fn bottom_bar_settings(&self) -> &ve_dash::BarSettings {
+        &self.state.bottom_bar
+    }
+
+    /// The bottom bar's settings to change, as its context menu and the Settings window do.
+    pub fn bottom_bar_settings_mut(&mut self) -> &mut ve_dash::BarSettings {
+        &mut self.state.bottom_bar
+    }
+
     /// What the host knows of the frame, before [`Self::show`]: the previous frame's whole CPU time, and a way
     /// to read the display's refresh rate in Hz (the shell reads it every two seconds; `None` without a window).
     pub fn host_frame(

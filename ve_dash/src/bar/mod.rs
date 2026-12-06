@@ -46,9 +46,10 @@ pub use track::{Clock, Job, Jobs, MESSAGES_MAX, Message, MessageAction, Messages
 pub enum ProgressStrip {
     /// A main scale of ticks along the edge, done ticks in `primary`, and at the progress point a vernier whose
     /// one tick that meets a main tick reads the tenth.
-    #[default]
     Vernier,
-    /// A plain `primary` line, as thick as the thick stroke.
+    /// A plain `primary` line, as thick as the thick stroke. The default: the vernier's sliding scale reads as
+    /// a glitch to anyone who does not know a vernier.
+    #[default]
     Plain,
     /// No strip; the job item still shows progress.
     Off,

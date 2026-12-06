@@ -386,6 +386,10 @@ status colours always come with a text label.
   - Code: `ve_dash/src/column.rs`, `ve_dash/src/info.rs`, `ve_dash/src/steady.rs`; shown in ve_demo's Dashboard page.
   - Tests: `ve_dash/tests/ui.rs` (`steady_column_aligns_rows_and_truncates`, `steady_of_keeps_the_widest`,
     `info_icon_shows_its_tooltip`, `steady_column_link_truncates_keeps_neighbours_and_clicks`).
+- 🐛 **DASH-27 hover-tests-flaky**: hover and tooltip tests of `ve_dash/tests/ui.rs` fail now and then, also on
+  main: `steady_column_link_truncates_keeps_neighbours_and_clicks` (no tooltip "opens the view" after 8 steps)
+  most often, `sparkline_time_axis` and `sparkline_color_by_value_and_readout_flips` at times. Seen on 6 Dec 2026
+  while other builds loaded the PC; the code under test was unchanged, so timing in the tests is the suspect.
 - ✅ **DASH-15 action-chip**: `ActionChip`, a clickable text chip (language switch, mode toggles) that lights up
   under the pointer and presses in.
   - Rounded background, pointing-hand cursor, tooltip, `min_width` for a learned width, `active` for a switched-on
@@ -2132,8 +2136,9 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Left items (`Item::link`, `recording` / `paused`, `text`, then the bar's messages and jobs); right readouts
     (`Item::readout(id, label, value, chars)`: a right-aligned mono cell `chars` wide, so a value never moves its
     neighbours; `tone` for a frame time over budget).
-  - Progress strip (`ProgressStrip`, S8): a vernier by default (main scale every `space.m`, done ticks `primary`, a
-    vernier at the progress point), a plain line, or off.
+  - Progress strip (`ProgressStrip`, S8): a plain line by default, a vernier (main scale every `space.m`, done
+    ticks `primary`, a vernier at the progress point; its sliding scale read as a glitch, so it is not the
+    default), or off.
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).

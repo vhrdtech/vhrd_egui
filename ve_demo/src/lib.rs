@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use egui::Ui;
-use pages::{Key, PAGES, Page, Start};
+use pages::{Bottom, Key, PAGES, Page, Start};
 use ve_app::ve_shell::Tab;
 use ve_app::{Shell, ShellOptions, Slots};
 
@@ -41,13 +41,25 @@ impl Demo {
 
     /// Draw the page `key`, made now if it is new.
     pub fn ui(&mut self, key: &str, ui: &mut Ui) {
-        let Self { start, open } = self;
         match Key::of(key) {
-            Some(k) => open.entry(k).or_insert_with(|| k.start(start)).ui(ui),
+            Some(k) => self.page(k).ui(ui),
             None => {
                 ui.weak(format!("No page {key} in this build"));
             }
         }
+    }
+
+    /// The page `key`'s items on the shell's bottom bar.
+    pub fn bottom(&mut self, key: &str, bar: &mut Bottom<'_>) {
+        if let Some(k) = Key::of(key) {
+            self.page(k).bottom(bar);
+        }
+    }
+
+    /// The page `key`, made now if it is new.
+    fn page(&mut self, key: Key) -> &mut Box<dyn Page> {
+        let Self { start, open } = self;
+        open.entry(key).or_insert_with(|| key.start(start))
     }
 
     /// Save what the open pages keep between runs.
@@ -70,6 +82,8 @@ pub fn places() -> Vec<Tab> {
 pub struct App {
     shell: Shell,
     demo: Demo,
+    /// What the bottom bar reported last frame, for the page that put items there.
+    bottom: Option<ve_dash::BarOutput>,
 }
 
 impl App {
@@ -90,10 +104,11 @@ impl App {
         if let Some(page) = page {
             shell.chrome_mut().pick_left_tab(page.key());
         }
-        let start = Start::new(cc, socket);
+        let start = Start::new(cc, socket, shell.chrome());
         Self {
             shell,
             demo: Demo::new(start),
+            bottom: None,
         }
     }
 
@@ -106,9 +121,26 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.shell.host_frame(frame);
+        let picked = self.shell.chrome().left_tab().map(str::to_owned);
+        let mut bar = Bottom {
+            settings: self.shell.chrome_mut().bottom_bar_settings_mut(),
+            last: self.bottom.as_ref(),
+            left: Vec::new(),
+            right: Vec::new(),
+        };
+        if let Some(key) = &picked {
+            self.demo.bottom(key, &mut bar);
+        }
+        let Bottom { left, right, .. } = bar;
         let demo = &mut self.demo;
-        let slots = Slots::new().nav(NAV_TITLE, places(), |ui, key| demo.ui(key, ui));
-        let _ = self.shell.show(ui, slots);
+        let mut slots = Slots::new().nav(NAV_TITLE, places(), |ui, key| demo.ui(key, ui));
+        for item in left {
+            slots = slots.bottom_left(item);
+        }
+        for item in right {
+            slots = slots.bottom_right(item);
+        }
+        self.bottom = Some(self.shell.show(ui, slots).bottom);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
