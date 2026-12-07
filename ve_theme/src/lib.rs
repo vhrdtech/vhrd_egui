@@ -75,7 +75,6 @@ pub mod panel;
 mod perforation;
 pub mod props;
 pub mod settings;
-mod spectrum_button;
 pub mod split;
 mod status;
 mod tokens;
@@ -98,7 +97,6 @@ pub use gradient_button::{GradientButton, SLANT, cover_polygon};
 pub use look::{Look, omarchy_colors_path};
 pub use motion::Motion;
 pub use perforation::{HOLES_DEFAULT, HOLES_MAX, LightStyle, PerforatedLight};
-pub use spectrum_button::SpectrumButton;
 pub use status::{STATUS_GLYPHS, StatusGlyph, status_glyph, status_icon, status_icon_with};
 pub use tokens::{
     Chrome, DebugBadge, Density, Elevation, Figure, Pair, Palette, Perforation, Radius, Ramp,

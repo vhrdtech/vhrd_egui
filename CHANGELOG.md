@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** `ve_theme::SpectrumButton` and its gallery row are gone (THM-29).
+
 ## [0.48.0] - 2026-12-07
 
 ### Added

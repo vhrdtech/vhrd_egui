@@ -18,8 +18,6 @@ mod loading;
 mod motion;
 #[path = "ui/paint.rs"]
 mod paint;
-#[path = "ui/spectrum_button.rs"]
-mod spectrum_button;
 #[cfg(feature = "icons")]
 #[path = "ui/topbar.rs"]
 mod topbar;
