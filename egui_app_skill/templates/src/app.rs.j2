@@ -4,9 +4,6 @@
 //! *visual* layout state (persisted), *transient* caches and connections (rebuilt at start, never saved).
 
 use eframe::egui;
-use std::time::Duration;
-
-use ve_basics::trim::{self, TrimLevel};
 use ve_basics::{AppMenu, AppMenuAction, BuildInfo, StartupGuard, copyable_label, hover_link};
 use ve_shell::{ResumeGuard, ResumeSettings};
 
@@ -30,12 +27,7 @@ pub struct App {
     /// The return from hidden or swapped out: presence, prefetch, the warm gate behind `ve_shell::resume::part`
     /// (vhrd_egui CHR-32). Transient: never saved.
     resume: ResumeGuard,
-    /// A trim ran in this stretch of being surely hidden.
-    trimmed_hidden: bool,
 }
-
-/// Trim the memory the app can rebuild once it was surely hidden this long (vhrd_egui BAS-13).
-const TRIM_AFTER_HIDDEN: Duration = Duration::from_secs(30);
 
 impl App {
     /// Build the app from eframe's creation context; `guard` is the startup crash guard from `main`
@@ -52,25 +44,6 @@ impl App {
             guard,
             recovered,
             resume: ResumeGuard::new(ResumeSettings::default()),
-            trimmed_hidden: false,
-        }
-    }
-
-    /// The frame's facts, also while the window is hidden and nothing is drawn: the presence, the return's stages
-    /// and the trim of a long hide. Parts that own rebuildable memory register a `ve_basics::trim::Trimmer` in the
-    /// context; `trim::run` drops what they hold.
-    fn watch_presence(&mut self, ctx: &egui::Context) {
-        self.resume.frame(ctx);
-        let Some(presence) = self.resume.presence().filter(|p| p.surely_hidden()) else {
-            self.trimmed_hidden = false;
-            return;
-        };
-        let hidden_for = presence.since.elapsed();
-        if hidden_for < TRIM_AFTER_HIDDEN {
-            ctx.request_repaint_after(TRIM_AFTER_HIDDEN - hidden_for);
-        } else if !self.trimmed_hidden {
-            self.trimmed_hidden = true;
-            trim::run(ctx, TrimLevel::Hidden);
         }
     }
 
@@ -132,7 +105,9 @@ impl App {
 impl eframe::App for App {
     // eframe calls `logic` before every `ui`, and alone while the window is occluded or minimized.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.watch_presence(ctx);
+        // presence, the return's stages and the trim of a long hide (`ResumeSettings::trim_after`); parts that hold
+        // rebuildable memory register a `ve_basics::trim::Trimmer` in the context
+        self.resume.frame(ctx);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
