@@ -13,10 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use egui::{Rect, pos2, vec2};
 use serde_json::Value;
-
-use crate::position::{Placement, PositionProvider};
 
 /// Ask again this often even without an event (a missed one, an animation that ended).
 const REFRESH: Duration = Duration::from_secs(1);
@@ -27,22 +24,37 @@ const SETTLE: Duration = Duration::from_millis(15);
 /// A request that takes longer than this is given up.
 const REQUEST_TIMEOUT: Duration = Duration::from_millis(500);
 
+/// Where Hyprland shows the window of a process.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Window {
+    /// Its top-left corner relative to its monitor's, in Hyprland's logical pixels.
+    pub at: [f32; 2],
+    /// Its size, in the same unit.
+    pub size: [f32; 2],
+    /// Its monitor's size, in the same unit; a quarter turn swaps the sides.
+    pub monitor: [f32; 2],
+    /// Name of the monitor (`DP-1`, `eDP-1`).
+    pub output: Option<String>,
+    /// It floats: dragging it sends no event.
+    pub floating: bool,
+}
+
 #[derive(Default)]
 struct Shared {
-    placement: Mutex<Option<Placement>>,
+    window: Mutex<Option<Window>>,
     stop: AtomicBool,
 }
 
 impl Shared {
-    fn get(&self) -> Option<Placement> {
-        self.placement.lock().ok().and_then(|p| p.clone())
+    fn get(&self) -> Option<Window> {
+        self.window.lock().ok().and_then(|w| w.clone())
     }
 
     /// Store a new answer; returns whether it differs from the last one.
-    fn set(&self, placement: Option<Placement>) -> bool {
-        match self.placement.lock() {
-            Ok(mut current) if *current != placement => {
-                *current = placement;
+    fn set(&self, window: Option<Window>) -> bool {
+        match self.window.lock() {
+            Ok(mut current) if *current != window => {
+                *current = window;
                 true
             }
             _ => false,
@@ -98,8 +110,9 @@ impl Drop for Hyprland {
     }
 }
 
-impl PositionProvider for Hyprland {
-    fn placement(&self) -> Option<Placement> {
+impl Hyprland {
+    /// The window's place as last answered, `None` while it is not known (not found, Hyprland gone).
+    pub fn window(&self) -> Option<Window> {
         self.shared.get()
     }
 }
@@ -115,10 +128,10 @@ fn request(socket: &Path, command: &str) -> std::io::Result<String> {
     Ok(answer)
 }
 
-fn query(socket: &Path, pid: u32) -> Option<(Placement, bool)> {
+fn query(socket: &Path, pid: u32) -> Option<Window> {
     let clients = request(socket, "j/clients").ok()?;
     let monitors = request(socket, "j/monitors").ok()?;
-    placement_from(&clients, &monitors, pid)
+    window_from(&clients, &monitors, pid)
 }
 
 /// The listener thread: ask, wait for an event (or the refresh time), ask again; ends when the provider is
@@ -128,8 +141,8 @@ fn listen(shared: &Shared, request_socket: &Path, events: UnixStream, pid: u32, 
     let mut line = Vec::new();
     loop {
         let answer = query(request_socket, pid);
-        let floating = answer.as_ref().is_some_and(|(_, floating)| *floating);
-        if shared.set(answer.map(|(placement, _)| placement)) {
+        let floating = answer.as_ref().is_some_and(|w| w.floating);
+        if shared.set(answer) {
             wake();
         }
         let wait = if floating { REFRESH_FLOATING } else { REFRESH };
@@ -190,17 +203,17 @@ fn number(value: &Value, key: &str) -> Option<f32> {
     value.get(key)?.as_f64().map(|v| v as f32)
 }
 
-fn pair(value: &Value, key: &str) -> Option<egui::Vec2> {
+fn pair(value: &Value, key: &str) -> Option<[f32; 2]> {
     let pair = value.get(key)?.as_array()?;
-    Some(vec2(
+    Some([
         pair.first()?.as_f64()? as f32,
         pair.get(1)?.as_f64()? as f32,
-    ))
+    ])
 }
 
-/// The place of the window of process `pid` from the answers to `j/clients` and `j/monitors`, and whether
-/// it floats. With several windows of the process, the one focused last.
-pub(crate) fn placement_from(clients: &str, monitors: &str, pid: u32) -> Option<(Placement, bool)> {
+/// The place of the window of process `pid` from the answers to `j/clients` and `j/monitors`. With several
+/// windows of the process, the one focused last.
+pub(crate) fn window_from(clients: &str, monitors: &str, pid: u32) -> Option<Window> {
     let clients: Value = serde_json::from_str(clients).ok()?;
     let monitors: Value = serde_json::from_str(monitors).ok()?;
     let flag = |c: &Value, key: &str| c.get(key).and_then(Value::as_bool);
@@ -221,9 +234,12 @@ pub(crate) fn placement_from(clients: &str, monitors: &str, pid: u32) -> Option<
         .as_array()?
         .iter()
         .find(|m| m.get("id").and_then(Value::as_i64) == Some(monitor_id))?;
-    let origin = vec2(number(monitor, "x")?, number(monitor, "y")?);
+    let origin = [number(monitor, "x")?, number(monitor, "y")?];
     let scale = number(monitor, "scale").filter(|s| *s > 0.0).unwrap_or(1.0);
-    let mut logical = vec2(number(monitor, "width")?, number(monitor, "height")?) / scale;
+    let mut logical = [
+        number(monitor, "width")? / scale,
+        number(monitor, "height")? / scale,
+    ];
     // Transforms 1, 3, 5 and 7 are the quarter turns: width and height swap.
     if monitor
         .get("transform")
@@ -232,20 +248,21 @@ pub(crate) fn placement_from(clients: &str, monitors: &str, pid: u32) -> Option<
         % 2
         == 1
     {
-        logical = vec2(logical.y, logical.x);
+        logical = [logical[1], logical[0]];
     }
-    if size.x <= 0.0 || size.y <= 0.0 || logical.x <= 0.0 || logical.y <= 0.0 {
+    if size[0] <= 0.0 || size[1] <= 0.0 || logical[0] <= 0.0 || logical[1] <= 0.0 {
         return None;
     }
-    let placement = Placement {
-        window: Rect::from_min_size(pos2(at.x - origin.x, at.y - origin.y), size),
+    Some(Window {
+        at: [at[0] - origin[0], at[1] - origin[1]],
+        size,
         monitor: logical,
         output: monitor
             .get("name")
             .and_then(Value::as_str)
             .map(str::to_owned),
-    };
-    Some((placement, flag(client, "floating") == Some(true)))
+        floating: flag(client, "floating") == Some(true),
+    })
 }
 
 #[cfg(test)]
@@ -277,46 +294,40 @@ mod tests {
 
     #[test]
     fn our_window_on_its_monitor() {
-        let (p, floating) = placement_from(&clients(200, false), MONITORS, 42).expect("found");
-        assert_eq!(
-            p.window,
-            Rect::from_min_size(pos2(200.0, 123.0), vec2(640.0, 400.0))
-        );
-        assert_eq!(
-            p.monitor,
-            vec2(1280.0, 800.0),
-            "physical size over the scale"
-        );
-        assert_eq!(p.output.as_deref(), Some("eDP-1"));
-        assert!(!floating);
+        let w = window_from(&clients(200, false), MONITORS, 42).expect("found");
+        assert_eq!(w.at, [200.0, 123.0]);
+        assert_eq!(w.size, [640.0, 400.0]);
+        assert_eq!(w.monitor, [1280.0, 800.0], "physical size over the scale");
+        assert_eq!(w.output.as_deref(), Some("eDP-1"));
+        assert!(!w.floating);
         assert!(
-            placement_from(&clients(200, true), MONITORS, 42)
+            window_from(&clients(200, true), MONITORS, 42)
                 .expect("found")
-                .1
+                .floating
         );
     }
 
     #[test]
     fn a_second_rotated_monitor() {
         let clients = r#"[{"pid": 42, "at": [1380, 60], "size": [400, 300], "monitor": 1}]"#;
-        let (p, _) = placement_from(clients, MONITORS, 42).expect("found");
-        assert_eq!(p.window.min, pos2(100.0, 60.0), "relative to the monitor");
+        let w = window_from(clients, MONITORS, 42).expect("found");
+        assert_eq!(w.at, [100.0, 60.0], "relative to the monitor");
         assert_eq!(
-            p.monitor,
-            vec2(1080.0, 1920.0),
+            w.monitor,
+            [1080.0, 1920.0],
             "a quarter turn swaps the sides"
         );
-        assert_eq!(p.output.as_deref(), Some("DP-1"));
+        assert_eq!(w.output.as_deref(), Some("DP-1"));
     }
 
     #[test]
     fn nonsense_is_no_answer() {
-        assert!(placement_from("", MONITORS, 42).is_none());
-        assert!(placement_from("{}", "[]", 42).is_none());
-        assert!(placement_from(&clients(0, false), "[]", 42).is_none());
-        assert!(placement_from(&clients(0, false), MONITORS, 43).is_none());
+        assert!(window_from("", MONITORS, 42).is_none());
+        assert!(window_from("{}", "[]", 42).is_none());
+        assert!(window_from(&clients(0, false), "[]", 42).is_none());
+        assert!(window_from(&clients(0, false), MONITORS, 43).is_none());
         let empty = r#"[{"pid": 42, "at": [0, 0], "size": [0, 0], "monitor": 0}]"#;
-        assert!(placement_from(empty, MONITORS, 42).is_none());
+        assert!(window_from(empty, MONITORS, 42).is_none());
     }
 
     fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
@@ -367,11 +378,8 @@ mod tests {
         .expect("connects to the fake");
         let (mut event_stream, _) = events.accept().expect("the provider listens");
 
-        wait_until("the first answer", || provider.placement().is_some());
-        assert_eq!(
-            provider.placement().expect("placed").window.min,
-            pos2(200.0, 123.0)
-        );
+        wait_until("the first answer", || provider.window().is_some());
+        assert_eq!(provider.window().expect("placed").at, [200.0, 123.0]);
         assert_eq!(woken.load(Ordering::Relaxed), 1);
 
         x.store(520, Ordering::Relaxed);
@@ -379,14 +387,12 @@ mod tests {
             .write_all(b"activewindow>>kitty,term\nmovewindowv2>>abc,2,two\n")
             .expect("send events");
         wait_until("the move is seen", || {
-            provider
-                .placement()
-                .is_some_and(|p| p.window.min.x == 520.0)
+            provider.window().is_some_and(|w| w.at[0] == 520.0)
         });
         assert_eq!(woken.load(Ordering::Relaxed), 2, "one wake for the burst");
 
         drop(event_stream);
-        wait_until("Hyprland gone: no place", || provider.placement().is_none());
+        wait_until("Hyprland gone: no place", || provider.window().is_none());
 
         drop(provider);
         std::fs::remove_dir_all(&dir).expect("clean up");
@@ -423,11 +429,12 @@ mod real {
         )
         .expect("Hyprland's sockets answer");
         let start = std::time::Instant::now();
-        while provider.placement().is_none() && start.elapsed() < Duration::from_secs(3) {
+        while provider.window().is_none() && start.elapsed() < Duration::from_secs(3) {
             std::thread::sleep(Duration::from_millis(10));
         }
-        let placement = provider.placement().expect("the window is found");
-        println!("{placement:?} after {:?}", start.elapsed());
-        assert!(placement.monitor.x > 0.0 && placement.window.width() > 0.0);
+        let window = provider.window().expect("the window is found");
+        println!("{window:?} after {:?}", start.elapsed());
+        assert!(window.monitor[0] > 0.0, "a monitor with a width");
+        assert!(window.size[0] > 0.0, "a window with a width");
     }
 }

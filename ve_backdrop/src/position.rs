@@ -29,3 +29,21 @@ impl PositionProvider for Placement {
         Some(self.clone())
     }
 }
+
+#[cfg(all(feature = "glass", unix))]
+impl From<crate::hyprland::Window> for Placement {
+    fn from(w: crate::hyprland::Window) -> Self {
+        Self {
+            window: Rect::from_min_size(w.at.into(), w.size.into()),
+            monitor: w.monitor.into(),
+            output: w.output,
+        }
+    }
+}
+
+#[cfg(all(feature = "glass", unix))]
+impl PositionProvider for crate::hyprland::Hyprland {
+    fn placement(&self) -> Option<Placement> {
+        self.window().map(Placement::from)
+    }
+}
