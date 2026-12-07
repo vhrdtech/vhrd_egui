@@ -1288,3 +1288,117 @@ fn the_folded_badge_names_the_build() {
         "the commit in the tooltip"
     );
 }
+
+// -------------------------------------------------------------------------------------------------------
+// Folded menus over a body
+
+/// A folded bar, `width` wide at `ppp`, over a body that senses clicks and drags as an app's tabs, scroll
+/// areas and panel edges do. The cell says whether the body had the pointer in the last frame.
+fn over_body(width: f32, ppp: f32) -> (Harness<'static>, Rc<Cell<bool>>) {
+    let under = Rc::new(Cell::new(false));
+    let seen = under.clone();
+    let mut acts = actions();
+    let bar = Bar::default();
+    let mut h = Harness::builder()
+        .with_size(vec2(width, 480.0))
+        .with_pixels_per_point(ppp)
+        .with_step_dt(STEP_DT)
+        .with_theme(Theme::Dark)
+        .build_ui(move |ui| {
+            let full = ui.ctx().viewport_rect();
+            let t = Tokens::of_ui(ui);
+            ui.allocate_ui(vec2(full.width(), t.chrome.top_bar), |ui| {
+                let brand = Brand::new("eventfull", &bar.info).logo(Logo::Placeholder("ef"));
+                TopBar::new(&brand, &bar.settings)
+                    .menus(&mut acts)
+                    .document("bench-18nov2026.efp", true)
+                    .globals(bar.globals)
+                    .show(ui);
+            });
+            let body = egui::Rect::from_min_max(pos2(0.0, t.chrome.top_bar), full.max);
+            let r = ui.interact(body, egui::Id::new("body"), egui::Sense::click_and_drag());
+            seen.set(r.hovered());
+        });
+    ve_theme::setup_with(&h.ctx, Tokens::dark(), Tokens::light());
+    h.run();
+    (h, under)
+}
+
+/// The visible area of the menu layer at `p`.
+fn menu_at(h: &Harness<'_>, p: Pos2) -> (egui::LayerId, egui::Rect) {
+    let layer = h.ctx.layer_id_at(p).expect("a layer at the pointer");
+    assert_eq!(layer.order, egui::Order::Foreground, "a menu at {p:?}");
+    let rect = h
+        .ctx
+        .memory(|m| m.area_rect(layer.id))
+        .expect("the menu's area");
+    (layer, rect)
+}
+
+/// Hovered widgets on another layer than the one at `p`, except those of the `above` layers.
+fn hovered_below(h: &Harness<'_>, p: Pos2, above: &[egui::LayerId]) -> Vec<egui::Rect> {
+    let top = h.ctx.layer_id_at(p);
+    let hovered: Vec<egui::Id> = h
+        .ctx
+        .interaction_snapshot(|s| s.hovered.iter().copied().collect());
+    hovered
+        .into_iter()
+        .filter_map(|id| h.ctx.read_response(id))
+        .filter(|r| Some(r.layer_id) != top && !above.contains(&r.layer_id))
+        .map(|r| r.rect)
+        .collect()
+}
+
+/// Folded, the pointer walks from File in the menu button's menu into File's submenu, rests on an entry,
+/// then runs down the submenu's left edge and along its bottom: both menus stay open in every frame and
+/// nothing under them gets the hover, the seam between the menus included (CHR-31).
+#[test]
+fn folded_menus_keep_the_hover_to_themselves() {
+    for (width, ppp) in [(700.0, 1.0), (700.0, 1.5), (560.0, 1.25)] {
+        let (mut h, under) = over_body(width, ppp);
+        open_menu_button(&mut h);
+        let file = button(&h, "File").expect("File in the menu button's menu");
+        let (root, root_rect) = menu_at(&h, file);
+        h.hover_at(file);
+        h.run_steps(4);
+        let open = button(&h, "Open").expect("File's submenu opens on hover");
+        let (sub, sub_rect) = menu_at(&h, open);
+        assert_ne!(sub, root, "the submenu has a layer of its own");
+        assert!(
+            sub_rect.left() >= root_rect.right(),
+            "{width} at {ppp}x: the submenu opens right of the menu"
+        );
+        let mut path: Vec<Pos2> = Vec::new();
+        let entry = pos2(open.x, file.y);
+        let steps = (entry.x - file.x).ceil() as usize;
+        path.extend((0..=steps).map(|i| file.lerp(entry, i as f32 / steps as f32)));
+        path.extend(std::iter::repeat_n(open, 10));
+        let (left, bottom) = (sub_rect.left() + 1.0, sub_rect.bottom() - 1.0);
+        let mut y = open.y;
+        while y < bottom {
+            path.push(pos2(left, y));
+            y += 1.0;
+        }
+        let mut x = left;
+        while x < sub_rect.right() - 1.0 {
+            path.push(pos2(x, bottom));
+            x += 1.0;
+        }
+        for p in path {
+            h.hover_at(p);
+            h.step();
+            let at = format!("{width} at {ppp}x, pointer {p:?}");
+            assert!(button(&h, PALETTE_ENTRY).is_some(), "{at}: the menu closed");
+            assert!(button(&h, "Save").is_some(), "{at}: File's submenu closed");
+            assert!(!under.get(), "{at}: the body under the menus has the hover");
+            // The submenu lies over the menu: only what is under the menu at the pointer counts.
+            let above: &[egui::LayerId] = match h.ctx.layer_id_at(p) {
+                Some(l) if l == root => &[sub],
+                Some(l) if l == sub => &[],
+                _ => continue,
+            };
+            let below = hovered_below(&h, p, above);
+            assert!(below.is_empty(), "{at}: hovered under the menu: {below:?}");
+        }
+    }
+}

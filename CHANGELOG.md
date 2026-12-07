@@ -9,6 +9,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_demo --stall-log MS` prints each frame over MS with faults and scopes; `Stall` implements `Display` (CHR-28).
 
+### Fixed
+
+- Folded top bar menus no longer let the hover through to tabs and panel edges under them (CHR-31).
+
 ## [0.52.0] - 2026-12-07
 
 ### Added

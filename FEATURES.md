@@ -2816,6 +2816,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     trim state; each pressure file watched or why not, its edges and averages.
   - Code: `ve_shell/src/resume.rs`, `ve_shell/src/lib.rs` (`logic_with`). Tests: `ve_shell/tests/it/resume.rs`,
     `ve_app/tests/ui.rs` (`surely_hidden_runs_widget_logic_without_ui`).
+- ✅ **CHR-31 folded-menu-hover-seep** (bug): with the menu row folded into the menu button, moving the pointer
+  over the menu and into a submenu lit up what lay under the menus (tabs, a side panel's edge, the bar's grip).
+  - Cause: egui's hit test lets the hover through to lower layers wherever no widget of the top layer covers the
+    pointer's interact radius: along a menu's edges and in the 2 point seam the pointer crosses into a submenu.
+  - Fix: each menu's ground holds the pointer, out to the interact radius and over the seam at its sides, under
+    its entries; the menu row's menus get the same ground.
+  - Code: `ve_theme/src/topbar/menus.rs` (`body`). Test: `ve_theme/tests/ui/topbar.rs`
+    (`folded_menus_keep_the_hover_to_themselves`).
 
 ## Bit layouts (`BITS`)
 
