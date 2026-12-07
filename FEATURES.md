@@ -2962,6 +2962,11 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
   - Code: `ve_os/src/prefetch/`, `ve_os/src/psi/mod.rs`, `ve_os_cli/src/main.rs`. Tests: unit tests per file
     (plan bounds, spans, gate, cancel), `ve_os/tests/it/prefetch.rs` (runs itself in its own scope; prints
     `skipped:` without swap room), `ve_os_cli/tests/it/`.
+- 🐛 **OS-8 rehearsal-keeps-hot-pages** (bug): the swap rehearsal (OS-3) understates a real switch-back. Its
+  frames took 1 major fault in total, against 135 to 430 on the first frame after reclaiming a hidden app's scope
+  in rounds. The one `memory.reclaim` pass runs while the window is still drawn, and the pages of its last frames
+  stay resident (23 of 27 MiB of anon went out). Fix: reclaim after the app went idle, in rounds until `VmSwap`
+  stops growing, and drop the mapped file pages too.
 
 ## Extracted from apps (`EXT`)
 
