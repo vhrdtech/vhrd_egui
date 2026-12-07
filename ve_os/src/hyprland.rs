@@ -141,6 +141,12 @@ impl Hyprland {
     pub fn window(&self) -> Option<Window> {
         self.owner.shared.get()
     }
+
+    /// Whether the window is shown and focused, as last answered, without copying the rest: for every frame.
+    pub fn desktop(&self) -> Option<crate::presence::DesktopFacts> {
+        let window = self.owner.shared.window.lock().ok()?;
+        window.as_ref().map(crate::presence::DesktopFacts::from)
+    }
 }
 
 /// The listener of the egui context `ctx`, connected on the first call ([`Hyprland::connect`], waking `ctx`
@@ -521,6 +527,13 @@ mod tests {
         wait_until("hidden after the switch", || {
             provider.window().is_some_and(|w| !w.shown)
         });
+        assert_eq!(
+            provider.desktop(),
+            Some(crate::presence::DesktopFacts {
+                shown: false,
+                focused: false
+            })
+        );
         assert_eq!(woken.load(Ordering::Relaxed), 3, "one wake for the switch");
         active.store(1, Ordering::Relaxed);
         event_stream
