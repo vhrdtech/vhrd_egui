@@ -7,6 +7,9 @@ use crate::error::{ParseError, ReadError, number, read_text};
 /// The most of a smaps file read: about 1 KiB per mapping, so room for some 60,000 mappings.
 pub const SMAPS_BYTES_MAX: u64 = 64 * 1024 * 1024;
 
+/// The most of a maps file read: about 100 bytes per mapping, room for [`MAPPINGS_MAX`].
+pub const MAPS_BYTES_MAX: u64 = 16 * 1024 * 1024;
+
 /// The most mappings parsed from one file.
 pub const MAPPINGS_MAX: usize = 100_000;
 
@@ -53,6 +56,10 @@ pub struct Mapping {
     pub end: u64,
     /// `rwxp` or `rwxs`.
     pub perms: String,
+    /// Where in the file it starts; 0 for anonymous memory.
+    pub offset: u64,
+    /// The file's inode; 0 for anonymous memory.
+    pub inode: u64,
     /// The file or the kernel's name for it; empty for plain anonymous memory.
     pub name: String,
     /// Resident (`Rss`).
@@ -67,6 +74,21 @@ impl Mapping {
     /// What it holds, from its name.
     pub fn kind(&self) -> MappingKind {
         MappingKind::of(&self.name)
+    }
+
+    /// Whether the process may read it (`r` in its permissions); a guard region is not.
+    pub fn is_readable(&self) -> bool {
+        self.perms.starts_with('r')
+    }
+
+    /// Whether it is private (`p`): written pages are the process's own, and swap when anonymous.
+    pub fn is_private(&self) -> bool {
+        self.perms.ends_with('p')
+    }
+
+    /// Whether it holds code (`x` in its permissions).
+    pub fn is_executable(&self) -> bool {
+        self.perms.as_bytes().get(2) == Some(&b'x')
     }
 
     /// Its size in the address space.
@@ -86,15 +108,16 @@ fn header(line: &str) -> Option<Mapping> {
     if perms.len() != 4 {
         return None;
     }
-    // offset, device, inode
-    for _ in 0..3 {
-        parts.next()?;
-    }
+    let offset = u64::from_str_radix(parts.next()?, 16).ok()?;
+    let _device = parts.next()?;
+    let inode = parts.next()?.parse().ok()?;
     let name = parts.next().unwrap_or("").trim_start().to_owned();
     Some(Mapping {
         start,
         end,
         perms: perms.to_owned(),
+        offset,
+        inode,
         name,
         ..Mapping::default()
     })
@@ -130,6 +153,17 @@ pub fn parse_smaps(text: &str) -> Result<Vec<Mapping>, ParseError> {
         }
     }
     Ok(out)
+}
+
+/// Parse a maps file (`/proc/PID/maps`: the smaps headers alone), at most [`MAPPINGS_MAX`] mappings; their
+/// sizes stay 0. Lines that are no mapping header are skipped.
+pub fn parse_maps(text: &str) -> Vec<Mapping> {
+    text.lines().filter_map(header).take(MAPPINGS_MAX).collect()
+}
+
+/// Read and parse a maps file. Far cheaper than smaps: the kernel walks no page tables for it.
+pub fn read_maps(path: &Path) -> Result<Vec<Mapping>, ReadError> {
+    read_text(path, MAPS_BYTES_MAX).map(|text| parse_maps(&text))
 }
 
 /// Read and parse a smaps file.
@@ -249,6 +283,11 @@ Swap:                  0 kB
         assert_eq!(maps[0].name, "/opt/app/bin/app");
         assert_eq!(maps[0].perms, "r-xp");
         assert_eq!(maps[0].size_bytes(), 0x40_0000);
+        assert_eq!(maps[0].offset, 0x2000);
+        assert_eq!(maps[0].inode, 102_625_879);
+        assert!(maps[0].is_executable() && maps[0].is_private() && maps[0].is_readable());
+        assert_eq!(maps[1].inode, 0);
+        assert!(!maps[1].is_executable());
         assert_eq!(maps[1].kind(), MappingKind::Heap);
         assert_eq!(maps[1].swap_bytes, 12_000 * 1024);
         assert_eq!(maps[2].name, "");
@@ -275,6 +314,22 @@ Swap:                  0 kB
     }
 
     #[test]
+    fn a_maps_file_is_the_headers_alone() {
+        let headers: String = SMAPS
+            .lines()
+            .filter(|l| header(l).is_some())
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let maps = parse_maps(&headers);
+        assert_eq!(maps.len(), 6);
+        assert_eq!(maps[4].offset, 0x10_0000);
+        assert_eq!(maps[4].perms, "rw-p");
+        assert_eq!(maps[4].rss_bytes, 0);
+        let guard = parse_maps("7f2000000000-7f2000001000 ---p 00000000 00:00 0 \n");
+        assert!(!guard[0].is_readable());
+    }
+
+    #[test]
     fn a_field_before_any_header_is_refused() {
         assert_eq!(
             parse_smaps("Rss: 4 kB\n"),
@@ -288,5 +343,11 @@ Swap:                  0 kB
         let maps = read_smaps(Path::new("/proc/self/smaps")).unwrap();
         assert!(maps.iter().any(|m| m.kind() == MappingKind::File));
         assert!(Breakdown::of(&maps).file_rss_bytes > 0);
+        let plain = read_maps(Path::new("/proc/self/maps")).unwrap();
+        assert!(
+            plain
+                .iter()
+                .any(|m| m.kind() == MappingKind::Heap || m.kind() == MappingKind::Anon)
+        );
     }
 }

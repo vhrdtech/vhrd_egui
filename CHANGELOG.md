@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_os::Prefetch` brings swapped memory back on 4 worker threads, bounded, with progress and cancel (OS-7).
+- `ve_os::HotSet` captures the resident pages before a hide, so a prefetch brings those back first (OS-7).
+- `ve_os prefetch-trial` measures how fast a prefetch brings a buffer back from swap per thread count (OS-7).
+- `ve_os::psi` reads memory pressure averages from `/proc/pressure/memory` (OS-7).
+
 ## [0.51.0] - 2026-12-07
 
 ### Added
