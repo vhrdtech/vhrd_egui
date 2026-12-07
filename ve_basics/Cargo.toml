@@ -40,3 +40,7 @@ test-support = []
 # the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)
 egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+
+# profiling is never called: phase-timing only turns on its profile-with-tracing feature for eframe's and egui's spans
+[package.metadata.cargo-machete]
+ignored = ["profiling"]
