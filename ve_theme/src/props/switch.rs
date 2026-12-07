@@ -218,7 +218,7 @@ impl Widget for Switch<'_> {
             let mark = Rect::from_center_size(knob.center(), Vec2::splat(SWITCH_KNOB * 0.8));
             p.add(Shape::line(
                 trace(&check_points(mark), k),
-                Stroke::new(t.stroke.medium, dim(t.legible(t.colors.primary, knob_fill))),
+                Stroke::new(t.stroke.medium, dim(knob_mark(&t, knob_fill))),
             ));
         }
 
@@ -227,6 +227,15 @@ impl Widget for Switch<'_> {
         self.common.finish(r)
     }
 }
+
+/// The colour of the check mark on a knob filled `knob`: `primary`, moved toward the colour that stands out
+/// most on the knob until it reaches [`MARK_CONTRAST_MIN`].
+fn knob_mark(t: &Tokens, knob: Color32) -> Color32 {
+    crate::contrast::ensure_contrast(t.colors.primary, knob, t.on(knob), MARK_CONTRAST_MIN)
+}
+
+/// The contrast a mark (a graphic, not text) keeps against what it is drawn on (WCAG 1.4.11).
+const MARK_CONTRAST_MIN: f32 = 3.0;
 
 /// The check mark's three points inside a box.
 fn check_points(b: Rect) -> [Pos2; 3] {
@@ -418,6 +427,16 @@ mod tests {
 
     fn path() -> [Pos2; 3] {
         [pos2(0.0, 0.0), pos2(3.0, 0.0), pos2(3.0, 4.0)]
+    }
+
+    /// The on knob is `text`; its mark must stand out from it in both themes
+    #[test]
+    fn the_knob_mark_stands_out_from_the_knob() {
+        for t in [Tokens::dark(), Tokens::light()] {
+            let knob = t.colors.text;
+            let k = crate::contrast::contrast(knob_mark(&t, knob), knob);
+            assert!(k >= MARK_CONTRAST_MIN, "mark on knob {knob:?}: {k:.2}");
+        }
     }
 
     #[test]

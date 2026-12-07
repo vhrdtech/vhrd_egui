@@ -848,8 +848,10 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   `disabled_because`; reads as a checkbox to accessibility tools.
   - Colours from `Tokens` only; time and easing from `ve_theme::motion` (`toggle`, `fade`), so slow and reduced
     motion apply. Shown in the gallery's props page, sub-pane Switches.
+  - The knob's mark keeps 3:1 against the knob (`knob_mark`, toward `Tokens::on`): `legible` pushed it toward
+    `text`, the knob's own colour, so it vanished in the dark theme.
   - Code: `ve_theme/src/props/switch.rs` (`Switch`). Tests: `ve_theme/tests/props/switch.rs` (click, disabled,
-    repaint only while moving, reduced motion).
+    repaint only while moving, reduced motion); `props::switch::tests::the_knob_mark_stands_out_from_the_knob`.
   - Design: P2605 `design/ui-sandbox-ideas.md`, block 7.
 - ✅ **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself (`trace`) over the toggle
   time and which bounces once on checking (out-back); an indeterminate bar (`indeterminate(true)`, a look only).

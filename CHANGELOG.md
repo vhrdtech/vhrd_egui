@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `props::Switch`: the check mark in the on knob shows in the dark theme; it was white on white (THM-25).
+
 ## [0.47.0] - 2026-12-07
 
 ### Added
