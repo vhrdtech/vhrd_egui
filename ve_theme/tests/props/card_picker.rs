@@ -129,7 +129,10 @@ fn cards_wrap() {
     let h = harness(380.0, 0);
     let (a, b) = (h.get_by_label("Fast").rect(), h.get_by_label("Lab").rect());
     assert!(b.top() > a.top() + CARD_HEIGHT, "two rows of cards");
-    assert!((a.height() - CARD_HEIGHT).abs() < 0.1, "one-line descriptions: {a:?}");
+    assert!(
+        (a.height() - CARD_HEIGHT).abs() < 0.1,
+        "one-line descriptions: {a:?}"
+    );
 }
 
 /// A description that needs two lines makes every card of the picker a caption line taller, never cut to one
@@ -153,7 +156,10 @@ fn a_long_description_makes_the_cards_taller() {
         );
     ve_theme::setup(&h.ctx);
     h.run();
-    let (a, b) = (h.get_by_label("Fast").rect(), h.get_by_label("Balanced").rect());
+    let (a, b) = (
+        h.get_by_label("Fast").rect(),
+        h.get_by_label("Balanced").rect(),
+    );
     assert!(a.height() > CARD_HEIGHT + 10.0, "{a:?}");
     assert_eq!(a.height(), b.height(), "cards of a picker are alike");
 }

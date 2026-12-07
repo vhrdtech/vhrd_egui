@@ -14,6 +14,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `props::DropZone`: an upload icon above the text, no fill at rest, larger radius (THM-35).
 - `props::IconExpandButton`: filled at rest without an edge (THM-27).
 - `GradientButton`: a plain button at rest; the label turns light only over the gradient (THM-28).
+- `loading`: spinner track and round head, ring `primary` → `primary_2` with round ends and %, pill skeleton lines (THM-30).
 
 ### Fixed
 

@@ -902,8 +902,10 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `.animated(false)` or `animation_time` 0 shows the still form (three-quarter ring, level dots, dotted track,
     grey rows) and stops the repaints. Every loader takes `.waiting_for(..)`: tooltip and accessible label;
     `ProgressRing` reports its percent.
-  - Sizes, colours from `Tokens`, tails and fills from THM-24's `paint::arc` and `paint::fill`. The second colour
-    `primary_2` does not exist yet (THM-28): the tail fades from `primary` alone.
+  - Sizes, colours from `Tokens`, tails and fills from THM-24's `paint::arc` and `paint::fill`. As the playground's:
+    the spinner runs over a dim `line` track with a round head; the ring fills `primary` → `primary_2` with round
+    ends and a smaller `%` after the number; the running bar's segment ends in `primary_2`; skeleton lines are
+    pills.
   - The bottom bar's job strip (CHR-5) does not use `RunningBar` yet.
   - Gallery: the Widgets sheet's *Loading* section, with a switch that runs the loaders (off by default).
   - Code: `ve_theme/src/loading.rs`. Tests: `loading::tests`; `ve_theme/tests/ui/loading.rs` (repaints, shared
