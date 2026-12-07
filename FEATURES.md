@@ -651,6 +651,20 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
     checks a recorded frame allocates nothing; `cargo bench -p ve_basics_benchmarks` measures the cost.
   - Missing: memory on the web (`performance.memory`) and the GPU's buffer bytes.
 
+- 🚧 **BAS-13 trim-registry**: memory the app can rebuild is dropped on request, with a report of each part's
+  bytes; piece S2 of the swap-resume plan.
+  - `trim::register(ctx, &Arc<impl Trimmer>)`: a part (name, `bytes`, `trim(level)`) joins the registry in the
+    egui context while its owner keeps the `Arc`. Levels: `TrimLevel::Hidden` (what the first frame back does
+    not need) and `Pressure` (everything rebuildable).
+  - `trim::run` trims every part, then `ve_alloc_count::trim()` (glibc `malloc_trim(0)`) and reads RSS; the
+    `TrimReport` holds each part's bytes before and after. `trim_parts` / `TrimReport::add` / `finish` let an
+    owner add parts it trims itself. `trim::parts` lists the bytes without trimming.
+  - egui's image loaders are a part of every registry: decoded images on Hidden, all on Pressure.
+  - Wasm-clean: the heap release says `Unsupported` there.
+  - Code: `ve_basics/src/trim.rs`, `ve_alloc_count/src/lib.rs` (`trim`, `HeapTrim`).
+  - Tests: `trim::tests` in `ve_basics/src/trim.rs`, `trim_runs_and_says_what_it_did` in `ve_alloc_count`.
+  - Missing: the trimmers of ve_theme, ve_gpu and ve_backdrop, `Widget::trim`, the shell's Memory section.
+
 ## Theme (`THM`)
 
 The VHRD design system, crate `ve_theme`, ideas from Rerun's `re_ui` (licence check in the crate docs). Apps opt

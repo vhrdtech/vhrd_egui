@@ -114,7 +114,10 @@ mod glibc {
 
     // SAFETY: the declaration matches glibc's `int malloc_trim(size_t pad)` (malloc.h). It takes no pointer and
     // keeps the allocator's own locking, so any call with any `pad` is sound: marked `safe`.
-    #[expect(unsafe_code, reason = "a foreign function declaration needs an unsafe extern block")]
+    #[expect(
+        unsafe_code,
+        reason = "a foreign function declaration needs an unsafe extern block"
+    )]
     unsafe extern "C" {
         pub(crate) safe fn malloc_trim(pad: usize) -> c_int;
     }
