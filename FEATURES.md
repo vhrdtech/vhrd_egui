@@ -175,7 +175,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     bar pages drive the window's own bars; the side panels are the window's own two, the right one showing every
     row state. The tiles page is the
     shell's own tiles of two small widgets (`pages/tiles.rs`), each tile under the frame-header tab bar (WID-14). A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
-    take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them.
+    take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them. The top bar holds
+    the one theme switch and the one command palette: no page draws its own.
   - `ve_demo --page NAME` starts at a page, `--socket PATH` points the SpaceMouse pages at another spacenavd,
     `--version` names the commit; completion through `COMPLETE=bash ve_demo`. The 3D view's camera is saved.
   - Kept apart: `ve_backdrop`'s `backdrop_playground` (real window transparency needs its own window; the page shares
@@ -184,7 +185,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_demo/src/lib.rs` (`Demo`, `App`, `places`), `ve_demo/src/pages/` (`Key`, `PAGES`, `Start`, `Page`).
   - Tests: `pages::tests` (every page has its place and command-line name); `ve_demo/tests/it/` holds the kittests
     built on the pages (`bits.rs`, `frame.rs`, `settle.rs`, `pie.rs`) and the app's (`shell.rs`: every page from
-    `--page`, a pick in the list, snapshots `nav_open`, `nav_rail`).
+    `--page`, a pick in the list, no page palette or theme switch, snapshots `nav_open`, `nav_rail`).
 - ✅ **PLT-15 screen-reader-feature**: the workspace takes eframe, egui and egui_kittest without default features;
   `ve_app`'s `screen_reader` feature (default on) forwards eframe's `accesskit`.
   - Why: AccessKit pulls the D-Bus stack (zbus) into every app and a clean build gets slower.
@@ -2544,7 +2545,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     disabled entry stays listed with its reason in the row, its tooltip and the footer.
   - Its selection plate glides (CHR-20); `ve_shell` opens it (CHR-22).
   - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in
-    `ve_theme/src/topbar/mod.rs` (`palette_from`). Shown on ve_demo's `widgets` page.
+    `ve_theme/src/topbar/mod.rs` (`palette_from`). ve_demo shows it from its top bar (CHR-22);
+    `PaletteGallery` is the sheet for an app's debug window.
   - Tests: `ve_theme/tests/ui/command_palette.rs`, snapshots `palette_*`; unit tests in `results.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
 - ✅ **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
