@@ -8,6 +8,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `paint_disabled_hatch`: disabled segments, cards and toggle chips are hatched, muted and take no hover (THM-41).
+- `UiExt::check` and `UiExt::switch`: the props check box and switch in one call (THM-45).
+
+### Changed
+
+- `props::Checkbox` squashes while pressed, as the switch's knob stretches (THM-26).
+- `props::ToggleChip` draws its box as an animated check box (THM-26).
 
 ### Fixed
 

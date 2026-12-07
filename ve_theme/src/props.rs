@@ -1591,7 +1591,7 @@ impl Widget for ToggleChip<'_> {
         let g = ui
             .painter()
             .layout_no_wrap(self.label.clone(), font, Color32::PLACEHOLDER);
-        let mark = t.type_scale.caption.size * 0.8;
+        let mark = switch::CHIP_BOX;
         let pad = t.space.m;
         let w = pad + mark + t.space.s + g.size().x + pad;
         let (rect, mut r) = ui.allocate_exact_size(
@@ -1648,20 +1648,16 @@ impl Widget for ToggleChip<'_> {
             let content = mrect.union(Rect::from_min_size(text_at, g.size()));
             crate::paint_disabled_hatch(ui.painter(), &t, rect, pill, &[content]);
         }
-        if on {
-            ui.painter().rect_filled(
-                mrect,
-                CornerRadius::same(t.radius.s),
-                if enabled { t.colors.focus } else { ink },
-            );
-        } else {
-            ui.painter().rect_stroke(
-                mrect,
-                CornerRadius::same(t.radius.s),
-                Stroke::new(t.stroke.thin, ink),
-                StrokeKind::Inside,
-            );
-        }
+        // The box is a check box's, animated the same way (THM-45).
+        let look = switch::CheckLook {
+            checked: on,
+            indeterminate: false,
+            enabled,
+            focused: r.has_focus(),
+            hover: crate::motion::fade(ui, r.id.with("hover"), enabled && r.hovered()),
+            press: switch::press(ui, &r, enabled),
+        };
+        switch::paint_check_box(ui, &t, theme, mrect, r.id, look);
         ui.painter().galley(text_at, g, ink);
         let label = self.label.clone();
         r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, enabled, on, &label));
