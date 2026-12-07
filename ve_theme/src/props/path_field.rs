@@ -30,7 +30,8 @@ type Validate<'a> = Box<dyn Fn(&str) -> Result<(), String> + 'a>;
 /// - Every step but the last is a link: a click returns the path through that step in
 ///   [`PathFieldResponse::picked`]; what to do with it (go there, open it) is the caller's. The last step is
 ///   plain text.
-/// - A click past the steps, or F2 while the field has focus, edits the whole path as text: Enter applies it
+/// - A click on the last step (the cursor goes to the char clicked), past the steps (the cursor at the end), or
+///   F2 while the field has focus, edits the whole path as text: Enter applies it
 ///   through the caller's [`PathField::validate`], Esc keeps the old one. A refused path keeps the box open with
 ///   the reason in the line under the field, which is reserved whenever there is a `validate`, so nothing jumps.
 /// - When the steps do not fit, the middle ones fold into a `…` step whose menu lists them all; the first step

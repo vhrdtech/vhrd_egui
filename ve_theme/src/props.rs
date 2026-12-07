@@ -792,9 +792,9 @@ type GetSet<'a> = Box<dyn 'a + FnMut(Option<f64>) -> f64>;
 
 /// A number in a dark rounded box. Drag sideways to change it (`speed` per point, Shift: a tenth of that), click
 /// or press Enter to type it (Enter or a click elsewhere sets it, Esc keeps the old value); `,` works as the
-/// decimal point. An optional unit sits at the right, an optional [`Axis`] chip at the left, whose colour the
-/// edge takes while the field has focus. Digits are tabular
-/// and the decimals fixed, so the number doesn't jump while it changes.
+/// decimal point; a click on the number puts the cursor there, a click beside it selects it all. An optional
+/// unit sits at the right, an optional [`Axis`] chip at the left, whose colour the edge takes while the field
+/// has focus. Digits are tabular and the decimals fixed, so the number doesn't jump while it changes.
 ///
 /// ```ignore
 /// ui.add(ScalarField::new(&mut rotation).unit("°").speed(0.5).range(-360.0..=360.0).decimals(1)
