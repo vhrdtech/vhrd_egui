@@ -306,14 +306,7 @@ pub(crate) fn draw<K: RowKey>(ui: &mut Ui, cx: &mut ListCx<'_, K>, flat: &Flat<'
                 pos2(x.max - cx.t.space.s, top + h),
             );
             // a rounded plate inset from the sides, the bar on the panel's edge outside it
-            glide::paint(
-                ui.painter(),
-                slot,
-                &cx.t,
-                plate,
-                cx.t.radius.m,
-                Some(x.min),
-            );
+            glide::paint(ui.painter(), slot, &cx.t, plate, cx.t.radius.m, Some(x.min));
         }
         for i in range {
             match &flat.items[i] {
