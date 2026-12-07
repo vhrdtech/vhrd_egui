@@ -30,7 +30,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 
 # The Hyprland listener for the window's place (glass); Unix sockets and a thread, so not on the web.
 [target.'cfg(unix)'.dependencies]
-ve_os = { path = "../ve_os", version = "0.51", optional = true }
+ve_os = { path = "../ve_os", version = "0.51", features = ["egui"], optional = true }
 
 # The workspace takes egui-wgpu without default features, so on the web wgpu would have no backend and egui-wgpu
 # would not compile: WebGPU only (no naga, no WebGL inside wgpu), as a dash's webgpu bundle has it (BACK-3).

@@ -7,6 +7,8 @@ Facts about the process and the OS around a vhrd egui app, for measuring what a 
 - `smaps`: the mappings of a process and a `Breakdown`: anonymous against file-backed memory, the mappings holding most, the most swapped.
 - `cgroup`: the process's cgroup v2, who shares it, `memory.reclaim`.
 - `rehearse`: the swap rehearsal. It pushes the app's memory to swap through its own cgroup's `memory.reclaim`, as real memory pressure would, then wakes the app and records the frames that bring it back. It runs only when the cgroup holds the app alone (`systemd-run --user --scope APP`); a systemd user scope belongs to the user, so it needs no root.
+- `presence`: whether the person can see the app (shown, in the background, hidden), from the window system, the desktop and an idle rule, each saying how sure it is.
+- `hyprland`: the window's place and whether its workspace is shown, from Hyprland's IPC sockets, kept by a listener thread.
 - `watch`: another process's main-thread faults, CPU and swap over time, without a change to that app. The `ve_os` command of `ve_os_cli` prints it.
 
-Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error. The crate depends on neither egui nor eframe, so `ve_shell` can take it.
+Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error. The crate does not depend on eframe, so `ve_shell` can take it; egui only with the feature `egui` (one Hyprland listener per egui context, facts from `egui::ViewportInfo`).

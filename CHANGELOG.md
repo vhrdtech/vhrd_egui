@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_os::presence`: shown, background or hidden from the window system, Hyprland and an idle rule, each sure or guessed (OS-5).
+- `ve_os::hyprland` says whether the window's workspace is shown and focused; `for_context` shares one listener per egui context (OS-5).
+
+### Removed
+
+- **Breaking:** `ve_backdrop::Hyprland`; the listener is now `ve_os::hyprland::Hyprland` (OS-5).
+
 ## [0.51.0] - 2026-12-07
 
 ### Added

@@ -2047,7 +2047,7 @@ backdrop_playground`.
   - `Settings::glass` draws the wallpaper under the grid, dimmed by the theme's background (`glass_dim` 0.97: a faint
     hint of it; `glass_blur` 0.0: no blur), so a window looks like frosted glass where the compositor does not blur.
     `Settings::background_opacity` below 1 is the real thing for a transparent window. Feature `glass` (default; pulls
-    `image` and `serde_json`).
+    `image` and, on Unix, `ve_os`).
   - Wallpaper (`wallpaper.rs`, `find`): `VE_WALLPAPER` or `Backdrop::set_wallpaper`; else on Linux omarchy's
     `current/background` link, hyprpaper.conf (per output), a running swaybg's command line, KDE's appletsrc, GNOME's
     gsettings (the dark variant in the dark theme); on Windows the `TranscodedWallpaper` file; on macOS System Events
@@ -2059,7 +2059,7 @@ backdrop_playground`.
     `glass_max_side` and `glass_max_alloc` cap the decoder. A blur or monitor change beyond a quantized step decodes
     again on the worker thread and keeps the picture shown meanwhile; `GlassStatus::Shown` reports the working
     resolution.
-  - Position (`position.rs`): egui's `inner_rect` on X11, Windows and macOS. On Hyprland `ve_backdrop::Hyprland` asks
+  - Position (`position.rs`): egui's `inner_rect` on X11, Windows and macOS. On Hyprland `ve_os::hyprland` (OS-5) asks
     the compositor's sockets (`j/clients` by pid, `j/monitors`: position, scale, rotation, output name) from a thread
     that listens on the event socket and asks again after every burst of events, a few times a second while the window
     floats (dragging sends no event), once a second otherwise. Other compositors plug in through the `PositionProvider`
@@ -2067,8 +2067,8 @@ backdrop_playground`.
     Wayland): the wallpaper is fitted to the window.
   - `Backdrop::glass_status` (`GlassStatus`, `text()`) says which file is shown, at what resolution, lined up or fitted,
     or why none; `reload_wallpaper` looks again. One textured rectangle, so it works on wgpu and glow.
-  - Tests: `wallpaper.rs` (parsers, blur, `working_width_follows_the_blur`); `glass.rs` (UV mapping); `hyprland.rs` (a
-    fake Hyprland on Unix sockets); `tests/ui.rs` (`glass_fits_the_wallpaper_to_the_window`,
+  - Tests: `wallpaper.rs` (parsers, blur, `working_width_follows_the_blur`); `glass.rs` (UV mapping); ve_os's
+    `hyprland.rs` (a fake Hyprland on Unix sockets); `tests/ui.rs` (`glass_fits_the_wallpaper_to_the_window`,
     `glass_lines_up_when_the_position_is_known`, `glass_without_a_wallpaper_falls_back`,
     `glass_at_no_blur_is_at_least_monitor_resolution`, `snapshot_glass_dark`, `snapshot_glass_light`); the ignored
     `real_hyprland` and `real_desktop` run against the desktop they are on (a wallpaper reads in 0.1 s in release, 4 s
@@ -2871,7 +2871,7 @@ goes"). A web crate: no clock, threads or files.
 ## OS facts (`OS`)
 
 What the process and the OS around an app do, for measuring a switch-back after swapping (`ve_os`, `ve_os_cli`).
-Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can take it.
+Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; egui only behind the feature `egui`.
 
 - ✅ **OS-1 proc-facts**: the process's own facts, parsed from procfs with every read bounded.
   - `ThreadFaults`: the calling thread's major and minor faults from `/proc/thread-self/stat`, kept open and read
@@ -2901,6 +2901,19 @@ Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can
     stderr, exit code 1) and quits.
   - Code: `ve_os/src/rehearse.rs`, `ve_shell/src/rehearse.rs`, `ve_demo/src/main.rs`. Tests: `rehearse.rs` unit
     tests in both, `ve_shell/tests/it/rehearse.rs`, `ve_demo/tests/it/cli.rs`.
+- ✅ **OS-5 window-presence**: whether the person can see the app: Shown, Background or Hidden, each source saying how
+  sure it is.
+  - Sources: the window system (`ViewportFacts` from egui's `ViewportInfo`: minimized and occluded are sure; winit
+    reports occlusion on X11 and macOS, on Wayland once winit PRs 4709 / 4710 land), the desktop (`DesktopFacts`
+    from Hyprland), the idle rule (unfocused without input: Background after `background_after`, a guess of Hidden
+    after `guess_hidden_after`).
+  - `Tracker::update` combines them: a sure Hidden wins, a sure shown gives Shown or Background, else the idle
+    rule's guess; `Change` on an edge, `next_change_in` for a wake-up, `reports` per source for the Debug window.
+  - Hyprland (`hyprland.rs`, moved from ve_backdrop): the listener also says whether the window's workspace is
+    shown on a powered monitor (`Window::shown`, `focused`); `for_context` (feature `egui`) keeps one listener per
+    egui context for presence and ve_backdrop's glass.
+  - Code: `ve_os/src/presence.rs`, `ve_os/src/hyprland.rs`. Tests: unit tests on a fake clock in `presence.rs`;
+    `hyprland.rs` (`shown_follows_the_workspace_power_and_group`, a fake Hyprland that switches workspaces).
 
 ## Extracted from apps (`EXT`)
 

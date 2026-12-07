@@ -1,10 +1,14 @@
-//! Window position from Hyprland, over its IPC sockets (no `hyprctl` process).
+//! The window's place and whether it is shown, from Hyprland over its IPC sockets (no `hyprctl` process).
 //!
 //! A thread listens on the event socket (`.socket2.sock`) and, whenever anything happens on the desktop,
-//! asks the request socket (`.socket.sock`) for `j/clients` (our window by pid: `at`, `size`, its monitor)
-//! and `j/monitors` (that monitor's position, size, scale, rotation and name). The UI thread only reads the
-//! last answer. Hyprland sends no event while a floating window is dragged, so while ours floats the
-//! thread also asks a few times per second.
+//! asks the request socket (`.socket.sock`) for `j/clients` (our window by pid: `at`, `size`, its monitor, its
+//! workspace, focus) and `j/monitors` (that monitor's position, size, scale, rotation, name, active workspaces
+//! and power). The UI thread only reads the last answer. Hyprland sends no event while a floating window is
+//! dragged, so while ours floats the thread also asks a few times per second.
+//!
+//! Hyprland is the one source on Wayland that knows for sure whether the window's workspace is shown:
+//! [`Window::shown`] feeds [`crate::presence`] (OS-5), the place feeds `ve_backdrop`'s glass. One listener serves
+//! both: [`Hyprland`] is a cheap handle, and with the feature `egui` [`for_context`] keeps one per egui context.
 
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -37,6 +41,20 @@ pub struct Window {
     pub output: Option<String>,
     /// It floats: dragging it sends no event.
     pub floating: bool,
+    /// Its workspace is the one shown on its monitor (or the special workspace open there), the monitor is
+    /// powered and the window is not a hidden tab of a group.
+    pub shown: bool,
+    /// It is shown and has the keyboard focus.
+    pub focused: bool,
+}
+
+impl From<&Window> for crate::presence::DesktopFacts {
+    fn from(w: &Window) -> Self {
+        Self {
+            shown: w.shown,
+            focused: w.focused,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -62,10 +80,22 @@ impl Shared {
     }
 }
 
-/// The window's place on a Hyprland desktop, kept up to date by a listener thread. Dropping it stops the
-/// thread.
-pub struct Hyprland {
+/// Stops the listener thread when the last handle goes.
+struct Owner {
     shared: Arc<Shared>,
+}
+
+impl Drop for Owner {
+    fn drop(&mut self) {
+        self.shared.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// The window's place on a Hyprland desktop, kept up to date by a listener thread. Clones share the thread;
+/// dropping the last one stops it.
+#[derive(Clone)]
+pub struct Hyprland {
+    owner: Arc<Owner>,
 }
 
 impl Hyprland {
@@ -97,24 +127,35 @@ impl Hyprland {
         let shared = Arc::new(Shared::default());
         let thread_shared = shared.clone();
         std::thread::Builder::new()
-            .name("ve_backdrop hyprland".to_owned())
+            .name("ve_os hyprland".to_owned())
             .spawn(move || listen(&thread_shared, &request, events, pid, &wake))
             .ok()?;
-        Some(Self { shared })
-    }
-}
-
-impl Drop for Hyprland {
-    fn drop(&mut self) {
-        self.shared.stop.store(true, Ordering::Relaxed);
+        Some(Self {
+            owner: Arc::new(Owner { shared }),
+        })
     }
 }
 
 impl Hyprland {
     /// The window's place as last answered, `None` while it is not known (not found, Hyprland gone).
     pub fn window(&self) -> Option<Window> {
-        self.shared.get()
+        self.owner.shared.get()
     }
+}
+
+/// The listener of the egui context `ctx`, connected on the first call ([`Hyprland::connect`], waking `ctx`
+/// on every change); `None`, also on every later call, when this is not Hyprland. Everything that asks
+/// Hyprland in one app (presence, `ve_backdrop`'s glass) shares its thread.
+#[cfg(feature = "egui")]
+pub fn for_context(ctx: &egui::Context) -> Option<Hyprland> {
+    let id = egui::Id::new("ve_os::hyprland");
+    if let Some(known) = ctx.data(|d| d.get_temp::<Option<Hyprland>>(id)) {
+        return known;
+    }
+    let wake = ctx.clone();
+    let hyprland = Hyprland::connect(move || wake.request_repaint());
+    ctx.data_mut(|d| d.insert_temp(id, hyprland.clone()));
+    hyprland
 }
 
 /// One request on Hyprland's request socket: a connection per command, the answer is everything sent back.
@@ -211,8 +252,12 @@ fn pair(value: &Value, key: &str) -> Option<[f32; 2]> {
     ])
 }
 
+fn workspace_id(value: &Value, key: &str) -> Option<i64> {
+    value.get(key)?.get("id")?.as_i64()
+}
+
 /// The place of the window of process `pid` from the answers to `j/clients` and `j/monitors`. With several
-/// windows of the process, the one focused last.
+/// windows of the process, the one focused last, a hidden tab of a group only when there is no other.
 pub(crate) fn window_from(clients: &str, monitors: &str, pid: u32) -> Option<Window> {
     let clients: Value = serde_json::from_str(clients).ok()?;
     let monitors: Value = serde_json::from_str(monitors).ok()?;
@@ -221,11 +266,13 @@ pub(crate) fn window_from(clients: &str, monitors: &str, pid: u32) -> Option<Win
         .as_array()?
         .iter()
         .filter(|c| c.get("pid").and_then(Value::as_u64) == Some(u64::from(pid)))
-        .filter(|c| flag(c, "mapped") != Some(false) && flag(c, "hidden") != Some(true))
+        .filter(|c| flag(c, "mapped") != Some(false))
         .min_by_key(|c| {
-            c.get("focusHistoryID")
+            let focus = c
+                .get("focusHistoryID")
                 .and_then(Value::as_i64)
-                .unwrap_or(i64::MAX)
+                .unwrap_or(i64::MAX);
+            (flag(c, "hidden") == Some(true), focus)
         })?;
     let at = pair(client, "at")?;
     let size = pair(client, "size")?;
@@ -253,6 +300,15 @@ pub(crate) fn window_from(clients: &str, monitors: &str, pid: u32) -> Option<Win
     if size[0] <= 0.0 || size[1] <= 0.0 || logical[0] <= 0.0 || logical[1] <= 0.0 {
         return None;
     }
+    let workspace = workspace_id(client, "workspace");
+    let on_monitor = workspace.is_some()
+        && (workspace == workspace_id(monitor, "activeWorkspace")
+            || workspace == workspace_id(monitor, "specialWorkspace"));
+    let shown = on_monitor
+        && flag(client, "hidden") != Some(true)
+        && flag(monitor, "dpmsStatus") != Some(false)
+        && flag(monitor, "disabled") != Some(true);
+    let focused = shown && client.get("focusHistoryID").and_then(Value::as_i64) == Some(0);
     Some(Window {
         at: [at[0] - origin[0], at[1] - origin[1]],
         size,
@@ -262,6 +318,8 @@ pub(crate) fn window_from(clients: &str, monitors: &str, pid: u32) -> Option<Win
             .and_then(Value::as_str)
             .map(str::to_owned),
         floating: flag(client, "floating") == Some(true),
+        shown,
+        focused,
     })
 }
 
@@ -273,9 +331,29 @@ mod tests {
     use std::time::Instant;
 
     const MONITORS: &str = r#"[
-        {"id": 0, "name": "eDP-1", "width": 2560, "height": 1600, "x": 0, "y": 0, "scale": 2.0, "transform": 0},
-        {"id": 1, "name": "DP-1", "width": 1920, "height": 1080, "x": 1280, "y": 0, "scale": 1.0, "transform": 1}
+        {"id": 0, "name": "eDP-1", "width": 2560, "height": 1600, "x": 0, "y": 0, "scale": 2.0, "transform": 0,
+         "activeWorkspace": {"id": 1}, "specialWorkspace": {"id": 0}, "dpmsStatus": true},
+        {"id": 1, "name": "DP-1", "width": 1920, "height": 1080, "x": 1280, "y": 0, "scale": 1.0, "transform": 1,
+         "activeWorkspace": {"id": 2}, "specialWorkspace": {"id": 0}, "dpmsStatus": true}
     ]"#;
+
+    /// One monitor showing workspace `active` (and the special workspace `special`, 0 for none).
+    fn monitor(active: i64, special: i64, dpms: bool) -> String {
+        format!(
+            r#"[{{"id": 0, "name": "eDP-1", "width": 1920, "height": 1080, "x": 0, "y": 0, "scale": 1.0,
+              "activeWorkspace": {{"id": {active}}}, "specialWorkspace": {{"id": {special}}},
+              "dpmsStatus": {dpms}}}]"#
+        )
+    }
+
+    /// Our window on workspace `workspace` of monitor 0.
+    fn ours(workspace: i64, hidden: bool, focus: i64) -> String {
+        format!(
+            r#"[{{"pid": 42, "at": [10, 10], "size": [400, 300], "monitor": 0, "mapped": true,
+              "hidden": {hidden}, "floating": false, "focusHistoryID": {focus},
+              "workspace": {{"id": {workspace}}}}}]"#
+        )
+    }
 
     fn clients(x: i32, floating: bool) -> String {
         format!(
@@ -285,9 +363,9 @@ mod tests {
             {{"pid": 42, "at": [5, 5], "size": [50, 50], "monitor": 0, "mapped": true, "hidden": true,
               "floating": false, "focusHistoryID": 0}},
             {{"pid": 42, "at": [900, 40], "size": [300, 200], "monitor": 0, "mapped": true, "hidden": false,
-              "floating": false, "focusHistoryID": 5}},
+              "floating": false, "focusHistoryID": 5, "workspace": {{"id": 1}}}},
             {{"pid": 42, "at": [{x}, 123], "size": [640, 400], "monitor": 0, "mapped": true, "hidden": false,
-              "floating": {floating}, "focusHistoryID": 1}}
+              "floating": {floating}, "focusHistoryID": 1, "workspace": {{"id": 1}}}}
             ]"#
         )
     }
@@ -300,6 +378,8 @@ mod tests {
         assert_eq!(w.monitor, [1280.0, 800.0], "physical size over the scale");
         assert_eq!(w.output.as_deref(), Some("eDP-1"));
         assert!(!w.floating);
+        assert!(w.shown, "on the monitor's active workspace");
+        assert!(!w.focused, "another window was focused after it");
         assert!(
             window_from(&clients(200, true), MONITORS, 42)
                 .expect("found")
@@ -318,6 +398,40 @@ mod tests {
             "a quarter turn swaps the sides"
         );
         assert_eq!(w.output.as_deref(), Some("DP-1"));
+    }
+
+    /// OS-5: shown only on the monitor's active or open special workspace, on a powered monitor, as the
+    /// group's shown tab; focused only while shown.
+    #[test]
+    fn shown_follows_the_workspace_power_and_group() {
+        let at = |clients: &str, monitors: &str| {
+            let w = window_from(clients, monitors, 42).expect("found");
+            (w.shown, w.focused)
+        };
+        assert_eq!(at(&ours(3, false, 0), &monitor(3, 0, true)), (true, true));
+        assert_eq!(
+            at(&ours(3, false, 0), &monitor(2, 0, true)),
+            (false, false),
+            "another workspace shown: not focused either, whatever the history says"
+        );
+        assert_eq!(
+            at(&ours(-98, false, 0), &monitor(2, -98, true)),
+            (true, true),
+            "the special workspace open over the active one"
+        );
+        assert_eq!(
+            at(&ours(3, false, 0), &monitor(3, 0, false)),
+            (false, false),
+            "screen off"
+        );
+        assert_eq!(
+            at(&ours(3, true, 0), &monitor(3, 0, true)),
+            (false, false),
+            "a hidden tab"
+        );
+        assert_eq!(at(&ours(3, false, 2), &monitor(3, 0, true)), (true, false));
+        let no_workspace = r#"[{"pid": 42, "at": [0, 0], "size": [9, 9], "monitor": 0}]"#;
+        assert_eq!(at(no_workspace, &monitor(3, 0, true)), (false, false));
     }
 
     #[test]
@@ -345,7 +459,7 @@ mod tests {
     /// test writes events to. The provider follows an event, and forgets the place when Hyprland goes away.
     #[test]
     fn follows_events_from_a_fake_hyprland() {
-        let dir = std::env::temp_dir().join(format!("ve_backdrop_hypr_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ve_os_hypr_{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temp dir");
         let request_path = dir.join(".socket.sock");
         let events_path = dir.join(".socket2.sock");
@@ -353,8 +467,10 @@ mod tests {
         let _ = std::fs::remove_file(&events_path);
 
         let x = Arc::new(AtomicI32::new(200));
+        let active = Arc::new(AtomicI32::new(1));
         let requests = UnixListener::bind(&request_path).expect("request socket");
         let server_x = x.clone();
+        let server_active = active.clone();
         std::thread::spawn(move || {
             for stream in requests.incoming() {
                 let Ok(mut stream) = stream else { break };
@@ -362,7 +478,13 @@ mod tests {
                 let n = stream.read(&mut command).unwrap_or(0);
                 let answer = match &command[..n] {
                     b"j/clients" => clients(server_x.load(Ordering::Relaxed), false),
-                    b"j/monitors" => MONITORS.to_owned(),
+                    b"j/monitors" => MONITORS.replace(
+                        r#""activeWorkspace": {"id": 1}"#,
+                        &format!(
+                            r#""activeWorkspace": {{"id": {}}}"#,
+                            server_active.load(Ordering::Relaxed)
+                        ),
+                    ),
                     _ => "unknown request".to_owned(),
                 };
                 let _ = stream.write_all(answer.as_bytes());
@@ -391,6 +513,28 @@ mod tests {
         });
         assert_eq!(woken.load(Ordering::Relaxed), 2, "one wake for the burst");
 
+        // OS-5: a workspace switch is seen within one event.
+        active.store(2, Ordering::Relaxed);
+        event_stream
+            .write_all(b"workspacev2>>2,2\n")
+            .expect("send the switch");
+        wait_until("hidden after the switch", || {
+            provider.window().is_some_and(|w| !w.shown)
+        });
+        assert_eq!(woken.load(Ordering::Relaxed), 3, "one wake for the switch");
+        active.store(1, Ordering::Relaxed);
+        event_stream
+            .write_all(b"workspacev2>>1,1\n")
+            .expect("send the switch back");
+        wait_until("shown after the switch back", || {
+            provider.window().is_some_and(|w| w.shown)
+        });
+        assert_eq!(
+            woken.load(Ordering::Relaxed),
+            4,
+            "one wake for the switch back"
+        );
+
         drop(event_stream);
         wait_until("Hyprland gone: no place", || provider.window().is_none());
 
@@ -400,7 +544,7 @@ mod tests {
 
     #[test]
     fn no_socket_no_provider() {
-        let missing = std::env::temp_dir().join("ve_backdrop_no_such_socket");
+        let missing = std::env::temp_dir().join("ve_os_no_such_socket");
         assert!(Hyprland::with_sockets(missing.clone(), &missing, 1, || {}).is_none());
     }
 }
@@ -410,7 +554,7 @@ mod real {
     use super::*;
 
     /// Against the Hyprland this runs under, for the window of process `VE_TEST_PID`:
-    /// `VE_TEST_PID=$(hyprctl activewindow -j | jq .pid) cargo test -p ve_backdrop real_hyprland -- --ignored --nocapture`
+    /// `VE_TEST_PID=$(hyprctl activewindow -j | jq .pid) cargo test -p ve_os real_hyprland -- --ignored --nocapture`
     #[test]
     #[ignore = "needs a running Hyprland and VE_TEST_PID"]
     fn real_hyprland() {

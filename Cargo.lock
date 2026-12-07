@@ -4026,6 +4026,7 @@ dependencies = [
 name = "ve_os"
 version = "0.51.0"
 dependencies = [
+ "egui",
  "rustix 1.1.4",
  "serde_json",
 ]
