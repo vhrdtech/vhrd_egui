@@ -1,6 +1,7 @@
-//! Pointer work on the property fields (THM-42, THM-43): a click on a field's text puts the
+//! Pointer work on the property fields (THM-42, THM-43, THM-44): a click on a field's text puts the
 //! cursor at that char with nothing selected, a click in its free space selects the whole value, a drag over
-//! the text selects that range; the vec field's edge in its axis colour, drawn on top of the band.
+//! the text selects that range; the vec field's edge in its axis colour, drawn on top of the band; one hover
+//! state for the whole path field.
 
 use egui::epaint::{ClippedShape, ColorMode, RectShape, Shape, TextShape};
 use egui::text::CCursor;
@@ -332,4 +333,51 @@ fn vec_edge_meets_the_band_in_the_axis_colour() {
     assert!(ei > bi, "the focus edge is drawn over the band's part");
     assert!((edge_left(&edge) - band.right()).abs() <= 0.5);
     assert_eq!(edge_color(&edge), colors[1], "focus edge in the Y colour");
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The path field's hover
+
+/// The stroke colour of the path field's box.
+fn path_box_stroke<S>(h: &Harness<'_, S>, field: Rect) -> Color32 {
+    shapes(h)
+        .into_iter()
+        .find_map(|s| match s {
+            Shape::Rect(r) if r.rect == field && r.stroke.width > 0.0 => Some(r.stroke.color),
+            _ => None,
+        })
+        .expect("the path field's box is painted")
+}
+
+/// The field looks the same hovered over a step's text, its last step, the arrow between steps and the browse
+/// button
+#[test]
+fn path_hover_is_one_state_for_the_whole_field() {
+    let mut h = harness("/home/ana/data".to_owned(), |ui, p| {
+        let _ = PathField::new(p).browse("Choose").width(300.0).show(ui);
+    });
+    let t = ve_theme::Tokens::of(&h.ctx, egui::Theme::Dark);
+    let field = h.get_by_label("Path").rect();
+    let home = text_shape(&h, "home");
+    let ana = text_shape(&h, "ana");
+    let over_link = home.pos + home.galley.size() * 0.5;
+    let over_last = text_shape(&h, "data").pos + vec2(2.0, 4.0);
+    // the arrow sits between "home" and "ana"
+    let over_arrow = Pos2::new(
+        (home.pos.x + home.galley.size().x + ana.pos.x) * 0.5,
+        over_link.y,
+    );
+    let over_browse = field.right_center() - vec2(field.height() * 0.5, 0.0);
+    let mut seen = Vec::new();
+    for at in [over_link, over_arrow, over_last, over_browse] {
+        h.hover_at(at);
+        h.run();
+        seen.push(path_box_stroke(&h, field));
+    }
+    assert_eq!(
+        seen,
+        vec![t.colors.line_strong; 4],
+        "link, arrow, last step, browse"
+    );
+    assert!(!h.get_by_label("Path").is_focused(), "hover gives no focus");
 }

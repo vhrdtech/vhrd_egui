@@ -1023,6 +1023,12 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Code: `ve_theme/src/props/scalar_look.rs` (`edge_from_band`, `ScalarField::paint_box`), `props.rs`.
   - Tests: `ve_theme/tests/props/field_interaction.rs` (`vec_edge_meets_the_band_in_the_axis_colour`); snapshots
     `props_dark` / `props_light`.
+- ✅ **THM-44 path-field-one-hover**: `PathField` has one hover state: the box's edge lights the same wherever the
+  pointer is inside it (a step link, the last step, an arrow, the browse button), and shows `focus` only while the
+  field has focus or is being edited. The steps and the browse button sit on top of the field, so its own hover was
+  lit only over the arrows.
+  - Code: `ve_theme/src/props/path_field.rs` (`paint_frame`).
+  - Tests: `ve_theme/tests/props/field_interaction.rs` (`path_hover_is_one_state_for_the_whole_field`).
 
 ## Widget frame (`FRM`)
 

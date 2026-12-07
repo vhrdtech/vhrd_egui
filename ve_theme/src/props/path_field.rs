@@ -353,7 +353,8 @@ impl<'a> PathField<'a> {
             Tone::Warn.ink(t)
         } else if response.has_focus() || edit.is_some() {
             t.colors.focus
-        } else if response.hovered() {
+        } else if ui.rect_contains_pointer(rect) {
+            // one hover for the whole field: its steps and the browse button sit on top of it
             t.colors.line_strong
         } else {
             t.colors.line
