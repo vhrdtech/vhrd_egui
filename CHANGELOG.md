@@ -9,7 +9,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_shell`: *View → Scale* steps the UI from 75 % to 200 % with Ctrl+Plus, Ctrl+Minus, Ctrl+0; saved (CHR-24).
 - `ve_shell`: trackpad and mouse wheel scroll speeds in Settings → Input, saved (CHR-25).
-- `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s tick and vernier fields are back; choosable in the shell's settings and ve_demo (CHR-5)..
+- `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s tick and vernier fields are back; choosable in the shell's settings and ve_demo (CHR-5).
 
 ### Changed
 
