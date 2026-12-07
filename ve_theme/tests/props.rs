@@ -51,6 +51,10 @@ mod drop_zone;
 #[path = "props/tag_field.rs"]
 mod tag_field;
 
+/// Click, drag and hover on the fields' text and edges.
+#[path = "props/field_interaction.rs"]
+mod field_interaction;
+
 /// The switch and the check box (THM-25, THM-26).
 #[path = "props/switch.rs"]
 mod switch;

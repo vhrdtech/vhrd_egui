@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `props` fields: a click on the text puts the cursor there; a click beside it still selects the value (THM-42).
+
 ## [0.48.0] - 2026-12-07
 
 ### Added

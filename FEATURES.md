@@ -1003,6 +1003,19 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   them: the top bar's panel toggle icon (`ve_theme/src/topbar/parts.rs`, `animation_time`), the widget frame's
   fold (`ve_frame/src/frame.rs`, `FOLD_SECS`), `ve_dash`'s steady width compaction (`ve_dash/src/steady.rs`,
   `GLIDE`). Each should take `motion::toggle`, `Glide` or `motion::duration` with the brand easing.
+- ✅ **THM-42 click-places-cursor**: a click on a field's text puts the cursor at the char clicked, nothing
+  selected; a click in its free space (padding, unit, the empty part) keeps the field's default: the whole number
+  selected in `ScalarField`, `VecField` and the stepper, the cursor at the end in `PathField`. A drag over text being
+  typed selects that range; a drag over a number not being typed still changes the number.
+  - A click on `PathField`'s last step opens the edit box with the cursor at that char. `TagField`'s input and
+    `filter_field` are egui text boxes and did so already; the tests keep them so.
+  - Code: `ve_theme/src/props/text_cursor.rs`; `scalar_look.rs` (where the number sits), `props.rs`
+    (`ScalarField`), `path_field.rs` (`LastStep`).
+  - Tests: `ve_theme/tests/props/field_interaction.rs` (`scalar_click_on_text_places_the_cursor`,
+    `scalar_click_in_free_space_selects_all`, `scalar_drag_over_text_while_typing_selects_the_range`,
+    `vec_click_on_text_places_the_cursor`, `stepper_click_on_text_places_the_cursor`,
+    `path_click_on_last_step_places_the_cursor`, `path_edit_click_and_drag_on_text`,
+    `tag_input_click_on_text_places_the_cursor`, `filter_click_on_text_places_the_cursor`).
 
 ## Widget frame (`FRM`)
 
