@@ -274,7 +274,7 @@ mod process_tests {
     use ve_basics::perf::{Breakdown, CounterStats};
 
     use super::*;
-    use crate::process::{MINOR_FAULTS, ProcessSettings};
+    use crate::process::{MAJOR_FAULTS, MINOR_FAULTS, ProcessSettings};
 
     /// One frame through `perf`, with `work` inside it.
     fn frame(ctx: &egui::Context, perf: &mut Perf, mut work: impl FnMut(&Recorder)) {
@@ -326,7 +326,13 @@ mod process_tests {
         let mut counters: Vec<CounterStats> = Vec::new();
         perf.recorder
             .counters(perf.recorder.last(Duration::from_secs(60)), &mut counters);
-        assert!(counters.is_empty(), "{counters:?}");
+        // Only the fault counters: with ve_basics's alloc-count on (feature unification), allocations count too.
+        assert!(
+            !counters
+                .iter()
+                .any(|c| [MAJOR_FAULTS, MINOR_FAULTS].contains(&&*c.name)),
+            "{counters:?}"
+        );
     }
 
     /// OS-3: the swap rehearsal's switch-back rows come from here. The frame that ended is handed out at the next
