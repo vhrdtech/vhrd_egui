@@ -750,8 +750,12 @@ impl Widget for TagField<'_> {
         }
 
         let before = state.text.clone();
-        // after the last chip too: the field says what it takes
-        let hint = self.hint.clone().unwrap_or_else(|| "Add a tag".to_owned());
+        // after the last chip too: the field says what it takes; a field that is off takes nothing
+        let hint = if look.enabled {
+            self.hint.clone().unwrap_or_else(|| "Add a tag".to_owned())
+        } else {
+            String::new()
+        };
         let editor = ui.put(
             placed.editor.translate(origin),
             TextEdit::singleline(&mut state.text)
