@@ -73,3 +73,23 @@ fn an_unknown_target_is_an_error() {
     let out = ve_os(&["watch", "4294967295"]);
     assert!(text(&out.stderr).contains("no process 4294967295"));
 }
+
+/// Under the test runner the cgroup holds the runner too: the reclaim would swap it out, so the trial refuses
+/// and says how to run it.
+#[cfg(target_os = "linux")]
+#[test]
+fn prefetch_trial_refuses_a_shared_cgroup() {
+    let out = ve_os(&[
+        "prefetch-trial",
+        "--mib",
+        "1",
+        "--threads",
+        "0",
+        "--rounds",
+        "1",
+    ]);
+    assert!(!out.status.success());
+    let stderr = text(&out.stderr);
+    assert!(stderr.contains("scope of its own"), "{stderr}");
+    assert!(text(&out.stdout).is_empty(), "no header before the refusal");
+}

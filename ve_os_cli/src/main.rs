@@ -1,5 +1,6 @@
 //! `ve_os`: facts about a running process from procfs; `ve_os watch` follows a process's main-thread faults,
-//! CPU and swap across a switch-back (OS-2).
+//! CPU and swap across a switch-back (OS-2); `ve_os prefetch-trial` measures how fast a prefetch brings a
+//! buffer back from swap (OS-7).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -9,6 +10,8 @@ use std::time::{Duration, Instant};
 use anstyle::{AnsiColor, Style};
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
+use ve_os::prefetch::trial::{self, TrialSettings};
+use ve_os::prefetch::{PrefetchSettings, THREADS_MAX};
 use ve_os::watch::{COMM_LEN_MAX, find_by_name, processes};
 use ve_os::{Sample, Totals, Watched};
 
@@ -35,7 +38,8 @@ const ERROR: Style = AnsiColor::Red.on_default().bold();
     about = "Facts about a running process from procfs: page faults, CPU and swap",
     after_help = "Examples:\n  ve_os watch ve_demo                  by exact command name\n  \
                   ve_os watch 4242 --interval-ms 50    by process id, every 50 ms\n  \
-                  ve_os watch ve_demo --for 30 --all   30 s, a row per sample even when idle\n\n\
+                  ve_os watch ve_demo --for 30 --all   30 s, a row per sample even when idle\n  \
+                  systemd-run --user --scope ve_os prefetch-trial   prefetch speed on 0, 1, 2, 4 threads\n\n\
                   Completion: source <(COMPLETE=bash ve_os)"
 )]
 struct Args {
@@ -63,6 +67,29 @@ enum Command {
                             Examples:\n  ve_os watch ve_demo\n  ve_os watch 4242 --interval-ms 50 --for 20"
     )]
     Watch(Watch),
+    /// Push a buffer of its own to swap and bring it back with 0 (the touch alone), 1, 2, 4... prefetch threads
+    #[command(
+        after_help = "Needs a cgroup of its own, as the reclaim swaps out every process in it, and free swap \
+                      for twice the buffer. Each round reclaims, prefetches with the given threads, then touches \
+                      every page and counts the major faults the touch still takes.\n\n\
+                      Examples:\n  systemd-run --user --scope ve_os prefetch-trial\n  \
+                      systemd-run --user --scope ve_os prefetch-trial --mib 512 --threads 1,4,8 --rounds 5"
+    )]
+    PrefetchTrial(PrefetchTrial),
+}
+
+#[derive(clap::Args)]
+struct PrefetchTrial {
+    /// The buffer's size in MiB
+    #[arg(long, default_value_t = 256, value_parser = clap::value_parser!(u64).range(1..=16_384))]
+    mib: u64,
+    /// Thread counts to try, comma-separated; 0 is no prefetch: the touch alone faults the buffer in
+    #[arg(long, value_delimiter = ',', default_values_t = [0, 1, 2, 4],
+          value_parser = clap::value_parser!(u32).range(0..=i64::from(THREADS_MAX)))]
+    threads: Vec<u32>,
+    /// Rounds of each thread count; the rows show each, the summary the median
+    #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..=100))]
+    rounds: u32,
 }
 
 #[derive(clap::Args)]
@@ -228,6 +255,74 @@ fn watch(args: &Watch) -> Result<(), Error> {
     Ok(())
 }
 
+fn ms(d: Duration) -> f64 {
+    d.as_secs_f64() * 1000.0
+}
+
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v.get(v.len() / 2).copied().unwrap_or(0.0)
+}
+
+fn prefetch_trial(args: &PrefetchTrial) -> Result<(), Error> {
+    // Refuse before the header: not alone in the cgroup, no reclaim, no swap.
+    ve_os::rehearse::Target::check()?;
+    anstream::println!(
+        "{HEADER}prefetch trial{HEADER:#}: {} MiB buffer, {} rounds per thread count",
+        args.mib,
+        args.rounds
+    );
+    anstream::println!(
+        "{DIM}threads  swapped MiB  prefetch ms  prefetch MiB/s  touch ms  touch majflt  touch MiB/s{DIM:#}"
+    );
+    let mut summary = Vec::new();
+    for &threads in &args.threads {
+        let mut rates = Vec::new();
+        let mut waits = Vec::new();
+        for _ in 0..args.rounds {
+            let settings = TrialSettings {
+                buffer_bytes: args.mib << 20,
+                prefetch: (threads > 0).then(|| PrefetchSettings {
+                    threads,
+                    ..PrefetchSettings::default()
+                }),
+            };
+            let row = trial::run(&settings)?;
+            let (p_ms, p_rate) = row.prefetch.as_ref().map_or((0.0, 0.0), |r| {
+                (ms(r.plan_took + r.read_took), r.mib_per_s())
+            });
+            let fault = if row.touch_faults.majflt > 0 {
+                FAULT
+            } else {
+                Style::new()
+            };
+            anstream::println!(
+                "{threads:>7} {:>12.1} {p_ms:>12.1} {p_rate:>15.0} {:>9.1} {fault}{:>13}{fault:#} {:>12.0}",
+                mib(row.swapped_bytes),
+                ms(row.touch_took),
+                row.touch_faults.majflt,
+                row.touch_mib_per_s(),
+            );
+            // What the UI thread waits for the buffer: the prefetch, then the touch.
+            let wait = p_ms + ms(row.touch_took);
+            waits.push(wait);
+            rates.push(if wait > 0.0 {
+                mib(row.swapped_bytes) / (wait / 1000.0)
+            } else {
+                0.0
+            });
+        }
+        summary.push((threads, median(waits), median(rates)));
+    }
+    anstream::println!(
+        "{HEADER}median{HEADER:#}: time until the buffer is back (prefetch and touch)"
+    );
+    for (threads, wait, rate) in summary {
+        anstream::println!("{threads:>7} threads {wait:>9.1} ms {rate:>9.0} MiB/s");
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     clap_complete::CompleteEnv::with_factory(Args::command).complete();
     let args = Args::parse();
@@ -238,6 +333,7 @@ fn main() -> ExitCode {
     }
     let result = match &args.command {
         Command::Watch(w) => watch(w),
+        Command::PrefetchTrial(t) => prefetch_trial(t),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
