@@ -215,8 +215,9 @@ message right under its field in `ui.tokens().colors.warn`.
 
 ## Speed, state and errors ([guide §9](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#9-speed-state-and-errors))
 
-- Keep the UI thread free: no blocking I/O or long computation inside `ui()`; workers send results through a
-  channel and call `ctx.request_repaint()`; the UI polls per frame. A worker that fails sends its error too.
+- Keep the UI thread free: no blocking I/O or long computation inside `ui()`; workers send results and wake the
+  UI. A worker that fails sends its error too. For what a screen shows, publish a snapshot (below); for events
+  that must each arrive, use a channel, call `ctx.request_repaint()` and drain it per frame.
 - Three kinds of state: *settings* or *seed* (what the user configured, serialized), *visual* (layout, view
   state, serialized), *transient* (connections, caches, rebuilt at start, in `Widget::init` for a `ve_app`
   widget, never serialized). Saved structs carry `#[serde(default)]` so new fields load from old files;
@@ -225,6 +226,61 @@ message right under its field in `ui.tokens().colors.warn`.
   step.
 - `ve_basics::StartupGuard` moves the saved state aside when the last start died (PLT-4); the template wires it
   in `main.rs`.
+
+### Comes back fast
+
+The worker owns the full data and publishes the compact view with `ve_basics::snapshot` (BAS-12); `ui()` takes
+the latest one each frame and only draws it.
+
+```rust
+use ve_basics::{perf, snapshot};
+
+struct LogPanel {
+    path: PathBuf,                           // seed
+    view: Option<snapshot::Reader<LogView>>, // transient: #[serde(skip)]
+}
+
+fn start(ctx: &egui::Context, path: PathBuf) -> snapshot::Reader<LogView> {
+    let (out, view) = snapshot::channel(ctx);
+    std::thread::spawn(move || {
+        let mut log = Log::default(); // the big data stays here
+        loop {
+            let read = log.read_more(&path); // blocks until there is more
+            let failed = read.is_err();
+            // LogView: the rows on screen and the totals, formatted; the error, if any
+            if !out.publish(LogView::of(&log, read)) || failed {
+                break;
+            }
+        }
+    });
+    view
+}
+
+// in ui()
+let view = self.view.get_or_insert_with(|| start(ui.ctx(), self.path.clone()));
+let Some(log) = view.take(ui.ctx()) else {
+    ui.label(if view.is_closed() {
+        "The log reader stopped before its first result. Reopen the panel to retry."
+    } else {
+        "Reading the log…"
+    });
+    return;
+};
+```
+
+- Drop the `Arc` with the frame; keeping it in `self` moves the freeing of old views onto the UI thread.
+- Publish when the view changed, at the rate the screen should follow: each publish asks for a frame.
+- What the user picks (filter, scroll position) goes to the worker through a channel; `ui()` keeps drawing the
+  last view until the new one arrives.
+- `view.is_closed()` after a first result means the data stopped: say so beside it.
+- The helper starts no thread. On the web, publish from a task or a message handler.
+- Name the scopes of what can take long, so a stall says which part it was. `ve_app` already has one per widget;
+  add the parts inside:
+
+```rust
+let rec = perf::recorder(ui.ctx()); // None without a recording host; in a widget, fetch once and keep it
+let _scope = rec.as_ref().map(|r| r.scope("log.rows"));
+```
 
 ## Where the code lives ([guide §12](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#12-where-the-code-lives-and-how-it-is-checked))
 

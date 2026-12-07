@@ -650,6 +650,15 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Tests: `ve_basics/src/perf/tests.rs` (unit tests, a model check over 399 seeds); `ve_basics_benchmarks/tests/it`
     checks a recorded frame allocates nothing; `cargo bench -p ve_basics_benchmarks` measures the cost.
   - Missing: memory on the web (`performance.memory`) and the GPU's buffer bytes.
+- ✅ **BAS-12 worker-snapshot**: a worker publishes an `Arc` snapshot that `ui()` takes each frame, with a repaint
+  wake; part of the UI rule "comes back fast" (`docs/ux-guide.md` §9).
+  - `snapshot::channel(ctx)` gives a `Publisher` and a `Reader`; the lock is held only to swap or clone the `Arc`.
+  - `publish` wakes the viewport the reader last took from, and frees the replaced snapshot on the worker.
+  - A dropped publisher, a panicked worker included, wakes the UI and sets `Reader::is_closed`; a dropped reader
+    makes `publish` return `false`.
+  - No thread inside, so it is wasm-clean; the worker is the caller's.
+  - Code: `ve_basics/src/snapshot.rs`; rule code in `egui_app_skill/references/ui-guide.md` "Comes back fast".
+  - Tests: unit tests in `ve_basics/src/snapshot.rs` and its doc example.
 
 ## Theme (`THM`)
 
