@@ -9,10 +9,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_shell`: *View → Scale* steps the UI from 75 % to 200 % with Ctrl+Plus, Ctrl+Minus, Ctrl+0; saved (CHR-24).
 - `ve_shell`: trackpad and mouse wheel scroll speeds in Settings → Input, saved (CHR-25).
+- `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s tick and vernier fields are back; choosable in the shell's settings and ve_demo (CHR-5)..
 
 ### Fixed
 
 - `ve_shell`: trackpad scrolling is 2.5 times faster by default, matching GTK apps on Wayland (CHR-25).
+- Vernier strip: no row of ten dots sliding ahead of the fill; the vernier rides the fill's end, one reading line (CHR-5).
 
 ## [0.47.0] - 2026-12-07
 

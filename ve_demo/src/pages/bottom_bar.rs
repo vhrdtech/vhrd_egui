@@ -100,6 +100,11 @@ impl super::Page for Page {
                     "A line along the bar's top edge",
                 ),
                 (
+                    ProgressStrip::Vernier,
+                    "Vernier",
+                    "The line with a scale; a vernier at its end reads the tenth of a tick",
+                ),
+                (
                     ProgressStrip::Off,
                     "Off",
                     "No strip; the job item still shows progress",

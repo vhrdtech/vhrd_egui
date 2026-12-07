@@ -131,35 +131,3 @@ impl State {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn options() -> ShellOptions {
-        ShellOptions::new(
-            "test",
-            ve_basics::BuildInfo {
-                name: "test",
-                version: "1.0.0",
-                git_sha: "abc1234",
-                build_time: "1 Dec 2026 12:00",
-                debug: false,
-                commit_unix: None,
-            },
-        )
-    }
-
-    /// A layout saved with the removed vernier strip still loads, with the plain line.
-    #[test]
-    fn a_saved_vernier_strip_loads_as_the_plain_line() {
-        let options = options();
-        let mut state = State::new(&options);
-        state.bottom_bar.strip = ve_dash::ProgressStrip::Off;
-        let json = serde_json::to_string(&state).expect("the state serializes");
-        let old = json.replace(r#""strip":"Off""#, r#""strip":"Vernier""#);
-        assert_ne!(old, json, "the strip is in the saved state");
-        let loaded = State::from_json(&old, &options).expect("an old layout loads");
-        assert_eq!(loaded.bottom_bar.strip, ve_dash::ProgressStrip::Plain);
-    }
-}
