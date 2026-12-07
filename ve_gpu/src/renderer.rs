@@ -10,6 +10,8 @@ use crate::batch::columns::{COLUMN_BYTES, RUN_BYTES};
 use crate::batch::shapes::SHAPE_BYTES;
 use crate::batch::{Item, Placed, Run, Shared};
 use crate::plumbing::{COMMON_WGSL, GrowBuffer, ScreenUniform, Target};
+#[cfg(not(target_arch = "wasm32"))]
+use ve_basics::trim::TrimLevel;
 
 const SHAPES_WGSL: &str = include_str!("shaders/shapes.wgsl");
 const COLUMNS_WGSL: &str = include_str!("shaders/columns.wgsl");
@@ -65,6 +67,9 @@ pub(crate) struct Renderer {
     uploaded: bool,
     stats: FrameStats,
     last_stats: FrameStats,
+    /// Keeps the renderer listed in the trim registry while it lives.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) trim: Option<Arc<crate::trim::GpuTrim>>,
 }
 
 fn instances(stride: u64, attributes: &[wgpu::VertexAttribute]) -> wgpu::VertexBufferLayout<'_> {
@@ -238,6 +243,8 @@ impl Renderer {
             uploaded: true,
             stats: FrameStats::default(),
             last_stats: FrameStats::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            trim: None,
         }
     }
 
@@ -247,6 +254,37 @@ impl Renderer {
 
     pub(crate) fn last_stats(&self) -> FrameStats {
         self.last_stats
+    }
+
+    /// Bytes of the GPU buffers and the CPU staging copies.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn held_bytes(&self) -> usize {
+        let st = &self.staging;
+        let gpu = self.shapes.size() + self.columns.size() + self.runs.size();
+        usize::try_from(gpu).unwrap_or(usize::MAX)
+            + st.shapes.capacity()
+            + st.columns.capacity()
+            + st.runs.capacity()
+            + self.pending.capacity() * std::mem::size_of::<Arc<Mutex<Shared>>>()
+    }
+
+    /// Drops what `level` allows: the staging copies (packed again from the batches next frame), and on
+    /// [`TrimLevel::Pressure`] the GPU buffers back to their starting size. Returns the bytes freed.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn trim(&mut self, device: &wgpu::Device, level: TrimLevel) -> usize {
+        let before = self.held_bytes();
+        self.staging = Staging::default();
+        if self.uploaded {
+            self.pending = Vec::new();
+        }
+        if level == TrimLevel::Pressure {
+            self.shapes.shrink(device);
+            self.columns.shrink(device);
+            if self.runs.shrink(device) {
+                self.run_group = run_group(device, &self.run_layout, self.runs.buffer());
+            }
+        }
+        before.saturating_sub(self.held_bytes())
     }
 
     fn count_allocations(&mut self, before: Option<u64>) {

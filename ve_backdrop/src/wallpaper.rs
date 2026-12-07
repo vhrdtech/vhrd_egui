@@ -89,6 +89,11 @@ pub fn load(
 }
 
 impl Small {
+    /// Bytes the copy holds.
+    pub(crate) fn bytes(&self) -> usize {
+        self.rgb.capacity() * std::mem::size_of::<f32>()
+    }
+
     /// The copy blurred by `blur` (0 sharp, 1 strongest). Fast: a millisecond or so.
     pub fn frosted(&self, blur: f32) -> Frosted {
         let mut rgb = self.rgb.clone();

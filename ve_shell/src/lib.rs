@@ -40,7 +40,8 @@
 //!   in place of the field over every action; [`Slots::palette_group`] adds the app's own lists, and the entry
 //!   picked comes back as [`ShellOutput::palette_picked`].
 //! - Windows: Settings (`ve_theme::settings::SettingsPanel`, CHR-10: appearance, density, the bars, the app's
-//!   own [`ShellOptions::settings`]), About, Debug (the body's sections, egui inspection).
+//!   own [`ShellOptions::settings`]), About, Debug (the body's sections, Memory: each part's bytes and
+//!   the trim buttons, BAS-13; egui inspection).
 //! - Scale and scrolling (CHR-24, CHR-25): *View → Scale* steps egui's zoom factor (Ctrl+Plus, Ctrl+Minus,
 //!   Ctrl+0; egui's own zoom keys are off), and a plugin multiplies the trackpad's and the wheel's scroll
 //!   ([`ViewSettings`], saved, also in the Settings window).
@@ -60,6 +61,7 @@
 mod actions;
 mod chrome;
 mod close_dialog;
+mod memory;
 mod perf;
 mod process;
 mod rehearse;
@@ -96,6 +98,7 @@ use std::time::Duration;
 use egui::{CentralPanel, Ui};
 use ve_basics::actions::{Action, Actions, Fired, Source};
 use ve_basics::perf::{Readout, Recorder, Shown};
+use ve_basics::trim::{self, Owned, PartBytes, TrimLevel, TrimReport};
 use ve_basics::{AppMenu, BuildInfo};
 use ve_dash::{Jobs, Message, Messages};
 use ve_theme::Tone;
@@ -159,6 +162,9 @@ pub struct ShellOptions {
     pub readout: Readout,
     /// The frame time on the bottom bar's right (on by default).
     pub frame_readout: bool,
+    /// The app's own memory it can rebuild (BAS-13): listed under [`Self::app_name`] in the Debug window's
+    /// Memory section and trimmed with the rest ([`Shell::trim`]).
+    pub trim: Option<Box<dyn Owned>>,
     /// What the shell watches of the process beside the frames: UI-thread faults, memory, stalls (CHR-28).
     pub process: ProcessSettings,
     /// How the swap rehearsal runs (OS-3): how much it reclaims, how long it waits and holds, the frames it
@@ -193,6 +199,7 @@ impl ShellOptions {
             recorder: None,
             readout: Readout::default(),
             frame_readout: true,
+            trim: None,
             process: ProcessSettings::default(),
             rehearsal: RehearsalSettings::default(),
             #[cfg(feature = "phase-timing")]
@@ -306,6 +313,12 @@ impl ShellOptions {
         self
     }
 
+    /// See [`Self::trim`].
+    pub fn trim(mut self, part: impl Owned + 'static) -> Self {
+        self.trim = Some(Box::new(part));
+        self
+    }
+
     /// See [`Self::process`].
     pub fn process(mut self, settings: ProcessSettings) -> Self {
         self.process = settings;
@@ -363,6 +376,12 @@ pub trait Body {
 
     /// *Reset storage to defaults* was confirmed: back to the state of a first start.
     fn reset(&mut self) {}
+
+    /// Its parts' bytes a trim could drop, for the Debug window's Memory section (BAS-13).
+    fn memory(&self, _parts: &mut Vec<PartBytes>) {}
+
+    /// Drops what `level` allows, adding a part to `report` per piece trimmed ([`Shell::trim_with`]).
+    fn trim(&mut self, _level: TrimLevel, _report: &mut TrimReport) {}
 }
 
 /// The body of an app on slots alone.
@@ -386,6 +405,8 @@ pub struct Shell {
     rehearsal: rehearse::Rehearsing,
     /// The command palette: open or closed, its query and selection.
     palette: PaletteState,
+    /// The Debug window's Memory section: a trim asked for, the last report.
+    memory: memory::Memory,
 }
 
 impl Shell {
@@ -426,7 +447,35 @@ impl Shell {
             perf,
             rehearsal: rehearse::Rehearsing::default(),
             palette: PaletteState::default(),
+            memory: memory::Memory::default(),
         }
+    }
+
+    /// Trims the memory the app can rebuild at `level` (BAS-13): every part in the context's trim registry, the
+    /// app's own ([`ShellOptions::trim`]), then the heap. The report is also the Debug window's.
+    pub fn trim(&mut self, ctx: &egui::Context, level: TrimLevel) -> &TrimReport {
+        self.trim_with(ctx, level, &mut NoBody)
+    }
+
+    /// [`Self::trim`] with `body`'s parts ([`Body::trim`]) after the registry's.
+    pub fn trim_with(
+        &mut self,
+        ctx: &egui::Context,
+        level: TrimLevel,
+        body: &mut dyn Body,
+    ) -> &TrimReport {
+        let mut report = trim::trim_parts(ctx, level);
+        body.trim(level, &mut report);
+        if let Some(app) = self.options.trim.as_deref_mut() {
+            report.trim_owned(self.options.app_name.clone(), app);
+        }
+        report.finish();
+        self.memory.last.insert(report)
+    }
+
+    /// What the last trim did, `None` before the first.
+    pub fn last_trim(&self) -> Option<&TrimReport> {
+        self.memory.last.as_ref()
     }
 
     /// Save the state into `storage` (if [`ShellOptions::persist`]).
@@ -630,6 +679,9 @@ impl Shell {
         let left = navigated.or(left);
 
         windows::show(ui.ctx(), self, body);
+        if let Some(level) = self.memory.request.take() {
+            self.trim_with(ui.ctx(), level, body);
+        }
 
         let splits = &mut self.state.splits;
         CentralPanel::default().show(ui, |ui| {

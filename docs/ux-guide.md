@@ -22,7 +22,7 @@ How to read it:
 6. **Nothing jumps**: learned widths, fixed bar steps, tabular digits; a state shows at once, in a reserved slot or an overlay, and leaves after a hold. [vhrd_egui]
 7. **Feedback is near what it is about** and matches its weight: a status line, a toast, an alert only for real danger. [another in-house app, Apple HIG]
 8. **Actions are named as actions**, and a tap that throws work away asks first or can be undone. [user, Apple HIG]
-9. **The UI never freezes**: slow work runs off the UI thread and shows progress. [vhrd_egui]
+9. **The UI never freezes**: slow work runs off the UI thread, shows progress, and the app comes back fast after a swap. [vhrd_egui]
 10. **Errors say what happened and what to do**, in the UI, never as a panic. [UX checklist, Nielsen 9]
 11. **Every widget sits in the shared frame**, and reusable UI lands in vhrd_egui, not in the app. [vhrd_egui]
 12. 🔜 **Everything works from the keyboard.** [user 27 Oct 2026, GNOME HIG]
@@ -247,6 +247,14 @@ All 🔜: these come from the owner's own wish and GNOME HIG, and the egui layer
   - A crashed worker reports its error to the UI instead of vanishing.
   - Why: a frozen window looks like a crashed app.
   - Example: a device scan runs on a thread and the panel shows "scanning USB… 3 found".
+- **The app comes back fast.** [user 27 Oct 2026]
+  - `ui()` reads a compact prepared view: what is on screen, already filtered, sorted and formatted. A worker builds it from the full data and publishes it.
+  - Nothing big, cold or slow runs on the UI thread: no walk over a whole history or file to draw a few rows, no cache rebuilt there, no large buffer freed there.
+  - A stall names its scopes: each part that can take long has a named scope in the frame recorder, so a slow frame says which part it was.
+  - Taking a while is fine; a window that stops answering is not. Until the first view is there, the part says what it is waiting for.
+  - Why: after the PC swapped, every page the UI thread touches has to be read back before the frame goes on. One long frame and the compositor reports the app as not responding.
+  - Example: a log panel keeps a million lines on its worker; `ui()` gets the 200 rows around the scroll position and the totals (`ve_basics::snapshot`, BAS-12).
+  - Code: [ui-guide.md "Comes back fast"](../egui_app_skill/references/ui-guide.md#comes-back-fast).
 - **Slow work shows its progress.** [CLI guide "Progress"; Nielsen 1; Apple HIG Buttons activity indicator]
   - Anything that can take more than a few seconds shows what runs and how far; a button that started it shows that it is working.
   - Why: without feedback people click again.

@@ -2,6 +2,7 @@ pub mod context;
 pub mod util;
 
 pub use erased_serde;
+pub use ve_basics::trim::TrimLevel;
 pub use ve_frame;
 pub use ve_macro::svt;
 
@@ -79,6 +80,20 @@ pub trait Widget {
     /// and additionally also called when the UI is hidden, but [`egui::Context::request_repaint`] was called.
     fn logic(&mut self, cx: &Context) {
         let _ = cx;
+    }
+
+    /// Bytes of transient state the widget can rebuild (caches, decoded data) that [`Self::trim`] at
+    /// [`TrimLevel::Pressure`] would drop; listed in the shell's Debug window. 0 by default.
+    fn trim_bytes(&self) -> usize {
+        0
+    }
+
+    /// Drops rebuildable transient state as `level` allows (BAS-13): on [`TrimLevel::Hidden`] what the first
+    /// frame back does not need, on [`TrimLevel::Pressure`] everything [`Self::ui`] can rebuild. Never seed or
+    /// visual state. Returns the bytes freed; does nothing by default.
+    fn trim(&mut self, level: TrimLevel) -> usize {
+        let _ = level;
+        0
     }
 
     fn seed(&self) -> Box<dyn Serialize> {

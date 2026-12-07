@@ -3890,6 +3890,7 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "ve_basics",
  "ve_gpu",
  "ve_native",
  "ve_theme",
@@ -3991,6 +3992,7 @@ dependencies = [
  "naga",
  "pollster",
  "ve_alloc_count",
+ "ve_basics",
  "ve_theme",
 ]
 
@@ -4169,6 +4171,7 @@ dependencies = [
  "inventory",
  "tokio",
  "typetag",
+ "ve_basics",
  "ve_frame",
  "ve_macro",
 ]

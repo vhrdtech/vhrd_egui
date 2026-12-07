@@ -14,6 +14,8 @@ typetag.workspace = true
 inventory.workspace = true
 ve_macro = { path = "../ve_macro" }
 ve_frame = { path = "../ve_frame", version = "0.50" }
+# the trim level of `Widget::trim` (BAS-13)
+ve_basics = { path = "../ve_basics", version = "0.50" }
 tokio = { workspace = true }
 
 [lints]

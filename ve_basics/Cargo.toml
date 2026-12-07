@@ -20,7 +20,8 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 inventory.workspace = true
 # the keymap file, with spans for file:line problems (CHR-1)
 toml = { workspace = true, features = ["std", "parse"] }
-ve_alloc_count = { path = "../ve_alloc_count", version = "0.50", optional = true }
+# trim hands freed heap back to the kernel (BAS-13); the counts are read with the feature alloc-count
+ve_alloc_count = { path = "../ve_alloc_count", version = "0.50" }
 # perf::phase (BAS-14): eframe's and egui's profiling scopes, as tracing spans, into the recorder
 profiling = { workspace = true, optional = true, features = ["profile-with-tracing"] }
 tracing = { workspace = true, optional = true }
@@ -28,7 +29,7 @@ tracing-subscriber = { workspace = true, optional = true }
 
 [features]
 # perf records allocations per frame (alloc.count, alloc.bytes) when the app installs ve_alloc_count::CountingAlloc
-alloc-count = ["dep:ve_alloc_count"]
+alloc-count = []
 # perf::phase records eframe's tessellation, upload, submit and present as scopes of each frame (BAS-14); every
 # egui span then costs a little, so it is for measuring builds
 phase-timing = ["dep:profiling", "dep:tracing", "dep:tracing-subscriber"]

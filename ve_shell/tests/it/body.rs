@@ -6,6 +6,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_basics::actions::Action;
 use ve_basics::perf::Recorder;
+use ve_basics::trim::{PartBytes, PartTrim, TrimLevel, TrimReport};
 use ve_shell::{Body, Shell, Slots};
 
 use crate::{button, click, press_release};
@@ -20,6 +21,8 @@ struct Parts {
     busy: bool,
     things: usize,
     resets: usize,
+    /// Bytes of a cache a trim drops.
+    cache: usize,
 }
 
 impl Body for Parts {
@@ -58,6 +61,25 @@ impl Body for Parts {
 
     fn reset(&mut self) {
         self.resets += 1;
+    }
+
+    fn memory(&self, parts: &mut Vec<PartBytes>) {
+        parts.push(PartBytes {
+            name: "Body cache".to_owned(),
+            bytes: self.cache,
+        });
+    }
+
+    fn trim(&mut self, level: TrimLevel, report: &mut TrimReport) {
+        let before = self.cache;
+        self.cache = 0;
+        self.calls.push(level.name());
+        report.add(PartTrim {
+            name: "Body cache".to_owned(),
+            before,
+            freed: before,
+            after: 0,
+        });
     }
 }
 
@@ -156,6 +178,41 @@ fn the_body_adds_debug_sections_and_runs_its_actions() {
     h.get_by_label(&slow).click();
     h.run();
     assert_eq!(ve_theme::motion::slow_factor(&h.ctx), 1.0);
+}
+
+/// BAS-13: the Debug window's Memory section lists the body's part; its button trims it and shows the report.
+#[test]
+fn the_memory_section_lists_and_trims_the_body() {
+    let mut h = harness();
+    h.state_mut().body.cache = 3 << 20;
+    click(&mut h, "Windows");
+    click(&mut h, "Debug");
+    h.get_by_label("Memory").click();
+    h.run();
+    h.get_by_label("Body cache");
+    assert!(h.query_all_by_label("3.0 MiB").count() >= 1, "its bytes");
+    h.get_by_label(ve_basics::trim::EGUI_IMAGES);
+    h.get_by_label("Not trimmed yet");
+
+    click(&mut h, "Trim (pressure)");
+    h.run();
+    assert_eq!(h.state().body.cache, 0);
+    assert!(
+        h.state().body.calls.contains(&"pressure"),
+        "trimmed at the level asked"
+    );
+    let shell = h.state().shell.as_ref().expect("made");
+    let report = shell.last_trim().expect("trimmed");
+    assert_eq!(report.level, TrimLevel::Pressure);
+    assert!(
+        report.heap.is_some(),
+        "the heap was released after the parts"
+    );
+    let names: Vec<_> = report.parts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names.first(), Some(&ve_basics::trim::EGUI_IMAGES));
+    assert!(names.contains(&"Body cache"), "{names:?}");
+    h.get_by_label("Last trim (pressure): 3.0 MiB freed");
+    h.get_by_label("3.0 MiB → 0 B");
 }
 
 #[test]

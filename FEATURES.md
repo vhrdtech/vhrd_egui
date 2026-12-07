@@ -652,6 +652,51 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Tests: `ve_basics/src/perf/tests.rs` (unit tests, a model check over 399 seeds); `ve_basics_benchmarks/tests/it`
     checks a recorded frame allocates nothing; `cargo bench -p ve_basics_benchmarks` measures the cost.
   - Missing: memory on the web (`performance.memory`) and the GPU's buffer bytes.
+- ✅ **BAS-12 worker-snapshot**: a worker publishes an `Arc` snapshot that `ui()` takes each frame, with a repaint
+  wake; part of the UI rule "comes back fast" (`docs/ux-guide.md` §9).
+  - `snapshot::channel(ctx)` gives a `Publisher` and a `Reader`; the lock is held only to swap or clone the `Arc`.
+  - `publish` wakes the viewport the reader last took from, and frees the replaced snapshot on the worker.
+  - A dropped publisher, a panicked worker included, wakes the UI and sets `Reader::is_closed`; a dropped reader
+    makes `publish` return `false`.
+  - No thread inside, so it is wasm-clean; the worker is the caller's.
+  - Code: `ve_basics/src/snapshot.rs`; rule code in `egui_app_skill/references/ui-guide.md` "Comes back fast".
+  - Tests: unit tests in `ve_basics/src/snapshot.rs` and its doc example.
+
+- ✅ **BAS-13 trim-registry**: memory the app can rebuild is dropped on request, with a report of each part's
+  bytes; piece S2 of the swap-resume plan.
+  - `trim::register(ctx, &Arc<impl Trimmer>)`: a part (name, `bytes`, `trim(level)`) joins the registry in the
+    egui context while its owner keeps the `Arc`. Levels: `TrimLevel::Hidden` (what the first frame back does
+    not need) and `Pressure` (everything rebuildable).
+  - `trim::run` trims every part, then `ve_alloc_count::trim()` (glibc `malloc_trim(0)`) and reads RSS; the
+    `TrimReport` holds each part's bytes before and after. `trim_parts` / `TrimReport::add` / `finish` let an
+    owner add parts it trims itself. `trim::parts` lists the bytes without trimming.
+  - egui's image loaders are a part of every registry: decoded images on Hidden, all on Pressure.
+  - The icon cache (`ve_theme::icons::TRIM_NAME`): Hidden keeps the icons the last pass drew, Pressure drops all.
+  - ve_gpu's renderer (`ve_gpu::TRIM_NAME`, registered by `ve_gpu::install(ctx, render_state)`, native only):
+    Hidden drops the staging copies, Pressure also shrinks the GPU buffers to their starting 64 KiB.
+  - ve_backdrop's emulated glass (`ve_backdrop::TRIM_NAME`): Hidden drops the decoded wallpaper and keeps the
+    blurred texture drawn (a blur change decodes again), Pressure drops both and the next frame decodes again.
+  - Owned memory (`trim::Owned`, `TrimReport::trim_owned`): `Widget::trim` / `trim_bytes` (default: nothing),
+    the app's own through `ShellOptions::trim` (ve_shell and ve_app), listed under the app's name.
+  - `ve_shell::Shell::trim` / `trim_with` and `ve_app::Shell::trim`: the registry, the body's widgets, the app,
+    then the heap; `last_trim` keeps the report. The Debug window's *Memory* section lists every part's bytes,
+    has a *Trim (hidden)* and a *Trim (pressure)* button and shows the last report (each part before → after,
+    the heap release, resident memory before → after). It is the only trigger until S3 adds presence and
+    pressure.
+  - Measured (ve_demo headless on kittest's wgpu renderer, every page shown once): RSS 218.2 MiB, a pressure
+    trim 207.2 MiB (icon cache 150 KiB → 0, the rest the heap release), 215.6 MiB after the next frame.
+  - Wasm-clean: the heap release says `Unsupported` there.
+  - Code: `ve_basics/src/trim.rs`, `ve_alloc_count/src/lib.rs` (`trim`, `HeapTrim`), `ve_theme/src/icons/cache.rs`,
+    `ve_gpu/src/trim.rs`, `ve_backdrop/src/glass.rs`, `ve_widget/src/lib.rs` (`Widget::trim`),
+    `ve_shell/src/memory.rs`, `Shell::trim_with` in `ve_shell/src/lib.rs`, `impl Body for Tiles` in `ve_app/src/lib.rs`.
+  - Tests: `trim::tests` in `ve_basics/src/trim.rs`, `trim_runs_and_says_what_it_did` in `ve_alloc_count`,
+    `a_trim_drops_the_cache_and_the_next_frame_looks_the_same` in `ve_theme/tests/icons`,
+    `ve_gpu/tests/it/trim.rs`, `a_trim_drops_the_pixels_and_the_wallpaper_comes_back` in `ve_backdrop/src/glass.rs`,
+    `the_memory_section_lists_and_trims_the_body` in `ve_shell/tests/it/body.rs`,
+    `a_trim_reaches_the_widgets_and_the_app` in `ve_app/tests/ui.rs`.
+  - Not covered: ve_view3d's and ve_phosphor's GPU buffers (their scene and state, not caches); no ve_demo
+    page installs ve_gpu's batch renderer yet.
+
 - ✅ **BAS-14 phase-timing**: with the feature `phase-timing`, a recorded frame shows eframe's, egui's and
   egui-wgpu's own phases as scopes: tessellate, texture upload, submit, present.
   - `FrameRecorder::host_scope_begin`: a scope the host opens; after the frame's end and before the next begin

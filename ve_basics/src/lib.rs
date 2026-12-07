@@ -13,6 +13,9 @@
 //! - [`load_icon`]: decode a PNG into a texture, for an app's own icon (BAS-9; the top bar draws it as `ve_theme::topbar::Logo::Image`).
 //! - [`perf`]: the frame recorder behind the performance panel: frame times, named scopes, counters, repaint
 //!   causes, statistics over a window (BAS-10).
+//! - [`snapshot`]: a worker publishes an `Arc` snapshot that `ui()` takes each frame, with a repaint wake (BAS-12).
+//! - [`trim`]: parts holding memory they can rebuild register in the egui context; one call drops it and hands
+//!   the heap back to the kernel, with a report of each part's bytes (BAS-13).
 //!
 //! The UI guide rule behind these (tooltips everywhere, highlight related items, nothing hidden) is in the repo's `AGENTS.md`.
 
@@ -26,7 +29,9 @@ mod icon;
 mod labels;
 pub mod perf;
 mod scroll_strip;
+pub mod snapshot;
 mod startup_guard;
+pub mod trim;
 
 pub use app_menu::{AppMenu, AppMenuAction, AppMenuResponse, BADGE_HOVER, reset_egui_memory};
 pub use build_info::{BuildInfo, ago, build_info_label};

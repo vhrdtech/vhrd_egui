@@ -13,7 +13,8 @@ default = ["wgpu", "glass"]
 # On wasm32 it also gives wgpu its WebGPU backend (BACK-3).
 wgpu = ["dep:egui-wgpu", "dep:bytemuck", "dep:wgpu", "dep:ve_gpu"]
 # Emulated transparency: find, decode and blur the desktop wallpaper, ask Hyprland where the window is.
-glass = ["dep:image", "dep:serde_json"]
+# Its pixels are a part of the trim registry (BAS-13).
+glass = ["dep:image", "dep:serde_json", "dep:ve_basics"]
 # Serialize `Settings` (persisted app settings).
 serde = ["dep:serde"]
 
@@ -22,6 +23,7 @@ egui.workspace = true
 ve_theme = { path = "../ve_theme", version = "0.50", default-features = false }
 egui-wgpu = { workspace = true, optional = true }
 ve_gpu = { path = "../ve_gpu", version = "0.50", optional = true }
+ve_basics = { path = "../ve_basics", version = "0.50", optional = true }
 bytemuck = { version = "1.25", features = ["derive"], optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { version = "1", optional = true }
