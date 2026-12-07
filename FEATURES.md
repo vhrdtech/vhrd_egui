@@ -2914,11 +2914,16 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
     The host is not woken while the pages go out or stay out: a frame would fault them back.
   - The shell: *Rehearse a swap-out* in the Debug window's *Swap rehearsal* section (disabled with the reason
     while one runs or recording is off), `Shell::rehearse` / `rehearsal_finished`, `ShellOptions::rehearsal`;
-    the frames from the wake on, with CPU time and UI-thread faults, become the report.
+    the frames from the wake on, with CPU time and UI-thread faults, become the report. While it records, the shell
+    asks for each next frame; after `RehearsalSettings::record_limit` (30 s) it gives up
+    (`RehearsalOutcome::TimedOut`) with the frames it has.
   - `systemd-run --user --scope ve_demo --rehearse-swap` runs one at start, prints the report (a refusal to
     stderr, exit code 1) and quits.
   - Code: `ve_os/src/rehearse.rs`, `ve_shell/src/rehearse.rs`, `ve_demo/src/main.rs`. Tests: `rehearse.rs` unit
     tests in both, `ve_shell/tests/it/rehearse.rs`, `ve_demo/tests/it/cli.rs`.
+- ✅ **OS-4 rehearsal-idle-hang** (bug, fixed): the swap rehearsal (OS-3) never ended on an app nobody touched,
+  as nothing asked for the frames after the wake. Code: `Rehearsing::frame` in `ve_shell/src/rehearse.rs`. Tests:
+  `the_switch_back_ends_on_an_idle_window` and the record limit's, there.
 - ✅ **OS-5 window-presence**: whether the person can see the app: Shown, Background or Hidden, each source saying how
   sure it is.
   - Sources: the window system (`ViewportFacts` from egui's `ViewportInfo`: minimized and occluded are sure; winit
@@ -2941,6 +2946,21 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
   - Feature `fakes`: `Pressure::fake` watches a `FakePsi` a test fires by hand, through the real thread.
   - Code: `ve_os/src/pressure.rs`. Tests: unit tests there (the trigger bytes, the parser, a fake source through the
     thread, the real files arm or say why).
+- ✅ **OS-7 swap-prefetch**: bring the process's swapped memory back on worker threads before the UI thread
+  touches it, started on the first sign of a return.
+  - `Prefetch::start(settings, hot, wake)` returns at once; `progress` (stage, planned and read bytes), `cancel`,
+    `outcome` (`Report` with MiB/s, or the skip reason). Dropping it cancels it.
+  - Pages: swapped pages of private mappings (`/proc/self/maps`, the pagemap's swapped bit), heap and stack
+    first, and the absent pages of mapped code (readahead). A `HotSet` captured before the app went away puts its
+    pages first and leaves cold file pages out. Devices, shared and guard mappings are never read.
+  - Reads through `/proc/self/mem` (safe code, no `madvise`) by 4 threads taking 1 MiB pieces in plan order.
+  - Bounds: `bytes_max`, `file_bytes_max`, `MemAvailable` above `available_reserve_bytes`; skipped while PSI
+    `full avg10` is over `pressure_full_max_pct`. `ve_os::psi` reads the averages.
+  - `ve_os prefetch-trial` measures it per thread count on a buffer of its own; the numbers and the default are
+    in `ve_os/README.md`. Not wired to a presence signal yet: S4a resume makes the call.
+  - Code: `ve_os/src/prefetch/`, `ve_os/src/psi.rs`, `ve_os_cli/src/main.rs`. Tests: unit tests per file
+    (plan bounds, spans, gate, cancel), `ve_os/tests/it/prefetch.rs` (runs itself in its own scope; prints
+    `skipped:` without swap room), `ve_os_cli/tests/it/`.
 
 ## Extracted from apps (`EXT`)
 

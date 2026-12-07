@@ -13,10 +13,19 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - While surely hidden the shell draws only its chrome; widget logic still runs, also in eframe's logic-only frames (CHR-29).
 - The Debug window's *Presence and pressure* section: presence with each source, pressure files, edges and averages (CHR-29).
 - `ve_os::pressure`: PSI triggers on the machine's and own cgroup's memory pressure, a thread counts edges and wakes the UI (OS-6).
+- `ve_os::Prefetch` brings swapped memory back on 4 worker threads, bounded, with progress and cancel (OS-7).
+- `ve_os::HotSet` captures the resident pages before a hide, so a prefetch brings those back first (OS-7).
+- `ve_os prefetch-trial` measures how fast a prefetch brings a buffer back from swap per thread count (OS-7).
+- `ve_os::psi` reads memory pressure averages from `/proc/pressure/memory` (OS-7).
 
 ### Changed
 
 - **Breaking:** widget logic runs in the new `Body::logic`, not `Body::begin`; ve_app implements `eframe::App::logic` (CHR-29).
+- **Breaking:** `RehearsalSettings::record_limit` (30 s) and `RehearsalOutcome::TimedOut`: a rehearsal short of frames gives up (OS-4).
+
+### Fixed
+
+- The swap rehearsal ends on an idle app: it asks for the frames it records (OS-4).
 
 ### Removed
 

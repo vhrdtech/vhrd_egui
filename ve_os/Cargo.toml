@@ -1,6 +1,6 @@
 [package]
 name = "ve_os"
-description = "Facts about the process and the OS around a vhrd egui app: UI-thread page faults, memory, mappings, its cgroup, the swap rehearsal, presence and memory pressure"
+description = "Facts about the process and the OS around a vhrd egui app: UI-thread page faults, resident and swapped memory, mappings, its cgroup, the swap rehearsal, the prefetch back from swap, presence and memory pressure"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

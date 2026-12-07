@@ -170,7 +170,7 @@ pub struct ShellOptions {
     /// What the shell watches of the process beside the frames: UI-thread faults, memory, stalls (CHR-28).
     pub process: ProcessSettings,
     /// How the swap rehearsal runs (OS-3): how much it reclaims, how long it waits and holds, the frames it
-    /// records.
+    /// records and how long it waits for them.
     pub rehearsal: RehearsalSettings,
     /// When the shell trims on its own and draws only its chrome: hidden, memory pressure (CHR-29).
     pub resume: ResumeSettings,
@@ -705,7 +705,7 @@ impl Shell {
         // Surely hidden: the chrome alone, no app slots and no widgets (CHR-29).
         let hidden = self.resume.surely_hidden();
         let slots = if hidden { Slots::new() } else { slots };
-        self.rehearsal.frame(&mut self.perf);
+        self.rehearsal.frame(ui.ctx(), &mut self.perf);
         // A frame that is not recorded (the shell's own idle wake-up) opens no scopes either.
         let rec = self.perf.recording().then(|| self.perf.recorder.clone());
         body.begin(rec.as_ref());

@@ -143,13 +143,23 @@ impl ThreadFaults {
     }
 }
 
-#[cfg(unix)]
 fn read_at_start(file: &std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
-    std::os::unix::fs::FileExt::read_at(file, buf, 0)
+    read_at(file, buf, 0)
 }
 
+/// Read from `offset` without moving the file's position (`pread`); several threads may share the file.
+#[cfg(unix)]
+pub(crate) fn read_at(file: &std::fs::File, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
+    std::os::unix::fs::FileExt::read_at(file, buf, offset)
+}
+
+/// Not on Unix: no procfs to read.
 #[cfg(not(unix))]
-fn read_at_start(_file: &std::fs::File, _buf: &mut [u8]) -> std::io::Result<usize> {
+pub(crate) fn read_at(
+    _file: &std::fs::File,
+    _buf: &mut [u8],
+    _offset: u64,
+) -> std::io::Result<usize> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
