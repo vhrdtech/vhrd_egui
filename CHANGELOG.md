@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - `props` fields: a click on the text puts the cursor there; a click beside it still selects the value (THM-42).
+- `VecField`: the hover and focus edge runs over the axis chip to the band; focused, it takes the axis colour (THM-43).
 
 ## [0.48.0] - 2026-12-07
 

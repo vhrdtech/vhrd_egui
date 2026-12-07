@@ -1,15 +1,18 @@
-//! Where a [`ScalarField`]'s parts sit and how they are painted: the box with its edge, the axis chip and its
-//! band, the unit and the number.
+//! Where a [`ScalarField`]'s parts sit and how they are painted: the box, the axis chip and its band, the edge
+//! over them, the unit and the number.
 
 use std::sync::Arc;
 
-use egui::epaint::RectShape;
+use egui::epaint::{PathShape, RectShape};
 use egui::{
     Color32, CornerRadius, FontId, Galley, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, pos2, vec2,
 };
 
 use super::{ScalarField, caption_font};
 use crate::Tokens;
+
+/// Points per quarter circle of the edge's rounded corners.
+const ARC_POINTS: usize = 8;
 
 /// The parts of a [`ScalarField`] for one frame.
 pub(super) struct Parts {
@@ -107,7 +110,7 @@ impl ScalarField<'_> {
         }
     }
 
-    /// The box with its edge, the chip with its band and name; the unit at the right.
+    /// The box, the chip with its band and name, the edge over them; the unit at the right.
     pub(super) fn paint_box(
         &self,
         ui: &Ui,
@@ -121,10 +124,14 @@ impl ScalarField<'_> {
         let fill = inks.fill;
         let stroke = Stroke::new(t.stroke.thin, inks.edge);
         let frame = |r: Rect| RectShape::new(r, radius, fill, stroke, StrokeKind::Inside);
-        match self.group {
-            Some((group, slot)) => ui.painter().set(slot, frame(group)),
-            None => {
+        match (self.group, parts.chip) {
+            (Some((group, slot)), _) => ui.painter().set(slot, frame(group)),
+            (None, None) => {
                 painter.add(frame(rect));
+            }
+            // the edge goes over the chip, after it
+            (None, Some(_)) => {
+                painter.rect_filled(rect, radius, fill);
             }
         }
         if let (Some(axis), Some((chip, band))) = (&self.axis, parts.chip) {
@@ -152,6 +159,14 @@ impl ScalarField<'_> {
             );
             let at = chip.center() - g.size() * 0.5 + vec2(1.0, 0.0);
             painter.galley(at, g, inks.text);
+            if self.group.is_none() {
+                painter.add(edge_from_band(
+                    rect,
+                    band.right(),
+                    t.radius.m.into(),
+                    stroke,
+                ));
+            }
         }
         if let Some((g, at)) = &parts.unit_right {
             painter.galley(*at, g.clone(), t.colors.text_muted);
@@ -166,6 +181,35 @@ impl ScalarField<'_> {
             painter.galley(*at, g.clone(), t.colors.text_muted);
         }
     }
+}
+
+/// The edge of a field whose left end is a band: an open line from the band's top right along the top, around
+/// the rounded right corners and back along the bottom to the band, inside `rect` as an inside stroke would be.
+/// Drawn over the band's part, so a hover or focus edge shows its whole length and ends on the band.
+pub(super) fn edge_from_band(
+    rect: Rect,
+    band_right: f32,
+    radius: f32,
+    stroke: Stroke,
+) -> PathShape {
+    let h = stroke.width * 0.5;
+    let (top, bottom, right) = (rect.top() + h, rect.bottom() - h, rect.right() - h);
+    let r = (radius - h).clamp(0.0, (bottom - top) * 0.5);
+    let mut points = vec![pos2(band_right, top)];
+    let arc = |centre: Pos2, from: f32, points: &mut Vec<Pos2>| {
+        for k in 0..=ARC_POINTS {
+            let a = from + std::f32::consts::FRAC_PI_2 * k as f32 / ARC_POINTS as f32;
+            points.push(centre + r * vec2(a.cos(), a.sin()));
+        }
+    };
+    arc(
+        pos2(right - r, top + r),
+        -std::f32::consts::FRAC_PI_2,
+        &mut points,
+    );
+    arc(pos2(right - r, bottom - r), 0.0, &mut points);
+    points.push(pos2(band_right, bottom));
+    PathShape::line(points, stroke)
 }
 
 /// The font of a field's number: monospace, so the digits are tabular.

@@ -1016,6 +1016,13 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `vec_click_on_text_places_the_cursor`, `stepper_click_on_text_places_the_cursor`,
     `path_click_on_last_step_places_the_cursor`, `path_edit_click_and_drag_on_text`,
     `tag_input_click_on_text_places_the_cursor`, `filter_click_on_text_places_the_cursor`).
+- ✅ **THM-43 vec-edge-over-band**: a field with an axis chip (`VecField`, `ScalarField::axis`) draws its edge
+  after the chip, so the hover and focus edge runs its whole length: one open line from the band's top right, along
+  the top, round the rounded right corners, back along the bottom to the band. With focus the edge takes the axis
+  colour (X pink, Y lime, Z blue as the band) instead of `focus`; hover stays `line_strong`.
+  - Code: `ve_theme/src/props/scalar_look.rs` (`edge_from_band`, `ScalarField::paint_box`), `props.rs`.
+  - Tests: `ve_theme/tests/props/field_interaction.rs` (`vec_edge_meets_the_band_in_the_axis_colour`); snapshots
+    `props_dark` / `props_light`.
 
 ## Widget frame (`FRM`)
 

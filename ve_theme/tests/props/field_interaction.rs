@@ -1,10 +1,10 @@
-//! Pointer work on the property fields (THM-42): a click on a field's text puts the
+//! Pointer work on the property fields (THM-42, THM-43): a click on a field's text puts the
 //! cursor at that char with nothing selected, a click in its free space selects the whole value, a drag over
-//! the text selects that range.
+//! the text selects that range; the vec field's edge in its axis colour, drawn on top of the band.
 
-use egui::epaint::{ClippedShape, Shape, TextShape};
+use egui::epaint::{ClippedShape, ColorMode, RectShape, Shape, TextShape};
 use egui::text::CCursor;
-use egui::{Event, Key, Pos2, vec2};
+use egui::{Color32, Event, Key, Pos2, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_theme::props::*;
@@ -233,4 +233,103 @@ fn filter_click_on_text_places_the_cursor() {
     let at = at_char(&h, "needle", 4);
     click(&mut h, at);
     assert_eq!(selection(&h), (4, 4));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The vec field's edge and band
+
+/// The axis band of the field at `x`, and the edge drawn over the field, in paint order.
+fn band_and_edge(
+    shapes: &[Shape],
+    band_color: Color32,
+    field: Rect,
+) -> (Rect, usize, Shape, usize) {
+    let (bi, band) = shapes
+        .iter()
+        .enumerate()
+        .find_map(|(i, s)| match s {
+            Shape::Rect(RectShape { rect, fill, .. })
+                if *fill == band_color && field.contains_rect(*rect) =>
+            {
+                Some((i, *rect))
+            }
+            _ => None,
+        })
+        .expect("the axis band is painted");
+    let (ei, edge) = shapes
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| match s {
+            Shape::Rect(r) => r.stroke.width > 0.0 && field.expand(1.0).contains_rect(r.rect),
+            Shape::Path(p) => {
+                p.stroke.width > 0.0
+                    && !p.closed
+                    && p.points.iter().all(|q| field.expand(1.0).contains(*q))
+                    && p.points.len() > 4
+            }
+            _ => false,
+        })
+        .map(|(i, s)| (i, s.clone()))
+        .next_back()
+        .expect("the field's edge is painted");
+    (band, bi, edge, ei)
+}
+
+fn edge_color(s: &Shape) -> Color32 {
+    match s {
+        Shape::Rect(r) => r.stroke.color,
+        Shape::Path(p) => match p.stroke.color {
+            ColorMode::Solid(c) => c,
+            ColorMode::UV(_) => Color32::PLACEHOLDER,
+        },
+        _ => Color32::PLACEHOLDER,
+    }
+}
+
+fn edge_left(s: &Shape) -> f32 {
+    match s {
+        Shape::Rect(r) => r.rect.left(),
+        Shape::Path(p) => p.points.iter().map(|q| q.x).fold(f32::INFINITY, f32::min),
+        _ => f32::NAN,
+    }
+}
+
+/// Hovered and focused, the vec field's edge is drawn over the band's part and its left end meets the band;
+/// focused, it takes the axis colour
+#[test]
+fn vec_edge_meets_the_band_in_the_axis_colour() {
+    let mut h = harness([1.0_f64, 2.0, 3.0], |ui, v| {
+        let [x, y, z] = v;
+        ui.add(VecField::new([x, y, z]));
+    });
+    let t = ve_theme::Tokens::of(&h.ctx, egui::Theme::Dark);
+    let colors = axis_colors(&t);
+    let text = text_shape(&h, "2.00");
+    let field = h
+        .get_all_by_role(egui::accesskit::Role::Slider)
+        .map(|n| n.rect())
+        .find(|r| r.contains(text.pos))
+        .expect("the Y field");
+
+    // hovered
+    h.hover_at(field.right_center() - vec2(4.0, 0.0));
+    h.run();
+    let s = shapes(&h);
+    let (band, bi, edge, ei) = band_and_edge(&s, colors[1], field);
+    assert!(ei > bi, "the edge is drawn over the band's part");
+    assert!(
+        (edge_left(&edge) - band.right()).abs() <= 0.5,
+        "hover edge starts at {} and the band ends at {}",
+        edge_left(&edge),
+        band.right()
+    );
+    assert_eq!(edge_color(&edge), t.colors.line_strong);
+
+    // focused: typing in it
+    click(&mut h, field.right_center() - vec2(4.0, 0.0));
+    let s = shapes(&h);
+    let (band, bi, edge, ei) = band_and_edge(&s, colors[1], field);
+    assert!(ei > bi, "the focus edge is drawn over the band's part");
+    assert!((edge_left(&edge) - band.right()).abs() <= 0.5);
+    assert_eq!(edge_color(&edge), colors[1], "focus edge in the Y colour");
 }

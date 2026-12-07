@@ -792,7 +792,8 @@ type GetSet<'a> = Box<dyn 'a + FnMut(Option<f64>) -> f64>;
 
 /// A number in a dark rounded box. Drag sideways to change it (`speed` per point, Shift: a tenth of that), click
 /// or press Enter to type it (Enter or a click elsewhere sets it, Esc keeps the old value); `,` works as the
-/// decimal point. An optional unit sits at the right, an optional [`Axis`] chip at the left. Digits are tabular
+/// decimal point. An optional unit sits at the right, an optional [`Axis`] chip at the left, whose colour the
+/// edge takes while the field has focus. Digits are tabular
 /// and the decimals fixed, so the number doesn't jump while it changes.
 ///
 /// ```ignore
@@ -1057,7 +1058,7 @@ impl Widget for ScalarField<'_> {
         let edge = if !enabled {
             t.colors.line
         } else if focused || response.dragged() {
-            t.colors.focus
+            self.axis.as_ref().map_or(t.colors.focus, |a| a.color)
         } else if response.hovered() {
             t.colors.line_strong
         } else {
