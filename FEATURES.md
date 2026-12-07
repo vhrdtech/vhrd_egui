@@ -829,7 +829,7 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     moves it by the frame's time, at most `GLIDE_STEP_MAX_SECS` (1/30 s), so a slow frame (a page built on a
     click) never skips the glide. One not drawn the frame before shows its target, never a run from a stale place.
     `within(origin)` glides relative to its control, so a scroll carries it: the motion demo's strip, the card
-    picker's marker, the frame edge's light; the spectrum button's face glides its offset from the button.
+    picker's marker, the frame edge's light.
   - Reduced motion: `Style::animation_time` 0 makes every transition 0 s; the loop keeps its period and `reduced`
     tells a loader to show its still form. Slow motion: `set_slow` multiplies every duration; `slow_switch` (×4)
     sits in the shell's Debug window and the gallery.
@@ -888,26 +888,10 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - The label is split where the edge crosses its middle (`cover_edge_x`): body text over the cover,
     `Tokens::on(primary)` over the gradient, AA on both ends and between (unit tests). `disabled_because` greys it
     and the tooltip says why. The sweep and its repaints come from THM-23, the gradient from THM-24.
-  - `cover_polygon` is the covered part of the rounded rectangle; `SLANT` also leans THM-29 spectrum-button's face.
+  - `cover_polygon` is the covered part of the rounded rectangle.
   - Code: `ve_theme/src/gradient_button.rs`; `primary_2` in `tokens.rs`; the Widgets sheet, section *Buttons*.
   - Tests: `gradient_button::tests` (AA across the gradient, cover all/none/half, slant); `ve_theme/tests/ui/gradient_button.rs`
     (click, disabled, sweep frames normal and ×4, snapshots `gradient_button_{dark,light}`).
-  - Design: P2605 `design/ui-sandbox-ideas.md`.
-- ✅ **THM-29 spectrum-button**: `SpectrumButton`, a variant of THM-28 that emulates a prism: white light leaves a
-  face slanted by `SLANT` beyond the right end and fans out to the left by wavelength (Cauchy dispersion), red on
-  top and violet at the bottom. 12 wavelength samples, CIE 1931 colours, mixed additively so overlaps stay white.
-  On hover-in the label splits into 6 wavelength copies and settles over the panel time. Mesh only.
-  - Each sample takes its hue's sRGB cusp (lightness lowered to keep full chroma, hue kept); the samples are white
-    balanced per channel. The face rests one width out, so only the parted fan shows; hovered, it drifts out and
-    back (4 s, `Glide` follower), at rest and under reduced motion it stands still.
-  - Dark body in both themes (the dark `surface_raised`), label AA on every lit point (unit test).
-    `disabled_because` greys it and the tooltip says why. `Oklab::from_linear_srgb` added to THM-24's colours.
-  - Code: `ve_theme/src/spectrum_button/` (`mod.rs` the widget, `light.rs` dispersion, CIE fit, bands); the
-    Widgets sheet, section *Buttons*.
-  - Tests: `spectrum_button::tests` (AA over widths and drift), `spectrum_button::light::tests` (dispersion order,
-    CIE peaks, hue run, white sums, fan geometry); `ve_theme/tests/ui/spectrum_button.rs` (click, disabled,
-    repaints only while hovered, reduced motion, label split frames normal and x4, snapshots
-    `spectrum_button_{dark,light,dark_2x,dark_hovered}`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-30 loading-indicators**: `ve_theme::loading`: `Spinner` (ring with a fading tail), `TypingDots`,
   `RunningBar` (no total), `SkeletonRows` (placeholder rows with a sweep), `ProgressRing` (known value). They run
@@ -2786,3 +2770,5 @@ Code that lives in an app today and belongs here. Port the app in the same piece
   headless worlds in `ve_settle/tests/scenes.rs`.
 - **THM-19 topbar-brand-strip**: the top bar's brand strip with a breathing icon (`topbar::show`, `Brand::icon`,
   `Brand::connected`); replaced by `TopBar` (CHR-8), whose `Brand` takes a `Logo`.
+- **THM-29 spectrum-button**: a prism-lit button (`ve_theme::SpectrumButton`); removed as the owner finds it looks
+  strange (owner's call, 7 Dec 2026).

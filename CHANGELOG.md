@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** `ve_theme::SpectrumButton` and its gallery row are gone (THM-29).
+
 ### Fixed
 
 - `props` fields: a click on the text puts the cursor there; a click beside it still selects the value (THM-42).
