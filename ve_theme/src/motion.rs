@@ -5,7 +5,7 @@
 //!
 //! - [`fade`]: 0 → 1 over the hover time, for hover and focus feedback.
 //! - [`toggle`]: 0 → 1 over the toggle time, for switches, check marks and chips.
-//! - [`Glide`]: a value, point or rectangle that runs from where it is to a new target over the panel time:
+//! - [`Glide`]: a value, point or rectangle that runs from where it is to a new target over the glide time:
 //!   a selection marker, a segmented pill, a tab underline.
 //! - [`duration`]: any other duration with the same slow-down and reduced motion.
 //!
@@ -17,10 +17,14 @@
 //! The helpers ask for a repaint only while something moves. Time comes from egui's input, never the OS
 //! clock, so this runs in the browser and in kittest's stepped time alike.
 
-use egui::{Context, Id, Pos2, Rect, Response, Ui, emath::easing};
+use egui::{Context, Id, Pos2, Rect, Response, Ui, Vec2, emath::easing};
 
 /// The slow-down the Debug window's switch sets.
 pub const SLOW_FACTOR: f32 = 4.0;
+
+/// The most time one frame moves a [`Glide`], seconds: a longer frame (a page built on a click) moves it as
+/// far as this, so the glide never skips most of its way in one frame.
+pub const GLIDE_STEP_MAX_SECS: f32 = 1.0 / 30.0;
 
 /// An easing curve: maps the linear progress 0..=1 to the shown progress, 0 → 0 and 1 → 1.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -66,8 +70,11 @@ pub struct Motion {
     pub hover_secs: f32,
     /// A two-state control changing: switch knob, check mark, chip.
     pub toggle_secs: f32,
-    /// Something moving in a panel: a selection marker, a pill, folding.
+    /// Something moving in a panel: folding, a panel sliding in.
     pub panel_secs: f32,
+    /// A marker running to a new place: a selection plate, a segmented pill, a light after the pointer
+    /// ([`Glide`]'s default).
+    pub glide_secs: f32,
     /// One period of a loop that runs while busy: spinner, running bar, skeleton sweep.
     pub loop_secs: f32,
     /// The curve every transition follows.
@@ -81,12 +88,13 @@ impl Default for Motion {
 }
 
 impl Motion {
-    /// The brand set: hover 0.12 s, toggle 0.14 s, panel 0.18 s, loop 1.6 s, out-cubic.
+    /// The brand set: hover 0.12 s, toggle 0.14 s, panel 0.18 s, glide 0.12 s, loop 1.6 s, out-cubic.
     pub const fn new() -> Self {
         Self {
             hover_secs: 0.12,
             toggle_secs: 0.14,
             panel_secs: 0.18,
+            glide_secs: 0.12,
             loop_secs: 1.6,
             easing: Easing::CubicOut,
         }
@@ -105,12 +113,13 @@ impl Motion {
             hover_secs: self.hover_secs * factor,
             toggle_secs: self.toggle_secs * factor,
             panel_secs: self.panel_secs * factor,
+            glide_secs: self.glide_secs * factor,
             loop_secs: self.loop_secs * factor,
             easing: self.easing,
         }
     }
 
-    /// No transitions: hover, toggle and panel take 0 s. The loop keeps its period, so a phase computed from it
+    /// No transitions: hover, toggle, panel and glide take 0 s. The loop keeps its period, so a phase computed from it
     /// stays defined; a loop checks [`reduced`] to show its still form.
     #[must_use]
     pub const fn still(self) -> Self {
@@ -118,6 +127,7 @@ impl Motion {
             hover_secs: 0.0,
             toggle_secs: 0.0,
             panel_secs: 0.0,
+            glide_secs: 0.0,
             loop_secs: self.loop_secs,
             easing: self.easing,
         }
@@ -200,31 +210,53 @@ pub fn toggle(ui: &Ui, id: Id, on: bool) -> f32 {
 struct GlideState {
     from: [f32; 4],
     to: [f32; 4],
-    start: f64,
+    /// Time run since the target changed, seconds: the sum of each frame's capped step.
+    elapsed: f32,
+    /// The pass it was last drawn in.
+    pass: u64,
 }
 
 impl GlideState {
-    /// Linear progress at `now` for a glide of `secs`.
-    fn progress(&self, now: f64, secs: f32) -> f32 {
+    /// Resting at `target`, drawn in `pass`.
+    fn settled(target: [f32; 4], pass: u64) -> Self {
+        Self {
+            from: target,
+            to: target,
+            elapsed: 0.0,
+            pass,
+        }
+    }
+
+    /// Linear progress for a glide of `secs`.
+    fn progress(&self, secs: f32) -> f32 {
         if secs <= 0.0 {
             return 1.0;
         }
-        (((now - self.start) / f64::from(secs)) as f32).clamp(0.0, 1.0)
+        (self.elapsed / secs).clamp(0.0, 1.0)
     }
 
-    fn at(&self, now: f64, secs: f32, easing: Easing) -> [f32; 4] {
-        let t = easing.apply(self.progress(now, secs));
+    fn at(&self, secs: f32, easing: Easing) -> [f32; 4] {
+        let t = easing.apply(self.progress(secs));
         std::array::from_fn(|i| self.from[i] + (self.to[i] - self.from[i]) * t)
+    }
+
+    fn is_moving(&self) -> bool {
+        self.from != self.to
     }
 }
 
 /// A value, point or rectangle that runs from where it is to a new target (THM-23).
 ///
-/// The first call shows the target. When the target changes, the glide starts from where it is shown now, so a
-/// change mid-way never jumps. Default time: the panel time ([`Motion::panel_secs`]).
+/// The first call shows the target. When the target changes, the glide starts from where it was drawn the
+/// frame before and moves on that same frame, so a change mid-way never jumps and a pick never waits a frame.
+/// Each frame moves it by the frame's time, at most [`GLIDE_STEP_MAX_SECS`]. A glide that was not drawn the
+/// frame before shows its target, never a run from a stale place. Default time: the glide time
+/// ([`Motion::glide_secs`]).
+///
+/// A glide inside a control that can scroll runs [`Glide::within`] the control, so scrolling carries it.
 ///
 /// ```ignore
-/// let marker = Glide::new(id).rect(ui, picked_row_rect);
+/// let marker = Glide::new(id).within(strip.min).rect(ui, picked_cell_rect);
 /// ui.painter().rect_filled(marker, 3.0, t.colors.selection);
 /// ```
 #[derive(Clone, Copy, Debug)]
@@ -232,6 +264,7 @@ pub struct Glide {
     id: Id,
     secs: Option<f32>,
     jump: bool,
+    origin: Vec2,
 }
 
 impl Glide {
@@ -241,20 +274,31 @@ impl Glide {
             id: id.into(),
             secs: None,
             jump: false,
+            origin: Vec2::ZERO,
         }
     }
 
-    /// Glide over `secs` instead of the panel time; slow motion and reduced motion still apply.
+    /// Glide over `secs` instead of the glide time; slow motion and reduced motion still apply.
     #[must_use]
     pub fn secs(mut self, secs: f32) -> Self {
         self.secs = Some(secs);
         self
     }
 
-    /// Jump to a new target instead of gliding when `jump` is true (a move too far, or to a place out of sight).
+    /// Jump to a new target instead of gliding when `jump` is true (a move too far, a place out of sight, a
+    /// pick that follows the pointer).
     #[must_use]
     pub fn jump(mut self, jump: bool) -> Self {
         self.jump = jump;
+        self
+    }
+
+    /// Glide points and rectangles relative to `origin`, the top left of the control they sit in: when the
+    /// control moves (a scroll), the glide moves with it instead of staying where it was on the screen. A
+    /// [`Glide::value`] is not moved; give it an offset from the control.
+    #[must_use]
+    pub fn within(mut self, origin: Pos2) -> Self {
+        self.origin = origin.to_vec2();
         self
     }
 
@@ -265,54 +309,68 @@ impl Glide {
 
     /// A glide of a point.
     pub fn pos(self, ui: &Ui, target: Pos2) -> Pos2 {
-        let [x, y, ..] = self.run(ui, [target.x, target.y, 0.0, 0.0]);
-        Pos2::new(x, y)
+        let t = target - self.origin;
+        let [x, y, ..] = self.run(ui, [t.x, t.y, 0.0, 0.0]);
+        Pos2::new(x, y) + self.origin
     }
 
     /// A glide of a rectangle: its corners move together, so it may move and resize at once.
     pub fn rect(self, ui: &Ui, target: Rect) -> Rect {
-        let [x0, y0, x1, y1] =
-            self.run(ui, [target.min.x, target.min.y, target.max.x, target.max.y]);
-        Rect::from_min_max(Pos2::new(x0, y0), Pos2::new(x1, y1))
+        let t = target.translate(-self.origin);
+        let [x0, y0, x1, y1] = self.run(ui, [t.min.x, t.min.y, t.max.x, t.max.y]);
+        Rect::from_min_max(Pos2::new(x0, y0), Pos2::new(x1, y1)).translate(self.origin)
     }
 
     /// Still on its way to the target.
     pub fn is_moving(self, ui: &Ui) -> bool {
-        let secs = self.effective_secs(ui);
-        let now = ui.input(|i| i.time);
         ui.data(|d| d.get_temp::<GlideState>(self.id))
-            .is_some_and(|s| s.from != s.to && s.progress(now, secs) < 1.0)
+            .is_some_and(|s| s.is_moving())
     }
 
     fn effective_secs(self, ui: &Ui) -> f32 {
         match self.secs {
             Some(secs) => duration(ui, secs),
-            None => Motion::of_ui(ui).panel_secs,
+            None => Motion::of_ui(ui).glide_secs,
         }
     }
 
     fn run(self, ui: &Ui, target: [f32; 4]) -> [f32; 4] {
-        let m = Motion::of_ui(ui);
+        let easing = Motion::of_ui(ui).easing;
         let secs = self.effective_secs(ui);
-        let now = ui.input(|i| i.time);
-        let state = match ui.data(|d| d.get_temp::<GlideState>(self.id)) {
-            Some(s) if s.to == target => s,
-            Some(s) if !self.jump => GlideState {
-                from: s.at(now, secs, m.easing),
-                to: target,
-                start: now,
-            },
-            _ => GlideState {
-                from: target,
-                to: target,
-                start: now,
-            },
+        let pass = ui.ctx().cumulative_pass_nr();
+        let step = ui.input(|i| i.stable_dt).clamp(0.0, GLIDE_STEP_MAX_SECS);
+        let mut state = match ui.data(|d| d.get_temp::<GlideState>(self.id)) {
+            // Drawn the pass before, or already this pass (then it does not move again).
+            Some(s) if s.pass + 1 >= pass => {
+                let dt = if s.pass == pass { 0.0 } else { step };
+                if s.to == target {
+                    GlideState {
+                        elapsed: s.elapsed + dt,
+                        pass,
+                        ..s
+                    }
+                } else if self.jump {
+                    GlideState::settled(target, pass)
+                } else {
+                    GlideState {
+                        from: s.at(secs, easing),
+                        to: target,
+                        elapsed: dt,
+                        pass,
+                    }
+                }
+            }
+            _ => GlideState::settled(target, pass),
         };
+        let shown = state.at(secs, easing);
+        if state.progress(secs) >= 1.0 {
+            state = GlideState::settled(state.to, pass);
+        }
         ui.data_mut(|d| d.insert_temp(self.id, state));
-        if state.from != state.to && state.progress(now, secs) < 1.0 {
+        if state.is_moving() {
             ui.ctx().request_repaint();
         }
-        state.at(now, secs, m.easing)
+        shown
     }
 }
 
@@ -404,13 +462,16 @@ impl MotionDemo {
                 );
             }
         });
-        // Glide: a plate that slides to the picked cell over the panel time.
+        // Glide: a plate that slides to the picked cell over the glide time, within the strip so a scroll
+        // carries it.
         let cell = vec2(56.0, row);
         let (strip, _) =
             ui.allocate_exact_size(vec2(cell.x * CELLS.len() as f32, row), Sense::hover());
         let rect_of =
             |i: usize| Rect::from_min_size(strip.min + vec2(cell.x * i as f32, 0.0), cell);
-        let marker = Glide::new(ui.id().with("motion-glide")).rect(ui, rect_of(self.picked));
+        let marker = Glide::new(ui.id().with("motion-glide"))
+            .within(strip.min)
+            .rect(ui, rect_of(self.picked));
         let p = ui.painter();
         p.rect_stroke(
             strip,
@@ -438,7 +499,7 @@ impl MotionDemo {
             );
             if r.on_hover_text(format!(
                 "Glide: the plate slides here over {} s",
-                m.panel_secs
+                m.glide_secs
             ))
             .clicked()
             {
@@ -471,16 +532,28 @@ mod tests {
         assert_eq!(crate::Tokens::dark().motion, m);
         assert_eq!(crate::Tokens::light().motion, m);
         assert_eq!(
-            (m.hover_secs, m.toggle_secs, m.panel_secs, m.loop_secs),
-            (0.12, 0.14, 0.18, 1.6)
+            (
+                m.hover_secs,
+                m.toggle_secs,
+                m.panel_secs,
+                m.glide_secs,
+                m.loop_secs
+            ),
+            (0.12, 0.14, 0.18, 0.12, 1.6)
         );
         let s = m.slow(4.0);
         assert!((s.panel_secs - 0.72).abs() < 1e-6);
+        assert!((s.glide_secs - 0.48).abs() < 1e-6);
         assert!((s.loop_secs - 6.4).abs() < 1e-6);
         let still = m.still();
         assert_eq!(
-            (still.hover_secs, still.toggle_secs, still.panel_secs),
-            (0.0, 0.0, 0.0)
+            (
+                still.hover_secs,
+                still.toggle_secs,
+                still.panel_secs,
+                still.glide_secs
+            ),
+            (0.0, 0.0, 0.0, 0.0)
         );
         assert_eq!(still.loop_secs, 1.6);
     }
@@ -536,23 +609,98 @@ mod tests {
     fn glide_starts_at_its_target_and_runs_to_a_new_one() {
         let ctx = Context::default();
         let g = Glide::new("g");
+        let dt = 1.0 / 60.0;
         assert_eq!(frame(&ctx, 0.0, |ui| g.value(ui, 10.0)), 10.0);
-        assert_eq!(
-            frame(&ctx, 0.0, |ui| g.value(ui, 20.0)),
-            10.0,
-            "starts where it is"
-        );
-        let mid = frame(&ctx, 0.09, |ui| g.value(ui, 20.0));
+        let mut v = frame(&ctx, dt, |ui| g.value(ui, 20.0));
+        let mut moving = false;
+        for i in 2..=4 {
+            (v, moving) = frame(&ctx, f64::from(i) * dt, |ui| {
+                (g.value(ui, 20.0), g.is_moving(ui))
+            });
+        }
+        // 4 frames of the 0.12 s glide: half its time, out-cubic past half-way.
         assert!(
-            mid > 15.0 && mid < 20.0,
-            "out-cubic past half-way at half time: {mid}"
+            v > 15.0 && v < 20.0,
+            "out-cubic past half-way at half time: {v}"
         );
-        assert!(frame(&ctx, 0.09, |ui| g.is_moving(ui)));
-        // A new target mid-way starts from where the glide is shown.
-        let back = frame(&ctx, 0.09, |ui| g.value(ui, 0.0));
-        assert!((back - mid).abs() < 1e-4, "no jump on a change mid-way");
-        assert_eq!(frame(&ctx, 0.09 + 0.18, |ui| g.value(ui, 0.0)), 0.0);
-        assert!(!frame(&ctx, 0.3, |ui| g.is_moving(ui)));
+        assert!(moving, "moving while on its way");
+        assert!(ctx.has_requested_repaint(), "repaints while it moves");
+        // A new target mid-way starts from where the glide was drawn.
+        let back = frame(&ctx, 5.0 * dt, |ui| g.value(ui, 0.0));
+        // One frame of out-cubic moves at most 1 - (1 - 1/7.2)³ ≈ 36 % of the way.
+        assert!(
+            back < v && back > v * 0.6,
+            "one step from where it was on a change mid-way: {v} then {back}"
+        );
+        let mut end = back;
+        for i in 6..=12 {
+            end = frame(&ctx, f64::from(i) * dt, |ui| g.value(ui, 0.0));
+        }
+        assert_eq!(end, 0.0, "arrives after the glide time");
+        assert!(!frame(&ctx, 13.0 * dt, |ui| g.is_moving(ui)), "at rest");
+    }
+
+    /// The frame after the target changes already moves, by one frame's step, from where the glide was drawn.
+    #[test]
+    fn glide_moves_on_the_first_frame_from_where_it_was_drawn() {
+        let ctx = Context::default();
+        let g = Glide::new("first");
+        assert_eq!(frame(&ctx, 0.0, |ui| g.value(ui, 10.0)), 10.0);
+        let first = frame(&ctx, 1.0 / 60.0, |ui| g.value(ui, 20.0));
+        assert!(
+            first > 10.0 && first < 15.0,
+            "one step from where it was, not at the target: {first}"
+        );
+    }
+
+    /// A frame that took long (a page built on a click) moves the glide one capped step, so it never skips.
+    #[test]
+    fn a_slow_frame_moves_the_glide_one_capped_step() {
+        let ctx = Context::default();
+        let g = Glide::new("slow");
+        frame(&ctx, 0.0, |ui| g.value(ui, 0.0));
+        let first = frame(&ctx, 1.0 / 60.0, |ui| g.value(ui, 100.0));
+        let after_slow = frame(&ctx, 1.0 / 60.0 + 0.5, |ui| g.value(ui, 100.0));
+        assert!(
+            after_slow < 90.0,
+            "a 0.5 s frame moves one step, not to the end: {first} then {after_slow}"
+        );
+        assert!(after_slow > first, "it still moves");
+    }
+
+    /// A glide that was not drawn the frame before shows its new target, never a run from a stale place.
+    #[test]
+    fn a_glide_not_drawn_last_frame_shows_its_target() {
+        let ctx = Context::default();
+        let g = Glide::new("stale");
+        frame(&ctx, 0.0, |ui| g.value(ui, 10.0));
+        frame(&ctx, 1.0 / 60.0, |_| ());
+        assert_eq!(frame(&ctx, 2.0 / 60.0, |ui| g.value(ui, 20.0)), 20.0);
+    }
+
+    /// A glide within a control moves with it: a scroll of the control mid-glide moves the result by as much.
+    #[test]
+    fn a_glide_within_an_origin_moves_with_it() {
+        let ctx = Context::default();
+        let g = Glide::new("within");
+        let cell = Rect::from_min_size(Pos2::new(0.0, 0.0), egui::vec2(56.0, 24.0));
+        let next = cell.translate(egui::vec2(56.0, 0.0));
+        let at = |o: Pos2, r: Rect| r.translate(o.to_vec2());
+        let o = Pos2::new(10.0, 100.0);
+        frame(&ctx, 0.0, |ui| g.within(o).rect(ui, at(o, cell)));
+        let a = frame(&ctx, 1.0 / 60.0, |ui| g.within(o).rect(ui, at(o, next)));
+        let scrolled = Pos2::new(10.0, 40.0);
+        let b = frame(&ctx, 1.0 / 60.0, |ui| {
+            g.within(scrolled).rect(ui, at(scrolled, next))
+        });
+        assert!(
+            (b.min.y - 40.0).abs() < 1e-3,
+            "the plate stays on the control: {b:?}"
+        );
+        assert!(
+            (b.min.x - a.min.x).abs() < 1e-3,
+            "and where it was across it"
+        );
     }
 
     #[test]
@@ -569,8 +717,11 @@ mod tests {
         let ra = Rect::from_min_size(Pos2::ZERO, egui::vec2(56.0, 24.0));
         let rb = ra.translate(egui::vec2(56.0, 0.0));
         frame(&ctx, 0.0, |ui| r.rect(ui, ra));
-        frame(&ctx, 0.0, |ui| r.rect(ui, rb));
-        let slowed = frame(&ctx, 0.2, |ui| r.rect(ui, rb));
+        let mut slowed = ra;
+        // 12 frames of 1/60 s: past the 0.12 s glide time, within its 0.48 s slowed by 4.
+        for i in 1..=12 {
+            slowed = frame(&ctx, f64::from(i) / 60.0, |ui| r.rect(ui, rb));
+        }
         assert!(slowed.min.x < rb.min.x, "×4: still on its way after 0.2 s");
         assert!(
             (slowed.width() - 56.0).abs() < 1e-3,
@@ -579,7 +730,7 @@ mod tests {
 
         ctx.all_styles_mut(|s| s.animation_time = 0.0);
         assert_eq!(
-            frame(&ctx, 0.2, |ui| r.rect(ui, ra)),
+            frame(&ctx, 13.0 / 60.0, |ui| r.rect(ui, ra)),
             ra,
             "reduced motion jumps"
         );

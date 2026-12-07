@@ -101,8 +101,9 @@ fn face_x(ui: &Ui, rect: Rect, id: egui::Id, on: bool) -> f32 {
         0.0
     };
     // A follower: each new target starts a short glide from where the face is shown, so leaving mid-drift
-    // glides home and nothing jumps.
-    Glide::new(id.with("spectrum_face")).value(ui, Prism::rest_x(rect) + drift)
+    // glides home and nothing jumps. It glides the offset from the button's left, so a scroll carries it.
+    let left = rect.left();
+    left + Glide::new(id.with("spectrum_face")).value(ui, Prism::rest_x(rect) - left + drift)
 }
 
 /// Paints the fan of the face at `face_x` over `rect`.

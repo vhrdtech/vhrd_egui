@@ -66,6 +66,7 @@ pub(crate) fn items(
         marker_id,
         active.map(|a| a.0),
         active.map_or(0.0, |a| a.1),
+        false,
     ) {
         let x = ui.max_rect().x_range();
         let plate = Rect::from_center_size(

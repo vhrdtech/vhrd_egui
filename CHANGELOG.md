@@ -5,6 +5,20 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `Motion::glide_secs` (0.12 s), `Glide`'s default time, and `Glide::within` to glide relative to a control (THM-23).
+
+### Changed
+
+- **Breaking:** `Motion` has a `glide_secs` field; selection plates glide 0.12 s instead of 0.18 s (THM-23, CHR-20).
+
+### Fixed
+
+- `Glide` moves from where it was drawn on the target's first frame; slow frames and stale glides no longer jump (THM-23).
+- The motion demo's plate, the card picker's marker and the frame edge's light stay on their control when it scrolls (THM-23).
+- Command palette: the row under the pointer is selected and plated on the same frame, no glide behind it (CHR-19).
+
 ## [0.47.0] - 2026-12-07
 
 ### Added

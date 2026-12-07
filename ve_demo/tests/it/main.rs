@@ -7,6 +7,7 @@
 mod bits;
 mod frame;
 mod glow;
+mod motion;
 mod pie;
 mod settle;
 mod shell;

@@ -298,7 +298,7 @@ pub(crate) fn draw<K: RowKey>(ui: &mut Ui, cx: &mut ListCx<'_, K>, flat: &Flat<'
         let slot = glide::reserve(ui.painter());
         let origin = ui.cursor().top() - range.start as f32 * h;
         let sel = selected.map(|i| i as f32 * h);
-        if let Some(y) = glide::offset(ui, marker_id, selected, sel.unwrap_or(0.0)) {
+        if let Some(y) = glide::offset(ui, marker_id, selected, sel.unwrap_or(0.0), false) {
             let x = ui.max_rect().x_range();
             let top = origin + y;
             let plate = Rect::from_min_max(

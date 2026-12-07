@@ -816,10 +816,15 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Used by the shell's About, Settings and Debug windows, the SpaceMouse calibrate window, the backdrop
     playground.
   - Code: `ve_theme/src/window.rs`. Tests: its unit tests (header height, fold, drag, close).
-- ✅ **THM-23 motion-tokens**: `Tokens::motion` (`Motion`: hover 0.12 s, toggle 0.14 s, panel 0.18 s, loop 1.6 s,
-  `Easing::CubicOut`) and `ve_theme::motion`, so every animated piece shares its times: `fade` (hover time),
-  `toggle` (toggle time), `Glide` (a value, point or rectangle running to a new target over the panel time, from
-  where it is shown when the target changes mid-way; `jump` for a move too far), `duration` for any other time.
+- ✅ **THM-23 motion-tokens**: `Tokens::motion` (`Motion`: hover 0.12 s, toggle 0.14 s, panel 0.18 s, glide
+  0.12 s, loop 1.6 s, `Easing::CubicOut`) and `ve_theme::motion`, so every animated piece shares its times: `fade`
+  (hover time), `toggle` (toggle time), `Glide` (a value, point or rectangle running to a new target over the glide
+  time; `jump` for a move too far), `duration` for any other time.
+  - `Glide` starts from where it was drawn the frame before and moves on the frame the target changes. Each frame
+    moves it by the frame's time, at most `GLIDE_STEP_MAX_SECS` (1/30 s), so a slow frame (a page built on a
+    click) never skips the glide. One not drawn the frame before shows its target, never a run from a stale place.
+    `within(origin)` glides relative to its control, so a scroll carries it: the motion demo's strip, the card
+    picker's marker, the frame edge's light; the spectrum button's face glides its offset from the button.
   - Reduced motion: `Style::animation_time` 0 makes every transition 0 s; the loop keeps its period and `reduced`
     tells a loader to show its still form. Slow motion: `set_slow` multiplies every duration; `slow_switch` (×4)
     sits in the shell's Debug window and the gallery.
@@ -827,7 +832,8 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Gallery: the Widgets sheet's *Motion* section (token values, a fade swatch, a toggle knob, a glide plate).
   - Code: `ve_theme/src/motion.rs`; the switch in `ve_shell/src/windows.rs`.
   - Tests: `motion::tests` (brand set, easing ends, slow and reduced, toggle timing, glide retarget, jump, slowed,
-    reduced); `ve_theme/tests/ui/motion.rs` (frames a glide repaints: normal, ×4, reduced; switch and tooltips);
+    reduced, first frame, slow frame, stale glide, within); `ve_theme/tests/ui/motion.rs` (frames a glide repaints:
+    normal, ×4, reduced; a scroll mid-glide carries the plate; switch and tooltips);
     `ve_shell/tests/it/body.rs` (`the_body_adds_debug_sections_and_runs_its_actions`: the Debug switch).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
 - ✅ **THM-24 gradient-painter**: `ve_theme::paint`, meshes whose vertex colours follow a function: n-stop linear
@@ -958,6 +964,11 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Code: `ve_theme/src/props/drop_zone.rs`. Tests: `ve_theme/tests/props/drop_zone.rs` (heights, drop on and
     beside the box, click, refusal, cap, disabled, hover; snapshots `drop_zone_{dark,dark_lit,light}`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
+- 🐛 **THM-39 linear-animations-off-tokens**: a few transitions still run on egui's linear `animate_*` helpers
+  with their own times instead of THM-23's tokens and easing, so they move linearly and slow motion does not slow
+  them: the top bar's panel toggle icon (`ve_theme/src/topbar/parts.rs`, `animation_time`), the widget frame's
+  fold (`ve_frame/src/frame.rs`, `FOLD_SECS`), `ve_dash`'s steady width compaction (`ve_dash/src/steady.rs`,
+  `GLIDE`). Each should take `motion::toggle`, `Glide` or `motion::duration` with the brand easing.
 
 ## Widget frame (`FRM`)
 
@@ -2537,19 +2548,24 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     rest scroll.
   - Keys: Up, Down, Page Up, Page Down move; Enter runs; Tab fills in; Escape closes and gives the focus back. A
     disabled entry stays listed with its reason in the row, its tooltip and the footer.
-  - Its selection plate glides (CHR-20); `ve_shell` opens it (CHR-22).
+  - Its selection plate glides on a key (CHR-20). A row under a moving pointer is selected before it is painted,
+    and the plate jumps under it on that frame, so hover never lags the pointer. `ve_shell` opens it (CHR-22).
   - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in
     `ve_theme/src/topbar/mod.rs` (`palette_from`). Shown on ve_demo's `widgets` page.
   - Tests: `ve_theme/tests/ui/command_palette.rs`, snapshots `palette_*`; unit tests in `results.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
 - ✅ **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
-  glides 0.18 s (THM-23 `Glide`) to the new row; a move over more than 6 rows, or a marker that was not there, jumps;
-  reduced motion shows it at its row at once. Panel list (so the nav list and right list), the rail's active item and the command palette's plate (CHR-19).
+  glides 0.12 s (THM-23 `Glide`, the glide time) to the new row, moving on the click's frame; a move over more
+  than 6 rows, or a marker that was not there, jumps; reduced motion shows it at its row at once. Panel list (so
+  the nav list and right list), the rail's active item and the command palette's plate (CHR-19).
   - The marker is one shape painted under the rows; the glide runs on the offset from the top of the content, so
     scrolling carries it. `Glide` no longer repaints for a jump (from = to).
-  - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`, `ve_theme/src/command_palette/draw.rs` (`list`).
-  - Tests: `ve_theme/tests/props/nav_glide.rs`, `ve_theme/tests/ui/command_palette.rs`
-    (`the_selection_plate_glides_between_rows`).
+  - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`,
+    `ve_theme/src/command_palette/draw.rs` (`list`).
+  - Tests: `ve_theme/tests/props/nav_glide.rs` (frames, far jump, reduced, first-frame position),
+    `ve_theme/tests/ui/command_palette.rs`
+    (`the_selection_plate_glides_between_rows`, `the_hovered_row_is_selected_with_its_plate_on_the_same_frame`),
+    `ve_demo/tests/it/motion.rs` (the nav list in the app: the plate moves from its row on the click's frame).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **CHR-22 shell-palette**: `ve_shell` opens `ve_theme::command_palette` from its action `app.palette` (Ctrl K,
   the top bar's field, the menu's *Command palette*), in place of the field (`TopBarOutput::palette_anchor`).

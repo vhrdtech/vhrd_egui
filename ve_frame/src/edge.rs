@@ -145,7 +145,7 @@ pub(crate) fn paint_glow(ui: &Ui, id: Id, (rect, shape): (Rect, Shape), mode: Gl
                 Some(p) if hovered && mode == GlowMode::Follow => p,
                 _ => corner,
             };
-            let centre = Glide::new(id.with("centre")).pos(ui, target);
+            let centre = Glide::new(id.with("centre")).within(corner).pos(ui, target);
             Box::new(paint::radial(move |t| light(falloff(t)), centre, reach))
         }
         GlowMode::Spin => {

@@ -1,7 +1,7 @@
 //! The selection marker that slides to the picked row (CHR-20): the plate and the accent bar of a list, the
 //! active item of a rail.
 //!
-//! The marker is painted once, under the rows, at a position that glides ([`Glide`], THM-23) over the panel
+//! The marker is painted once, under the rows, at a position that glides ([`Glide`], THM-23) over the glide
 //! time. The glide runs on the offset from the top of the content, so scrolling moves the marker with its
 //! rows instead of making it chase them. A move of more than [`FAR_ROWS`] rows, or a marker that was not
 //! there the frame before, jumps.
@@ -16,13 +16,19 @@ use crate::motion::Glide;
 pub(crate) const FAR_ROWS: usize = 6;
 
 /// Where the marker is this frame: the glided offset for the row `index` (`None`: nothing selected) whose
-/// own offset from the top of the content is `target`.
-pub(crate) fn offset(ui: &Ui, id: Id, index: Option<usize>, target: f32) -> Option<f32> {
+/// own offset from the top of the content is `target`. `jump` puts it there at once (a pick by the pointer).
+pub(crate) fn offset(
+    ui: &Ui,
+    id: Id,
+    index: Option<usize>,
+    target: f32,
+    jump: bool,
+) -> Option<f32> {
     let prev_id = id.with("prev");
     let prev = ui.data(|d| d.get_temp::<Option<usize>>(prev_id)).flatten();
     ui.data_mut(|d| d.insert_temp(prev_id, index));
     let i = index?;
-    let jump = prev.is_none_or(|p| p.abs_diff(i) > FAR_ROWS);
+    let jump = jump || prev.is_none_or(|p| p.abs_diff(i) > FAR_ROWS);
     Some(Glide::new(id).jump(jump).value(ui, target))
 }
 
