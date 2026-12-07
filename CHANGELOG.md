@@ -9,6 +9,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - **Breaking:** `ve_theme::SpectrumButton` and its gallery row are gone (THM-29).
 
+### Fixed
+
+- `props` fields: a click on the text puts the cursor there; a click beside it still selects the value (THM-42).
+- `VecField`: the hover and focus edge runs over the axis chip to the band; focused, it takes the axis colour (THM-43).
+- `PathField`: the same hover edge over steps, arrows and the browse button; no lit edge over arrows alone (THM-44).
+
 ## [0.48.0] - 2026-12-07
 
 ### Added

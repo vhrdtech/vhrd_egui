@@ -39,7 +39,9 @@ use egui::{
     Theme, Ui, UiBuilder, Vec2, Widget, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
 };
 
+mod scalar_look;
 mod stepper;
+mod text_cursor;
 
 use crate::{Tokens, Tone};
 
@@ -790,8 +792,9 @@ type GetSet<'a> = Box<dyn 'a + FnMut(Option<f64>) -> f64>;
 
 /// A number in a dark rounded box. Drag sideways to change it (`speed` per point, Shift: a tenth of that), click
 /// or press Enter to type it (Enter or a click elsewhere sets it, Esc keeps the old value); `,` works as the
-/// decimal point. An optional unit sits at the right, an optional [`Axis`] chip at the left. Digits are tabular
-/// and the decimals fixed, so the number doesn't jump while it changes.
+/// decimal point; a click on the number puts the cursor there, a click beside it selects it all. An optional
+/// unit sits at the right, an optional [`Axis`] chip at the left, whose colour the edge takes while the field
+/// has focus. Digits are tabular and the decimals fixed, so the number doesn't jump while it changes.
 ///
 /// ```ignore
 /// ui.add(ScalarField::new(&mut rotation).unit("°").speed(0.5).range(-360.0..=360.0).decimals(1)
@@ -938,6 +941,8 @@ pub fn parse_number(text: &str) -> Option<f64> {
 struct Editing {
     text: String,
     focused: bool,
+    /// Where the click that started the edit put the cursor; `None`: the whole value selected.
+    cursor: Option<usize>,
 }
 
 impl Widget for ScalarField<'_> {
@@ -996,14 +1001,24 @@ impl Widget for ScalarField<'_> {
             }
         }
 
-        // Start typing on a click (not a drag) or Enter while focused
+        // Start typing on a click (not a drag) or Enter while focused: a click on the number puts the cursor
+        // there, anywhere else selects it all
+        let painter = ui.painter_at(rect.expand(1.0));
         if editing.is_none()
             && (response.clicked()
                 || (response.has_focus() && ui.input(|i| i.key_pressed(Key::Enter))))
         {
+            let cursor = response
+                .interact_pointer_pos()
+                .filter(|_| response.clicked())
+                .and_then(|pos| {
+                    let (g, at) = self.parts(&painter, &t, rect, value, false).number;
+                    text_cursor::char_at(&g, at, pos)
+                });
             editing = Some(Editing {
                 text: self.format(value),
                 focused: false,
+                cursor,
             });
         }
 
@@ -1040,114 +1055,37 @@ impl Widget for ScalarField<'_> {
 
         // Paint the box
         let focused = response.has_focus() || editing.is_some();
-        let radius = CornerRadius::same(t.radius.m);
-        let fill = input_fill(&t, theme);
-        let stroke_color = if !enabled {
+        let edge = if !enabled {
             t.colors.line
         } else if focused || response.dragged() {
-            t.colors.focus
+            self.axis.as_ref().map_or(t.colors.focus, |a| a.color)
         } else if response.hovered() {
             t.colors.line_strong
         } else {
             t.colors.line
         };
-        let painter = ui.painter_at(rect.expand(1.0));
-        let frame = |r: Rect| {
-            egui::epaint::RectShape::new(
-                r,
-                radius,
-                fill,
-                Stroke::new(t.stroke.thin, stroke_color),
-                StrokeKind::Inside,
-            )
-        };
-        match self.group {
-            Some((group, slot)) => ui.painter().set(slot, frame(group)),
-            None => {
-                painter.add(frame(rect));
-            }
-        }
-        // in a stepper the value and its unit sit together in the middle
         let centred = self.group.is_some();
         let text_color = if enabled {
             t.colors.text
         } else {
             t.colors.text_muted
         };
-        let mut inner = rect.shrink2(vec2(t.space.m, 0.0));
-        if let Some(axis) = &self.axis {
-            let g = painter.layout_no_wrap(
-                axis.name.clone(),
-                t.type_scale.body.font_id(),
-                t.colors.text,
-            );
-            let chip_w = g.size().x + 2.0 * t.space.m;
-            let chip = Rect::from_min_max(rect.min, pos2(rect.left() + chip_w, rect.bottom()));
-            painter.rect_filled(
-                chip,
-                CornerRadius {
-                    nw: t.radius.m,
-                    sw: t.radius.m,
-                    ne: 0,
-                    se: 0,
-                },
-                t.colors.surface_raised.lerp_to_gamma(t.colors.line, 0.5),
-            );
-            let edge = Rect::from_min_max(
-                chip.min,
-                pos2(chip.left() + t.stroke.thick + 1.0, chip.bottom()),
-            );
-            let edge_color = if enabled {
-                axis.color
-            } else {
-                axis.color.gamma_multiply(0.5)
-            };
-            painter.rect_filled(
-                edge,
-                CornerRadius {
-                    nw: t.radius.m,
-                    sw: t.radius.m,
-                    ne: 0,
-                    se: 0,
-                },
-                edge_color,
-            );
-            painter.galley(
-                pos2(
-                    chip.center().x - g.size().x * 0.5 + 1.0,
-                    chip.center().y - g.size().y * 0.5,
-                ),
-                g,
-                text_color,
-            );
-            inner.min.x = chip.right() + t.space.m;
-        }
-        if let Some(unit) = &self.unit
-            && !(centred && editing.is_none())
-        {
-            let g = painter.layout_no_wrap(unit.clone(), caption_font(&t), t.colors.text_muted);
-            painter.galley(
-                pos2(
-                    inner.right() - g.size().x,
-                    rect.center().y - g.size().y * 0.5,
-                ),
-                g,
-                t.colors.text_muted,
-            );
-            inner.max.x -= painter
-                .layout_no_wrap(unit.clone(), caption_font(&t), t.colors.text_muted)
-                .size()
-                .x
-                + t.space.s;
-        }
-        let number_font = FontId::monospace(t.type_scale.body.size);
+        let parts = self.parts(&painter, &t, rect, value, editing.is_some());
+        let inks = scalar_look::Inks {
+            fill: input_fill(&t, theme),
+            edge,
+            text: text_color,
+            enabled,
+        };
+        self.paint_box(ui, &painter, &t, rect, &parts, inks);
+        let inner = parts.room;
 
         match editing {
             Some(mut ed) => {
                 let edit = TextEdit::singleline(&mut ed.text)
                     .id(edit_id.with("text"))
                     .frame(Frame::NONE)
-                    .font(number_font)
+                    .font(scalar_look::number_font(&t))
                     .text_color(t.colors.text)
                     .horizontal_align(if centred { Align::Center } else { Align::Min })
                     .desired_width(inner.width())
@@ -1161,16 +1099,8 @@ impl Widget for ScalarField<'_> {
                 if !ed.focused {
                     r.request_focus();
                     ed.focused = true;
-                    // Select all, so typing replaces the value
-                    if let Some(mut state) = TextEdit::load_state(ui.ctx(), r.id) {
-                        state
-                            .cursor
-                            .set_char_range(Some(egui::text::CCursorRange::two(
-                                egui::text::CCursor::new(0),
-                                egui::text::CCursor::new(ed.text.chars().count()),
-                            )));
-                        state.store(ui.ctx(), r.id);
-                    }
+                    // all selected unless the click was on the number, so typing replaces the value
+                    text_cursor::start_cursor(ui, r.id, ed.text.chars().count(), ed.cursor);
                 }
                 let cancel = ui.input(|i| i.key_pressed(Key::Escape));
                 if r.lost_focus() || (ed.focused && !r.has_focus() && !r.gained_focus()) {
@@ -1186,29 +1116,7 @@ impl Widget for ScalarField<'_> {
                     ui.data_mut(|d| d.insert_temp(edit_id, ed));
                 }
             }
-            None => {
-                let text = self.format(value);
-                let g = painter.layout_no_wrap(text, number_font, text_color);
-                let unit = self.unit.as_ref().filter(|_| centred).map(|u| {
-                    painter.layout_no_wrap(u.clone(), caption_font(&t), t.colors.text_muted)
-                });
-                let total = g.size().x + unit.as_ref().map_or(0.0, |u| t.space.xs + u.size().x);
-                let left = if centred {
-                    (inner.center().x - total * 0.5).max(inner.left())
-                } else {
-                    inner.left()
-                };
-                let after = left + g.size().x + t.space.xs;
-                painter.galley(
-                    pos2(left, rect.center().y - g.size().y * 0.5),
-                    g,
-                    text_color,
-                );
-                if let Some(u) = unit {
-                    let y = rect.center().y - u.size().y * 0.5;
-                    painter.galley(pos2(after, y), u, t.colors.text_muted);
-                }
-            }
+            None => self.paint_number(&painter, &t, &parts, text_color),
         }
 
         let label = match &self.axis {

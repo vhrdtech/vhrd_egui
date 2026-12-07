@@ -987,6 +987,32 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   them: the top bar's panel toggle icon (`ve_theme/src/topbar/parts.rs`, `animation_time`), the widget frame's
   fold (`ve_frame/src/frame.rs`, `FOLD_SECS`), `ve_dash`'s steady width compaction (`ve_dash/src/steady.rs`,
   `GLIDE`). Each should take `motion::toggle`, `Glide` or `motion::duration` with the brand easing.
+- ✅ **THM-42 click-places-cursor**: a click on a field's text puts the cursor at the char clicked, nothing
+  selected; a click in its free space (padding, unit, the empty part) keeps the field's default: the whole number
+  selected in `ScalarField`, `VecField` and the stepper, the cursor at the end in `PathField`. A drag over text being
+  typed selects that range; a drag over a number not being typed still changes the number.
+  - A click on `PathField`'s last step opens the edit box with the cursor at that char. `TagField`'s input and
+    `filter_field` are egui text boxes and did so already; the tests keep them so.
+  - Code: `ve_theme/src/props/text_cursor.rs`; `scalar_look.rs` (where the number sits), `props.rs`
+    (`ScalarField`), `path_field.rs` (`LastStep`).
+  - Tests: `ve_theme/tests/props/field_interaction.rs` (`scalar_click_on_text_places_the_cursor`,
+    `scalar_click_in_free_space_selects_all`, `scalar_drag_over_text_while_typing_selects_the_range`,
+    `vec_click_on_text_places_the_cursor`, `stepper_click_on_text_places_the_cursor`,
+    `path_click_on_last_step_places_the_cursor`, `path_edit_click_and_drag_on_text`,
+    `tag_input_click_on_text_places_the_cursor`, `filter_click_on_text_places_the_cursor`).
+- ✅ **THM-43 vec-edge-over-band**: a field with an axis chip (`VecField`, `ScalarField::axis`) draws its edge
+  after the chip, so the hover and focus edge runs its whole length: one open line from the band's top right, along
+  the top, round the rounded right corners, back along the bottom to the band. With focus the edge takes the axis
+  colour (X pink, Y lime, Z blue as the band) instead of `focus`; hover stays `line_strong`.
+  - Code: `ve_theme/src/props/scalar_look.rs` (`edge_from_band`, `ScalarField::paint_box`), `props.rs`.
+  - Tests: `ve_theme/tests/props/field_interaction.rs` (`vec_edge_meets_the_band_in_the_axis_colour`); snapshots
+    `props_dark` / `props_light`.
+- ✅ **THM-44 path-field-one-hover**: `PathField` has one hover state: the box's edge lights the same wherever the
+  pointer is inside it (a step link, the last step, an arrow, the browse button), and shows `focus` only while the
+  field has focus or is being edited. The steps and the browse button sit on top of the field, so its own hover was
+  lit only over the arrows.
+  - Code: `ve_theme/src/props/path_field.rs` (`paint_frame`).
+  - Tests: `ve_theme/tests/props/field_interaction.rs` (`path_hover_is_one_state_for_the_whole_field`).
 
 ## Widget frame (`FRM`)
 
