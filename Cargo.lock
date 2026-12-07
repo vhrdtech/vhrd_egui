@@ -3975,6 +3975,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_os"
+version = "0.50.0"
+dependencies = [
+ "rustix 1.1.4",
+]
+
+[[package]]
+name = "ve_os_cli"
+version = "0.50.0"
+dependencies = [
+ "anstream",
+ "anstyle",
+ "clap",
+ "clap_complete",
+ "ve_os",
+]
+
+[[package]]
 name = "ve_phosphor"
 version = "0.50.0"
 dependencies = [

@@ -27,6 +27,8 @@ members = [
     "ve_spacemouse",
     "ve_view3d",
     "ve_native",
+    "ve_os",
+    "ve_os_cli",
     "ve_gpu",
     "ve_gpu_benchmarks",
     "ve_update",
@@ -59,6 +61,11 @@ egui-phosphor = { version = "0.14", default-features = false, features = ["regul
 # ve_demo's command line: `--page`, `--socket`, `--version` and shell completion.
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 clap_complete = { version = "4", default-features = false, features = ["unstable-dynamic"] }
+# ve_os_cli's colour: off when not a terminal, with NO_COLOR or `--color never`.
+anstream = { version = "1", default-features = false, features = ["auto"] }
+anstyle = { version = "1", default-features = false, features = ["std"] }
+# ve_os: the kernel's clock tick for /proc CPU times.
+rustix = { version = "1", default-features = false, features = ["std", "param"] }
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

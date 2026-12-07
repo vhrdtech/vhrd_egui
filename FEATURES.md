@@ -55,6 +55,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_basics_benchmarks` | Benchmarks of `ve_basics`: the frame recorder's cost per frame and per scope, on and off. |
 | `ve_theme_benchmarks` | Benchmarks of `ve_theme`: the first raster of an SVG icon per size. |
 | `ve_gpu_benchmarks` | Benchmarks of `ve_gpu`: frames of shape batches and range columns, per step and on the GPU, and a warm frame's allocations. |
+| `ve_os` | Facts about the process and the OS from procfs: UI-thread page faults, resident and swapped memory, mappings, the own cgroup, the swap rehearsal. |
+| `ve_os_cli` | The `ve_os` command: `watch` follows any process's main-thread faults, CPU and swap. |
 | `ve_template` | The app template as a command: `new`, `check-answers`, `compare`, `version` (`egui_app_skill/`). |
 
 ## Platform (`PLT`)
@@ -2789,6 +2791,34 @@ goes"). A web crate: no clock, threads or files.
 - 📋 **BITS-5 wireweaver-explain-adapter**: a `Layout` from what `ww_self::explain` read (`Part`: front bits, back
   nibbles, kind, label, type, value), so `ww explain` and a WireWeaver analyzer show any message this way.
   - Lives in wire_weaver, next to `ww_self`; vhrd_egui stays free of wire_weaver.
+
+## OS facts (`OS`)
+
+What the process and the OS around an app do, for measuring a switch-back after swapping (`ve_os`, `ve_os_cli`).
+Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can take it.
+
+- ✅ **OS-1 proc-facts**: the process's own facts, parsed from procfs with every read bounded.
+  - `ThreadFaults`: the calling thread's major and minor faults from `/proc/thread-self/stat`, kept open and read
+    with `pread` into a fixed buffer, so a counter per frame allocates nothing. `TaskStat` of any task.
+  - `Status`: VmRSS (anon, file, shmem), VmSwap, threads; `MemInfo`: memory and swap of the machine.
+  - `smaps`: mappings with Rss, Anonymous and Swap; `Breakdown`: anon against file-backed, groups by name, the most
+    swapped.
+  - `Cgroup`: the own cgroup v2, its processes, `memory.reclaim` (`EAGAIN` is `Reclaimed::Less`, not an error).
+  - Code: `ve_os/src/{stat,status,smaps,cgroup}.rs`. Tests: unit tests on synthetic files, one per file on the test
+    process itself.
+- ✅ **OS-2 watch-command**: `ve_os watch PID|NAME` samples a process's main thread and memory at an interval.
+  - Rows for samples with faults, CPU or a swap change (`--all`: every sample); totals and the worst sample at the
+    end (`--for SECS` or the process's exit). Works on any app, no change in it.
+  - A name is matched exactly against `/proc/PID/comm`; several matches or a name over 15 bytes are errors that say
+    what to give instead. Completion offers running process names with their ids.
+  - Code: `ve_os/src/watch.rs`, `ve_os_cli/src/main.rs`. Tests: `watch.rs` unit tests, `ve_os_cli/tests/it/`.
+- 🚧 **OS-3 swap-rehearsal**: push the app's memory to swap through its own cgroup, as real pressure would, then
+  record the frames that bring it back.
+  - `Rehearsal::start` on its own thread: check, settle, reclaim (`N swappiness=200` into `memory.reclaim`), hold,
+    wake. `Target::check` refuses, with the reason, unless `cgroup.procs` holds this process alone, the file is
+    writable and the machine has swap. `RehearsalSettings` holds every tunable. `SwitchBack` prints the report.
+  - Code: `ve_os/src/rehearse.rs`. Tests: `rehearse.rs` unit tests.
+  - Missing: the shell's Debug action and `ve_demo --rehearse-swap`.
 
 ## Extracted from apps (`EXT`)
 

@@ -112,6 +112,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_native/` — the eframe `NativeOptions` every app starts from (`native_options()`: vsync off on Wayland, where
   a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu).
   Apps and examples build their options on it, never on `NativeOptions::default()`.
+- `ve_os/` — process and OS facts from procfs, no egui: UI-thread faults (`stat.rs`), VmRSS / VmSwap (`status.rs`),
+  mappings (`smaps.rs`), the own cgroup and `memory.reclaim` (`cgroup.rs`), the swap rehearsal (`rehearse.rs`), the
+  sampler of `watch` (`watch.rs`). `ve_os_cli/` is the `ve_os` command on it (`ve_os watch PID|NAME`). Not web crates.
 - `ve_template/` — the app template as a command (`new`, `check-answers`, `compare`); the files it renders and the
   agent skill around it live in `egui_app_skill/` (`SKILL.md`, `templates/`, `references/`). A change to what gets
   generated gets a CHANGELOG entry marked `(PLT-2)` with upgrade notes; `cargo test -p ve_template` renders every

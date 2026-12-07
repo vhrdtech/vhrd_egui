@@ -1,0 +1,17 @@
+[package]
+name = "ve_os"
+description = "Facts about the process and the OS around a vhrd egui app: UI-thread page faults, resident and swapped memory, mappings, its cgroup and the swap rehearsal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# the kernel's clock tick for CPU times in /proc/PID/stat; pure Rust (linux-raw-sys), no libc
+rustix.workspace = true

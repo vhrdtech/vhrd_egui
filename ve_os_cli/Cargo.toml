@@ -1,0 +1,24 @@
+[package]
+name = "ve_os_cli"
+description = "The ve_os command: watch a process's main-thread page faults, CPU and swap across a switch-back"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "ve_os"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anstream.workspace = true
+anstyle.workspace = true
+clap.workspace = true
+clap_complete.workspace = true
+ve_os = { path = "../ve_os", version = "0.50" }

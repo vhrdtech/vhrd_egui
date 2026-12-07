@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_os`: UI-thread page faults, resident and swapped memory, mappings and the own cgroup from procfs (OS-1).
+- `ve_os watch PID|NAME` follows any process's main-thread faults, CPU and swap across a switch-back (OS-2).
+
 ## [0.50.0] - 2026-12-07
 
 ### Added
