@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-07
+
 ### Added
 
 - `ve_os::presence`: shown, background or hidden from the window system, Hyprland and an idle rule, each sure or guessed (OS-5).
