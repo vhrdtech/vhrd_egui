@@ -38,6 +38,9 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         state,
         options,
         look,
+        perf,
+        rehearsal,
+        repainter,
         memory,
         ..
     } = shell;
@@ -60,6 +63,8 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
                 .as_deref()
                 .map(|t| (options.app_name.as_str(), t));
             crate::memory::section(ui, memory, || crate::memory::parts(ctx, &*body, app));
+            perf.process.debug(ui, &perf.recorder);
+            rehearsal.debug(ui, &perf.recorder, options.rehearsal, repainter);
             ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });
 }

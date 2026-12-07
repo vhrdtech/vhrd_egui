@@ -16,6 +16,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
   `Shell::trim` in `ve_shell` and `ve_app` to trim it all (BAS-13).
 - A *Memory* section in the Debug window: each part's bytes, *Trim (hidden)* and *Trim (pressure)* buttons, the
   last report. In ve_demo a pressure trim took RSS from 218 to 207 MiB (BAS-13).
+- `ve_os`: UI-thread page faults, resident and swapped memory, mappings and the own cgroup from procfs (OS-1).
+- `ve_os watch PID|NAME` follows any process's main-thread faults, CPU and swap across a switch-back (OS-2).
+- Feature `phase-timing`: eframe's tessellate, upload, submit and present show as scopes of each recorded frame (BAS-14).
+- The shell counts UI-thread page faults per frame, reads swap after a pause, keeps a stall log (CHR-28).
+- Swap rehearsal: a Debug window button and `ve_demo --rehearse-swap` swap the app out, print the switch-back (OS-3).
 
 ### Changed
 

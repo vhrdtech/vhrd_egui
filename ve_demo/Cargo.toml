@@ -17,6 +17,10 @@ path = "src/main.rs"
 name = "it"
 path = "tests/it/main.rs"
 
+[features]
+# eframe's and egui's own phases (tessellate, upload, present) as scopes of each recorded frame (BAS-14)
+phase-timing = ["ve_app/phase-timing"]
+
 [dependencies]
 egui.workspace = true
 eframe = { workspace = true, features = ["default_fonts", "persistence", "wayland", "wgpu", "x11"] }

@@ -1290,3 +1290,94 @@ fn the_ring_matches_a_plain_model() {
         }
     }
 }
+
+/// BAS-14: the host tessellates and paints a frame after its end; those host scopes book into that frame.
+#[test]
+fn host_scopes_after_the_end_book_into_the_frame_that_ended() {
+    let (rec, clock) = recorder(at(60.0));
+    for _ in 0..3 {
+        rec.frame_begin(FrameBegin { continuous: true });
+        rec.previous_frame_cpu(6 * MS);
+        clock.advance(2 * MS);
+        rec.frame_end(&FrameEnd::default());
+        let t = rec
+            .host_scope_begin("tessellate".into(), ScopeKind::Counted)
+            .unwrap();
+        clock.advance(MS);
+        rec.scope_end(t);
+        let paint = rec
+            .host_scope_begin("paint".into(), ScopeKind::Counted)
+            .unwrap();
+        clock.advance(3 * MS);
+        let present = rec
+            .host_scope_begin("present".into(), ScopeKind::NotCounted)
+            .unwrap();
+        clock.advance(5 * MS);
+        rec.scope_end(present);
+        rec.scope_end(paint);
+        clock.advance(5 * MS);
+    }
+    // The last frame's host CPU comes with the next begin.
+    rec.frame_begin(FrameBegin { continuous: true });
+    rec.previous_frame_cpu(6 * MS);
+    let h = rec.health();
+    assert_eq!((h.outside_frame, h.stale_scopes), (0, 0), "{h:?}");
+    let b = breakdown(&rec, SEC);
+    assert_eq!(row(&b, "tessellate").total, 3 * MS);
+    let paint = row(&b, "paint");
+    assert_eq!((paint.total, paint.self_total), (3 * 3 * MS, 3 * 3 * MS));
+    assert!(paint.top_level);
+    assert_eq!(row(&b, "present").total, 3 * 5 * MS);
+    // The host's CPU (ui 2, tessellate 1, paint 3) is all in scopes but the ui's 2 ms.
+    assert_eq!(b.rest_total, 3 * 2 * MS);
+}
+
+/// BAS-14: host scopes outside a recorded frame and its tail are not recorded and counted nowhere; a span
+/// around the whole frame ends unrecorded, not stale.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a native test needs a second thread"
+)]
+fn host_scopes_outside_a_frame_or_its_tail_count_nowhere() {
+    let (ring, clock) = ring(at(60.0));
+    let ring = Arc::new(ring);
+    assert!(
+        ring.host_scope_begin("before".into(), ScopeKind::Counted)
+            .is_none()
+    );
+    ring.frame_begin(FrameBegin::default());
+    clock.advance(MS);
+    ring.frame_end(&FrameEnd::default());
+    let around = ring
+        .host_scope_begin("run".into(), ScopeKind::Counted)
+        .unwrap();
+    let other = Arc::clone(&ring);
+    let token =
+        std::thread::spawn(move || other.host_scope_begin("worker".into(), ScopeKind::Counted))
+            .join()
+            .unwrap();
+    assert!(token.is_none());
+    ring.frame_begin(FrameBegin::default());
+    clock.advance(MS);
+    ring.frame_end(&FrameEnd::default());
+    ring.scope_end(around);
+    ring.close_tail();
+    assert!(
+        ring.host_scope_begin("idle wake-up".into(), ScopeKind::Counted)
+            .is_none()
+    );
+    // A plain scope after the end is still outside a frame.
+    assert!(
+        ring.scope_begin("late".into(), ScopeKind::Counted)
+            .is_none()
+    );
+    let h = ring.health();
+    assert_eq!(
+        (h.outside_frame, h.other_thread, h.stale_scopes),
+        (1, 0, 0),
+        "{h:?}"
+    );
+    let rec = Recorder::new(Arc::try_unwrap(ring).unwrap());
+    assert!(breakdown(&rec, SEC).scopes.is_empty());
+}

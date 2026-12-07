@@ -32,6 +32,8 @@
 mod clock;
 mod hist;
 mod mem;
+#[cfg(feature = "phase-timing")]
+pub mod phase;
 mod readout;
 mod ring;
 
@@ -548,6 +550,19 @@ pub trait FrameRecorder: FrameSeries + Send + Sync {
 
     /// A scope begins; `None` when it is not recorded (off, outside a frame, another thread, too deep).
     fn scope_begin(&self, name: ScopeName, kind: ScopeKind) -> Option<ScopeToken>;
+    /// A scope of the host's own work begins (eframe's tessellation and paint, through BAS-14's phase timing).
+    ///
+    /// Inside a frame it is a scope as [`Self::scope_begin`] makes. After a frame's end and before the next
+    /// begin or [`Self::close_tail`], on the frame thread, it is booked into the frame that ended: the host
+    /// tessellates and paints a frame after its ui. The host's preparation of the next frame lands there too.
+    /// Anywhere else it is `None` and counted nowhere: the host works between frames that are not recorded.
+    fn host_scope_begin(&self, name: ScopeName, kind: ScopeKind) -> Option<ScopeToken> {
+        let _ = (name, kind);
+        None
+    }
+    /// The host is past the last frame's tail: what it does until the next begin belongs to no recorded frame
+    /// (a frame the shell does not record, its own idle wake-up).
+    fn close_tail(&self) {}
     /// The scope `token` came from ends.
     fn scope_end(&self, token: ScopeToken);
     /// Add `n` to a named counter for this frame.

@@ -46,6 +46,10 @@ const OTHER_CAUSE: u16 = 1 << 15;
 const OUTERMOST_NOT_COUNTED: u16 = 1;
 /// Token flag: a scope inside one of the same name, whose time is the outer one's.
 const RECURSIVE: u16 = 2;
+/// Token flag: a scope of the host's own work ([`FrameRecorder::host_scope_begin`]); a late end is not stale.
+const HOST: u16 = 4;
+/// Token flag: a host scope booked into the frame that ended, after its end.
+const TAIL: u16 = 8;
 /// `Record::entries` bit: its first frame came after a pause.
 const PAUSED: u16 = 1 << 15;
 const _: () = assert!(
@@ -328,6 +332,8 @@ struct State {
     not_counted_inside: [u64; SCOPE_DEPTH_MAX],
     depth: usize,
     open: Option<Open>,
+    /// After a frame's end, until the next begin or [`FrameRecorder::close_tail`]: host scopes book into it.
+    tail: bool,
     frame_thread: Option<usize>,
     not_counted_ns: u64,
     not_counted_open: u16,
@@ -483,6 +489,7 @@ impl State {
             not_counted_inside: [0; SCOPE_DEPTH_MAX],
             depth: 0,
             open: None,
+            tail: false,
             frame_thread: None,
             not_counted_ns: 0,
             not_counted_open: 0,
@@ -647,6 +654,8 @@ impl State {
         self.frame_thread = Some(thread_mark());
         self.not_counted_ns = 0;
         self.not_counted_open = 0;
+        // Host scopes still open from the last frame's tail end unrecorded.
+        self.tail = false;
         self.depth = 0;
         self.last_start_ns = Some(now);
         self.first_ns.get_or_insert(now);
@@ -705,6 +714,8 @@ impl State {
         self.last_cpu_ns = cpu;
         self.last_end_ns = Some(now);
         self.depth = 0;
+        self.not_counted_open = 0;
+        self.tail = true;
     }
 
     fn previous_frame_cpu(&mut self, cpu: Duration) {
@@ -790,6 +801,69 @@ impl State {
     }
 }
 
+impl RingRecorder {
+    /// [`FrameRecorder::scope_begin`], and with `host` [`FrameRecorder::host_scope_begin`].
+    fn begin_scope(&self, name: ScopeName, kind: ScopeKind, host: bool) -> Option<ScopeToken> {
+        if !self.is_enabled() {
+            return None;
+        }
+        let payload = {
+            let mut inner = self.lock();
+            let st = inner.state.as_mut()?;
+            let on_frame_thread = st.frame_thread == Some(thread_mark());
+            let tail = host && st.open.is_none() && st.tail && on_frame_thread;
+            if st.open.is_none() && !tail {
+                if !host {
+                    bump(&mut st.health.outside_frame);
+                }
+                return None;
+            }
+            if !on_frame_thread {
+                if !host {
+                    bump(&mut st.health.other_thread);
+                }
+                return None;
+            }
+            if st.depth >= SCOPE_DEPTH_MAX {
+                bump(&mut st.health.lost_depth);
+                return None;
+            }
+            // Everything inside a scope that does not count does not count either.
+            let kind = match st.not_counted_open {
+                0 => kind,
+                _ => ScopeKind::NotCounted,
+            };
+            let id = st.intern(name, NameKind::Scope(kind))?;
+            let parent = match st.depth {
+                0 => TOP,
+                d => st.stack[d - 1],
+            };
+            let mut flags = 0;
+            if host {
+                flags |= HOST;
+            }
+            if tail {
+                flags |= TAIL;
+            }
+            if st.stack[..st.depth].contains(&id) {
+                flags |= RECURSIVE;
+            }
+            if kind == ScopeKind::NotCounted {
+                if st.not_counted_open == 0 {
+                    flags |= OUTERMOST_NOT_COUNTED;
+                }
+                st.not_counted_open += 1;
+            }
+            let depth = st.depth;
+            st.stack[depth] = id;
+            st.not_counted_inside[depth] = 0;
+            st.depth += 1;
+            u64::from(id) | u64::from(parent) << 16 | (depth as u64) << 32 | u64::from(flags) << 48
+        };
+        Some(ScopeToken::new(self.now(), payload))
+    }
+}
+
 impl FrameRecorder for RingRecorder {
     fn is_enabled(&self) -> bool {
         self.enabled.load(Ordering::Relaxed)
@@ -872,51 +946,23 @@ impl FrameRecorder for RingRecorder {
     }
 
     fn scope_begin(&self, name: ScopeName, kind: ScopeKind) -> Option<ScopeToken> {
+        self.begin_scope(name, kind, false)
+    }
+
+    fn host_scope_begin(&self, name: ScopeName, kind: ScopeKind) -> Option<ScopeToken> {
+        self.begin_scope(name, kind, true)
+    }
+
+    fn close_tail(&self) {
         if !self.is_enabled() {
-            return None;
+            return;
         }
-        let payload = {
-            let mut inner = self.lock();
-            let st = inner.state.as_mut()?;
-            if st.open.is_none() {
-                bump(&mut st.health.outside_frame);
-                return None;
-            }
-            if st.frame_thread != Some(thread_mark()) {
-                bump(&mut st.health.other_thread);
-                return None;
-            }
-            if st.depth >= SCOPE_DEPTH_MAX {
-                bump(&mut st.health.lost_depth);
-                return None;
-            }
-            // Everything inside a scope that does not count does not count either.
-            let kind = match st.not_counted_open {
-                0 => kind,
-                _ => ScopeKind::NotCounted,
-            };
-            let id = st.intern(name, NameKind::Scope(kind))?;
-            let parent = match st.depth {
-                0 => TOP,
-                d => st.stack[d - 1],
-            };
-            let mut flags = 0;
-            if st.stack[..st.depth].contains(&id) {
-                flags |= RECURSIVE;
-            }
-            if kind == ScopeKind::NotCounted {
-                if st.not_counted_open == 0 {
-                    flags |= OUTERMOST_NOT_COUNTED;
-                }
-                st.not_counted_open += 1;
-            }
-            let depth = st.depth;
-            st.stack[depth] = id;
-            st.not_counted_inside[depth] = 0;
-            st.depth += 1;
-            u64::from(id) | u64::from(parent) << 16 | (depth as u64) << 32 | u64::from(flags) << 48
-        };
-        Some(ScopeToken::new(self.now(), payload))
+        if let Some(st) = &mut self.lock().state
+            && st.open.is_none()
+        {
+            st.tail = false;
+            st.depth = 0;
+        }
     }
 
     fn scope_end(&self, token: ScopeToken) {
@@ -929,9 +975,16 @@ impl FrameRecorder for RingRecorder {
         // The fields scope_begin packed.
         let (id, parent) = ((p & 0xffff) as u16, ((p >> 16) & 0xffff) as u16);
         let (depth, flags) = (((p >> 32) & 0xffff) as usize, (p >> 48) as u16);
-        let current = st.open.is_some_and(|o| token.start_ns() >= o.start_ns);
+        let current = if flags & TAIL == 0 {
+            st.open.is_some_and(|o| token.start_ns() >= o.start_ns)
+        } else {
+            st.open.is_none() && st.tail && st.last_end_ns.is_some_and(|e| token.start_ns() >= e)
+        };
         if !current || depth >= st.depth || st.stack[depth] != id {
-            bump(&mut st.health.stale_scopes);
+            // A host scope that outlived its frame or tail (a span around the whole frame) is not an error.
+            if flags & HOST == 0 {
+                bump(&mut st.health.stale_scopes);
+            }
             return;
         }
         // Scopes still open inside this one end unrecorded.

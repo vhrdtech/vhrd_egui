@@ -156,6 +156,16 @@ fn the_body_adds_debug_sections_and_runs_its_actions() {
     click(&mut h, "Debug");
     h.get_by_label("The body's section");
     h.get_by_label("egui");
+    // CHR-28: the UI thread's faults, the memory read after a pause, the stall log.
+    h.get_by_label("Process").click();
+    h.run();
+    h.get_by_label_contains("UI thread faults");
+    #[cfg(target_os = "linux")]
+    h.get_by_label_contains("Resident");
+    assert!(
+        h.query_by_label_contains("No stalls").is_some()
+            || h.query_by_label_contains("Stalls, frames of").is_some()
+    );
 
     // THM-23: the Debug window slows every theme animation down and back.
     let slow = format!("Slow motion ×{}", ve_theme::motion::SLOW_FACTOR);

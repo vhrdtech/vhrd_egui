@@ -79,7 +79,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `tests/scenes.rs` keeps the first plain-box scenes as headless worlds.
 - `ve_shell/` — the shell's chrome on a plain `egui::Context`, no eframe (`just check-shell-deps`): top bar, two
   side panels, bottom bar (`chrome.rs`), the shell's actions (`actions.rs`), `Slots` (`slots.rs`), Settings /
-  About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest.
+  About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest, faults,
+  memory and stall log on `ve_os` (`process.rs`).
 - `ve_app/` — the shell of eframe apps: `Shell` (an `eframe::App`) on `ve_shell`'s chrome with egui_tiles of
   widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`;
   `ve_app::prelude` for widget code, the `shell_demo` and `slots_demo` examples.
@@ -113,6 +114,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_native/` — the eframe `NativeOptions` every app starts from (`native_options()`: vsync off on Wayland, where
   a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu).
   Apps and examples build their options on it, never on `NativeOptions::default()`.
+- `ve_os/` — process and OS facts from procfs, no egui: UI-thread faults (`stat.rs`), VmRSS / VmSwap (`status.rs`),
+  mappings (`smaps.rs`), the own cgroup and `memory.reclaim` (`cgroup.rs`), the swap rehearsal (`rehearse.rs`), the
+  sampler of `watch` (`watch.rs`). `ve_os_cli/` is the `ve_os` command on it (`ve_os watch PID|NAME`). Not web crates.
 - `ve_template/` — the app template as a command (`new`, `check-answers`, `compare`); the files it renders and the
   agent skill around it live in `egui_app_skill/` (`SKILL.md`, `templates/`, `references/`). A change to what gets
   generated gets a CHANGELOG entry marked `(PLT-2)` with upgrade notes; `cargo test -p ve_template` renders every

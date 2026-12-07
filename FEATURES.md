@@ -55,6 +55,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_basics_benchmarks` | Benchmarks of `ve_basics`: the frame recorder's cost per frame and per scope, on and off. |
 | `ve_theme_benchmarks` | Benchmarks of `ve_theme`: the first raster of an SVG icon per size. |
 | `ve_gpu_benchmarks` | Benchmarks of `ve_gpu`: frames of shape batches and range columns, per step and on the GPU, and a warm frame's allocations. |
+| `ve_os` | Facts about the process and the OS from procfs: UI-thread page faults, resident and swapped memory, mappings, the own cgroup, the swap rehearsal. |
+| `ve_os_cli` | The `ve_os` command: `watch` follows any process's main-thread faults, CPU and swap. |
 | `ve_template` | The app template as a command: `new`, `check-answers`, `compare`, `version` (`egui_app_skill/`). |
 
 ## Platform (`PLT`)
@@ -694,6 +696,20 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
     `a_trim_reaches_the_widgets_and_the_app` in `ve_app/tests/ui.rs`.
   - Not covered: ve_view3d's and ve_phosphor's GPU buffers (their scene and state, not caches); no ve_demo
     page installs ve_gpu's batch renderer yet.
+
+- ✅ **BAS-14 phase-timing**: with the feature `phase-timing`, a recorded frame shows eframe's, egui's and
+  egui-wgpu's own phases as scopes: tessellate, texture upload, submit, present.
+  - `FrameRecorder::host_scope_begin`: a scope the host opens; after the frame's end and before the next begin
+    it is part of the frame's tail and books into the frame that ended (eframe paints after the app's ui).
+    `close_tail` ends a tail for a frame the host does not record.
+  - `perf::phase::PhaseLayer`: a `tracing` layer turning the spans of `profiling` (`profile-with-tracing`) under
+    `PhaseSettings::targets` into host scopes; `function_scope!` names keep the type and function, at most
+    `CALLSITES_MAX`. `PhaseSettings::not_counted` (default `get_current_texture`, `Queue::submit`, `present`) are
+    waits for the display, out of the frame's CPU time as eframe counts it. `phase::install` sets it globally.
+  - Code: `ve_basics/src/perf/phase.rs`, `ve_basics/src/perf/ring/mod.rs`.
+  - Tests: `ve_basics/src/perf/tests.rs` (`host_scopes_after_the_end_book_into_the_frame_that_ended`,
+    `host_scopes_outside_a_frame_or_its_tail_count_nowhere`), `ve_basics/src/perf/phase.rs`
+    (`eframe_s_spans_become_scopes_of_the_frame`).
 
 ## Theme (`THM`)
 
@@ -2763,6 +2779,24 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - The shadow's rectangle snaps to whole pixels first, so a moved shadow is the cached one, moved.
   - Code: `ve_theme/src/topbar/pixels.rs` (`Pixels::shadow`, `ShadowCache` in egui's caches). Tests: unit tests
     there (`a_shadow_is_rasterised_once_while_it_stays`, `a_cached_shadow_matches_one_rasterised_in_place`).
+- ✅ **CHR-28 shell-process-watch**: the shell records what the OS did to the UI thread beside the frames, and
+  keeps a log of stalls.
+  - Faults: the UI thread's major and minor page faults (`ve_os::ThreadFaults`, OS-1) between two frame begins
+    count into the frame that ended, its tail included (`ui.majflt`, `ui.minflt`); no allocation per frame.
+  - Memory: resident and swapped memory (`vm.rss`, `vm.swap` gauges) read when a frame follows a pause of the
+    recorder's idle line, so the swap an app came back to shows.
+  - Stall log: a frame whose CPU time (the host's, else the shell's ui) reaches `ProcessSettings::stall_after`
+    is kept with its faults, the swap before it, whether it followed a pause and its largest scopes;
+    `Shell::stalls`.
+  - The Debug window's *Process* section shows the faults of the last 10 s, the memory and the stall log;
+    what is off says why.
+  - Settings: `ProcessSettings` in `ShellOptions::process` (faults, memory after a pause, threshold, stalls and
+    scopes kept within `STALLS_KEPT_MAX`, `STALL_SCOPES_MAX`).
+  - Phase timing (BAS-14): with the feature `phase-timing` of ve_shell, ve_app or ve_demo, the shell installs
+    the phase layer (`ShellOptions::phases`); a frame the shell does not record ends its tail.
+  - Code: `ve_shell/src/process.rs`, `ve_shell/src/perf.rs`.
+  - Tests: `ve_shell/src/perf.rs` (`process_tests`), `ve_shell/tests/it/body.rs`
+    (`the_body_adds_debug_sections_and_runs_its_actions`).
 
 ## Bit layouts (`BITS`)
 
@@ -2833,6 +2867,40 @@ goes"). A web crate: no clock, threads or files.
 - 📋 **BITS-5 wireweaver-explain-adapter**: a `Layout` from what `ww_self::explain` read (`Part`: front bits, back
   nibbles, kind, label, type, value), so `ww explain` and a WireWeaver analyzer show any message this way.
   - Lives in wire_weaver, next to `ww_self`; vhrd_egui stays free of wire_weaver.
+
+## OS facts (`OS`)
+
+What the process and the OS around an app do, for measuring a switch-back after swapping (`ve_os`, `ve_os_cli`).
+Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can take it.
+
+- ✅ **OS-1 proc-facts**: the process's own facts, parsed from procfs with every read bounded.
+  - `ThreadFaults`: the calling thread's major and minor faults from `/proc/thread-self/stat`, kept open and read
+    with `pread` into a fixed buffer, so a counter per frame allocates nothing. `TaskStat` of any task.
+  - `Status`: VmRSS (anon, file, shmem), VmSwap, threads; `MemInfo`: memory and swap of the machine.
+  - `smaps`: mappings with Rss, Anonymous and Swap; `Breakdown`: anon against file-backed, groups by name, the most
+    swapped.
+  - `Cgroup`: the own cgroup v2, its processes, `memory.reclaim` (`EAGAIN` is `Reclaimed::Less`, not an error).
+  - Code: `ve_os/src/{stat,status,smaps,cgroup}.rs`. Tests: unit tests on synthetic files, one per file on the test
+    process itself.
+- ✅ **OS-2 watch-command**: `ve_os watch PID|NAME` samples a process's main thread and memory at an interval.
+  - Rows for samples with faults, CPU or a swap change (`--all`: every sample); totals and the worst sample at the
+    end (`--for SECS` or the process's exit). Works on any app, no change in it.
+  - A name is matched exactly against `/proc/PID/comm`; several matches or a name over 15 bytes are errors that say
+    what to give instead. Completion offers running process names with their ids.
+  - Code: `ve_os/src/watch.rs`, `ve_os_cli/src/main.rs`. Tests: `watch.rs` unit tests, `ve_os_cli/tests/it/`.
+- ✅ **OS-3 swap-rehearsal**: push the app's memory to swap through its own cgroup, as real pressure would, then
+  record the frames that bring it back.
+  - `Rehearsal::start` on its own thread: check, settle, reclaim (`N swappiness=200` into `memory.reclaim`), hold,
+    wake. `Target::check` refuses, with the reason, unless `cgroup.procs` holds this process alone, the file is
+    writable and the machine has swap. `RehearsalSettings` holds every tunable. `SwitchBack` prints the report.
+    The host is not woken while the pages go out or stay out: a frame would fault them back.
+  - The shell: *Rehearse a swap-out* in the Debug window's *Swap rehearsal* section (disabled with the reason
+    while one runs or recording is off), `Shell::rehearse` / `rehearsal_finished`, `ShellOptions::rehearsal`;
+    the frames from the wake on, with CPU time and UI-thread faults, become the report.
+  - `systemd-run --user --scope ve_demo --rehearse-swap` runs one at start, prints the report (a refusal to
+    stderr, exit code 1) and quits.
+  - Code: `ve_os/src/rehearse.rs`, `ve_shell/src/rehearse.rs`, `ve_demo/src/main.rs`. Tests: `rehearse.rs` unit
+    tests in both, `ve_shell/tests/it/rehearse.rs`, `ve_demo/tests/it/cli.rs`.
 
 ## Extracted from apps (`EXT`)
 
