@@ -66,6 +66,7 @@ mod perf;
 mod process;
 mod rehearse;
 mod repainter;
+mod resume;
 mod slots;
 mod state;
 mod storage;
@@ -82,6 +83,7 @@ pub use process::{
 };
 pub use rehearse::RehearsalOutcome;
 pub use repainter::Repainter;
+pub use resume::ResumeSettings;
 pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
 pub use ve_os::{RehearsalSettings, SwitchBack};
@@ -170,6 +172,11 @@ pub struct ShellOptions {
     /// How the swap rehearsal runs (OS-3): how much it reclaims, how long it waits and holds, the frames it
     /// records and how long it waits for them.
     pub rehearsal: RehearsalSettings,
+    /// When the shell trims on its own and draws only its chrome: hidden, memory pressure (CHR-29).
+    pub resume: ResumeSettings,
+    /// A pressure watcher made by the app, in place of the one [`ResumeSettings::pressure`] starts; tests give
+    /// `ve_os::psi::Watcher::fake`.
+    pub pressure_watcher: Option<ve_os::psi::Watcher>,
     /// Which of eframe's and egui's spans the recorder takes as scopes (BAS-14); the shell installs the layer.
     #[cfg(feature = "phase-timing")]
     pub phases: ve_basics::perf::phase::PhaseSettings,
@@ -202,6 +209,8 @@ impl ShellOptions {
             trim: None,
             process: ProcessSettings::default(),
             rehearsal: RehearsalSettings::default(),
+            resume: ResumeSettings::default(),
+            pressure_watcher: None,
             #[cfg(feature = "phase-timing")]
             phases: ve_basics::perf::phase::PhaseSettings::default(),
         }
@@ -331,6 +340,18 @@ impl ShellOptions {
         self
     }
 
+    /// See [`Self::resume`].
+    pub fn resume(mut self, settings: ResumeSettings) -> Self {
+        self.resume = settings;
+        self
+    }
+
+    /// See [`Self::pressure_watcher`].
+    pub fn pressure_watcher(mut self, pressure: ve_os::psi::Watcher) -> Self {
+        self.pressure_watcher = Some(pressure);
+        self
+    }
+
     /// See [`Self::phases`].
     #[cfg(feature = "phase-timing")]
     pub fn phases(mut self, settings: ve_basics::perf::phase::PhaseSettings) -> Self {
@@ -351,7 +372,11 @@ impl ShellOptions {
 /// tiles of widgets. Every method has a default that does nothing; an app on slots alone needs no body.
 /// `rec` is the recorder while the frame is recorded.
 pub trait Body {
-    /// The start of the frame, inside its recording, before the chrome.
+    /// Every frame's logic, also while the app is hidden and nothing is drawn ([`Shell::logic_with`]); inside the
+    /// frame's recording when it is drawn.
+    fn logic(&mut self, _rec: Option<&Recorder>) {}
+
+    /// The start of a drawn frame, inside its recording, before the chrome.
     fn begin(&mut self, _rec: Option<&Recorder>) {}
 
     /// In the central panel, after the app's centre when [`Slots`] gave one; `free` says it gave none and the
@@ -407,6 +432,10 @@ pub struct Shell {
     palette: PaletteState,
     /// The Debug window's Memory section: a trim asked for, the last report.
     memory: memory::Memory,
+    /// Presence and pressure, and the trims they call for (CHR-29).
+    resume: resume::Resume,
+    /// [`Self::logic_with`] ran for this frame: `Some(began)`, `began` when it also began the frame's recording.
+    logic_ran: Option<bool>,
 }
 
 impl Shell {
@@ -435,6 +464,10 @@ impl Shell {
         let [left, right] = options.panels();
         let actions = actions::registry(&options.actions, left, right);
         actions.attach(ctx);
+        let mut resume = resume::Resume::default();
+        if let Some(pressure) = options.pressure_watcher.take() {
+            resume.give_pressure(pressure, ctx);
+        }
         Self {
             options,
             state,
@@ -448,7 +481,51 @@ impl Shell {
             rehearsal: rehearse::Rehearsing::default(),
             palette: PaletteState::default(),
             memory: memory::Memory::default(),
+            resume,
+            logic_ran: None,
         }
+    }
+
+    /// The frame's logic without a body: [`Self::logic_with`].
+    pub fn logic(&mut self, ctx: &egui::Context) {
+        self.logic_with(ctx, &mut NoBody);
+    }
+
+    /// The frame's logic, for every frame, also one eframe runs without drawing because the window is minimized
+    /// or occluded (`eframe::App::logic`): presence and memory pressure, the trims they call for (CHR-29), then
+    /// `body`'s logic ([`Body::logic`]). [`Self::show_with`] calls it when the host did not.
+    pub fn logic_with(&mut self, ctx: &egui::Context, body: &mut dyn Body) {
+        let drawn = ctx.input(|i| {
+            i.raw
+                .viewports
+                .get(&egui::ViewportId::ROOT)
+                .is_none_or(|v| v.visible() != Some(false))
+        });
+        self.logic_frame(ctx, body, drawn);
+        self.logic_ran = Some(drawn);
+    }
+
+    /// The logic; `drawn`: a ui pass follows, so the frame's recording begins here.
+    fn logic_frame(&mut self, ctx: &egui::Context, body: &mut dyn Body, drawn: bool) {
+        if drawn {
+            self.perf.begin(ctx);
+        }
+        let fresh_input = drawn && ctx.current_pass_index() == 0;
+        for level in self
+            .resume
+            .frame(ctx, &self.options.resume, fresh_input)
+            .into_iter()
+            .flatten()
+        {
+            self.trim_with(ctx, level, body);
+        }
+        let rec = (drawn && self.perf.recording()).then(|| self.perf.recorder.clone());
+        body.logic(rec.as_ref());
+    }
+
+    /// The presence the shell keeps (OS-5), `None` before the first frame.
+    pub fn presence(&self) -> Option<ve_os::Presence> {
+        self.resume.presence()
     }
 
     /// Trims the memory the app can rebuild at `level` (BAS-13): every part in the context's trim registry, the
@@ -619,7 +696,15 @@ impl Shell {
 
     /// [`Self::show`] with a [`Body`] that fills the rest.
     pub fn show_with(&mut self, ui: &mut Ui, slots: Slots<'_>, body: &mut dyn Body) -> ShellOutput {
-        self.perf.begin(ui.ctx());
+        match self.logic_ran.take() {
+            None => self.logic_frame(ui.ctx(), body, true),
+            // The host thought the window hidden and drew all the same.
+            Some(false) => self.perf.begin(ui.ctx()),
+            Some(true) => {}
+        }
+        // Surely hidden: the chrome alone, no app slots and no widgets (CHR-29).
+        let hidden = self.resume.surely_hidden();
+        let slots = if hidden { Slots::new() } else { slots };
         self.rehearsal.frame(ui.ctx(), &mut self.perf);
         // A frame that is not recorded (the shell's own idle wake-up) opens no scopes either.
         let rec = self.perf.recording().then(|| self.perf.recorder.clone());
@@ -699,7 +784,9 @@ impl Shell {
                 }
                 None => {}
             }
-            body.centre(ui, rec.as_ref(), free);
+            if !hidden {
+                body.centre(ui, rec.as_ref(), free);
+            }
         });
         body.end(ui, rec.as_ref());
 

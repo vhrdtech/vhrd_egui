@@ -1,5 +1,6 @@
 //! Facts about the process and the OS around a vhrd egui app, for measuring what a switch-back after swapping
-//! costs (OS-1, OS-2, OS-3), and the prefetch that brings swapped memory back early (OS-7).
+//! costs and for knowing when to save memory (OS-1, OS-2, OS-3, OS-5, OS-6), and the prefetch that brings swapped
+//! memory back early (OS-7).
 //!
 //! - [`stat`]: a task's page faults and CPU time (`/proc/PID/task/TID/stat`); [`ThreadFaults`], the calling
 //!   thread's faults without allocating, cheap enough for a counter per frame.
@@ -11,15 +12,20 @@
 //! - [`rehearse`]: the swap rehearsal, which pushes this process's memory to swap through its own cgroup and
 //!   records the frames that bring it back.
 //! - [`prefetch`]: bring the process's swapped pages back on worker threads, before the UI thread needs them.
-//! - [`psi`]: memory pressure (PSI averages).
+//! - [`psi`]: memory pressure (PSI averages, triggers watched by a thread).
+//! - [`presence`]: whether the person can see the app, from the window system, Hyprland ([`hyprland`]) and an
+//!   idle rule, each saying how sure it is.
 //! - [`watch`]: another process's main-thread faults, CPU and swap over time; the engine of `ve_os watch`.
 //!
 //! Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error, and the parsers still work.
-//! No egui and no eframe here: `ve_shell` takes this crate and stays eframe-free.
+//! No eframe here: `ve_shell` takes this crate and stays eframe-free. egui only behind the feature `egui`.
 
 pub mod cgroup;
 mod error;
+#[cfg(unix)]
+pub mod hyprland;
 pub mod prefetch;
+pub mod presence;
 pub mod psi;
 pub mod rehearse;
 pub mod smaps;
@@ -30,6 +36,9 @@ pub mod watch;
 pub use cgroup::{Cgroup, CgroupError, Reclaimed};
 pub use error::{ParseError, ReadError};
 pub use prefetch::{HotSet, Prefetch, PrefetchSettings};
+pub use presence::{
+    Certainty, DesktopFacts, Facts, Presence, PresenceSettings, State, Tracker, ViewportFacts,
+};
 pub use psi::Pressure;
 pub use rehearse::{
     FrameRow, Phase, Reclaim, Refusal, Rehearsal, RehearsalError, RehearsalSettings, SwitchBack,

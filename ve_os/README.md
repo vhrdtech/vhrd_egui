@@ -8,10 +8,12 @@ Facts about the process and the OS around a vhrd egui app, for measuring what a 
 - `cgroup`: the process's cgroup v2, who shares it, `memory.reclaim`.
 - `rehearse`: the swap rehearsal. It pushes the app's memory to swap through its own cgroup's `memory.reclaim`, as real memory pressure would, then wakes the app and records the frames that bring it back. It runs only when the cgroup holds the app alone (`systemd-run --user --scope APP`); a systemd user scope belongs to the user, so it needs no root.
 - `prefetch`: brings the process's swapped memory back on worker threads before the UI thread needs it. `Prefetch::start` returns at once and is meant for the first sign of a return; it reads the swapped pages of the private mappings (from `/proc/self/maps` and the swapped bit of `/proc/self/pagemap`) and the absent pages of mapped code through `/proc/self/mem`, safe code with no `madvise`. Pages of a `HotSet` captured before the app went away come first. It brings back at most `bytes_max`, never more than `MemAvailable` above a reserve, and is skipped while the machine thrashes (PSI `full avg10`). Progress, cancel and a wake at the end let the host draw a "coming back" frame meanwhile.
-- `psi`: memory pressure averages from `/proc/pressure/memory` or a cgroup's `memory.pressure`.
+- `psi`: memory pressure from the kernel's PSI: the averages of `/proc/pressure/memory` or a cgroup's `memory.pressure`, and a `Watcher` whose thread waits on a trigger in each file, counts each edge and wakes the UI.
+- `presence`: whether the person can see the app (shown, in the background, hidden), from the window system, the desktop and an idle rule, each saying how sure it is.
+- `hyprland`: the window's place and whether its workspace is shown, from Hyprland's IPC sockets, kept by a listener thread.
 - `watch`: another process's main-thread faults, CPU and swap over time, without a change to that app. The `ve_os` command of `ve_os_cli` prints it.
 
-Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error. The crate depends on neither egui nor eframe, so `ve_shell` can take it.
+Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error. The crate does not depend on eframe, so `ve_shell` can take it; egui only with the feature `egui` (one Hyprland listener per egui context, facts from `egui::ViewportInfo`).
 
 ## Prefetch threads
 

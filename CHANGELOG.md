@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_os::presence`: shown, background or hidden from the window system, Hyprland and an idle rule, each sure or guessed (OS-5).
+- `ve_os::hyprland` says whether the window's workspace is shown and focused; `for_context` shares one listener per egui context (OS-5).
+- `ResumeSettings`: the shell trims after the app was surely hidden for `trim_after`, and on a memory pressure edge (CHR-29).
+- While surely hidden the shell draws only its chrome; widget logic still runs, also in eframe's logic-only frames (CHR-29).
+- The Debug window's *Presence and pressure* section: presence with each source, pressure files, edges and averages (CHR-29).
+- `ve_os::psi::Watcher`: PSI triggers on the machine's and own cgroup's memory pressure; a thread counts edges and wakes the UI (OS-6).
 - `ve_os::Prefetch` brings swapped memory back on 4 worker threads, bounded, with progress and cancel (OS-7).
 - `ve_os::HotSet` captures the resident pages before a hide, so a prefetch brings those back first (OS-7).
 - `ve_os prefetch-trial` measures how fast a prefetch brings a buffer back from swap per thread count (OS-7).
@@ -14,11 +20,17 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- **Breaking:** widget logic runs in the new `Body::logic`, not `Body::begin`; ve_app implements `eframe::App::logic` (CHR-29).
 - **Breaking:** `RehearsalSettings::record_limit` (30 s) and `RehearsalOutcome::TimedOut`: a rehearsal short of frames gives up (OS-4).
 
 ### Fixed
 
 - The swap rehearsal ends on an idle app: it asks for the frames it records (OS-4).
+- The Hyprland listener bounds what it reads from Hyprland's sockets: 8 MiB per answer, 64 KiB per event line (OS-5).
+
+### Removed
+
+- **Breaking:** `ve_backdrop::Hyprland`; the listener is now `ve_os::hyprland::Hyprland` (OS-5).
 
 ## [0.51.0] - 2026-12-07
 

@@ -42,6 +42,7 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         rehearsal,
         repainter,
         memory,
+        resume,
         ..
     } = shell;
     let mut open = state.windows.settings;
@@ -64,6 +65,7 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
                 .map(|t| (options.app_name.as_str(), t));
             crate::memory::section(ui, memory, || crate::memory::parts(ctx, &*body, app));
             perf.process.debug(ui, &perf.recorder);
+            resume.debug(ui, &options.resume);
             rehearsal.debug(ui, &perf.recorder, options.rehearsal, repainter);
             ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });

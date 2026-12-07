@@ -163,8 +163,12 @@ impl Demo {
 }
 
 impl eframe::App for Demo {
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.shell.host_frame(frame);
+        self.shell.logic(ctx);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.frame(ui);
     }
 

@@ -2047,7 +2047,7 @@ backdrop_playground`.
   - `Settings::glass` draws the wallpaper under the grid, dimmed by the theme's background (`glass_dim` 0.97: a faint
     hint of it; `glass_blur` 0.0: no blur), so a window looks like frosted glass where the compositor does not blur.
     `Settings::background_opacity` below 1 is the real thing for a transparent window. Feature `glass` (default; pulls
-    `image` and `serde_json`).
+    `image` and, on Unix, `ve_os`).
   - Wallpaper (`wallpaper.rs`, `find`): `VE_WALLPAPER` or `Backdrop::set_wallpaper`; else on Linux omarchy's
     `current/background` link, hyprpaper.conf (per output), a running swaybg's command line, KDE's appletsrc, GNOME's
     gsettings (the dark variant in the dark theme); on Windows the `TranscodedWallpaper` file; on macOS System Events
@@ -2059,7 +2059,7 @@ backdrop_playground`.
     `glass_max_side` and `glass_max_alloc` cap the decoder. A blur or monitor change beyond a quantized step decodes
     again on the worker thread and keeps the picture shown meanwhile; `GlassStatus::Shown` reports the working
     resolution.
-  - Position (`position.rs`): egui's `inner_rect` on X11, Windows and macOS. On Hyprland `ve_backdrop::Hyprland` asks
+  - Position (`position.rs`): egui's `inner_rect` on X11, Windows and macOS. On Hyprland `ve_os::hyprland` (OS-5) asks
     the compositor's sockets (`j/clients` by pid, `j/monitors`: position, scale, rotation, output name) from a thread
     that listens on the event socket and asks again after every burst of events, a few times a second while the window
     floats (dragging sends no event), once a second otherwise. Other compositors plug in through the `PositionProvider`
@@ -2067,8 +2067,8 @@ backdrop_playground`.
     Wayland): the wallpaper is fitted to the window.
   - `Backdrop::glass_status` (`GlassStatus`, `text()`) says which file is shown, at what resolution, lined up or fitted,
     or why none; `reload_wallpaper` looks again. One textured rectangle, so it works on wgpu and glow.
-  - Tests: `wallpaper.rs` (parsers, blur, `working_width_follows_the_blur`); `glass.rs` (UV mapping); `hyprland.rs` (a
-    fake Hyprland on Unix sockets); `tests/ui.rs` (`glass_fits_the_wallpaper_to_the_window`,
+  - Tests: `wallpaper.rs` (parsers, blur, `working_width_follows_the_blur`); `glass.rs` (UV mapping); ve_os's
+    `hyprland.rs` (a fake Hyprland on Unix sockets); `tests/ui.rs` (`glass_fits_the_wallpaper_to_the_window`,
     `glass_lines_up_when_the_position_is_known`, `glass_without_a_wallpaper_falls_back`,
     `glass_at_no_blur_is_at_least_monitor_resolution`, `snapshot_glass_dark`, `snapshot_glass_light`); the ignored
     `real_hyprland` and `real_desktop` run against the desktop they are on (a wallpaper reads in 0.1 s in release, 4 s
@@ -2797,6 +2797,24 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/process.rs`, `ve_shell/src/perf.rs`.
   - Tests: `ve_shell/src/perf.rs` (`process_tests`), `ve_shell/tests/it/body.rs`
     (`the_body_adds_debug_sections_and_runs_its_actions`).
+- ✅ **CHR-29 shell-resume-wiring**: the shell keeps the presence (OS-5) and the pressure watcher (OS-6) and acts on
+  them.
+  - Surely hidden (minimized, occluded, Hyprland's workspace not shown) for `trim_after`: one trim at
+    `TrimLevel::Hidden` per stretch of Hidden. A pressure edge: a trim at `TrimLevel::Pressure`, at most one within
+    `pressure_trim_gap`.
+  - Logic and ui apart: `Shell::logic_with` (presence, pressure, trims, `Body::logic`) runs every frame, also the
+    ones eframe runs without drawing (`eframe::App::logic` in ve_app, ve_demo, the slots demo); `show_with` runs it
+    when the host did not. Widget logic moved from `Body::begin` to `Body::logic`.
+  - While surely hidden, `show_with` draws the chrome alone: no app slots, no centre, no floating widgets; the
+    other OS windows stay. On Hyprland, where winit sends no `Occluded` yet, eframe still draws hidden frames, so
+    this keeps them cheap. The trade: on return, the chrome-only frame may show until Hyprland's event wakes the
+    next one.
+  - Settings: `ResumeSettings` in `ShellOptions::resume` (`trim_after`, the idle rule's times, `hyprland`,
+    `pressure`, `pressure_trim_gap`); `ShellOptions::pressure_watcher` takes a watcher the app made (tests: a fake).
+  - The Debug window's *Presence and pressure* section: the presence, sure or a guess, each source's report, the
+    trim state; each pressure file watched or why not, its edges and averages.
+  - Code: `ve_shell/src/resume.rs`, `ve_shell/src/lib.rs` (`logic_with`). Tests: `ve_shell/tests/it/resume.rs`,
+    `ve_app/tests/ui.rs` (`surely_hidden_runs_widget_logic_without_ui`).
 
 ## Bit layouts (`BITS`)
 
@@ -2871,7 +2889,7 @@ goes"). A web crate: no clock, threads or files.
 ## OS facts (`OS`)
 
 What the process and the OS around an app do, for measuring a switch-back after swapping (`ve_os`, `ve_os_cli`).
-Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can take it.
+Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; egui only behind the feature `egui`.
 
 - ✅ **OS-1 proc-facts**: the process's own facts, parsed from procfs with every read bounded.
   - `ThreadFaults`: the calling thread's major and minor faults from `/proc/thread-self/stat`, kept open and read
@@ -2906,6 +2924,28 @@ Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can
 - ✅ **OS-4 rehearsal-idle-hang** (bug, fixed): the swap rehearsal (OS-3) never ended on an app nobody touched,
   as nothing asked for the frames after the wake. Code: `Rehearsing::frame` in `ve_shell/src/rehearse.rs`. Tests:
   `the_switch_back_ends_on_an_idle_window` and the record limit's, there.
+- ✅ **OS-5 window-presence**: whether the person can see the app: Shown, Background or Hidden, each source saying how
+  sure it is.
+  - Sources: the window system (`ViewportFacts` from egui's `ViewportInfo`: minimized and occluded are sure; winit
+    reports occlusion on X11 and macOS, on Wayland once winit PRs 4709 / 4710 land), the desktop (`DesktopFacts`
+    from Hyprland), the idle rule (unfocused without input: Background after `background_after`, a guess of Hidden
+    after `guess_hidden_after`).
+  - `Tracker::update` combines them: a sure Hidden wins, a sure shown gives Shown or Background, else the idle
+    rule's guess; `Change` on an edge, `next_change_in` for a wake-up, `reports` per source for the Debug window.
+  - Hyprland (`hyprland.rs`, moved from ve_backdrop): the listener also says whether the window's workspace is
+    shown on a powered monitor (`Window::shown`, `focused`); `for_context` (feature `egui`) keeps one listener per
+    egui context for presence and ve_backdrop's glass.
+  - Code: `ve_os/src/presence.rs`, `ve_os/src/hyprland.rs`. Tests: unit tests on a fake clock in `presence.rs`;
+    `hyprland.rs` (`shown_follows_the_workspace_power_and_group`, a fake Hyprland that switches workspaces).
+- ✅ **OS-6 memory-pressure**: PSI triggers on `/proc/pressure/memory` and the own cgroup's `memory.pressure`
+  (`psi::Trigger`: `some 150000 2000000` by default, the file kept open), watched by a thread on `POLLPRI` that
+  counts each edge and wakes the UI (`psi::Watcher::set_wake`).
+  - A file that cannot be opened or armed is reported with the reason; the cgroup going away closes its source.
+    Between edges the thread reads each file's averages every `read_every` (`psi::read_pressure`, OS-7).
+  - The trigger is written with a trailing NUL: procfs replaces the last byte written with one.
+  - Feature `fakes`: `Watcher::fake` watches a `FakePsi` a test fires by hand, through the real thread.
+  - Code: `ve_os/src/psi/trigger.rs`. Tests: unit tests there (the trigger bytes, a fake source through the thread,
+    the real files arm or say why).
 - ✅ **OS-7 swap-prefetch**: bring the process's swapped memory back on worker threads before the UI thread
   touches it, started on the first sign of a return.
   - `Prefetch::start(settings, hot, wake)` returns at once; `progress` (stage, planned and read bytes), `cancel`,
@@ -2918,7 +2958,7 @@ Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can
     `full avg10` is over `pressure_full_max_pct`. `ve_os::psi` reads the averages.
   - `ve_os prefetch-trial` measures it per thread count on a buffer of its own; the numbers and the default are
     in `ve_os/README.md`. Not wired to a presence signal yet: S4a resume makes the call.
-  - Code: `ve_os/src/prefetch/`, `ve_os/src/psi.rs`, `ve_os_cli/src/main.rs`. Tests: unit tests per file
+  - Code: `ve_os/src/prefetch/`, `ve_os/src/psi/mod.rs`, `ve_os_cli/src/main.rs`. Tests: unit tests per file
     (plan bounds, spans, gate, cancel), `ve_os/tests/it/prefetch.rs` (runs itself in its own scope; prints
     `skipped:` without swap room), `ve_os_cli/tests/it/`.
 

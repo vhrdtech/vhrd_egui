@@ -1,8 +1,16 @@
 //! Memory pressure as the kernel's pressure stall information (PSI) gives it: `/proc/pressure/memory`, or a
 //! cgroup's `memory.pressure`.
 //!
-//! One read of the averages, for a decision at one moment (whether to prefetch now). Edges as they happen
-//! need PSI triggers on a thread.
+//! One read of the averages, for a decision at one moment (whether to prefetch now); the edges as they happen
+//! from a [`Watcher`] (Unix), whose thread waits on PSI triggers.
+
+#[cfg(unix)]
+mod trigger;
+
+#[cfg(all(unix, any(test, feature = "fakes")))]
+pub use trigger::FakePsi;
+#[cfg(unix)]
+pub use trigger::{Scope, Snapshot, SourceState, Stall, Trigger, Watch, Watcher, WatcherSettings};
 
 use std::path::Path;
 

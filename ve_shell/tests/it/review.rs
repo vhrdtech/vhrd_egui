@@ -7,7 +7,7 @@ use ve_basics::BuildInfo;
 use ve_basics::actions::Action;
 use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_dash::Item;
-use ve_shell::{PaletteItem, Shell, ShellOptions, Slots};
+use ve_shell::{PaletteItem, ResumeSettings, Shell, ShellOptions, Slots};
 use ve_theme::split::Split;
 
 /// The loads, 10 % to 100 % in steps of 10.
@@ -59,6 +59,11 @@ pub fn options() -> ShellOptions {
         .desktop_theme(None)
         .desktop(ve_theme::topbar::Desktop::Tiling)
         .recorder(Recorder::new(rec))
+        .resume(ResumeSettings {
+            hyprland: false,
+            pressure: None,
+            ..ResumeSettings::default()
+        })
 }
 
 /// The app around the shell: its own state, filled into the shell each frame.

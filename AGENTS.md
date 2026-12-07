@@ -66,7 +66,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_backdrop/` — the animated app background: a grid of dots or squares reacting to the pointer and to widget
   frames (`Backdrop`, `Lit`, `Settings`), a wgpu shader (`backdrop.wgsl`) with a CPU-painted fallback; the
   math lives once in `field.rs` and the shader mirrors it, so change both together. Emulated transparency
-  (`glass.rs`: blurred wallpaper from `wallpaper.rs`, window position from `position.rs` / `hyprland.rs`);
+  (`glass.rs`: blurred wallpaper from `wallpaper.rs`, window position from `position.rs` / `ve_os::hyprland`);
   whatever blocks runs on a thread. The playground example.
 - `ve_frame/` — the frame every widget sits in: `WidgetFrame` (header with LED, title, ⓘ, the width and height
   switches drawn in `switch.rs`, menu; body scroll and its overflow fallback; footer; sides; rectangle or
@@ -80,7 +80,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_shell/` — the shell's chrome on a plain `egui::Context`, no eframe (`just check-shell-deps`): top bar, two
   side panels, bottom bar (`chrome.rs`), the shell's actions (`actions.rs`), `Slots` (`slots.rs`), Settings /
   About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest, faults,
-  memory and stall log on `ve_os` (`process.rs`).
+  memory and stall log on `ve_os` (`process.rs`), trims on presence and memory pressure (`resume.rs`).
 - `ve_app/` — the shell of eframe apps: `Shell` (an `eframe::App`) on `ve_shell`'s chrome with egui_tiles of
   widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`;
   `ve_app::prelude` for widget code, the `shell_demo` and `slots_demo` examples.
@@ -114,10 +114,11 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_native/` — the eframe `NativeOptions` every app starts from (`native_options()`: vsync off on Wayland, where
   a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu).
   Apps and examples build their options on it, never on `NativeOptions::default()`.
-- `ve_os/` — process and OS facts from procfs, no egui: UI-thread faults (`stat.rs`), VmRSS / VmSwap (`status.rs`),
-  mappings (`smaps.rs`), the own cgroup and `memory.reclaim` (`cgroup.rs`), the swap rehearsal (`rehearse.rs`), the
-  sampler of `watch` (`watch.rs`), PSI (`psi.rs`), the prefetch back from swap (`prefetch/`). `ve_os_cli/` is the
-  `ve_os` command on it (`watch`, `prefetch-trial`). Not web crates.
+- `ve_os/` — process and OS facts from procfs, egui only behind the feature `egui`: UI-thread faults (`stat.rs`),
+  VmRSS / VmSwap (`status.rs`), mappings (`smaps.rs`), the own cgroup and `memory.reclaim` (`cgroup.rs`), the swap
+  rehearsal (`rehearse.rs`), the sampler of `watch` (`watch.rs`), PSI averages and triggers (`psi/`), the prefetch
+  back from swap (`prefetch/`), presence (`presence.rs`) with the Hyprland listener (`hyprland.rs`). `ve_os_cli/` is
+  the `ve_os` command on it (`watch`, `prefetch-trial`). Not web crates.
 - `ve_template/` — the app template as a command (`new`, `check-answers`, `compare`); the files it renders and the
   agent skill around it live in `egui_app_skill/` (`SKILL.md`, `templates/`, `references/`). A change to what gets
   generated gets a CHANGELOG entry marked `(PLT-2)` with upgrade notes; `cargo test -p ve_template` renders every
@@ -155,7 +156,7 @@ fails lint instead of needing a by-hand audit (PLT-9). `web_time::Instant`/`Syst
 replacements (native: a re-export of `std::time`, web: `Performance.now()`/`Date.now()`) — because they resolve to
 the same path as `std::time` on native, clippy still flags them, so the few legitimate call sites (and native-only
 test/example code that never ships to wasm, e.g. `ve_backdrop`'s wallpaper
-lookup and Hyprland listener, which are cfg'd off on wasm32) carry a local `#[allow(clippy::disallowed_methods)]`
+lookup, which is cfg'd off on wasm32) carry a local `#[allow(clippy::disallowed_methods)]`
 with a short reason; a new one needs the same conscious annotation, not a blanket allow.
 
 Not web crates, and why: `ve_widget` (tokio, `typetag` and `inventory`, which need

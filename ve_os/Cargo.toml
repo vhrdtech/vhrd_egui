@@ -1,6 +1,6 @@
 [package]
 name = "ve_os"
-description = "Facts about the process and the OS around a vhrd egui app: UI-thread page faults, resident and swapped memory, mappings, its cgroup, the swap rehearsal and the prefetch back from swap"
+description = "Facts about the process and the OS around a vhrd egui app: UI-thread page faults, resident and swapped memory, mappings, its cgroup, the swap rehearsal, the prefetch back from swap, presence and memory pressure"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,6 +12,15 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# Glue to egui: one Hyprland listener per egui context, presence facts from `egui::ViewportInfo` (no eframe)
+egui = ["dep:egui"]
+# `Pressure::fake` and `FakePsi`: a pressure source tests fire by hand
+fakes = []
+
 [dependencies]
-# the kernel's clock tick for CPU times in /proc/PID/stat; pure Rust (linux-raw-sys), no libc
-rustix.workspace = true
+egui = { workspace = true, optional = true }
+# the kernel's clock tick for CPU times in /proc/PID/stat, poll for PSI triggers; pure Rust (linux-raw-sys), no libc
+rustix = { workspace = true, features = ["event"] }
+# Hyprland's JSON answers (`hyprland`)
+serde_json.workspace = true
