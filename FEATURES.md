@@ -824,10 +824,11 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     tells a loader to show its still form. Slow motion: `set_slow` multiplies every duration; `slow_switch` (×4)
     sits in the shell's Debug window and the gallery.
   - Time from egui's input only (web-clean); repaints only while something moves.
-  - Gallery: the Widgets sheet's *Motion* section (token values, a fade swatch, a toggle knob, a glide plate).
+  - Gallery: the Widgets sheet's *Motion* section (token values, a fade swatch, a toggle knob, a glide plate). The
+    swatch and the knob are controls too: a click on either flips *Animate*.
   - Code: `ve_theme/src/motion.rs`; the switch in `ve_shell/src/windows.rs`.
   - Tests: `motion::tests` (brand set, easing ends, slow and reduced, toggle timing, glide retarget, jump, slowed,
-    reduced); `ve_theme/tests/ui/motion.rs` (frames a glide repaints: normal, ×4, reduced; switch and tooltips);
+    reduced); `ve_theme/tests/ui/motion.rs` (frames a glide repaints: normal, ×4, reduced; switch and tooltips; swatch and knob flip *Animate*);
     `ve_shell/tests/it/body.rs` (`the_body_adds_debug_sections_and_runs_its_actions`: the Debug switch).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
 - ✅ **THM-24 gradient-painter**: `ve_theme::paint`, meshes whose vertex colours follow a function: n-stop linear

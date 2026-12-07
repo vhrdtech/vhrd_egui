@@ -75,3 +75,19 @@ fn the_slow_switch_and_the_cells_say_what_they_do() {
         "the cell's tooltip says what it shows"
     );
 }
+
+/// The fade swatch and the toggle knob beside *Animate* are controls of their own: a click flips all three.
+#[test]
+fn the_swatch_and_the_knob_flip_animate() {
+    let mut h = harness();
+    assert!(picked(&h, "Animate"), "Animate starts on");
+    h.get_by_label("Toggle knob").click();
+    h.run();
+    assert!(!picked(&h, "Animate"), "a click on the knob turns it off");
+    assert!(!picked(&h, "Toggle knob"));
+    assert!(!picked(&h, "Fade swatch"));
+    h.get_by_label("Fade swatch").click();
+    h.run();
+    assert!(picked(&h, "Animate"), "a click on the swatch turns it on");
+    assert!(picked(&h, "Toggle knob"));
+}

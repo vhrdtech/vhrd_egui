@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - Running the gallery's loaders no longer panics in wgpu: `paint::fill` skips a rectangle narrower than one pixel (THM-24).
+- The gallery's Motion section: a click on the fade swatch or the toggle knob flips Animate (THM-23).
 
 ## [0.47.0] - 2026-12-07
 
