@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_alloc_count::trim()` hands free heap memory back to the kernel through glibc's `malloc_trim` (BAS-13).
+
 ## [0.50.0] - 2026-12-07
 
 ### Added

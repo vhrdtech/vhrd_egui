@@ -3,6 +3,9 @@
 //!
 //! The counts are process-wide: every thread's allocations count, not only the UI thread's. A `realloc` counts
 //! as one allocation of its new size. Each count is one relaxed atomic add on a cache line of its own.
+//!
+//! [`trim`] hands the heap's free memory back to the kernel (glibc's `malloc_trim`), after a trim of the app's
+//! caches (`ve_basics::trim`), so freed pages are not swapped out and in again.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -61,4 +64,74 @@ fn count(bytes: usize) {
 pub fn totals() -> Option<(u64, u64)> {
     let n = ALLOCS.0.load(Ordering::Relaxed);
     (n > 0).then(|| (n, ALLOC_BYTES.0.load(Ordering::Relaxed)))
+}
+
+/// What [`trim`] did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeapTrim {
+    /// Free memory went back to the kernel.
+    Released,
+    /// The heap had nothing to give back.
+    NothingToRelease,
+    /// This platform's allocator has no such call (not glibc): nothing was done.
+    Unsupported,
+}
+
+impl HeapTrim {
+    /// What happened, in a few words.
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Released => "free heap memory went back to the system",
+            Self::NothingToRelease => "the heap had nothing to give back",
+            Self::Unsupported => "not available: the allocator is not glibc's",
+        }
+    }
+}
+
+/// Gives the heap's free memory back to the kernel: glibc's `malloc_trim(0)`, on Linux with glibc only.
+///
+/// Call it after dropping caches. It walks the heap's free lists, so it takes up to a few milliseconds on a
+/// large heap: not every frame. It works whatever the global allocator, as long as the memory came from glibc's
+/// malloc (the system allocator, [`CountingAlloc`]).
+pub fn trim() -> HeapTrim {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        if glibc::malloc_trim(0) == 1 {
+            HeapTrim::Released
+        } else {
+            HeapTrim::NothingToRelease
+        }
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    {
+        HeapTrim::Unsupported
+    }
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+mod glibc {
+    use std::ffi::c_int;
+
+    // SAFETY: the declaration matches glibc's `int malloc_trim(size_t pad)` (malloc.h). It takes no pointer and
+    // keeps the allocator's own locking, so any call with any `pad` is sound: marked `safe`.
+    #[expect(unsafe_code, reason = "a foreign function declaration needs an unsafe extern block")]
+    unsafe extern "C" {
+        pub(crate) safe fn malloc_trim(pad: usize) -> c_int;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A large block freed leaves room at the heap's end that the trim gives back.
+    #[test]
+    fn trim_runs_and_says_what_it_did() {
+        let block = vec![1u8; 64 << 20];
+        drop(std::hint::black_box(block));
+        let done = trim();
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        assert_ne!(done, HeapTrim::Unsupported, "glibc has malloc_trim");
+        assert!(!done.text().is_empty(), "every outcome says something");
+    }
 }
