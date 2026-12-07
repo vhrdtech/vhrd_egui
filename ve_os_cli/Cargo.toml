@@ -1,6 +1,6 @@
 [package]
 name = "ve_os_cli"
-description = "The ve_os command: watch a process's main-thread page faults, CPU and swap across a switch-back"
+description = "The ve_os command: watch a process's main-thread page faults, CPU and swap across a switch-back; measure prefetch from swap"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

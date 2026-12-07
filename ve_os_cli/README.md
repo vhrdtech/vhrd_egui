@@ -10,3 +10,10 @@ ve_os watch 4242 --interval-ms 50   # by process id, sampled every 50 ms
 ve_os watch ve_demo --for 30 --all  # 30 s, a row per sample even when idle
 source <(COMPLETE=bash ve_os)       # completion, with running process names
 ```
+
+`ve_os prefetch-trial` measures how fast a prefetch brings memory back from swap: it fills a buffer, pushes itself to swap through its cgroup's `memory.reclaim`, prefetches with each thread count (0: the touch alone), then touches every page and counts the major faults left. It needs a cgroup of its own and free swap for twice the buffer.
+
+```sh
+systemd-run --user --scope ve_os prefetch-trial                                    # 256 MiB, 0, 1, 2, 4 threads
+systemd-run --user --scope ve_os prefetch-trial --mib 512 --threads 1,4,8 --rounds 5
+```

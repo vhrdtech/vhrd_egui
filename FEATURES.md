@@ -2906,6 +2906,21 @@ Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can
 - ✅ **OS-4 rehearsal-idle-hang** (bug, fixed): the swap rehearsal (OS-3) never ended on an app nobody touched,
   as nothing asked for the frames after the wake. Code: `Rehearsing::frame` in `ve_shell/src/rehearse.rs`. Tests:
   `the_switch_back_ends_on_an_idle_window` and the record limit's, there.
+- ✅ **OS-7 swap-prefetch**: bring the process's swapped memory back on worker threads before the UI thread
+  touches it, started on the first sign of a return.
+  - `Prefetch::start(settings, hot, wake)` returns at once; `progress` (stage, planned and read bytes), `cancel`,
+    `outcome` (`Report` with MiB/s, or the skip reason). Dropping it cancels it.
+  - Pages: swapped pages of private mappings (`/proc/self/maps`, the pagemap's swapped bit), heap and stack
+    first, and the absent pages of mapped code (readahead). A `HotSet` captured before the app went away puts its
+    pages first and leaves cold file pages out. Devices, shared and guard mappings are never read.
+  - Reads through `/proc/self/mem` (safe code, no `madvise`) by 4 threads taking 1 MiB pieces in plan order.
+  - Bounds: `bytes_max`, `file_bytes_max`, `MemAvailable` above `available_reserve_bytes`; skipped while PSI
+    `full avg10` is over `pressure_full_max_pct`. `ve_os::psi` reads the averages.
+  - `ve_os prefetch-trial` measures it per thread count on a buffer of its own; the numbers and the default are
+    in `ve_os/README.md`. Not wired to a presence signal yet: S4a resume makes the call.
+  - Code: `ve_os/src/prefetch/`, `ve_os/src/psi.rs`, `ve_os_cli/src/main.rs`. Tests: unit tests per file
+    (plan bounds, spans, gate, cancel), `ve_os/tests/it/prefetch.rs` (runs itself in its own scope; prints
+    `skipped:` without swap room), `ve_os_cli/tests/it/`.
 
 ## Extracted from apps (`EXT`)
 
