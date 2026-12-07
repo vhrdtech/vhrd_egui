@@ -85,13 +85,20 @@ fn theme_of(ui: &Ui) -> Theme {
     }
 }
 
-/// The fill of an input box (a field, a list, a segmented track): darker than the surfaces in dark, white
-/// paper in light.
+/// The fill of an input box (a field, a list, a segmented track, egui's text edits): raised a step over the
+/// raised sub-pane in dark (halfway from `surface_raised` to `hover`), white paper in light. One surface rule
+/// for every input, as the UI playground has it (THM-38).
 pub fn input_fill(t: &Tokens, theme: Theme) -> Color32 {
     match theme {
-        Theme::Dark => t.colors.bg.lerp_to_gamma(Color32::BLACK, 0.4),
+        Theme::Dark => t.colors.surface_raised.lerp_to_gamma(t.colors.hover, 0.5),
         Theme::Light => t.colors.surface_raised,
     }
+}
+
+/// The fill of a small control inside an input or on a pane (a stepper's buttons, an icon button): a step
+/// lighter than [`input_fill`].
+pub(crate) fn control_fill(t: &Tokens, theme: Theme) -> Color32 {
+    input_fill(t, theme).lerp_to_gamma(t.colors.hover, 0.6)
 }
 
 /// The colours of the X, Y and Z axis edges: the categorical pink, lime and blue. They echo the usual red,
@@ -806,8 +813,9 @@ pub struct ScalarField<'a> {
     step: Option<f64>,
     /// Set by the stepper around the field: the button steps to take, and the step they are made of.
     pending: (i32, f64),
-    /// The field sits inside its stepper already.
-    inner: bool,
+    /// The field sits inside its stepper already: the stepper's whole box, and the shape slot under the
+    /// buttons that the field fills with it (one box, one focus edge for the group).
+    group: Option<(Rect, egui::layers::ShapeIdx)>,
 }
 
 impl<'a> ScalarField<'a> {
@@ -840,7 +848,7 @@ impl<'a> ScalarField<'a> {
             id_salt: None,
             step: None,
             pending: (0, 0.0),
-            inner: false,
+            group: None,
         }
     }
 
@@ -934,7 +942,9 @@ struct Editing {
 
 impl Widget for ScalarField<'_> {
     fn ui(mut self, ui: &mut Ui) -> Response {
-        if let (Some(step), false) = (self.step, self.inner) {
+        if let Some(step) = self.step
+            && self.group.is_none()
+        {
             return stepper::show(self, step, ui);
         }
         let t = Tokens::of_ui(ui);
@@ -1042,13 +1052,23 @@ impl Widget for ScalarField<'_> {
             t.colors.line
         };
         let painter = ui.painter_at(rect.expand(1.0));
-        painter.rect(
-            rect,
-            radius,
-            fill,
-            Stroke::new(t.stroke.thin, stroke_color),
-            StrokeKind::Inside,
-        );
+        let frame = |r: Rect| {
+            egui::epaint::RectShape::new(
+                r,
+                radius,
+                fill,
+                Stroke::new(t.stroke.thin, stroke_color),
+                StrokeKind::Inside,
+            )
+        };
+        match self.group {
+            Some((group, slot)) => ui.painter().set(slot, frame(group)),
+            None => {
+                painter.add(frame(rect));
+            }
+        }
+        // in a stepper the value and its unit sit together in the middle
+        let centred = self.group.is_some();
         let text_color = if enabled {
             t.colors.text
         } else {
@@ -1102,7 +1122,9 @@ impl Widget for ScalarField<'_> {
             );
             inner.min.x = chip.right() + t.space.m;
         }
-        if let Some(unit) = &self.unit {
+        if let Some(unit) = &self.unit
+            && !(centred && editing.is_none())
+        {
             let g = painter.layout_no_wrap(unit.clone(), caption_font(&t), t.colors.text_muted);
             painter.galley(
                 pos2(
@@ -1127,6 +1149,7 @@ impl Widget for ScalarField<'_> {
                     .frame(Frame::NONE)
                     .font(number_font)
                     .text_color(t.colors.text)
+                    .horizontal_align(if centred { Align::Center } else { Align::Min })
                     .desired_width(inner.width())
                     .margin(Margin::ZERO);
                 let mut child = ui.new_child(
@@ -1166,11 +1189,25 @@ impl Widget for ScalarField<'_> {
             None => {
                 let text = self.format(value);
                 let g = painter.layout_no_wrap(text, number_font, text_color);
+                let unit = self.unit.as_ref().filter(|_| centred).map(|u| {
+                    painter.layout_no_wrap(u.clone(), caption_font(&t), t.colors.text_muted)
+                });
+                let total = g.size().x + unit.as_ref().map_or(0.0, |u| t.space.xs + u.size().x);
+                let left = if centred {
+                    (inner.center().x - total * 0.5).max(inner.left())
+                } else {
+                    inner.left()
+                };
+                let after = left + g.size().x + t.space.xs;
                 painter.galley(
-                    pos2(inner.left(), rect.center().y - g.size().y * 0.5),
+                    pos2(left, rect.center().y - g.size().y * 0.5),
                     g,
                     text_color,
                 );
+                if let Some(u) = unit {
+                    let y = rect.center().y - u.size().y * 0.5;
+                    painter.galley(pos2(after, y), u, t.colors.text_muted);
+                }
             }
         }
 

@@ -14,6 +14,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Changed
 
 - `ve_demo`: the Widgets page drops its palette sheet, the Bits page its theme buttons; the top bar has both (PLT-14).
+- `props` inputs and egui text edits are raised a step over the pane instead of darker than it (THM-38).
+- `props::CardPicker`: stacked cards, icon and radio on top, 72 pt, picked edge and check disc (THM-34).
+- `props::TagField`: chips tinted with `primary` or their category, smaller ×, hint after the chips (THM-31).
+- `ScalarField::stepper`: one box with inset − and + squares, value and unit centred (THM-33).
+- `props::DropZone`: an upload icon above the text, no fill at rest, larger radius (THM-35).
+- `props::IconExpandButton`: filled at rest without an edge (THM-27).
+- `GradientButton`: a plain button at rest; the label turns light only over the gradient (THM-28).
+- `loading`: spinner track and round head, ring `primary` → `primary_2` with round ends and %, pill skeleton lines (THM-30).
+- Panel lists: rounded selection plate, its bar on the panel's edge, the picked row's icon in `primary` (CHR-20).
+- `ve_frame` glow edge: the light turns from `primary` to `primary_2` as it falls off (FRM-20).
 
 ### Fixed
 
@@ -23,6 +33,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - The gallery's Motion section: a click on the fade swatch or the toggle knob flips Animate (THM-23).
 - Status badges read clearly: brand soft fill and line, bold caption at 7:1, in dark and light (THM-4).
 - `ve_dash` tests: sparkline snapshots keep their axis labels and readout; hover tests pass alone and in the workspace (DASH-27).
+- `props::Switch`: the check mark in the on knob shows in the dark theme; it was white on white (THM-25).
 
 ## [0.47.0] - 2026-12-07
 

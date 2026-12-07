@@ -1,7 +1,8 @@
-//! [`CardPicker`] (THM-34): one choice out of a few, each as a 64 pt card with an icon, a title, a description
-//! and a radio mark.
+//! [`CardPicker`] (THM-34): one choice out of a few, each as a stacked card: the icon and the radio mark on top,
+//! the title under them, a muted description under the title.
 //!
-//! The cards share the width and wrap onto more rows when they would get narrower than [`CARD_WIDTH_MIN`]. The
+//! A card is [`CARD_HEIGHT`] high with a one-line description, one line more when a description needs two;
+//! every card of a picker is as high as its tallest. The cards share the width and wrap onto more rows when they would get narrower than [`CARD_WIDTH_MIN`]. The
 //! picker is one tab stop (the picked card, else the first one that is on); the arrow keys move the pick and
 //! the focus over the cards that are on. A card that is off says why on hover. The selection marker glides
 //! from card to card ([`crate::motion::Glide`]), the radio dot and the hover fill fade
@@ -19,12 +20,18 @@ use crate::Tokens;
 use crate::icons::{Icon, IconImage};
 use crate::motion::{self, Glide};
 
-/// A card's height, points.
-pub const CARD_HEIGHT: f32 = 64.0;
+/// A card's height with a one-line description, points.
+pub const CARD_HEIGHT: f32 = 72.0;
 /// Narrowest a card gets before the cards wrap onto another row, points.
-pub const CARD_WIDTH_MIN: f32 = 168.0;
+pub const CARD_WIDTH_MIN: f32 = 140.0;
 /// The icon's side, points.
-const ICON_SIDE: f32 = 24.0;
+const ICON_SIDE: f32 = 16.0;
+/// The padding inside a card, points.
+const PAD: f32 = 10.0;
+/// From the icon row down to the title, points.
+const ROW_GAP: f32 = 4.0;
+/// Most lines a description takes; the rest is cut, whole in the tooltip.
+const DESC_ROWS: usize = 2;
 /// The radio mark's outer radius, points.
 const RADIO_RADIUS: f32 = 6.0;
 /// Most cards one picker shows; more are ignored. A picker is for a few.
@@ -118,7 +125,8 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
         let theme = theme_of(ui);
         let gap = t.space.m;
         let avail = width.unwrap_or_else(|| ui.available_width());
-        let layout = grid(avail, gap, cards.len());
+        let mut layout = grid(avail, gap, cards.len());
+        layout.card_height = card_height(ui, &t, &cards, layout.card_width);
         let (auto_id, rect) = ui.allocate_space(vec2(avail, layout.height(gap)));
         let id = id_salt.map_or(auto_id, |s| ui.id().with(s));
         let mut response = ui.interact(rect, id, Sense::hover());
@@ -187,7 +195,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
             .or_else(|| on.iter().position(|o| *o));
 
         // Backgrounds, interaction, then the glided marker, then the content over it.
-        let radius = CornerRadius::same(t.radius.m);
+        let radius = CornerRadius::same(t.radius.l);
         let mut rects = Vec::with_capacity(cards.len());
         let mut responses = Vec::with_capacity(cards.len());
         for (i, &enabled) in on.iter().enumerate() {
@@ -200,7 +208,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
             };
             let resp = ui.interact(r, card_id(i), sense);
             let hover = motion::fade(ui, card_id(i).with("hover"), resp.hovered() && enabled);
-            let fill = input_fill(&t, theme).lerp_to_gamma(t.colors.hover, 0.6 * hover);
+            let fill = input_fill(&t, theme).lerp_to_gamma(t.colors.hover, 0.5 * hover);
             let line = t.colors.line.lerp_to_gamma(t.colors.line_strong, hover);
             ui.painter().rect(
                 r,
@@ -217,8 +225,8 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
             ui.painter().rect(
                 marker,
                 radius,
-                t.colors.selection,
-                Stroke::new(t.stroke.thin, t.colors.focus),
+                t.colors.primary.gamma_multiply(PICKED_WASH),
+                Stroke::new(t.stroke.medium, t.colors.focus),
                 StrokeKind::Inside,
             );
         }
@@ -267,12 +275,37 @@ fn next_on(on: &[bool], from: usize, step: i32) -> Option<usize> {
         .find(|i| on[*i])
 }
 
-/// How the cards sit: `cols` of equal width, `rows` of them.
+/// How much of `primary` washes over the picked card.
+const PICKED_WASH: f32 = 0.08;
+
+/// How the cards sit: `cols` of equal width and `card_height` high, `rows` of them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grid {
     cols: usize,
     rows: usize,
     card_width: f32,
+    card_height: f32,
+}
+
+/// The cards' height at `card_width`: [`CARD_HEIGHT`], a caption line more when a description needs two.
+fn card_height<T>(ui: &Ui, t: &Tokens, cards: &[Card<T>], card_width: f32) -> f32 {
+    let w = (card_width - 2.0 * PAD).max(1.0);
+    let font = t.type_scale.caption.font_id();
+    let two = cards.iter().any(|c| {
+        let g = ui.painter().layout_job(job(
+            &c.description,
+            font.clone(),
+            Color32::WHITE,
+            w,
+            DESC_ROWS,
+        ));
+        g.rows.len() > 1
+    });
+    if two {
+        CARD_HEIGHT + t.type_scale.caption.line_height
+    } else {
+        CARD_HEIGHT
+    }
 }
 
 /// The grid of `n` cards over `avail` points with `gap` between them: as many columns as keep each card at
@@ -284,6 +317,7 @@ fn grid(avail: f32, gap: f32, n: usize) -> Grid {
         cols,
         rows: n.div_ceil(cols),
         card_width: ((avail - gap * (cols as f32 - 1.0)) / cols as f32).max(1.0),
+        card_height: CARD_HEIGHT,
     }
 }
 
@@ -292,7 +326,7 @@ impl Grid {
         if self.rows == 0 {
             0.0
         } else {
-            self.rows as f32 * CARD_HEIGHT + (self.rows as f32 - 1.0) * gap
+            self.rows as f32 * self.card_height + (self.rows as f32 - 1.0) * gap
         }
     }
 
@@ -302,9 +336,9 @@ impl Grid {
         Rect::from_min_size(
             pos2(
                 area.left() + col as f32 * (self.card_width + gap),
-                area.top() + row as f32 * (CARD_HEIGHT + gap),
+                area.top() + row as f32 * (self.card_height + gap),
             ),
-            vec2(self.card_width, CARD_HEIGHT),
+            vec2(self.card_width, self.card_height),
         )
     }
 }
@@ -320,7 +354,7 @@ fn job(text: &str, font: egui::FontId, color: Color32, width: f32, rows: usize) 
     job
 }
 
-/// A card's icon, texts and radio mark over its background.
+/// A card's icon and radio mark on top, title and description under them, over its background.
 fn paint_card<T>(
     ui: &Ui,
     t: &Tokens,
@@ -330,81 +364,65 @@ fn paint_card<T>(
     selected: bool,
     id: Id,
 ) {
-    let pad = t.space.l;
-    let text_color = if !on {
-        t.colors.text_muted.gamma_multiply(0.7)
-    } else if selected {
-        t.legible(t.colors.text, t.colors.selection)
+    let back = t.colors.surface_raised;
+    let text_color = if on {
+        t.legible(t.colors.text, back)
     } else {
-        t.colors.text
+        t.colors.text_muted.gamma_multiply(0.7)
     };
     let muted = if on {
-        t.legible(t.colors.text_muted, t.colors.selection)
+        t.legible(t.colors.text_muted, back)
     } else {
         text_color
     };
     let painter = ui.painter();
+    let inner = rect.shrink(PAD);
 
-    let icon_rect = Rect::from_center_size(
-        pos2(rect.left() + pad + ICON_SIDE / 2.0, rect.center().y),
-        vec2(ICON_SIDE, ICON_SIDE),
-    );
+    let icon_rect = Rect::from_min_size(inner.min, vec2(ICON_SIDE, ICON_SIDE));
     IconImage::new(card.icon)
         .size(ICON_SIDE)
         .ink(if on { t.colors.accent } else { muted })
         .paint(painter, t, icon_rect);
 
-    let radio_x = rect.right() - pad - RADIO_RADIUS;
-    let text_left = icon_rect.right() + t.space.l;
-    let text_w = (radio_x - RADIO_RADIUS - t.space.m - text_left).max(1.0);
     let title = painter.layout_job(job(
         &card.title,
         t.type_scale.body.font_id(),
         text_color,
-        text_w,
+        inner.width(),
         1,
     ));
-    let inner = rect.height() - 2.0 * t.space.m;
-    let desc_font = t.type_scale.caption.font_id();
-    let mut desc: Arc<Galley> = painter.layout_job(job(
-        &card.description,
-        desc_font.clone(),
-        if selected { text_color } else { muted },
-        text_w,
-        2,
-    ));
-    if title.size().y + desc.size().y > inner {
-        desc = painter.layout_job(job(
-            &card.description,
-            desc_font,
-            if selected { text_color } else { muted },
-            text_w,
-            1,
-        ));
-    }
-    let block = title.size().y + desc.size().y;
-    let top = rect.center().y - block / 2.0;
+    let title_top = icon_rect.bottom() + ROW_GAP;
     let title_h = title.size().y;
-    painter.galley(pos2(text_left, top), title, text_color);
-    painter.galley(pos2(text_left, top + title_h), desc, muted);
+    painter.galley(pos2(inner.left(), title_top), title, text_color);
+    let desc: Arc<Galley> = painter.layout_job(job(
+        &card.description,
+        t.type_scale.caption.font_id(),
+        muted,
+        inner.width(),
+        DESC_ROWS,
+    ));
+    painter.galley(pos2(inner.left(), title_top + title_h), desc, muted);
 
-    // The radio mark: a ring, and a dot that fades in on the pick.
-    let c = pos2(radio_x, rect.center().y);
-    let dot = motion::toggle(ui, id.with("dot"), selected);
-    let ring = if !on {
-        t.colors.line
-    } else if selected {
-        t.colors.focus
-    } else {
+    // The radio mark: a ring, filled with the accent and a check mark on the pick.
+    let c = pos2(inner.right() - RADIO_RADIUS, icon_rect.center().y);
+    let k = motion::toggle(ui, id.with("dot"), selected);
+    let ring = if on {
         t.colors.line_strong
+    } else {
+        t.colors.line
     };
-    painter.circle_stroke(c, RADIO_RADIUS - 0.5, Stroke::new(t.stroke.medium, ring));
-    if dot > 0.0 {
-        painter.circle_filled(
-            c,
-            (RADIO_RADIUS - 3.0) * dot,
-            if on { t.colors.focus } else { ring },
-        );
+    let disc = if on { t.colors.focus } else { ring };
+    if k < 1.0 {
+        painter.circle_stroke(c, RADIO_RADIUS - 0.5, Stroke::new(t.stroke.medium, ring));
+    }
+    if k > 0.0 {
+        painter.circle_filled(c, RADIO_RADIUS * (0.5 + 0.5 * k), disc.gamma_multiply(k));
+        let b = Rect::from_center_size(c, vec2(2.0 * RADIO_RADIUS, 2.0 * RADIO_RADIUS));
+        let mark = super::switch::check_points(b.shrink(1.0));
+        painter.add(egui::Shape::line(
+            super::switch::trace(&mark, k),
+            Stroke::new(t.stroke.medium, t.on(disc).gamma_multiply(k)),
+        ));
     }
 }
 

@@ -28,9 +28,13 @@ const CHIP_HEIGHT: f32 = 18.0;
 /// Room between a chip's edge and its text or cross.
 const CHIP_PAD: f32 = 6.0;
 /// The cross's glyph box.
-const CROSS_GLYPH: f32 = 10.0;
+const CROSS_GLYPH: f32 = 8.0;
 /// The cross's hit area, a square.
 const CROSS_HIT: f32 = 14.0;
+/// How far a chip's fill leans from the field toward its colour.
+const CHIP_TINT: f32 = 0.14;
+/// The opacity of a chip's edge in its colour.
+const CHIP_EDGE: f32 = 0.55;
 /// Narrowest the editor gets after the last chip before it wraps to a row of its own.
 const EDITOR_WIDTH_MIN: f32 = 64.0;
 /// Tallest the suggestion list gets before it scrolls.
@@ -300,7 +304,8 @@ impl<'a> TagField<'a> {
         }
     }
 
-    /// The editor's placeholder while the field is empty, such as "add a label".
+    /// The editor's placeholder after the chips while nothing is typed, such as "add a label"; "Add a tag"
+    /// without one.
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
         self
@@ -372,24 +377,27 @@ struct Look {
 }
 
 impl Look {
-    fn chip_colors(&self, cat: Option<Color32>, armed: bool) -> (Color32, Color32) {
+    /// A chip's fill, edge and text: tinted with its category's colour, `primary` without one; the chip
+    /// Backspace marked takes the selection.
+    fn chip_colors(&self, cat: Option<Color32>, armed: bool) -> (Color32, Color32, Color32) {
         let t = &self.t;
         let field = input_fill(t, self.theme);
-        if armed {
-            return (t.colors.selection, t.colors.focus);
-        }
-        match cat {
-            Some(c) => (field.lerp_to_gamma(c, 0.22), c.gamma_multiply(0.7)),
-            None => (field.lerp_to_gamma(t.colors.text, 0.10), t.colors.line),
-        }
-    }
-
-    fn ink(&self, fill: Color32) -> Color32 {
-        if self.enabled {
-            self.t.legible(self.t.colors.text, fill)
+        let (fill, edge, hue) = if armed {
+            (t.colors.selection, t.colors.focus, t.colors.text)
         } else {
-            self.t.colors.text_muted.gamma_multiply(0.7)
-        }
+            let hue = cat.unwrap_or(t.colors.primary);
+            (
+                field.lerp_to_gamma(hue, CHIP_TINT),
+                hue.gamma_multiply(CHIP_EDGE),
+                hue,
+            )
+        };
+        let ink = if self.enabled {
+            t.legible(hue, fill)
+        } else {
+            t.colors.text_muted.gamma_multiply(0.7)
+        };
+        (fill, edge, ink)
     }
 }
 
@@ -490,8 +498,7 @@ impl TagField<'_> {
             .as_ref()
             .and_then(|f| f(tag))
             .map(|i| t.colors.cat[i % t.colors.cat.len()]);
-        let (fill, stroke) = look.chip_colors(cat, armed);
-        let ink = look.ink(fill);
+        let (fill, stroke, ink) = look.chip_colors(cat, armed);
         let radius = CornerRadius::same((CHIP_HEIGHT * 0.5) as u8);
         ui.painter().rect(
             rect,
@@ -535,7 +542,7 @@ impl TagField<'_> {
         let cross = ui.interact(hit, self.id.with(("remove", index)), sense);
         if cross.hovered() && look.enabled {
             ui.painter()
-                .circle_filled(cross_center, CROSS_HIT * 0.5, t.colors.hover);
+                .circle_filled(cross_center, CROSS_HIT * 0.5, ink.gamma_multiply(0.18));
         }
         let cross_ink = if cross.hovered() && look.enabled {
             ink
@@ -743,8 +750,9 @@ impl Widget for TagField<'_> {
         }
 
         let before = state.text.clone();
-        let hint = if self.tags.is_empty() {
-            self.hint.clone().unwrap_or_else(|| "add a tag".to_owned())
+        // after the last chip too: the field says what it takes; a field that is off takes nothing
+        let hint = if look.enabled {
+            self.hint.clone().unwrap_or_else(|| "Add a tag".to_owned())
         } else {
             String::new()
         };

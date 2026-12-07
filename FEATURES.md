@@ -856,8 +856,10 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   `disabled_because`; reads as a checkbox to accessibility tools.
   - Colours from `Tokens` only; time and easing from `ve_theme::motion` (`toggle`, `fade`), so slow and reduced
     motion apply. Shown in the gallery's props page, sub-pane Switches.
+  - The knob's mark keeps 3:1 against the knob (`knob_mark`, toward `Tokens::on`): `legible` pushed it toward
+    `text`, the knob's own colour, so it vanished in the dark theme.
   - Code: `ve_theme/src/props/switch.rs` (`Switch`). Tests: `ve_theme/tests/props/switch.rs` (click, disabled,
-    repaint only while moving, reduced motion).
+    repaint only while moving, reduced motion); `props::switch::tests::the_knob_mark_stands_out_from_the_knob`.
   - Design: P2605 `design/ui-sandbox-ideas.md`, block 7.
 - ✅ **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself (`trace`) over the toggle
   time and which bounces once on checking (out-back); an indeterminate bar (`indeterminate(true)`, a look only).
@@ -866,16 +868,19 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Design: P2605 `design/ui-sandbox-ideas.md`, block 6.
 - ✅ **THM-27 icon-expand-button**: `props::IconExpandButton`, a 24 pt icon button that widens into icon and label
   on hover or focus, painted over its neighbours on a foreground layer so nothing moves. UI playground block 1.
-  - The fill runs from `surface_raised` to `primary` and the label fades in over the hover time (`motion::fade`);
+  - Filled at rest, no edge (`props::control_fill`, a step over the raised pane), as the playground's icon
+    buttons; the fill runs to `primary` and the label fades in over the hover time (`motion::fade`);
     `leftwards` opens it to the left at a right edge; `disabled_because` still opens it and says why on hover.
   - Shown in the Property panel gallery's *Icon buttons* sub-pane.
   - Code: `ve_theme/src/props/icon_expand.rs`. Tests: `ve_theme/tests/ui/icon_expand.rs` (24 pt slot, neighbour
     stays, click), gallery snapshots.
   - Design: P2605 `design/ui-sandbox-ideas.md`.
-- ✅ **THM-28 gradient-hover-button**: `GradientButton`, a `primary_button` look whose `primary` cover slides off along
+- ✅ **THM-28 gradient-hover-button**: `GradientButton`, a plain button at rest (egui's button fill and edge, body text)
+  whose cover slides off along
   a 13 pt slant (`SLANT`) over the panel time on hover or focus and reveals a gradient from `primary` to the new
   `Palette::primary_2`. UI playground block 3.
-  - One label colour (`Tokens::on(primary)`), AA on both ends and between (unit test). `disabled_because` greys it
+  - The label is split where the edge crosses its middle (`cover_edge_x`): body text over the cover,
+    `Tokens::on(primary)` over the gradient, AA on both ends and between (unit tests). `disabled_because` greys it
     and the tooltip says why. The sweep and its repaints come from THM-23, the gradient from THM-24.
   - `cover_polygon` is the covered part of the rounded rectangle; `SLANT` also leans THM-29 spectrum-button's face.
   - Code: `ve_theme/src/gradient_button.rs`; `primary_2` in `tokens.rs`; the Widgets sheet, section *Buttons*.
@@ -905,8 +910,10 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `.animated(false)` or `animation_time` 0 shows the still form (three-quarter ring, level dots, dotted track,
     grey rows) and stops the repaints. Every loader takes `.waiting_for(..)`: tooltip and accessible label;
     `ProgressRing` reports its percent.
-  - Sizes, colours from `Tokens`, tails and fills from THM-24's `paint::arc` and `paint::fill`. The second colour
-    `primary_2` does not exist yet (THM-28): the tail fades from `primary` alone.
+  - Sizes, colours from `Tokens`, tails and fills from THM-24's `paint::arc` and `paint::fill`. As the playground's:
+    the spinner runs over a dim `line` track with a round head; the ring fills `primary` → `primary_2` with round
+    ends and a smaller `%` after the number; the running bar's segment ends in `primary_2`; skeleton lines are
+    pills.
   - The bottom bar's job strip (CHR-5) does not use `RunningBar` yet.
   - Gallery: the Widgets sheet's *Loading* section, with a switch that runs the loaders (off by default).
   - Code: `ve_theme/src/loading.rs`. Tests: `loading::tests`; `ve_theme/tests/ui/loading.rs` (repaints, shared
@@ -920,8 +927,10 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     (`Refused`) while the text is unchanged.
   - Optional `suggestions` in a list under the field, matched as the palette matches
     (`ve_basics::actions::match_query`, shared with `Actions::find`), tags left out; arrows pick, Enter or a
-    click adds. Neutral chips; `category` colours a tag from `Palette::cat`. `disabled_because` keeps the chips.
-  - Sizes: field 24 pt, chips 18 pt high, 6 pt padding, pill radius 9 pt, 4 pt gaps, 11 pt text, × 10 pt in a
+    click adds. Chips tinted as the playground's: `primary` fill at 14 % over the field, a 55 % `primary` edge,
+    `primary` text; `category` tints a tag with its `Palette::cat` colour the same way. `disabled_because` keeps
+    the chips. The `hint` ("Add a tag" without one) stays after the last chip while nothing is typed.
+  - Sizes: field 24 pt, chips 18 pt high, 6 pt padding, pill radius 9 pt, 4 pt gaps, 11 pt text, × 8 pt in a
     14 pt hit area; a row adds 22 pt.
   - Not built: the design's optional one-row form for a table cell, ending in `+N` with a popup.
   - Code: `ve_theme/src/props/tag_field.rs`; the gallery's *Property panel* page, sub-pane *Tags*.
@@ -946,14 +955,20 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-33 scalar-stepper**: `ScalarField::stepper(step)`: − and + buttons that repeat while held, keys step, the
   wheel only with focus, a button at its limit disabled with the reason. UI playground block 58.
+  - One 24 pt box around the three with one edge and the field's focus edge; − and + are 20 pt squares inset 2 pt
+    (`props::control_fill`, lighter on hover and press); the value and its unit centred together.
   - Code: `ve_theme/src/props/stepper.rs`, `props.rs` (`ScalarField::stepper`); gallery: Property panel sheet;
     tests in `ve_theme/tests/props.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`.
-- ✅ **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as 64 pt cards with icon, title,
-  description and a radio mark; cards wrap, arrows move the pick over cards that are on, a card that is off says
+- ✅ **THM-34 card-picker**: `props::CardPicker`: one choice out of a few as stacked cards, as the playground's:
+  a 16 pt icon top left and the radio mark top right, the title under them, a muted description under it; cards
+  72 pt high (`CARD_HEIGHT`), a caption line more when a description needs two, all alike; raised fill, radius l;
+  the picked card a 1.5 pt `focus` edge over an 8 % `primary` wash, its radio a `focus` disc with a check mark;
+  140 pt narrowest (`CARD_WIDTH_MIN`); cards wrap, arrows move the pick over cards that are on, a card that is off says
   why. One tab stop (feature `phosphor`); the selection marker glides (`motion::Glide`). UI playground block 59.
   - Code: `ve_theme/src/props/card_picker.rs`; gallery: Property panel sheet, sub-pane "Cards"; tests in
-    `ve_theme/tests/props/card_picker.rs` (snapshots `card_picker_{dark,light}`).
+    `ve_theme/tests/props/card_picker.rs` (`a_long_description_makes_the_cards_taller`; snapshots
+    `card_picker_{dark,light}`).
   - Needs: THM-23. Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-35 drop-zone**: `props::DropZone`: a dashed 72 pt box (32 pt one-row form) that lights while files hover
   the window, returns the dropped files and fires the caller's picker on click. UI playground block 36.
@@ -962,10 +977,21 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - `accept` refuses a file with a reason, `max_files` caps a drop; reasons stay in a reserved line under the box
     until the next drop. Lit state: radial `paint::fill` glow and `motion::fade`, "Release to drop".
   - Disabled: nothing dropped or browsed; the box's tooltip gives the reason.
+  - As the playground's: no fill at rest, radius l, the upload icon (`ph::UPLOAD_SIMPLE`, muted, the accent while
+    lit, lifting 2 pt) 20 pt above the text, 16 pt left of it in the one-row form; none without `phosphor`.
   - Shown on the gallery's props page (sub-pane *Drop zones*).
   - Code: `ve_theme/src/props/drop_zone.rs`. Tests: `ve_theme/tests/props/drop_zone.rs` (heights, drop on and
     beside the box, click, refusal, cap, disabled, hover; snapshots `drop_zone_{dark,dark_lit,light}`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
+- ✅ **THM-38 raised-inputs**: every input box is raised: `props::input_fill` (fields, lists, segmented tracks,
+  tag, path and stepper fields, cards) and egui's `extreme_bg_color` / `text_edit_bg_color` are halfway from
+  `surface_raised` to `hover` in dark (white in light), a step over the raised sub-pane, as the UI playground's
+  inputs; they were darker than the surfaces. Owner's answer to P2605 Q22 (7 Dec 2026).
+  - Code: `ve_theme/src/props.rs` (`input_fill`, `control_fill`), `tokens.rs` (`visuals`).
+  - Design: P2605 `design/ui-sandbox-ideas.md`, *Fidelity review*.
+- 📋 **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
+  UI playground's settings card ("Clip length … [− 45 s +]"); `PropertyRow` always puts the label above.
+  - Design: P2605 `design/ui-sandbox-ideas.md`, *Fidelity review*, "Not built".
 
 ## Widget frame (`FRM`)
 
@@ -1234,7 +1260,8 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   a faint inner wash; the body keeps its size. UI playground block 14.
   - `Edge` (`Plain`, the default, or `Glow(GlowMode)`; `ALL`, `label`, `about`, serde). The band lies just inside
     the outline (inner corner radius 6 − 1.5 pt, hexagon faces moved in parallel); the wash fills the rest of the
-    8 pt pad and fades toward the body. Both are `ve_theme::paint` rings in `primary`.
+    8 pt pad and fades toward the body. Both are `ve_theme::paint` rings, `primary` at the light's centre turning
+    `primary_2` as it falls off, as the playground's edge.
   - `Follow` and `Still`: a radial falloff over 0.6 of the frame's longer side (0.65 with the pointer on it); the
     wash at 6 % (10 %). `Follow` glides to the pointer with `motion::Glide` and back to the top left corner when
     it leaves. `Spin`: a conic lobe turning once in four loop times; under reduced motion it stands at the top left.
@@ -2559,6 +2586,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   reduced motion shows it at its row at once. Panel list (so the nav list and right list), the rail's active item and the command palette's plate (CHR-19).
   - The marker is one shape painted under the rows; the glide runs on the offset from the top of the content, so
     scrolling carries it. `Glide` no longer repaints for a jump (from = to).
+  - As the playground's side menu: the list's plate is inset from the sides with radius m, its bar on the panel's
+    edge outside the plate, the picked row's icon in `primary` (3:1 on the plate); hover grounds share the radius.
   - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`, `ve_theme/src/command_palette/draw.rs` (`list`).
   - Tests: `ve_theme/tests/props/nav_glide.rs`, `ve_theme/tests/ui/command_palette.rs`
     (`the_selection_plate_glides_between_rows`).

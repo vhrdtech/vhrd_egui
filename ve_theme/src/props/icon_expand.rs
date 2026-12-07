@@ -123,20 +123,22 @@ impl Widget for IconExpandButton {
         } else {
             ui.painter().clone()
         };
+        let rest = super::control_fill(&t, super::theme_of(ui));
         let (fill, ink, edge) = if enabled {
-            let mut fill = c.surface_raised.lerp_to_gamma(c.primary, e);
+            // filled, no edge at rest: a step over the raised pane, as the playground's icon buttons
+            let mut fill = rest.lerp_to_gamma(c.primary, e);
             if down {
                 fill = fill.lerp_to_gamma(c.text, 0.28);
             }
-            let ink = c.text_muted.lerp_to_gamma(t.on(c.primary), e);
+            let ink = c.text.lerp_to_gamma(t.on(c.primary), e);
             let edge = if base.has_focus() {
                 c.focus
             } else {
-                c.line_strong.lerp_to_gamma(c.primary, e)
+                Color32::TRANSPARENT.lerp_to_gamma(c.primary, e)
             };
             (fill, ink, edge)
         } else {
-            (c.surface_raised, c.text_muted.gamma_multiply(0.5), c.line)
+            (rest, c.text_muted.gamma_multiply(0.5), Color32::TRANSPARENT)
         };
         painter.rect(
             shown,

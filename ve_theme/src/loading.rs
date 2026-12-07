@@ -118,7 +118,8 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
 }
 
 /// A ring whose bright head leaves a fading tail, the tail breathing between 110° and 250°: a wait of unknown
-/// length. 16 pt inline, 12 pt in a 24 pt row, stroke 1.5 pt. Still: a three-quarter ring.
+/// length, over a dim track, the head round. 16 pt inline, 12 pt in a 24 pt row, stroke 1.5 pt. Still: a
+/// three-quarter ring.
 #[derive(Clone, Debug)]
 pub struct Spinner {
     size: f32,
@@ -201,9 +202,14 @@ impl Widget for Spinner {
             )
         };
         let primary = t.colors.primary;
+        let centre = response.rect.center();
+        // a dim track under the whole turn, the tail over it
+        paint::arc(ui.painter(), centre, radius, (0.0, TAU), stroke, |_| {
+            t.colors.line
+        });
         paint::arc(
             ui.painter(),
-            response.rect.center(),
+            centre,
             radius,
             (head - tail, head),
             stroke,
@@ -213,8 +219,22 @@ impl Widget for Spinner {
                 mix(primary.gamma_multiply(0.0), primary, a)
             },
         );
+        round_cap(ui.painter(), centre, radius, head, stroke, primary);
         response
     }
+}
+
+/// A round end on an arc at `angle`: a disc as wide as the stroke.
+fn round_cap(
+    painter: &egui::Painter,
+    centre: Pos2,
+    radius: f32,
+    angle: f32,
+    stroke: f32,
+    color: Color32,
+) {
+    let at = centre + radius * egui::vec2(angle.cos(), angle.sin());
+    painter.circle_filled(at, stroke / 2.0, color);
 }
 
 /// Three dots that rise and light in turn: waiting for an answer. Dots 4 pt, gap 3 pt, box 18 × 8 pt. Still:
@@ -361,7 +381,8 @@ impl Widget for RunningBar {
                     pos2(track.left() + x0, track.top()),
                     pos2(track.left() + x1, track.bottom()),
                 );
-                let ramp = Gradient::even(&[c.primary.gamma_multiply(0.45), c.primary]);
+                let ramp =
+                    Gradient::even(&[c.primary.gamma_multiply(0.45), c.primary, c.primary_2]);
                 // the colour follows the whole segment, even where the track clips it
                 let from = pos2(track.left() + head - len, track.center().y);
                 let to = pos2(track.left() + head, track.center().y);
@@ -384,7 +405,7 @@ impl Widget for RunningBar {
 }
 
 /// Placeholder rows with a light sweeping across them: a list or a table while it loads. Rows of 24 pt: a
-/// 24 × 24 pt thumbnail (2 pt radius), two lines 8 pt and 6 pt high at 50 % and 30 % of the width; the sweep
+/// 24 × 24 pt thumbnail (3 pt radius), two pill lines 8 pt and 6 pt high at 50 % and 30 % of the width; the sweep
 /// band is 35 % of the width. Still: grey rows without the sweep.
 #[derive(Clone, Debug)]
 pub struct SkeletonRows {
@@ -460,18 +481,19 @@ impl Widget for SkeletonRows {
             let k = k.clamp(0.0, 1.0);
             mix(base, light, k * k * (3.0 - 2.0 * k))
         };
-        let radius = f32::from(t.radius.s);
+        let thumb_radius = f32::from(t.radius.m);
         for row in 0..self.rows.max(1) {
             let top = area.top() + row as f32 * (ROW_PT + gap);
             let thumb = Rect::from_min_size(pos2(area.left(), top), vec2(ROW_PT, ROW_PT));
-            paint::fill(ui.painter(), thumb, radius, color);
+            paint::fill(ui.painter(), thumb, thumb_radius, color);
             let text_left = thumb.right() + t.space.s;
             let text_width = (area.right() - text_left).max(0.0);
             let total: f32 = SKELETON_LINES.iter().map(|l| l.0).sum();
             let mut y = top + (ROW_PT - total - t.space.xs) / 2.0;
             for (h, share) in SKELETON_LINES {
                 let line = Rect::from_min_size(pos2(text_left, y), vec2(text_width * share, h));
-                paint::fill(ui.painter(), line, radius, color);
+                // pills, as the playground's lines
+                paint::fill(ui.painter(), line, h / 2.0, color);
                 y += h + t.space.xs;
             }
         }
@@ -479,8 +501,8 @@ impl Widget for SkeletonRows {
     }
 }
 
-/// A known share as a filling ring, the percent inside in tabular digits: 32 pt with the number (10.5 pt, stroke
-/// 3 pt), 16 pt without it beside a label. Needs no motion, so reduced motion changes nothing.
+/// A known share as a filling ring from `primary` to `primary_2` with round ends, the percent inside in tabular
+/// digits with a smaller `%`: 32 pt with the number (10.5 pt, stroke 3 pt), 16 pt without it beside a label. Needs no motion, so reduced motion changes nothing.
 #[derive(Clone, Debug)]
 pub struct ProgressRing {
     value: f32,
@@ -543,11 +565,13 @@ impl Widget for ProgressRing {
         if self.value > 0.0 {
             let start = -FRAC_PI_2;
             let end = start + self.value * TAU;
-            let ramp = Gradient::even(&[c.primary.gamma_multiply(0.6), c.primary]);
+            let ramp = Gradient::even(&[c.primary, c.primary_2]);
             paint::arc(ui.painter(), centre, radius, (start, end), stroke, |spot| {
                 use paint::ColorRamp;
                 ramp.at(spot.along)
             });
+            round_cap(ui.painter(), centre, radius, start, stroke, c.primary);
+            round_cap(ui.painter(), centre, radius, end, stroke, c.primary_2);
         }
         if self.number {
             let text = format!("{}", (self.value * 100.0).round() as u32);
@@ -555,8 +579,23 @@ impl Widget for ProgressRing {
             let font = crate::number_font(ui.ctx(), RING_NUMBER_PT);
             #[cfg(not(feature = "fonts"))]
             let font = egui::FontId::monospace(RING_NUMBER_PT);
-            ui.painter()
-                .text(centre, egui::Align2::CENTER_CENTER, text, font, c.text);
+            // the number and a smaller % after it, centred together
+            let painter = ui.painter();
+            let number = painter.layout_no_wrap(text, font, c.text);
+            let percent = painter.layout_no_wrap(
+                "%".to_owned(),
+                egui::FontId::proportional(RING_NUMBER_PT * 0.7),
+                c.text_muted,
+            );
+            let width = number.size().x + percent.size().x;
+            let left = centre.x - width / 2.0;
+            let number_top = centre.y - number.size().y / 2.0;
+            let percent_at = pos2(
+                left + number.size().x,
+                number_top + number.size().y - percent.size().y - 1.0,
+            );
+            painter.galley(pos2(left, number_top), number, c.text);
+            painter.galley(percent_at, percent, c.text_muted);
         }
         response
     }
