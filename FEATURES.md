@@ -401,6 +401,8 @@ status colours always come with a text label.
   main: `steady_column_link_truncates_keeps_neighbours_and_clicks` (no tooltip "opens the view" after 8 steps)
   most often, `sparkline_time_axis` and `sparkline_color_by_value_and_readout_flips` at times. Seen on 6 Dec 2026
   while other builds loaded the PC; the code under test was unchanged, so timing in the tests is the suspect.
+  On 7 Dec 2026 both sparkline tests failed on every run on main at 0.47.0, alone and unloaded: the hover readout
+  shows in the frame the snapshot expects without it.
 - ✅ **DASH-15 action-chip**: `ActionChip`, a clickable text chip (language switch, mode toggles) that lights up
   under the pointer and presses in.
   - Rounded background, pointing-hand cursor, tooltip, `min_width` for a learned width, `active` for a switched-on
