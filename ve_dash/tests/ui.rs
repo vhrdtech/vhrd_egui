@@ -23,6 +23,17 @@ fn tolerant() -> egui_kittest::SnapshotOptions {
     egui_kittest::SnapshotOptions::new().max_failed_pixels(20)
 }
 
+/// The harness has egui's built-in fonts. Without them (egui's `default_fonts`, a dev-dependency since PLT-16)
+/// every glyph a widget paints in egui's own fonts is blank, and a snapshot recorded so passes without its text
+/// (DASH-27).
+#[test]
+fn harness_has_egui_fonts() {
+    assert!(
+        !egui::FontDefinitions::default().font_data.is_empty(),
+        "egui is built without `default_fonts`: snapshots would lose their text"
+    );
+}
+
 /// Deterministic wiggly series for the snapshot charts.
 fn wave(n: usize, scale: f32) -> Vec<f32> {
     (0..n)
