@@ -104,7 +104,7 @@ pub use tokens::{
     Chrome, DebugBadge, Density, Elevation, Figure, Pair, Palette, Perforation, Radius, Ramp,
     Space, Status, Strokes, Tokens, vhrd,
 };
-pub use ui_ext::{Tone, UiExt};
+pub use ui_ext::{BadgeColors, Tone, UiExt};
 
 /// Turn the VHRD theme on: brand fonts, dark and light styles from [`Tokens::dark`] / [`Tokens::light`].
 /// Call once at startup; egui picks dark or light from the system and falls back to dark.

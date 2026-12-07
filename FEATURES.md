@@ -682,10 +682,12 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
 - ✅ **THM-4 widget-styles**: `UiExt` on `egui::Ui` for what `Style` cannot express, each helper with its tooltip.
   - Helpers: `primary_button`, `danger_button`, `section_header`, `panel_title_bar`, `toolbar`, `muted_label`,
     `badge` (`Tone`: neutral, accent, good, warn, crit, off).
+  - A state badge takes its brand status ramp (`Tone::badge_colors`: soft fill, line, solid caption raised to
+    AAA, `contrast::AAA_TEXT`) and a bold mono caption; accent takes the teal figure fill under `focus`.
   - ve_dash's `Theme` is built with `Theme::from_tokens`.
   - Code: `ve_theme/src/ui_ext.rs`.
   - Tests: `ve_theme/tests/ui.rs` (`helpers_are_accessible_and_have_tooltips`, `buttons_are_buttons_and_click`,
-    `panel_title_bar_returns_right_side_and_title`).
+    `panel_title_bar_returns_right_side_and_title`); `ui_ext::tests` (badge contrast in both themes).
 - ✅ **THM-5 theme-gallery**: `ve_theme::gallery::Gallery` shows every egui widget, every helper and the palette
   swatches, the tuning tool.
   - `cargo run -p ve_demo -- --page gallery`: dark and light side by side; further pages for the property panel
