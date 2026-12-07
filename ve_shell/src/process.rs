@@ -70,6 +70,39 @@ pub struct Stall {
     pub scopes: Vec<(Arc<str>, Duration)>,
 }
 
+impl Stall {
+    /// Its time, faults, swap and pause, without the scopes.
+    fn headline(&self) -> String {
+        let swap = self
+            .swap_before_bytes
+            .map(|b| format!(", swapped {:.1} MiB before", mib(b)))
+            .unwrap_or_default();
+        let pause = if self.after_pause {
+            ", after a pause"
+        } else {
+            ""
+        };
+        format!(
+            "{:.1} ms, {} major and {} minor faults{swap}{pause}",
+            self.cpu.as_secs_f64() * 1000.0,
+            self.faults.majflt,
+            self.faults.minflt
+        )
+    }
+}
+
+/// One line: time, faults, swap before, whether it followed a pause, then its scopes, largest first.
+impl std::fmt::Display for Stall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.headline())?;
+        for (i, (name, time)) in self.scopes.iter().enumerate() {
+            let sep = if i == 0 { "; " } else { ", " };
+            write!(f, "{sep}{name} {:.1} ms", time.as_secs_f64() * 1000.0)?;
+        }
+        Ok(())
+    }
+}
+
 /// The process watch of one shell.
 pub(crate) struct Process {
     settings: ProcessSettings,
@@ -270,17 +303,7 @@ impl Process {
         ));
         for s in self.stalls.iter().rev() {
             let ago = Duration::from_nanos(now.saturating_sub(s.at_ns)).as_secs_f64();
-            let swap = s
-                .swap_before_bytes
-                .map(|b| format!(", swapped {:.1} MiB before", mib(b)))
-                .unwrap_or_default();
-            let pause = if s.after_pause { ", after a pause" } else { "" };
-            let header = format!(
-                "{:.0} ms {ago:.0} s ago: {} major, {} minor faults{swap}{pause}",
-                s.cpu.as_secs_f64() * 1000.0,
-                s.faults.majflt,
-                s.faults.minflt
-            );
+            let header = format!("{ago:.0} s ago: {}", s.headline());
             egui::CollapsingHeader::new(header)
                 .id_salt(("stall", s.at_ns))
                 .show(ui, |ui| {

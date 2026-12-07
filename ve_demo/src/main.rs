@@ -4,6 +4,7 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::rc::Rc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::{CommandFactory, Parser};
 use ve_demo::pages::Key;
@@ -27,7 +28,8 @@ const VERSION: &str = concat!(
                   ve_demo --page bits          starting at the bit layouts\n  \
                   ve_demo --socket /tmp/s.sock a fake spacenavd for the SpaceMouse and 3D pages\n  \
                   systemd-run --user --scope ve_demo --rehearse-swap\n                               \
-                  swap the app out in a cgroup of its own, print the switch-back\n\n\
+                  swap the app out in a cgroup of its own, print the switch-back\n  \
+                  ve_demo --stall-log 20       print every frame of 20 ms or more, with its scopes\n\n\
                   Completion: source <(COMPLETE=bash ve_demo)"
 )]
 struct Args {
@@ -41,6 +43,10 @@ struct Args {
     /// switch-back and quit; the app must be alone in its cgroup (systemd-run --user --scope)
     #[arg(long)]
     rehearse_swap: bool,
+    /// Print each frame of MS milliseconds of CPU or more to stderr as the shell logs it: faults, swap and its
+    /// largest scopes (build with --features phase-timing for eframe's phases)
+    #[arg(long, value_name = "MS", value_parser = clap::value_parser!(u64).range(1..=60_000))]
+    stall_log: Option<u64>,
 }
 
 fn main() -> ExitCode {
@@ -60,7 +66,14 @@ fn main() -> ExitCode {
         "ve_demo",
         options,
         Box::new(move |cc| {
-            let app = ve_demo::App::new(cc, args.page, args.socket);
+            let mut shell_options = ve_demo::options();
+            if let Some(ms) = args.stall_log {
+                shell_options.shell.process.stall_after = Duration::from_millis(ms);
+            }
+            let mut app = ve_demo::App::with_options(cc, shell_options, args.page, args.socket);
+            if args.stall_log.is_some() {
+                app = app.log_stalls(Box::new(|s| eprintln!("stall at {}: {s}", unix_time())));
+            }
             if !args.rehearse_swap {
                 return Ok(Box::new(app));
             }
@@ -88,4 +101,12 @@ fn main() -> ExitCode {
         }
         _ => ExitCode::SUCCESS,
     }
+}
+
+/// Seconds since the Unix epoch, to line the stall log up with samples taken outside the app.
+fn unix_time() -> String {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or_else(
+        |e| format!("-{:.3}", e.duration().as_secs_f64()),
+        |d| format!("{:.3}", d.as_secs_f64()),
+    )
 }
