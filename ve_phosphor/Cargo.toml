@@ -26,7 +26,7 @@ host = [
 [dependencies]
 egui.workspace = true
 egui-wgpu.workspace = true
-ve_gpu = { path = "../ve_gpu", version = "0.52" }
+ve_gpu = { path = "../ve_gpu", version = "0.53" }
 bytemuck = { version = "1.25", features = ["derive"] }
 # The backends for the host: Metal (macOS EDR), Vulkan (Linux), DX12 (Windows). egui-wgpu comes without defaults.
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "metal", "vulkan", "dx12"] }
@@ -34,10 +34,10 @@ winit = { version = "0.30", optional = true }
 egui-winit = { version = "0.36", optional = true }
 pollster = { version = "1", optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
-ve_theme = { path = "../ve_theme", version = "0.52", optional = true }
-ve_frame = { path = "../ve_frame", version = "0.52", optional = true }
+ve_theme = { path = "../ve_theme", version = "0.53", optional = true }
+ve_frame = { path = "../ve_frame", version = "0.53", optional = true }
 # Session only (no eframe): whether the host may present with vsync (PLT-11)
-ve_native = { path = "../ve_native", version = "0.52", default-features = false, optional = true }
+ve_native = { path = "../ve_native", version = "0.53", default-features = false, optional = true }
 clap = { version = "4", features = ["derive"], optional = true }
 clap_complete = { version = "4", features = ["unstable-dynamic"], optional = true }
 

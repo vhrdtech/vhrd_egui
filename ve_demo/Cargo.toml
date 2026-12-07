@@ -28,23 +28,23 @@ serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
-ve_app = { path = "../ve_app", version = "0.52" }
-ve_backdrop = { path = "../ve_backdrop", version = "0.52" }
-ve_basics = { path = "../ve_basics", version = "0.52" }
-ve_bits = { path = "../ve_bits", version = "0.52" }
-ve_dash = { path = "../ve_dash", version = "0.52" }
-ve_frame = { path = "../ve_frame", version = "0.52" }
-ve_native = { path = "../ve_native", version = "0.52", default-features = false, features = [
+ve_app = { path = "../ve_app", version = "0.53" }
+ve_backdrop = { path = "../ve_backdrop", version = "0.53" }
+ve_basics = { path = "../ve_basics", version = "0.53" }
+ve_bits = { path = "../ve_bits", version = "0.53" }
+ve_dash = { path = "../ve_dash", version = "0.53" }
+ve_frame = { path = "../ve_frame", version = "0.53" }
+ve_native = { path = "../ve_native", version = "0.53", default-features = false, features = [
   "wgpu",
 ] }
-ve_settle = { path = "../ve_settle", version = "0.52", features = [
+ve_settle = { path = "../ve_settle", version = "0.53", features = [
   "frame",
   "serde",
 ] }
-ve_spacemouse = { path = "../ve_spacemouse", version = "0.52" }
-ve_theme = { path = "../ve_theme", version = "0.52" }
-ve_view3d = { path = "../ve_view3d", version = "0.52" }
-ve_widget = { path = "../ve_widget", version = "0.52" }
+ve_spacemouse = { path = "../ve_spacemouse", version = "0.53" }
+ve_theme = { path = "../ve_theme", version = "0.53" }
+ve_view3d = { path = "../ve_view3d", version = "0.53" }
+ve_widget = { path = "../ve_widget", version = "0.53" }
 
 [dev-dependencies]
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu", "eframe"] }

@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-07
+
 ### Added
 
 - `ve_demo --stall-log MS` prints each frame over MS with faults and scopes; `Stall` implements `Display` (CHR-28).
