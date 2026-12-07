@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- The open command palette no longer repaints every frame on Wayland with an input method (CHR-26).
+
 ## [0.49.0] - 2026-12-07
 
 ### Added

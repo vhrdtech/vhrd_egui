@@ -2682,6 +2682,11 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Open: no kinetic scroll after the fingers lift (egui has none); egui drops a move that arrives in the same
     frame as the fingers' lift (`WheelState`, `TouchPhase::End` clears the delta first).
   - Not checked by hand on a real trackpad.
+- ✅ **CHR-26 palette-ime-loop**: the open command palette asks for its input's focus only when the input lacks
+  it. Asking every frame interrupted the input method each frame; on Wayland its answer is input, so the palette
+  repainted without end and Hyprland called the app not responding.
+  - Code: `ve_theme/src/command_palette/mod.rs` (`Sheet::run`). Test: `ve_theme/tests/ui/command_palette.rs`
+    (`an_open_palette_does_not_interrupt_the_input_method_every_frame`).
 
 ## Bit layouts (`BITS`)
 

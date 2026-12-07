@@ -270,6 +270,48 @@ fn ctrl_k_toggles_it() {
     assert!(!seen.borrow().open, "Ctrl K closes it");
 }
 
+/// Frames an open palette is stepped through while an input method answers it.
+const IME_FRAMES: usize = 20;
+
+/// CHR-26: an open palette interrupts the input method only as it takes the focus, not on every frame. A
+/// Wayland input method answers each interrupt (egui-winit turns IME off and on) with empty preedits, which
+/// are input and paint a frame: a palette that took the focus again each frame repainted without end and
+/// starved the event loop until Hyprland called the app unresponsive.
+#[test]
+fn an_open_palette_does_not_interrupt_the_input_method_every_frame() {
+    let (mut h, seen) = harness(Theme::Dark, 1.0);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::K);
+    h.step();
+    assert!(seen.borrow().open, "Ctrl K opens it");
+    let mut interrupts = 0;
+    for _ in 0..IME_FRAMES {
+        let ime = h.output().platform_output.ime;
+        assert!(ime.is_some(), "the input has the focus and the IME is on");
+        if ime.is_some_and(|i| i.should_interrupt_composition) {
+            interrupts += 1;
+            // The input method's answer, as winit hands it over on Wayland.
+            for _ in 0..2 {
+                h.event(Event::Ime(egui::ImeEvent::Preedit {
+                    text: String::new(),
+                    active_range_chars: None,
+                }));
+            }
+        }
+        h.step();
+    }
+    assert!(
+        interrupts <= 1,
+        "{interrupts} of {IME_FRAMES} frames interrupted the IME"
+    );
+    assert!(focused(&h, INPUT_LABEL), "the input keeps the focus");
+    type_text(&mut h, "spec");
+    assert_eq!(
+        seen.borrow().query,
+        "spec",
+        "typing still reaches the input"
+    );
+}
+
 /// A disabled command stays listed, says why in its row and the footer, and Enter on it is refused.
 #[test]
 fn a_disabled_command_says_why_and_is_refused() {
