@@ -7,7 +7,8 @@ use ve_basics::BuildInfo;
 use ve_basics::actions::Action;
 use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_dash::Item;
-use ve_shell::{PaletteItem, ResumeSettings, Shell, ShellOptions, Slots};
+use ve_os::resume::{FakeProbe, Prefetcher};
+use ve_shell::{PaletteItem, ResumeGuard, ResumeSettings, Shell, ShellOptions, Slots};
 use ve_theme::split::Split;
 
 /// The loads, 10 % to 100 % in steps of 10.
@@ -40,8 +41,18 @@ fn actions() -> [Action; 2] {
 }
 
 /// The app's options, made the same on every machine and run: a fixed build, the brand colours whatever the
-/// desktop theme, no window controls whatever the desktop, the frame readout on a clock that does not move.
+/// desktop theme, no window controls whatever the desktop, the frame readout on a clock that does not move, no
+/// faults or swap and a prefetch that never ends.
 pub fn options() -> ShellOptions {
+    options_with(&ManualClock::new(), &FakeProbe::new(), Prefetcher::fake().0)
+}
+
+/// [`options`] with the recorder on `clock` and the return's facts from `probe` and `prefetcher` (CHR-32).
+pub fn options_with(
+    clock: &ManualClock,
+    probe: &FakeProbe,
+    prefetcher: Prefetcher,
+) -> ShellOptions {
     let build = BuildInfo {
         name: "review",
         version: "1.2.3",
@@ -50,8 +61,15 @@ pub fn options() -> ShellOptions {
         debug: false,
         commit_unix: None,
     };
-    let rec =
-        RingRecorder::with_clock(Settings::default(), ManualClock::new()).expect("valid settings");
+    let rec = RingRecorder::with_clock(Settings::default(), clock.clone()).expect("valid settings");
+    let resume = ResumeSettings {
+        hyprland: false,
+        pressure: None,
+        ..ResumeSettings::default()
+    };
+    let guard = ResumeGuard::new(resume)
+        .with_probe(Box::new(probe.clone()))
+        .with_prefetcher(prefetcher);
     ShellOptions::new("Review", build)
         .description("A single-view app on the vhrd_egui shell, without eframe.")
         .actions(actions())
@@ -59,11 +77,8 @@ pub fn options() -> ShellOptions {
         .desktop_theme(None)
         .desktop(ve_theme::topbar::Desktop::Tiling)
         .recorder(Recorder::new(rec))
-        .resume(ResumeSettings {
-            hyprland: false,
-            pressure: None,
-            ..ResumeSettings::default()
-        })
+        .resume(resume)
+        .resume_guard(guard)
 }
 
 /// The app around the shell: its own state, filled into the shell each frame.
@@ -78,6 +93,8 @@ pub struct Review {
     pub load: usize,
     /// What the app's actions and items did, newest last.
     pub log: Vec<String>,
+    /// Drawing the Frames view moves this clock on so long: a part that costs time (CHR-32).
+    pub frames_cost: Option<(ManualClock, std::time::Duration)>,
 }
 
 impl Review {
@@ -90,6 +107,7 @@ impl Review {
             connected: true,
             load: 4,
             log: Vec::new(),
+            frames_cost: None,
         }
     }
 
@@ -115,6 +133,7 @@ impl Review {
             load = load.disabled_because("The service is not connected: start it first");
         }
         let (open, log) = (&mut self.open, &mut self.log);
+        let cost = self.frames_cost.clone();
         let mut imported = false;
         let out = self.shell.show(
             ui,
@@ -159,7 +178,10 @@ impl Review {
                     Split::vertical("review")
                         .names("Frames", "Timeline")
                         .default_ratio(0.6),
-                    |ui| {
+                    move |ui| {
+                        if let Some((clock, took)) = cost {
+                            clock.advance(took);
+                        }
                         ui.centered_and_justified(|ui| ui.weak("Frames"));
                     },
                     |ui| {

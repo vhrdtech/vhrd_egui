@@ -65,13 +65,14 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
                 .map(|t| (options.app_name.as_str(), t));
             crate::memory::section(ui, memory, || crate::memory::parts(ctx, &*body, app));
             perf.process.debug(ui, &perf.recorder);
-            resume.debug(ui, &options.resume);
+            resume.debug(ui, &state.coming_back.apply(options.resume));
             rehearsal.debug(ui, &perf.recorder, options.rehearsal, repainter);
             ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });
 }
 
-/// The settings: appearance (theme, colours, density, lights), the top bar, the bottom bar, the app's own.
+/// The settings: appearance (theme, colours, density, lights), input, the top bar, the bottom bar, coming back,
+/// the app's own.
 fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &ve_theme::Look) {
     let State {
         settings_page,
@@ -81,6 +82,7 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
         top_bar,
         bottom_bar,
         view,
+        coming_back,
         ..
     } = state;
     let app_name = options.app_name.clone();
@@ -98,6 +100,7 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
         scroll_settings(s, &mut view.scroll);
         top_bar_settings(s, top_bar);
         bottom_bar_settings(s, bottom_bar);
+        crate::resume::coming_back_settings(s, coming_back, &options.resume);
         if let Some(app) = app_settings {
             s.category("app", &app_name, "Settings of this app", |s| {
                 s.custom("app.settings", &[], |ui| app(ui));

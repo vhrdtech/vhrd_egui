@@ -8,6 +8,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_demo --stall-log MS` prints each frame over MS with faults and scopes; `Stall` implements `Display` (CHR-28).
+- `ve_os::resume`: a return starts on a shown edge, a gap with swap, a swap drop or a fault spike (OS-9).
+- `ve_os::Prefetcher` runs one prefetch per return, started early from a listener thread or by the return (OS-9).
+- `ve_os::hyprland::Hyprland::on_shown` runs a hook on the listener thread when the window's workspace is shown again (OS-9).
+- `ve_shell::ResumeGuard`: on a return the chrome draws first, then the app part by part under a frame budget (CHR-32).
+- `ve_shell::resume::part` shows a muted "Coming back…" for a waiting part; ve_app gates each tile's body (CHR-32).
+- Settings window *Coming back*: part by part, frame budget, longest warming, prefetch; Debug counts frames over budget (CHR-32).
+
+### Changed
+
+- **Breaking:** `ResumeSettings` gains `frame_budget`, `rules` and `prefetch`, and is no longer `Eq` (CHR-32).
 
 ### Fixed
 

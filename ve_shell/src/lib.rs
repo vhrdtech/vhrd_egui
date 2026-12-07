@@ -66,7 +66,7 @@ mod perf;
 mod process;
 mod rehearse;
 mod repainter;
-mod resume;
+pub mod resume;
 mod slots;
 mod state;
 mod storage;
@@ -83,7 +83,7 @@ pub use process::{
 };
 pub use rehearse::RehearsalOutcome;
 pub use repainter::Repainter;
-pub use resume::ResumeSettings;
+pub use resume::{ResumeGuard, ResumeSettings};
 pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
 pub use ve_os::{RehearsalSettings, SwitchBack};
@@ -172,8 +172,13 @@ pub struct ShellOptions {
     /// How the swap rehearsal runs (OS-3): how much it reclaims, how long it waits and holds, the frames it
     /// records and how long it waits for them.
     pub rehearsal: RehearsalSettings,
-    /// When the shell trims on its own and draws only its chrome: hidden, memory pressure (CHR-29).
+    /// When the shell trims on its own and draws only its chrome: hidden, memory pressure (CHR-29); how the app
+    /// comes back: the frame budget, the longest warming, the prefetch (CHR-32). The Settings window's *Coming
+    /// back* category changes the last three over these.
     pub resume: ResumeSettings,
+    /// A guard the app made, in place of the one [`Self::resume`] makes; tests give one with a fake probe and
+    /// prefetch. The shell reads its frame time on the recorder's clock.
+    pub resume_guard: Option<ResumeGuard>,
     /// A pressure watcher made by the app, in place of the one [`ResumeSettings::pressure`] starts; tests give
     /// `ve_os::psi::Watcher::fake`.
     pub pressure_watcher: Option<ve_os::psi::Watcher>,
@@ -210,6 +215,7 @@ impl ShellOptions {
             process: ProcessSettings::default(),
             rehearsal: RehearsalSettings::default(),
             resume: ResumeSettings::default(),
+            resume_guard: None,
             pressure_watcher: None,
             #[cfg(feature = "phase-timing")]
             phases: ve_basics::perf::phase::PhaseSettings::default(),
@@ -346,6 +352,12 @@ impl ShellOptions {
         self
     }
 
+    /// See [`Self::resume_guard`].
+    pub fn resume_guard(mut self, guard: ResumeGuard) -> Self {
+        self.resume_guard = Some(guard);
+        self
+    }
+
     /// See [`Self::pressure_watcher`].
     pub fn pressure_watcher(mut self, pressure: ve_os::psi::Watcher) -> Self {
         self.pressure_watcher = Some(pressure);
@@ -464,7 +476,14 @@ impl Shell {
         let [left, right] = options.panels();
         let actions = actions::registry(&options.actions, left, right);
         actions.attach(ctx);
-        let mut resume = resume::Resume::default();
+        let guard = options
+            .resume_guard
+            .take()
+            .unwrap_or_else(|| ResumeGuard::new(options.resume))
+            .with_clock(std::sync::Arc::new(perf::RecorderClock(
+                perf.recorder.clone(),
+            )));
+        let mut resume = resume::Resume::new(guard);
         if let Some(pressure) = options.pressure_watcher.take() {
             resume.give_pressure(pressure, ctx);
         }
@@ -511,9 +530,13 @@ impl Shell {
             self.perf.begin(ctx);
         }
         let fresh_input = drawn && ctx.current_pass_index() == 0;
+        if fresh_input && let Some(ended) = self.perf.ended() {
+            self.resume.guard.frame_took(ended.cpu);
+        }
+        let settings = self.state.coming_back.apply(self.options.resume);
         for level in self
             .resume
-            .frame(ctx, &self.options.resume, fresh_input)
+            .frame(ctx, settings, fresh_input)
             .into_iter()
             .flatten()
         {
@@ -521,6 +544,11 @@ impl Shell {
         }
         let rec = (drawn && self.perf.recording()).then(|| self.perf.recorder.clone());
         body.logic(rec.as_ref());
+    }
+
+    /// The return's guard (CHR-32): the stage, the prefetch, the frames over the budget.
+    pub fn resume_guard(&self) -> &ResumeGuard {
+        &self.resume.guard
     }
 
     /// The presence the shell keeps (OS-5), `None` before the first frame.
@@ -771,8 +799,12 @@ impl Shell {
         let splits = &mut self.state.splits;
         CentralPanel::default().show(ui, |ui| {
             let free = centre.is_none();
+            // The app's centre is a part of the return's warming (CHR-32), each side of a split one.
+            let part = |ui: &mut Ui, salt: &str, add: slots::DrawOnce<'_>| {
+                resume::part(ui, egui::Id::new(("ve_shell.centre", salt)), add);
+            };
             match centre {
-                Some(Centre::One(add)) => add(ui),
+                Some(Centre::One(add)) => part(ui, "one", add),
                 Some(Centre::Split {
                     key,
                     split,
@@ -780,7 +812,12 @@ impl Shell {
                     second,
                 }) => {
                     let state = splits.entry(key.to_owned()).or_default();
-                    split.show(ui, state, first, second);
+                    split.show(
+                        ui,
+                        state,
+                        Box::new(move |ui: &mut Ui| part(ui, "first", first)),
+                        Box::new(move |ui: &mut Ui| part(ui, "second", second)),
+                    );
                 }
                 None => {}
             }

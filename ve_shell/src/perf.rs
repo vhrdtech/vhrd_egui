@@ -38,6 +38,15 @@ pub(crate) struct Ended {
     pub(crate) faults: ve_os::Faults,
 }
 
+/// The recorder's clock, for what times the frame beside it (CHR-32's warm gate).
+pub(crate) struct RecorderClock(pub(crate) Recorder);
+
+impl ve_basics::perf::Clock for RecorderClock {
+    fn now_ns(&self) -> u64 {
+        self.0.now_ns()
+    }
+}
+
 pub(crate) struct Perf {
     pub(crate) recorder: Recorder,
     pub(crate) readout: Readout,
@@ -123,6 +132,11 @@ impl Perf {
         self.recording
             .then(|| self.frame.map(|f| f.start_ns))
             .flatten()
+    }
+
+    /// The recorded frame that ended before this one began, in every pass of this frame.
+    pub(crate) fn ended(&self) -> Option<&Ended> {
+        self.ended.as_ref()
     }
 
     /// The recorded frame that ended before this one began, once: egui's later passes of a frame get `None`.

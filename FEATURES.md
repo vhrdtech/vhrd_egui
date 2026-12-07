@@ -2814,7 +2814,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `pressure`, `pressure_trim_gap`); `ShellOptions::pressure_watcher` takes a watcher the app made (tests: a fake).
   - The Debug window's *Presence and pressure* section: the presence, sure or a guess, each source's report, the
     trim state; each pressure file watched or why not, its edges and averages.
-  - Code: `ve_shell/src/resume.rs`, `ve_shell/src/lib.rs` (`logic_with`). Tests: `ve_shell/tests/it/resume.rs`,
+  - Code: `ve_shell/src/resume/mod.rs`, `ve_shell/src/lib.rs` (`logic_with`). Tests: `ve_shell/tests/it/resume.rs`,
     `ve_app/tests/ui.rs` (`surely_hidden_runs_widget_logic_without_ui`).
 - ✅ **CHR-31 folded-menu-hover-seep** (bug): with the menu row folded into the menu button, moving the pointer
   over the menu and into a submenu lit up what lay under the menus (tabs, a side panel's edge, the bar's grip).
@@ -2824,6 +2824,23 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     its entries; the menu row's menus get the same ground.
   - Code: `ve_theme/src/topbar/menus.rs` (`body`). Test: `ve_theme/tests/ui/topbar.rs`
     (`folded_menus_keep_the_hover_to_themselves`).
+- ✅ **CHR-32 shell-coming-back**: a return from hidden or swapped out (OS-9) answers at once: the chrome first,
+  then the app part by part under a frame budget.
+  - `ResumeGuard` keeps the presence, the stage (`Warming`, then `Full`), the prefetch (OS-7) started on the
+    return's edge, and the warm gate. Hyprland's shown event starts the prefetch early, before the first frame.
+    The shell keeps one; an app without the shell keeps its own and calls `frame` once per frame.
+  - `resume::part(ui, id, add)`: while warming, a part not drawn since the return is drawn only while the frame
+    took less than `frame_budget` (250 ms), at least one new part a frame; the rest show a muted "Coming back…"
+    with a tooltip, frame chrome kept. ve_app gates each tile's body, the shell each side of the app's centre.
+  - `ResumeSettings` gained `frame_budget`, `rules` (the causes, `warm_max`) and `prefetch`; the Settings window's
+    *Coming back* category changes part by part, the budget, the longest warming and the prefetch, saved with the
+    shell's state.
+  - Every frame whose time on the recorder reached the budget is counted (`OverBudget`); the Debug window's
+    *Coming back* section shows the stage, its cause, the returns, the parts warm and waiting, the prefetch and
+    the frames over the budget.
+  - Code: `ve_shell/src/resume/` (`guard.rs`, `warm.rs`, `page.rs`), `ve_app/src/tiles.rs` (`framed`). Tests:
+    `ve_shell/tests/it/resume.rs` (each cause, each end, a costly part, an app without the shell, Settings),
+    `ve_app/tests/ui/views.rs` (`a_returning_app_draws_its_views_part_by_part`, snapshot `views_half_warm.png`).
 
 ## Bit layouts (`BITS`)
 
@@ -2975,6 +2992,23 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
   in rounds. The one `memory.reclaim` pass runs while the window is still drawn, and the pages of its last frames
   stay resident (23 of 27 MiB of anon went out). Fix: reclaim after the app went idle, in rounds until `VmSwap`
   stops growing, and drop the mapped file pages too.
+- ✅ **OS-9 resume-stages**: when a return from hidden or swapped out starts and ends, for hosts that warm up in
+  stages (`resume::Machine`, pure: each frame's facts with the time on the host's clock).
+  - Starts on the first of: a sure Hidden that ended (`Cause::Shown`), a frame after `Rules::gap` (2 s) with
+    `swap_bytes_min` (4 MiB) in swap, swap shrinking by `swap_drop_bytes` (16 MiB) between two reads, a frame
+    with `majflt_spike` (64) major faults. Faults and a swap drop wait `gap` after a warming: its own frames fault.
+  - `Stage::Warming { cause, since_ns }`, then `Stage::Full` when the prefetch finished, when no prefetch reads
+    and a warming frame held no part back, or after `warm_max` (3 s). `wants_swap` says when to read VmSwap
+    (after a gap, else every `swap_read_every`).
+  - `Prefetcher`: one prefetch (OS-7) at a time, shared with a listener's thread. `start_early` before the first
+    frame; the return claims that run (`begin_return`) or starts its own. Feature `fakes`: `Prefetcher::fake`,
+    runs finished by hand.
+  - `Probe`: the UI thread's major faults since the last read and the process's swap; `SelfProbe` from procfs,
+    `FakeProbe` (feature `fakes`) set by a test.
+  - `Hyprland::on_shown`: a hook run on the listener thread when the window's workspace comes back into view,
+    before the wake; the place for `start_early`.
+  - Code: `ve_os/src/resume/`, `ve_os/src/hyprland.rs`. Tests: `resume/tests.rs` (each cause, each end, the claim
+    of an early run), `follows_events_from_a_fake_hyprland`.
 
 ## Extracted from apps (`EXT`)
 
