@@ -8,8 +8,9 @@
 //! The registry keeps a weak reference: a part is listed while its owner keeps the `Arc` alive, and drops out
 //! when the owner goes. egui's image loaders are a part of every registry ([`EGUI_IMAGES`]).
 //!
-//! What owns its memory outright (a `ve_app` widget, the app's own state) is trimmed by its owner, which adds
-//! the result to the report ([`TrimReport::add`]) before [`TrimReport::finish`] releases the heap.
+//! What owns its memory outright (a `ve_app` widget, the app's own state: an [`Owned`]) is trimmed by its owner,
+//! which adds the result to the report ([`TrimReport::trim_owned`], [`TrimReport::add`]) before
+//! [`TrimReport::finish`] releases the heap.
 //!
 //! ```
 //! use std::sync::Arc;
@@ -121,6 +122,32 @@ pub struct PartTrim {
     pub after: usize,
 }
 
+/// Memory trimmed through `&mut` by its owner, outside the registry: a widget, an app's model. The owner lists
+/// it next to [`parts`] and trims it with [`TrimReport::trim_owned`].
+pub trait Owned {
+    /// Bytes it holds that a trim at [`TrimLevel::Pressure`] could drop.
+    fn bytes(&self) -> usize;
+
+    /// Drops what `level` allows; returns the bytes freed.
+    fn trim(&mut self, level: TrimLevel) -> usize;
+}
+
+/// `bytes` for people: "512 B", "3.4 KiB", "12.0 MiB", "1.50 GiB".
+pub fn bytes_text(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KiB", "MiB", "GiB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit + 1 < UNITS.len() {
+        value /= 1024.0;
+        unit += 1;
+    }
+    match unit {
+        0 => format!("{bytes} B"),
+        3 => format!("{value:.2} GiB"),
+        _ => format!("{value:.1} {}", UNITS[unit]),
+    }
+}
+
 /// What a trim did: each part's bytes before and after, the heap release, the process's resident memory.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrimReport {
@@ -151,6 +178,18 @@ impl TrimReport {
     /// Adds a part its owner trimmed.
     pub fn add(&mut self, part: PartTrim) {
         self.parts.push(part);
+    }
+
+    /// Trims `part` at the report's level and adds it under `name`.
+    pub fn trim_owned(&mut self, name: impl Into<String>, part: &mut dyn Owned) {
+        let before = part.bytes();
+        let freed = part.trim(self.level);
+        self.add(PartTrim {
+            name: name.into(),
+            before,
+            freed,
+            after: part.bytes(),
+        });
     }
 
     /// The part named `name`, the first if several share it.
@@ -221,6 +260,7 @@ pub fn register<T: Trimmer + 'static>(ctx: &Context, part: &Arc<T>) {
     let weak = Arc::downgrade(&part);
     let shared = shared(ctx);
     let mut reg = shared.0.lock();
+    reg.parts.retain(|w| w.strong_count() > 0);
     if !reg.parts.iter().any(|w| Weak::ptr_eq(w, &weak)) {
         reg.parts.push(weak);
     }
@@ -409,5 +449,36 @@ mod tests {
         for level in TrimLevel::ALL {
             assert!(!level.name().is_empty() && !level.text().is_empty());
         }
+    }
+
+    struct Model(Vec<u8>);
+
+    impl Owned for Model {
+        fn bytes(&self) -> usize {
+            self.0.capacity()
+        }
+        fn trim(&mut self, _level: TrimLevel) -> usize {
+            let freed = self.0.capacity();
+            self.0 = Vec::new();
+            freed
+        }
+    }
+
+    #[test]
+    fn an_owned_part_is_trimmed_into_the_report() {
+        let mut report = TrimReport::new(TrimLevel::Hidden);
+        let mut model = Model(Vec::with_capacity(4096));
+        report.trim_owned("model", &mut model);
+        let part = report.part("model").expect("added");
+        assert_eq!((part.before, part.freed, part.after), (4096, 4096, 0));
+    }
+
+    #[test]
+    fn bytes_read_in_binary_units() {
+        assert_eq!(bytes_text(512), "512 B");
+        assert_eq!(bytes_text(3 * 1024 + 512), "3.5 KiB");
+        assert_eq!(bytes_text(12 << 20), "12.0 MiB");
+        assert_eq!(bytes_text(3 << 29), "1.50 GiB");
+        assert_eq!(bytes_text(u64::MAX), "17179869184.00 GiB");
     }
 }

@@ -4106,6 +4106,7 @@ dependencies = [
  "inventory",
  "tokio",
  "typetag",
+ "ve_basics",
  "ve_frame",
  "ve_macro",
 ]

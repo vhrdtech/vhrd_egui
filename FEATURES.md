@@ -651,7 +651,7 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
     checks a recorded frame allocates nothing; `cargo bench -p ve_basics_benchmarks` measures the cost.
   - Missing: memory on the web (`performance.memory`) and the GPU's buffer bytes.
 
-- 🚧 **BAS-13 trim-registry**: memory the app can rebuild is dropped on request, with a report of each part's
+- ✅ **BAS-13 trim-registry**: memory the app can rebuild is dropped on request, with a report of each part's
   bytes; piece S2 of the swap-resume plan.
   - `trim::register(ctx, &Arc<impl Trimmer>)`: a part (name, `bytes`, `trim(level)`) joins the registry in the
     egui context while its owner keeps the `Arc`. Levels: `TrimLevel::Hidden` (what the first frame back does
@@ -665,13 +665,26 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
     Hidden drops the staging copies, Pressure also shrinks the GPU buffers to their starting 64 KiB.
   - ve_backdrop's emulated glass (`ve_backdrop::TRIM_NAME`): Hidden drops the decoded wallpaper and keeps the
     blurred texture drawn (a blur change decodes again), Pressure drops both and the next frame decodes again.
+  - Owned memory (`trim::Owned`, `TrimReport::trim_owned`): `Widget::trim` / `trim_bytes` (default: nothing),
+    the app's own through `ShellOptions::trim` (ve_shell and ve_app), listed under the app's name.
+  - `ve_shell::Shell::trim` / `trim_with` and `ve_app::Shell::trim`: the registry, the body's widgets, the app,
+    then the heap; `last_trim` keeps the report. The Debug window's *Memory* section lists every part's bytes,
+    has a *Trim (hidden)* and a *Trim (pressure)* button and shows the last report (each part before → after,
+    the heap release, resident memory before → after). It is the only trigger until S3 adds presence and
+    pressure.
+  - Measured (ve_demo headless on kittest's wgpu renderer, every page shown once): RSS 218.2 MiB, a pressure
+    trim 207.2 MiB (icon cache 150 KiB → 0, the rest the heap release), 215.6 MiB after the next frame.
   - Wasm-clean: the heap release says `Unsupported` there.
   - Code: `ve_basics/src/trim.rs`, `ve_alloc_count/src/lib.rs` (`trim`, `HeapTrim`), `ve_theme/src/icons/cache.rs`,
-    `ve_gpu/src/trim.rs`, `ve_backdrop/src/glass.rs`.
+    `ve_gpu/src/trim.rs`, `ve_backdrop/src/glass.rs`, `ve_widget/src/lib.rs` (`Widget::trim`),
+    `ve_shell/src/memory.rs`, `Shell::trim_with` in `ve_shell/src/lib.rs`, `impl Body for Tiles` in `ve_app/src/lib.rs`.
   - Tests: `trim::tests` in `ve_basics/src/trim.rs`, `trim_runs_and_says_what_it_did` in `ve_alloc_count`,
     `a_trim_drops_the_cache_and_the_next_frame_looks_the_same` in `ve_theme/tests/icons`,
-    `ve_gpu/tests/it/trim.rs`, `a_trim_drops_the_pixels_and_the_wallpaper_comes_back` in `ve_backdrop/src/glass.rs`.
-  - Missing: `Widget::trim`, the shell's Memory section.
+    `ve_gpu/tests/it/trim.rs`, `a_trim_drops_the_pixels_and_the_wallpaper_comes_back` in `ve_backdrop/src/glass.rs`,
+    `the_memory_section_lists_and_trims_the_body` in `ve_shell/tests/it/body.rs`,
+    `a_trim_reaches_the_widgets_and_the_app` in `ve_app/tests/ui.rs`.
+  - Not covered: ve_view3d's and ve_phosphor's GPU buffers (their scene and state, not caches); no ve_demo
+    page installs ve_gpu's batch renderer yet.
 
 ## Theme (`THM`)
 

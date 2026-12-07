@@ -11,6 +11,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_alloc_count::trim()` hands free heap memory back to the kernel through glibc's `malloc_trim` (BAS-13).
 - The `ve_theme` icon cache, `ve_gpu`'s buffers and `ve_backdrop`'s wallpaper copy are parts of the trim registry
   (BAS-13).
+- `Widget::trim` and `trim_bytes` for a widget's rebuildable state, `ShellOptions::trim` for the app's own, and
+  `Shell::trim` in `ve_shell` and `ve_app` to trim it all (BAS-13).
+- A *Memory* section in the Debug window: each part's bytes, *Trim (hidden)* and *Trim (pressure)* buttons, the
+  last report. In ve_demo a pressure trim took RSS from 218 to 207 MiB (BAS-13).
 
 ### Changed
 

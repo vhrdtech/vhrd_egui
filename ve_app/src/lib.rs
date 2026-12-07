@@ -45,7 +45,8 @@
 //! - Bottom bar (`ve_dash::BottomBar`, CHR-5): the app's items, the session's messages ([`Shell::messages`]),
 //!   background jobs ([`Shell::jobs`]) and the frame-time readout.
 //! - Windows (WID-8): Settings (`ve_theme::settings::SettingsPanel`, CHR-10: appearance, density, the bars, the
-//!   app's own [`ShellOptions::settings`]), About, Debug (tile tree, tab bar settings, egui inspection).
+//!   app's own [`ShellOptions::settings`]), About, Debug (tile tree, tab bar settings, the Memory section with
+//!   the widgets' parts, egui inspection).
 //! - Quit (WID-9): when a widget says it is not closeable ([`Widget::is_closeable`]), quitting asks first and
 //!   names the busy widgets.
 //! - Frames (FRM-7): every widget sits in a `ve_frame::WidgetFrame`. Its ☰ menu pops the widget out as a
@@ -99,6 +100,7 @@ use egui::Ui;
 use ve_basics::BuildInfo;
 use ve_basics::actions::Action;
 use ve_basics::perf::{Readout, Recorder, Shown};
+use ve_basics::trim::{Owned, PartBytes, PartTrim, TrimLevel, TrimReport};
 use ve_dash::{Jobs, Message, Messages};
 use ve_frame::{Applied, FrameAction, FrameState, Moves, Parcel, Remote, SlotId, ViewportSlot};
 use ve_shell::{Body, Load, Save};
@@ -181,6 +183,7 @@ impl ShellOptions {
         recorder(recorder: Recorder);
         readout(readout: Readout);
         frame_readout(on: bool);
+        trim(part: impl Owned + 'static);
     }
 
     /// A fresh layout of `widgets` as tabs, the first one active.
@@ -449,6 +452,24 @@ impl Shell {
         self.chrome.show_with(ui, slots, &mut body)
     }
 
+    /// Trims the memory the app can rebuild at `level` (BAS-13): the context's trim registry, every widget's
+    /// ([`Widget::trim`]), the app's own (`ve_shell::ShellOptions::trim`), then the heap.
+    pub fn trim(&mut self, ctx: &egui::Context, level: TrimLevel) -> &TrimReport {
+        let mut body = Tiles {
+            cx: &self.cx,
+            state: &mut self.state,
+            behavior: &mut self.behavior,
+            defaults: &self.defaults,
+            views: &mut NoViews,
+            remote: self.remote.as_deref_mut(),
+            messages: self.chrome.messages().clone(),
+            app_name: &self.app_name,
+            moves: Moves::default(),
+            picked: Vec::new(),
+        };
+        self.chrome.trim_with(ctx, level, &mut body)
+    }
+
     /// Write the chrome's state and, with [`ShellOptions::persist`] on, the layout and widgets to `storage`.
     /// [`eframe::App::save`] does this to eframe's storage.
     pub fn save(&mut self, storage: &mut dyn Save) {
@@ -666,6 +687,33 @@ impl Body for Tiles<'_> {
         self.state.tree = tree;
         self.state.extra.clear();
         init_widgets(self.state, self.cx);
+    }
+
+    fn memory(&self, parts: &mut Vec<PartBytes>) {
+        for slot in self.state.widgets.iter() {
+            let bytes = slot.widget.trim_bytes();
+            if bytes > 0 {
+                parts.push(PartBytes {
+                    name: slot.widget.base_title().to_owned(),
+                    bytes,
+                });
+            }
+        }
+    }
+
+    fn trim(&mut self, level: TrimLevel, report: &mut TrimReport) {
+        for slot in self.state.widgets.iter_mut() {
+            let before = slot.widget.trim_bytes();
+            let freed = slot.widget.trim(level);
+            if before > 0 || freed > 0 {
+                report.add(PartTrim {
+                    name: slot.widget.base_title().to_owned(),
+                    before,
+                    freed,
+                    after: slot.widget.trim_bytes(),
+                });
+            }
+        }
     }
 }
 
