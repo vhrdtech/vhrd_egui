@@ -12,10 +12,9 @@
 //! - [`rehearse`]: the swap rehearsal, which pushes this process's memory to swap through its own cgroup and
 //!   records the frames that bring it back.
 //! - [`prefetch`]: bring the process's swapped pages back on worker threads, before the UI thread needs them.
-//! - [`psi`]: memory pressure (PSI averages).
+//! - [`psi`]: memory pressure (PSI averages, triggers watched by a thread).
 //! - [`presence`]: whether the person can see the app, from the window system, Hyprland ([`hyprland`]) and an
 //!   idle rule, each saying how sure it is.
-//! - [`pressure`]: PSI triggers on the machine's and the own cgroup's memory pressure, watched by a thread.
 //! - [`watch`]: another process's main-thread faults, CPU and swap over time; the engine of `ve_os watch`.
 //!
 //! Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error, and the parsers still work.
@@ -27,8 +26,6 @@ mod error;
 pub mod hyprland;
 pub mod prefetch;
 pub mod presence;
-#[cfg(unix)]
-pub mod pressure;
 pub mod psi;
 pub mod rehearse;
 pub mod smaps;

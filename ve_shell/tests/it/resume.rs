@@ -7,7 +7,7 @@ use egui::{Theme, ViewportId, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_basics::trim::TrimLevel;
-use ve_os::pressure::Pressure;
+use ve_os::psi::trigger::Pressure;
 use ve_shell::ResumeSettings;
 
 use crate::{App, click, harness_with};

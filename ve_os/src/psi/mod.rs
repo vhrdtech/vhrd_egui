@@ -4,6 +4,9 @@
 //! One read of the averages, for a decision at one moment (whether to prefetch now). Edges as they happen
 //! need PSI triggers on a thread.
 
+#[cfg(unix)]
+pub mod trigger;
+
 use std::path::Path;
 
 use crate::error::{ParseError, ReadError, read_text};

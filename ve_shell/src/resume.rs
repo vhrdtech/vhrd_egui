@@ -1,5 +1,5 @@
 //! What the shell does while the person cannot see the app or the machine runs short of memory (CHR-29): it keeps
-//! the presence ([`ve_os::presence`]) and the pressure watcher ([`ve_os::pressure`]), trims at
+//! the presence ([`ve_os::presence`]) and the pressure watcher ([`ve_os::psi::trigger`]), trims at
 //! [`TrimLevel::Hidden`] once the app was surely hidden for [`ResumeSettings::trim_after`], trims at
 //! [`TrimLevel::Pressure`] on a pressure edge, and tells [`crate::Shell::show_with`] to draw only the chrome while
 //! the app is surely hidden.
@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use egui::{Event, Grid, Ui, ViewportId};
 use ve_basics::trim::TrimLevel;
 use ve_os::presence::{Certainty, Facts, Presence, PresenceSettings, Tracker, ViewportFacts};
-use ve_os::pressure::{Pressure, PressureSettings, Snapshot, Watch};
+use ve_os::psi::trigger::{Pressure, PressureSettings, Snapshot, Watch};
 use ve_theme::UiExt;
 
 /// When the shell trims and what it watches (CHR-29).
