@@ -2734,6 +2734,24 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - The shadow's rectangle snaps to whole pixels first, so a moved shadow is the cached one, moved.
   - Code: `ve_theme/src/topbar/pixels.rs` (`Pixels::shadow`, `ShadowCache` in egui's caches). Tests: unit tests
     there (`a_shadow_is_rasterised_once_while_it_stays`, `a_cached_shadow_matches_one_rasterised_in_place`).
+- ✅ **CHR-28 shell-process-watch**: the shell records what the OS did to the UI thread beside the frames, and
+  keeps a log of stalls.
+  - Faults: the UI thread's major and minor page faults (`ve_os::ThreadFaults`, OS-1) between two frame begins
+    count into the frame that ended, its tail included (`ui.majflt`, `ui.minflt`); no allocation per frame.
+  - Memory: resident and swapped memory (`vm.rss`, `vm.swap` gauges) read when a frame follows a pause of the
+    recorder's idle line, so the swap an app came back to shows.
+  - Stall log: a frame whose CPU time (the host's, else the shell's ui) reaches `ProcessSettings::stall_after`
+    is kept with its faults, the swap before it, whether it followed a pause and its largest scopes;
+    `Shell::stalls`.
+  - The Debug window's *Process* section shows the faults of the last 10 s, the memory and the stall log;
+    what is off says why.
+  - Settings: `ProcessSettings` in `ShellOptions::process` (faults, memory after a pause, threshold, stalls and
+    scopes kept within `STALLS_KEPT_MAX`, `STALL_SCOPES_MAX`).
+  - Phase timing (BAS-14): with the feature `phase-timing` of ve_shell, ve_app or ve_demo, the shell installs
+    the phase layer (`ShellOptions::phases`); a frame the shell does not record ends its tail.
+  - Code: `ve_shell/src/process.rs`, `ve_shell/src/perf.rs`.
+  - Tests: `ve_shell/src/perf.rs` (`process_tests`), `ve_shell/tests/it/body.rs`
+    (`the_body_adds_debug_sections_and_runs_its_actions`).
 
 ## Bit layouts (`BITS`)
 

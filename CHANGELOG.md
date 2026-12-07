@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_os`: UI-thread page faults, resident and swapped memory, mappings and the own cgroup from procfs (OS-1).
 - `ve_os watch PID|NAME` follows any process's main-thread faults, CPU and swap across a switch-back (OS-2).
 - Feature `phase-timing`: eframe's tessellate, upload, submit and present show as scopes of each recorded frame (BAS-14).
+- The shell counts UI-thread page faults per frame, reads swap after a pause, keeps a stall log (CHR-28).
 
 ## [0.50.0] - 2026-12-07
 

@@ -38,6 +38,7 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         state,
         options,
         look,
+        perf,
         ..
     } = shell;
     let mut open = state.windows.settings;
@@ -54,6 +55,7 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         .show(ctx, |ui| {
             ve_theme::motion::slow_switch(ui);
             body.debug(ui);
+            perf.process.debug(ui, &perf.recorder);
             ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });
 }

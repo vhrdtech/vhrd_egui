@@ -61,6 +61,7 @@ mod actions;
 mod chrome;
 mod close_dialog;
 mod perf;
+mod process;
 mod repainter;
 mod slots;
 mod state;
@@ -72,6 +73,10 @@ pub use actions::{
     ABOUT, CENTER, DEBUG, LEFT_PANEL, QUIT, RESET_UI_MEMORY, RIGHT_PANEL, SETTINGS, THEME,
 };
 pub use perf::{CAUSES_PER_FRAME_MAX, LOGIC_SCOPE};
+pub use process::{
+    MAJOR_FAULTS, MINOR_FAULTS, ProcessSettings, RSS_GAUGE, STALL_SCOPES_MAX, STALLS_KEPT_MAX,
+    SWAP_GAUGE, Stall,
+};
 pub use repainter::Repainter;
 pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
@@ -151,6 +156,11 @@ pub struct ShellOptions {
     pub readout: Readout,
     /// The frame time on the bottom bar's right (on by default).
     pub frame_readout: bool,
+    /// What the shell watches of the process beside the frames: UI-thread faults, memory, stalls (CHR-28).
+    pub process: ProcessSettings,
+    /// Which of eframe's and egui's spans the recorder takes as scopes (BAS-14); the shell installs the layer.
+    #[cfg(feature = "phase-timing")]
+    pub phases: ve_basics::perf::phase::PhaseSettings,
 }
 
 impl ShellOptions {
@@ -177,6 +187,9 @@ impl ShellOptions {
             recorder: None,
             readout: Readout::default(),
             frame_readout: true,
+            process: ProcessSettings::default(),
+            #[cfg(feature = "phase-timing")]
+            phases: ve_basics::perf::phase::PhaseSettings::default(),
         }
     }
 
@@ -286,6 +299,19 @@ impl ShellOptions {
         self
     }
 
+    /// See [`Self::process`].
+    pub fn process(mut self, settings: ProcessSettings) -> Self {
+        self.process = settings;
+        self
+    }
+
+    /// See [`Self::phases`].
+    #[cfg(feature = "phase-timing")]
+    pub fn phases(mut self, settings: ve_basics::perf::phase::PhaseSettings) -> Self {
+        self.phases = settings;
+        self
+    }
+
     /// Whether the app has a left and a right panel.
     pub(crate) fn panels(&self) -> [bool; 2] {
         [
@@ -351,8 +377,18 @@ impl Shell {
     /// Set up theme and labels on `ctx` and restore the saved state from `storage` (if
     /// [`ShellOptions::persist`]).
     pub fn new(ctx: &egui::Context, storage: Option<&dyn Load>, mut options: ShellOptions) -> Self {
-        let perf = perf::Perf::new(options.recorder.take(), options.readout.clone());
+        let perf = perf::Perf::new(
+            options.recorder.take(),
+            options.readout.clone(),
+            options.process.clone(),
+        );
         ve_basics::perf::install(ctx, perf.recorder.clone());
+        #[cfg(feature = "phase-timing")]
+        if let Err(e) =
+            ve_basics::perf::phase::install(perf.recorder.clone(), options.phases.clone())
+        {
+            log::warn!("ve_shell: phase timing off, the process has a tracing subscriber: {e}");
+        }
         let storage = if options.persist { storage } else { None };
         let state = State::load(storage, &options);
         let colors = options.fixed_colors.unwrap_or(state.colors);
@@ -397,6 +433,11 @@ impl Shell {
     /// The recorder every frame goes into; also in the egui context (`ve_basics::perf::recorder`).
     pub fn recorder(&self) -> &Recorder {
         &self.perf.recorder
+    }
+
+    /// The frames that took [`ProcessSettings::stall_after`] or longer, oldest first (CHR-28).
+    pub fn stalls(&self) -> impl Iterator<Item = &Stall> {
+        self.perf.process.stalls().iter()
     }
 
     /// The performance numbers to show, held at the readout's rate ([`ShellOptions::readout`]).

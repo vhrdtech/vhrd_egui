@@ -14,6 +14,8 @@ default = ["screen_reader"]
 # pulls in the D-Bus stack (zbus), a sizeable part of a clean build. An app that doesn't need it takes ve_app with
 # `default-features = false`.
 screen_reader = ["eframe/accesskit"]
+# eframe's and egui's own phases (tessellate, upload, present) as scopes of each recorded frame (BAS-14)
+phase-timing = ["ve_shell/phase-timing"]
 
 [dependencies]
 egui.workspace = true

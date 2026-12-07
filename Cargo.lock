@@ -4082,6 +4082,7 @@ dependencies = [
  "ve_alloc_count",
  "ve_basics",
  "ve_dash",
+ "ve_os",
  "ve_theme",
 ]
 

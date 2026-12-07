@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use ve_basics::perf::{Cause, FrameBegin, FrameEnd, Readout, Recorder, RingRecorder, Settings};
 
+use crate::process::{FrameFacts, Process, ProcessSettings};
+
 /// Repaint causes taken from one frame; further ones are left out.
 pub const CAUSES_PER_FRAME_MAX: usize = 16;
 
@@ -39,10 +41,23 @@ pub(crate) struct Perf {
     /// When the last recorded frame ended, on the recorder's clock.
     last_end_ns: Option<u64>,
     refresh_read_ns: Option<u64>,
+    /// The UI thread's faults, the process's memory, the stall log (CHR-28).
+    pub(crate) process: Process,
+    /// The last frame was recorded: the faults until the next begin are its own.
+    booked: bool,
+    /// The recorded frame under way or last ended, for its stall check at the next begin.
+    frame: Option<FrameFacts>,
+    /// The shell's ui time of the last recorded frame, its CPU time when the host gives none.
+    ui_time: Duration,
 }
 
 impl Perf {
-    pub(crate) fn new(recorder: Option<Recorder>, readout: Readout) -> Self {
+    /// Call it on the UI thread: it opens the thread's stat file.
+    pub(crate) fn new(
+        recorder: Option<Recorder>,
+        readout: Readout,
+        process: ProcessSettings,
+    ) -> Self {
         let recorder = recorder.unwrap_or_else(|| {
             Recorder::new(
                 RingRecorder::new(Settings::default()).expect("the default settings are valid"),
@@ -57,6 +72,10 @@ impl Perf {
             input: false,
             last_end_ns: None,
             refresh_read_ns: None,
+            process: Process::new(process),
+            booked: false,
+            frame: None,
+            ui_time: Duration::ZERO,
         }
     }
 
@@ -109,8 +128,17 @@ impl Perf {
             && !self.input
             && !self.causes.is_empty()
             && self.causes.iter().all(|c| c.file == file!());
+        // The faults since the last begin belong to the frame that ended, its tail included; before this frame
+        // begins, so they count into that one, as its stall check does.
+        let faults = self.process.faults(&self.recorder, self.booked);
+        if let Some(frame) = self.frame.take() {
+            let cpu = self.host_cpu.unwrap_or(self.ui_time);
+            self.process.check_stall(&self.recorder, frame, cpu, faults);
+        }
         self.recording = !own_wakeup;
+        self.booked = self.recording;
         if !self.recording {
+            self.recorder.close_tail();
             return;
         }
         self.recorder.frame_begin(FrameBegin {
@@ -119,6 +147,16 @@ impl Perf {
         if let Some(cpu) = self.host_cpu.take() {
             self.recorder.previous_frame_cpu(cpu);
         }
+        let swap_before_bytes = if quiet {
+            self.process.after_pause(&self.recorder)
+        } else {
+            None
+        };
+        self.frame = Some(FrameFacts {
+            start_ns: now,
+            swap_before_bytes,
+            after_pause: quiet && self.last_end_ns.is_some(),
+        });
     }
 
     /// At the end of the shell's ui; a pass egui will discard is not the end of the frame.
@@ -146,7 +184,11 @@ impl Perf {
         self.recorder.frame_end(&FrameEnd {
             causes: &causes[..n.max(1)],
         });
-        self.last_end_ns = Some(self.recorder.now_ns());
+        let end = self.recorder.now_ns();
+        self.last_end_ns = Some(end);
+        if let Some(f) = &self.frame {
+            self.ui_time = Duration::from_nanos(end.saturating_sub(f.start_ns));
+        }
         // One wake-up once the app goes quiet, so the readout can say so.
         ctx.request_repaint_after(self.recorder.settings().idle_after + IDLE_MARGIN);
     }
@@ -171,7 +213,7 @@ mod tests {
     #[test]
     fn recording_a_frame_allocates_only_egui_s_cause_list() {
         let ctx = egui::Context::default();
-        let mut perf = Perf::new(None, Readout::default());
+        let mut perf = Perf::new(None, Readout::default(), ProcessSettings::default());
         let mut measured = Vec::new();
         for i in 0..12 {
             let mut n = 0;
@@ -189,5 +231,117 @@ mod tests {
         }
         let steady = &measured[4..];
         assert!(steady.iter().all(|&n| n == 1), "{measured:?}");
+    }
+}
+
+/// CHR-28: the UI thread's faults and the stall log, on frames run as the shell runs them.
+#[cfg(test)]
+mod process_tests {
+    use std::hint::black_box;
+
+    use ve_basics::perf::{Breakdown, CounterStats};
+
+    use super::*;
+    use crate::process::{MINOR_FAULTS, ProcessSettings};
+
+    /// One frame through `perf`, with `work` inside it.
+    fn frame(ctx: &egui::Context, perf: &mut Perf, mut work: impl FnMut(&Recorder)) {
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            perf.begin(ui.ctx());
+            work(&perf.recorder);
+            perf.end(ui.ctx());
+            ui.ctx().request_repaint();
+        });
+        out.textures_delta.clear();
+    }
+
+    /// Fresh pages fault on their first touch: the faults between two begins count into the frame that ended.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_ui_thread_s_faults_count_into_the_frame_that_ended() {
+        let ctx = egui::Context::default();
+        let mut perf = Perf::new(None, Readout::default(), ProcessSettings::default());
+        frame(&ctx, &mut perf, |_| {});
+        frame(&ctx, &mut perf, |_| {
+            // 8 MiB of fresh memory, written once: a fault per page, or per 2 MiB with transparent huge pages.
+            let pages = vec![1u8; 8 << 20];
+            black_box(&pages);
+        });
+        frame(&ctx, &mut perf, |_| {});
+        let mut counters: Vec<CounterStats> = Vec::new();
+        perf.recorder
+            .counters(perf.recorder.last(Duration::from_secs(60)), &mut counters);
+        let minor = counters
+            .iter()
+            .find(|c| &*c.name == MINOR_FAULTS)
+            .unwrap_or_else(|| panic!("{counters:?}"));
+        assert!(minor.worst >= 4, "{minor:?}");
+    }
+
+    #[test]
+    fn faults_off_count_nothing_and_say_why() {
+        let ctx = egui::Context::default();
+        let settings = ProcessSettings {
+            faults: false,
+            ..ProcessSettings::default()
+        };
+        let mut perf = Perf::new(None, Readout::default(), settings);
+        for _ in 0..3 {
+            frame(&ctx, &mut perf, |_| {
+                black_box(vec![1u8; 1 << 20]);
+            });
+        }
+        let mut counters: Vec<CounterStats> = Vec::new();
+        perf.recorder
+            .counters(perf.recorder.last(Duration::from_secs(60)), &mut counters);
+        assert!(counters.is_empty(), "{counters:?}");
+    }
+
+    /// A frame whose CPU time, as the host gives it before the next frame, reaches the threshold is kept with its
+    /// scopes; a short one is not.
+    #[test]
+    fn a_long_frame_goes_into_the_stall_log_with_its_scopes() {
+        let ctx = egui::Context::default();
+        let mut perf = Perf::new(None, Readout::default(), ProcessSettings::default());
+        frame(&ctx, &mut perf, |rec| {
+            let _s = rec.scope("load");
+        });
+        perf.host(Some(Duration::from_millis(250)), None);
+        frame(&ctx, &mut perf, |_| {});
+        perf.host(Some(Duration::from_millis(2)), None);
+        frame(&ctx, &mut perf, |_| {});
+        let stalls: Vec<_> = perf.process.stalls().iter().collect();
+        assert_eq!(stalls.len(), 1, "{stalls:?}");
+        assert_eq!(stalls[0].cpu, Duration::from_millis(250));
+        assert!(
+            stalls[0].scopes.iter().any(|(n, _)| &**n == "load"),
+            "{stalls:?}"
+        );
+        let mut b = Breakdown::default();
+        perf.recorder
+            .breakdown(perf.recorder.last(Duration::from_secs(60)), &mut b);
+        assert!(b.scopes.iter().any(|s| &*s.name == "load"));
+    }
+
+    #[test]
+    fn the_stall_log_keeps_the_newest() {
+        let ctx = egui::Context::default();
+        let settings = ProcessSettings {
+            stalls_kept: 2,
+            ..ProcessSettings::default()
+        };
+        let mut perf = Perf::new(None, Readout::default(), settings);
+        for ms in [200, 300, 400, 1] {
+            frame(&ctx, &mut perf, |_| {});
+            perf.host(Some(Duration::from_millis(ms)), None);
+        }
+        frame(&ctx, &mut perf, |_| {});
+        let kept: Vec<u128> = perf
+            .process
+            .stalls()
+            .iter()
+            .map(|s| s.cpu.as_millis())
+            .collect();
+        assert_eq!(kept, [300, 400]);
     }
 }
