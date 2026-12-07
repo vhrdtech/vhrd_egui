@@ -11,7 +11,7 @@
 //! `fakes`, `Watcher::fake` watches a `FakePsi` instead, which a test fires by hand.
 
 use std::fs::{File, OpenOptions};
-use std::io::{Read as _, Write as _};
+use std::io::Write as _;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -500,6 +500,8 @@ fn listen(
 /// Read what a fake sent; `false` when it hung up.
 #[cfg(any(test, feature = "fakes"))]
 fn drain(file: &mut File) -> bool {
+    use std::io::Read as _;
+
     let mut buf = [0_u8; 64];
     matches!(file.read(&mut buf), Ok(n) if n > 0)
 }
