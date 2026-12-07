@@ -50,6 +50,9 @@ pub(crate) struct State {
     /// Where the colours come from: the desktop theme, the brand, or a fixed accent (THM-18).
     #[serde(default)]
     pub(crate) colors: ve_theme::ColorSource,
+    /// The UI scale and the scroll speeds (CHR-24, CHR-25).
+    #[serde(default)]
+    pub(crate) view: crate::ViewSettings,
 }
 
 /// Which of the shell's windows are open.
@@ -87,6 +90,7 @@ impl State {
             settings_page: ve_theme::settings::SettingsState::default(),
             windows: OpenWindows::default(),
             colors: ve_theme::ColorSource::default(),
+            view: crate::ViewSettings::default(),
         }
     }
 
@@ -114,7 +118,10 @@ impl State {
                 state.version
             ));
         }
-        Ok(state)
+        Ok(Self {
+            view: state.view.checked(),
+            ..state
+        })
     }
 
     pub(crate) fn save(&self, storage: &mut dyn Save) {

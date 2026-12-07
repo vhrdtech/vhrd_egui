@@ -85,7 +85,7 @@ pub use layout::Layout;
 pub use ve_shell;
 pub use ve_shell::{
     ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, QUIT, RESET_UI_MEMORY,
-    RIGHT_PANEL, Repainter, SETTINGS, ShellOutput, Slots, THEME,
+    RIGHT_PANEL, Repainter, SETTINGS, ShellOutput, Slots, THEME, ZOOM_IN, ZOOM_OUT, ZOOM_RESET,
 };
 pub use views::{ViewInfo, Views};
 pub use widget_menu::registered_widgets;

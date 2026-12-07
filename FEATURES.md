@@ -2564,6 +2564,34 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     (`palette_pages`).
   - Tests: `ve_shell/tests/it/palette.rs`; `ve_demo/tests/it/shell.rs` (`a_pick_in_the_palette_shows_that_page`,
     `escape_closes_the_palette_with_the_focus_back`).
+- ✅ **CHR-24 view-scale**: *View → Scale* in the shell's top bar: the UI scale from 75 % to 200 % as egui's
+  zoom factor, saved with the shell's state.
+  - Entries *Zoom in* (Ctrl+Plus, Ctrl+=), *Zoom out* (Ctrl+Minus), *Actual size* (Ctrl+0), then one per step
+    (`SCALE_STEPS`: 75, 90, 100, 110, 125, 150, 175, 200 %), checked at the current scale; all in the command
+    palette. At an end the zoom entry is off with the reason.
+  - One mechanism: the shell turns egui's own zoom keys off (`Options::zoom_with_keyboard`) and sets the zoom
+    factor from its state each frame, so egui's saved memory does not compete.
+  - Settings → Appearance → *Scale*: the same steps. `Shell::view_settings`, `view_settings_mut`; a saved scale
+    that is not a step loads as 100 %.
+  - Code: `ve_shell/src/view.rs`, `ve_shell/src/windows.rs` (`scale_section`); ids re-exported by `ve_app`.
+  - Tests: unit tests in `view.rs`; `ve_shell/tests/it/view.rs` (keys step once per press, the end says why, the
+    menu's pick survives a restart).
+- ✅ **CHR-25 scroll-speed**: trackpad and mouse wheel scroll speeds, multiples of egui's own, in Settings →
+  Input, saved.
+  - Cause of the slow trackpad: winit passes Wayland's `wl_pointer.axis` surface pixels, egui-winit divides
+    them by the pixels per point, and egui scrolls one point per pixel. GTK 4 scrolls 2.5 times that
+    (`MAGIC_SCROLL_FACTOR`) and goes on kinetically after the fingers lift.
+  - `ScrollSpeed { trackpad, wheel }`: `TRACKPAD_SPEED_DEFAULT` 2.5 (GTK 4's), `WHEEL_SPEED_DEFAULT` 1 (egui's
+    40 points a notch), each from `SCROLL_SPEED_MIN` 0.25 to `SCROLL_SPEED_MAX` 8; out of range on load, the
+    default.
+  - An egui plugin (`ScrollPlugin`, `input_hook`) multiplies `MouseWheelUnit::Point` and `Line` events before
+    egui reads them, on every host (eframe, kittest, a raw wgpu host); `ScrollSpeed::apply` on a `RawInput`.
+  - Code: `ve_shell/src/view.rs`, `ve_shell/src/windows.rs` (`scroll_settings`).
+  - Tests: `view.rs` unit test on the units; `ve_shell/tests/it/view.rs` (a synthetic smooth scroll and a
+    wheel notch scroll by the speed).
+  - Open: no kinetic scroll after the fingers lift (egui has none); egui drops a move that arrives in the same
+    frame as the fingers' lift (`WheelState`, `TouchPhase::End` clears the delta first).
+  - Not checked by hand on a real trackpad.
 
 ## Bit layouts (`BITS`)
 

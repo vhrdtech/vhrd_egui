@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell`: *View → Scale* steps the UI from 75 % to 200 % with Ctrl+Plus, Ctrl+Minus, Ctrl+0; saved (CHR-24).
+- `ve_shell`: trackpad and mouse wheel scroll speeds in Settings → Input, saved (CHR-25).
+
+### Fixed
+
+- `ve_shell`: trackpad scrolling is 2.5 times faster by default, matching GTK apps on Wayland (CHR-25).
+
 ## [0.47.0] - 2026-12-07
 
 ### Added

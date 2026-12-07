@@ -2,14 +2,16 @@
 
 use egui::Ui;
 use ve_dash::ProgressStrip;
-use ve_theme::props::Segmented;
+use ve_theme::props::{ScalarField, Segmented};
 use ve_theme::settings::{Setting, SettingsPanel, SettingsUi};
 use ve_theme::topbar::{BadgePlace, FieldMode, MenuButton, MenuStyle, WindowControls};
 use ve_theme::window::Window;
 use ve_theme::{Density, LightStyle};
 
 use crate::state::State;
-use crate::{Body, Shell, ShellOptions};
+use crate::{
+    Body, SCALE_DEFAULT, SCROLL_SPEED_MAX, SCROLL_SPEED_MIN, ScrollSpeed, Shell, ShellOptions, view,
+};
 
 /// The Settings window's size when it first opens, points.
 /// Why the *Colours* row is off while the app pins its colours (CHR-15).
@@ -65,13 +67,22 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
         lights,
         top_bar,
         bottom_bar,
+        view,
         ..
     } = state;
     let app_name = options.app_name.clone();
     let fixed = options.fixed_colors.is_some();
     let app_settings = &mut options.settings;
     let _ = SettingsPanel::new("ve_shell.settings").show(ui, settings_page, |s| {
-        appearance(s, look, (!fixed).then_some(colors), density, lights);
+        appearance(
+            s,
+            look,
+            (!fixed).then_some(colors),
+            density,
+            lights,
+            &mut view.scale,
+        );
+        scroll_settings(s, &mut view.scroll);
         top_bar_settings(s, top_bar);
         bottom_bar_settings(s, bottom_bar);
         if let Some(app) = app_settings {
@@ -82,18 +93,20 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
     });
 }
 
-/// Appearance: theme, colours (THM-18; off while the app pins them, CHR-15), density (S3), status lights (S29).
+/// Appearance: theme, colours (THM-18; off while the app pins them, CHR-15), density (S3), status lights (S29),
+/// scale (CHR-24).
 fn appearance(
     s: &mut SettingsUi<'_>,
     look: &ve_theme::Look,
     colors: Option<&mut ve_theme::ColorSource>,
     density: &mut Density,
     lights: &mut LightStyle,
+    scale: &mut f32,
 ) {
     s.category(
         "appearance",
         "Appearance",
-        "Theme, colours, density and status lights",
+        "Theme, colours, scale, density and status lights",
         |s| {
             s.section("Look", |s| {
                 s.row(
@@ -152,8 +165,80 @@ fn appearance(
                     ],
                 );
             });
+            scale_section(s, scale);
         },
     );
+}
+
+/// The UI scale (CHR-24), in Appearance: the same steps as *View → Scale*.
+fn scale_section(s: &mut SettingsUi<'_>, scale: &mut f32) {
+    s.section("Scale", |s| {
+        let items: Vec<(f32, &str, &str)> = view::steps()
+            .map(|(step, label)| (step, label, "Scale the whole UI to this size"))
+            .collect();
+        choice(
+            s,
+            Setting::new("appearance.scale", "Scale")
+                .description(
+                    "The size of everything in the window; also View → Scale, Ctrl+Plus, Ctrl+Minus, Ctrl+0",
+                )
+                .keywords(&["zoom", "size", "dpi", "bigger", "smaller"])
+                .default_text(view::scale_label(SCALE_DEFAULT)),
+            scale,
+            &SCALE_DEFAULT,
+            &items,
+        );
+    });
+}
+
+/// The trackpad's and the wheel's scroll speed (CHR-25).
+fn scroll_settings(s: &mut SettingsUi<'_>, scroll: &mut ScrollSpeed) {
+    s.category(
+        "input",
+        "Input",
+        "Scroll speed of the trackpad and the mouse wheel",
+        |s| {
+            s.section("Scrolling", |s| {
+                let d = ScrollSpeed::default();
+                speed(
+                    s,
+                    Setting::new("input.trackpad_speed", "Trackpad scroll speed")
+                        .description(
+                            "Times the distance the fingers move; 2.5 matches GTK apps on Wayland",
+                        )
+                        .keywords(&["touchpad", "scroll", "smooth", "slow", "fast"])
+                        .default_text(format!("{}×", d.trackpad)),
+                    &mut scroll.trackpad,
+                    d.trackpad,
+                );
+                speed(
+                    s,
+                    Setting::new("input.wheel_speed", "Mouse wheel scroll speed")
+                        .description("Times egui's 40 points a notch")
+                        .keywords(&["mouse", "wheel", "scroll", "notch", "slow", "fast"])
+                        .default_text(format!("{}×", d.wheel)),
+                    &mut scroll.wheel,
+                    d.wheel,
+                );
+            });
+        },
+    );
+}
+
+/// A row of a scroll speed, a multiple from `SCROLL_SPEED_MIN` to `SCROLL_SPEED_MAX`, bound to its default.
+fn speed(s: &mut SettingsUi<'_>, setting: Setting, value: &mut f32, default: f32) {
+    s.value(setting, value, &default, |ui, v| {
+        ui.add(
+            ScalarField::new(v)
+                .unit("×")
+                .range(f64::from(SCROLL_SPEED_MIN)..=f64::from(SCROLL_SPEED_MAX))
+                .speed(0.05)
+                .decimals(2)
+                .tooltip(format!(
+                    "Drag or type a multiple from {SCROLL_SPEED_MIN} to {SCROLL_SPEED_MAX}"
+                )),
+        )
+    });
 }
 
 /// The top bar: S1, S13 and S24, S23, S5, S4.
