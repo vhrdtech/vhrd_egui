@@ -43,6 +43,21 @@ impl GrowBuffer {
         replaced
     }
 
+    /// Goes back to the starting size when larger, dropping the big buffer; true when the buffer was replaced,
+    /// so bind groups on it must be made again. The next [`Self::reserve`] grows it to what that frame needs.
+    pub fn shrink(&mut self, device: &wgpu::Device) -> bool {
+        if self.buffer.size() <= START_BYTES {
+            return false;
+        }
+        self.buffer = create(device, self.label, self.usage, START_BYTES);
+        true
+    }
+
+    /// The buffer's size in bytes.
+    pub fn size(&self) -> u64 {
+        self.buffer.size()
+    }
+
     /// The buffer as it is now.
     pub fn buffer(&self) -> &wgpu::Buffer {
         &self.buffer

@@ -20,7 +20,7 @@ fn harness(scene: Scene, theme: Theme, ppp: f32) -> Harness<'static, Batch> {
         default_wgpu_setup(),
         egui_wgpu::RendererOptions::PREDICTABLE,
     );
-    ve_gpu::install(&rs);
+    let installed = rs.clone();
     let mut h = Harness::builder()
         .with_size(SIZE)
         .with_pixels_per_point(ppp)
@@ -37,6 +37,7 @@ fn harness(scene: Scene, theme: Theme, ppp: f32) -> Harness<'static, Batch> {
             },
             Batch::new(),
         );
+    ve_gpu::install(&h.ctx, &installed);
     ve_theme::setup(&h.ctx);
     h.run();
     h

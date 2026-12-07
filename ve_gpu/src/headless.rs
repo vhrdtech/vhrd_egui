@@ -184,7 +184,8 @@ fn setup(options: HeadlessOptions) -> WgpuSetup {
 }
 
 impl Headless {
-    /// A device of `options.adapter` and a target of its size, with [`crate::install`] done.
+    /// A device of `options.adapter` and a target of its size, with [`crate::install_in`] done (no trim registry:
+    /// the frames take any context).
     ///
     /// # Errors
     ///
@@ -211,7 +212,11 @@ impl Headless {
                 RendererOptions::PREDICTABLE,
             );
         }
-        crate::install_with(&render_state, Target::new(render_state.target_format));
+        crate::install_in(
+            &mut render_state.renderer.write(),
+            &render_state.device,
+            Target::new(render_state.target_format),
+        );
         let device = &render_state.device;
         let timestamps = device
             .features()

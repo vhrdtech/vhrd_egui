@@ -19,8 +19,9 @@ series envelopes. Generic: shapes, columns and a callback, no application types.
 ## Use
 
 ```rust
-// Once, with the app's render state (eframe: `cc.wgpu_render_state`, renderer `Wgpu`):
-ve_gpu::install(render_state);
+// Once, with the app's context and render state (eframe: `cc.egui_ctx`, `cc.wgpu_render_state`, renderer `Wgpu`).
+// Also lists the buffers in the context's trim registry (`ve_basics::trim`, BAS-13).
+ve_gpu::install(ctx, render_state);
 
 // Per widget, kept across frames:
 let mut batch = ve_gpu::Batch::new();
