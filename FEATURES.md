@@ -437,8 +437,8 @@ status colours always come with a text label.
 - ✅ **DASH-20 steady-widths-compact**: steady widths shrink back after a quiet spell instead of keeping the widest
   forever.
   - Applies to `steady_width`, `SteadyColumn` and `StatTile::steady()`.
-  - After `COMPACT_AFTER` (180 s) without growth the width glides (`animate_value`) down to the widest the content
-    needed since, never while the content's width is still changing (5 s); growth stays immediate.
+  - After `COMPACT_AFTER` (180 s) without growth the width glides (THM-23 `Glide`, 0.4 s, eased, slowed in slow
+    motion) down to the widest the content needed since, never while the content's width is still changing (5 s); growth stays immediate.
   - `reset_steady` forgets everything.
   - Code: `ve_dash/src/steady.rs`.
   - Tests: `ve_dash/src/steady.rs` (`grows_at_once_and_keeps_until_compaction_is_due`,
@@ -824,8 +824,8 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Code: `ve_theme/src/window.rs`. Tests: its unit tests (header height, fold, drag, close).
 - ✅ **THM-23 motion-tokens**: `Tokens::motion` (`Motion`: hover 0.12 s, toggle 0.14 s, panel 0.18 s, glide
   0.12 s, loop 1.6 s, `Easing::CubicOut`) and `ve_theme::motion`, so every animated piece shares its times: `fade`
-  (hover time), `toggle` (toggle time), `Glide` (a value, point or rectangle running to a new target over the glide
-  time; `jump` for a move too far), `duration` for any other time.
+  (hover time), `toggle` (toggle time), `slide` (panel time), `Glide` (a value, point or rectangle running to a
+  new target over the glide time; `jump` for a move too far), `duration` for any other time.
   - `Glide` starts from where it was drawn the frame before and moves on the frame the target changes. Each frame
     moves it by the frame's time, at most `GLIDE_STEP_MAX_SECS` (1/30 s), so a slow frame (a page built on a
     click) never skips the glide. One not drawn the frame before shows its target, never a run from a stale place.
@@ -1010,11 +1010,22 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Code: `ve_theme/src/props.rs` (`PropertyRow`, `inline_row`), `ve_theme/src/gallery.rs`. Tests:
     `ve_theme/tests/props/inline_row.rs` (wide, narrow, snapshots `inline_row_*`).
   - Design: P2605 `design/ui-sandbox-ideas.md`, *Fidelity review*, "Not built".
-- 🐛 **THM-39 linear-animations-off-tokens**: a few transitions still run on egui's linear `animate_*` helpers
-  with their own times instead of THM-23's tokens and easing, so they move linearly and slow motion does not slow
-  them: the top bar's panel toggle icon (`ve_theme/src/topbar/parts.rs`, `animation_time`), the widget frame's
-  fold (`ve_frame/src/frame.rs`, `FOLD_SECS`), `ve_dash`'s steady width compaction (`ve_dash/src/steady.rs`,
-  `GLIDE`). Each should take `motion::toggle`, `Glide` or `motion::duration` with the brand easing.
+- ✅ **THM-39 linear-animations-off-tokens**: every UI transition runs on THM-23's motion helpers, with the
+  brand easing, slow motion and reduced motion; none uses egui's linear `animate_*` with a time of its own.
+  - Moved: the top bar's panel toggle icon (`Glide` over the panel time, `ve_theme/src/topbar/parts.rs`), the
+    frame's fold (`motion::slide`, `ve_frame/src/frame.rs`; `FOLD_SECS` is gone), ve_dash's steady width
+    compaction (`Glide`, `ve_dash/src/steady.rs`).
+  - Found in the sweep and moved: the command palette's fade (`FADE_SECS` is gone, `command_palette/mod.rs`),
+    the frame's landing glow (`frame.rs`) and pluck hop (`ve_frame/src/dock.rs`), the panel's reveal flash
+    (`panel/reveal.rs`; it still shows under reduced motion).
+  - Left on their own clocks: simulations, not transitions (ve_settle's cooling, the backdrop's field, the pie
+    menu's input).
+  - For code without a `Ui`: `Motion::of_ctx`, `motion::reduced_in`, `duration_in`; `Motion::progress` eases a
+    transition timed from its start.
+  - Tests: `topbar/parts.rs` (`the_glyph_eases_over_the_panel_time_and_slows`), `steady.rs`
+    (`the_compaction_eases_and_slows_in_slow_motion`), `panel/reveal.rs` (`the_flash_eases_and_slows_in_slow_motion`),
+    `ve_theme/tests/ui/command_palette.rs` (`the_sheet_comes_in_eased_and_slows_in_slow_motion`),
+    `ve_demo/tests/it/frame_motion.rs` (fold, glow, pluck).
 - ✅ **THM-42 click-places-cursor**: a click on a field's text puts the cursor at the char clicked, nothing
   selected; a click in its free space (padding, unit, the empty part) keeps the field's default: the whole number
   selected in `ScalarField`, `VecField` and the stepper, the cursor at the end in `PathField`. A drag over text being
@@ -1119,18 +1130,18 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     OS windows through `show_viewport_immediate` (embedded as windows where the backend has one viewport). An
     extra window exists while it holds a widget; closing it sends its widgets back to the main grid.
   - A floating frame has its own size and place: popping out (`FrameState::pluck_out`) opens it on the rectangle
-    it had in the grid and lifts it 10 pt for `PLUCK_SECS` (0.3 s). A rectangle resizes by its right edge, bottom
+    it had in the grid and lifts it 10 pt for `PLUCK_SECS` (0.3 s, THM-23 easing and slow motion). A rectangle resizes by its right edge, bottom
     edge and corner, a hexagon by its right vertex, bottom face and lower right face, never below what the frame
     needs.
   - Every move makes the frame glow where it landed (`FrameState::land`, the accent, fading over `GLOW_SECS`
-    0.6 s). With `Style::animation_time` 0 (reduced motion) nothing glows, hops or animates.
+    0.6 s with THM-23's easing and slow motion). With `Style::animation_time` 0 (reduced motion) nothing glows, hops or animates.
   - Float look (`WidgetFrame::float_look(FloatLook { elevation, focus })`, both on by default): the raised
     surface, a `line_strong` border and `Tokens::shadow.floating`; the window on top gets an accent border
     (`FrameState::is_focused`).
   - Ghost slot: `ghost_slot(ui, title, size, shape)` draws where a floating widget came from
     (`FrameState::left_slot`, `Dock::ids_in`) as a dashed outline; a click puts it back.
   - Folding: the ▾ or a double click on the bare header folds a floating frame to its header and back
-    (`FrameState::collapsed`, saved; `openness()`), over `FOLD_SECS` 0.2 s, clipped, never rescaled.
+    (`FrameState::collapsed`, saved; `openness()`), over the panel time (`motion::slide`), clipped, never rescaled.
     `WidgetFrame::fold_in_grid(true)` folds in a grid too, unfolding to `FrameState::open_size()`.
   - Landing out of view (`WidgetFrame::land_mode(LandMode)`): `Stay` (default) puts a marker with the title on
     the edge of the view toward it, a click scrolls there, and the glow waits until it is seen (`AWAY_SECS` 60 s
@@ -2428,7 +2439,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `SidePanelState` (serde): side, floating, `Shown` (open, rail, hidden), width, folds, view; not the filter. `hide`,
     `unhide`. `PanelSettings`: `PanelForm` (S6), `Follow` (S28), `lights` (S29) over `Tokens::chrome.lights`.
   - `RevealLink`: a click in the tree reveals the row in the view and back (unfold, scroll, a flash for
-    `Chrome::flash_secs`), hover lights both; `_at` methods take the caller's clock. `show_ui` holds free content
+    `Chrome::flash_secs`, eased, slowed in slow motion), hover lights both; `_at` methods take the caller's clock. `show_ui` holds free content
     instead of rows; `ShellOptions::side_panel` is built on it.
   - Code: `ve_theme/src/panel/`; the gallery's *Side panel* page (`PanelGallery`).
   - Tests: unit tests in `panel/model.rs`, `list.rs`, `state.rs`, `reveal.rs`; `ve_theme/tests/props/panel.rs`,
@@ -2618,7 +2629,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
 - ✅ **CHR-19 command-palette**: chrome piece K7, refined by UI playground block 60. `CommandPalette` searches the
   actions and the app's own groups (pages `@`, tracks `#`); `>` narrows to the commands. It opens in place of the
   top bar's field (`TopBarOutput::palette_anchor`) over a scrim that leaves the bar clear, through egui's modal
-  layer, with a 0.18 s fade (none with animations off).
+  layer, fading in over the panel time (THM-23; none with animations off).
   - Groups in order (commands first), best match first in each, matched letters bold in `primary` (CHR-1's `find`,
     `match_query`). Rows of `Chrome::row` with an icon column, where each lives and key chips; at most 12 show, the
     rest scroll.

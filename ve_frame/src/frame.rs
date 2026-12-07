@@ -8,12 +8,13 @@ use ve_dash::{
     ICON, ICON_STROKE, Status, StatusLight, Theme, icon_center, icon_ink, info_icon, paint_menu,
 };
 use ve_theme::Tokens;
+use ve_theme::motion::{self, Motion};
 
 use crate::edge::Edge;
 use crate::hex::{self, HexFace, SideItem, Wing};
 use crate::menu::{self, Moves};
 use crate::size::{Height, HeightMode, Size, SizeHints, SizeMode, auto_height};
-use crate::state::{AWAY_SECS, FOLD_SECS, FrameAction, FrameState, GLOW_SECS, LandMode, Landing};
+use crate::state::{AWAY_SECS, FrameAction, FrameState, GLOW_SECS, LandMode, Landing};
 use crate::switch::{self, Axis};
 
 /// Height of the header row.
@@ -543,14 +544,7 @@ impl<'a> WidgetFrame<'a> {
         // real size; while it is folded or on its way, only the top of it is given room and shown, the rest
         // is cut off. Nothing is ever rescaled.
         let open = if self.foldable {
-            let secs = if ui.style().animation_time > 0.0 {
-                FOLD_SECS
-            } else {
-                0.0
-            };
-            let fold_id = Id::new(("ve_frame::fold", salt));
-            ui.ctx()
-                .animate_bool_with_time(fold_id, !state.collapsed, secs)
+            motion::slide(ui, Id::new(("ve_frame::fold", salt)), !state.collapsed)
         } else {
             1.0
         };
@@ -1883,7 +1877,7 @@ fn away_marker(ui: &Ui, theme: &Theme, (rect, view): (Rect, Rect), salt: Id, tit
 }
 
 /// The glow around a frame that just landed ([`FrameState::land`]): the accent colour, fading over
-/// [`GLOW_SECS`]. Skipped when animations are off.
+/// [`GLOW_SECS`] with the brand easing. Skipped under reduced motion.
 fn landing_glow(ui: &Ui, theme: &Theme, state: &mut FrameState, rect: Rect, shape: Shape) {
     let now = ui.input(|i| i.time);
     if state.away_since.is_some() {
@@ -1892,18 +1886,19 @@ fn landing_glow(ui: &Ui, theme: &Theme, state: &mut FrameState, rect: Rect, shap
         return;
     }
     if state.landing == Landing::Pending {
-        let animated = ui.style().animation_time > 0.0;
-        state.landing = if animated {
-            Landing::Since(now)
-        } else {
+        state.landing = if motion::reduced(ui) {
             Landing::No
+        } else {
+            Landing::Since(now)
         };
     }
     state.glow = 0.0;
     let Landing::Since(since) = state.landing else {
         return;
     };
-    let left = 1.0 - ((now - since) / GLOW_SECS) as f32;
+    // fades with the brand easing over the glow time, slowed in slow motion
+    let secs = motion::duration(ui, GLOW_SECS);
+    let left = 1.0 - Motion::of_ui(ui).progress((now - since) as f32, secs);
     if left <= 0.0 {
         state.landing = Landing::No;
         return;
