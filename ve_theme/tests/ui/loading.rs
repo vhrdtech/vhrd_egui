@@ -115,3 +115,47 @@ fn the_progress_ring_reports_its_value() {
     let value = egui_kittest::kittest::NodeT::accesskit_node(&node).numeric_value();
     assert_eq!(value.map(f64::round), Some(42.0));
 }
+
+/// Every mesh the loaders paint, over a whole loop at 1 ms steps, tessellates to triangles: wgpu panics on an
+/// index buffer of zero length ("buffer slice can not be empty").
+#[test]
+fn every_frame_of_a_loop_paints_whole_meshes() {
+    let ctx = egui::Context::default();
+    ve_theme::setup(&ctx);
+    let loop_ms = 1600;
+    for ms in 0..=loop_ms {
+        let input = egui::RawInput {
+            time: Some(f64::from(ms) / 1000.0),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                vec2(480.0, 320.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            ui.add(Spinner::new().waiting_for("a"));
+            ui.add(Spinner::small().waiting_for("b"));
+            ui.add(TypingDots::new().waiting_for("c"));
+            for width in [40.0, 150.0, 300.0] {
+                ui.add(RunningBar::new().width(width).waiting_for("d"));
+                ui.add(SkeletonRows::new(1).width(width).waiting_for("e"));
+            }
+            ui.add(ProgressRing::new(ms as f32 / loop_ms as f32).waiting_for("f"));
+        });
+        out.textures_delta.clear();
+        let prims = ctx.tessellate(out.shapes, out.pixels_per_point);
+        for p in prims {
+            if let egui::epaint::Primitive::Mesh(m) = p.primitive {
+                assert!(
+                    !m.vertices.is_empty(),
+                    "at {ms} ms: a mesh without vertices"
+                );
+                assert!(
+                    !m.indices.is_empty(),
+                    "at {ms} ms: {} vertices and no indices",
+                    m.vertices.len()
+                );
+            }
+        }
+    }
+}

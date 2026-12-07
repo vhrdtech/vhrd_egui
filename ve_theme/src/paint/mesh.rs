@@ -91,7 +91,8 @@ fn corner_drop(rect: Rect, x: f32, left_r: f32, right_r: f32) -> f32 {
 /// A rounded rectangle as a mesh of columns at most [`STEP_PT_MAX`] apart, with a column through every corner
 /// point so the curve is exact, each column cut into rows at most [`STEP_PT_MAX`] high. `color` gives each
 /// vertex its colour from its position; `feather` (points, one physical pixel for a crisp edge) is the width of
-/// the antialiased edge, half inside and half outside `rect` as egui draws it.
+/// the antialiased edge, half inside and half outside `rect` as egui draws it. A `rect` narrower than `feather`
+/// gives an empty mesh: never vertices without triangles, which wgpu refuses.
 pub fn fill_mesh(
     rect: Rect,
     radius: impl Into<CornerRadiusF32>,
@@ -136,6 +137,10 @@ pub fn fill_mesh(
     }
     xs.sort_by(f32::total_cmp);
     xs.dedup_by(|a, b| (*a - *b).abs() < SAME_PT);
+    if xs.len() < 2 {
+        // Narrower than the feather: the columns meet, no triangle fits between them.
+        return mesh;
+    }
 
     let rows = (inner.height() / STEP_PT_MAX).ceil().max(1.0) as usize;
     let per_col = rows + 1;
@@ -541,6 +546,25 @@ mod tests {
                 .iter()
                 .all(|v| v.pos.x.is_finite() && v.pos.y.is_finite())
         );
+    }
+
+    #[test]
+    fn slivers_are_empty_or_whole() {
+        for i in 0..=300 {
+            let w = i as f32 * 0.01;
+            for (size, feather) in [(vec2(w, 4.0), 1.0), (vec2(4.0, w), 1.0), (vec2(w, w), 0.5)] {
+                let rect = Rect::from_min_size(pos2(3.3, 7.7), size);
+                let mesh = fill_mesh(rect, 2.0, feather, |_| Color32::WHITE);
+                assert!(mesh.is_valid(), "{size:?}");
+                assert_eq!(
+                    mesh.vertices.is_empty(),
+                    mesh.indices.is_empty(),
+                    "{size:?} feather {feather}: {} vertices, {} indices",
+                    mesh.vertices.len(),
+                    mesh.indices.len()
+                );
+            }
+        }
     }
 
     #[test]

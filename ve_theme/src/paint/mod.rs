@@ -43,6 +43,20 @@ fn feather(painter: &Painter) -> f32 {
     1.0 / painter.pixels_per_point()
 }
 
+/// Adds `mesh` unless it is empty. wgpu panics on a mesh with vertices and no triangles, so none leaves here.
+pub(crate) fn add_mesh(painter: &Painter, mesh: egui::Mesh) {
+    debug_assert!(
+        mesh.vertices.is_empty() == mesh.indices.is_empty(),
+        "a half-empty mesh: {} vertices, {} indices",
+        mesh.vertices.len(),
+        mesh.indices.len()
+    );
+    debug_assert!(mesh.is_valid(), "a mesh indexes past its vertices");
+    if !mesh.indices.is_empty() {
+        painter.add(Shape::mesh(mesh));
+    }
+}
+
 /// Fills a rounded rectangle, each vertex coloured by `color` from its position ([`fill_mesh`]).
 pub fn fill(
     painter: &Painter,
@@ -50,12 +64,7 @@ pub fn fill(
     radius: impl Into<CornerRadiusF32>,
     color: impl Fn(Pos2) -> Color32,
 ) {
-    painter.add(Shape::mesh(fill_mesh(
-        rect,
-        radius,
-        feather(painter),
-        color,
-    )));
+    add_mesh(painter, fill_mesh(rect, radius, feather(painter), color));
 }
 
 /// Draws a band of `width` centred on the closed `outline`, each edge vertex coloured by `color`
@@ -72,13 +81,10 @@ pub fn strip(
     width: f32,
     color: impl Fn(Spot) -> Color32,
 ) {
-    painter.add(Shape::mesh(strip_mesh(
-        points,
-        ends,
-        width,
-        feather(painter),
-        color,
-    )));
+    add_mesh(
+        painter,
+        strip_mesh(points, ends, width, feather(painter), color),
+    );
 }
 
 /// Draws a band of `width` along the circle of `radius` around `centre`, from angle `start` to `end` (radians,

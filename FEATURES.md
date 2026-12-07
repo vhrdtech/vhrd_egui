@@ -837,10 +837,12 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     position, place along, side); `Gradient` (`Mix::Gamma` or `Oklab`), `HueRamp`, `Oklch` with chroma gamut
     clipping; `linear`, `radial`, `conic` place a ramp on a shape; `additive` is premultiplied alpha 0. Edges get a
     one-pixel feather, as egui's shapes.
+  - A mesh leaves `paint::` whole or not at all (`add_mesh`, with a `debug_assert`): a rectangle narrower than the
+    feather draws nothing, never vertices without triangles, which wgpu refuses.
   - Shown in the gallery's Gradients section.
   - Code: `ve_theme/src/paint/` (`mod.rs`, `color.rs`, `mesh.rs`, `demo.rs`).
   - Tests: `paint::color::tests`, `paint::mesh::tests` (area, step, feather, outline direction, ring width, arc
-    `along`, thin strips); `ve_theme/tests/ui/paint.rs` (snapshots `paint_{dark,light}_{1x,2x}`, captions and
+    `along`, thin strips, slivers empty or whole); `ve_theme/tests/ui/paint.rs` (snapshots `paint_{dark,light}_{1x,2x}`, captions and
     tooltips in a wrapping row).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
 - ✅ **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over the toggle time, a
@@ -902,7 +904,7 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - The bottom bar's job strip (CHR-5) does not use `RunningBar` yet.
   - Gallery: the Widgets sheet's *Loading* section, with a switch that runs the loaders (off by default).
   - Code: `ve_theme/src/loading.rs`. Tests: `loading::tests`; `ve_theme/tests/ui/loading.rs` (repaints, shared
-    phase, slow motion, labels, ring value).
+    phase, slow motion, labels, ring value, whole meshes over a loop at 1 ms steps).
   - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-31 tag-field**: `props::TagField` over `Vec<String>`: chips in a field that grows a row as they wrap;
   Enter or a comma adds, × or two Backspaces remove, a paste splits, a refused tag says why. UI playground block 53.

@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- Running the gallery's loaders no longer panics in wgpu: `paint::fill` skips a rectangle narrower than one pixel (THM-24).
+
 ## [0.47.0] - 2026-12-07
 
 ### Added
