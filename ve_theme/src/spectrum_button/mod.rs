@@ -7,8 +7,8 @@ mod light;
 use std::f32::consts::TAU;
 
 use egui::{
-    Color32, Rect, Response, Sense, Shape, Stroke, StrokeKind, TextStyle, Theme, Ui, Widget,
-    WidgetInfo, WidgetText, WidgetType, vec2,
+    Color32, Rect, Response, Sense, Stroke, StrokeKind, TextStyle, Theme, Ui, Widget, WidgetInfo,
+    WidgetText, WidgetType, vec2,
 };
 
 use crate::Tokens;
@@ -109,13 +109,12 @@ fn face_x(ui: &Ui, rect: Rect, id: egui::Id, on: bool) -> f32 {
 fn paint_light(painter: &egui::Painter, rect: Rect, face_x: f32, inks: Inks) {
     let half = 0.5 * BEAM_PT;
     for band in Prism::new(rect, face_x).bands(&inks.bands) {
-        painter.add(Shape::mesh(strip_mesh(
-            &[band.from, band.to],
-            Ends::Open,
-            half,
-            half,
-            |_| band.color,
-        )));
+        crate::paint::add_mesh(
+            painter,
+            strip_mesh(&[band.from, band.to], Ends::Open, half, half, |_| {
+                band.color
+            }),
+        );
     }
 }
 
