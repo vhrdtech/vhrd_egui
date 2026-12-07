@@ -45,6 +45,9 @@ fn fixed() -> ve_app::ShellOptions {
         commit_unix: None,
     };
     options.shell.desktop_theme = None;
+    // Neither the desktop's Hyprland nor the machine's memory pressure decides a test.
+    options.shell.resume.hyprland = false;
+    options.shell.resume.pressure = None;
     let rec =
         RingRecorder::with_clock(Settings::default(), ManualClock::new()).expect("valid settings");
     options

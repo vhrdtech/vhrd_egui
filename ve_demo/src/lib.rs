@@ -202,8 +202,12 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.shell.host_frame(frame);
+        self.shell.logic(ctx);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let picked = self.shell.chrome().left_tab().map(str::to_owned);
         let mut bar = Bottom {
             settings: self.shell.chrome_mut().bottom_bar_settings_mut(),

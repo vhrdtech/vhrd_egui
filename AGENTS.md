@@ -80,7 +80,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_shell/` — the shell's chrome on a plain `egui::Context`, no eframe (`just check-shell-deps`): top bar, two
   side panels, bottom bar (`chrome.rs`), the shell's actions (`actions.rs`), `Slots` (`slots.rs`), Settings /
   About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest, faults,
-  memory and stall log on `ve_os` (`process.rs`).
+  memory and stall log on `ve_os` (`process.rs`), trims on presence and memory pressure (`resume.rs`).
 - `ve_app/` — the shell of eframe apps: `Shell` (an `eframe::App`) on `ve_shell`'s chrome with egui_tiles of
   widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`;
   `ve_app::prelude` for widget code, the `shell_demo` and `slots_demo` examples.

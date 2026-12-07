@@ -2797,6 +2797,24 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/process.rs`, `ve_shell/src/perf.rs`.
   - Tests: `ve_shell/src/perf.rs` (`process_tests`), `ve_shell/tests/it/body.rs`
     (`the_body_adds_debug_sections_and_runs_its_actions`).
+- ✅ **CHR-29 shell-resume-wiring**: the shell keeps the presence (OS-5) and the pressure watcher (OS-6) and acts on
+  them.
+  - Surely hidden (minimized, occluded, Hyprland's workspace not shown) for `trim_after`: one trim at
+    `TrimLevel::Hidden` per stretch of Hidden. A pressure edge: a trim at `TrimLevel::Pressure`, at most one within
+    `pressure_trim_gap`.
+  - Logic and ui apart: `Shell::logic_with` (presence, pressure, trims, `Body::logic`) runs every frame, also the
+    ones eframe runs without drawing (`eframe::App::logic` in ve_app, ve_demo, the slots demo); `show_with` runs it
+    when the host did not. Widget logic moved from `Body::begin` to `Body::logic`.
+  - While surely hidden, `show_with` draws the chrome alone: no app slots, no centre, no floating widgets; the
+    other OS windows stay. On Hyprland, where winit sends no `Occluded` yet, eframe still draws hidden frames, so
+    this keeps them cheap. The trade: on return, the chrome-only frame may show until Hyprland's event wakes the
+    next one.
+  - Settings: `ResumeSettings` in `ShellOptions::resume` (`trim_after`, the idle rule's times, `hyprland`,
+    `pressure`, `pressure_trim_gap`); `ShellOptions::pressure_watcher` takes a watcher the app made (tests: a fake).
+  - The Debug window's *Presence and pressure* section: the presence, sure or a guess, each source's report, the
+    trim state; each pressure file watched or why not, its edges and averages.
+  - Code: `ve_shell/src/resume.rs`, `ve_shell/src/lib.rs` (`logic_with`). Tests: `ve_shell/tests/it/resume.rs`,
+    `ve_app/tests/ui.rs` (`surely_hidden_runs_widget_logic_without_ui`).
 
 ## Bit layouts (`BITS`)
 

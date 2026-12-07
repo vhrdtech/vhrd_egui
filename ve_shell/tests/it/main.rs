@@ -10,6 +10,7 @@ mod chrome;
 mod nav;
 mod palette;
 mod rehearse;
+mod resume;
 mod review;
 mod storage;
 mod tabs;

@@ -12,7 +12,7 @@ mod demo;
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use egui::{Event, Modifiers, PointerButton, Pos2, vec2};
@@ -50,6 +50,9 @@ fn fixed(mut options: ShellOptions) -> ShellOptions {
         commit_unix: None,
     };
     options.shell.desktop_theme = None;
+    // Neither the desktop's Hyprland nor the machine's memory pressure decides a test.
+    options.shell.resume.hyprland = false;
+    options.shell.resume.pressure = None;
     let rec =
         RingRecorder::with_clock(Settings::default(), ManualClock::new()).expect("valid settings");
     options
@@ -625,6 +628,60 @@ fn frames_are_recorded_with_rows_per_widget_and_the_panel_left_out() {
         Duration::ZERO,
         "nothing else moved the test's clock"
     );
+}
+
+/// Counts its logic and its ui.
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct Counter {
+    #[serde(skip)]
+    logic: Arc<AtomicU32>,
+    #[serde(skip)]
+    ui: Arc<AtomicU32>,
+}
+
+#[typetag::serde]
+impl ve_widget::Widget for Counter {
+    fn init(&mut self, _cx: &Context) {}
+
+    fn base_title(&self) -> &'static str {
+        "Counter"
+    }
+
+    fn logic(&mut self, _cx: &Context) {
+        self.logic.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _cx: &Context, _id: egui::Id) {
+        self.ui.fetch_add(1, Ordering::Relaxed);
+        ui.label("counting");
+    }
+}
+
+/// CHR-29: while the window is surely hidden the widgets' logic runs and their ui does not; once a frame each.
+#[test]
+fn surely_hidden_runs_widget_logic_without_ui() {
+    let mut h = harness(options());
+    let counter = Counter::default();
+    let (logic, ui) = (Arc::clone(&counter.logic), Arc::clone(&counter.ui));
+    h.state_mut().open_widget(Box::new(counter));
+    h.step();
+    let count = |c: &AtomicU32| c.load(Ordering::Relaxed);
+    let (l0, u0) = (count(&logic), count(&ui));
+    h.step();
+    assert_eq!(count(&logic), l0 + 1, "logic once a frame");
+    assert_eq!(count(&ui), u0 + 1);
+
+    h.input_mut()
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .minimized = Some(true);
+    for _ in 0..3 {
+        h.step();
+    }
+    assert_eq!(count(&logic), l0 + 4, "logic once a frame while hidden too");
+    assert_eq!(count(&ui), u0 + 1, "no ui while surely hidden");
+    assert!(h.query_by_label("counting").is_none());
 }
 
 /// WID-11, review finding 17: two widgets of one type have a row each.

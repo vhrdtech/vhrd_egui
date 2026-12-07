@@ -89,7 +89,8 @@ pub use layout::Layout;
 pub use ve_shell;
 pub use ve_shell::{
     ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, QUIT, RESET_UI_MEMORY,
-    RIGHT_PANEL, Repainter, SETTINGS, ShellOutput, Slots, THEME, ZOOM_IN, ZOOM_OUT, ZOOM_RESET,
+    RIGHT_PANEL, Repainter, ResumeSettings, SETTINGS, ShellOutput, Slots, THEME, ZOOM_IN, ZOOM_OUT,
+    ZOOM_RESET,
 };
 pub use views::{ViewInfo, Views};
 pub use widget_menu::registered_widgets;
@@ -452,6 +453,25 @@ impl Shell {
         self.chrome.show_with(ui, slots, &mut body)
     }
 
+    /// The frame's logic: presence, memory pressure and the trims they call for, then every widget's
+    /// [`Widget::logic`]; also while the window is hidden and nothing is drawn (CHR-29). [`eframe::App::logic`]
+    /// calls it; [`Self::show`] does when the host did not.
+    pub fn logic(&mut self, ctx: &egui::Context) {
+        let mut body = Tiles {
+            cx: &self.cx,
+            state: &mut self.state,
+            behavior: &mut self.behavior,
+            defaults: &self.defaults,
+            views: &mut NoViews,
+            remote: self.remote.as_deref_mut(),
+            messages: self.chrome.messages().clone(),
+            app_name: &self.app_name,
+            moves: Moves::default(),
+            picked: Vec::new(),
+        };
+        self.chrome.logic_with(ctx, &mut body);
+    }
+
     /// Trims the memory the app can rebuild at `level` (BAS-13): the context's trim registry, every widget's
     /// ([`Widget::trim`]), the app's own (`ve_shell::ShellOptions::trim`), then the heap.
     pub fn trim(&mut self, ctx: &egui::Context, level: TrimLevel) -> &TrimReport {
@@ -501,8 +521,13 @@ impl Shell {
 }
 
 impl eframe::App for Shell {
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+    // eframe calls `logic` before every `ui`: the host's facts go in before the frame's recording begins there.
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.host_frame(frame);
+        Shell::logic(self, ctx);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         Shell::ui(self, ui);
     }
 
@@ -544,12 +569,15 @@ struct Tiles<'a> {
 }
 
 impl Body for Tiles<'_> {
-    fn begin(&mut self, rec: Option<&Recorder>) {
-        self.behavior.recorder = rec.cloned();
+    fn logic(&mut self, rec: Option<&Recorder>) {
         let _g = rec.map(|r| r.scope(LOGIC_SCOPE));
         for slot in self.state.widgets.iter_mut() {
             slot.widget.logic(self.cx);
         }
+    }
+
+    fn begin(&mut self, rec: Option<&Recorder>) {
+        self.behavior.recorder = rec.cloned();
     }
 
     fn centre(&mut self, ui: &mut Ui, rec: Option<&Recorder>, free: bool) {

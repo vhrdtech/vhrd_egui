@@ -9,7 +9,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_os::presence`: shown, background or hidden from the window system, Hyprland and an idle rule, each sure or guessed (OS-5).
 - `ve_os::hyprland` says whether the window's workspace is shown and focused; `for_context` shares one listener per egui context (OS-5).
+- `ResumeSettings`: the shell trims after the app was surely hidden for `trim_after`, and on a memory pressure edge (CHR-29).
+- While surely hidden the shell draws only its chrome; widget logic still runs, also in eframe's logic-only frames (CHR-29).
+- The Debug window's *Presence and pressure* section: presence with each source, pressure files, edges and averages (CHR-29).
 - `ve_os::pressure`: PSI triggers on the machine's and own cgroup's memory pressure, a thread counts edges and wakes the UI (OS-6).
+
+### Changed
+
+- **Breaking:** widget logic runs in the new `Body::logic`, not `Body::begin`; ve_app implements `eframe::App::logic` (CHR-29).
 
 ### Removed
 
