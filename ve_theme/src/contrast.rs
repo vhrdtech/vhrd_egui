@@ -5,6 +5,9 @@ use egui::Color32;
 /// WCAG 2 AA minimum for normal text.
 pub const AA_TEXT: f32 = 4.5;
 
+/// WCAG 2 AAA minimum for normal text: what small text such as a badge's caption gets.
+pub const AAA_TEXT: f32 = 7.0;
+
 /// Relative luminance of an sRGB color (alpha ignored), WCAG 2 definition.
 pub fn luminance(c: Color32) -> f32 {
     fn lin(v: u8) -> f32 {

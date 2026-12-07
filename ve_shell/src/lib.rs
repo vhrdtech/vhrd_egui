@@ -25,8 +25,8 @@
 //!   the app's slot items, the build badge (the app menu of `ve_basics::AppMenu`, BAS-4: name, description,
 //!   build, reset storage to defaults), the theme and settings buttons, window controls where the desktop has
 //!   none. Every entry is an action of one registry (`ve_basics::actions`, CHR-1; [`Shell::actions_mut`]): the
-//!   shell's *File* (Settings, Quit), *View* (the panels, theme), *Windows* (Debug, center), *Help* (About, reset
-//!   UI memory), and the app's own ([`ShellOptions::actions`]).
+//!   shell's *File* (Settings, Quit), *View* (the panels, theme, scale), *Windows* (Debug, center), *Help* (About,
+//!   reset UI memory), and the app's own ([`ShellOptions::actions`]).
 //! - Side panels (`ve_theme::panel::SidePanel`, CHR-6): a left and a right one, each docking, floating,
 //!   collapsing to its rail, hiding (its toggle at the top bar's end brings it back) and resizing; their places
 //!   and widths are saved.
@@ -41,6 +41,9 @@
 //!   picked comes back as [`ShellOutput::palette_picked`].
 //! - Windows: Settings (`ve_theme::settings::SettingsPanel`, CHR-10: appearance, density, the bars, the app's
 //!   own [`ShellOptions::settings`]), About, Debug (the body's sections, egui inspection).
+//! - Scale and scrolling (CHR-24, CHR-25): *View → Scale* steps egui's zoom factor (Ctrl+Plus, Ctrl+Minus,
+//!   Ctrl+0; egui's own zoom keys are off), and a plugin multiplies the trackpad's and the wheel's scroll
+//!   ([`ViewSettings`], saved, also in the Settings window).
 //! - Quit: closes the window through `egui::ViewportCommand::Close`; while [`Body::busy`] names something, it
 //!   asks first.
 //! - [`Repainter`]: a cheap handle background tasks use to wake the UI.
@@ -62,6 +65,7 @@ mod repainter;
 mod slots;
 mod state;
 mod storage;
+mod view;
 mod windows;
 
 pub use actions::{
@@ -73,6 +77,11 @@ pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
 /// An entry of an app's list in the command palette ([`Slots::palette_group`]).
 pub use ve_theme::command_palette::Item as PaletteItem;
+pub use view::{
+    SCALE_DEFAULT, SCALE_STEPS, SCROLL_SPEED_MAX, SCROLL_SPEED_MIN, ScrollSpeed,
+    TRACKPAD_SPEED_DEFAULT, ViewSettings, WHEEL_SPEED_DEFAULT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET,
+    scale_label,
+};
 
 use std::time::Duration;
 
@@ -349,6 +358,8 @@ impl Shell {
         let colors = options.fixed_colors.unwrap_or(state.colors);
         let look = ve_theme::Look::setup_with_path(ctx, colors, options.desktop_theme.clone());
         ve_basics::setup_labels(ctx);
+        view::apply_scale(ctx, state.view.scale);
+        view::set_scroll_speed(ctx, state.view.scroll);
         let [left, right] = options.panels();
         let actions = actions::registry(&options.actions, left, right);
         actions.attach(ctx);
@@ -489,6 +500,7 @@ impl Shell {
         let rec = self.perf.recording().then(|| self.perf.recorder.clone());
         body.begin(rec.as_ref());
         chrome::apply_look(ui.ctx(), &self.state);
+        self.apply_view(ui.ctx());
         let Slots {
             document,
             top_left,
@@ -626,6 +638,24 @@ impl Shell {
                 self.state.right_panel.shown != PanelShown::Hidden,
             );
         }
+        view::sync_actions(a, self.state.view.scale);
+    }
+
+    /// The view settings: the scale and the scroll speeds.
+    pub fn view_settings(&self) -> &ViewSettings {
+        &self.state.view
+    }
+
+    /// The view settings to change, as the Settings window and *View → Scale* do; applied from the next
+    /// [`Self::show`] on.
+    pub fn view_settings_mut(&mut self) -> &mut ViewSettings {
+        &mut self.state.view
+    }
+
+    /// The scale as egui's zoom factor and the scroll speeds in the input plugin, where they changed.
+    fn apply_view(&self, ctx: &egui::Context) {
+        view::apply_scale(ctx, self.state.view.scale);
+        view::set_scroll_speed(ctx, self.state.view.scroll);
     }
 
     /// Run the shell's own actions that fired this frame, then the body's; the app's are returned in order.
@@ -638,6 +668,12 @@ impl Shell {
     ) -> Vec<Fired> {
         let mut app = Vec::new();
         for fired in self.actions.take_fired() {
+            // *View → Scale*'s step entries.
+            if let Some(scale) = view::step_action(fired.id) {
+                self.state.view.scale = scale;
+                self.apply_view(ctx);
+                continue;
+            }
             match fired.id {
                 SETTINGS => self.state.windows.settings ^= true,
                 ABOUT => self.state.windows.about ^= true,
@@ -655,6 +691,16 @@ impl Shell {
                     }
                 }
                 RESET_UI_MEMORY => ve_basics::reset_egui_memory(ctx),
+                ZOOM_IN | ZOOM_OUT => {
+                    if let Some(s) = view::next_step(self.state.view.scale, fired.id == ZOOM_IN) {
+                        self.state.view.scale = s;
+                    }
+                    self.apply_view(ctx);
+                }
+                ZOOM_RESET => {
+                    self.state.view.scale = SCALE_DEFAULT;
+                    self.apply_view(ctx);
+                }
                 // Picked in the palette itself, which closed on the pick.
                 PALETTE_ACTION if fired.source == Source::Palette => {}
                 PALETTE_ACTION => self.palette.toggle(anchor),

@@ -63,6 +63,7 @@ pub(crate) fn shell_actions(left: bool, right: bool) -> Vec<Action> {
             ),
         ve_theme::topbar::palette_action(),
     ];
+    list.extend(crate::view::actions());
     if !cfg!(target_arch = "wasm32") {
         list.push(
             Action::new(QUIT, "Quit")

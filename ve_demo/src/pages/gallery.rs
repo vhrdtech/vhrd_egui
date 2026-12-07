@@ -1,26 +1,22 @@
 //! The ve_theme gallery's sheets, each a page of its own: every egui widget and `UiExt` helper in the window's theme
-//! with the command palette (CHR-19), the property-panel widgets (THM-17), the icons (CHR-7), the settings panel
+//! (the command palette is the top bar's own, CHR-22), the property-panel widgets (THM-17), the icons (CHR-7), the settings panel
 //! (CHR-10) and the top bar (CHR-8). The tool for tuning tokens (THM-5). The side panel (CHR-6) is the window's own
 //! two panels.
 //!
 //! Run: `cargo run -p ve_demo -- --page widgets` (or `props`, `icons`, `settings`, `top-bar`)
 
 use ve_theme::UiExt as _;
-use ve_theme::command_palette::PaletteGallery;
 use ve_theme::gallery::{Gallery, PropsGallery, SettingsGallery};
 use ve_theme::icons::gallery::IconsGallery;
 use ve_theme::topbar::{TopBarSettings, settings_choices};
 
-/// Every egui widget and `UiExt` helper, then the command palette.
+/// Every egui widget and `UiExt` helper.
 #[derive(Default)]
-pub struct Widgets(Gallery, PaletteGallery);
+pub struct Widgets(Gallery);
 
 impl super::Page for Widgets {
     fn ui(&mut self, ui: &mut egui::Ui) {
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            self.0.ui(ui);
-            self.1.ui(ui);
-        });
+        egui::ScrollArea::vertical().show(ui, |ui| self.0.ui(ui));
     }
 }
 

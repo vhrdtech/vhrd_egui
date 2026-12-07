@@ -265,6 +265,7 @@ pub(super) fn context_menu(
         ui.separator();
         ui.label("Progress strip");
         for (v, name) in [
+            (ProgressStrip::Vernier, "Vernier"),
             (ProgressStrip::Plain, "Plain line"),
             (ProgressStrip::Off, "Off"),
         ] {

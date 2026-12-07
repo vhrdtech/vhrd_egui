@@ -5,8 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell`: *View → Scale* steps the UI from 75 % to 200 % with Ctrl+Plus, Ctrl+Minus, Ctrl+0; saved (CHR-24).
+- `ve_shell`: trackpad and mouse wheel scroll speeds in Settings → Input, saved (CHR-25).
+- `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s tick and vernier fields are back; choosable in the shell's settings and ve_demo (CHR-5)..
+
 ### Changed
 
+- `ve_demo`: the Widgets page drops its palette sheet, the Bits page its theme buttons; the top bar has both (PLT-14).
 - `props` inputs and egui text edits are raised a step over the pane instead of darker than it (THM-38).
 - `props::CardPicker`: stacked cards, icon and radio on top, 72 pt, picked edge and check disc (THM-34).
 - `props::TagField`: chips tinted with `primary` or their category, smaller ×, hint after the chips (THM-31).
@@ -15,12 +22,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `props::IconExpandButton`: filled at rest without an edge (THM-27).
 - `GradientButton`: a plain button at rest; the label turns light only over the gradient (THM-28).
 - `loading`: spinner track and round head, ring `primary` → `primary_2` with round ends and %, pill skeleton lines (THM-30).
-
 - Panel lists: rounded selection plate, its bar on the panel's edge, the picked row's icon in `primary` (CHR-20).
 - `ve_frame` glow edge: the light turns from `primary` to `primary_2` as it falls off (FRM-20).
 
 ### Fixed
 
+- `ve_shell`: trackpad scrolling is 2.5 times faster by default, matching GTK apps on Wayland (CHR-25).
+- Vernier strip: no row of ten dots sliding ahead of the fill; the vernier rides the fill's end, one reading line (CHR-5).
+- Running the gallery's loaders no longer panics in wgpu: `paint::fill` skips a rectangle narrower than one pixel (THM-24).
+- The gallery's Motion section: a click on the fade swatch or the toggle knob flips Animate (THM-23).
+- Status badges read clearly: brand soft fill and line, bold caption at 7:1, in dark and light (THM-4).
 - `props::Switch`: the check mark in the on knob shows in the dark theme; it was white on white (THM-25).
 
 ## [0.47.0] - 2026-12-07

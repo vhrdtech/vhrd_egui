@@ -50,6 +50,9 @@ pub(crate) struct State {
     /// Where the colours come from: the desktop theme, the brand, or a fixed accent (THM-18).
     #[serde(default)]
     pub(crate) colors: ve_theme::ColorSource,
+    /// The UI scale and the scroll speeds (CHR-24, CHR-25).
+    #[serde(default)]
+    pub(crate) view: crate::ViewSettings,
 }
 
 /// Which of the shell's windows are open.
@@ -87,6 +90,7 @@ impl State {
             settings_page: ve_theme::settings::SettingsState::default(),
             windows: OpenWindows::default(),
             colors: ve_theme::ColorSource::default(),
+            view: crate::ViewSettings::default(),
         }
     }
 
@@ -114,7 +118,10 @@ impl State {
                 state.version
             ));
         }
-        Ok(state)
+        Ok(Self {
+            view: state.view.checked(),
+            ..state
+        })
     }
 
     pub(crate) fn save(&self, storage: &mut dyn Save) {
@@ -122,37 +129,5 @@ impl State {
             Ok(json) => storage.set_string(KEY, json),
             Err(e) => log::warn!("ve_shell: layout not saved: {e}"),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn options() -> ShellOptions {
-        ShellOptions::new(
-            "test",
-            ve_basics::BuildInfo {
-                name: "test",
-                version: "1.0.0",
-                git_sha: "abc1234",
-                build_time: "1 Dec 2026 12:00",
-                debug: false,
-                commit_unix: None,
-            },
-        )
-    }
-
-    /// A layout saved with the removed vernier strip still loads, with the plain line.
-    #[test]
-    fn a_saved_vernier_strip_loads_as_the_plain_line() {
-        let options = options();
-        let mut state = State::new(&options);
-        state.bottom_bar.strip = ve_dash::ProgressStrip::Off;
-        let json = serde_json::to_string(&state).expect("the state serializes");
-        let old = json.replace(r#""strip":"Off""#, r#""strip":"Vernier""#);
-        assert_ne!(old, json, "the strip is in the saved state");
-        let loaded = State::from_json(&old, &options).expect("an old layout loads");
-        assert_eq!(loaded.bottom_bar.strip, ve_dash::ProgressStrip::Plain);
     }
 }

@@ -364,28 +364,39 @@ impl MotionDemo {
         let row = t.chrome.text_field;
         ui.horizontal(|ui| {
             ui.toggle_value(&mut self.on, "Animate")
-                .on_hover_text("Turns the fade and the toggle below on and off");
+                .on_hover_text("Turns the fade swatch and the toggle knob beside it on and off");
+            let on = self.on;
+            let flips = |r: Response, name: &str| {
+                r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, name));
+                r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+            };
             // fade: a swatch whose fill follows the hover time.
             let f = fade(ui, ui.id().with("motion-fade"), self.on);
-            let (rect, r) = ui.allocate_exact_size(vec2(row, row), Sense::hover());
+            let (rect, r) = ui.allocate_exact_size(vec2(row, row), Sense::click());
             let fill = c.surface_raised.lerp_to_gamma(c.primary, f);
+            let edge = |r: &Response| if r.hovered() { c.focus } else { c.line_strong };
             ui.painter().rect(
                 rect,
                 t.radius.m,
                 fill,
-                Stroke::new(t.stroke.thin, c.line_strong),
+                Stroke::new(t.stroke.thin, edge(&r)),
                 StrokeKind::Inside,
             );
-            r.on_hover_text(format!("fade: {} s, {}", m.hover_secs, m.easing.name()));
+            let r = r.on_hover_text(format!(
+                "fade: {} s, {}; click to flip Animate",
+                m.hover_secs,
+                m.easing.name()
+            ));
+            let mut flip = flips(r, "Fade swatch");
             // toggle: a knob crossing a 28 x 16 pt track over the toggle time.
             let k = toggle(ui, ui.id().with("motion-toggle"), self.on);
-            let (rect, r) = ui.allocate_exact_size(vec2(28.0, 16.0), Sense::hover());
+            let (rect, r) = ui.allocate_exact_size(vec2(28.0, 16.0), Sense::click());
             let p = ui.painter();
             p.rect(
                 rect,
                 rect.height() / 2.0,
                 c.surface_raised.lerp_to_gamma(c.primary, k),
-                Stroke::new(t.stroke.thin, c.line_strong),
+                Stroke::new(t.stroke.thin, edge(&r)),
                 StrokeKind::Inside,
             );
             let knob = 12.0;
@@ -395,7 +406,15 @@ impl MotionDemo {
                 knob / 2.0,
                 c.text_muted.lerp_to_gamma(c.text, k),
             );
-            r.on_hover_text(format!("toggle: {} s, {}", m.toggle_secs, m.easing.name()));
+            let r = r.on_hover_text(format!(
+                "toggle: {} s, {}; click to flip Animate",
+                m.toggle_secs,
+                m.easing.name()
+            ));
+            flip |= flips(r, "Toggle knob");
+            if flip {
+                self.on = !self.on;
+            }
             ui.add_space(t.space.m);
             slow_switch(ui);
             if !state.is_empty() {

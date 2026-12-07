@@ -273,8 +273,6 @@ impl Demo {
 
     pub fn ui(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            egui::widgets::global_theme_preference_buttons(ui);
-            ui.separator();
             ui.add(
                 egui::Slider::new(&mut self.scale, SCALE_MIN..=SCALE_MAX)
                     .text("Bit size")

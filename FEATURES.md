@@ -175,7 +175,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     bar pages drive the window's own bars; the side panels are the window's own two, the right one showing every
     row state. The tiles page is the
     shell's own tiles of two small widgets (`pages/tiles.rs`), each tile under the frame-header tab bar (WID-14). A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
-    take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them.
+    take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them. The top bar holds
+    the one theme switch and the one command palette: no page draws its own.
   - `ve_demo --page NAME` starts at a page, `--socket PATH` points the SpaceMouse pages at another spacenavd,
     `--version` names the commit; completion through `COMPLETE=bash ve_demo`. The 3D view's camera is saved.
   - Kept apart: `ve_backdrop`'s `backdrop_playground` (real window transparency needs its own window; the page shares
@@ -184,7 +185,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_demo/src/lib.rs` (`Demo`, `App`, `places`), `ve_demo/src/pages/` (`Key`, `PAGES`, `Start`, `Page`).
   - Tests: `pages::tests` (every page has its place and command-line name); `ve_demo/tests/it/` holds the kittests
     built on the pages (`bits.rs`, `frame.rs`, `settle.rs`, `pie.rs`) and the app's (`shell.rs`: every page from
-    `--page`, a pick in the list, snapshots `nav_open`, `nav_rail`).
+    `--page`, a pick in the list, no page palette or theme switch, snapshots `nav_open`, `nav_rail`).
 - ✅ **PLT-15 screen-reader-feature**: the workspace takes eframe, egui and egui_kittest without default features;
   `ve_app`'s `screen_reader` feature (default on) forwards eframe's `accesskit`.
   - Why: AccessKit pulls the D-Bus stack (zbus) into every app and a clean build gets slower.
@@ -400,6 +401,8 @@ status colours always come with a text label.
   main: `steady_column_link_truncates_keeps_neighbours_and_clicks` (no tooltip "opens the view" after 8 steps)
   most often, `sparkline_time_axis` and `sparkline_color_by_value_and_readout_flips` at times. Seen on 6 Dec 2026
   while other builds loaded the PC; the code under test was unchanged, so timing in the tests is the suspect.
+  On 7 Dec 2026 both sparkline tests failed on every run on main at 0.47.0, alone and unloaded: the hover readout
+  shows in the frame the snapshot expects without it.
 - ✅ **DASH-15 action-chip**: `ActionChip`, a clickable text chip (language switch, mode toggles) that lights up
   under the pointer and presses in.
   - Rounded background, pointing-hand cursor, tooltip, `min_width` for a learned width, `active` for a switched-on
@@ -682,10 +685,12 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
 - ✅ **THM-4 widget-styles**: `UiExt` on `egui::Ui` for what `Style` cannot express, each helper with its tooltip.
   - Helpers: `primary_button`, `danger_button`, `section_header`, `panel_title_bar`, `toolbar`, `muted_label`,
     `badge` (`Tone`: neutral, accent, good, warn, crit, off).
+  - A state badge takes its brand status ramp (`Tone::badge_colors`: soft fill, line, solid caption raised to
+    AAA, `contrast::AAA_TEXT`) and a bold mono caption; accent takes the teal figure fill under `focus`.
   - ve_dash's `Theme` is built with `Theme::from_tokens`.
   - Code: `ve_theme/src/ui_ext.rs`.
   - Tests: `ve_theme/tests/ui.rs` (`helpers_are_accessible_and_have_tooltips`, `buttons_are_buttons_and_click`,
-    `panel_title_bar_returns_right_side_and_title`).
+    `panel_title_bar_returns_right_side_and_title`); `ui_ext::tests` (badge contrast in both themes).
 - ✅ **THM-5 theme-gallery**: `ve_theme::gallery::Gallery` shows every egui widget, every helper and the palette
   swatches, the tuning tool.
   - `cargo run -p ve_demo -- --page gallery`: dark and light side by side; further pages for the property panel
@@ -824,10 +829,11 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     tells a loader to show its still form. Slow motion: `set_slow` multiplies every duration; `slow_switch` (×4)
     sits in the shell's Debug window and the gallery.
   - Time from egui's input only (web-clean); repaints only while something moves.
-  - Gallery: the Widgets sheet's *Motion* section (token values, a fade swatch, a toggle knob, a glide plate).
+  - Gallery: the Widgets sheet's *Motion* section (token values, a fade swatch, a toggle knob, a glide plate). The
+    swatch and the knob are controls too: a click on either flips *Animate*.
   - Code: `ve_theme/src/motion.rs`; the switch in `ve_shell/src/windows.rs`.
   - Tests: `motion::tests` (brand set, easing ends, slow and reduced, toggle timing, glide retarget, jump, slowed,
-    reduced); `ve_theme/tests/ui/motion.rs` (frames a glide repaints: normal, ×4, reduced; switch and tooltips);
+    reduced); `ve_theme/tests/ui/motion.rs` (frames a glide repaints: normal, ×4, reduced; switch and tooltips; swatch and knob flip *Animate*);
     `ve_shell/tests/it/body.rs` (`the_body_adds_debug_sections_and_runs_its_actions`: the Debug switch).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
 - ✅ **THM-24 gradient-painter**: `ve_theme::paint`, meshes whose vertex colours follow a function: n-stop linear
@@ -837,10 +843,12 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     position, place along, side); `Gradient` (`Mix::Gamma` or `Oklab`), `HueRamp`, `Oklch` with chroma gamut
     clipping; `linear`, `radial`, `conic` place a ramp on a shape; `additive` is premultiplied alpha 0. Edges get a
     one-pixel feather, as egui's shapes.
+  - A mesh leaves `paint::` whole or not at all (`add_mesh`, with a `debug_assert`): a rectangle narrower than the
+    feather draws nothing, never vertices without triangles, which wgpu refuses.
   - Shown in the gallery's Gradients section.
   - Code: `ve_theme/src/paint/` (`mod.rs`, `color.rs`, `mesh.rs`, `demo.rs`).
   - Tests: `paint::color::tests`, `paint::mesh::tests` (area, step, feather, outline direction, ring width, arc
-    `along`, thin strips); `ve_theme/tests/ui/paint.rs` (snapshots `paint_{dark,light}_{1x,2x}`, captions and
+    `along`, thin strips, slivers empty or whole); `ve_theme/tests/ui/paint.rs` (snapshots `paint_{dark,light}_{1x,2x}`, captions and
     tooltips in a wrapping row).
   - Design: P2605 `design/ui-sandbox-ideas.md`, Foundations.
 - ✅ **THM-25 animated-switch**: `props::Switch`, a 28 × 16 pt track whose 12 pt knob slides over the toggle time, a
@@ -909,7 +917,7 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - The bottom bar's job strip (CHR-5) does not use `RunningBar` yet.
   - Gallery: the Widgets sheet's *Loading* section, with a switch that runs the loaders (off by default).
   - Code: `ve_theme/src/loading.rs`. Tests: `loading::tests`; `ve_theme/tests/ui/loading.rs` (repaints, shared
-    phase, slow motion, labels, ring value).
+    phase, slow motion, labels, ring value, whole meshes over a loop at 1 ms steps).
   - Needs: THM-23, THM-24. Design: P2605 `design/ui-sandbox-ideas.md`.
 - ✅ **THM-31 tag-field**: `props::TagField` over `Vec<String>`: chips in a field that grows a row as they wrap;
   Enter or a comma adds, × or two Backspaces remove, a paste splits, a refused tag says why. UI playground block 53.
@@ -2331,9 +2339,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Left items (`Item::link`, `recording` / `paused`, `text`, then the bar's messages and jobs); right readouts
     (`Item::readout(id, label, value, chars)`: a right-aligned mono cell `chars` wide, so a value never moves its
     neighbours; `tone` for a frame time over budget).
-  - Progress strip (`ProgressStrip`, S8): a plain line by default, or off. The vernier strip is gone: its
-    sliding scale read as a glitch, and the bar is wide enough for a fine reading without it; a saved `Vernier`
-    loads as the plain line.
+  - Progress strip (`ProgressStrip`, S8): a plain line by default, a vernier, or off. The vernier is the plain
+    line with a main scale hanging from it (every `space.m`, lit where done, fixed to the bar) and a vernier of 10
+    over 11 pitches riding the fill's end inside the done part, on a plate closed onto the fill; its one tick that
+    meets a main tick runs the strip's height and reads the tenth. Ahead of the fill only the unlit scale shows
+    (`bar/paint.rs` `vernier`; tests `nothing_slides_ahead_of_the_fill`, `one_full_tick_reads_the_tenth`,
+    `vernier_snapshots`).
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).
@@ -2566,7 +2577,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     disabled entry stays listed with its reason in the row, its tooltip and the footer.
   - Its selection plate glides (CHR-20); `ve_shell` opens it (CHR-22).
   - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in
-    `ve_theme/src/topbar/mod.rs` (`palette_from`). Shown on ve_demo's `widgets` page.
+    `ve_theme/src/topbar/mod.rs` (`palette_from`). ve_demo shows it from its top bar (CHR-22);
+    `PaletteGallery` is the sheet for an app's debug window.
   - Tests: `ve_theme/tests/ui/command_palette.rs`, snapshots `palette_*`; unit tests in `results.rs`.
   - Design: P2605 `design/ui-sandbox-ideas.md`; the chrome design's section F.
 - ✅ **CHR-20 nav-selection-glide**: the selected-row marker of `ve_theme::panel` lists (plate and a 2 pt accent bar)
@@ -2593,6 +2605,34 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     (`palette_pages`).
   - Tests: `ve_shell/tests/it/palette.rs`; `ve_demo/tests/it/shell.rs` (`a_pick_in_the_palette_shows_that_page`,
     `escape_closes_the_palette_with_the_focus_back`).
+- ✅ **CHR-24 view-scale**: *View → Scale* in the shell's top bar: the UI scale from 75 % to 200 % as egui's
+  zoom factor, saved with the shell's state.
+  - Entries *Zoom in* (Ctrl+Plus, Ctrl+=), *Zoom out* (Ctrl+Minus), *Actual size* (Ctrl+0), then one per step
+    (`SCALE_STEPS`: 75, 90, 100, 110, 125, 150, 175, 200 %), checked at the current scale; all in the command
+    palette. At an end the zoom entry is off with the reason.
+  - One mechanism: the shell turns egui's own zoom keys off (`Options::zoom_with_keyboard`) and sets the zoom
+    factor from its state each frame, so egui's saved memory does not compete.
+  - Settings → Appearance → *Scale*: the same steps. `Shell::view_settings`, `view_settings_mut`; a saved scale
+    that is not a step loads as 100 %.
+  - Code: `ve_shell/src/view.rs`, `ve_shell/src/windows.rs` (`scale_section`); ids re-exported by `ve_app`.
+  - Tests: unit tests in `view.rs`; `ve_shell/tests/it/view.rs` (keys step once per press, the end says why, the
+    menu's pick survives a restart).
+- ✅ **CHR-25 scroll-speed**: trackpad and mouse wheel scroll speeds, multiples of egui's own, in Settings →
+  Input, saved.
+  - Cause of the slow trackpad: winit passes Wayland's `wl_pointer.axis` surface pixels, egui-winit divides
+    them by the pixels per point, and egui scrolls one point per pixel. GTK 4 scrolls 2.5 times that
+    (`MAGIC_SCROLL_FACTOR`) and goes on kinetically after the fingers lift.
+  - `ScrollSpeed { trackpad, wheel }`: `TRACKPAD_SPEED_DEFAULT` 2.5 (GTK 4's), `WHEEL_SPEED_DEFAULT` 1 (egui's
+    40 points a notch), each from `SCROLL_SPEED_MIN` 0.25 to `SCROLL_SPEED_MAX` 8; out of range on load, the
+    default.
+  - An egui plugin (`ScrollPlugin`, `input_hook`) multiplies `MouseWheelUnit::Point` and `Line` events before
+    egui reads them, on every host (eframe, kittest, a raw wgpu host); `ScrollSpeed::apply` on a `RawInput`.
+  - Code: `ve_shell/src/view.rs`, `ve_shell/src/windows.rs` (`scroll_settings`).
+  - Tests: `view.rs` unit test on the units; `ve_shell/tests/it/view.rs` (a synthetic smooth scroll and a
+    wheel notch scroll by the speed).
+  - Open: no kinetic scroll after the fingers lift (egui has none); egui drops a move that arrives in the same
+    frame as the fingers' lift (`WheelState`, `TouchPhase::End` clears the delta first).
+  - Not checked by hand on a real trackpad.
 
 ## Bit layouts (`BITS`)
 
