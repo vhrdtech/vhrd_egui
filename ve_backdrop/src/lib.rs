@@ -58,7 +58,8 @@
 //!   where the window's position is known: X11, Windows and macOS report it, on Hyprland it is asked over
 //!   the compositor's sockets ([`Hyprland`]), and a [`PositionProvider`] can supply it elsewhere; on other
 //!   Wayland compositors the wallpaper is fitted to the window instead. Only the wallpaper is copied,
-//!   never other windows.
+//!   never other windows. The decoded copy and its texture are a part of the context's trim registry
+//!   (`ve_basics::trim`, [`TRIM_NAME`]).
 //!
 //! Widgets deep in the tree can announce their frame without a reference to the [`Backdrop`]:
 //! [`light`] collects, [`take_lit`] hands the frame's collection to the app.
@@ -103,7 +104,7 @@ use egui::layers::ShapeIdx;
 use egui::{Context, Id, LayerId, Painter, Pos2, Rect, Shape};
 
 pub use field::{Colors, MAX_LIT, MAX_NOTICE_RINGS, MAX_RIPPLES};
-pub use glass::GlassStatus;
+pub use glass::{GlassStatus, TRIM_NAME};
 #[cfg(all(feature = "glass", unix))]
 pub use hyprland::Hyprland;
 pub use notice::{Notice, Severity, go_to, notices, notify, take_go_to};

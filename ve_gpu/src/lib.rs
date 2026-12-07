@@ -12,7 +12,9 @@
 //! Shaders stay within wgpu's downlevel WebGL2 limits: instanced vertex attributes and uniforms, no storage
 //! buffers, so the GL backend, the software adapter and the web all draw them.
 //!
-//! Once, with the app's render state (eframe: `cc.wgpu_render_state`): [`install`]. Then each frame, per widget:
+//! Once, with the app's context and render state (eframe: `cc.egui_ctx`, `cc.wgpu_render_state`): [`install`]. It
+//! also lists the renderer's buffers in the context's trim registry (`ve_basics::trim`, [`TRIM_NAME`]): a hidden
+//! trim drops the CPU staging copies, a pressure trim also shrinks the GPU buffers. Then each frame, per widget:
 //! fill a [`Batch`] and add [`Batch::paint`]'s shape to the painter. Texts and the rest stay on egui's painter:
 //! what is added after the batch draws over it.
 
@@ -21,29 +23,43 @@ mod batch;
 pub mod headless;
 pub mod plumbing;
 mod renderer;
+#[cfg(not(target_arch = "wasm32"))]
+mod trim;
 
 pub use batch::Batch;
 pub use batch::columns::{Axis, Column, ColumnStyle};
 pub use batch::shapes::{Dash, Hatch, LineStyle, RectStyle};
 pub use plumbing::{COMMON_WGSL, GrowBuffer, RetainedCallback, ScreenUniform, Target};
 pub use renderer::FrameStats;
+#[cfg(not(target_arch = "wasm32"))]
+pub use trim::TRIM_NAME;
 
 use egui_wgpu::RenderState;
 use renderer::Renderer;
 
 /// Sets up ve_gpu's pipelines in `render_state`'s egui renderer, for eframe's default pass (no multisampling, no
-/// depth). Again with the same target does nothing.
-pub fn install(render_state: &RenderState) {
-    install_with(render_state, Target::new(render_state.target_format));
+/// depth), and lists its buffers in `ctx`'s trim registry (not on the web, where wgpu's objects stay on their
+/// thread). Again with the same target does nothing.
+pub fn install(ctx: &egui::Context, render_state: &RenderState) {
+    install_with(ctx, render_state, Target::new(render_state.target_format));
 }
 
 /// [`install`] for a pass of `target`: give the multisampling and depth format the app gives eframe.
-pub fn install_with(render_state: &RenderState, target: Target) {
+pub fn install_with(ctx: &egui::Context, render_state: &RenderState, target: Target) {
     let mut renderer = render_state.renderer.write();
     install_in(&mut renderer, &render_state.device, target);
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(r) = renderer.callback_resources.get_mut::<Renderer>()
+        && r.trim.is_none()
+    {
+        r.trim = Some(trim::GpuTrim::register(ctx, render_state));
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = ctx;
 }
 
-/// [`install`] into an egui renderer of one's own.
+/// [`install`] into an egui renderer of one's own. Its buffers are not in a trim registry: that needs the shared
+/// render state.
 pub fn install_in(
     renderer: &mut egui_wgpu::Renderer,
     device: &egui_wgpu::wgpu::Device,

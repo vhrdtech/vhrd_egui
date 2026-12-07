@@ -38,6 +38,7 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         state,
         options,
         look,
+        memory,
         ..
     } = shell;
     let mut open = state.windows.settings;
@@ -54,6 +55,11 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         .show(ctx, |ui| {
             ve_theme::motion::slow_switch(ui);
             body.debug(ui);
+            let app = options
+                .trim
+                .as_deref()
+                .map(|t| (options.app_name.as_str(), t));
+            crate::memory::section(ui, memory, || crate::memory::parts(ctx, &*body, app));
             ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });
 }

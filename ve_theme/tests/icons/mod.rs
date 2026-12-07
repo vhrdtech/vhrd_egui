@@ -273,3 +273,33 @@ fn the_cache_counts_an_icons_texture_bytes() {
     h.run();
     assert_eq!(ve_theme::icons::cache_bytes(&h.ctx), 3 * 24 * 24 * 4);
 }
+
+/// A pressure trim drops the icon cache (BAS-13); the next frame rasterises the icons again and draws the same
+/// pixels.
+#[test]
+fn a_trim_drops_the_cache_and_the_next_frame_looks_the_same() {
+    let mut h = page(Theme::Dark, 1.0, Density::Comfortable);
+    let before = h.render().expect("the page renders");
+    let held = ve_theme::icons::cache_bytes(&h.ctx);
+    let rasters = raster_count(&h.ctx);
+    assert!(held > 0, "the page holds icons");
+
+    let report = ve_basics::trim::run(&h.ctx, ve_basics::trim::TrimLevel::Pressure);
+    let part = report
+        .part(ve_theme::icons::TRIM_NAME)
+        .expect("the icon cache is a part of the report");
+    assert_eq!((part.before, part.freed, part.after), (held, held, 0));
+    assert_eq!(ve_theme::icons::cache_bytes(&h.ctx), 0);
+
+    h.run();
+    let after = h.render().expect("the page renders");
+    assert!(
+        raster_count(&h.ctx) > rasters,
+        "the icons were rasterised again"
+    );
+    assert_eq!(ve_theme::icons::cache_bytes(&h.ctx), held);
+    assert!(
+        before == after,
+        "the frame after the trim draws the same pixels"
+    );
+}

@@ -856,3 +856,86 @@ fn a_save_from_before_the_split_keeps_its_widgets() {
         "the widgets of the old save"
     );
 }
+
+/// A widget with a cache of `bytes` that a trim drops.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Cached {
+    #[serde(skip)]
+    cache: Vec<u8>,
+}
+
+#[typetag::serde]
+impl ve_widget::Widget for Cached {
+    fn init(&mut self, _cx: &Context) {}
+
+    fn base_title(&self) -> &'static str {
+        "Cached"
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _cx: &Context, _id: egui::Id) {
+        ui.label("cached");
+    }
+
+    fn trim_bytes(&self) -> usize {
+        self.cache.capacity()
+    }
+
+    fn trim(&mut self, level: ve_widget::TrimLevel) -> usize {
+        if level == ve_widget::TrimLevel::Hidden {
+            return 0;
+        }
+        std::mem::take(&mut self.cache).capacity()
+    }
+}
+
+/// The app's own model, trimmed through `ShellOptions::trim`.
+struct Model(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl ve_basics::trim::Owned for Model {
+    fn bytes(&self) -> usize {
+        self.0.lock().map_or(0, |v| v.capacity())
+    }
+
+    fn trim(&mut self, _level: ve_basics::trim::TrimLevel) -> usize {
+        self.0
+            .lock()
+            .map_or(0, |mut v| std::mem::take(&mut *v).capacity())
+    }
+}
+
+/// BAS-13: a trim reaches every widget (`Widget::trim`) and the app's own part, each in the report.
+#[test]
+fn a_trim_reaches_the_widgets_and_the_app() {
+    use ve_basics::trim::TrimLevel;
+    let model = Arc::new(std::sync::Mutex::new(Vec::with_capacity(1 << 20)));
+    let mut h = harness(options().trim(Model(Arc::clone(&model))));
+    h.state_mut().open_widget(Box::new(Cached {
+        cache: Vec::with_capacity(1 << 16),
+    }));
+    h.run();
+    let ctx = h.ctx.clone();
+
+    let hidden = h.state_mut().trim(&ctx, TrimLevel::Hidden).clone();
+    let cached = hidden.part("Cached").expect("the widget is in the report");
+    assert_eq!(
+        (cached.before, cached.after),
+        (1 << 16, 1 << 16),
+        "kept when hidden"
+    );
+    let app = hidden
+        .part("Shell demo")
+        .expect("the app's part, under its name");
+    assert_eq!((app.before, app.after), (1 << 20, 0));
+
+    let pressure = h.state_mut().trim(&ctx, TrimLevel::Pressure).clone();
+    let cached = pressure.part("Cached").expect("still listed");
+    assert_eq!((cached.freed, cached.after), (1 << 16, 0));
+    assert!(pressure.heap.is_some());
+    assert_eq!(model.lock().map(|v| v.capacity()).ok(), Some(0));
+    assert!(
+        h.state()
+            .chrome()
+            .last_trim()
+            .is_some_and(|r| r.level == TrimLevel::Pressure)
+    );
+}

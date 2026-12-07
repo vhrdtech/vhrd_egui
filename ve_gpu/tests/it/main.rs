@@ -6,3 +6,4 @@ mod render;
 mod scenes;
 mod shaders;
 mod snapshots;
+mod trim;
