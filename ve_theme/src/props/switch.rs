@@ -238,7 +238,7 @@ fn knob_mark(t: &Tokens, knob: Color32) -> Color32 {
 const MARK_CONTRAST_MIN: f32 = 3.0;
 
 /// The check mark's three points inside a box.
-fn check_points(b: Rect) -> [Pos2; 3] {
+pub(super) fn check_points(b: Rect) -> [Pos2; 3] {
     [
         b.min + vec2(b.width() * 0.22, b.height() * 0.52),
         b.min + vec2(b.width() * 0.43, b.height() * 0.72),

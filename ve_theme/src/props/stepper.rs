@@ -1,15 +1,16 @@
 //! The stepper form of [`ScalarField`]: a − and a + button around the field (THM-33).
 //!
-//! The buttons are 24 pt wide and repeat while held; the arrow keys step a focused field; the wheel steps only
+//! One box holds the three: the buttons are 20 pt squares inset in its ends and repeat while held, the value and
+//! its unit sit centred between them; the arrow keys step a focused field; the wheel steps only
 //! a focused field, so scrolling a panel never changes a number on the way. A button at the range limit is
 //! disabled and says so on hover.
 
 use egui::{
-    CornerRadius, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
-    WidgetType, pos2, vec2,
+    Color32, CornerRadius, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    WidgetInfo, WidgetType, pos2, vec2,
 };
 
-use super::{ScalarField, field_height, input_fill, theme_of};
+use super::{ScalarField, field_height, theme_of};
 use crate::Tokens;
 
 /// Width of a − or + button, points.
@@ -74,23 +75,31 @@ fn button(ui: &mut Ui, rect: Rect, id: Id, plus: bool, why_off: Option<String>, 
     } else {
         t.colors.text_muted
     };
-    let stroke = if !enabled || !(down || response.hovered() || response.has_focus()) {
-        t.colors.line
-    } else if down || response.has_focus() {
-        t.colors.focus
+    // an inset square inside the group's box, a step lighter than the field
+    let side = (rect.width().min(rect.height()) - 2.0 * BUTTON_INSET).max(1.0);
+    let square = Rect::from_center_size(rect.center(), vec2(side, side));
+    let rest = super::control_fill(&t, theme_of(ui));
+    let fill = if !enabled {
+        Color32::TRANSPARENT
+    } else if down {
+        rest.lerp_to_gamma(t.colors.line_strong, 0.6)
+    } else if response.hovered() {
+        rest.lerp_to_gamma(t.colors.line_strong, 0.3)
     } else {
-        t.colors.line_strong
+        rest
     };
     let painter = ui.painter_at(rect.expand(1.0));
-    painter.rect(
-        rect,
-        CornerRadius::same(t.radius.m),
-        input_fill(&t, theme_of(ui)),
-        Stroke::new(t.stroke.thin, stroke),
-        StrokeKind::Inside,
-    );
+    painter.rect_filled(square, CornerRadius::same(t.radius.s), fill);
+    if enabled && response.has_focus() {
+        painter.rect_stroke(
+            square,
+            CornerRadius::same(t.radius.s),
+            Stroke::new(t.stroke.medium, t.colors.focus),
+            StrokeKind::Inside,
+        );
+    }
     let c = rect.center();
-    let arm = 5.0;
+    let arm = 4.0;
     let line = Stroke::new(t.stroke.medium.max(1.5), color);
     painter.line_segment([pos2(c.x - arm, c.y), pos2(c.x + arm, c.y)], line);
     if plus {
@@ -109,23 +118,28 @@ fn button(ui: &mut Ui, rect: Rect, id: Id, plus: bool, why_off: Option<String>, 
     steps
 }
 
-/// `field` between a − and a + button, stepping by `step`.
+/// How far a button's square sits inside the group's box.
+const BUTTON_INSET: f32 = 2.0;
+
+/// `field` between a − and a + button, stepping by `step`: one box around the three, the value centred.
 pub(super) fn show(mut field: ScalarField<'_>, step: f64, ui: &mut Ui) -> Response {
     let t = Tokens::of_ui(ui);
     let h = field_height(ui, &t);
     let w = field
         .width
         .unwrap_or_else(|| ui.available_width())
-        .max(2.0 * BUTTON_WIDTH + 2.0 * t.space.xs + h * 2.0);
+        .max(2.0 * BUTTON_WIDTH + h * 2.0);
     let (id, rect) = ui.allocate_space(vec2(w, h));
+    // the group's box goes under the buttons; the field fills it in once it knows its focus
+    let slot = ui.painter().add(egui::Shape::Noop);
     let minus = Rect::from_min_size(rect.min, vec2(BUTTON_WIDTH, h));
     let plus = Rect::from_min_size(
         pos2(rect.right() - BUTTON_WIDTH, rect.top()),
         vec2(BUTTON_WIDTH, h),
     );
     let mid = Rect::from_min_max(
-        pos2(minus.right() + t.space.xs, rect.top()),
-        pos2(plus.left() - t.space.xs, rect.bottom()),
+        pos2(minus.right(), rect.top()),
+        pos2(plus.left(), rect.bottom()),
     );
 
     let (lo, hi) = (*field.range.start(), *field.range.end());
@@ -154,7 +168,7 @@ pub(super) fn show(mut field: ScalarField<'_>, step: f64, ui: &mut Ui) -> Respon
 
     field.width = Some(mid.width());
     field.pending = (delta, unit);
-    field.inner = true;
+    field.group = Some((rect, slot));
     let mut child = ui.new_child(
         UiBuilder::new()
             .max_rect(mid)

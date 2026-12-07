@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- `props` inputs and egui text edits are raised a step over the pane instead of darker than it (THM-38).
+- `props::CardPicker`: stacked cards, icon and radio on top, 72 pt, picked edge and check disc (THM-34).
+- `props::TagField`: chips tinted with `primary` or their category, smaller ×, hint after the chips (THM-31).
+- `ScalarField::stepper`: one box with inset − and + squares, value and unit centred (THM-33).
+- `props::DropZone`: an upload icon above the text, no fill at rest, larger radius (THM-35).
+- `props::IconExpandButton`: filled at rest without an edge (THM-27).
+- `GradientButton`: a plain button at rest; the label turns light only over the gradient (THM-28).
+
 ### Fixed
 
 - `props::Switch`: the check mark in the on knob shows in the dark theme; it was white on white (THM-25).

@@ -1,5 +1,6 @@
 //! The card picker (THM-34) driven as a person would: a click picks, the arrow keys move the pick and the focus
-//! over the cards that are on, a card that is off says why and cannot be picked, narrow widths wrap the cards;
+//! over the cards that are on, a card that is off says why and cannot be picked, narrow widths wrap the cards,
+//! a two-line description makes the cards taller;
 //! and snapshots in dark and light (`tests/snapshots/card_picker_*.png`).
 
 use egui::accesskit::Role;
@@ -7,7 +8,7 @@ use egui::{Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use ve_theme::icons::ph;
-use ve_theme::props::CardPicker;
+use ve_theme::props::{CARD_HEIGHT, CardPicker};
 
 const WHY: &str = "needs the GPU: none was found";
 
@@ -127,8 +128,34 @@ fn cards_wrap() {
     assert_eq!(a.top(), b.top(), "one row");
     let h = harness(380.0, 0);
     let (a, b) = (h.get_by_label("Fast").rect(), h.get_by_label("Lab").rect());
-    assert!(b.top() > a.top() + 60.0, "two rows of 64 pt cards");
-    assert!(a.height() >= 63.9 && a.height() <= 64.1, "{a:?}");
+    assert!(b.top() > a.top() + CARD_HEIGHT, "two rows of cards");
+    assert!((a.height() - CARD_HEIGHT).abs() < 0.1, "one-line descriptions: {a:?}");
+}
+
+/// A description that needs two lines makes every card of the picker a caption line taller, never cut to one
+#[test]
+fn a_long_description_makes_the_cards_taller() {
+    let mut h = Harness::builder()
+        .with_size(vec2(380.0, 300.0))
+        .build_ui_state(
+            |ui, s: &mut Seen| {
+                CardPicker::new(&mut s.pick)
+                    .card(0, ph::LIGHTNING, "Fast", "Short")
+                    .card(
+                        1,
+                        ph::SCALES,
+                        "Balanced",
+                        "The default for most work: a little detail and a little speed",
+                    )
+                    .show(ui);
+            },
+            Seen::default(),
+        );
+    ve_theme::setup(&h.ctx);
+    h.run();
+    let (a, b) = (h.get_by_label("Fast").rect(), h.get_by_label("Balanced").rect());
+    assert!(a.height() > CARD_HEIGHT + 10.0, "{a:?}");
+    assert_eq!(a.height(), b.height(), "cards of a picker are alike");
 }
 
 fn snapshot(theme: Theme, name: &str) {

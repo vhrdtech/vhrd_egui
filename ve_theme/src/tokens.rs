@@ -746,11 +746,7 @@ impl Tokens {
 
         v.hyperlink_color = self.legible(c.focus, c.bg);
         v.faint_bg_color = c.surface;
-        v.extreme_bg_color = if dark {
-            c.bg.lerp_to_gamma(Color32::BLACK, 0.4)
-        } else {
-            c.surface_raised
-        };
+        v.extreme_bg_color = crate::props::input_fill(self, theme);
         v.text_edit_bg_color = Some(v.extreme_bg_color);
         v.code_bg_color = c.surface;
         v.warn_fg_color = self.legible(c.warn, c.bg);

@@ -1,5 +1,5 @@
-//! [`GradientButton`] (THM-28): a `primary_button` look whose cover slides off along a slant on hover and
-//! reveals a gradient from `primary` to `primary_2`.
+//! [`GradientButton`] (THM-28): a plain button whose cover slides off along a slant on hover and reveals a
+//! gradient from `primary` to `primary_2`.
 
 use egui::{
     Color32, CornerRadius, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
@@ -13,10 +13,10 @@ use crate::paint::{self, Gradient, linear, rounded_rect_outline};
 /// How far the cover's edge leans: its top and bottom end are this many points apart across the button.
 pub const SLANT: f32 = 13.0;
 
-/// The one main action of a view, like [`UiExt::primary_button`](crate::UiExt::primary_button), with a hover
-/// look: a cover of `primary` slides off to the right along a slanted edge ([`SLANT`], over the panel time)
-/// and the gradient from `primary` to `primary_2` shows beneath it. Leaving slides the cover back. The label
-/// keeps one colour, AA on both ends of the gradient.
+/// The one main action of a view with a hover look: at rest a plain button (egui's button fill and edge); on
+/// hover or focus its cover slides off to the right along a slanted edge ([`SLANT`], over the panel time) and
+/// the gradient from `primary` to `primary_2` shows beneath it. Leaving slides the cover back. The label is
+/// body text over the cover and `Tokens::on(primary)` over the gradient, split at the edge, AA on both.
 #[must_use = "a widget does nothing until added to a Ui"]
 pub struct GradientButton {
     text: String,
@@ -39,6 +39,14 @@ impl GradientButton {
         self.disabled_because = why.map(Into::into);
         self
     }
+}
+
+/// Where the slanted edge crosses height `y` when the cover has slid `progress` of its way; left of it the
+/// gradient shows, right of it the cover.
+pub fn cover_edge_x(rect: Rect, slant: f32, progress: f32, y: f32) -> f32 {
+    let p = progress.clamp(0.0, 1.0);
+    let base = rect.left() - slant + p * (rect.width() + slant);
+    base + slant * (y - rect.top()) / rect.height().max(f32::EPSILON)
 }
 
 /// The part of the rounded `rect` right of the slanted edge when the cover has slid `progress` of its way
@@ -91,9 +99,10 @@ impl Widget for GradientButton {
         let radius = t.radius.s;
         let painter = ui.painter();
         let label_at = rect.center() - galley.size() / 2.0;
+        let plain = ui.visuals().widgets.inactive;
         if enabled {
             if p <= 0.0 {
-                painter.rect_filled(rect, radius, primary);
+                painter.rect_filled(rect, radius, plain.weak_bg_fill);
             } else {
                 let y = rect.center().y;
                 paint::fill(
@@ -108,8 +117,21 @@ impl Widget for GradientButton {
                 );
                 let cover = cover_polygon(rect, f32::from(radius), SLANT, p);
                 if cover.len() >= 3 {
-                    painter.add(Shape::convex_polygon(cover, primary, Stroke::NONE));
+                    painter.add(Shape::convex_polygon(
+                        cover,
+                        plain.weak_bg_fill,
+                        Stroke::NONE,
+                    ));
                 }
+            }
+            // the plain button's edge fades as the cover leaves
+            if p < 1.0 {
+                painter.rect_stroke(
+                    rect,
+                    radius,
+                    Stroke::new(t.stroke.thin, plain.bg_stroke.color.gamma_multiply(1.0 - p)),
+                    StrokeKind::Inside,
+                );
             }
             if response.is_pointer_button_down_on() {
                 painter.rect_filled(rect, radius, Color32::from_black_alpha(48));
@@ -122,7 +144,20 @@ impl Widget for GradientButton {
                     StrokeKind::Outside,
                 );
             }
-            painter.galley(label_at, galley, t.on(primary));
+            // the label in two inks, split where the edge crosses its middle
+            let split = cover_edge_x(rect, SLANT, p, rect.center().y);
+            let lit = Rect::from_min_max(rect.min, pos2(split.min(rect.right()), rect.bottom()));
+            let covered = Rect::from_min_max(pos2(split.max(rect.left()), rect.top()), rect.max);
+            if lit.width() > 0.0 {
+                painter
+                    .with_clip_rect(lit.intersect(painter.clip_rect()))
+                    .galley(label_at, galley.clone(), t.on(primary));
+            }
+            if covered.width() > 0.0 {
+                painter
+                    .with_clip_rect(covered.intersect(painter.clip_rect()))
+                    .galley(label_at, galley, t.colors.text);
+            }
         } else {
             painter.rect_filled(rect, radius, t.colors.surface_raised);
             painter.rect_stroke(
@@ -201,6 +236,31 @@ mod tests {
             half > 0.3 * full && half < 0.7 * full,
             "half: {half} of {full}"
         );
+    }
+
+    #[test]
+    fn the_label_split_runs_from_all_cover_to_all_gradient() {
+        let rect = Rect::from_min_size(pos2(10.0, 0.0), vec2(80.0, 24.0));
+        let y = rect.center().y;
+        assert!(cover_edge_x(rect, SLANT, 0.0, y) <= rect.left());
+        assert!(cover_edge_x(rect, SLANT, 1.0, y) >= rect.right());
+    }
+
+    /// At rest the label is body text on the plain button's fill
+    #[test]
+    fn the_rest_label_is_aa_on_the_plain_fill() {
+        for (name, t) in [("dark", Tokens::dark()), ("light", Tokens::light())] {
+            let mut style = egui::Style::default();
+            let theme = if name == "dark" {
+                egui::Theme::Dark
+            } else {
+                egui::Theme::Light
+            };
+            t.apply_to_style(&mut style, theme);
+            let fill = style.visuals.widgets.inactive.weak_bg_fill;
+            let r = contrast(t.colors.text, fill);
+            assert!(r >= AA_TEXT, "{name}: {r:.2}");
+        }
     }
 
     #[test]

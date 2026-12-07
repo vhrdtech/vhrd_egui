@@ -6,11 +6,11 @@
 
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align2, Color32, CornerRadius, DroppedFileHandle, Id, Pos2, Rect, Response, Sense, Shape,
-    Stroke, Ui, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
+    Align2, Color32, DroppedFileHandle, Id, Pos2, Rect, Response, Sense, Shape, Stroke, Ui,
+    WidgetInfo, WidgetText, WidgetType, pos2, vec2,
 };
 
-use super::{caption_font, input_fill, theme_of};
+use super::caption_font;
 use crate::paint::{self, Gradient};
 use crate::{Tokens, Tone, motion};
 
@@ -258,12 +258,11 @@ impl<'a> DropZone<'a> {
 
     #[allow(clippy::too_many_arguments)]
     fn paint(&self, ui: &Ui, t: &Tokens, rect: Rect, lit: f32, hot: f32, enabled: bool) {
-        let theme = theme_of(ui);
-        let radius = f32::from(t.radius.m);
+        let radius = f32::from(t.radius.l);
         let tone = Tone::Accent;
         let glow = if enabled { tone.ink(t) } else { t.colors.off };
         let painter = ui.painter_at(rect.expand(1.0));
-        painter.rect_filled(rect, CornerRadius::same(t.radius.m), input_fill(t, theme));
+        // no fill at rest: the pane shows through the dashes, as the playground's zone
         if lit > 0.0 {
             let centre = ui
                 .input(|i| i.pointer.latest_pos())
@@ -314,16 +313,34 @@ impl<'a> DropZone<'a> {
         let body = t.type_scale.body.font_id();
         let hint = self.shown(lit);
         let room = rect.width() - 2.0 * t.space.m;
+        // the upload icon: muted, the accent while lit, lifting a little as files come near
+        let icon_ink = muted.lerp_to_gamma(ink, lit);
+        let lift = ICON_LIFT * lit;
         if self.compact {
-            let g = text_galley(&painter, hint, body, ink, room);
-            let at = rect.left_center() + vec2(t.space.m, -g.size().y / 2.0);
+            let side = upload_icon_side(true);
+            let icon = Rect::from_min_size(
+                rect.left_center() + vec2(t.space.m, -side / 2.0 - lift),
+                vec2(side, side),
+            );
+            paint_upload_icon(&painter, t, icon, icon_ink);
+            let shift = if side > 0.0 { side + t.space.s } else { 0.0 };
+            let g = text_galley(&painter, hint, body, ink, room - shift);
+            let at = rect.left_center() + vec2(t.space.m + shift, -g.size().y / 2.0);
             painter.galley(at, g, ink);
         } else {
             let detail = self.detail.as_deref();
             let main_h = t.type_scale.body.line_height;
             let sub_h = t.type_scale.caption.line_height;
-            let total = main_h + detail.map_or(0.0, |_| sub_h + t.space.xs);
+            let side = upload_icon_side(false);
+            let icon_h = if side > 0.0 { side + t.space.xs } else { 0.0 };
+            let total = icon_h + main_h + detail.map_or(0.0, |_| sub_h + t.space.xs);
             let top = rect.center().y - total / 2.0;
+            let icon = Rect::from_center_size(
+                pos2(rect.center().x, top + side / 2.0 - lift),
+                vec2(side, side),
+            );
+            paint_upload_icon(&painter, t, icon, icon_ink);
+            let top = top + icon_h;
             painter.text(
                 pos2(rect.center().x, top + main_h / 2.0),
                 Align2::CENTER_CENTER,
@@ -343,6 +360,28 @@ impl<'a> DropZone<'a> {
             }
         }
     }
+}
+
+/// How far the icon lifts while files hover the window, points.
+const ICON_LIFT: f32 = 2.0;
+
+/// The upload icon's side: 20 pt over the text, 16 pt left of it in the one-row form; 0 without the icon font.
+fn upload_icon_side(compact: bool) -> f32 {
+    if cfg!(feature = "phosphor") {
+        if compact { 16.0 } else { 20.0 }
+    } else {
+        0.0
+    }
+}
+
+/// The upload icon (a tray with an arrow up) in `rect`; nothing without the icon font.
+#[cfg_attr(not(feature = "phosphor"), allow(unused_variables))]
+fn paint_upload_icon(painter: &egui::Painter, t: &Tokens, rect: Rect, ink: Color32) {
+    #[cfg(feature = "phosphor")]
+    crate::icons::IconImage::new(crate::icons::ph::UPLOAD_SIMPLE)
+        .size(rect.height())
+        .ink(ink)
+        .paint(painter, t, rect);
 }
 
 /// A one-line galley that ends in `…` at `room`.
