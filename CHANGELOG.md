@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-07
+
 ### Added
 
 - `ve_native::ImeEchoFilter` drops the input method's empty echoes; `ve_app::Shell` runs it in `raw_input_hook` (PLT-17).

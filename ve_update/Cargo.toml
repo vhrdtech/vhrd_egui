@@ -13,15 +13,15 @@ workspace = true
 
 [dependencies]
 egui.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.49", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.50", default-features = false }
 # the age of a release, as the build label words it
-ve_basics = { path = "../ve_basics", version = "0.49" }
+ve_basics = { path = "../ve_basics", version = "0.50" }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
 egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
-ve_theme = { path = "../ve_theme", version = "0.49" }
+ve_theme = { path = "../ve_theme", version = "0.50" }
 
 [[test]]
 name = "it"
