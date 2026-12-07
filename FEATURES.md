@@ -1002,8 +1002,13 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `Ui::checkbox`, `Ui::toggle_value` and `Checkbox` (the root `clippy.toml`, repeated in each crate's own).
   - Code: `ve_theme/src/ui_ext.rs` (`check`, `switch`), `clippy.toml`. Tests: `ve_theme/tests/props/switch.rs`
     (`ui_check_and_switch_are_the_props_controls`).
-- 📋 **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
-  UI playground's settings card ("Clip length … [− 45 s +]"); `PropertyRow` always puts the label above.
+- ✅ **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
+  UI playground's settings card ("Clip length … [− 45 s +]"); the label column is learned per pane, the control
+  keeps its natural width (learned per row), the row stacks when the pane is too narrow for both.
+  - `hint` (a muted line under the row) and `disabled_because` (control off, the reason shown under the row) work
+    inline and stacked. Gallery: group "Inline rows" (stepper, switch, segmented, a disabled row).
+  - Code: `ve_theme/src/props.rs` (`PropertyRow`, `inline_row`), `ve_theme/src/gallery.rs`. Tests:
+    `ve_theme/tests/props/inline_row.rs` (wide, narrow, snapshots `inline_row_*`).
   - Design: P2605 `design/ui-sandbox-ideas.md`, *Fidelity review*, "Not built".
 - 🐛 **THM-39 linear-animations-off-tokens**: a few transitions still run on egui's linear `animate_*` helpers
   with their own times instead of THM-23's tokens and easing, so they move linearly and slow motion does not slow
