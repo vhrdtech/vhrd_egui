@@ -115,7 +115,7 @@ fn parts(t: &Tokens, sheet: &Sheet) -> Parts {
 pub(super) fn ground(ui: &Ui, t: &Tokens, rect: Rect) {
     let radius = f32::from(t.radius.l);
     let mut p = Pixels::new(ui.ctx().pixels_per_point());
-    p.shadow(rect, radius, t.shadow.window);
+    p.shadow(ui.ctx(), rect, radius, t.shadow.window);
     p.rounded(rect, radius, t.colors.surface_raised);
     p.outline(rect, radius, t.colors.line);
     ui.painter().add(p.finish());

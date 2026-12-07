@@ -12,6 +12,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - The open command palette no longer repaints every frame on Wayland with an input method (CHR-26).
+- The palette's and menus' pixel shadow is rasterised once per size, not every frame (CHR-27).
 
 ## [0.49.0] - 2026-12-07
 

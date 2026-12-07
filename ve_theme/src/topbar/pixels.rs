@@ -2,8 +2,9 @@
 //! are rasterised here into per-pixel coverage and shadows are stacked whole-pixel layers, so egui's edge
 //! feathering never runs.
 
+use egui::cache::{ComputerMut, FrameCache};
 use egui::epaint::{Mesh, Shadow};
-use egui::{Color32, Pos2, Rect, Shape, pos2, vec2};
+use egui::{Color32, Context, Pos2, Rect, Shape, pos2, vec2};
 
 /// Samples per pixel side when rasterising coverage (4 by 4: 17 levels of alpha).
 const SAMPLES: usize = 4;
@@ -143,12 +144,37 @@ impl Pixels {
 
     /// A shadow under `rect` with corners of `radius` points: whole-pixel layers, one per pixel of blur, each
     /// a share of the shadow's colour, so it fades outwards without a feathered edge.
-    pub(crate) fn shadow(&mut self, rect: Rect, radius: f32, shadow: Shadow) {
-        let layers = (f32::from(shadow.blur) * self.ppp / 2.0).round().max(1.0) as usize;
-        let at = rect.translate(vec2(
+    ///
+    /// The rectangle, moved by the shadow's offset, is snapped to whole pixels first. The layers are
+    /// rasterised once per pixel size, radius, shadow and scale and kept in `ctx`'s caches while each frame
+    /// draws them: a shadow that stays put or moves is copied, not rasterised again (CHR-27).
+    pub(crate) fn shadow(&mut self, ctx: &Context, rect: Rect, radius: f32, shadow: Shadow) {
+        let at = self.snap(rect.translate(vec2(
             f32::from(shadow.offset[0]),
             f32::from(shadow.offset[1]),
-        ));
+        )));
+        let key = ShadowKey {
+            size_px: [at.width(), at.height()].map(|s| (s * self.ppp).round() as u32),
+            radius: radius.to_bits(),
+            ppp: self.ppp.to_bits(),
+            blur: shadow.blur,
+            spread: shadow.spread,
+            color: shadow.color.to_array(),
+        };
+        let shift = at.min.to_vec2() - vec2(SHADOW_AT_PX, SHADOW_AT_PX) / self.ppp;
+        ctx.memory_mut(|m| {
+            let layers = m.caches.cache::<ShadowCache>().get(key);
+            let from = self.mesh.vertices.len();
+            self.mesh.append_ref(layers);
+            for v in &mut self.mesh.vertices[from..] {
+                v.pos += shift;
+            }
+        });
+    }
+
+    /// The shadow's layers under `at`, the rectangle already moved by the shadow's offset and snapped.
+    fn shadow_layers(&mut self, at: Rect, radius: f32, shadow: Shadow) {
+        let layers = (f32::from(shadow.blur) * self.ppp / 2.0).round().max(1.0) as usize;
         let share = shadow.color.gamma_multiply(1.0 / layers as f32);
         let px = self.px();
         for k in 0..layers {
@@ -218,6 +244,60 @@ impl Pixels {
     }
 }
 
+/// What a shadow's layers depend on: its snapped rectangle's size in pixels, radius, blur, spread, colour and
+/// the scale. Floats by their bits, so equal keys rasterise the same pixels.
+#[derive(Clone, Copy, Hash)]
+struct ShadowKey {
+    size_px: [u32; 2],
+    radius: u32,
+    ppp: u32,
+    blur: u8,
+    spread: u8,
+    color: [u8; 4],
+}
+
+/// Where a cached shadow's rectangle sits while rasterised, in pixels right of and below the origin. Every
+/// layer stays at positive coordinates, which round to pixels as they do in place (a blur of 255 at 4x grows
+/// 510 pixels).
+const SHADOW_AT_PX: f32 = 4096.0;
+
+/// Rasterises a shadow's layers with its rectangle's corner at pixel ([`SHADOW_AT_PX`], [`SHADOW_AT_PX`]).
+#[derive(Default)]
+struct RasteriseShadow;
+
+impl ComputerMut<ShadowKey, Mesh> for RasteriseShadow {
+    fn compute(&mut self, key: ShadowKey) -> Mesh {
+        #[cfg(test)]
+        RASTERISED.with(|n| n.set(n.get() + 1));
+        let ppp = f32::from_bits(key.ppp);
+        let [w, h] = key.size_px.map(|s| s as f32 / ppp);
+        let at = Rect::from_min_size(pos2(SHADOW_AT_PX, SHADOW_AT_PX) / ppp, vec2(w, h));
+        let shadow = Shadow {
+            offset: [0, 0],
+            blur: key.blur,
+            spread: key.spread,
+            color: Color32::from_rgba_premultiplied(
+                key.color[0],
+                key.color[1],
+                key.color[2],
+                key.color[3],
+            ),
+        };
+        let mut p = Pixels::new(ppp);
+        p.shadow_layers(at, f32::from_bits(key.radius), shadow);
+        p.mesh
+    }
+}
+
+/// Shadows drawn in the last frame, rasterised.
+type ShadowCache = FrameCache<Mesh, RasteriseShadow>;
+
+#[cfg(test)]
+thread_local! {
+    /// Shadows rasterised on this thread, for the tests that count them.
+    static RASTERISED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// A corner radius of whole pixels for a `w` by `h` pixel box: `rad` rounded, at most half the shorter side
 /// rounded down, so an odd side keeps its middle pixel row or column filled.
 fn whole_radius(rad: f32, w: f32, h: f32) -> f32 {
@@ -268,6 +348,7 @@ mod tests {
             p.vline(33.3, 2.2, 30.1, Color32::RED);
             p.hline_bottom(r, Color32::RED);
             p.shadow(
+                &egui::Context::default(),
                 r,
                 3.0,
                 Shadow {
@@ -332,6 +413,7 @@ mod tests {
         let mut p = Pixels::new(1.0);
         let r = Rect::from_min_size(pos2(20.0, 20.0), vec2(40.0, 20.0));
         p.shadow(
+            &egui::Context::default(),
             r,
             0.0,
             Shadow {
@@ -355,5 +437,89 @@ mod tests {
         };
         assert!(layers_at(pos2(40.0, 19.5)) > layers_at(pos2(40.0, 16.5)));
         assert_eq!(layers_at(pos2(40.0, 10.0)), 0, "nothing past the blur");
+    }
+
+    fn window_shadow() -> Shadow {
+        Shadow {
+            offset: [0, 8],
+            blur: 24,
+            spread: 0,
+            color: Color32::from_black_alpha(90),
+        }
+    }
+
+    fn quads(mesh: &Mesh) -> Vec<Rect> {
+        mesh.vertices
+            .chunks(4)
+            .map(|q| Rect::from_points(&q.iter().map(|v| v.pos).collect::<Vec<_>>()))
+            .collect()
+    }
+
+    /// A shadow is rasterised once while it is drawn every frame (CHR-27): it was a few milliseconds a frame
+    /// at 2x under the open command palette. Moved, it is the same shadow, moved.
+    #[test]
+    fn a_shadow_is_rasterised_once_while_it_stays() {
+        let ctx = egui::Context::default();
+        let rasterised = || RASTERISED.with(std::cell::Cell::get);
+        let before = rasterised();
+        let r = Rect::from_min_size(pos2(120.3, 64.7), vec2(640.0, 380.0));
+        let draw = |r: Rect| {
+            let mut p = Pixels::new(2.0);
+            p.shadow(&ctx, r, 6.0, window_shadow());
+            p.mesh
+        };
+        let mut first = None;
+        for _ in 0..5 {
+            ctx.run_ui(egui::RawInput::default(), |_| {})
+                .textures_delta
+                .clear();
+            let m = draw(r);
+            assert_eq!(first.get_or_insert_with(|| m.clone()).vertices, m.vertices);
+        }
+        assert_eq!(rasterised() - before, 1, "five frames, one rasterisation");
+        // Seven pixels right and three down at 2x: the same quads, moved.
+        let moved = draw(r.translate(vec2(3.5, 1.5)));
+        assert_eq!(rasterised() - before, 1, "a whole-pixel move reuses it");
+        let shifted: Vec<Rect> = quads(first.as_ref().expect("drawn"))
+            .into_iter()
+            .map(|q| q.translate(vec2(3.5, 1.5)))
+            .collect();
+        for (a, b) in quads(&moved).iter().zip(&shifted) {
+            assert!(
+                (a.min - b.min).length() < 1e-3 && (a.max - b.max).length() < 1e-3,
+                "{a:?} is not {b:?}"
+            );
+        }
+        // Another size is another shadow.
+        draw(r.expand(1.0));
+        assert_eq!(rasterised() - before, 2);
+    }
+
+    /// The cached shadow is the one rasterised in place, wherever the rectangle sits within a pixel.
+    #[test]
+    fn a_cached_shadow_matches_one_rasterised_in_place() {
+        let ctx = egui::Context::default();
+        for ppp in [1.0, 1.25, 1.5, 2.0] {
+            for at in [pos2(10.0, 4.0), pos2(10.3, 4.77), pos2(311.6, 97.25)] {
+                let r = Rect::from_min_size(at, vec2(57.1, 21.4));
+                let mut cached = Pixels::new(ppp);
+                cached.shadow(&ctx, r, 3.0, window_shadow());
+                let mut direct = Pixels::new(ppp);
+                let s = window_shadow();
+                let at =
+                    direct.snap(r.translate(vec2(f32::from(s.offset[0]), f32::from(s.offset[1]))));
+                direct.shadow_layers(at, 3.0, s);
+                let (a, b) = (quads(&cached.mesh), quads(&direct.mesh));
+                assert_eq!(a.len(), b.len(), "{ppp}x at {at:?}");
+                for (qa, qb) in a.iter().zip(&b) {
+                    assert!(
+                        (qa.min - qb.min).length() < 1e-3 && (qa.max - qb.max).length() < 1e-3,
+                        "{ppp}x at {at:?}: {qa:?} is not {qb:?}"
+                    );
+                }
+                let colours = |m: &Mesh| m.vertices.iter().map(|v| v.color).collect::<Vec<_>>();
+                assert_eq!(colours(&cached.mesh), colours(&direct.mesh));
+            }
+        }
     }
 }

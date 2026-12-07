@@ -2697,6 +2697,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   repainted without end and Hyprland called the app not responding.
   - Code: `ve_theme/src/command_palette/mod.rs` (`Sheet::run`). Test: `ve_theme/tests/ui/command_palette.rs`
     (`an_open_palette_does_not_interrupt_the_input_method_every_frame`).
+- ✅ **CHR-27 cached-pixel-shadow**: the pixel-grid shadow under the command palette and the top bar's menus is
+  rasterised once per size and kept while drawn, not rasterised every frame.
+  - It cost 4.6 ms a frame at 2x under the open palette, nine tenths of the palette's frame; now 0.2 ms.
+  - The shadow's rectangle snaps to whole pixels first, so a moved shadow is the cached one, moved.
+  - Code: `ve_theme/src/topbar/pixels.rs` (`Pixels::shadow`, `ShadowCache` in egui's caches). Tests: unit tests
+    there (`a_shadow_is_rasterised_once_while_it_stays`, `a_cached_shadow_matches_one_rasterised_in_place`).
 
 ## Bit layouts (`BITS`)
 
