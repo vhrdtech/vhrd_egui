@@ -2787,16 +2787,17 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     recorder's idle line, so the swap an app came back to shows.
   - Stall log: a frame whose CPU time (the host's, else the shell's ui) reaches `ProcessSettings::stall_after`
     is kept with its faults, the swap before it, whether it followed a pause and its largest scopes;
-    `Shell::stalls`.
+    `Shell::stalls`. A `Stall` prints as one line (`Display`); `ve_demo --stall-log MS` sets the threshold and
+    prints each stall to stderr with the Unix time, to line it up with samples taken outside the app.
   - The Debug window's *Process* section shows the faults of the last 10 s, the memory and the stall log;
     what is off says why.
   - Settings: `ProcessSettings` in `ShellOptions::process` (faults, memory after a pause, threshold, stalls and
     scopes kept within `STALLS_KEPT_MAX`, `STALL_SCOPES_MAX`).
   - Phase timing (BAS-14): with the feature `phase-timing` of ve_shell, ve_app or ve_demo, the shell installs
     the phase layer (`ShellOptions::phases`); a frame the shell does not record ends its tail.
-  - Code: `ve_shell/src/process.rs`, `ve_shell/src/perf.rs`.
+  - Code: `ve_shell/src/process.rs`, `ve_shell/src/perf.rs`, `ve_demo/src/main.rs` (`--stall-log`).
   - Tests: `ve_shell/src/perf.rs` (`process_tests`), `ve_shell/tests/it/body.rs`
-    (`the_body_adds_debug_sections_and_runs_its_actions`).
+    (`the_body_adds_debug_sections_and_runs_its_actions`), `ve_demo/tests/it/cli.rs`.
 - ✅ **CHR-29 shell-resume-wiring**: the shell keeps the presence (OS-5) and the pressure watcher (OS-6) and acts on
   them.
   - Surely hidden (minimized, occluded, Hyprland's workspace not shown) for `trim_after`: one trim at
@@ -2961,6 +2962,11 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
   - Code: `ve_os/src/prefetch/`, `ve_os/src/psi/mod.rs`, `ve_os_cli/src/main.rs`. Tests: unit tests per file
     (plan bounds, spans, gate, cancel), `ve_os/tests/it/prefetch.rs` (runs itself in its own scope; prints
     `skipped:` without swap room), `ve_os_cli/tests/it/`.
+- 🐛 **OS-8 rehearsal-keeps-hot-pages** (bug): the swap rehearsal (OS-3) understates a real switch-back. Its
+  frames took 1 major fault in total, against 135 to 430 on the first frame after reclaiming a hidden app's scope
+  in rounds. The one `memory.reclaim` pass runs while the window is still drawn, and the pages of its last frames
+  stay resident (23 of 27 MiB of anon went out). Fix: reclaim after the app went idle, in rounds until `VmSwap`
+  stops growing, and drop the mapped file pages too.
 
 ## Extracted from apps (`EXT`)
 

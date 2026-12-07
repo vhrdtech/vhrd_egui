@@ -390,6 +390,30 @@ mod process_tests {
         assert!(b.scopes.iter().any(|s| &*s.name == "load"));
     }
 
+    /// A stall prints as one line with its faults, swap and scopes, for a log outside the Debug window.
+    #[test]
+    fn a_stall_prints_as_one_line_with_its_scopes() {
+        let stall = crate::process::Stall {
+            at_ns: 0,
+            cpu: Duration::from_micros(54_250),
+            faults: ve_os::Faults {
+                minflt: 1200,
+                majflt: 135,
+            },
+            swap_before_bytes: Some(15 << 20),
+            after_pause: true,
+            scopes: vec![
+                ("ui".into(), Duration::from_micros(30_000)),
+                ("present".into(), Duration::from_micros(2_500)),
+            ],
+        };
+        assert_eq!(
+            stall.to_string(),
+            "54.2 ms, 135 major and 1200 minor faults, swapped 15.0 MiB before, after a pause; \
+             ui 30.0 ms, present 2.5 ms"
+        );
+    }
+
     #[test]
     fn the_stall_log_keeps_the_newest() {
         let ctx = egui::Context::default();

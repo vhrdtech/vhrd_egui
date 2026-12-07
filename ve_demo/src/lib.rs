@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use egui::Ui;
 use pages::{Bottom, Key, PAGES, Page, Start};
-use ve_app::ve_shell::{PaletteItem, RehearsalOutcome, Tab};
+use ve_app::ve_shell::{PaletteItem, RehearsalOutcome, Stall, Tab};
 use ve_app::{Shell, ShellOptions, Slots};
 use ve_theme::Tone;
 
@@ -120,6 +120,15 @@ pub fn palette_pages() -> impl Iterator<Item = PaletteItem<'static>> {
 /// Takes a swap rehearsal's outcome: `main` prints it.
 pub type Report = Box<dyn FnMut(&RehearsalOutcome)>;
 
+/// Takes each new entry of the shell's stall log (`--stall-log`, CHR-28): `main` prints it.
+pub type StallSink = Box<dyn FnMut(&Stall)>;
+
+/// Where new stalls go, and the newest one handed on.
+struct StallLog {
+    sink: StallSink,
+    seen_ns: Option<u64>,
+}
+
 /// A swap rehearsal the app runs as it starts (`--rehearse-swap`, OS-3).
 struct Rehearse {
     started: bool,
@@ -133,6 +142,7 @@ pub struct App {
     /// What the bottom bar reported last frame, for the page that put items there.
     bottom: Option<ve_dash::BarOutput>,
     rehearse: Option<Rehearse>,
+    stall_log: Option<StallLog>,
 }
 
 impl App {
@@ -159,6 +169,7 @@ impl App {
             demo: Demo::new(start),
             bottom: None,
             rehearse: None,
+            stall_log: None,
         }
     }
 
@@ -167,6 +178,16 @@ impl App {
         self.rehearse = Some(Rehearse {
             started: false,
             report,
+        });
+        self
+    }
+
+    /// Hand each stall the shell logs (frames of `ProcessSettings::stall_after` or more) to `sink` once, as
+    /// it is logged.
+    pub fn log_stalls(mut self, sink: StallSink) -> Self {
+        self.stall_log = Some(StallLog {
+            sink,
+            seen_ns: None,
         });
         self
     }
@@ -183,6 +204,18 @@ impl App {
 }
 
 impl App {
+    fn follow_stalls(&mut self) {
+        let Some(log) = &mut self.stall_log else {
+            return;
+        };
+        for s in self.shell.chrome().stalls() {
+            if log.seen_ns.is_none_or(|seen| s.at_ns > seen) {
+                (log.sink)(s);
+                log.seen_ns = Some(s.at_ns);
+            }
+        }
+    }
+
     fn follow_rehearsal(&mut self, ctx: &egui::Context) {
         let Some(r) = &mut self.rehearse else {
             return;
@@ -205,6 +238,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.shell.host_frame(frame);
         self.shell.logic(ctx);
+        self.follow_stalls();
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
