@@ -1,8 +1,8 @@
 //! Headless UI tests of the shell through egui_kittest on a plain `egui::Context`, no eframe (CHR-14): the chrome
 //! on a single-view review app (`review.rs`, `chrome.rs`), its command palette (`palette.rs`), its saved state
-//! (`storage.rs`), and a body that fills the rest (`body.rs`). The whole window is pixel-compared at 1600 and
-//! 900 px in both themes (`tests/snapshots/shell_{1600,900}_{dark,light}.png`); after an intended visual change:
-//! `UPDATE_SNAPSHOTS=1 cargo test -p ve_shell --test it` and commit the PNGs.
+//! (`storage.rs`), the scale and scroll speeds (`view.rs`), and a body that fills the rest (`body.rs`). The whole
+//! window is pixel-compared at 1600 and 900 px in both themes (`tests/snapshots/shell_{1600,900}_{dark,light}.png`);
+//! after an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_shell --test it` and commit the PNGs.
 
 mod body;
 mod chrome;
@@ -11,6 +11,7 @@ mod palette;
 mod review;
 mod storage;
 mod tabs;
+mod view;
 
 use egui::{Event, Modifiers, PointerButton, Pos2, Theme, Vec2, vec2};
 use egui_kittest::Harness;

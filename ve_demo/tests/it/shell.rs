@@ -226,3 +226,23 @@ fn the_right_panel_lists_the_row_states() {
     );
     assert!(h.query_by_label("Right panel").is_some(), "its toggle");
 }
+
+/// The top bar holds the window's one command palette and one theme switch: the Widgets page shows no palette
+/// sheet of its own, the Bits page no theme buttons of its own.
+#[test]
+fn pages_leave_the_palette_and_the_theme_to_the_top_bar() {
+    let h = app(Some(Key::Widgets));
+    assert!(drawn(&h, Key::Widgets));
+    assert!(
+        h.query_all_by_label("Open the palette…").next().is_none(),
+        "the Widgets page has no palette sheet"
+    );
+    let h = app(Some(Key::Bits));
+    assert!(drawn(&h, Key::Bits));
+    for theme in ["💻 System", "☀ Light", "🌙 Dark"] {
+        assert!(
+            h.query_all_by_label(theme).next().is_none(),
+            "the Bits page has no {theme} button"
+        );
+    }
+}

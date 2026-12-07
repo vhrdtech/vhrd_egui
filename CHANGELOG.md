@@ -7,14 +7,23 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_shell`: *View → Scale* steps the UI from 75 % to 200 % with Ctrl+Plus, Ctrl+Minus, Ctrl+0; saved (CHR-24).
+- `ve_shell`: trackpad and mouse wheel scroll speeds in Settings → Input, saved (CHR-25).
+- `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s tick and vernier fields are back; choosable in the shell's settings and ve_demo (CHR-5)..
 - `Motion::glide_secs` (0.12 s), `Glide`'s default time, and `Glide::within` to glide relative to a control (THM-23).
 
 ### Changed
 
+- `ve_demo`: the Widgets page drops its palette sheet, the Bits page its theme buttons; the top bar has both (PLT-14).
 - **Breaking:** `Motion` has a `glide_secs` field; selection plates glide 0.12 s instead of 0.18 s (THM-23, CHR-20).
 
 ### Fixed
 
+- `ve_shell`: trackpad scrolling is 2.5 times faster by default, matching GTK apps on Wayland (CHR-25).
+- Vernier strip: no row of ten dots sliding ahead of the fill; the vernier rides the fill's end, one reading line (CHR-5).
+- Running the gallery's loaders no longer panics in wgpu: `paint::fill` skips a rectangle narrower than one pixel (THM-24).
+- The gallery's Motion section: a click on the fade swatch or the toggle knob flips Animate (THM-23).
+- Status badges read clearly: brand soft fill and line, bold caption at 7:1, in dark and light (THM-4).
 - `Glide` moves from where it was drawn on the target's first frame; slow frames and stale glides no longer jump (THM-23).
 - The motion demo's plate, the card picker's marker and the frame edge's light stay on their control when it scrolls (THM-23).
 - Command palette: the row under the pointer is selected and plated on the same frame, no glide behind it (CHR-19).

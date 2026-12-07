@@ -10,6 +10,7 @@ use egui::{
 use std::sync::Arc;
 
 use crate::Tokens;
+use crate::contrast::{AAA_TEXT, ensure_contrast};
 use crate::typography::{Face, TypeStep};
 
 /// What a [`UiExt::badge`] says, which picks its color. Status tones are never the only carrier of meaning:
@@ -51,6 +52,57 @@ impl Tone {
         match self {
             Self::Neutral => tokens.colors.text_muted,
             _ => self.color(tokens),
+        }
+    }
+}
+
+/// How a [`UiExt::badge`] in a [`Tone`] is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BadgeColors {
+    /// The background: the tone's opaque soft fill.
+    pub fill: Color32,
+    /// The outline: the tone's line, 3:1 on the surfaces.
+    pub line: Color32,
+    /// The caption: the tone's solid, nudged toward `text` until it is AAA on `fill`.
+    pub text: Color32,
+}
+
+impl Tone {
+    /// The badge colours of this tone in `tokens`. The states take their brand status ramp (soft, line, solid);
+    /// `Accent` takes the teal figure fill under `focus`; `Neutral` is a hairline box with muted text on no
+    /// fill. The caption of a filled badge is AAA ([`AAA_TEXT`]): it is small mono text.
+    pub fn badge_colors(self, tokens: &Tokens) -> BadgeColors {
+        let c = &tokens.colors;
+        let (fill, line, solid) = match self {
+            Self::Neutral => {
+                return BadgeColors {
+                    fill: Color32::TRANSPARENT,
+                    line: c.line_strong,
+                    text: c.text_muted,
+                };
+            }
+            Self::Accent => (c.figure.teal.fill, c.focus, c.focus),
+            Self::Good => (c.status.ok.soft, c.status.ok.line, c.status.ok.solid),
+            Self::Warn => (
+                c.status.warning.soft,
+                c.status.warning.line,
+                c.status.warning.solid,
+            ),
+            Self::Crit => (
+                c.status.error.soft,
+                c.status.error.line,
+                c.status.error.solid,
+            ),
+            Self::Off => (
+                c.status.neutral.soft,
+                c.status.neutral.line,
+                c.status.neutral.solid,
+            ),
+        };
+        BadgeColors {
+            fill,
+            line,
+            text: ensure_contrast(solid, fill, c.text, AAA_TEXT),
         }
     }
 }
@@ -198,22 +250,24 @@ pub trait UiExt {
         let ui = self.ui_mut();
         let t = Tokens::of_ui(ui);
         let text = text.into();
-        let base = tone.color(&t);
-        let bg = t.colors.bg;
-        let (fill, text_color) = match tone {
-            Tone::Neutral => (Color32::TRANSPARENT, t.colors.text_muted),
-            _ => (
-                base.gamma_multiply(0.14),
-                t.legible(base, bg.blend(base.gamma_multiply(0.14))),
-            ),
-        };
+        let BadgeColors {
+            fill,
+            line,
+            text: text_color,
+        } = tone.badge_colors(&t);
         let step = TypeStep {
             face: Face::Mono,
             ..t.type_scale.caption
         };
-        let galley = ui
-            .painter()
-            .layout_no_wrap(text.clone(), step.font_id(), text_color);
+        // A state badge's caption is bold: 11 pt strokes of the regular face are a pixel thin and read pale.
+        #[cfg(feature = "fonts")]
+        let font = match tone {
+            Tone::Neutral => step.font_id(),
+            _ => crate::number_font(ui.ctx(), step.size),
+        };
+        #[cfg(not(feature = "fonts"))]
+        let font = step.font_id();
+        let galley = ui.painter().layout_no_wrap(text.clone(), font, text_color);
         let pad = vec2(t.space.s + t.space.xs, t.space.xs);
         let size = galley.size() + 2.0 * pad;
         let (rect, response) = ui.allocate_exact_size(size.max(Vec2::ZERO), Sense::hover());
@@ -225,7 +279,7 @@ pub trait UiExt {
                 rect,
                 radius,
                 fill,
-                Stroke::new(t.stroke.thin, base),
+                Stroke::new(t.stroke.thin, line),
                 StrokeKind::Inside,
             );
             painter.galley(
@@ -267,4 +321,30 @@ fn filled_button(ui: &mut Ui, text: String, fill: Color32, tooltip: WidgetText) 
     })
     .inner
     .on_hover_text(tooltip)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contrast::{AA_TEXT, contrast};
+
+    /// A filled badge is an opaque fill with an AAA caption and a 3:1 outline, in both themes.
+    #[test]
+    fn badges_read_in_both_themes() {
+        for (name, t) in [("dark", Tokens::dark()), ("light", Tokens::light())] {
+            for tone in [Tone::Accent, Tone::Good, Tone::Warn, Tone::Crit, Tone::Off] {
+                let b = tone.badge_colors(&t);
+                assert!(b.fill.is_opaque(), "{name} {tone:?}: fill {:?}", b.fill);
+                let k = contrast(b.text, b.fill);
+                assert!(k >= AAA_TEXT, "{name} {tone:?}: caption {k:.2}");
+                let k = contrast(b.line, t.colors.bg);
+                assert!(k >= 3.0, "{name} {tone:?}: outline on bg {k:.2}");
+            }
+            let n = Tone::Neutral.badge_colors(&t);
+            assert!(
+                contrast(n.text, t.colors.bg) >= AA_TEXT,
+                "{name} neutral caption"
+            );
+        }
+    }
 }
