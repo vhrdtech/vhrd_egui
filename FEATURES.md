@@ -74,6 +74,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - A generated app has ve_basics (build info, labels, hover link, startup guard, app menu), ve_native, ve_theme,
     app id, icon, `.desktop` file and `just install`, `build.rs` and `--version`, egui_kittest tests with a wgpu
     snapshot, a justfile and AGENTS / FEATURES / CHANGELOG skeletons.
+  - Comes back from swap: `ResumeGuard` in `App::logic`, content through `resume::part`, a trim after a long hide
+    (`templates/src/app.rs.j2`; CHR-32, BAS-13).
   - `ve_app.json` records the template version and commit, the answers, upgrades, rejected changes and nuances,
     for upgrades and adoption.
   - Tests: unit tests in `ve_template/src/` (`every_template_renders`, `names_are_validated`,

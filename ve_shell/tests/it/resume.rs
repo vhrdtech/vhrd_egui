@@ -424,3 +424,93 @@ fn an_app_without_the_shell_warms_part_by_part() {
     assert_eq!(h.state().guard.stage(), Stage::Full);
     assert_eq!(h.state().guard.last_end(), Some(End::Prefetched));
 }
+
+/// A trimmer that counts the Hidden trims it is asked for.
+struct Counting(std::sync::atomic::AtomicUsize);
+
+impl ve_basics::trim::Trimmer for Counting {
+    fn name(&self) -> &str {
+        "counting"
+    }
+    fn bytes(&self, _ctx: &egui::Context) -> usize {
+        0
+    }
+    fn trim(&self, _ctx: &egui::Context, level: TrimLevel) -> usize {
+        assert_eq!(level, TrimLevel::Hidden);
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        0
+    }
+}
+
+#[test]
+fn guard_trims_once_per_hidden_stretch_after_trim_after() {
+    let counting = std::sync::Arc::new(Counting(0.into()));
+    let trims = || counting.0.load(std::sync::atomic::Ordering::SeqCst);
+    let settings = ResumeSettings {
+        trim_after: Some(Duration::ZERO),
+        hyprland: false,
+        pressure: None,
+        prefetch: None,
+        ..ResumeSettings::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(vec2(200.0, 100.0))
+        .build_ui_state(
+            |ui, guard: &mut ResumeGuard| {
+                guard.frame(ui.ctx());
+            },
+            ResumeGuard::new(settings),
+        );
+    ve_basics::trim::register(&h.ctx, &counting);
+    h.run();
+    assert_eq!(trims(), 0, "shown: no trim");
+
+    let minimized = |h: &mut Harness<'_, ResumeGuard>, on: bool| {
+        h.input_mut()
+            .viewports
+            .entry(ViewportId::ROOT)
+            .or_default()
+            .minimized = Some(on);
+    };
+    minimized(&mut h, true);
+    h.run();
+    assert!(h.state().hidden_trimmed());
+    assert_eq!(trims(), 1, "surely hidden for trim_after: one Hidden trim");
+    h.run();
+    assert_eq!(trims(), 1, "once per stretch");
+
+    minimized(&mut h, false);
+    h.run();
+    assert!(!h.state().hidden_trimmed());
+    minimized(&mut h, true);
+    h.run();
+    assert_eq!(trims(), 2, "a new stretch trims again");
+}
+
+#[test]
+fn guard_without_trim_after_never_trims() {
+    let counting = std::sync::Arc::new(Counting(0.into()));
+    let settings = ResumeSettings {
+        trim_after: None,
+        hyprland: false,
+        pressure: None,
+        prefetch: None,
+        ..ResumeSettings::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(vec2(200.0, 100.0))
+        .build_ui_state(
+            |ui, guard: &mut ResumeGuard| {
+                guard.frame(ui.ctx());
+            },
+            ResumeGuard::new(settings),
+        );
+    ve_basics::trim::register(&h.ctx, &counting);
+    h.input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .minimized = Some(true);
+    h.run();
+    assert_eq!(counting.0.load(std::sync::atomic::Ordering::SeqCst), 0);
+}

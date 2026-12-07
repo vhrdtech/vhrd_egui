@@ -77,8 +77,6 @@ pub(crate) struct Resume {
     last_pressure_trim: Option<Instant>,
     /// Edges that came within [`ResumeSettings::pressure_trim_gap`] of a trim.
     edges_skipped: u64,
-    /// A Hidden trim ran in this stretch of sure Hidden.
-    hidden_trimmed: bool,
 }
 
 impl Resume {
@@ -90,7 +88,6 @@ impl Resume {
             edges_seen: 0,
             last_pressure_trim: None,
             edges_skipped: 0,
-            hidden_trimmed: false,
         }
     }
 
@@ -130,38 +127,10 @@ impl Resume {
         }
         self.guard.set_settings(settings);
         self.guard.frame_with(ctx, fresh_input);
-        let presence = self
-            .guard
-            .presence()
-            .expect("the guard's frame made the tracker");
         [
-            self.hidden_trim(ctx, &settings, presence, now),
+            self.guard.take_hidden_trim(),
             self.pressure_trim(&settings, now),
         ]
-    }
-
-    fn hidden_trim(
-        &mut self,
-        ctx: &egui::Context,
-        settings: &ResumeSettings,
-        presence: Presence,
-        now: Instant,
-    ) -> Option<TrimLevel> {
-        if !presence.surely_hidden() {
-            self.hidden_trimmed = false;
-            return None;
-        }
-        let after = settings.trim_after?;
-        if self.hidden_trimmed {
-            return None;
-        }
-        let hidden_for = now.saturating_duration_since(presence.since);
-        if hidden_for < after {
-            self.guard.wake(ctx, now, after - hidden_for);
-            return None;
-        }
-        self.hidden_trimmed = true;
-        Some(TrimLevel::Hidden)
     }
 
     fn pressure_trim(&mut self, settings: &ResumeSettings, now: Instant) -> Option<TrimLevel> {
@@ -195,7 +164,7 @@ impl Resume {
 
     fn trim_ui(&self, ui: &mut Ui, settings: &ResumeSettings) {
         let trim = match settings.trim_after {
-            Some(after) if self.hidden_trimmed => {
+            Some(after) if self.guard.hidden_trimmed() => {
                 format!("Trimmed after {} surely hidden", seconds(after))
             }
             Some(after) => format!("Trims after {} surely hidden", seconds(after)),

@@ -72,7 +72,9 @@ Run it from a vhrd_egui checkout (`~/git/vhrd_egui`, or `cargo install --path ve
 `build.rs` sets `GIT_SHA` / `BUILD_TIME` (no extra crates); `ve_basics::build_info!()` in the app crate reads them for
 `--version` and the build-info label. The startup guard (`ve_basics::StartupGuard`) writes a marker before the window
 opens and removes it after the first frame; a marker found at startup means the last start died, so `app.ron` is
-moved to `app.ron.broken-<secs>` and the top bar says so once (PLT-4).
+moved to `app.ron.broken-<secs>` and the top bar says so once (PLT-4). The app keeps a `ve_shell::ResumeGuard`
+(`logic()`): after the app was hidden or swapped out its content is drawn through `ve_shell::resume::part`, and it
+trims rebuildable memory (`ve_basics::trim`) after a long hide (CHR-32, BAS-13).
 
 ## Upgrading an app generated from the template
 

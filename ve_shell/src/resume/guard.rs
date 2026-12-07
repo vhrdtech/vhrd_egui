@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use egui::{Event, Grid, Ui, ViewportId};
 use ve_basics::perf::{Clock, SystemClock};
+use ve_basics::trim::{self, TrimLevel};
 use ve_os::presence::{Certainty, Facts, Presence, Tracker, ViewportFacts};
 use ve_os::resume::{End, Input, Machine, Prefetcher, Probe, SelfProbe, Stage};
 use ve_theme::UiExt;
@@ -58,6 +59,10 @@ pub struct ResumeGuard {
     /// The parts that waited in the last frame drawn.
     held_back: usize,
     over_budget: OverBudget,
+    /// A Hidden trim ran in this stretch of sure Hidden.
+    hidden_trimmed: bool,
+    /// The Hidden trim the last frame found due, until the host runs it.
+    trim_due: Option<TrimLevel>,
 }
 
 impl std::fmt::Debug for ResumeGuard {
@@ -103,6 +108,8 @@ impl ResumeGuard {
             warm: Warm::new(Arc::new(SystemClock::default())),
             held_back: 0,
             over_budget: OverBudget::default(),
+            hidden_trimmed: false,
+            trim_due: None,
         }
     }
 
@@ -210,9 +217,49 @@ impl ResumeGuard {
         o.worst = o.worst.max(took);
     }
 
-    /// Take this frame's facts, before anything is drawn; returns the stage the frame is drawn in.
+    /// Take this frame's facts, before anything is drawn; returns the stage the frame is drawn in. Once the app
+    /// was surely hidden for [`ResumeSettings::trim_after`] it also trims the context's registry at
+    /// [`TrimLevel::Hidden`] ([`ve_basics::trim::run`]), once per hidden stretch; call it from
+    /// `eframe::App::logic`, which runs while the window is hidden. A host with trims of its own (the shell) calls
+    /// `frame_with` and runs [`Self::take_hidden_trim`] itself.
     pub fn frame(&mut self, ctx: &egui::Context) -> Stage {
-        self.frame_with(ctx, true)
+        let stage = self.frame_with(ctx, true);
+        if let Some(level) = self.take_hidden_trim() {
+            trim::run(ctx, level);
+        }
+        stage
+    }
+
+    /// The Hidden trim the last frame found due, once per hidden stretch ([`ResumeSettings::trim_after`]).
+    pub fn take_hidden_trim(&mut self) -> Option<TrimLevel> {
+        self.trim_due.take()
+    }
+
+    /// A Hidden trim ran in this stretch of sure Hidden.
+    pub fn hidden_trimmed(&self) -> bool {
+        self.hidden_trimmed
+    }
+
+    /// Finds the Hidden trim due: the app is surely hidden for `trim_after`, not trimmed in this stretch. Until
+    /// then it asks for a frame when the time is up, so a hidden app trims without further events.
+    fn hidden_trim_check(&mut self, ctx: &egui::Context, now: Instant) {
+        let Some(presence) = self.presence().filter(|p| p.surely_hidden()) else {
+            self.hidden_trimmed = false;
+            return;
+        };
+        let Some(after) = self.settings.trim_after else {
+            return;
+        };
+        if self.hidden_trimmed {
+            return;
+        }
+        let hidden_for = now.saturating_duration_since(presence.since);
+        if hidden_for < after {
+            self.wake(ctx, now, after - hidden_for);
+            return;
+        }
+        self.hidden_trimmed = true;
+        self.trim_due = Some(TrimLevel::Hidden);
     }
 
     /// [`Self::frame`]; `fresh_input` says the context's input is this frame's (a ui pass, its first), not one
@@ -220,6 +267,7 @@ impl ResumeGuard {
     pub(crate) fn frame_with(&mut self, ctx: &egui::Context, fresh_input: bool) -> Stage {
         self.warm.install(ctx);
         self.presence_frame(ctx, fresh_input);
+        self.hidden_trim_check(ctx, Instant::now());
         let now_ns = self.warm.now_ns();
         if let Some(held) = self.warm.take_held_back() {
             self.held_back = held;

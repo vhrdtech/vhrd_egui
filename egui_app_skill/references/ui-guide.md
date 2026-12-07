@@ -282,6 +282,30 @@ let rec = perf::recorder(ui.ctx()); // None without a recording host; in a widge
 let _scope = rec.as_ref().map(|r| r.scope("log.rows"));
 ```
 
+### Coming back from swap: warm gate and trim
+
+The template's `App` keeps a `ve_shell::ResumeGuard` (presence, prefetch, return stages) and calls it in
+`eframe::App::logic`, which eframe also runs while the window is hidden (CHR-32, OS-9). A part that is costly to
+draw goes through `ve_shell::resume::part`: while a return warms, parts are drawn one by one under the frame
+budget and the rest show "Coming back…".
+
+```rust
+// in ui(): the guard already ran in logic()
+ve_shell::resume::part(ui, egui::Id::new("plot"), |ui| self.plot.show(ui));
+```
+
+A part that holds memory it can rebuild (decoded images, caches) registers a trimmer once; the app trims at
+`TrimLevel::Hidden` after a long hide (the template does) and may at `TrimLevel::Pressure` (BAS-13):
+
+```rust
+use ve_basics::trim::{self, TrimLevel, Trimmer};
+impl Trimmer for Thumbs { /* name, bytes, trim */ }
+trim::register(ctx, &thumbs); // the registry holds a weak reference: keep the Arc
+```
+
+- `part` ids are stable per part; the first frames of a return draw at least one new part, so the window answers.
+- Trim only what rebuilds on demand; a trim never changes what the next frame draws.
+
 ## Where the code lives ([guide §12](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#12-where-the-code-lives-and-how-it-is-checked))
 
 A widget or layout helper another app could use goes into vhrd_egui (ve_frame, ve_dash, ve_basics, ve_theme)
