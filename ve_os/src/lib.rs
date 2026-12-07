@@ -1,5 +1,5 @@
 //! Facts about the process and the OS around a vhrd egui app, for measuring what a switch-back after swapping
-//! costs and for knowing when to save memory (OS-1, OS-2, OS-3, OS-5).
+//! costs and for knowing when to save memory (OS-1, OS-2, OS-3, OS-5, OS-6).
 //!
 //! - [`stat`]: a task's page faults and CPU time (`/proc/PID/task/TID/stat`); [`ThreadFaults`], the calling
 //!   thread's faults without allocating, cheap enough for a counter per frame.
@@ -12,6 +12,7 @@
 //!   records the frames that bring it back.
 //! - [`presence`]: whether the person can see the app, from the window system, Hyprland ([`hyprland`]) and an
 //!   idle rule, each saying how sure it is.
+//! - [`pressure`]: PSI triggers on the machine's and the own cgroup's memory pressure, watched by a thread.
 //! - [`watch`]: another process's main-thread faults, CPU and swap over time; the engine of `ve_os watch`.
 //!
 //! Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error, and the parsers still work.
@@ -22,6 +23,8 @@ mod error;
 #[cfg(unix)]
 pub mod hyprland;
 pub mod presence;
+#[cfg(unix)]
+pub mod pressure;
 pub mod rehearse;
 pub mod smaps;
 pub mod stat;

@@ -2914,6 +2914,15 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
     egui context for presence and ve_backdrop's glass.
   - Code: `ve_os/src/presence.rs`, `ve_os/src/hyprland.rs`. Tests: unit tests on a fake clock in `presence.rs`;
     `hyprland.rs` (`shown_follows_the_workspace_power_and_group`, a fake Hyprland that switches workspaces).
+- ✅ **OS-6 memory-pressure**: PSI triggers on `/proc/pressure/memory` and the own cgroup's `memory.pressure`
+  (`PsiTrigger`: `some 150000 2000000` by default, the file kept open), watched by a thread on `POLLPRI` that counts
+  each edge and wakes the UI (`Pressure::set_wake`).
+  - A file that cannot be opened or armed is reported with the reason; the cgroup going away closes its source.
+    Between edges the thread reads each file's averages every `read_every` (`parse_reading`).
+  - The trigger is written with a trailing NUL: procfs replaces the last byte written with one.
+  - Feature `fakes`: `Pressure::fake` watches a `FakePsi` a test fires by hand, through the real thread.
+  - Code: `ve_os/src/pressure.rs`. Tests: unit tests there (the trigger bytes, the parser, a fake source through the
+    thread, the real files arm or say why).
 
 ## Extracted from apps (`EXT`)
 
