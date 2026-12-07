@@ -17,6 +17,16 @@ Hyprland and other wlroots compositors stop sending frame callbacks to a window 
 
 `native_options()` turns vsync off when the app runs on Wayland (`WAYLAND_DISPLAY` or `WAYLAND_SOCKET` set, the way winit picks its backend): glow swaps without waiting, wgpu presents `AutoNoVsync`. X11, Windows and macOS keep vsync. egui still paints only when asked, so an idle window costs nothing. With wgpu, winit still holds each redraw until the next frame callback, so a visible window keeps the display rate; glow has no such hold, so a glow app that repaints every frame paces itself with `request_repaint_after`.
 
+## Input method echoes
+
+With a text field focused, egui-winit sends the field's place to the input method on every frame that had input. fcitx5 behind Hyprland answers each time, and winit turns the answer into an empty `Preedit`, which is input again: the app repaints without end while a field has the focus. `ImeEchoFilter` drops those empty preedits and commits while nothing is being composed (PLT-17). Run it from the app's raw input hook; `ve_app::Shell` already does:
+
+```rust
+fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+    self.ime.filter(raw); // self.ime: ve_native::ImeEchoFilter
+}
+```
+
 ## Features
 
 | Feature | Sets |

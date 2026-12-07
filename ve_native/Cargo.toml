@@ -19,6 +19,8 @@ glow = ["dep:eframe", "eframe/glow"]
 wgpu = ["dep:eframe", "eframe/wgpu_no_default_features"]
 
 [dependencies]
+# ImeEchoFilter works on egui's raw input
+egui = { workspace = true }
 # Wayland support on, since the options exist for it; X11 and the rest stay the app's choice.
 eframe = { workspace = true, features = ["wayland"], optional = true }
 

@@ -212,6 +212,10 @@ impl eframe::App for App {
         eframe::App::persist_egui_memory(&self.shell)
     }
 
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        eframe::App::raw_input_hook(&mut self.shell, ctx, raw_input);
+    }
+
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
         eframe::App::clear_color(&self.shell, visuals)
     }

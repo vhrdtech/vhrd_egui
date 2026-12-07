@@ -4,6 +4,8 @@
 //!   with (features `glow`, `wgpu`). The app fills in its viewport and renderer on top:
 //!   `NativeOptions { viewport, renderer, ..ve_native::native_options() }`.
 //! - [`Session`]: whether the app runs on Wayland, read from the environment the way winit picks its backend.
+//! - [`ImeEchoFilter`]: drops the input method's empty preedits from the raw input, which on Wayland would
+//!   repaint a window with a focused text field without end (PLT-17).
 //!
 //! # Why vsync is off on Wayland
 //!
@@ -16,6 +18,10 @@
 //! rate. glow has no such hold: a glow app that repaints every frame paces itself with `request_repaint_after`.
 
 use std::ffi::OsString;
+
+mod ime;
+
+pub use ime::ImeEchoFilter;
 
 /// The display server the app's window lands on, as far as vsync is concerned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -195,6 +195,16 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Not carried over from eframe's defaults: `links`, `web_screen_reader` and `winit/default` (apps choose them).
   - Left: tests and examples of `ve_app`, tests of `ve_settle` and `ve_demo` use `egui_kittest/eframe`, which turns
     AccessKit on in their dev builds.
+- 🚧 **PLT-17 ime-echo-filter**: `ve_native::ImeEchoFilter` drops the input method's empty preedits and commits
+  while nothing is being composed, so an echo no longer counts as input that paints the next frame.
+  - Cause: with a text field focused, egui-winit sends the field's place to the input method on every frame with
+    input. fcitx5 behind Hyprland answers each time, and winit turns the answer into an empty `Preedit`. The app
+    repaints without end while a field has the focus; heavy frames then starve the loop into "not responding".
+  - An empty one that ends a composition passes, so cancelling one still clears it.
+  - `ve_app::Shell` runs it from `eframe::App::raw_input_hook`; a wrapper forwards that hook (`ve_demo`'s `App`).
+  - Code: `ve_native/src/ime.rs`, `ve_app/src/lib.rs`, `ve_demo/src/lib.rs`. Tests: unit tests in `ime.rs`.
+  - Left: the template's `App` (`egui_app_skill/templates/src/app.rs.j2`) does not run it yet.
+  - No test drives a real input method.
 
 ## Widgets (`WID`)
 
