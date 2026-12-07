@@ -2571,6 +2571,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   reduced motion shows it at its row at once. Panel list (so the nav list and right list), the rail's active item and the command palette's plate (CHR-19).
   - The marker is one shape painted under the rows; the glide runs on the offset from the top of the content, so
     scrolling carries it. `Glide` no longer repaints for a jump (from = to).
+  - As the playground's side menu: the list's plate is inset from the sides with radius m, its bar on the panel's
+    edge outside the plate, the picked row's icon in `primary` (3:1 on the plate); hover grounds share the radius.
   - Code: `ve_theme/src/panel/glide.rs`, `ve_theme/src/panel/list.rs` (`draw`), `ve_theme/src/panel/rail.rs`, `ve_theme/src/command_palette/draw.rs` (`list`).
   - Tests: `ve_theme/tests/props/nav_glide.rs`, `ve_theme/tests/ui/command_palette.rs`
     (`the_selection_plate_glides_between_rows`).

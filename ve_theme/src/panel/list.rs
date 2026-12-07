@@ -305,13 +305,14 @@ pub(crate) fn draw<K: RowKey>(ui: &mut Ui, cx: &mut ListCx<'_, K>, flat: &Flat<'
                 pos2(x.min + cx.t.space.s, top),
                 pos2(x.max - cx.t.space.s, top + h),
             );
+            // a rounded plate inset from the sides, the bar on the panel's edge outside it
             glide::paint(
                 ui.painter(),
                 slot,
                 &cx.t,
                 plate,
-                cx.t.radius.s,
-                Some(plate.min.x),
+                cx.t.radius.m,
+                Some(x.min),
             );
         }
         for i in range {
@@ -553,12 +554,12 @@ fn background(ui: &Ui, t: &Tokens, rect: Rect, ground: Ground, flash: f32) {
         Ground::Hovered => t.colors.hover,
         Ground::Plain => Color32::TRANSPARENT,
     };
-    fill(p, rect, t.radius.s, base);
+    fill(p, rect, t.radius.m, base);
     if flash > 0.0 {
         fill(
             p,
             rect,
-            t.radius.s,
+            t.radius.m,
             t.colors.focus.gamma_multiply(t.chrome.flash * flash),
         );
     }
@@ -602,7 +603,8 @@ fn contents<K: RowKey>(
     if let Some(icon) = &row.icon {
         let side = t.space.xl;
         let icon_ink = if row.selected && ink == Ink::Normal {
-            color
+            // the picked row's icon in the accent, kept visible on the plate
+            crate::contrast::ensure_contrast(t.colors.primary, t.colors.selection, color, 3.0)
         } else {
             t.colors.text_muted
         };

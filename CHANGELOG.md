@@ -16,6 +16,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `GradientButton`: a plain button at rest; the label turns light only over the gradient (THM-28).
 - `loading`: spinner track and round head, ring `primary` → `primary_2` with round ends and %, pill skeleton lines (THM-30).
 
+- Panel lists: rounded selection plate, its bar on the panel's edge, the picked row's icon in `primary` (CHR-20).
 - `ve_frame` glow edge: the light turns from `primary` to `primary_2` as it falls off (FRM-20).
 
 ### Fixed
