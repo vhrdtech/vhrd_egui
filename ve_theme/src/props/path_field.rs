@@ -8,7 +8,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use egui::text::{CCursor, CCursorRange, LayoutJob, TextWrapping};
+use egui::text::{LayoutJob, TextWrapping};
 use egui::{
     Align, Color32, CornerRadius, Galley, Id, Key, Margin, Pos2, Rect, Response, Sense, Shape,
     Stroke, StrokeKind, TextEdit, Ui, UiBuilder, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
@@ -30,7 +30,8 @@ type Validate<'a> = Box<dyn Fn(&str) -> Result<(), String> + 'a>;
 /// - Every step but the last is a link: a click returns the path through that step in
 ///   [`PathFieldResponse::picked`]; what to do with it (go there, open it) is the caller's. The last step is
 ///   plain text.
-/// - A click past the steps, or F2 while the field has focus, edits the whole path as text: Enter applies it
+/// - A click on the last step (the cursor goes to the char clicked), past the steps (the cursor at the end), or
+///   F2 while the field has focus, edits the whole path as text: Enter applies it
 ///   through the caller's [`PathField::validate`], Esc keeps the old one. A refused path keeps the box open with
 ///   the reason in the line under the field, which is reserved whenever there is a `validate`, so nothing jumps.
 /// - When the steps do not fit, the middle ones fold into a `…` step whose menu lists them all; the first step
@@ -82,6 +83,20 @@ struct PathEdit {
     text: String,
     error: Option<String>,
     focused: bool,
+    /// Where the click that opened the box put the cursor; `None`: at the end.
+    cursor: Option<usize>,
+}
+
+/// The last step as drawn, in egui memory under the field's id, so a click on its text opens the edit box with
+/// the cursor at the char clicked.
+#[derive(Clone)]
+struct LastStep {
+    galley: Arc<Galley>,
+    origin: Pos2,
+    /// The path's char where the step starts.
+    first_char: usize,
+    /// The step's length in chars (its galley may be cut with `…`).
+    chars: usize,
 }
 
 /// One step of a path: its text and the byte where it ends, so `&path[..end]` is the path through it.
@@ -251,8 +266,18 @@ impl<'a> PathField<'a> {
             && (response.clicked()
                 || (response.has_focus() && ui.input(|i| i.key_pressed(Key::F2))))
         {
+            // a click on the last step's text puts the cursor there, anywhere else at the end
+            let cursor = response
+                .interact_pointer_pos()
+                .filter(|_| response.clicked())
+                .zip(ui.data(|d| d.get_temp::<LastStep>(id.with("last"))))
+                .and_then(|(pos, last)| {
+                    let c = super::text_cursor::char_at(&last.galley, last.origin, pos)?;
+                    Some(last.first_char + c.min(last.chars))
+                });
             edit = Some(PathEdit {
                 text: self.path.clone(),
+                cursor,
                 ..PathEdit::default()
             });
         }
@@ -329,7 +354,8 @@ impl<'a> PathField<'a> {
             Tone::Warn.ink(t)
         } else if response.has_focus() || edit.is_some() {
             t.colors.focus
-        } else if response.hovered() {
+        } else if ui.rect_contains_pointer(rect) {
+            // one hover for the whole field: its steps and the browse button sit on top of it
             t.colors.line_strong
         } else {
             t.colors.line
@@ -427,7 +453,17 @@ impl<'a> PathField<'a> {
                 (true, true) => StepLook::Link,
                 (true, false) => StepLook::Current,
             };
-            let r = step_cell(ui, t, &painter, cell, key, text, look);
+            let (r, galley, origin) = step_cell(ui, t, &painter, cell, key, text, look);
+            if item == Item::Step(last) {
+                let start = steps[last].end - steps[last].name.len();
+                let step = LastStep {
+                    galley,
+                    origin,
+                    first_char: path[..start].chars().count(),
+                    chars: steps[last].name.chars().count(),
+                };
+                ui.data_mut(|d| d.insert_temp(id.with("last"), step));
+            }
             match item {
                 Item::Step(i) => {
                     let typ = if link {
@@ -513,11 +549,8 @@ impl<'a> PathField<'a> {
         if !ed.focused {
             r.request_focus();
             ed.focused = true;
-            if let Some(mut state) = TextEdit::load_state(ui.ctx(), r.id) {
-                let end = CCursor::new(ed.text.chars().count());
-                state.cursor.set_char_range(Some(CCursorRange::one(end)));
-                state.store(ui.ctx(), r.id);
-            }
+            let chars = ed.text.chars().count();
+            super::text_cursor::start_cursor(ui, r.id, chars, Some(ed.cursor.unwrap_or(chars)));
         }
         if !r.lost_focus() {
             return Some(ed);
@@ -617,7 +650,8 @@ enum StepLook {
     Off,
 }
 
-/// One step's cell: its text; a link also senses clicks and gets a hover plate in the link colour.
+/// One step's cell: its text; a link also senses clicks and gets a hover plate in the link colour. Returns the
+/// cell's response and its text as drawn, with the text's top left corner.
 fn step_cell(
     ui: &mut Ui,
     t: &Tokens,
@@ -626,7 +660,7 @@ fn step_cell(
     key: Id,
     text: &str,
     look: StepLook,
-) -> Response {
+) -> (Response, Arc<Galley>, Pos2) {
     let link = look == StepLook::Link;
     let sense = if link { Sense::click() } else { Sense::hover() };
     let r = ui.interact(cell, key, sense);
@@ -648,9 +682,9 @@ fn step_cell(
     };
     let pad = t.space.s;
     let g = step_galley(painter, text, t, color, cell.width() - 2.0 * pad);
-    let y = cell.center().y - g.size().y * 0.5;
-    painter.galley(pos2(cell.left() + pad, y), g, color);
-    r
+    let origin = pos2(cell.left() + pad, cell.center().y - g.size().y * 0.5);
+    painter.galley(origin, g.clone(), color);
+    (r, g, origin)
 }
 
 /// A step's text in body type, cut with `…` past `max_width`.
