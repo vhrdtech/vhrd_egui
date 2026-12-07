@@ -520,13 +520,20 @@ impl Group {
 
 /// A property: its name in small muted type above its input, the input as wide as the row.
 ///
+/// [`inline`](Self::inline) puts the name left and the control right on one line instead, while both fit.
+///
 /// ```ignore
 /// PropertyRow::new("Opacity").tooltip("0: the page alone, 1: the footprint hides it")
 ///     .show(ui, |ui| ui.add(ScalarField::new(&mut opacity).range(0.0..=1.0).decimals(2)));
+/// PropertyRow::new("Clip length").inline()
+///     .show(ui, |ui| ui.add(ScalarField::new(&mut secs).stepper(1.0).unit("s").width(110.0)));
 /// ```
 pub struct PropertyRow {
     label: String,
     tooltip: Option<WidgetText>,
+    inline: bool,
+    hint: Option<String>,
+    disabled_because: Option<String>,
 }
 
 impl PropertyRow {
@@ -535,6 +542,9 @@ impl PropertyRow {
         Self {
             label: label.into(),
             tooltip: None,
+            inline: false,
+            hint: None,
+            disabled_because: None,
         }
     }
 
@@ -544,22 +554,134 @@ impl PropertyRow {
         self
     }
 
-    /// Draw the name, then `add` below it.
+    /// The name left, the control right at its natural width, on one line (THM-40). The name column is as wide
+    /// as the widest inline name the pane has shown (kept in egui memory); when the pane is too narrow for the
+    /// column and the control, the row stacks like a plain one. Give the control a natural width (a stepper, a
+    /// switch, a segmented control, a `ScalarField::width`): one that fills the row leaves no room to measure.
+    pub fn inline(mut self) -> Self {
+        self.inline = true;
+        self
+    }
+
+    /// A muted line under the row, the same inline or stacked.
+    pub fn hint(mut self, text: impl Into<String>) -> Self {
+        self.hint = Some(text.into());
+        self
+    }
+
+    /// Turn the control off with the reason `why` (`None`: on). The reason shows under the row, not only on hover.
+    pub fn disabled_because(mut self, why: Option<impl Into<String>>) -> Self {
+        self.disabled_because = why.map(Into::into);
+        self
+    }
+
+    /// Draw the name, then `add` below it (inline: beside it, when it fits).
     pub fn show<R>(self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
         let t = Tokens::of_ui(ui);
+        let Self {
+            label,
+            tooltip,
+            inline,
+            hint: hint_text,
+            disabled_because,
+        } = self;
+        let enabled = disabled_because.is_none();
+        let note = disabled_because.or(hint_text);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = t.space.xs;
-            let r = ui.label(
-                RichText::new(self.label)
-                    .font(caption_font(&t))
-                    .color(t.colors.text_muted),
-            );
-            if let Some(tip) = self.tooltip {
-                r.on_hover_text(tip);
+            let add = |ui: &mut Ui| ui.add_enabled_ui(enabled, add).inner;
+            let r = if inline {
+                inline_row(ui, &t, &label, tooltip, add)
+            } else {
+                let r = ui.label(
+                    RichText::new(&label)
+                        .font(caption_font(&t))
+                        .color(t.colors.text_muted),
+                );
+                if let Some(tip) = tooltip {
+                    r.on_hover_text(tip);
+                }
+                add(ui)
+            };
+            if let Some(note) = note {
+                hint(ui, note);
             }
-            add(ui)
+            r
         })
     }
+}
+
+/// The inline form of [`PropertyRow`]: the learned name column, the control right-aligned, the stacked form when
+/// the column and the control's learned width do not fit.
+fn inline_row<R>(
+    ui: &mut Ui,
+    t: &Tokens,
+    label: &str,
+    tooltip: Option<WidgetText>,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let column_id = ui.id().with("ve_theme::PropertyRow::inline column");
+    let control_id = ui
+        .id()
+        .with(("ve_theme::PropertyRow::inline control", label));
+    let learned: f32 = ui.data(|d| d.get_temp(column_id)).unwrap_or(0.0);
+    let known: Option<f32> = ui.data(|d| d.get_temp(control_id));
+    let galley =
+        ui.painter()
+            .layout_no_wrap(label.to_owned(), caption_font(t), t.colors.text_muted);
+    let column = learned.max(galley.size().x);
+    if column > learned {
+        ui.data_mut(|d| d.insert_temp(column_id, column));
+        // Drawn again with every name in the wider column
+        ui.ctx()
+            .request_discard("ve_theme::PropertyRow: a wider name column");
+    }
+    let gap = t.space.m;
+    // Before the control has been measured the row is tried inline
+    let fits = known.is_none_or(|w| column + gap + w <= ui.available_width() + 0.5);
+    let text = galley.text().to_owned();
+    let paint_label = |ui: &mut Ui, rect: egui::Rect, r: &Response| {
+        r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+        ui.painter().galley(
+            pos2(rect.left(), rect.center().y - galley.size().y * 0.5),
+            galley.clone(),
+            t.colors.text_muted,
+        );
+    };
+    if !fits {
+        let (rect, r) = ui.allocate_exact_size(galley.size(), Sense::hover());
+        paint_label(ui, rect, &r);
+        if let Some(tip) = tooltip {
+            r.on_hover_text(tip);
+        }
+        return add(ui);
+    }
+    let h = field_height(ui, t);
+    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
+    let label_rect = egui::Rect::from_min_size(row.min, vec2(column, h));
+    let r = ui.interact(label_rect, ui.id().with(label), Sense::hover());
+    paint_label(ui, label_rect, &r);
+    if let Some(tip) = tooltip {
+        r.on_hover_text(tip);
+    }
+    let control_rect = egui::Rect::from_min_max(pos2(label_rect.right() + gap, row.top()), row.max);
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(control_rect)
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+    );
+    let inner = child.scope(add);
+    let width = inner.response.rect.width();
+    // A control that took the whole room is not natural: no width learned, the row stays inline
+    let natural = ((width - control_rect.width()).abs() > 0.5).then_some(width);
+    if let Some(w) = natural
+        && known.is_none_or(|k| (k - w).abs() > 0.5)
+    {
+        ui.data_mut(|d| d.insert_temp(control_id, w));
+        ui.ctx()
+            .request_discard("ve_theme::PropertyRow: a control's width");
+    }
+    inner.inner
 }
 
 /// Label and value pairs in two columns, read-only: what a thing is (its name, where it came from, its hash).

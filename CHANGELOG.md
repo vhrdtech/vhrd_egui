@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `motion::slide`, `Motion::of_ctx`, `Motion::progress`, `motion::reduced_in` and `duration_in` for transitions (THM-39).
+- `PropertyRow::inline`, `hint` and `disabled_because`: name left, control right, stacked when narrow (THM-40).
 
 ### Changed
 
