@@ -3,18 +3,26 @@
 //!
 //! Bounded by texture bytes ([`CACHE_BYTES_MAX`]): past it the least recently used entries go. An entry not
 //! drawn for [`CACHE_IDLE_PASSES_MAX`] passes goes too, so the sizes of a scale no longer in use are dropped.
+//!
+//! The cache is a part of the trim registry (`ve_basics::trim`, BAS-13), named [`TRIM_NAME`]: a hidden trim drops
+//! the entries the last drawn pass did not use, a pressure trim drops them all; the next frame rasterises what
+//! it draws again.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::mutex::Mutex;
 use egui::{Color32, ColorImage, Context, Id, TextureHandle, TextureOptions};
+use ve_basics::trim::{self, TrimLevel, Trimmer};
 
 use super::raster::{IconError, rasterise};
 use super::{Slot, SvgIcon};
 
 /// Texture bytes the icon cache holds at most (RGBA, 4 bytes a texel).
 pub const CACHE_BYTES_MAX: usize = 32 * 1024 * 1024;
+
+/// The icon cache's name in the trim registry's report.
+pub const TRIM_NAME: &str = "ve_theme icons";
 
 /// An entry not drawn for this many passes is dropped.
 pub const CACHE_IDLE_PASSES_MAX: u64 = 3600;
@@ -95,22 +103,53 @@ impl Cache {
             }
         }
     }
-}
 
-#[derive(Clone)]
-struct Shared(Arc<Mutex<Cache>>);
-
-impl Default for Shared {
-    fn default() -> Self {
-        Self(Arc::new(Mutex::new(Cache::new(CACHE_BYTES_MAX))))
+    /// Drops what `level` allows; returns the bytes freed. [`TrimLevel::Hidden`] keeps the entries of the
+    /// latest pass that drew icons, [`TrimLevel::Pressure`] keeps none.
+    fn trim(&mut self, level: TrimLevel) -> usize {
+        let before = self.bytes;
+        let keep_from = match level {
+            TrimLevel::Hidden => self.entries.values().map(|e| e.used_pass).max(),
+            TrimLevel::Pressure => None,
+        };
+        self.entries.retain(|_, e| {
+            let keep = keep_from.is_some_and(|p| e.used_pass >= p);
+            if !keep {
+                self.bytes -= e.bytes;
+            }
+            keep
+        });
+        before - self.bytes
     }
 }
 
-fn shared(ctx: &Context) -> Shared {
-    ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<Shared>(Id::new("ve_theme::icons::cache"))
-            .clone()
-    })
+/// The cache of one context, also its part in the trim registry.
+struct Shared(Mutex<Cache>);
+
+impl Trimmer for Shared {
+    fn name(&self) -> &str {
+        TRIM_NAME
+    }
+
+    fn bytes(&self, _ctx: &Context) -> usize {
+        self.0.lock().bytes
+    }
+
+    fn trim(&self, _ctx: &Context, level: TrimLevel) -> usize {
+        self.0.lock().trim(level)
+    }
+}
+
+/// The context's cache, made and registered for trimming on the first call.
+fn shared(ctx: &Context) -> Arc<Shared> {
+    let id = Id::new("ve_theme::icons::cache");
+    if let Some(s) = ctx.data(|d| d.get_temp::<Arc<Shared>>(id)) {
+        return s;
+    }
+    let made = Arc::new(Shared(Mutex::new(Cache::new(CACHE_BYTES_MAX))));
+    ctx.data_mut(|d| d.insert_temp(id, Arc::clone(&made)));
+    trim::register(ctx, &made);
+    made
 }
 
 fn upload(ctx: &Context, icon: &SvgIcon, px: u32) -> Result<Vec<(Slot, TextureHandle)>, IconError> {
@@ -206,5 +245,23 @@ mod tests {
         c.insert(key(20), masks(), 10, 2 + CACHE_IDLE_PASSES_MAX);
         assert!(!c.entries.contains_key(&key(16)));
         assert_eq!(c.bytes, 10);
+    }
+
+    /// A hidden trim keeps what the latest pass drew; a pressure trim drops everything.
+    #[test]
+    fn trim_levels_drop_the_idle_then_all() {
+        let mut c = Cache::new(usize::MAX);
+        c.insert(key(16), masks(), 10, 1);
+        c.insert(key(20), masks(), 20, 2);
+        c.insert(key(24), masks(), 30, 2);
+        assert_eq!(
+            c.trim(TrimLevel::Hidden),
+            10,
+            "key 16 was not drawn in pass 2"
+        );
+        assert_eq!(c.entries.len(), 2);
+        assert_eq!(c.trim(TrimLevel::Pressure), 50);
+        assert!(c.entries.is_empty());
+        assert_eq!(c.bytes, 0);
     }
 }

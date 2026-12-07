@@ -50,7 +50,7 @@ use egui::{
 use crate::Tokens;
 
 #[cfg(feature = "icons")]
-pub use cache::{CACHE_BYTES_MAX, CACHE_IDLE_PASSES_MAX, cache_bytes, raster_count};
+pub use cache::{CACHE_BYTES_MAX, CACHE_IDLE_PASSES_MAX, TRIM_NAME, cache_bytes, raster_count};
 /// The Phosphor regular glyphs: `ph::GEAR_SIX`, `ph::ICONS` (every name with its glyph).
 pub use egui_phosphor::regular as ph;
 #[cfg(feature = "icons")]
