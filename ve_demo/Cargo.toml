@@ -51,6 +51,8 @@ egui_kittest = { workspace = true, features = ["snapshot", "wgpu", "eframe"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 # perf::ManualClock: the shell's frame readout on a clock that does not move, for the snapshots
 ve_basics = { path = "../ve_basics", features = ["test-support"] }
+# resume::FakeProbe, Prefetcher::fake: no fault or swap of the test process starts a return (CHR-32)
+ve_os = { path = "../ve_os", features = ["fakes"] }
 
 [lints]
 workspace = true

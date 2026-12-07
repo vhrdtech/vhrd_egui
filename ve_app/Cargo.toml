@@ -42,6 +42,8 @@ eframe = { workspace = true, features = ["default_fonts", "persistence", "waylan
 egui_kittest = { workspace = true, features = ["eframe", "snapshot", "wgpu"] }
 ve_alloc_count = { path = "../ve_alloc_count" }
 ve_basics = { path = "../ve_basics", features = ["test-support"] }
+# resume::FakeProbe, Prefetcher::fake: no fault or swap of the test process starts a return (CHR-32)
+ve_os = { path = "../ve_os", features = ["fakes"] }
 
 [lints]
 workspace = true

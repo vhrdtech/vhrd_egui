@@ -5,8 +5,11 @@
 use egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use std::time::Duration;
 use ve_app::ve_shell::{Load, MemoryStorage};
+
 use ve_app::{Layout, Shell, ShellOptions, Slots, ViewInfo, Views};
+use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_widget::context::Context;
 
 use crate::{click, fixed, hover};
@@ -56,10 +59,15 @@ fn options() -> ShellOptions {
 #[derive(Default)]
 struct Board {
     count: std::rc::Rc<std::cell::Cell<u32>>,
+    /// Drawing a view moves this clock on so long (CHR-32).
+    cost: Option<(ManualClock, Duration)>,
 }
 
 impl Views for Board {
     fn ui(&mut self, key: &str, ui: &mut egui::Ui) {
+        if let Some((clock, took)) = &self.cost {
+            clock.advance(*took);
+        }
         match key {
             "alpha" => ui.label("Alpha body"),
             "beta" => ui.label("Beta body"),
@@ -87,18 +95,28 @@ impl Host {
 }
 
 fn harness(load: Option<MemoryStorage>) -> Harness<'static, Host> {
+    harness_with(options(), Board::default(), load)
+}
+
+fn harness_with(
+    options: ShellOptions,
+    board: Board,
+    load: Option<MemoryStorage>,
+) -> Harness<'static, Host> {
+    let mut options = Some(options);
     let host = Host {
         shell: None,
-        board: Board::default(),
+        board,
         load,
     };
     let mut h = Harness::builder()
         .with_size(vec2(1100.0, 600.0))
         .build_ui_state(
-            |ui, host: &mut Host| {
+            move |ui, host: &mut Host| {
                 let shell = host.shell.get_or_insert_with(|| {
                     let load = host.load.as_ref().map(|l| l as &dyn Load);
-                    Shell::with_load(ui.ctx(), load, Context::new(Box::new(())), options())
+                    let options = options.take().expect("the shell is made once");
+                    Shell::with_load(ui.ctx(), load, Context::new(Box::new(())), options)
                 });
                 shell.show_views(ui, Slots::new(), &mut host.board);
             },
@@ -192,5 +210,48 @@ fn the_layout_is_saved_and_restored_through_a_store() {
     assert!(
         !shell.is_view_open("gamma"),
         "still closed after the restart"
+    );
+}
+
+/// CHR-32: the first frame of a return from minimized, views that take 100 ms each under a 150 ms budget: Alpha
+/// and Beta drawn, Gamma's frame kept with "Coming back…" in it; the next frame draws Gamma.
+#[test]
+fn a_returning_app_draws_its_views_part_by_part() {
+    let clock = ManualClock::new();
+    let rec = RingRecorder::with_clock(Settings::default(), clock.clone()).expect("valid settings");
+    let mut options = options().recorder(Recorder::new(rec));
+    options.shell.resume.frame_budget = Some(Duration::from_millis(150));
+    let board = Board {
+        cost: Some((clock, Duration::from_millis(100))),
+        ..Board::default()
+    };
+    let mut h = harness_with(options, board, None);
+    let minimize = |h: &mut Harness<'_, Host>, minimized: bool| {
+        h.input_mut()
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .minimized = Some(minimized);
+    };
+    minimize(&mut h, true);
+    h.run();
+    assert!(
+        h.query_by_label("Alpha body").is_none(),
+        "hidden: the chrome alone"
+    );
+    minimize(&mut h, false);
+    h.step();
+    h.get_by_label("Alpha body");
+    h.get_by_label("Beta body");
+    assert!(h.query_by_label("Gamma count 0").is_none(), "Gamma waits");
+    h.get_by_label(ve_app::ve_shell::resume::COMING_BACK);
+    h.get_by_label("Gamma");
+    h.snapshot("views_half_warm");
+
+    h.step();
+    h.get_by_label("Gamma count 0");
+    assert!(
+        h.query_by_label(ve_app::ve_shell::resume::COMING_BACK)
+            .is_none()
     );
 }

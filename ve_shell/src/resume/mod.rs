@@ -1,19 +1,33 @@
-//! What the shell does while the person cannot see the app or the machine runs short of memory (CHR-29): it keeps
-//! the presence ([`ve_os::presence`]) and the pressure watcher ([`ve_os::psi`]), trims at
-//! [`TrimLevel::Hidden`] once the app was surely hidden for [`ResumeSettings::trim_after`], trims at
-//! [`TrimLevel::Pressure`] on a pressure edge, and tells [`crate::Shell::show_with`] to draw only the chrome while
-//! the app is surely hidden.
+//! What the shell does while the person cannot see the app, when it comes back, and when the machine runs short of
+//! memory (CHR-29, CHR-32).
+//!
+//! - [`ResumeGuard`] keeps the presence ([`ve_os::presence`]) and the return's stages ([`ve_os::resume`]): on a
+//!   return it starts the prefetch and warms the app part by part ([`part`]) under a frame budget. Apps without
+//!   the shell keep their own.
+//! - The shell adds the pressure watcher ([`ve_os::psi`]) and the trims: at [`TrimLevel::Hidden`]
+//!   once the app was surely hidden for [`ResumeSettings::trim_after`], at [`TrimLevel::Pressure`] on a pressure
+//!   edge. [`crate::Shell::show_with`] draws only the chrome while the app is surely hidden.
+
+mod guard;
+mod page;
+mod warm;
 
 use std::time::{Duration, Instant};
 
-use egui::{Event, Grid, Ui, ViewportId};
+use egui::{Grid, Ui};
 use ve_basics::trim::TrimLevel;
-use ve_os::presence::{Certainty, Facts, Presence, PresenceSettings, Tracker, ViewportFacts};
+use ve_os::PrefetchSettings;
+use ve_os::presence::{Presence, PresenceSettings};
 use ve_os::psi::{Snapshot, Watch, Watcher, WatcherSettings};
+use ve_os::resume::Rules;
 use ve_theme::UiExt;
 
-/// When the shell trims and what it watches (CHR-29).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub use guard::{OverBudget, ResumeGuard};
+pub(crate) use page::{ComingBack, coming_back_settings};
+pub use warm::{COMING_BACK, part};
+
+/// When the shell trims, what it watches, and how the app comes back (CHR-29, CHR-32).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ResumeSettings {
     /// Trim at [`TrimLevel::Hidden`] once the app was surely hidden this long; `None`: never on its own.
     pub trim_after: Option<Duration>,
@@ -25,7 +39,17 @@ pub struct ResumeSettings {
     pub pressure: Option<WatcherSettings>,
     /// At most one pressure trim within this time; edges in between are counted, not trimmed for.
     pub pressure_trim_gap: Duration,
+    /// While a return warms, parts not drawn since it started are drawn only while the frame took less than
+    /// this (250 ms); `None`: every part at once.
+    pub frame_budget: Option<Duration>,
+    /// When a return starts and the longest warming ([`Rules::warm_max`]).
+    pub rules: Rules,
+    /// Bring swapped memory back on a return ([`ve_os::Prefetch`]); `None`: off.
+    pub prefetch: Option<PrefetchSettings>,
 }
+
+/// The frame budget of a warming: a frame a person still reads as an answer to the switch.
+pub const FRAME_BUDGET_DEFAULT: Duration = Duration::from_millis(250);
 
 impl Default for ResumeSettings {
     fn default() -> Self {
@@ -35,17 +59,16 @@ impl Default for ResumeSettings {
             hyprland: true,
             pressure: Some(WatcherSettings::default()),
             pressure_trim_gap: Duration::from_secs(30),
+            frame_budget: Some(FRAME_BUDGET_DEFAULT),
+            rules: Rules::default(),
+            prefetch: Some(PrefetchSettings::default()),
         }
     }
 }
 
-/// The presence and the pressure watcher, kept from frame to frame.
-#[derive(Default)]
+/// The guard, the pressure watcher and the trims, kept from frame to frame.
 pub(crate) struct Resume {
-    tracker: Option<Tracker>,
-    facts: Facts,
-    /// The listener, once looked for.
-    hyprland: Option<Option<ve_os::hyprland::Hyprland>>,
+    pub(crate) guard: ResumeGuard,
     /// The watcher, once started or given ([`crate::ShellOptions::pressure_watcher`]).
     pressure: Option<Watcher>,
     pressure_tried: bool,
@@ -56,28 +79,21 @@ pub(crate) struct Resume {
     edges_skipped: u64,
     /// A Hidden trim ran in this stretch of sure Hidden.
     hidden_trimmed: bool,
-    /// The wake-up asked for, so a frame asks again only for an earlier one.
-    wake_at: Option<Instant>,
-}
-
-/// One user event: what makes the app used, not just running.
-fn is_input(event: &Event) -> bool {
-    matches!(
-        event,
-        Event::Key { .. }
-            | Event::Text(_)
-            | Event::PointerButton { .. }
-            | Event::PointerMoved(_)
-            | Event::MouseWheel { .. }
-            | Event::Touch { .. }
-            | Event::Zoom(_)
-            | Event::Paste(_)
-            | Event::Copy
-            | Event::Cut
-    )
 }
 
 impl Resume {
+    pub(crate) fn new(guard: ResumeGuard) -> Self {
+        Self {
+            guard,
+            pressure: None,
+            pressure_tried: false,
+            edges_seen: 0,
+            last_pressure_trim: None,
+            edges_skipped: 0,
+            hidden_trimmed: false,
+        }
+    }
+
     /// A watcher the app made instead of the one the settings start.
     pub(crate) fn give_pressure(&mut self, pressure: Watcher, ctx: &egui::Context) {
         let wake = ctx.clone();
@@ -88,26 +104,23 @@ impl Resume {
 
     /// The presence now.
     pub(crate) fn presence(&self) -> Option<Presence> {
-        self.tracker.as_ref().map(Tracker::presence)
+        self.guard.presence()
     }
 
     /// The app is hidden and a sure source says so: draw no widgets.
     pub(crate) fn surely_hidden(&self) -> bool {
-        self.presence().is_some_and(|p| p.surely_hidden())
+        self.guard.surely_hidden()
     }
 
-    /// Take this frame's facts; returns the trims due. `fresh_input` says the context's input is this frame's
-    /// (a ui pass, its first), not one left from the last pass.
+    /// Take this frame's facts with `settings`; returns the trims due. `fresh_input` says the context's input is
+    /// this frame's (a ui pass, its first), not one left from the last pass.
     pub(crate) fn frame(
         &mut self,
         ctx: &egui::Context,
-        settings: &ResumeSettings,
+        settings: ResumeSettings,
         fresh_input: bool,
     ) -> [Option<TrimLevel>; 2] {
         let now = Instant::now();
-        if settings.hyprland && self.hyprland.is_none() {
-            self.hyprland = Some(ve_os::hyprland::for_context(ctx));
-        }
         if let (Some(p), false) = (settings.pressure, self.pressure_tried) {
             self.pressure_tried = true;
             let pressure = Watcher::start(&p);
@@ -115,44 +128,16 @@ impl Resume {
             pressure.set_wake(move || wake.request_repaint());
             self.pressure = Some(pressure);
         }
-        let input =
-            fresh_input && ctx.input(|i| i.pointer.is_moving() || i.events.iter().any(is_input));
-        if input {
-            self.facts.last_input = Some(now);
-        }
-        self.facts.viewport = ctx.input(|i| {
-            i.raw
-                .viewports
-                .get(&ViewportId::ROOT)
-                .map(ViewportFacts::from)
-                .unwrap_or_default()
-        });
-        self.facts.desktop = self
-            .hyprland
-            .as_ref()
-            .and_then(Option::as_ref)
-            .filter(|_| settings.hyprland)
-            .and_then(ve_os::hyprland::Hyprland::desktop);
-        let tracker = self.tracker.get_or_insert_with(|| Tracker::new(now));
-        tracker.update(now, &self.facts, &settings.presence);
-        let presence = tracker.presence();
-        if let Some(wait) = tracker.next_change_in(now, &self.facts, &settings.presence) {
-            self.wake(ctx, now, wait);
-        }
+        self.guard.set_settings(settings);
+        self.guard.frame_with(ctx, fresh_input);
+        let presence = self
+            .guard
+            .presence()
+            .expect("the guard's frame made the tracker");
         [
-            self.hidden_trim(ctx, settings, presence, now),
-            self.pressure_trim(settings, now),
+            self.hidden_trim(ctx, &settings, presence, now),
+            self.pressure_trim(&settings, now),
         ]
-    }
-
-    /// Wake in `wait`, unless an earlier wake-up is asked for already.
-    fn wake(&mut self, ctx: &egui::Context, now: Instant, wait: Duration) {
-        let at = now + wait;
-        if self.wake_at.is_some_and(|asked| asked > now && asked <= at) {
-            return;
-        }
-        self.wake_at = Some(at);
-        ctx.request_repaint_after(wait);
     }
 
     fn hidden_trim(
@@ -172,7 +157,7 @@ impl Resume {
         }
         let hidden_for = now.saturating_duration_since(presence.since);
         if hidden_for < after {
-            self.wake(ctx, now, after - hidden_for);
+            self.guard.wake(ctx, now, after - hidden_for);
             return None;
         }
         self.hidden_trimmed = true;
@@ -196,52 +181,19 @@ impl Resume {
         Some(TrimLevel::Pressure)
     }
 
-    /// The Debug window's section: the presence and each source's report, the pressure files and edges.
+    /// The Debug window's sections: coming back (the stage, the prefetch, the frame budget), then the presence
+    /// and each source's report, the trim state, the pressure files and edges.
     pub(crate) fn debug(&self, ui: &mut Ui, settings: &ResumeSettings) {
+        ui.collapsing("Coming back", |ui| self.guard.stage_ui(ui));
         ui.collapsing("Presence and pressure", |ui| {
-            self.presence_ui(ui, settings);
+            self.guard.presence_ui(ui);
+            self.trim_ui(ui, settings);
             ui.separator();
             self.pressure_ui(ui, settings);
         });
     }
 
-    fn presence_ui(&self, ui: &mut Ui, settings: &ResumeSettings) {
-        let Some(tracker) = &self.tracker else {
-            ui.muted_label("No frame yet");
-            return;
-        };
-        let p = tracker.presence();
-        let sure = match p.certainty {
-            Certainty::Sure => "sure",
-            Certainty::Guess => "a guess",
-        };
-        ui.label(format!(
-            "Presence: {} ({sure}, by the {}), for {}",
-            p.state.name(),
-            p.source.name(),
-            seconds(p.since.elapsed())
-        ));
-        Grid::new("ve_shell_presence_sources")
-            .num_columns(3)
-            .striped(true)
-            .show(ui, |ui| {
-                for r in tracker.reports() {
-                    ui.label(r.source.name());
-                    ui.label(match (r.state, r.certainty) {
-                        (None, _) => "unknown".to_owned(),
-                        (Some(s), Certainty::Sure) => s.name().to_owned(),
-                        (Some(s), Certainty::Guess) => format!("{} (guess)", s.name()),
-                    });
-                    let why = if r.source == ve_os::presence::Source::Desktop && !settings.hyprland
-                    {
-                        "off in the settings"
-                    } else {
-                        r.why
-                    };
-                    ui.muted_label(why);
-                    ui.end_row();
-                }
-            });
+    fn trim_ui(&self, ui: &mut Ui, settings: &ResumeSettings) {
         let trim = match settings.trim_after {
             Some(after) if self.hidden_trimmed => {
                 format!("Trimmed after {} surely hidden", seconds(after))

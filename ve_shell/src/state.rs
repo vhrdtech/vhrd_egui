@@ -53,6 +53,9 @@ pub(crate) struct State {
     /// The UI scale and the scroll speeds (CHR-24, CHR-25).
     #[serde(default)]
     pub(crate) view: crate::ViewSettings,
+    /// The person's changes to how the app comes back (CHR-32).
+    #[serde(default)]
+    pub(crate) coming_back: crate::resume::ComingBack,
 }
 
 /// Which of the shell's windows are open.
@@ -91,6 +94,7 @@ impl State {
             windows: OpenWindows::default(),
             colors: ve_theme::ColorSource::default(),
             view: crate::ViewSettings::default(),
+            coming_back: crate::resume::ComingBack::default(),
         }
     }
 

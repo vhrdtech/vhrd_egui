@@ -48,6 +48,12 @@ fn fixed() -> ve_app::ShellOptions {
     // Neither the desktop's Hyprland nor the machine's memory pressure decides a test.
     options.shell.resume.hyprland = false;
     options.shell.resume.pressure = None;
+    // Nor the process's faults and swap, nor a prefetch of its memory (CHR-32).
+    options.shell.resume_guard = Some(
+        ve_app::ve_shell::ResumeGuard::new(options.shell.resume)
+            .with_probe(Box::new(ve_os::resume::FakeProbe::new()))
+            .with_prefetcher(ve_os::resume::Prefetcher::fake().0),
+    );
     let rec =
         RingRecorder::with_clock(Settings::default(), ManualClock::new()).expect("valid settings");
     options

@@ -11,7 +11,7 @@ use ve_theme::split::Split;
 use ve_theme::topbar::TopBarOutput;
 
 pub(crate) type Draw<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
-type DrawOnce<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
+pub(crate) type DrawOnce<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
 
 /// An item of the top bar's left or right slot: its name in the menu when it folds, its width, its closure.
 pub(crate) struct TopItem<'a> {

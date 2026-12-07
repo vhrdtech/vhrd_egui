@@ -2814,8 +2814,25 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `pressure`, `pressure_trim_gap`); `ShellOptions::pressure_watcher` takes a watcher the app made (tests: a fake).
   - The Debug window's *Presence and pressure* section: the presence, sure or a guess, each source's report, the
     trim state; each pressure file watched or why not, its edges and averages.
-  - Code: `ve_shell/src/resume.rs`, `ve_shell/src/lib.rs` (`logic_with`). Tests: `ve_shell/tests/it/resume.rs`,
+  - Code: `ve_shell/src/resume/mod.rs`, `ve_shell/src/lib.rs` (`logic_with`). Tests: `ve_shell/tests/it/resume.rs`,
     `ve_app/tests/ui.rs` (`surely_hidden_runs_widget_logic_without_ui`).
+- ✅ **CHR-32 shell-coming-back**: a return from hidden or swapped out (OS-9) answers at once: the chrome first,
+  then the app part by part under a frame budget.
+  - `ResumeGuard` keeps the presence, the stage (`Warming`, then `Full`), the prefetch (OS-7) started on the
+    return's edge, and the warm gate. Hyprland's shown event starts the prefetch early, before the first frame.
+    The shell keeps one; an app without the shell keeps its own and calls `frame` once per frame.
+  - `resume::part(ui, id, add)`: while warming, a part not drawn since the return is drawn only while the frame
+    took less than `frame_budget` (250 ms), at least one new part a frame; the rest show a muted "Coming back…"
+    with a tooltip, frame chrome kept. ve_app gates each tile's body, the shell each side of the app's centre.
+  - `ResumeSettings` gained `frame_budget`, `rules` (the causes, `warm_max`) and `prefetch`; the Settings window's
+    *Coming back* category changes part by part, the budget, the longest warming and the prefetch, saved with the
+    shell's state.
+  - Every frame whose time on the recorder reached the budget is counted (`OverBudget`); the Debug window's
+    *Coming back* section shows the stage, its cause, the returns, the parts warm and waiting, the prefetch and
+    the frames over the budget.
+  - Code: `ve_shell/src/resume/` (`guard.rs`, `warm.rs`, `page.rs`), `ve_app/src/tiles.rs` (`framed`). Tests:
+    `ve_shell/tests/it/resume.rs` (each cause, each end, a costly part, an app without the shell, Settings),
+    `ve_app/tests/ui/views.rs` (`a_returning_app_draws_its_views_part_by_part`, snapshot `views_half_warm.png`).
 
 ## Bit layouts (`BITS`)
 

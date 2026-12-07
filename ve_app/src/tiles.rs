@@ -386,11 +386,14 @@ pub(crate) fn framed(
         .bare(in_tile)
         .header_shown(!in_tile);
     f.show_area(ui, frame, |ui, area| {
-        let _g = rec.map(|r| r.scope_of(spec.base_title, instance));
-        match &spec.view {
-            Some(key) => views.ui(key, ui),
-            None => widget.ui_sized(ui, cx, widget_id, area.size, area.height),
-        }
+        // A part of a return's warming (CHR-32): the frame stays, the body may wait for a frame with room.
+        ve_shell::resume::part(ui, widget_id, |ui| {
+            let _g = rec.map(|r| r.scope_of(spec.base_title, instance));
+            match &spec.view {
+                Some(key) => views.ui(key, ui),
+                None => widget.ui_sized(ui, cx, widget_id, area.size, area.height),
+            }
+        });
     })
     .action
 }
