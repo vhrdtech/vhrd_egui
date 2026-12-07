@@ -297,7 +297,10 @@ fn steady_column_link_truncates_keeps_neighbours_and_clicks() {
     let close = h.get_by_label("close").rect();
     assert!(close.max.x <= 300.0, "close button off screen: {close:?}");
     h.get_by_label("slug");
-    h.hover_at(pos2(20.0, 18.0));
+    let cell = h.get_by_label_contains("an-extremely").rect();
+    assert!(cell.width() > 20.0, "the name cell has no width: {cell:?}");
+    h.hover_at(cell.center());
+    // 0.25 s of the harness's own clock per step; the tooltip opens after 0.5 s still
     for _ in 0..8 {
         h.step();
     }

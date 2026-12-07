@@ -22,6 +22,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - Running the gallery's loaders no longer panics in wgpu: `paint::fill` skips a rectangle narrower than one pixel (THM-24).
 - The gallery's Motion section: a click on the fade swatch or the toggle knob flips Animate (THM-23).
 - Status badges read clearly: brand soft fill and line, bold caption at 7:1, in dark and light (THM-4).
+- `ve_dash` tests: sparkline snapshots keep their axis labels and readout; hover tests pass alone and in the workspace (DASH-27).
 
 ## [0.47.0] - 2026-12-07
 

@@ -397,12 +397,12 @@ status colours always come with a text label.
   - Code: `ve_dash/src/column.rs`, `ve_dash/src/info.rs`, `ve_dash/src/steady.rs`; shown in ve_demo's Dashboard page.
   - Tests: `ve_dash/tests/ui.rs` (`steady_column_aligns_rows_and_truncates`, `steady_of_keeps_the_widest`,
     `info_icon_shows_its_tooltip`, `steady_column_link_truncates_keeps_neighbours_and_clicks`).
-- 🐛 **DASH-27 hover-tests-flaky**: hover and tooltip tests of `ve_dash/tests/ui.rs` fail now and then, also on
-  main: `steady_column_link_truncates_keeps_neighbours_and_clicks` (no tooltip "opens the view" after 8 steps)
-  most often, `sparkline_time_axis` and `sparkline_color_by_value_and_readout_flips` at times. Seen on 6 Dec 2026
-  while other builds loaded the PC; the code under test was unchanged, so timing in the tests is the suspect.
-  On 7 Dec 2026 both sparkline tests failed on every run on main at 0.47.0, alone and unloaded: the hover readout
-  shows in the frame the snapshot expects without it.
+- ✅ **DASH-27 hover-tests-flaky**: the hover and tooltip tests of `ve_dash/tests/ui.rs` pass on every run, alone
+  and in the workspace. The cause was missing fonts, not timing: before PLT-16, `ve_dash` tested alone built egui
+  without `default_fonts`, so every glyph was blank. `steady_column_link_truncates_keeps_neighbours_and_clicks`
+  then hovered a cell of no width, and the `sparkline_axis` and `sparkline_gradient` snapshots were recorded
+  without their axis labels and readout. The snapshots are re-recorded with text; `harness_has_egui_fonts` fails
+  when egui lacks its fonts; the steady column test hovers the cell's own rectangle.
 - ✅ **DASH-15 action-chip**: `ActionChip`, a clickable text chip (language switch, mode toggles) that lights up
   under the pointer and presses in.
   - Rounded background, pointing-hand cursor, tooltip, `min_width` for a learned width, `active` for a switched-on
