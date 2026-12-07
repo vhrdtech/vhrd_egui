@@ -21,8 +21,23 @@ pub const SWITCH_KNOB: f32 = 12.0;
 const SWITCH_STRETCH: f32 = 3.0;
 /// Edge of a [`Checkbox`] box, points.
 pub const CHECKBOX_BOX: f32 = 14.0;
+/// Edge of the check box in a [`ToggleChip`](super::ToggleChip), points: the pill is lower than a row.
+pub(super) const CHIP_BOX: f32 = 12.0;
 /// The smallest a checkbox box gets before it bounces up on checking, as a fraction of its size.
 const BOUNCE_FROM: f32 = 0.8;
+/// How much a pressed check box squashes: wider and lower by this fraction of its size each, as the
+/// switch's knob stretches by [`SWITCH_STRETCH`].
+const CHECKBOX_SQUASH: f32 = 0.15;
+
+/// How far the pointer pressing the control has pushed it in, 0..=1, over the hover time: the press feel
+/// the switch and the check box share.
+pub(super) fn press(ui: &Ui, r: &Response, enabled: bool) -> f32 {
+    motion::fade(
+        ui,
+        r.id.with("press"),
+        enabled && r.is_pointer_button_down_on(),
+    )
+}
 
 /// The part of a polyline drawn when it has been traced `progress` (0..=1) of its length: the points up to the
 /// cut and the cut itself, so a mark draws itself stroke by stroke.
@@ -161,11 +176,7 @@ impl Widget for Switch<'_> {
         let id = r.id;
         let k = motion::toggle(ui, id.with("on"), on);
         let hover = motion::fade(ui, id.with("hover"), enabled && r.hovered());
-        let press = motion::fade(
-            ui,
-            id.with("press"),
-            enabled && r.is_pointer_button_down_on(),
-        );
+        let press = press(ui, &r, enabled);
         let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.45) };
         let p = ui.painter();
 
@@ -308,62 +319,103 @@ impl Widget for Checkbox<'_> {
             r.mark_changed();
         }
         let on = *self.on;
-        let checked = on && !self.indeterminate;
-        let id = r.id;
-        let k_on = motion::toggle(ui, id.with("on"), checked);
-        let k_bar = motion::toggle(ui, id.with("bar"), self.indeterminate);
-        let hover = motion::fade(ui, id.with("hover"), enabled && r.hovered());
-        let filled = k_on.max(k_bar);
-        // Bounce: the box starts small and springs past its size while the mark draws.
-        let scale = if checked {
-            BOUNCE_FROM + (1.0 - BOUNCE_FROM) * Easing::BackOut.apply(k_on)
-        } else {
-            1.0
+        let look = CheckLook {
+            checked: on && !self.indeterminate,
+            indeterminate: self.indeterminate,
+            enabled,
+            focused: r.has_focus(),
+            hover: motion::fade(ui, r.id.with("hover"), enabled && r.hovered()),
+            press: press(ui, &r, enabled),
         };
-        let b = Rect::from_center_size(cell.center(), cell.size() * scale);
-        let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.45) };
-        let p = ui.painter();
-        let outline = t
-            .colors
-            .line_strong
-            .lerp_to_gamma(t.colors.text_muted, hover)
-            .lerp_to_gamma(t.colors.primary, filled);
-        p.rect(
-            b,
-            CornerRadius::same(t.radius.s),
-            dim(input_fill(&t, theme).lerp_to_gamma(t.colors.primary, filled)),
-            Stroke::new(t.stroke.thin, dim(outline)),
-            StrokeKind::Inside,
-        );
-        if r.has_focus() && enabled {
-            p.rect_stroke(
-                b.expand(t.stroke.thick),
-                CornerRadius::same(t.radius.s + t.stroke.thick as u8),
-                Stroke::new(t.stroke.thick, t.colors.focus),
-                StrokeKind::Inside,
-            );
-        }
-        let ink = dim(t.legible(t.colors.text, t.colors.primary));
-        if k_on > 0.0 {
-            p.add(Shape::line(
-                trace(&check_points(b), k_on),
-                Stroke::new(t.stroke.medium + 0.5, ink),
-            ));
-        }
-        if k_bar > 0.0 {
-            let half = b.width() * 0.25 * k_bar;
-            p.line_segment(
-                [
-                    pos2(b.center().x - half, b.center().y),
-                    pos2(b.center().x + half, b.center().y),
-                ],
-                Stroke::new(t.stroke.medium + 0.5, ink),
-            );
-        }
+        paint_check_box(ui, &t, theme, cell, r.id, look);
 
         let label = self.common.label.text().to_owned();
         r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, enabled, on, &label));
         self.common.finish(r)
+    }
+}
+
+/// What a check box shows, for [`paint_check_box`].
+#[derive(Clone, Copy)]
+pub(super) struct CheckLook {
+    /// Ticked: the mark draws itself.
+    pub checked: bool,
+    /// The bar of "some, not all".
+    pub indeterminate: bool,
+    /// Off: dimmed.
+    pub enabled: bool,
+    /// Keyboard focus: the focus ring.
+    pub focused: bool,
+    /// The hover fade, 0..=1.
+    pub hover: f32,
+    /// The press fade, 0..=1: the box squashes.
+    pub press: f32,
+}
+
+/// Paint a check box in `cell`: the box fills and its mark draws itself over the toggle time, it bounces once
+/// on checking and squashes while pressed. Its animations are keyed by `id`. A [`Checkbox`] and the box of a
+/// [`ToggleChip`](super::ToggleChip) are drawn by it.
+pub(super) fn paint_check_box(
+    ui: &Ui,
+    t: &Tokens,
+    theme: egui::Theme,
+    cell: Rect,
+    id: Id,
+    look: CheckLook,
+) {
+    let k_on = motion::toggle(ui, id.with("on"), look.checked);
+    let k_bar = motion::toggle(ui, id.with("bar"), look.indeterminate);
+    let filled = k_on.max(k_bar);
+    // Bounce: the box starts small and springs past its size while the mark draws.
+    let scale = if look.checked {
+        BOUNCE_FROM + (1.0 - BOUNCE_FROM) * Easing::BackOut.apply(k_on)
+    } else {
+        1.0
+    };
+    let squash = CHECKBOX_SQUASH * look.press;
+    let size = cell.size() * scale * vec2(1.0 + squash, 1.0 - squash);
+    let b = Rect::from_center_size(cell.center(), size);
+    let enabled = look.enabled;
+    let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.45) };
+    let p = ui.painter();
+    let radius = CornerRadius::same(t.radius.s);
+    let outline = t
+        .colors
+        .line_strong
+        .lerp_to_gamma(t.colors.text_muted, look.hover)
+        .lerp_to_gamma(t.colors.primary, filled);
+    p.rect(
+        b,
+        radius,
+        dim(input_fill(t, theme).lerp_to_gamma(t.colors.primary, filled)),
+        Stroke::new(t.stroke.thin, dim(outline)),
+        StrokeKind::Inside,
+    );
+    if look.focused && enabled {
+        p.rect_stroke(
+            b.expand(t.stroke.thick),
+            CornerRadius::same(t.radius.s + t.stroke.thick as u8),
+            Stroke::new(t.stroke.thick, t.colors.focus),
+            StrokeKind::Inside,
+        );
+    }
+    let ink = dim(t.legible(t.colors.text, t.colors.primary));
+    let width = (t.stroke.medium + 0.5).min(b.height() * 0.15);
+    if k_on > 0.0 {
+        p.add(Shape::line(
+            trace(&check_points(b), k_on),
+            Stroke::new(width, ink),
+        ));
+    }
+    if k_bar > 0.0 {
+        let half = b.width() * 0.25 * k_bar;
+        p.line_segment(
+            [
+                pos2(b.center().x - half, b.center().y),
+                pos2(b.center().x + half, b.center().y),
+            ],
+            Stroke::new(width, ink),
+        );
     }
 }
 

@@ -24,4 +24,9 @@ disallowed-methods = [
     "std::fs::read_dir",
     "std::fs::canonicalize",
     "std::fs::set_permissions",
+    # One check box and one switch in every app (THM-45); repeated from the workspace clippy.toml.
+    { path = "egui::Ui::checkbox", reason = "use ve_theme's UiExt::check or props::Checkbox (THM-45)" },
+    { path = "egui::Ui::toggle_value", reason = "use ve_theme's UiExt::switch or props::Switch (THM-45)" },
+    { path = "egui::Checkbox::new", reason = "use ve_theme's props::Checkbox (THM-45)" },
+    { path = "egui::Checkbox::without_text", reason = "use ve_theme's props::Checkbox with an empty label (THM-45)" },
 ]

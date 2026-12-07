@@ -5,8 +5,8 @@ use std::fmt::Debug;
 use std::hash::Hash;
 
 use egui::{
-    Checkbox, ComboBox, Grid, Id, Key, Rect, Response, RichText, Sense, Stroke, StrokeKind,
-    TextEdit, Ui, vec2,
+    ComboBox, Grid, Id, Key, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui,
+    vec2,
 };
 use ve_theme::{Pair, Tokens};
 
@@ -213,7 +213,7 @@ impl<'a> FieldTable<'a> {
             Interp::Bool => {
                 let mut on = raw.as_ref().is_ok_and(|v| *v != 0);
                 let r = ui
-                    .add_enabled(enabled, Checkbox::new(&mut on, shown))
+                    .add_enabled(enabled, ve_theme::props::Checkbox::new(&mut on, shown))
                     .on_disabled_hover_text(why);
                 if r.changed() {
                     set = Some(u64::from(on));

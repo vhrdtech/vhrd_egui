@@ -17,6 +17,7 @@
 //! The helpers ask for a repaint only while something moves. Time comes from egui's input, never the OS
 //! clock, so this runs in the browser and in kittest's stepped time alike.
 
+use crate::UiExt;
 use egui::{Context, Id, Pos2, Rect, Response, Ui, Vec2, emath::easing};
 
 /// The slow-down the Debug window's switch sets.
@@ -180,7 +181,7 @@ pub fn slow_switch(ui: &mut Ui) -> Response {
     let ctx = ui.ctx().clone();
     let mut on = slow_factor(&ctx) > 1.0;
     let r = ui
-        .checkbox(&mut on, format!("Slow motion ×{SLOW_FACTOR}"))
+        .check(&mut on, format!("Slow motion ×{SLOW_FACTOR}"))
         .on_hover_text(format!(
             "Every animation of the theme's motion helpers takes {SLOW_FACTOR} times as long, to watch and tune it"
         ));
@@ -421,7 +422,7 @@ impl MotionDemo {
         );
         let row = t.chrome.text_field;
         ui.horizontal(|ui| {
-            ui.toggle_value(&mut self.on, "Animate")
+            ui.switch(&mut self.on, "Animate")
                 .on_hover_text("Turns the fade swatch and the toggle knob beside it on and off");
             let on = self.on;
             let flips = |r: Response, name: &str| {

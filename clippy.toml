@@ -1,0 +1,9 @@
+# Workspace defaults for crates without a clippy.toml of their own. Clippy reads the nearest one only, so a crate
+# with its own (the web crates) repeats the THM-45 entries below.
+disallowed-methods = [
+    # One check box and one switch in every app (THM-45): ve_theme's, animated from the motion tokens.
+    { path = "egui::Ui::checkbox", reason = "use ve_theme's UiExt::check or props::Checkbox (THM-45)" },
+    { path = "egui::Ui::toggle_value", reason = "use ve_theme's UiExt::switch or props::Switch (THM-45)" },
+    { path = "egui::Checkbox::new", reason = "use ve_theme's props::Checkbox (THM-45)" },
+    { path = "egui::Checkbox::without_text", reason = "use ve_theme's props::Checkbox with an empty label (THM-45)" },
+]

@@ -137,7 +137,7 @@ impl super::Page for Page {
                 self.messages
                     .push(Message::new(Tone::Warn, "Buffer 80 % full"));
             }
-            ui.checkbox(&mut self.paused, "Recording paused");
+            ui.check(&mut self.paused, "Recording paused");
         });
         if let Some(a) = &self.last_action {
             ui.label(format!("Action from a message: {a}"));

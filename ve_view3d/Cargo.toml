@@ -15,6 +15,7 @@ bytemuck = { version = "1.25", features = ["derive"] }
 glam = { version = "0.34", default-features = false, features = ["std", "serde", "bytemuck"] }
 serde.workspace = true
 ve_spacemouse = { path = "../ve_spacemouse", version = "0.48", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.48", default-features = false }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)

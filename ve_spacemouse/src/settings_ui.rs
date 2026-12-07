@@ -119,7 +119,7 @@ pub(crate) fn mapping_ui_from(
                 ));
                 ui.add_enabled(
                     map.raw.is_some(),
-                    egui::Checkbox::without_text(&mut map.invert),
+                    ve_theme::props::Checkbox::new(&mut map.invert, ""),
                 )
                 .on_hover_text("Reverse this direction")
                 .on_disabled_hover_text("Off: pick an axis first");

@@ -608,7 +608,7 @@ pub fn demo(ui: &mut Ui) {
     let id = ui.id().with("ve_theme::loading::demo");
     let mut run = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
     if ui
-        .checkbox(&mut run, "Run the loaders")
+        .check(&mut run, "Run the loaders")
         .on_hover_text("Off: the still forms. On: every loader repaints each frame, all in step")
         .changed()
     {

@@ -293,7 +293,7 @@ impl Settings {
             "emulated transparency: a blurred copy of the desktop wallpaper under the marks, for desktops \
              that do not blur what is behind a window",
         );
-        ui.checkbox(&mut self.glass, "Emulated transparency")
+        ui.check(&mut self.glass, "Emulated transparency")
             .on_hover_text(
                 "draw a blurred, dimmed copy of the desktop wallpaper behind the grid, so the window looks \
                  like frosted glass also where the compositor does not blur",
@@ -321,7 +321,7 @@ impl Settings {
         .on_disabled_hover_text("off: emulated transparency is not turned on");
 
         ui.section_header("Motion", "the slow drift and how often it repaints");
-        ui.checkbox(&mut self.reduced_motion, "Reduced motion")
+        ui.check(&mut self.reduced_motion, "Reduced motion")
             .on_hover_text(
                 "freeze the backdrop: no drift, no pointer lens, no ripples, no fades; frames still gather light",
             );
@@ -458,13 +458,13 @@ impl Settings {
             "Notices",
             "rings from a widget that needs a look while it is out of view, and an arrow toward it",
         );
-        ui.checkbox(&mut self.notify, "Notices").on_hover_text(
+        ui.check(&mut self.notify, "Notices").on_hover_text(
             "a widget that turns red while scrolled out of view sends rings across the backdrop from where \
              it is (their curve shows the way) and an arrow on the edge of the view points at it; a click on \
              either scrolls there. Repeats until the widget was seen",
         );
         ui.add_enabled_ui(self.notify, |ui| {
-            ui.checkbox(&mut self.notify_warn, "Warnings too")
+            ui.check(&mut self.notify_warn, "Warnings too")
                 .on_hover_text(
                     "amber rings for warnings as well; off: only critical states (red) send rings",
                 );

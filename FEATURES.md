@@ -580,10 +580,11 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Only a click outside, Esc or its button closes it; egui 0.36's `ui.menu_button` closes after every click
     inside.
   - `Checklist::new(text).ui(ui, |ui| rows)` (`from_button` for a styled button, `max_height`; the list scrolls),
-    `checklist_item(ui, &mut picked, &value, text)` for a plain row, `Checklist::is_open`.
+    `ve_theme::checklist_item(ui, &mut picked, &value, text)` for a plain row (ve_theme has the check box),
+    `Checklist::is_open`.
   - Rule: `egui_app_skill/references/ui-guide.md`. Used by the mesh dashboard app's task filters.
-  - Code: `ve_basics/src/checklist.rs`.
-  - Tests: `ve_basics/tests/ui.rs` (`checklist_stays_open_while_ticking_and_closes_outside_or_on_esc`,
+  - Code: `ve_basics/src/checklist.rs`, `ve_theme/src/checklist.rs`.
+  - Tests: `ve_theme/tests/ui/checklist.rs` (`checklist_stays_open_while_ticking_and_closes_outside_or_on_esc`,
     `checklist_keeps_open_when_a_fold_inside_opens`).
 - ✅ **BAS-7 copyable-region**: `copyable(ui, |ui| ..)` makes every label drawn inside selectable, in an app with
   labels off (BAS-2).
@@ -779,8 +780,8 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     hues), `Segmented`, `ToggleChip`.
   - Lists: `ListView` with `ListRow` (selected-row fill, a status word in a learned-width lead column, a slim
     accent scroll bar), `filter_field`; `notice` and `hint`.
-  - Every interactive part takes its tooltip and a `disabled_because` reason; `style_ui` gives one `Ui` the
-    ve_theme style in an app that keeps egui's.
+  - Every interactive part takes its tooltip and a `disabled_because` reason; a segment or chip that is off is
+    hatched (THM-41). `style_ui` gives one `Ui` the ve_theme style in an app that keeps egui's.
   - Code: `ve_theme/src/props.rs`; the gallery's *Property panel* page (`gallery::PropsGallery`).
   - Tests: `ve_theme/tests/props.rs` (snapshots `props_dark` / `props_light`, `scalar_field_drags`,
     `scalar_field_types_and_cancels`, `vec_field_axes`, `segmented_picks_and_disabled_says_why`, `list_rows_pick`,
@@ -869,8 +870,11 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Design: P2605 `design/ui-sandbox-ideas.md`, block 7.
 - ✅ **THM-26 animated-checkbox**: `props::Checkbox`, a 14 pt box whose mark draws itself (`trace`) over the toggle
   time and which bounces once on checking (out-back); an indeterminate bar (`indeterminate(true)`, a look only).
-  - Code: `ve_theme/src/props/switch.rs` (`Checkbox`, `trace`). Tests: `props::switch::tests` (trace),
-    `ve_theme/tests/props/switch.rs` (click, indeterminate, disabled).
+  - A press squashes the box (15 % wider and lower) over the hover time, as the switch's knob stretches; the box
+    of a `ToggleChip` is the same check box (`paint_check_box`), 12 pt.
+  - Code: `ve_theme/src/props/switch.rs` (`Checkbox`, `paint_check_box`, `trace`). Tests: `props::switch::tests`
+    (trace), `ve_theme/tests/props/switch.rs` (click, indeterminate, disabled,
+    `a_check_box_press_squashes_like_the_switch`).
   - Design: P2605 `design/ui-sandbox-ideas.md`, block 6.
 - ✅ **THM-27 icon-expand-button**: `props::IconExpandButton`, a 24 pt icon button that widens into icon and label
   on hover or focus, painted over its neighbours on a foreground layer so nothing moves. UI playground block 1.
@@ -955,7 +959,8 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   72 pt high (`CARD_HEIGHT`), a caption line more when a description needs two, all alike; raised fill, radius l;
   the picked card a 1.5 pt `focus` edge over an 8 % `primary` wash, its radio a `focus` disc with a check mark;
   140 pt narrowest (`CARD_WIDTH_MIN`); cards wrap, arrows move the pick over cards that are on, a card that is off says
-  why. One tab stop (feature `phosphor`); the selection marker glides (`motion::Glide`). UI playground block 59.
+  why and is hatched (THM-41). One tab stop (feature `phosphor`); the selection marker glides (`motion::Glide`).
+  UI playground block 59.
   - Code: `ve_theme/src/props/card_picker.rs`; gallery: Property panel sheet, sub-pane "Cards"; tests in
     `ve_theme/tests/props/card_picker.rs` (`a_long_description_makes_the_cards_taller`; snapshots
     `card_picker_{dark,light}`).
@@ -979,6 +984,24 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   inputs; they were darker than the surfaces. Owner's answer to P2605 Q22 (7 Dec 2026).
   - Code: `ve_theme/src/props.rs` (`input_fill`, `control_fill`), `tokens.rs` (`visuals`).
   - Design: P2605 `design/ui-sandbox-ideas.md`, *Fidelity review*.
+- ✅ **THM-41 disabled-hatch**: one disabled look: a surface that is off wears diagonal hatch lines in
+  `line_strong`, 6 pt apart (`HATCH_PITCH`), clipped exactly to its rounded outline, fading to 30 % under its labels
+  (`HATCH_UNDER_LABEL`) so they stay legible; its label is muted, it takes no hover ground and no click, and its
+  tooltip still says why.
+  - Worn by a `Segmented` segment, a `CardPicker` card and a `ToggleChip` that are off.
+  - Their labels were laid out in a fixed colour, so the muted and the selected ink never showed; they take the
+    paint's colour now.
+  - Code: `ve_theme/src/hatch.rs` (`paint_disabled_hatch`, `hatch_segments`); callers in `props.rs`,
+    `props/card_picker.rs`. Tests: `hatch::tests` (inside the outline, pitch, fade under a label);
+    `ve_theme/tests/props/disabled.rs` (hatch, no hover ground, no click, reason, muted label; snapshots
+    `segmented_disabled_{dark,light}`).
+- ✅ **THM-45 two-state-controls**: every two-state control is a `props::Switch` or a `props::Checkbox`, both
+  animated the same way (press squash, motion tokens); `UiExt::check` and `UiExt::switch` stand in for egui's
+  `ui.checkbox` and `toggle_value`.
+  - Every crate, demo page and settings window uses them; clippy's `disallowed-methods` refuses egui's
+    `Ui::checkbox`, `Ui::toggle_value` and `Checkbox` (the root `clippy.toml`, repeated in each crate's own).
+  - Code: `ve_theme/src/ui_ext.rs` (`check`, `switch`), `clippy.toml`. Tests: `ve_theme/tests/props/switch.rs`
+    (`ui_check_and_switch_are_the_props_controls`).
 - 📋 **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
   UI playground's settings card ("Clip length … [− 45 s +]"); `PropertyRow` always puts the label above.
   - Design: P2605 `design/ui-sandbox-ideas.md`, *Fidelity review*, "Not built".

@@ -5,12 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `paint_disabled_hatch`: disabled segments, cards and toggle chips are hatched, muted and take no hover (THM-41).
+- `UiExt::check` and `UiExt::switch`: the props check box and switch in one call (THM-45).
+
+### Changed
+
+- **Breaking:** `checklist_item` moved from `ve_basics` to `ve_theme`, which has the check box (BAS-6).
+- Every check box and toggle in the crates is ve_theme's; clippy refuses egui's `checkbox` and `toggle_value` (THM-45).
+- `props::Checkbox` squashes while pressed, as the switch's knob stretches (THM-26).
+- `props::ToggleChip` draws its box as an animated check box (THM-26).
+
 ### Removed
 
 - **Breaking:** `ve_theme::SpectrumButton` and its gallery row are gone (THM-29).
 
 ### Fixed
 
+- `props::Segmented` and `ToggleChip` labels show their muted (disabled) and selected colours again (THM-41).
 - `props` fields: a click on the text puts the cursor there; a click beside it still selects the value (THM-42).
 - `VecField`: the hover and focus edge runs over the axis chip to the band; focused, it takes the axis colour (THM-43).
 - `PathField`: the same hover edge over steps, arrows and the browse button; no lit edge over arrows alone (THM-44).

@@ -1359,8 +1359,9 @@ impl<'a, T: PartialEq + Clone> Segmented<'a, T> {
             .items
             .iter()
             .map(|s| {
+                // The placeholder colour lets the paint below choose the ink: muted when off.
                 ui.painter()
-                    .layout_no_wrap(s.label.clone(), font.clone(), t.colors.text)
+                    .layout_no_wrap(s.label.clone(), font.clone(), Color32::PLACEHOLDER)
             })
             .collect();
         let natural: f32 =
@@ -1421,6 +1422,10 @@ impl<'a, T: PartialEq + Clone> Segmented<'a, T> {
             } else {
                 ui.painter().rect_filled(srect, radius, fill);
             }
+            let text_rect = Rect::from_center_size(srect.center(), g.size());
+            if !enabled {
+                crate::paint_disabled_hatch(ui.painter(), &t, srect, radius, &[text_rect]);
+            }
             let color = if !enabled {
                 t.colors.text_muted.gamma_multiply(0.7)
             } else if selected {
@@ -1428,8 +1433,7 @@ impl<'a, T: PartialEq + Clone> Segmented<'a, T> {
             } else {
                 t.colors.text
             };
-            ui.painter()
-                .galley(srect.center() - g.size() * 0.5, g, color);
+            ui.painter().galley(text_rect.min, g, color);
             let label = seg.label.clone();
             r.widget_info(|| {
                 WidgetInfo::selected(WidgetType::SelectableLabel, enabled, selected, &label)
@@ -1494,8 +1498,8 @@ impl Widget for ToggleChip<'_> {
         let font = t.type_scale.body.font_id();
         let g = ui
             .painter()
-            .layout_no_wrap(self.label.clone(), font, t.colors.text);
-        let mark = t.type_scale.caption.size * 0.8;
+            .layout_no_wrap(self.label.clone(), font, Color32::PLACEHOLDER);
+        let mark = switch::CHIP_BOX;
         let pad = t.space.m;
         let w = pad + mark + t.space.s + g.size().x + pad;
         let (rect, mut r) = ui.allocate_exact_size(
@@ -1525,9 +1529,10 @@ impl Widget for ToggleChip<'_> {
         } else {
             t.colors.line
         };
+        let pill = CornerRadius::same((h * 0.5) as u8);
         ui.painter().rect(
             rect,
-            CornerRadius::same((h * 0.5) as u8),
+            pill,
             fill,
             Stroke::new(t.stroke.thin, stroke),
             StrokeKind::Inside,
@@ -1543,28 +1548,25 @@ impl Widget for ToggleChip<'_> {
             pos2(rect.left() + pad + mark * 0.5, rect.center().y),
             Vec2::splat(mark),
         );
-        if on {
-            ui.painter().rect_filled(
-                mrect,
-                CornerRadius::same(t.radius.s),
-                if enabled { t.colors.focus } else { ink },
-            );
-        } else {
-            ui.painter().rect_stroke(
-                mrect,
-                CornerRadius::same(t.radius.s),
-                Stroke::new(t.stroke.thin, ink),
-                StrokeKind::Inside,
-            );
-        }
-        ui.painter().galley(
-            pos2(
-                mrect.right() + t.space.s,
-                rect.center().y - g.size().y * 0.5,
-            ),
-            g,
-            ink,
+        let text_at = pos2(
+            mrect.right() + t.space.s,
+            rect.center().y - g.size().y * 0.5,
         );
+        if !enabled {
+            let content = mrect.union(Rect::from_min_size(text_at, g.size()));
+            crate::paint_disabled_hatch(ui.painter(), &t, rect, pill, &[content]);
+        }
+        // The box is a check box's, animated the same way (THM-45).
+        let look = switch::CheckLook {
+            checked: on,
+            indeterminate: false,
+            enabled,
+            focused: r.has_focus(),
+            hover: crate::motion::fade(ui, r.id.with("hover"), enabled && r.hovered()),
+            press: switch::press(ui, &r, enabled),
+        };
+        switch::paint_check_box(ui, &t, theme, mrect, r.id, look);
+        ui.painter().galley(text_at, g, ink);
         let label = self.label.clone();
         r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, enabled, on, &label));
         match (self.disabled_because, self.tooltip) {

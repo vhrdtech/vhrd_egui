@@ -232,6 +232,20 @@ pub trait UiExt {
             })
     }
 
+    /// A check box (THM-26, THM-45): `ui.check(&mut on, "Pads")`, the one check box of every app; egui's
+    /// `ui.checkbox` is a disallowed method in the workspace. Chain `.on_hover_text` for what ticking it
+    /// does and `.on_disabled_hover_text` for why it is off, as on egui's; [`crate::props::Checkbox`] has the
+    /// indeterminate bar and `disabled_because`.
+    fn check(&mut self, on: &mut bool, label: impl Into<WidgetText>) -> Response {
+        self.ui_mut().add(crate::props::Checkbox::new(on, label))
+    }
+
+    /// An on/off switch (THM-25, THM-45): `ui.switch(&mut live, "Live")`, for a setting that takes effect at
+    /// once; it replaces egui's `toggle_value`. Chain the hover texts as on [`UiExt::check`].
+    fn switch(&mut self, on: &mut bool, label: impl Into<WidgetText>) -> Response {
+        self.ui_mut().add(crate::props::Switch::new(on, label))
+    }
+
     /// Secondary text (hints, units, explanations) in `text_muted`. Still AA on every background.
     fn muted_label(&mut self, text: impl Into<RichText>) -> Response {
         let ui = self.ui_mut();
