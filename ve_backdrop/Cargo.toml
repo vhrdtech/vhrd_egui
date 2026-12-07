@@ -14,7 +14,7 @@ default = ["wgpu", "glass"]
 wgpu = ["dep:egui-wgpu", "dep:bytemuck", "dep:wgpu", "dep:ve_gpu"]
 # Emulated transparency: find, decode and blur the desktop wallpaper, ask Hyprland where the window is.
 # Its pixels are a part of the trim registry (BAS-13).
-glass = ["dep:image", "dep:serde_json", "dep:ve_basics"]
+glass = ["dep:image", "dep:ve_basics", "dep:ve_os"]
 # Serialize `Settings` (persisted app settings).
 serde = ["dep:serde"]
 
@@ -26,8 +26,11 @@ ve_gpu = { path = "../ve_gpu", version = "0.51", optional = true }
 ve_basics = { path = "../ve_basics", version = "0.51", optional = true }
 bytemuck = { version = "1.25", features = ["derive"], optional = true }
 serde = { workspace = true, optional = true }
-serde_json = { version = "1", optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"], optional = true }
+
+# The Hyprland listener for the window's place (glass); Unix sockets and a thread, so not on the web.
+[target.'cfg(unix)'.dependencies]
+ve_os = { path = "../ve_os", version = "0.51", optional = true }
 
 # The workspace takes egui-wgpu without default features, so on the web wgpu would have no backend and egui-wgpu
 # would not compile: WebGPU only (no naga, no WebGL inside wgpu), as a dash's webgpu bundle has it (BACK-3).

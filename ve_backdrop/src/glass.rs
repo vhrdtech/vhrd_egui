@@ -354,7 +354,7 @@ mod imp {
             if !self.provider_tried {
                 self.provider_tried = true;
                 let wake = ctx.clone();
-                self.provider = crate::hyprland::Hyprland::connect(move || wake.request_repaint())
+                self.provider = ve_os::hyprland::Hyprland::connect(move || wake.request_repaint())
                     .map(|hyprland| Box::new(hyprland) as Box<dyn PositionProvider>);
             }
             // Another monitor may have another wallpaper: look again when the window changes monitors.

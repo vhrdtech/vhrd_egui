@@ -1,6 +1,6 @@
 //! Where the window is on its monitor, for the emulated transparency to line the blurred wallpaper up with
 //! the real one. X11, Windows and macOS tell (egui's `ViewportInfo::inner_rect`); Wayland never does, so
-//! there a [`PositionProvider`] asks the compositor in its own way (Hyprland: [`crate::Hyprland`]).
+//! there a [`PositionProvider`] asks the compositor in its own way (Hyprland: `ve_os::hyprland::Hyprland`).
 
 use egui::{Rect, Vec2};
 
@@ -31,8 +31,8 @@ impl PositionProvider for Placement {
 }
 
 #[cfg(all(feature = "glass", unix))]
-impl From<crate::hyprland::Window> for Placement {
-    fn from(w: crate::hyprland::Window) -> Self {
+impl From<ve_os::hyprland::Window> for Placement {
+    fn from(w: ve_os::hyprland::Window) -> Self {
         Self {
             window: Rect::from_min_size(w.at.into(), w.size.into()),
             monitor: w.monitor.into(),
@@ -42,7 +42,7 @@ impl From<crate::hyprland::Window> for Placement {
 }
 
 #[cfg(all(feature = "glass", unix))]
-impl PositionProvider for crate::hyprland::Hyprland {
+impl PositionProvider for ve_os::hyprland::Hyprland {
     fn placement(&self) -> Option<Placement> {
         self.window().map(Placement::from)
     }

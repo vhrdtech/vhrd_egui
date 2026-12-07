@@ -15,3 +15,5 @@ workspace = true
 [dependencies]
 # the kernel's clock tick for CPU times in /proc/PID/stat; pure Rust (linux-raw-sys), no libc
 rustix.workspace = true
+# Hyprland's JSON answers (`hyprland`)
+serde_json.workspace = true

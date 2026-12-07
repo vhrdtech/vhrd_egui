@@ -3889,10 +3889,10 @@ dependencies = [
  "egui_kittest",
  "image",
  "serde",
- "serde_json",
  "ve_basics",
  "ve_gpu",
  "ve_native",
+ "ve_os",
  "ve_theme",
  "wgpu",
 ]
@@ -4027,6 +4027,7 @@ name = "ve_os"
 version = "0.51.0"
 dependencies = [
  "rustix 1.1.4",
+ "serde_json",
 ]
 
 [[package]]

@@ -17,6 +17,8 @@
 
 pub mod cgroup;
 mod error;
+#[cfg(unix)]
+pub mod hyprland;
 pub mod rehearse;
 pub mod smaps;
 pub mod stat;

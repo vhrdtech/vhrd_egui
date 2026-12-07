@@ -56,7 +56,7 @@
 //!   [`Backdrop::set_wallpaper`], the `VE_WALLPAPER` variable) and read on a worker thread;
 //!   [`Backdrop::glass_status`] says what is shown or why not. The copy lines up with the real wallpaper
 //!   where the window's position is known: X11, Windows and macOS report it, on Hyprland it is asked over
-//!   the compositor's sockets ([`Hyprland`]), and a [`PositionProvider`] can supply it elsewhere; on other
+//!   the compositor's sockets (`ve_os::hyprland::Hyprland`), and a [`PositionProvider`] can supply it elsewhere; on other
 //!   Wayland compositors the wallpaper is fitted to the window instead. Only the wallpaper is copied,
 //!   never other windows. The decoded copy and its texture are a part of the context's trim registry
 //!   (`ve_basics::trim`, [`TRIM_NAME`]).
@@ -88,10 +88,6 @@ mod glass;
 #[cfg(feature = "wgpu")]
 mod gpu;
 mod notice;
-// Unix sockets and a listener thread, native only (no `unix` on wasm32).
-#[cfg(all(feature = "glass", unix))]
-#[allow(clippy::disallowed_methods)]
-mod hyprland;
 pub mod playground;
 mod position;
 mod settings;
@@ -105,8 +101,6 @@ use egui::{Context, Id, LayerId, Painter, Pos2, Rect, Shape};
 
 pub use field::{Colors, MAX_LIT, MAX_NOTICE_RINGS, MAX_RIPPLES};
 pub use glass::{GlassStatus, TRIM_NAME};
-#[cfg(all(feature = "glass", unix))]
-pub use hyprland::Hyprland;
 pub use notice::{Notice, Severity, go_to, notices, notify, take_go_to};
 pub use position::{Placement, PositionProvider};
 pub use settings::{Mark, Settings};
