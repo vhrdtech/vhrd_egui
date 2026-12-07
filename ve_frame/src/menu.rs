@@ -1,6 +1,7 @@
 //! The frame's ☰ menu: where the widget can go.
 
 use egui::{Button, Ui};
+use ve_theme::UiExt;
 
 use crate::remote::{Machine, Remote};
 use crate::state::{FrameAction, Placement, ViewportSlot, ViewportTarget};
@@ -47,7 +48,7 @@ impl Moves {
 /// The entries of a frame in a physics layout ([`crate::WidgetFrame::layout_menu`]): "Push neighbours" flips
 /// `push`, "Tidy up" is a submenu of the four ways (FRM-18).
 pub(crate) fn layout_ui(ui: &mut Ui, push: &mut bool) -> Option<FrameAction> {
-    ui.checkbox(push, "Push neighbours").on_hover_text(
+    ui.check(push, "Push neighbours").on_hover_text(
         "On: dragged onto other widgets, dropped there or growing, this one pushes them out of its way. \
          Off: it stops at their edge and nothing else moves",
     );

@@ -63,7 +63,7 @@ impl IconsGallery {
                     .on_hover_text("Density: the list's row height and icon size");
             }
             ui.separator();
-            ui.checkbox(&mut self.one_colour, "One colour")
+            ui.check(&mut self.one_colour, "One colour")
                 .on_hover_text("Every slot of the SVG icons in the ink colour");
             ui.separator();
             ui.label("Accent slot").on_hover_text(

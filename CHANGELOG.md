@@ -13,6 +13,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Changed
 
 - **Breaking:** `checklist_item` moved from `ve_basics` to `ve_theme`, which has the check box (BAS-6).
+- Every check box and toggle in the crates is ve_theme's; clippy refuses egui's `checkbox` and `toggle_value` (THM-45).
 - `props::Checkbox` squashes while pressed, as the switch's knob stretches (THM-26).
 - `props::ToggleChip` draws its box as an animated check box (THM-26).
 

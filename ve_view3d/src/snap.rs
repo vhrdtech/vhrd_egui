@@ -7,6 +7,7 @@
 
 use glam::{Mat3, Quat, Vec3};
 use serde::{Deserialize, Serialize};
+use ve_theme::UiExt;
 
 /// The 24 axis-aligned rotations: every proper rotation whose matrix is a signed permutation.
 pub fn axis_rotations() -> [Quat; 24] {
@@ -79,7 +80,7 @@ impl SnapSettings {
     /// The settings as a checkbox and a time, each with its tooltip. Returns whether one changed.
     pub fn ui(&mut self, ui: &mut egui::Ui) -> bool {
         let mut changed = ui
-            .checkbox(&mut self.enabled, "Snap to a side on release")
+            .check(&mut self.enabled, "Snap to a side on release")
             .on_hover_text(
                 "When a turn by the SpaceMouse or the mouse lets go, finish it onto the nearest of the 24 \
                  axis-aligned orientations (top, bottom, front, back, left, right, each in 90° steps). Hold Alt \

@@ -1011,10 +1011,12 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     `props/card_picker.rs`. Tests: `hatch::tests` (inside the outline, pitch, fade under a label);
     `ve_theme/tests/props/disabled.rs` (hatch, no hover ground, no click, reason, muted label; snapshots
     `segmented_disabled_{dark,light}`).
-- 🚧 **THM-45 two-state-controls**: every two-state control is a `props::Switch` or a `props::Checkbox`, both
+- ✅ **THM-45 two-state-controls**: every two-state control is a `props::Switch` or a `props::Checkbox`, both
   animated the same way (press squash, motion tokens); `UiExt::check` and `UiExt::switch` stand in for egui's
   `ui.checkbox` and `toggle_value`.
-  - Code: `ve_theme/src/ui_ext.rs` (`check`, `switch`). Tests: `ve_theme/tests/props/switch.rs`
+  - Every crate, demo page and settings window uses them; clippy's `disallowed-methods` refuses egui's
+    `Ui::checkbox`, `Ui::toggle_value` and `Checkbox` (the root `clippy.toml`, repeated in each crate's own).
+  - Code: `ve_theme/src/ui_ext.rs` (`check`, `switch`), `clippy.toml`. Tests: `ve_theme/tests/props/switch.rs`
     (`ui_check_and_switch_are_the_props_controls`).
 - 📋 **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
   UI playground's settings card ("Clip length … [− 45 s +]"); `PropertyRow` always puts the label above.

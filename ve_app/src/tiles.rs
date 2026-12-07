@@ -4,6 +4,7 @@ use egui::{Color32, Id, Response, Sense, Stroke, Ui, UiKind, WidgetText, vec2};
 use egui_tiles::{SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse};
 use ve_basics::perf::Recorder;
 use ve_frame::{FrameAction, Moves, Slot, SlotId, ViewportSlot, WidgetFrame};
+use ve_theme::UiExt;
 use ve_widget::context::Context;
 use ve_widget::{FrameSpec, Widget, WidgetInfo};
 
@@ -61,13 +62,13 @@ impl Behavior {
             .show(ui, |ui| {
                 ui.label("All panes have tabs")
                     .on_hover_text("Every widget sits in a tab container, even when it is alone");
-                ui.checkbox(&mut self.simplification.all_panes_must_have_tabs, "");
+                ui.check(&mut self.simplification.all_panes_must_have_tabs, "");
                 ui.end_row();
 
                 ui.label("Join nested splits").on_hover_text(
                     "Merge a horizontal split inside a horizontal split (same for vertical)",
                 );
-                ui.checkbox(&mut self.simplification.join_nested_linear_containers, "");
+                ui.check(&mut self.simplification.join_nested_linear_containers, "");
                 ui.end_row();
 
                 ui.label("Tab bar height")

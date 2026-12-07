@@ -3,6 +3,7 @@
 use egui::Ui;
 use egui_tiles::Behavior as _;
 use ve_frame::{SlotId, ViewportSlot};
+use ve_theme::UiExt;
 
 use crate::state::{Tree, Widgets};
 use crate::tiles::{Behavior, Pass};
@@ -60,7 +61,7 @@ fn tree_ui(
     .show_header(ui, |ui| {
         ui.label(text);
         let mut visible = tiles.is_visible(tile_id);
-        ui.checkbox(&mut visible, "Visible")
+        ui.check(&mut visible, "Visible")
             .on_hover_text("Hide the tile without closing it");
         tiles.set_visible(tile_id, visible);
     })

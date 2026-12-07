@@ -3,6 +3,7 @@
 
 use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use glam::Vec3;
+use ve_theme::UiExt;
 
 use crate::camera::{Camera, Projection, Projector, ViewPreset};
 use crate::gpu::{self, Gpu, Keys, MAX_SELECTED, Uniforms};
@@ -282,7 +283,7 @@ impl View3d {
 
     /// The X-ray switch and how hidden edges look, for the view menu or an app's own panel (V3D-4).
     pub fn xray_ui(&mut self, ui: &mut Ui) {
-        ui.checkbox(&mut self.xray, "X-ray").on_hover_text(
+        ui.check(&mut self.xray, "X-ray").on_hover_text(
             "See through the model: the faces faded, the edges behind them drawn too",
         );
         ui.horizontal(|ui| {

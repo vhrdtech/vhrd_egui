@@ -11,6 +11,7 @@
 
 use egui::{Color32, RichText};
 use ve_spacemouse::{CalibrateSteps, Options, SettingsPanel, SpaceMouse, Status};
+use ve_theme::UiExt;
 use ve_view3d::glam::Vec3;
 use ve_view3d::{Mark, Measurement, Mesh, Pick, Scene, View3d, ViewPreset, shapes};
 
@@ -185,7 +186,7 @@ impl super::Page for Page {
                 self.view.projection_ui(ui);
                 let tris = self.view.scene().triangle_count();
                 if ui
-                    .checkbox(&mut self.big, "Big ball (176,000 triangles)")
+                    .check(&mut self.big, "Big ball (176,000 triangles)")
                     .on_hover_text("The largest model seen; picking goes through a BVH")
                     .changed()
                 {

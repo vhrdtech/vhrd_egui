@@ -27,6 +27,7 @@ use ve_frame::{
     Remote, Shape, SideItem, Size, SizeHints, Slot, SlotId, Status, ViewportSlot, WidgetFrame,
     Wing, outer_width,
 };
+use ve_theme::UiExt;
 
 /// Egui memory id for the live `Blocks` setting the demo widgets' meters read (set by
 /// `Playground::content`'s combo box, read by `Demo::body`): simplest way to reach a
@@ -898,11 +899,11 @@ impl Playground {
             ui.data_mut(|d| d.insert_temp(id, blocks));
             ui.separator();
             let mut axes = Axes::of(ui.ctx());
-            ui.checkbox(&mut axes.tall, "tall forms").on_hover_text(
+            ui.check(&mut axes.tall, "tall forms").on_hover_text(
                 "The demo widgets offer a tall form: the height switch beside the width one is live \
                  (auto / min / nom / tall). Off: it stays visible, disabled, and says why",
             );
-            ui.checkbox(&mut axes.scroll, "body scroll").on_hover_text(
+            ui.check(&mut axes.scroll, "body scroll").on_hover_text(
                 "The bodies scroll, on both axes, when their place is smaller than their content: drag a \
                  floating window smaller, or pin a tall form in a small window. Off (the default): the \
                  content pushes the frame out or is cut off",
@@ -1049,43 +1050,43 @@ impl Playground {
                 );
             ui.separator();
             for (i, scale) in Scale::ALL.into_iter().enumerate() {
-                ui.checkbox(&mut self.show_scale[i], scale.label())
+                ui.check(&mut self.show_scale[i], scale.label())
                     .on_hover_text(format!("Show the {} widgets", scale.label()));
             }
             ui.separator();
-            ui.checkbox(&mut self.look.elevation, "elevation")
+            ui.check(&mut self.look.elevation, "elevation")
                 .on_hover_text(
                     "Floating widgets are lifted off the page: raised fill, stronger border, a large soft \
                      shadow. Off: the fill and border of a grid frame with a plain shadow, to compare",
                 );
-            ui.checkbox(&mut self.look.focus, "focus border")
+            ui.check(&mut self.look.focus, "focus border")
                 .on_hover_text(
                     "The floating widget on top has its border in the accent colour, the others stay neutral",
                 );
-            ui.checkbox(&mut self.ghosts, "ghost slots")
+            ui.check(&mut self.ghosts, "ghost slots")
                 .on_hover_text(
                     "The grid keeps the place of a widget that floats, as a dashed outline with its title; \
                      click it to put the widget back. Off: the rows close up behind it",
                 );
             ui.separator();
-            ui.checkbox(&mut self.backdrop_on, "backdrop")
+            ui.check(&mut self.backdrop_on, "backdrop")
                 .on_hover_text(
                     "The ve_backdrop grid behind everything: light gathers around the frames, more around \
                      the floating ones and the one on top",
                 );
             ui.add_enabled_ui(self.backdrop_on, |ui| {
-                ui.checkbox(&mut self.backdrop.settings.glass, "glass")
+                ui.check(&mut self.backdrop.settings.glass, "glass")
                     .on_hover_text(
                         "Emulated transparency: a dimmed copy of the desktop wallpaper under the grid",
                     )
                     .on_disabled_hover_text("Not available: the backdrop is off");
-                ui.checkbox(&mut self.backdrop_settings, "backdrop settings")
+                ui.check(&mut self.backdrop_settings, "backdrop settings")
                     .on_hover_text("Open the backdrop's own settings in a panel on the right")
                     .on_disabled_hover_text("Not available: the backdrop is off");
             });
             ui.separator();
             let mut follow = self.land == LandMode::Follow;
-            ui.checkbox(&mut follow, "follow")
+            ui.check(&mut follow, "follow")
                 .on_hover_text(
                     "When a widget is put back at a place that is scrolled out of view. On: the view \
                      scrolls there. Off: the view stays and a marker on its edge points at the widget; \
@@ -1097,7 +1098,7 @@ impl Playground {
                 LandMode::Stay
             };
             ui.separator();
-            ui.checkbox(&mut self.transport, "transport")
+            ui.check(&mut self.transport, "transport")
                 .on_hover_text(
                     "Whether this app can send widgets to other machines. Off: the menu entry stays, \
                      disabled, and says why",

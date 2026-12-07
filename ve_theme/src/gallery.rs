@@ -131,7 +131,7 @@ impl Gallery {
                     self.selected = i;
                 }
             }
-            ui.toggle_value(&mut self.toggle, "Toggle");
+            ui.switch(&mut self.toggle, "Toggle");
             ui.small_button("small").on_hover_text("Small button");
         });
         ui.toolbar(|ui| {
@@ -146,7 +146,7 @@ impl Gallery {
             "Check boxes, radio buttons, sliders, text edits, combo boxes",
         );
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.checked, "Check box");
+            ui.check(&mut self.checked, "Check box");
             ui.radio_value(&mut self.radio, 0, "Radio A");
             ui.radio_value(&mut self.radio, 1, "Radio B");
         });

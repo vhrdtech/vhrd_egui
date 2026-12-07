@@ -156,7 +156,7 @@ impl Demo {
         ui.label(RichText::new(look_at(self.settings.scene)).small());
         ui.add_space(6.0);
         let hdr = info.output.is_hdr();
-        ui.add_enabled(hdr, egui::Checkbox::new(&mut self.follow_display, "Peak follows the display"))
+        ui.add_enabled(hdr, ve_theme::props::Checkbox::new(&mut self.follow_display, "Peak follows the display"))
             .on_hover_text("Set the HDR peak to the display's headroom, re-read twice a second (it changes with the brightness setting).")
             .on_disabled_hover_text("This output is SDR: there is no headroom to follow; the peak slider sets the HDR side's scale.");
         let headroom = info.output.headroom;

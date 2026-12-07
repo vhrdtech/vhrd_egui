@@ -19,6 +19,7 @@ use ve_bits::{
     SCALE_MIN, Span, View, Word,
 };
 use ve_frame::{FrameState, WidgetFrame};
+use ve_theme::UiExt;
 
 /// The weather station reading: `station: "roof"`, `temperature: 21.50 °C`, `humidity: Some(48 %)`,
 /// `battery_low: false`.
@@ -309,7 +310,7 @@ impl Demo {
         ui.add_space(8.0);
         register.ui(ui, style, self.grouping, false);
         ui.add_space(8.0);
-        ui.checkbox(&mut self.cut, "Cut the last byte of the CAN frame")
+        ui.check(&mut self.cut, "Cut the last byte of the CAN frame")
             .on_hover_text("Shows the frame as an analyzer sees one that arrived short: the missing byte dashed");
         can.ui(ui, style, self.grouping, self.cut);
         ui.label(

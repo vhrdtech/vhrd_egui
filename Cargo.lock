@@ -4091,6 +4091,7 @@ dependencies = [
  "serde",
  "ve_gpu",
  "ve_spacemouse",
+ "ve_theme",
 ]
 
 [[package]]

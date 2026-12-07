@@ -2,6 +2,7 @@
 
 use egui::{Key, Popup, RectAlign, Response, RichText, Sense, Shape, Ui, vec2};
 use ve_theme::Tone;
+use ve_theme::UiExt;
 
 use super::cells::{Cell, FoldRow, Metrics, Popover};
 use super::draw::Px;
@@ -258,7 +259,7 @@ pub(super) fn context_menu(
         ui.label("Readouts");
         for it in right.iter().filter(|i| i.is_readout()) {
             let mut shown = settings.shows(&it.id);
-            if ui.checkbox(&mut shown, it.name()).changed() {
+            if ui.check(&mut shown, it.name()).changed() {
                 settings.set_shown(&it.id, shown);
             }
         }

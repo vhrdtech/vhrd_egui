@@ -802,10 +802,10 @@ impl Sandbox {
             self.world.set_params(defaults);
         }
         self.frame_controls(ui);
-        ui.checkbox(&mut self.rehome_on_drop, "Drop sets home")
+        ui.check(&mut self.rehome_on_drop, "Drop sets home")
             .on_hover_text("A dragged widget makes the place it is dropped its home spot. Off: it is pulled back to its old home.");
         ui.horizontal(|ui| {
-            let r = ui.checkbox(&mut self.settle_always, "Settle all the time").on_hover_text(
+            let r = ui.check(&mut self.settle_always, "Settle all the time").on_hover_text(
                 "On: gravity, corner snaps and vertex pulls act all the time, as in a physics toy. Off (an app's default): widgets stay where they are put, and \"Tidy up\" settles the world once.",
             );
             if r.changed() {
@@ -823,31 +823,31 @@ impl Sandbox {
                 self.frames.tidy_up(&mut self.world, toward);
             }
         });
-        ui.checkbox(&mut self.push_default, "New widgets push their neighbours")
+        ui.check(&mut self.push_default, "New widgets push their neighbours")
             .on_hover_text("What \"Push neighbours\" in the ☰ menu of a new widget starts with. On: dragged onto others or growing, it pushes them aside. Off: it stops at their edge and nothing else moves.");
 
         self.status(ui);
 
         ui.section_header("Overlay", "Debug drawing on top of the widgets.");
-        ui.checkbox(&mut self.pin_effect, "Keep the hovered parameter shown")
+        ui.check(&mut self.pin_effect, "Keep the hovered parameter shown")
             .on_hover_text("Every slider below shows what it does in the world while the pointer is on it: gravity as a field of arrows, homes as springs, the gap, the snap and attraction ranges as circles, pressure as a heat tint, the grid as lines. On: the one hovered last stays shown after the pointer has left, to watch it while doing something else.");
-        ui.checkbox(&mut self.overlay.bodies, "Bodies")
+        ui.check(&mut self.overlay.bodies, "Bodies")
             .on_hover_text("Each body's rectangle, its minimum size (inner outline) and its id. Lifted bodies (just added, dragged, dropped on others) are drawn in the info colour.");
-        ui.checkbox(&mut self.overlay.forces, "Forces")
+        ui.check(&mut self.overlay.forces, "Forces")
             .on_hover_text("Arrows from each body's middle: gravity, the home spring's pull, the sideways push of slanted contacts (a bulged widget sliding off) and the grid's pull (points/s², drawn at 1/25), and velocity (points/s, drawn at 1/10). Dots mark the contacts of the last step, bigger for deeper ones.");
-        ui.checkbox(&mut self.overlay.tension, "Tension")
+        ui.check(&mut self.overlay.tension, "Tension")
             .on_hover_text("Squeezed bodies get a warning tint and the share of their size that is squeezed off, in percent.");
-        ui.checkbox(&mut self.overlay.homes, "Home spots")
+        ui.check(&mut self.overlay.homes, "Home spots")
             .on_hover_text(
                 "A cross at each home spot and a line to its body: the stretch of the home spring.",
             );
-        ui.checkbox(&mut self.overlay.snaps, "Corner snaps")
+        ui.check(&mut self.overlay.snaps, "Corner snaps")
             .on_hover_text("A ring on every corner that is being pulled onto a corner of another widget or of the walls, and a line to where it is pulled. The ring fills as the corner gets there; a filled dot is a corner in place.");
-        ui.checkbox(&mut self.overlay.shapes, "Collision shapes")
+        ui.check(&mut self.overlay.shapes, "Collision shapes")
             .on_hover_text("The shape the solver sees where it differs from the rectangle: a pressed widget's edges bulge in the middle (a pillow), with its bulge in points. The one that gives way and slides out of its row or column is drawn thicker and marked \"yields\". Calm widgets are plain rectangles.");
-        ui.checkbox(&mut self.overlay.grid, "Grid pitch")
+        ui.check(&mut self.overlay.grid, "Grid pitch")
             .on_hover_text("Ticks every grid pitch along each widget's edges, from its top left corner, and along the walls from their corner. Touching widgets are pulled to line their ticks up (when grid stiffness is above 0).");
-        ui.checkbox(&mut self.overlay.pulls, "Vertex pulls")
+        ui.check(&mut self.overlay.pulls, "Vertex pulls")
             .on_hover_text("Vertex attraction at work. Pulling: a ring on the corner and an arrow to where it is pulled (green). Locked: a filled square (accent colour), the corner is there and held until the two are pulled clearly apart. For every edge the pull has moved, a line where the edge would be without it, with the points it grew (+) or shrank (-).");
 
         self.param_sliders(ui);
@@ -859,18 +859,18 @@ impl Sandbox {
             "Frames",
             "How the ve_frame widgets on the bodies of the world behave.",
         );
-        ui.checkbox(&mut self.frames.auto_pick, "Layout picks sizes")
+        ui.check(&mut self.frames.auto_pick, "Layout picks sizes")
                 .on_hover_text("A frame whose size switch is on auto is shown in the size the layout picks: one step wider (min, nom, wide) when its row has the room for it, one step down when it is pressed. One frame changes at a time. Off: frames on auto keep the size they have.");
-        ui.checkbox(&mut self.frames.ghosts, "Ghost slots")
+        ui.check(&mut self.frames.ghosts, "Ghost slots")
                 .on_hover_text("A widget popped out as a window keeps its body in the world, drawn as a dashed ghost; click it to put the widget back. Off: its body leaves the world and the others close up.");
-        ui.checkbox(&mut self.frames.stretch_hexagons, "Hexagons stretch to line up")
+        ui.check(&mut self.frames.stretch_hexagons, "Hexagons stretch to line up")
                 .on_hover_text("Vertex attraction may resize a hexagon by up to its range (Attraction range) to line its faces up with its neighbours'. Off: hexagons keep the size their hints give and line up by sliding along each other's faces only. Experimental (SETL-20): a hexagon at a wall and one nested under it can take turns growing and sliding until the world cools.");
         let mut window = self.frames.land_at == LandAt::Window;
-        ui.checkbox(&mut window, "Land where the window is")
+        ui.check(&mut window, "Land where the window is")
                 .on_hover_text("A floating widget put back into the layout lands where its window was, like a drop. Off: it returns to the place it left.");
         self.frames.land_at = if window { LandAt::Window } else { LandAt::Home };
         let mut follow = self.land == LandMode::Follow;
-        ui.checkbox(&mut follow, "Follow")
+        ui.check(&mut follow, "Follow")
                 .on_hover_text("When a widget is put back at a place that is scrolled out of view. On: the view scrolls there. Off: the view stays and a marker on its edge points at the widget; click the marker to go there.");
         self.land = if follow {
             LandMode::Follow
@@ -878,22 +878,22 @@ impl Sandbox {
             LandMode::Stay
         };
         let mut fold = self.fold;
-        ui.checkbox(&mut fold, "Fold in the layout")
+        ui.check(&mut fold, "Fold in the layout")
                 .on_hover_text("A frame in the layout gets the fold arrow in its header and folds to it, its body as small as the header. Off: only a floating window folds; in the layout the arrow would hide the content and leave its room empty. Changing it seeds the scene again (every header changes).");
         if fold != self.fold {
             self.fold = fold;
             self.reset();
         }
         let mut sideways = self.sideways;
-        ui.checkbox(&mut sideways, "Grow to the right")
+        ui.check(&mut sideways, "Grow to the right")
                 .on_hover_text("Turn the scene a quarter: gravity pulls left, the left, top and bottom walls are hard edges, the right side is open and the arena scrolls sideways as the world grows there. Off: gravity pulls up, the bottom is open and it scrolls down. Changing it seeds the scene again.");
         if sideways != self.sideways {
             self.sideways = sideways;
             self.reset();
         }
-        ui.checkbox(&mut self.backdrop_on, "Backdrop")
+        ui.check(&mut self.backdrop_on, "Backdrop")
                 .on_hover_text("The ve_backdrop grid behind the frames: light gathers around them, more around the floating ones and the one on top.");
-        ui.checkbox(&mut self.backdrop.settings.glass, "Glass")
+        ui.check(&mut self.backdrop.settings.glass, "Glass")
                 .on_hover_text("The backdrop's emulated transparency: a dimmed copy of the desktop wallpaper under the grid.");
         ui.weak(&self.message)
             .on_hover_text("The last thing a frame's menu did.");
@@ -1065,7 +1065,7 @@ impl Sandbox {
                 .on_hover_text("Which sides of the arena hold bodies in.");
             for side in Side::ALL {
                 let mut closed = p.walls.has(side);
-                ui.checkbox(&mut closed, format!("{side:?}").to_lowercase())
+                ui.check(&mut closed, format!("{side:?}").to_lowercase())
                     .on_hover_text(
                         "Closed: bodies stay inside this side. Open: they pass through it.",
                     );
@@ -1189,7 +1189,7 @@ impl Sandbox {
             "How hard edges are pulled onto grid steps, 1/s² near a step (strongest a quarter pitch off). 0 turns the grid off.",
         );
 
-        ui.checkbox(&mut p.push_out, "Push outward")
+        ui.check(&mut p.push_out, "Push outward")
             .on_hover_text("In a world open away from gravity (the bottom wall open, gravity up): a contact along gravity's axis moves only the widget farther out, by the whole of it, so a push runs down a whole stack at once and nothing is pushed toward gravity's wall. Off: both widgets give half. On in the sandbox's scenes, where gravity packs the frames and there are no homes.");
         ui.section_header("Motion", "Speeds, so that things glide and never jump.");
         knob(

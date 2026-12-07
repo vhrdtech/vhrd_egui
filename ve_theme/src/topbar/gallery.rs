@@ -231,11 +231,11 @@ impl TopBarGallery {
             ui.muted_label("Width");
             ui.add(egui::Slider::new(&mut self.width, WIDTH_MIN..=WIDTH_MAX).suffix(" pt"))
                 .on_hover_text("Narrow the bar to walk the collapse ladder (A2)");
-            ui.checkbox(&mut self.debug, "Debug build")
+            ui.check(&mut self.debug, "Debug build")
                 .on_hover_text("The badge as an orange pill");
-            ui.checkbox(&mut self.slots, "Slots")
+            ui.check(&mut self.slots, "Slots")
                 .on_hover_text("The app's left and right slot items; they fold into the menu");
-            ui.checkbox(&mut self.logo, "Logo")
+            ui.check(&mut self.logo, "Logo")
                 .on_hover_text("Without a logo the wordmark starts at the edge and never folds");
         });
     }

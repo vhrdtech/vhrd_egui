@@ -1,6 +1,7 @@
 //! The egui side: the view as a widget (a paint callback plus the divider and labels) and the settings form.
 
 use egui::{Align2, CursorIcon, FontId, Rect, Response, Sense, Stroke, Ui, Vec2, pos2};
+use ve_theme::UiExt;
 
 use crate::gpu::{Callback, Frame, Output, Phosphor};
 use crate::settings::{Mode, Palette, Scene, Settings};
@@ -188,7 +189,7 @@ pub fn settings_ui(ui: &mut Ui, s: &mut Settings, headroom: f32) {
             ui.horizontal(|ui| {
                 ui.add_enabled(!s.infinite, egui::Slider::new(&mut s.persistence_s, 0.005..=60.0).logarithmic(true).suffix(" s"))
                     .on_disabled_hover_text("Infinite persistence is on");
-                ui.checkbox(&mut s.infinite, "∞").on_hover_text("Infinite persistence: nothing fades.");
+                ui.check(&mut s.infinite, "∞").on_hover_text("Infinite persistence: nothing fades.");
             });
             ui.end_row();
 
@@ -235,7 +236,7 @@ pub fn settings_ui(ui: &mut Ui, s: &mut Settings, headroom: f32) {
             ui.end_row();
 
             ui.label("Fit on SDR").on_hover_text("On a screen that stops at SDR white: draw the HDR side at 1/peak so its gradation shows (darker), instead of clipping it.");
-            ui.add_enabled(headroom <= 1.0, egui::Checkbox::without_text(&mut s.fit_to_sdr))
+            ui.add_enabled(headroom <= 1.0, ve_theme::props::Checkbox::new(&mut s.fit_to_sdr, ""))
                 .on_disabled_hover_text("This output shows HDR: nothing to fit");
             ui.end_row();
         });

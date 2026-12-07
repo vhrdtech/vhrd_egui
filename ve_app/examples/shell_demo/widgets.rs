@@ -1,6 +1,7 @@
 //! Two demo widgets, ported from eframe_template's widget_a / widget_b. Also used by `tests/ui.rs`.
 
 use ve_app::prelude::*;
+use ve_theme::UiExt;
 
 const NOTE_INFO: WidgetInfo = WidgetInfo {
     base_title: "Note",
@@ -100,7 +101,7 @@ impl Widget for Level {
                 .on_hover_text("Output level in volts, 0 to 10 V");
         };
         let busy = |ui: &mut Ui, busy: &mut bool| {
-            ui.checkbox(busy, "Busy").on_hover_text(
+            ui.check(busy, "Busy").on_hover_text(
                 "Pretend a transfer is running: the tab can't be closed, quitting asks first",
             );
         };
