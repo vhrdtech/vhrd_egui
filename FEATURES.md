@@ -981,6 +981,9 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   inputs; they were darker than the surfaces. Owner's answer to P2605 Q22 (7 Dec 2026).
   - Code: `ve_theme/src/props.rs` (`input_fill`, `control_fill`), `tokens.rs` (`visuals`).
   - Design: P2605 `design/ui-sandbox-ideas.md`, *Fidelity review*.
+- 📋 **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
+  UI playground's settings card ("Clip length … [− 45 s +]"); `PropertyRow` always puts the label above.
+  - Design: P2605 `design/ui-sandbox-ideas.md`, *Fidelity review*, "Not built".
 
 ## Widget frame (`FRM`)
 
