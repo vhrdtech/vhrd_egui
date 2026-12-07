@@ -3,8 +3,9 @@
 //!
 //! The glow is a band [`GLOW_W`] wide just inside the outline, so it lies over the border and the body keeps its
 //! size, and a faint wash inside it that fades out across the pad. Both are `ve_theme::paint` rings along the
-//! outline (a rounded rectangle or the hexagon), coloured `primary` by their distance from the glow's centre
-//! (`Follow`, `Still`) or by their angle around the frame's middle (`Spin`). Times come from `ve_theme::motion`.
+//! outline (a rounded rectangle or the hexagon), coloured `primary` turning `primary_2` as they fade, by their
+//! distance from the glow's centre (`Follow`, `Still`) or by their angle around the frame's middle (`Spin`).
+//! Times come from `ve_theme::motion`.
 
 use std::f32::consts::{PI, TAU};
 
@@ -36,7 +37,7 @@ pub enum Edge {
     /// The 1 px border alone.
     #[default]
     Plain,
-    /// The border lit by a glow in the theme's `primary`, with a faint wash inside it.
+    /// The border lit by a glow in the theme's `primary` fading through `primary_2`, with a faint wash inside it.
     Glow(GlowMode),
 }
 
@@ -132,13 +133,18 @@ pub(crate) fn paint_glow(ui: &Ui, id: Id, (rect, shape): (Rect, Shape), mode: Gl
     if !ui.is_rect_visible(rect) {
         return;
     }
-    let primary = Tokens::of_ui(ui).colors.primary;
+    let colors = Tokens::of_ui(ui).colors;
+    let (primary, primary_2) = (colors.primary, colors.primary_2);
     let hovered = ui.rect_contains_pointer(rect);
     let lift = motion::fade(ui, id.with("hover"), hovered);
     let reach = rect.width().max(rect.height()) * egui::lerp(REACH..=REACH_HOVERED, lift);
     let wash = egui::lerp(WASH..=WASH_HOVERED, lift);
     let corner = rect.left_top();
-    let light = move |a: f32| primary.gamma_multiply(a.clamp(0.0, 1.0));
+    // `primary` where the light is strongest, through `primary_2` as it falls off, as the playground's edge
+    let light = move |a: f32| {
+        let a = a.clamp(0.0, 1.0);
+        primary_2.lerp_to_gamma(primary, a).gamma_multiply(a)
+    };
     let color: Box<dyn Fn(Pos2) -> Color32> = match mode {
         GlowMode::Follow | GlowMode::Still => {
             let target = match ui.ctx().pointer_hover_pos() {

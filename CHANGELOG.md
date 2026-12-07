@@ -16,6 +16,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `GradientButton`: a plain button at rest; the label turns light only over the gradient (THM-28).
 - `loading`: spinner track and round head, ring `primary` → `primary_2` with round ends and %, pill skeleton lines (THM-30).
 
+- `ve_frame` glow edge: the light turns from `primary` to `primary_2` as it falls off (FRM-20).
+
 ### Fixed
 
 - `props::Switch`: the check mark in the on knob shows in the dark theme; it was white on white (THM-25).

@@ -1249,7 +1249,8 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   a faint inner wash; the body keeps its size. UI playground block 14.
   - `Edge` (`Plain`, the default, or `Glow(GlowMode)`; `ALL`, `label`, `about`, serde). The band lies just inside
     the outline (inner corner radius 6 − 1.5 pt, hexagon faces moved in parallel); the wash fills the rest of the
-    8 pt pad and fades toward the body. Both are `ve_theme::paint` rings in `primary`.
+    8 pt pad and fades toward the body. Both are `ve_theme::paint` rings, `primary` at the light's centre turning
+    `primary_2` as it falls off, as the playground's edge.
   - `Follow` and `Still`: a radial falloff over 0.6 of the frame's longer side (0.65 with the pointer on it); the
     wash at 6 % (10 %). `Follow` glides to the pointer with `motion::Glide` and back to the top left corner when
     it leaves. `Spin`: a conic lobe turning once in four loop times; under reduced motion it stands at the top left.
