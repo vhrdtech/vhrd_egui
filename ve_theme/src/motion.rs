@@ -5,9 +5,14 @@
 //!
 //! - [`fade`]: 0 → 1 over the hover time, for hover and focus feedback.
 //! - [`toggle`]: 0 → 1 over the toggle time, for switches, check marks and chips.
+//! - [`slide`]: 0 → 1 over the panel time, for folding and a panel or sheet coming in.
 //! - [`Glide`]: a value, point or rectangle that runs from where it is to a new target over the glide time:
 //!   a selection marker, a segmented pill, a tab underline.
-//! - [`duration`]: any other duration with the same slow-down and reduced motion.
+//! - [`duration`]: any other duration with the same slow-down and reduced motion; [`Motion::progress`] eases
+//!   a transition timed from its start.
+//!
+//! Code without a `Ui` (a modal sheet, a window's layer) reads the same through [`Motion::of_ctx`],
+//! [`reduced_in`] and [`duration_in`].
 //!
 //! Reduced motion: egui has no flag of its own, so `Style::animation_time` 0 means no motion. Every transition
 //! then lasts 0 s and shows its end state at once; [`reduced`] tells a loop to show a still busy form.
@@ -140,11 +145,34 @@ impl Motion {
         let m = crate::Tokens::of_ui(ui).motion.slow(slow_factor(ui.ctx()));
         if reduced(ui) { m.still() } else { m }
     }
+
+    /// [`Motion::of_ui`] for code without a `Ui`: the tokens of `ctx`'s theme, its global style's reduced
+    /// motion.
+    pub fn of_ctx(ctx: &Context) -> Self {
+        let m = crate::Tokens::of(ctx, ctx.theme())
+            .motion
+            .slow(slow_factor(ctx));
+        if reduced_in(ctx) { m.still() } else { m }
+    }
+
+    /// How far a transition of `secs` is, eased, `elapsed` seconds after it started: 0 at the start, 1 from
+    /// `secs` on (and at once when `secs` is 0). `secs` is the time as it plays ([`duration`]).
+    pub fn progress(self, elapsed: f32, secs: f32) -> f32 {
+        if secs <= 0.0 {
+            return 1.0;
+        }
+        self.easing.apply(elapsed / secs)
+    }
 }
 
 /// Reduced motion is on: `Style::animation_time` is 0.
 pub fn reduced(ui: &Ui) -> bool {
     ui.style().animation_time <= 0.0
+}
+
+/// [`reduced`] for code without a `Ui`: `ctx`'s global style.
+pub fn reduced_in(ctx: &Context) -> bool {
+    ctx.global_style().animation_time <= 0.0
 }
 
 /// `secs` as it plays in `ui`: slowed by [`slow_factor`], 0 under reduced motion.
@@ -153,6 +181,15 @@ pub fn duration(ui: &Ui, secs: f32) -> f32 {
         0.0
     } else {
         secs * slow_factor(ui.ctx())
+    }
+}
+
+/// [`duration`] for code without a `Ui`: `ctx`'s global style.
+pub fn duration_in(ctx: &Context, secs: f32) -> f32 {
+    if reduced_in(ctx) {
+        0.0
+    } else {
+        secs * slow_factor(ctx)
     }
 }
 
@@ -204,6 +241,13 @@ pub fn toggle(ui: &Ui, id: Id, on: bool) -> f32 {
     let m = Motion::of_ui(ui);
     ui.ctx()
         .animate_bool_with_time_and_easing(id, on, m.toggle_secs, m.easing.function())
+}
+
+/// [`fade`] over the panel time: folding, a panel or sheet coming in.
+pub fn slide(ui: &Ui, id: Id, on: bool) -> f32 {
+    let m = Motion::of_ui(ui);
+    ui.ctx()
+        .animate_bool_with_time_and_easing(id, on, m.panel_secs, m.easing.function())
 }
 
 /// Where a glide is, kept in egui memory by its id.

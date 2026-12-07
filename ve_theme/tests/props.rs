@@ -59,6 +59,10 @@ mod field_interaction;
 #[path = "props/switch.rs"]
 mod switch;
 
+/// The inline property row (THM-40).
+#[path = "props/inline_row.rs"]
+mod inline_row;
+
 /// The one disabled look (THM-41).
 #[path = "props/disabled.rs"]
 mod disabled;

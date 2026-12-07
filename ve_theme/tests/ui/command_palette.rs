@@ -475,6 +475,71 @@ fn palette_snapshots() {
     }
 }
 
+/// How far the sheet has come in, 0 to 1, on each frame after a click on the field until it rests: it drops
+/// into place by the medium space as it fades in.
+/// At 4 pixels per point, so the rows' places resolve the drop in quarter points.
+fn coming_in(slow: bool) -> Vec<f32> {
+    let (mut h, _) = harness(Theme::Dark, 4.0);
+    h.ctx.all_styles_mut(|s| s.animation_time = 0.1);
+    if slow {
+        ve_theme::motion::set_slow(&h.ctx, ve_theme::motion::SLOW_FACTOR);
+    }
+    let p = field(&h);
+    h.hover_at(p);
+    h.step();
+    h.drag_at(p);
+    h.step();
+    h.event(Event::PointerButton {
+        pos: p,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    let bar = Tokens::dark().chrome.top_bar;
+    let row_top = |h: &Harness<'_>| {
+        h.query_all_by_label("Show spectrogram")
+            .map(|n| n.rect().top())
+            .find(|top| *top > bar)
+    };
+    let mut tops = Vec::new();
+    for _ in 0..40 {
+        h.step();
+        tops.extend(row_top(&h));
+    }
+    let rest = *tops.last().expect("the palette opened");
+    let drop = Tokens::dark().space.m;
+    tops.iter()
+        .map(|top| 1.0 - (rest - top) / drop)
+        .filter(|f| *f < 1.0)
+        .collect()
+}
+
+/// The sheet comes in over the panel time with the brand easing, four times as long in slow motion
+/// (THM-39).
+#[test]
+fn the_sheet_comes_in_eased_and_slows_in_slow_motion() {
+    let normal = coming_in(false);
+    let slowed = coming_in(true);
+    let secs = Tokens::dark().motion.panel_secs;
+    let frames = (secs / STEP_DT).ceil() as usize;
+    assert!(
+        normal.len() <= frames,
+        "{} frames on the way, {frames} at most: {normal:?}",
+        normal.len()
+    );
+    // the last frames of out-cubic come within a quarter point of the place
+    assert!(
+        slowed.len() >= 2 * frames,
+        "x4: {} frames on the way: {slowed:?}",
+        slowed.len()
+    );
+    let half = slowed[slowed.len() / 2];
+    assert!(
+        half > 0.7,
+        "out-cubic runs ahead, linear would be near 1/2: {half} in {slowed:?}"
+    );
+}
+
 /// The selection plate glides to the next row (CHR-20): a key repaints for the glide time, none under reduced
 /// motion.
 #[test]

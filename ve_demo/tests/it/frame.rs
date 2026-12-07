@@ -401,7 +401,8 @@ fn a_moved_widget_glows_where_it_landed_then_stops() {
     click_until(&mut h, "Pop out as a window", floating);
     h.step();
     let first = slot(&h).frame.glow();
-    assert!(first > 0.5, "glowing right after the move: {first}");
+    // out-cubic: a quarter second into the 0.6 s fade, about a fifth is left
+    assert!(first > 0.1, "glowing right after the move: {first}");
     h.step(); // 0.25 s per step
     let later = slot(&h).frame.glow();
     assert!(later > 0.0 && later < first, "fading: {first} then {later}");
@@ -420,7 +421,7 @@ fn a_moved_widget_glows_where_it_landed_then_stops() {
     click(&mut h, "☰");
     click_until(&mut h, "Back into the grid", |pg| !floating(pg));
     h.step();
-    assert!(slot(&h).frame.glow() > 0.5);
+    assert!(slot(&h).frame.glow() > 0.1);
     h.run();
     assert_eq!(slot(&h).frame.glow(), 0.0);
 

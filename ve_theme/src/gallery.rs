@@ -276,6 +276,9 @@ pub struct PropsGallery {
     scalar: f64,
     angle: f32,
     stepper: i32,
+    clip: i32,
+    live: bool,
+    rate: u8,
     vec3: [f64; 3],
     blend: u8,
     layers: [bool; 3],
@@ -297,6 +300,9 @@ impl Default for PropsGallery {
             scalar: 7.0,
             angle: 90.0,
             stepper: 4,
+            clip: 45,
+            live: true,
+            rate: 1,
             vec3: [10.1, 7.124, 100.0],
             blend: 0,
             layers: [true, true, false],
@@ -447,6 +453,44 @@ impl PropsGallery {
                                 );
                             });
                         });
+                        Group::new("Inline rows")
+                            .tooltip("Inline property rows: the name left, the control right; stacked when narrow")
+                            .show(ui, |ui| {
+                                PropertyRow::new("Clip length")
+                                    .inline()
+                                    .tooltip("Inline row: the name left, the control right")
+                                    .show(ui, |ui| {
+                                        ui.add(
+                                            ScalarField::new(&mut self.clip)
+                                                .stepper(1.0)
+                                                .unit("s")
+                                                .range(1.0..=600.0)
+                                                .width(110.0),
+                                        )
+                                    });
+                                PropertyRow::new("Live preview")
+                                    .inline()
+                                    .hint("Redraws while you drag")
+                                    .show(ui, |ui| {
+                                        ui.add(Switch::new(&mut self.live, "On"))
+                                    });
+                                PropertyRow::new("Rate")
+                                    .inline()
+                                    .show(ui, |ui| {
+                                        Segmented::new(&mut self.rate)
+                                            .item(0, "Low", "Low rate")
+                                            .item(1, "Mid", "Mid rate")
+                                            .item(2, "High", "High rate")
+                                            .show(ui)
+                                    });
+                                PropertyRow::new("Export")
+                                    .inline()
+                                    .disabled_because(Some("open a file first"))
+                                    .show(ui, |ui| {
+                                        let mut on = false;
+                                        ui.add(Switch::new(&mut on, "Off"))
+                                    });
+                            });
                         Facts::new("gallery facts").show(ui, |f| {
                             f.fact("Footprint", "Package_DFN_QFN:WQFN-20-1EP_3x3mm_P0.4mm", "");
                             f.fact_mono("Hash", "fp1:f460b103cd5189b2", "The review hash");
