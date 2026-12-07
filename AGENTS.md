@@ -104,8 +104,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a
   cut list (`FoldRest`), startup crash guard, the worker's snapshot for `ui()` (`snapshot.rs`), the frame
-  recorder (`perf/`: the `FrameRecorder` trait, the ring behind it in `ring/`, its reads in `ring/read.rs`). `ve_basics_benchmarks/` measures what the recorder costs;
-  `ve_alloc_count/` is the counting allocator, the only crate with unsafe code (the workspace forbids it).
+  recorder (`perf/`: the `FrameRecorder` trait, the ring behind it in `ring/`, its reads in `ring/read.rs`).
+  `ve_basics_benchmarks/` measures what the recorder costs; `ve_alloc_count/` is the counting allocator, the only
+  crate with unsafe code (the workspace forbids it).
 - `ve_update/` — the update bar (`UpdateBar` in `bar.rs`): Restart into a newer installed release, the kept releases to
   switch to; its data from the `Releases` trait (`model.rs`), the restart in `relaunch.rs` (`Relaunch`, `Placement`).
   Not a web crate (processes, files).

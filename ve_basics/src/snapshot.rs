@@ -235,7 +235,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::disallowed_methods)] // a native test of the worker side; never built for wasm
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a native test of the worker side; never built for wasm"
+    )]
     fn a_panicking_worker_closes_the_reader() {
         let ctx = egui::Context::default();
         let (out, view) = channel::<u32>(&ctx);
