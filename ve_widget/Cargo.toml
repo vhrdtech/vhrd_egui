@@ -13,7 +13,7 @@ erased-serde.workspace = true
 typetag.workspace = true
 inventory.workspace = true
 ve_macro = { path = "../ve_macro" }
-ve_frame = { path = "../ve_frame", version = "0.48" }
+ve_frame = { path = "../ve_frame", version = "0.49" }
 tokio = { workspace = true }
 
 [lints]

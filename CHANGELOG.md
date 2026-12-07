@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-07
+
 ### Added
 
 - `paint_disabled_hatch`: disabled segments, cards and toggle chips are hatched, muted and take no hover (THM-41).
