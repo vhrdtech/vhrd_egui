@@ -64,6 +64,10 @@ clap_complete = { version = "4", default-features = false, features = ["unstable
 # ve_os_cli's colour: off when not a terminal, with NO_COLOR or `--color never`.
 anstream = { version = "1", default-features = false, features = ["auto"] }
 anstyle = { version = "1", default-features = false, features = ["std"] }
+# ve_basics' phase timing (BAS-14): egui's and eframe's profiling scopes as tracing spans, into the recorder.
+profiling = { version = "1", default-features = false }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 # ve_os: the kernel's clock tick for /proc CPU times.
 rustix = { version = "1", default-features = false, features = ["std", "param"] }
 

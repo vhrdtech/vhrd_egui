@@ -652,6 +652,19 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Tests: `ve_basics/src/perf/tests.rs` (unit tests, a model check over 399 seeds); `ve_basics_benchmarks/tests/it`
     checks a recorded frame allocates nothing; `cargo bench -p ve_basics_benchmarks` measures the cost.
   - Missing: memory on the web (`performance.memory`) and the GPU's buffer bytes.
+- ✅ **BAS-14 phase-timing**: with the feature `phase-timing`, a recorded frame shows eframe's, egui's and
+  egui-wgpu's own phases as scopes: tessellate, texture upload, submit, present.
+  - `FrameRecorder::host_scope_begin`: a scope the host opens; after the frame's end and before the next begin
+    it is part of the frame's tail and books into the frame that ended (eframe paints after the app's ui).
+    `close_tail` ends a tail for a frame the host does not record.
+  - `perf::phase::PhaseLayer`: a `tracing` layer turning the spans of `profiling` (`profile-with-tracing`) under
+    `PhaseSettings::targets` into host scopes; `function_scope!` names keep the type and function, at most
+    `CALLSITES_MAX`. `PhaseSettings::not_counted` (default `get_current_texture`, `Queue::submit`, `present`) are
+    waits for the display, out of the frame's CPU time as eframe counts it. `phase::install` sets it globally.
+  - Code: `ve_basics/src/perf/phase.rs`, `ve_basics/src/perf/ring/mod.rs`.
+  - Tests: `ve_basics/src/perf/tests.rs` (`host_scopes_after_the_end_book_into_the_frame_that_ended`,
+    `host_scopes_outside_a_frame_or_its_tail_count_nowhere`), `ve_basics/src/perf/phase.rs`
+    (`eframe_s_spans_become_scopes_of_the_frame`).
 
 ## Theme (`THM`)
 
