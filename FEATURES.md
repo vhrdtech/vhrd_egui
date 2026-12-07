@@ -195,6 +195,16 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Not carried over from eframe's defaults: `links`, `web_screen_reader` and `winit/default` (apps choose them).
   - Left: tests and examples of `ve_app`, tests of `ve_settle` and `ve_demo` use `egui_kittest/eframe`, which turns
     AccessKit on in their dev builds.
+- 🚧 **PLT-17 ime-echo-filter**: `ve_native::ImeEchoFilter` drops the input method's empty preedits and commits
+  while nothing is being composed, so an echo no longer counts as input that paints the next frame.
+  - Cause: with a text field focused, egui-winit sends the field's place to the input method on every frame with
+    input. fcitx5 behind Hyprland answers each time, and winit turns the answer into an empty `Preedit`. The app
+    repaints without end while a field has the focus; heavy frames then starve the loop into "not responding".
+  - An empty one that ends a composition passes, so cancelling one still clears it.
+  - `ve_app::Shell` runs it from `eframe::App::raw_input_hook`; a wrapper forwards that hook (`ve_demo`'s `App`).
+  - Code: `ve_native/src/ime.rs`, `ve_app/src/lib.rs`, `ve_demo/src/lib.rs`. Tests: unit tests in `ime.rs`.
+  - Left: the template's `App` (`egui_app_skill/templates/src/app.rs.j2`) does not run it yet.
+  - No test drives a real input method.
 
 ## Widgets (`WID`)
 
@@ -2698,6 +2708,17 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Open: no kinetic scroll after the fingers lift (egui has none); egui drops a move that arrives in the same
     frame as the fingers' lift (`WheelState`, `TouchPhase::End` clears the delta first).
   - Not checked by hand on a real trackpad.
+- ✅ **CHR-26 palette-ime-loop**: the open command palette asks for its input's focus only when the input lacks
+  it. Asking every frame interrupted the input method each frame; on Wayland its answer is input, so the palette
+  repainted without end and Hyprland called the app not responding.
+  - Code: `ve_theme/src/command_palette/mod.rs` (`Sheet::run`). Test: `ve_theme/tests/ui/command_palette.rs`
+    (`an_open_palette_does_not_interrupt_the_input_method_every_frame`).
+- ✅ **CHR-27 cached-pixel-shadow**: the pixel-grid shadow under the command palette and the top bar's menus is
+  rasterised once per size and kept while drawn, not rasterised every frame.
+  - It cost 4.6 ms a frame at 2x under the open palette, nine tenths of the palette's frame; now 0.2 ms.
+  - The shadow's rectangle snaps to whole pixels first, so a moved shadow is the cached one, moved.
+  - Code: `ve_theme/src/topbar/pixels.rs` (`Pixels::shadow`, `ShadowCache` in egui's caches). Tests: unit tests
+    there (`a_shadow_is_rasterised_once_while_it_stays`, `a_cached_shadow_matches_one_rasterised_in_place`).
 
 ## Bit layouts (`BITS`)
 

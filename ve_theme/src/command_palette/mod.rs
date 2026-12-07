@@ -522,7 +522,10 @@ impl Sheet {
         draw::ground(ui, &self.tokens, self.rect);
         let before = state.query.clone();
         let input = draw::input(ui, &self.tokens, self, input_id, &palette.groups, state);
-        if (modal && !out.closed) || std::mem::take(&mut state.focus_input) {
+        // Only when the input lacks the focus: each request interrupts the input method, whose answer on
+        // Wayland is input that paints the next frame, so asking every frame repaints without end (CHR-26).
+        let wants_focus = (modal && !out.closed) || std::mem::take(&mut state.focus_input);
+        if wants_focus && !input.has_focus() {
             input.request_focus();
         }
         if state.query != before {

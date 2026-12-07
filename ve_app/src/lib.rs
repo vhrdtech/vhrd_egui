@@ -62,6 +62,9 @@
 //!   `ve_basics::perf::recorder(ui.ctx())` finds (fetch it once). [`Shell::readout`] holds the numbers to show
 //!   (the bottom bar's frame readout); once frames stop, the shell wakes once to show the readout as idle, and
 //!   that frame is not recorded.
+//! - Input method echo (PLT-17): the `eframe::App` impl drops the input method's empty preedits from the raw
+//!   input (`ve_native::ImeEchoFilter`), which on Wayland would repaint a focused text field without end. An
+//!   app that wraps the shell in its own `eframe::App` forwards `raw_input_hook` to it.
 //! - [`prelude`]: what a widget implementation needs in one `use`.
 //!
 //! Persistence: with `persist` on (the default, [`ShellOptions::persist`]) the tile tree and the widgets go to
@@ -257,6 +260,8 @@ pub struct Shell {
     remote: Option<Box<dyn Remote>>,
     /// The app's name, for the titles of the other OS windows.
     app_name: String,
+    /// Drops the input method's echo from the raw input (PLT-17).
+    ime: ve_native::ImeEchoFilter,
 }
 
 impl Shell {
@@ -308,6 +313,7 @@ impl Shell {
             defaults,
             remote,
             app_name,
+            ime: ve_native::ImeEchoFilter::new(),
         };
         app.init_widgets();
         app
@@ -477,6 +483,10 @@ impl eframe::App for Shell {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.host_frame(frame);
         Shell::ui(self, ui);
+    }
+
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.ime.filter(raw_input);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

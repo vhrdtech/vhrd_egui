@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_native::ImeEchoFilter` drops the input method's empty echoes; `ve_app::Shell` runs it in `raw_input_hook` (PLT-17).
 - `motion::slide`, `Motion::of_ctx`, `Motion::progress`, `motion::reduced_in` and `duration_in` for transitions (THM-39).
 - `PropertyRow::inline`, `hint` and `disabled_because`: name left, control right, stacked when narrow (THM-40).
 
@@ -18,6 +19,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Removed
 
 - **Breaking:** `ve_frame::FOLD_SECS` and `command_palette::FADE_SECS`; both take the panel time now (THM-39).
+
+### Fixed
+
+- The open command palette no longer repaints every frame on Wayland with an input method (CHR-26).
+- The palette's and menus' pixel shadow is rasterised once per size, not every frame (CHR-27).
 
 ## [0.49.0] - 2026-12-07
 

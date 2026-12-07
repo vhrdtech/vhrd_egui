@@ -240,7 +240,7 @@ fn body(ui: &mut Ui, cx: &Ctx, add: impl FnOnce(&mut Ui)) {
     let rect = ui.min_rect().expand(t.space.s);
     let radius = f32::from(t.radius.m);
     let mut p = cx.pixels();
-    p.shadow(rect, radius, t.shadow.popup);
+    p.shadow(ui.ctx(), rect, radius, t.shadow.popup);
     p.rounded(rect, radius, t.colors.surface_raised);
     p.outline(rect, radius, t.colors.line);
     painter.set(ground, p.finish());
