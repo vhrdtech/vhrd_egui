@@ -55,6 +55,7 @@
 //! Colors come from vhrd_brand (`web/palette.json`, `tokens.css`). The bundled fonts are IBM Plex Sans and
 //! IBM Plex Mono, © IBM Corp., SIL Open Font License 1.1 (`fonts/LICENSE.txt`), which permits embedding.
 
+mod checklist;
 #[cfg(feature = "icons")]
 pub mod command_palette;
 pub mod contrast;
@@ -86,6 +87,7 @@ pub mod typography;
 mod ui_ext;
 pub mod window;
 
+pub use checklist::checklist_item;
 pub use desktop::{ColorSource, DesktopColors, parse_hex, to_hex};
 #[cfg(all(feature = "fonts", feature = "phosphor"))]
 pub use fonts::install_icon_font;

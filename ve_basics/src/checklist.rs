@@ -1,13 +1,13 @@
 //! A dropdown of checkboxes that stays open while they are ticked (BAS-6).
 
-use egui::{Button, InnerResponse, IntoAtoms, Popup, PopupCloseBehavior, Response, Ui, WidgetText};
+use egui::{Button, InnerResponse, IntoAtoms, Popup, PopupCloseBehavior, Response, Ui};
 
 /// A button that opens a list of checkboxes (a filter's values, say) and keeps it open while they are ticked:
 /// only a click outside the list, Esc, or the button again closes it. `ui.menu_button` closes after every click
 /// inside, so ticking three values took three trips to the button.
 ///
 /// The rows are the caller's own (a checkbox with a tooltip, a greyed one saying why, a
-/// [`FoldRest`](crate::FoldRest) with the rest); [`checklist_item`] is the plain one. A long list scrolls
+/// [`FoldRest`](crate::FoldRest) with the rest); `ve_theme::checklist_item` is the plain one. A long list scrolls
 /// inside the popup.
 ///
 /// ```ignore
@@ -74,23 +74,4 @@ impl<'a> Checklist<'a> {
     pub fn is_open(ui: &Ui, response: &Response) -> bool {
         Popup::is_id_open(ui.ctx(), Popup::default_response_id(response))
     }
-}
-
-/// One checkbox of a [`Checklist`] over a `picked` list: ticked while `value` is in it, ticking adds it at the
-/// end, unticking removes it. Returns the checkbox's response (`changed()` after a click).
-pub fn checklist_item<T: PartialEq + Clone>(
-    ui: &mut Ui,
-    picked: &mut Vec<T>,
-    value: &T,
-    text: impl Into<WidgetText>,
-) -> Response {
-    let mut on = picked.contains(value);
-    let response = ui.checkbox(&mut on, text);
-    if response.changed() {
-        picked.retain(|p| p != value);
-        if on {
-            picked.push(value.clone());
-        }
-    }
-    response
 }

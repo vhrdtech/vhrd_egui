@@ -580,10 +580,11 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Only a click outside, Esc or its button closes it; egui 0.36's `ui.menu_button` closes after every click
     inside.
   - `Checklist::new(text).ui(ui, |ui| rows)` (`from_button` for a styled button, `max_height`; the list scrolls),
-    `checklist_item(ui, &mut picked, &value, text)` for a plain row, `Checklist::is_open`.
+    `ve_theme::checklist_item(ui, &mut picked, &value, text)` for a plain row (ve_theme has the check box),
+    `Checklist::is_open`.
   - Rule: `egui_app_skill/references/ui-guide.md`. Used by the mesh dashboard app's task filters.
-  - Code: `ve_basics/src/checklist.rs`.
-  - Tests: `ve_basics/tests/ui.rs` (`checklist_stays_open_while_ticking_and_closes_outside_or_on_esc`,
+  - Code: `ve_basics/src/checklist.rs`, `ve_theme/src/checklist.rs`.
+  - Tests: `ve_theme/tests/ui/checklist.rs` (`checklist_stays_open_while_ticking_and_closes_outside_or_on_esc`,
     `checklist_keeps_open_when_a_fold_inside_opens`).
 - ✅ **BAS-7 copyable-region**: `copyable(ui, |ui| ..)` makes every label drawn inside selectable, in an app with
   labels off (BAS-2).

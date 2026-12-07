@@ -194,12 +194,12 @@ An app that keeps egui's own style elsewhere calls `ve_theme::props::style_ui(ui
 
 `ui.menu_button` closes after every click inside (egui 0.36): use `ve_basics::Checklist` (BAS-6) for a dropdown
 of checkboxes, with the rows your own (tooltips, a greyed row saying why, a fold with the rest) or
-`checklist_item` for a plain one:
+`ve_theme::checklist_item` for a plain one:
 
 ```rust
 ve_basics::Checklist::new(format!("tracks: {}", picked.len())).ui(ui, |ui| {
     for t in &tracks {
-        ve_basics::checklist_item(ui, &mut picked, t, t.as_str());
+        ve_theme::checklist_item(ui, &mut picked, t, t.as_str());
     }
 }).response.on_hover_text("Only tasks with one of these tracks");
 ```
