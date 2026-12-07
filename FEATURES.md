@@ -663,13 +663,15 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - The icon cache (`ve_theme::icons::TRIM_NAME`): Hidden keeps the icons the last pass drew, Pressure drops all.
   - ve_gpu's renderer (`ve_gpu::TRIM_NAME`, registered by `ve_gpu::install(ctx, render_state)`, native only):
     Hidden drops the staging copies, Pressure also shrinks the GPU buffers to their starting 64 KiB.
+  - ve_backdrop's emulated glass (`ve_backdrop::TRIM_NAME`): Hidden drops the decoded wallpaper and keeps the
+    blurred texture drawn (a blur change decodes again), Pressure drops both and the next frame decodes again.
   - Wasm-clean: the heap release says `Unsupported` there.
   - Code: `ve_basics/src/trim.rs`, `ve_alloc_count/src/lib.rs` (`trim`, `HeapTrim`), `ve_theme/src/icons/cache.rs`,
-    `ve_gpu/src/trim.rs`.
+    `ve_gpu/src/trim.rs`, `ve_backdrop/src/glass.rs`.
   - Tests: `trim::tests` in `ve_basics/src/trim.rs`, `trim_runs_and_says_what_it_did` in `ve_alloc_count`,
     `a_trim_drops_the_cache_and_the_next_frame_looks_the_same` in `ve_theme/tests/icons`,
-    `ve_gpu/tests/it/trim.rs`.
-  - Missing: the trimmer of ve_backdrop, `Widget::trim`, the shell's Memory section.
+    `ve_gpu/tests/it/trim.rs`, `a_trim_drops_the_pixels_and_the_wallpaper_comes_back` in `ve_backdrop/src/glass.rs`.
+  - Missing: `Widget::trim`, the shell's Memory section.
 
 ## Theme (`THM`)
 

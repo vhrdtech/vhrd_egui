@@ -9,7 +9,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_basics::trim`: parts register what memory they can rebuild; `run` drops it at a level and reports bytes per part (BAS-13).
 - `ve_alloc_count::trim()` hands free heap memory back to the kernel through glibc's `malloc_trim` (BAS-13).
-- The `ve_theme` icon cache and `ve_gpu`'s buffers are parts of the trim registry (BAS-13).
+- The `ve_theme` icon cache, `ve_gpu`'s buffers and `ve_backdrop`'s wallpaper copy are parts of the trim registry
+  (BAS-13).
 
 ### Changed
 

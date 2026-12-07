@@ -4,6 +4,10 @@
 //! The wallpaper is found and decoded on a worker thread ([`crate::wallpaper`]); the UI thread only polls,
 //! blurs the small copy (about a millisecond, when the blur setting changes) and draws one textured
 //! rectangle, which works on every backend.
+//!
+//! The copy and the texture are a part of the trim registry (`ve_basics::trim`, BAS-13), named [`TRIM_NAME`]: a
+//! hidden trim drops the decoded copy and keeps the texture (a blur change then decodes again), a pressure trim
+//! drops both and the next frame decodes again.
 
 use std::path::PathBuf;
 
@@ -11,6 +15,9 @@ use egui::{Color32, Context, Rect, Shape, Vec2, pos2};
 
 use crate::Settings;
 use crate::position::{Placement, PositionProvider};
+
+/// The wallpaper's name in the trim registry's report.
+pub const TRIM_NAME: &str = "ve_backdrop wallpaper";
 
 /// What the emulated transparency is doing, for a settings window to show (`text` says it in words).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,9 +112,12 @@ pub(crate) fn wallpaper_uv(aspect: f32, placed: Option<(Vec2, Rect)>, rect: Rect
 
 #[cfg(all(feature = "glass", not(target_arch = "wasm32")))]
 mod imp {
+    use std::sync::Arc;
     use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
+    use egui::mutex::Mutex;
     use egui::{ColorImage, Mesh, TextureHandle, TextureOptions};
+    use ve_basics::trim::{self, TrimLevel, Trimmer};
 
     use super::*;
     use crate::wallpaper::{self, Small};
@@ -127,6 +137,52 @@ mod imp {
         ((w + WIDTH_STEP / 2) / WIDTH_STEP).max(1) * WIDTH_STEP
     }
 
+    /// What a loaded wallpaper is, kept when a trim drops its pixels.
+    struct Meta {
+        path: PathBuf,
+        size: [usize; 2],
+        aspect: f32,
+    }
+
+    /// The memory a trim may drop: the decoded copy and the blurred texture made from it.
+    #[derive(Default)]
+    struct Pixels {
+        small: Option<Small>,
+        texture: Option<(TextureHandle, f32, [usize; 2])>,
+    }
+
+    impl Pixels {
+        fn bytes(&self) -> usize {
+            let small = self.small.as_ref().map_or(0, Small::bytes);
+            let texture = self.texture.as_ref().map_or(0, |(_, _, [w, h])| w * h * 4);
+            small + texture
+        }
+    }
+
+    /// The pixels of one backdrop, also its part in the trim registry.
+    #[derive(Default)]
+    struct Shared(Mutex<Pixels>);
+
+    impl Trimmer for Shared {
+        fn name(&self) -> &str {
+            TRIM_NAME
+        }
+
+        fn bytes(&self, _ctx: &Context) -> usize {
+            self.0.lock().bytes()
+        }
+
+        fn trim(&self, _ctx: &Context, level: TrimLevel) -> usize {
+            let mut pixels = self.0.lock();
+            let before = pixels.bytes();
+            pixels.small = None;
+            if level == TrimLevel::Pressure {
+                pixels.texture = None;
+            }
+            before - pixels.bytes()
+        }
+    }
+
     /// The wallpaper behind the backdrop: lookup, the worker thread, the texture.
     #[derive(Default)]
     pub(crate) struct Glass {
@@ -139,9 +195,11 @@ mod imp {
         /// The working width ([`quantize_width`]-ed) of the job in flight or last loaded.
         requested_width: Option<u32>,
         job: Option<Receiver<Loaded>>,
-        loaded: Option<(PathBuf, Small)>,
+        loaded: Option<Meta>,
         failure: Option<GlassStatus>,
-        texture: Option<(TextureHandle, f32, [usize; 2])>,
+        pixels: Arc<Shared>,
+        /// Whether [`Self::pixels`] is in the context's trim registry.
+        registered: bool,
     }
 
     impl Glass {
@@ -166,8 +224,14 @@ mod imp {
             self.job = None;
             self.loaded = None;
             self.failure = None;
-            self.texture = None;
+            *self.pixels.0.lock() = Pixels::default();
             self.requested_width = None;
+        }
+
+        /// Whether a decode is in flight.
+        #[cfg(test)]
+        pub(crate) fn decoding(&self) -> bool {
+            self.job.is_some()
         }
 
         fn placement(&self) -> Option<Placement> {
@@ -208,10 +272,10 @@ mod imp {
                 return failure.clone();
             }
             match &self.loaded {
-                Some((path, small)) => GlassStatus::Shown {
-                    path: path.clone(),
+                Some(meta) => GlassStatus::Shown {
+                    path: meta.path.clone(),
                     aligned: self.placed(ctx).is_some(),
-                    working: [small.size[0], small.size[1]],
+                    working: meta.size,
                 },
                 None => GlassStatus::Loading,
             }
@@ -261,7 +325,14 @@ mod imp {
         fn poll(&mut self) {
             let Some(rx) = &self.job else { return };
             match rx.try_recv() {
-                Ok(Ok(loaded)) => self.loaded = Some(loaded),
+                Ok(Ok((path, small))) => {
+                    self.loaded = Some(Meta {
+                        path,
+                        size: small.size,
+                        aspect: small.aspect,
+                    });
+                    self.pixels.0.lock().small = Some(small);
+                }
                 Ok(Err(failure)) => self.failure = Some(failure),
                 Err(TryRecvError::Empty) => return,
                 Err(TryRecvError::Disconnected) => {
@@ -294,7 +365,25 @@ mod imp {
                     self.reload();
                 }
             }
+            if !self.registered {
+                self.registered = true;
+                trim::register(ctx, &self.pixels);
+            }
             self.poll();
+            let blur = (settings.glass_blur / BLUR_STEP).round() * BLUR_STEP;
+            if let Some(meta) = &self.loaded
+                && self.job.is_none()
+            {
+                let pixels = self.pixels.0.lock();
+                let fits = |(_, b, size): &(TextureHandle, f32, [usize; 2])| {
+                    *b == blur && *size == meta.size
+                };
+                if pixels.small.is_none() && !pixels.texture.as_ref().is_some_and(fits) {
+                    // A trim dropped the decoded copy and the texture no longer fits: decode again.
+                    drop(pixels);
+                    self.requested_width = None;
+                }
+            }
             if self.failure.is_none() && self.job.is_none() {
                 let full = self.full_width_hint(ctx, settings.glass_max_side);
                 let target = quantize_width(wallpaper::working_width(
@@ -311,23 +400,28 @@ mod imp {
                     );
                 }
             }
-            let (_, small) = self.loaded.as_ref()?;
-            let blur = (settings.glass_blur / BLUR_STEP).round() * BLUR_STEP;
-            if self
+            let meta = self.loaded.as_ref()?;
+            let mut pixels = self.pixels.0.lock();
+            if pixels
                 .texture
                 .as_ref()
-                .is_none_or(|(_, b, size)| *b != blur || *size != small.size)
+                .is_none_or(|(_, b, size)| *b != blur || *size != meta.size)
             {
-                let frosted = small.frosted(blur);
-                let image = ColorImage::from_rgba_unmultiplied(frosted.size, &frosted.rgba);
-                let texture = ctx.load_texture("ve_backdrop_glass", image, TextureOptions::LINEAR);
-                self.texture = Some((texture, blur, small.size));
+                // Without the copy (trimmed) the old texture is drawn until the new decode arrives.
+                if let Some(small) = &pixels.small {
+                    let frosted = small.frosted(blur);
+                    let image = ColorImage::from_rgba_unmultiplied(frosted.size, &frosted.rgba);
+                    let texture =
+                        ctx.load_texture("ve_backdrop_glass", image, TextureOptions::LINEAR);
+                    pixels.texture = Some((texture, blur, small.size));
+                }
             }
-            let (texture, ..) = self.texture.as_ref()?;
+            let texture = pixels.texture.as_ref()?.0.id();
+            drop(pixels);
             // `rect` is in window coordinates; the placement is that of the whole content.
             let area = rect.translate(-ctx.content_rect().min.to_vec2());
-            let uv = wallpaper_uv(small.aspect, self.placed(ctx), area);
-            let mut mesh = Mesh::with_texture(texture.id());
+            let uv = wallpaper_uv(meta.aspect, self.placed(ctx), area);
+            let mut mesh = Mesh::with_texture(texture);
             mesh.add_rect_with_uv(rect, uv, Color32::WHITE);
             Some(Shape::mesh(mesh))
         }
@@ -455,5 +549,75 @@ mod tests {
         ] {
             assert!(!status.text().is_empty());
         }
+    }
+
+    /// A trim drops the decoded copy (hidden: the texture stays drawn) or both (pressure: decoded again).
+    #[cfg(all(feature = "glass", not(target_arch = "wasm32")))]
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a native test: it writes a wallpaper file and waits for the decoder thread"
+    )]
+    fn a_trim_drops_the_pixels_and_the_wallpaper_comes_back() {
+        use ve_basics::trim::{self, TrimLevel};
+
+        struct Nowhere;
+        impl PositionProvider for Nowhere {
+            fn placement(&self) -> Option<Placement> {
+                None
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!("ve_backdrop_trim_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("wall.png");
+        image::RgbImage::from_pixel(640, 360, image::Rgb([40, 90, 160]))
+            .save(&path)
+            .expect("write the test wallpaper");
+
+        let ctx = Context::default();
+        let mut glass = Glass::default();
+        glass.set_position_provider(Some(Box::new(Nowhere)));
+        glass.set_wallpaper(Some(path));
+        let settings = Settings::default();
+        let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(320.0, 180.0));
+        let frame = |glass: &mut Glass| {
+            let mut shape = None;
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                shape = glass.shape(ui.ctx(), rect, &settings);
+            });
+            out.textures_delta.clear();
+            shape
+        };
+        let shown = |glass: &mut Glass| {
+            for _ in 0..500 {
+                if frame(glass).is_some() {
+                    return true;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            false
+        };
+        assert!(shown(&mut glass), "the wallpaper loads");
+        let held = trim::parts(&ctx)
+            .into_iter()
+            .find(|p| p.name == TRIM_NAME)
+            .expect("listed")
+            .bytes;
+        assert!(held > 0);
+
+        let hidden = trim::run(&ctx, TrimLevel::Hidden);
+        let part = hidden.part(TRIM_NAME).expect("in the report");
+        assert!(
+            part.freed > 0 && part.after > 0,
+            "the copy goes, the texture stays: {part:?}"
+        );
+        assert!(frame(&mut glass).is_some(), "drawn from the kept texture");
+        assert!(!glass.decoding(), "no decode while the texture fits");
+
+        let pressure = trim::run(&ctx, TrimLevel::Pressure);
+        assert_eq!(pressure.part(TRIM_NAME).expect("in the report").after, 0);
+        assert!(shown(&mut glass), "decoded again");
+        std::fs::remove_dir_all(&dir).expect("clean up");
     }
 }

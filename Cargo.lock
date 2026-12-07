@@ -3847,6 +3847,7 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "ve_basics",
  "ve_gpu",
  "ve_native",
  "ve_theme",
