@@ -175,8 +175,8 @@ pub struct ShellOptions {
     /// When the shell trims on its own and draws only its chrome: hidden, memory pressure (CHR-29).
     pub resume: ResumeSettings,
     /// A pressure watcher made by the app, in place of the one [`ResumeSettings::pressure`] starts; tests give
-    /// `ve_os::psi::trigger::Pressure::fake`.
-    pub pressure_watcher: Option<ve_os::psi::trigger::Pressure>,
+    /// `ve_os::psi::Watcher::fake`.
+    pub pressure_watcher: Option<ve_os::psi::Watcher>,
     /// Which of eframe's and egui's spans the recorder takes as scopes (BAS-14); the shell installs the layer.
     #[cfg(feature = "phase-timing")]
     pub phases: ve_basics::perf::phase::PhaseSettings,
@@ -347,7 +347,7 @@ impl ShellOptions {
     }
 
     /// See [`Self::pressure_watcher`].
-    pub fn pressure_watcher(mut self, pressure: ve_os::psi::trigger::Pressure) -> Self {
+    pub fn pressure_watcher(mut self, pressure: ve_os::psi::Watcher) -> Self {
         self.pressure_watcher = Some(pressure);
         self
     }

@@ -1,31 +1,25 @@
-//! Memory pressure from the kernel's PSI (OS-6): a trigger on `/proc/pressure/memory` and on the own cgroup's
+//! PSI triggers (OS-6): a trigger on `/proc/pressure/memory` and on the own cgroup's
 //! `memory.pressure`, watched by a thread that counts each edge and wakes the UI.
 //!
 //! A PSI trigger is a line written into the file (`some 150000 2000000`: tasks stalled on memory for 150 ms within
 //! a 2 s window), with the file kept open; the kernel then marks it `POLLPRI` at most once per window while the
 //! stall goes on. An unprivileged process may set one with a window of a multiple of 2 s.
 //!
-//! [`Pressure::start`] opens both files and sets the trigger; a file it cannot open or arm is reported in
+//! [`Watcher::start`] opens both files and sets the trigger; a file it cannot open or arm is reported in
 //! [`Snapshot::sources`] with the reason. Between edges the thread reads each file's averages every
-//! [`PressureSettings::read_every`], for the Debug window. Dropping [`Pressure`] stops the thread. With the feature
-//! `fakes`, `Pressure::fake` watches a `FakePsi` instead, which a test fires by hand.
+//! [`WatcherSettings::read_every`], for the Debug window. Dropping [`Watcher`] stops the thread. With the feature
+//! `fakes`, `Watcher::fake` watches a `FakePsi` instead, which a test fires by hand.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read as _, Write as _};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec};
 
-use crate::error::{ParseError, number};
-
-/// The machine's memory pressure file.
-pub const SYSTEM_FILE: &str = "/proc/pressure/memory";
-
-/// The most read of a pressure file: two lines of about 70 bytes.
-pub const PSI_BYTES_MAX: u64 = 4096;
+use super::Pressure;
 
 /// Which tasks a stall counts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,7 +43,7 @@ impl Stall {
 
 /// When the kernel reports pressure: `stall` within `window`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PsiTrigger {
+pub struct Trigger {
     /// Which stalls count.
     pub stall: Stall,
     /// Stalled at least this long within the window.
@@ -58,7 +52,7 @@ pub struct PsiTrigger {
     pub window: Duration,
 }
 
-impl Default for PsiTrigger {
+impl Default for Trigger {
     fn default() -> Self {
         Self {
             stall: Stall::Some,
@@ -68,7 +62,7 @@ impl Default for PsiTrigger {
     }
 }
 
-impl PsiTrigger {
+impl Trigger {
     /// The line written into the pressure file: `some 150000 2000000`.
     pub fn line(&self) -> String {
         format!(
@@ -90,17 +84,17 @@ impl PsiTrigger {
 
 /// The watcher's settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PressureSettings {
+pub struct WatcherSettings {
     /// The trigger set on every file.
-    pub trigger: PsiTrigger,
+    pub trigger: Trigger,
     /// How often the averages are read between edges.
     pub read_every: Duration,
 }
 
-impl Default for PressureSettings {
+impl Default for WatcherSettings {
     fn default() -> Self {
         Self {
-            trigger: PsiTrigger::default(),
+            trigger: Trigger::default(),
             read_every: Duration::from_secs(5),
         }
     }
@@ -128,67 +122,6 @@ impl Scope {
     }
 }
 
-/// One line of a pressure file: the share of time stalled, in percent.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Averages {
-    /// Over the last 10 s.
-    pub avg10_percent: f32,
-    /// Over the last 60 s.
-    pub avg60_percent: f32,
-    /// Over the last 300 s.
-    pub avg300_percent: f32,
-    /// Stalled in all, since boot or since the cgroup was made.
-    pub total_us: u64,
-}
-
-/// A pressure file's text.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Reading {
-    /// Some task stalled.
-    pub some: Averages,
-    /// All tasks stalled; `None` where the kernel does not report it.
-    pub full: Option<Averages>,
-}
-
-/// Parse a percentage PSI writes with two decimals (`12.34`).
-fn percent(field: &'static str, text: Option<&str>) -> Result<f32, ParseError> {
-    let text = text.ok_or(ParseError::Missing(field))?;
-    let (whole, hundredths) = text.split_once('.').unwrap_or((text, "0"));
-    let whole = number(field, Some(whole))?;
-    let hundredths = number(field, Some(hundredths))?;
-    #[expect(clippy::cast_precision_loss, reason = "a percentage of at most 100.00")]
-    Ok(whole as f32 + hundredths as f32 / 100.0)
-}
-
-fn averages(line: &str) -> Result<Averages, ParseError> {
-    let field = |key: &str| {
-        line.split_ascii_whitespace()
-            .find_map(|word| word.strip_prefix(key)?.strip_prefix('='))
-    };
-    Ok(Averages {
-        avg10_percent: percent("avg10", field("avg10"))?,
-        avg60_percent: percent("avg60", field("avg60"))?,
-        avg300_percent: percent("avg300", field("avg300"))?,
-        total_us: number("total", field("total"))?,
-    })
-}
-
-/// Parse a pressure file: a `some` line and, from Linux 5.13 on for every resource, a `full` line.
-///
-/// # Errors
-///
-/// A missing `some` line or a field that is not a number.
-pub fn parse_reading(text: &str) -> Result<Reading, ParseError> {
-    let line = |word: &str| {
-        text.lines()
-            .find_map(|l| l.strip_prefix(word)?.strip_prefix(' '))
-    };
-    Ok(Reading {
-        some: averages(line("some").ok_or(ParseError::Missing("some"))?)?,
-        full: line("full").map(averages).transpose()?,
-    })
-}
-
 /// What became of one source.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Watch {
@@ -212,7 +145,7 @@ pub struct SourceState {
     /// The edges it reported.
     pub edges: u64,
     /// The last averages read, with what went wrong reading them.
-    pub reading: Option<Result<Reading, String>>,
+    pub reading: Option<Result<Pressure, String>>,
 }
 
 /// What the watcher knows now.
@@ -278,22 +211,22 @@ struct Source {
 }
 
 /// Memory pressure, watched by a thread. Dropping it stops the thread.
-pub struct Pressure {
+pub struct Watcher {
     shared: Arc<Shared>,
     /// Its other end is in the thread's poll set: dropping this one hangs it up.
     _stop: Option<UnixStream>,
 }
 
-impl Pressure {
+impl Watcher {
     /// Set `settings.trigger` on the machine's and the own cgroup's pressure file and watch them.
-    pub fn start(settings: &PressureSettings) -> Self {
+    pub fn start(settings: &WatcherSettings) -> Self {
         let cgroup = crate::Cgroup::of_self()
             .map(|c| c.dir().join("memory.pressure"))
             .map_err(|e| e.to_string());
         let mut states = Vec::new();
         let mut sources = Vec::new();
         for (scope, path) in [
-            (Scope::System, Ok(PathBuf::from(SYSTEM_FILE))),
+            (Scope::System, Ok(PathBuf::from(super::MEMORY_PRESSURE))),
             (Scope::Cgroup, cgroup),
         ] {
             let (state, source) = arm(scope, path, &settings.trigger);
@@ -406,7 +339,7 @@ impl Pressure {
     }
 }
 
-/// A pressure source a test fires by hand ([`Pressure::fake`]); dropping it closes the source.
+/// A pressure source a test fires by hand ([`Watcher::fake`]); dropping it closes the source.
 #[cfg(any(test, feature = "fakes"))]
 pub struct FakePsi {
     stream: Option<UnixStream>,
@@ -429,7 +362,7 @@ impl FakePsi {
 fn arm(
     scope: Scope,
     path: Result<PathBuf, String>,
-    trigger: &PsiTrigger,
+    trigger: &Trigger,
 ) -> (SourceState, Option<Source>) {
     let mut state = SourceState {
         scope,
@@ -476,12 +409,8 @@ fn arm(
     }
 }
 
-fn read(path: &PathBuf) -> Result<Reading, String> {
-    let mut text = String::new();
-    File::open(path)
-        .and_then(|f| f.take(PSI_BYTES_MAX).read_to_string(&mut text))
-        .map_err(|e| e.to_string())?;
-    parse_reading(&text).map_err(|e| e.to_string())
+fn read(path: &Path) -> Result<Pressure, String> {
+    super::read_pressure(path).map_err(|e| e.to_string())
 }
 
 fn timespec(d: Duration) -> Timespec {
@@ -581,40 +510,18 @@ mod tests {
 
     #[test]
     fn the_trigger_line() {
-        assert_eq!(PsiTrigger::default().line(), "some 150000 2000000");
-        let full = PsiTrigger {
+        assert_eq!(Trigger::default().line(), "some 150000 2000000");
+        let full = Trigger {
             stall: Stall::Full,
             threshold: Duration::from_millis(500),
             window: Duration::from_secs(4),
         };
         assert_eq!(full.line(), "full 500000 4000000");
         assert_eq!(
-            PsiTrigger::default().bytes(),
+            Trigger::default().bytes(),
             b"some 150000 2000000\0",
             "procfs overwrites the last byte with a NUL"
         );
-    }
-
-    #[test]
-    fn parses_a_pressure_file() {
-        let text = "some avg10=1.25 avg60=0.40 avg300=0.08 total=123456\n\
-                    full avg10=0.00 avg60=12.00 avg300=100.00 total=99\n";
-        let r = parse_reading(text).expect("parses");
-        assert!((r.some.avg10_percent - 1.25).abs() < 1e-6);
-        assert!((r.some.avg300_percent - 0.08).abs() < 1e-6);
-        assert_eq!(r.some.total_us, 123_456);
-        let full = r.full.expect("a full line");
-        assert!((full.avg300_percent - 100.0).abs() < 1e-6);
-        assert_eq!(full.total_us, 99);
-
-        let old =
-            parse_reading("some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n").expect("parses");
-        assert_eq!(old.full, None, "no full line before Linux 5.13");
-        assert_eq!(
-            parse_reading("full avg10=0.00"),
-            Err(ParseError::Missing("some"))
-        );
-        assert!(parse_reading("some avg10=x avg60=0 avg300=0 total=0").is_err());
     }
 
     #[test]
@@ -622,17 +529,13 @@ mod tests {
         let (state, source) = arm(
             Scope::Cgroup,
             Err("not in a cgroup v2".to_owned()),
-            &PsiTrigger::default(),
+            &Trigger::default(),
         );
         assert!(source.is_none());
         assert_eq!(state.watch, Watch::Off("not in a cgroup v2".to_owned()));
 
         let dir = std::env::temp_dir().join(format!("ve_os_psi_{}", std::process::id()));
-        let (state, source) = arm(
-            Scope::System,
-            Ok(dir.join("missing")),
-            &PsiTrigger::default(),
-        );
+        let (state, source) = arm(Scope::System, Ok(dir.join("missing")), &Trigger::default());
         assert!(source.is_none());
         assert!(matches!(state.watch, Watch::Off(ref why) if why.starts_with("cannot open")));
     }
@@ -653,7 +556,7 @@ mod tests {
     #[test]
     fn a_fake_source_edges_through_the_thread() {
         use std::sync::atomic::{AtomicU32, Ordering};
-        let (pressure, mut fake) = Pressure::fake(Duration::from_secs(3600));
+        let (pressure, mut fake) = Watcher::fake(Duration::from_secs(3600));
         let woken = Arc::new(AtomicU32::new(0));
         let counter = woken.clone();
         pressure.set_wake(move || {
@@ -682,7 +585,7 @@ mod tests {
     /// The real files on this machine, when the kernel has PSI: arming works or says why.
     #[test]
     fn the_real_files_arm_or_say_why() {
-        let pressure = Pressure::start(&PressureSettings::default());
+        let pressure = Watcher::start(&WatcherSettings::default());
         let s = pressure.snapshot();
         assert_eq!(s.sources.len(), 2);
         for source in &s.sources {

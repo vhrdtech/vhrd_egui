@@ -12,7 +12,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ResumeSettings`: the shell trims after the app was surely hidden for `trim_after`, and on a memory pressure edge (CHR-29).
 - While surely hidden the shell draws only its chrome; widget logic still runs, also in eframe's logic-only frames (CHR-29).
 - The Debug window's *Presence and pressure* section: presence with each source, pressure files, edges and averages (CHR-29).
-- `ve_os::pressure`: PSI triggers on the machine's and own cgroup's memory pressure, a thread counts edges and wakes the UI (OS-6).
+- `ve_os::psi::Watcher`: PSI triggers on the machine's and own cgroup's memory pressure; a thread counts edges and wakes the UI (OS-6).
 - `ve_os::Prefetch` brings swapped memory back on 4 worker threads, bounded, with progress and cancel (OS-7).
 - `ve_os::HotSet` captures the resident pages before a hide, so a prefetch brings those back first (OS-7).
 - `ve_os prefetch-trial` measures how fast a prefetch brings a buffer back from swap per thread count (OS-7).

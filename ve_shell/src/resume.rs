@@ -1,5 +1,5 @@
 //! What the shell does while the person cannot see the app or the machine runs short of memory (CHR-29): it keeps
-//! the presence ([`ve_os::presence`]) and the pressure watcher ([`ve_os::psi::trigger`]), trims at
+//! the presence ([`ve_os::presence`]) and the pressure watcher ([`ve_os::psi`]), trims at
 //! [`TrimLevel::Hidden`] once the app was surely hidden for [`ResumeSettings::trim_after`], trims at
 //! [`TrimLevel::Pressure`] on a pressure edge, and tells [`crate::Shell::show_with`] to draw only the chrome while
 //! the app is surely hidden.
@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use egui::{Event, Grid, Ui, ViewportId};
 use ve_basics::trim::TrimLevel;
 use ve_os::presence::{Certainty, Facts, Presence, PresenceSettings, Tracker, ViewportFacts};
-use ve_os::psi::trigger::{Pressure, PressureSettings, Snapshot, Watch};
+use ve_os::psi::{Snapshot, Watch, Watcher, WatcherSettings};
 use ve_theme::UiExt;
 
 /// When the shell trims and what it watches (CHR-29).
@@ -22,7 +22,7 @@ pub struct ResumeSettings {
     /// Ask Hyprland whether the window's workspace is shown, when the desktop is Hyprland.
     pub hyprland: bool,
     /// Watch the kernel's memory pressure and trim at [`TrimLevel::Pressure`] on an edge; `None`: off.
-    pub pressure: Option<PressureSettings>,
+    pub pressure: Option<WatcherSettings>,
     /// At most one pressure trim within this time; edges in between are counted, not trimmed for.
     pub pressure_trim_gap: Duration,
 }
@@ -33,7 +33,7 @@ impl Default for ResumeSettings {
             trim_after: Some(Duration::from_secs(30)),
             presence: PresenceSettings::default(),
             hyprland: true,
-            pressure: Some(PressureSettings::default()),
+            pressure: Some(WatcherSettings::default()),
             pressure_trim_gap: Duration::from_secs(30),
         }
     }
@@ -47,7 +47,7 @@ pub(crate) struct Resume {
     /// The listener, once looked for.
     hyprland: Option<Option<ve_os::hyprland::Hyprland>>,
     /// The watcher, once started or given ([`crate::ShellOptions::pressure_watcher`]).
-    pressure: Option<Pressure>,
+    pressure: Option<Watcher>,
     pressure_tried: bool,
     /// The edges already acted on.
     edges_seen: u64,
@@ -79,7 +79,7 @@ fn is_input(event: &Event) -> bool {
 
 impl Resume {
     /// A watcher the app made instead of the one the settings start.
-    pub(crate) fn give_pressure(&mut self, pressure: Pressure, ctx: &egui::Context) {
+    pub(crate) fn give_pressure(&mut self, pressure: Watcher, ctx: &egui::Context) {
         let wake = ctx.clone();
         pressure.set_wake(move || wake.request_repaint());
         self.pressure = Some(pressure);
@@ -110,7 +110,7 @@ impl Resume {
         }
         if let (Some(p), false) = (settings.pressure, self.pressure_tried) {
             self.pressure_tried = true;
-            let pressure = Pressure::start(&p);
+            let pressure = Watcher::start(&p);
             let wake = ctx.clone();
             pressure.set_wake(move || wake.request_repaint());
             self.pressure = Some(pressure);
@@ -180,7 +180,7 @@ impl Resume {
     }
 
     fn pressure_trim(&mut self, settings: &ResumeSettings, now: Instant) -> Option<TrimLevel> {
-        let edges = self.pressure.as_ref().map_or(0, Pressure::edges);
+        let edges = self.pressure.as_ref().map_or(0, Watcher::edges);
         if edges <= self.edges_seen {
             return None;
         }
@@ -288,13 +288,15 @@ impl Resume {
                     });
                     ui.muted_label(match &source.reading {
                         Some(Ok(r)) => format!(
-                            "some {:.2} / {:.2} / {:.2} %",
-                            r.some.avg10_percent, r.some.avg60_percent, r.some.avg300_percent
+                            "some {:.2} %, full {:.2} %",
+                            r.some_avg10_pct, r.full_avg10_pct
                         ),
                         Some(Err(e)) => format!("unreadable: {e}"),
                         None => String::new(),
                     })
-                    .on_hover_text("Share of time stalled on memory over 10 s, 60 s and 300 s");
+                    .on_hover_text(
+                        "Share of the last 10 s some task, or every task, stalled on memory",
+                    );
                     ui.end_row();
                 }
             });

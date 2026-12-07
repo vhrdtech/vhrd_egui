@@ -2938,14 +2938,14 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
   - Code: `ve_os/src/presence.rs`, `ve_os/src/hyprland.rs`. Tests: unit tests on a fake clock in `presence.rs`;
     `hyprland.rs` (`shown_follows_the_workspace_power_and_group`, a fake Hyprland that switches workspaces).
 - ✅ **OS-6 memory-pressure**: PSI triggers on `/proc/pressure/memory` and the own cgroup's `memory.pressure`
-  (`PsiTrigger`: `some 150000 2000000` by default, the file kept open), watched by a thread on `POLLPRI` that counts
-  each edge and wakes the UI (`Pressure::set_wake`).
+  (`psi::Trigger`: `some 150000 2000000` by default, the file kept open), watched by a thread on `POLLPRI` that
+  counts each edge and wakes the UI (`psi::Watcher::set_wake`).
   - A file that cannot be opened or armed is reported with the reason; the cgroup going away closes its source.
-    Between edges the thread reads each file's averages every `read_every` (`parse_reading`).
+    Between edges the thread reads each file's averages every `read_every` (`psi::read_pressure`, OS-7).
   - The trigger is written with a trailing NUL: procfs replaces the last byte written with one.
-  - Feature `fakes`: `Pressure::fake` watches a `FakePsi` a test fires by hand, through the real thread.
-  - Code: `ve_os/src/pressure.rs`. Tests: unit tests there (the trigger bytes, the parser, a fake source through the
-    thread, the real files arm or say why).
+  - Feature `fakes`: `Watcher::fake` watches a `FakePsi` a test fires by hand, through the real thread.
+  - Code: `ve_os/src/psi/trigger.rs`. Tests: unit tests there (the trigger bytes, a fake source through the thread,
+    the real files arm or say why).
 - ✅ **OS-7 swap-prefetch**: bring the process's swapped memory back on worker threads before the UI thread
   touches it, started on the first sign of a return.
   - `Prefetch::start(settings, hot, wake)` returns at once; `progress` (stage, planned and read bytes), `cancel`,
@@ -2958,7 +2958,7 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
     `full avg10` is over `pressure_full_max_pct`. `ve_os::psi` reads the averages.
   - `ve_os prefetch-trial` measures it per thread count on a buffer of its own; the numbers and the default are
     in `ve_os/README.md`. Not wired to a presence signal yet: S4a resume makes the call.
-  - Code: `ve_os/src/prefetch/`, `ve_os/src/psi.rs`, `ve_os_cli/src/main.rs`. Tests: unit tests per file
+  - Code: `ve_os/src/prefetch/`, `ve_os/src/psi/mod.rs`, `ve_os_cli/src/main.rs`. Tests: unit tests per file
     (plan bounds, spans, gate, cancel), `ve_os/tests/it/prefetch.rs` (runs itself in its own scope; prints
     `skipped:` without swap room), `ve_os_cli/tests/it/`.
 
