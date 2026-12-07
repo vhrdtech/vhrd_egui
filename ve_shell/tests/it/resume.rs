@@ -122,9 +122,11 @@ fn a_pressure_edge_trims_once_within_the_gap() {
     h.get_by_label("watched, 1 edges");
 
     psi.fire();
+    // The label reads the watcher's edges as it is drawn, the shell acts on them in the frame's logic before:
+    // wait until the shell has acted on the second.
     let deadline = Instant::now() + Duration::from_secs(10);
     while h
-        .query_by_label_contains("Memory pressure: 2 edges")
+        .query_by_label_contains("1 within the trim gap")
         .is_none()
     {
         assert!(
@@ -134,7 +136,7 @@ fn a_pressure_edge_trims_once_within_the_gap() {
         std::thread::yield_now();
         h.step();
     }
-    h.get_by_label_contains("1 within the trim gap");
+    h.get_by_label_contains("Memory pressure: 2 edges");
     assert_eq!(
         h.state().review().shell.last_trim().map(|r| r.rss_before),
         first,
