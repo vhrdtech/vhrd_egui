@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- Template: the generated app warms its content through `ResumeGuard` and trims after a long hide (PLT-2).
+  **Upgrade notes:** add `ve_shell` to `Cargo.toml`; in `app.rs` add `resume` and `trimmed_hidden` fields, `watch_presence`, `eframe::App::logic` calling it, and wrap `content` in `ve_shell::resume::part`.
+
 ## [0.53.0] - 2026-12-07
 
 ### Added

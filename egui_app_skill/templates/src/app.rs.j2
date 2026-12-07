@@ -4,7 +4,11 @@
 //! *visual* layout state (persisted), *transient* caches and connections (rebuilt at start, never saved).
 
 use eframe::egui;
+use std::time::Duration;
+
+use ve_basics::trim::{self, TrimLevel};
 use ve_basics::{AppMenu, AppMenuAction, BuildInfo, StartupGuard, copyable_label, hover_link};
+use ve_shell::{ResumeGuard, ResumeSettings};
 
 use crate::DISPLAY_NAME;
 
@@ -23,7 +27,15 @@ pub struct App {
     guard: Option<StartupGuard>,
     /// Where the previous, broken state went when the last start failed (shown once in the top bar).
     recovered: Option<std::path::PathBuf>,
+    /// The return from hidden or swapped out: presence, prefetch, the warm gate behind `ve_shell::resume::part`
+    /// (vhrd_egui CHR-32). Transient: never saved.
+    resume: ResumeGuard,
+    /// A trim ran in this stretch of being surely hidden.
+    trimmed_hidden: bool,
 }
+
+/// Trim the memory the app can rebuild once it was surely hidden this long (vhrd_egui BAS-13).
+const TRIM_AFTER_HIDDEN: Duration = Duration::from_secs(30);
 
 impl App {
     /// Build the app from eframe's creation context; `guard` is the startup crash guard from `main`
@@ -39,6 +51,26 @@ impl App {
             build: ve_basics::build_info!(),
             guard,
             recovered,
+            resume: ResumeGuard::new(ResumeSettings::default()),
+            trimmed_hidden: false,
+        }
+    }
+
+    /// The frame's facts, also while the window is hidden and nothing is drawn: the presence, the return's stages
+    /// and the trim of a long hide. Parts that own rebuildable memory register a `ve_basics::trim::Trimmer` in the
+    /// context; `trim::run` drops what they hold.
+    fn watch_presence(&mut self, ctx: &egui::Context) {
+        self.resume.frame(ctx);
+        let Some(presence) = self.resume.presence().filter(|p| p.surely_hidden()) else {
+            self.trimmed_hidden = false;
+            return;
+        };
+        let hidden_for = presence.since.elapsed();
+        if hidden_for < TRIM_AFTER_HIDDEN {
+            ctx.request_repaint_after(TRIM_AFTER_HIDDEN - hidden_for);
+        } else if !self.trimmed_hidden {
+            self.trimmed_hidden = true;
+            trim::run(ctx, TrimLevel::Hidden);
         }
     }
 
@@ -69,6 +101,12 @@ impl App {
     }
 
     fn content(&mut self, ui: &mut egui::Ui) {
+        // While the app comes back from being hidden or swapped out, parts are drawn one by one under a frame
+        // budget; the rest show "Coming back…". Wrap each costly part (a plot, a big table) the same way.
+        ve_shell::resume::part(ui, egui::Id::new("content"), |ui| self.counter(ui));
+    }
+
+    fn counter(&mut self, ui: &mut egui::Ui) {
         ui.add_space(8.0);
         // Every control gets a tooltip: what it is and what clicking does.
         if ui
@@ -92,6 +130,11 @@ impl App {
 }
 
 impl eframe::App for App {
+    // eframe calls `logic` before every `ui`, and alone while the window is occluded or minimized.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.watch_presence(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         if let Some(guard) = self.guard.take() {
             guard.first_frame_done(); // this start reached its first frame: a good start
