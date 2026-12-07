@@ -8,7 +8,8 @@
 //!
 //! [`Rehearsal::start`] runs the steps on a thread of its own: check, a quiet [`settle`](RehearsalSettings::settle)
 //! so the app's last frames are over, the reclaim, a [`hold`](RehearsalSettings::hold) with the pages out, then
-//! the wake. The host then records [`RehearsalSettings::frames`] frames into a [`SwitchBack`].
+//! the wake. The host then records [`RehearsalSettings::frames`] frames into a [`SwitchBack`], asking for each,
+//! and gives up after [`RehearsalSettings::record_limit`].
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
@@ -19,7 +20,8 @@ use crate::error::ReadError;
 use crate::stat::Faults;
 use crate::status::{MemInfo, Status, meminfo, self_status};
 
-/// The longest [`RehearsalSettings::settle`] and [`RehearsalSettings::hold`].
+/// The longest [`RehearsalSettings::settle`], [`RehearsalSettings::hold`] and
+/// [`RehearsalSettings::record_limit`].
 pub const WAIT_MAX: Duration = Duration::from_secs(600);
 
 /// The most frames a rehearsal records.
@@ -38,6 +40,9 @@ pub struct RehearsalSettings {
     pub hold: Duration,
     /// Frames recorded after the wake, 1 to [`FRAMES_MAX`] (20).
     pub frames: u32,
+    /// How long after the wake the host waits for those frames before it gives up with the ones it has, more
+    /// than zero (30 s).
+    pub record_limit: Duration,
 }
 
 impl Default for RehearsalSettings {
@@ -48,6 +53,7 @@ impl Default for RehearsalSettings {
             settle: Duration::from_secs(2),
             hold: Duration::from_secs(3),
             frames: 20,
+            record_limit: Duration::from_secs(30),
         }
     }
 }
@@ -61,7 +67,13 @@ impl RehearsalSettings {
         if self.swappiness > 200 {
             return Err(format!("swappiness {} is over 200", self.swappiness));
         }
-        if self.settle > WAIT_MAX || self.hold > WAIT_MAX {
+        if self.record_limit.is_zero() {
+            return Err("a record limit of zero".to_owned());
+        }
+        if [self.settle, self.hold, self.record_limit]
+            .iter()
+            .any(|&d| d > WAIT_MAX)
+        {
             return Err(format!("a wait is longer than {WAIT_MAX:?}"));
         }
         if !(1..=FRAMES_MAX).contains(&self.frames) {
@@ -499,6 +511,13 @@ mod tests {
             ..RehearsalSettings::default()
         };
         assert!(s.validate().is_err());
+        for record_limit in [Duration::ZERO, WAIT_MAX + Duration::from_secs(1)] {
+            let s = RehearsalSettings {
+                record_limit,
+                ..RehearsalSettings::default()
+            };
+            assert!(s.validate().is_err(), "{record_limit:?}");
+        }
     }
 
     #[test]

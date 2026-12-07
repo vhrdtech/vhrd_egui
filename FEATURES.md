@@ -2896,11 +2896,16 @@ Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can
     The host is not woken while the pages go out or stay out: a frame would fault them back.
   - The shell: *Rehearse a swap-out* in the Debug window's *Swap rehearsal* section (disabled with the reason
     while one runs or recording is off), `Shell::rehearse` / `rehearsal_finished`, `ShellOptions::rehearsal`;
-    the frames from the wake on, with CPU time and UI-thread faults, become the report.
+    the frames from the wake on, with CPU time and UI-thread faults, become the report. While it records, the shell
+    asks for each next frame; after `RehearsalSettings::record_limit` (30 s) it gives up
+    (`RehearsalOutcome::TimedOut`) with the frames it has.
   - `systemd-run --user --scope ve_demo --rehearse-swap` runs one at start, prints the report (a refusal to
     stderr, exit code 1) and quits.
   - Code: `ve_os/src/rehearse.rs`, `ve_shell/src/rehearse.rs`, `ve_demo/src/main.rs`. Tests: `rehearse.rs` unit
     tests in both, `ve_shell/tests/it/rehearse.rs`, `ve_demo/tests/it/cli.rs`.
+- ✅ **OS-4 rehearsal-idle-hang** (bug, fixed): the swap rehearsal (OS-3) never ended on an app nobody touched,
+  as nothing asked for the frames after the wake. Code: `Rehearsing::frame` in `ve_shell/src/rehearse.rs`. Tests:
+  `the_switch_back_ends_on_an_idle_window` and the record limit's, there.
 
 ## Extracted from apps (`EXT`)
 

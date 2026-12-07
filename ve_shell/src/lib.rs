@@ -168,7 +168,7 @@ pub struct ShellOptions {
     /// What the shell watches of the process beside the frames: UI-thread faults, memory, stalls (CHR-28).
     pub process: ProcessSettings,
     /// How the swap rehearsal runs (OS-3): how much it reclaims, how long it waits and holds, the frames it
-    /// records.
+    /// records and how long it waits for them.
     pub rehearsal: RehearsalSettings,
     /// Which of eframe's and egui's spans the recorder takes as scopes (BAS-14); the shell installs the layer.
     #[cfg(feature = "phase-timing")]
@@ -620,7 +620,7 @@ impl Shell {
     /// [`Self::show`] with a [`Body`] that fills the rest.
     pub fn show_with(&mut self, ui: &mut Ui, slots: Slots<'_>, body: &mut dyn Body) -> ShellOutput {
         self.perf.begin(ui.ctx());
-        self.rehearsal.frame(&mut self.perf);
+        self.rehearsal.frame(ui.ctx(), &mut self.perf);
         // A frame that is not recorded (the shell's own idle wake-up) opens no scopes either.
         let rec = self.perf.recording().then(|| self.perf.recorder.clone());
         body.begin(rec.as_ref());
