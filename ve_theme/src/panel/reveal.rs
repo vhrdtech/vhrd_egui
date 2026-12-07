@@ -10,6 +10,8 @@
 
 use egui::Context;
 
+use crate::motion::Easing;
+
 use super::model::RowKey;
 use super::state::Follow;
 
@@ -81,9 +83,11 @@ impl<K: RowKey> RevealLink<K> {
     }
 
     /// How strongly `key` flashes in `ui`'s frame: [`Self::flash_at`] on egui's clock with the `Ui`'s
-    /// `Tokens::chrome.flash_secs`; asks for repaints while it lasts.
+    /// `Tokens::chrome.flash_secs`, slowed in slow motion; asks for repaints while it lasts.
     pub fn flash(&self, ui: &egui::Ui, key: &K) -> f32 {
-        let secs = f64::from(crate::Tokens::of_ui(ui).chrome.flash_secs);
+        let secs =
+            crate::Tokens::of_ui(ui).chrome.flash_secs * crate::motion::slow_factor(ui.ctx());
+        let secs = f64::from(secs);
         let f = self.flash_at(key, ui.input(|i| i.time), secs);
         if f > 0.0 {
             ui.ctx().request_repaint();
@@ -92,7 +96,7 @@ impl<K: RowKey> RevealLink<K> {
     }
 
     /// How strongly `key` flashes at `now` (seconds, the clock the flash started on): 1 at the reveal, fading
-    /// to 0 over `secs`.
+    /// to 0 over `secs` with the brand easing (fast at first, a soft end).
     pub fn flash_at(&self, key: &K, now: f64, secs: f64) -> f32 {
         let Some((k, at)) = &self.flash else {
             return 0.0;
@@ -101,7 +105,7 @@ impl<K: RowKey> RevealLink<K> {
         if k != key || !(0.0..secs).contains(&age) {
             return 0.0;
         }
-        (1.0 - age / secs) as f32
+        1.0 - Easing::default().apply((age / secs) as f32)
     }
 
     /// Either side: the pointer is over `key` this frame.
@@ -151,9 +155,46 @@ mod tests {
         assert_eq!(link.take_for_tree_at(10.0), Some(3));
         assert_eq!(link.take_for_tree_at(10.1), None, "once");
         assert_eq!(link.flash_at(&3, 10.0, 0.8), 1.0);
-        assert!((link.flash_at(&3, 10.4, 0.8) - 0.5).abs() < 1e-6);
+        assert!(
+            (link.flash_at(&3, 10.4, 0.8) - 0.125).abs() < 1e-5,
+            "half-way in time out-cubic has 1/8 left, linear 1/2"
+        );
         assert_eq!(link.flash_at(&3, 10.8, 0.8), 0.0);
         assert_eq!(link.flash_at(&4, 10.1, 0.8), 0.0);
+    }
+
+    /// One frame at `time` seconds: how strongly row 3 flashes.
+    fn flash_in_frame(ctx: &Context, link: &RevealLink<u8>, time: f64) -> f32 {
+        let input = egui::RawInput {
+            time: Some(time),
+            ..Default::default()
+        };
+        let mut f = 0.0;
+        let mut out = ctx.run_ui(input, |ui| f = link.flash(ui, &3));
+        out.textures_delta.clear();
+        f
+    }
+
+    /// The flash fades over the chrome's flash time with the brand easing, four times as long in slow motion
+    /// (THM-39).
+    #[test]
+    fn the_flash_eases_and_slows_in_slow_motion() {
+        let ctx = Context::default();
+        let half = f64::from(crate::Tokens::dark().chrome.flash_secs) / 2.0;
+        let mut link = RevealLink::<u8>::default();
+        link.reveal_in_tree(3);
+        link.take_for_tree_at(10.0);
+        let f = flash_in_frame(&ctx, &link, 10.0 + half);
+        assert!(
+            (f - 0.125).abs() < 1e-3,
+            "out-cubic, 1/8 left half-way: {f}"
+        );
+        crate::motion::set_slow(&ctx, crate::motion::SLOW_FACTOR);
+        let slowed = flash_in_frame(&ctx, &link, 10.0 + half);
+        assert!(
+            (slowed - 0.875f32.powi(3)).abs() < 1e-3,
+            "x4: an eighth of the way: {slowed}"
+        );
     }
 
     /// The view follows the tree only with that setting; the tree follows the view only with its own.

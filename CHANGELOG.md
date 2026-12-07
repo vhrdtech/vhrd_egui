@@ -5,6 +5,19 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `motion::slide`, `Motion::of_ctx`, `Motion::progress`, `motion::reduced_in` and `duration_in` for transitions (THM-39).
+
+### Changed
+
+- Top bar panel icon, frame fold, glow and pluck, palette fade, reveal flash, steady widths: eased, slowed in slow motion (THM-39).
+- **Breaking:** `ve_frame::GLOW_SECS` and `PLUCK_SECS` are `f32` (THM-39).
+
+### Removed
+
+- **Breaking:** `ve_frame::FOLD_SECS` and `command_palette::FADE_SECS`; both take the panel time now (THM-39).
+
 ## [0.49.0] - 2026-12-07
 
 ### Added

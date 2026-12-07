@@ -6,6 +6,7 @@
 
 mod bits;
 mod frame;
+mod frame_motion;
 mod glow;
 mod motion;
 mod pie;

@@ -3,13 +3,14 @@
 //! neighbours back and forth every frame.
 
 use egui::{AsIdSalt, Id, InnerResponse, Ui};
+use ve_theme::motion::Glide;
 
 /// Lay out `add_contents` at least as wide as it has been under `id_salt`
 /// (scoped to `ui.id()`): it grows at once and the spare room sits on the side the layout grows toward (right
 /// of a left-to-right row, left of a right-to-left one). It does not shrink with every shorter value, only
 /// compacts now and then: after [`COMPACT_AFTER`] seconds without growth it glides down to the widest the
-/// content needed in that time, and never while the content's width is still changing. Remembered in egui
-/// temp memory for the session.
+/// content needed in that time (with the theme's easing, slowed in slow motion), and never while the
+/// content's width is still changing. Remembered in egui temp memory for the session.
 ///
 /// ```ignore
 /// steady_width(ui, "rx", |ui| ui.label(format!("rx {rate}")));
@@ -37,8 +38,8 @@ pub fn steady_width<R>(
 pub const COMPACT_AFTER: f64 = 180.0;
 /// A content width that changed within this many seconds is "still changing": no compaction yet.
 const SETTLE: f64 = 5.0;
-/// Seconds the shrinking glide takes.
-const GLIDE: f32 = 0.4;
+/// Seconds the shrinking glide takes, before slow motion (`ve_theme::motion`).
+const GLIDE_SECS: f32 = 0.4;
 
 /// What is learned about one steady piece.
 #[derive(Clone, Copy, Default)]
@@ -109,14 +110,14 @@ fn learned_id(ui: &Ui, id: Id) -> Id {
     id.with(generation(ui)).with("learned")
 }
 
-/// The width to keep for `id`, 0 when none yet. A compaction glides down to the new width, so neighbours
-/// move smoothly; growth is immediate.
+/// The width to keep for `id`, 0 when none yet. A compaction glides down to the new width with the theme's
+/// easing, so neighbours move smoothly; growth is immediate.
 pub(crate) fn remembered(ui: &Ui, id: Id) -> f32 {
     let key = learned_id(ui, id);
     match ui.data(|d| d.get_temp::<Learned>(key)) {
-        Some(l) => ui
-            .ctx()
-            .animate_value_with_time(key.with("glide"), l.shown, GLIDE),
+        Some(l) => Glide::new(key.with("glide"))
+            .secs(GLIDE_SECS)
+            .value(ui, l.shown),
         None => 0.0,
     }
 }
@@ -132,8 +133,7 @@ pub(crate) fn remember(ui: &Ui, id: Id, width: f32) {
     l.step(width, now);
     ui.data_mut(|d| d.insert_temp(key, l));
     if l.shown > before + 0.25 {
-        ui.ctx()
-            .animate_value_with_time(key.with("glide"), l.shown, 0.0);
+        Glide::new(key.with("glide")).jump(true).value(ui, l.shown);
         ui.ctx().request_discard("ve_dash steady width grew");
     }
 }
@@ -189,6 +189,70 @@ mod tests {
         assert_eq!(l.step(31.0, t), 100.0);
         // Settled for a while: now it compacts.
         assert!(l.step(31.0, t + SETTLE + 1.0) < 100.0);
+    }
+
+    /// The step between frames, seconds: [`ve_theme::motion::GLIDE_STEP_MAX_SECS`], so the first frame after
+    /// the jump in time moves as far as the others.
+    const DT: f64 = 1.0 / 30.0;
+
+    /// `steady_of` in one frame at `time` with the content `measured` wide.
+    fn frame(ctx: &egui::Context, time: f64, measured: f32) -> f32 {
+        let input = egui::RawInput {
+            time: Some(time),
+            predicted_dt: DT as f32,
+            ..Default::default()
+        };
+        let mut w = 0.0;
+        let mut out = ctx.run_ui(input, |ui| w = steady_of(ui, "w", measured));
+        out.textures_delta.clear();
+        w
+    }
+
+    /// The widths handed out while a compaction from 100 to 40 is under way, strictly between the two.
+    fn compaction(ctx: &egui::Context) -> Vec<f32> {
+        assert_eq!(frame(ctx, 0.0, 100.0), 100.0, "growth is immediate");
+        assert_eq!(frame(ctx, DT, 40.0), 100.0, "and keeps its room");
+        // The first round still saw 100 since the growth; the second compacts to 40.
+        let round = COMPACT_AFTER + SETTLE + 1.0;
+        assert_eq!(frame(ctx, round, 40.0), 100.0, "the first round keeps 100");
+        let due = 2.0 * round;
+        let way: Vec<f32> = (0..120)
+            .map(|n| frame(ctx, due + f64::from(n) * DT, 40.0))
+            .collect();
+        assert_eq!(way.last(), Some(&40.0), "compacted: {way:?}");
+        way.into_iter()
+            .filter(|w| *w > 40.0 && *w < 100.0)
+            .collect()
+    }
+
+    /// The compaction glides with the theme's easing over its time, four times as long in slow motion
+    /// (THM-39).
+    #[test]
+    fn the_compaction_eases_and_slows_in_slow_motion() {
+        let way = compaction(&egui::Context::default());
+        let frames = (f64::from(GLIDE_SECS) / DT).round() as usize;
+        assert!(
+            way.len().abs_diff(frames) <= 1,
+            "{} frames on the way, {frames} expected: {way:?}",
+            way.len()
+        );
+        let half = way[way.len() / 2];
+        assert!(
+            half < 60.0,
+            "half-way in time out-cubic is near 47, linear 70: {half} in {way:?}"
+        );
+        let ctx = egui::Context::default();
+        ve_theme::motion::set_slow(&ctx, ve_theme::motion::SLOW_FACTOR);
+        let slowed = compaction(&ctx);
+        assert!(
+            slowed.len().abs_diff(4 * frames) <= 2,
+            "x4: {} frames on the way, {} expected",
+            slowed.len(),
+            4 * frames
+        );
+        let ctx = egui::Context::default();
+        ctx.all_styles_mut(|s| s.animation_time = 0.0);
+        assert!(compaction(&ctx).is_empty(), "reduced motion: at once");
     }
 
     #[test]

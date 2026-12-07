@@ -18,6 +18,7 @@ use super::{
 };
 use crate::Tokens;
 use crate::icons::{Icon, IconImage, ph};
+use crate::motion::Glide;
 
 /// The separator between the badge's parts.
 const BADGE_SEPARATOR: &str = " · ";
@@ -900,7 +901,7 @@ const STRIP_OPEN: f32 = 0.44;
 const STRIP_RAIL: f32 = 0.2;
 
 /// A window outline with the panel as a strip on its side: wide open, narrow on its rail, gone hidden, set in
-/// from the edge while it floats. The strip's width and inset follow the state over the style's animation time.
+/// from the edge while it floats. The strip's width and inset glide to the state over the panel time (THM-23).
 fn panel_glyph(
     ui: &Ui,
     t: &Tokens,
@@ -917,12 +918,13 @@ fn panel_glyph(
         Shown::Rail => STRIP_RAIL,
         Shown::Hidden => 0.0,
     };
-    let time = ui.style().animation_time;
-    let ctx = ui.ctx();
-    let f = ctx.animate_value_with_time(id.with("width"), target, time);
+    // the glyph moves with the panel it stands for: over the panel time
+    let secs = t.motion.panel_secs;
+    let f = Glide::new(id.with("width")).secs(secs).value(ui, target);
     let floating = state.floating && state.shown == Shown::Open;
-    let inset =
-        ctx.animate_value_with_time(id.with("inset"), if floating { 2.0 } else { 0.0 }, time);
+    let inset = Glide::new(id.with("inset"))
+        .secs(secs)
+        .value(ui, if floating { 2.0 } else { 0.0 });
     let stroke = egui::Stroke::new(t.stroke.medium, ink);
     let radius = f32::from(t.radius.s);
     let p = ui.painter();
@@ -942,4 +944,77 @@ fn panel_glyph(
         ),
     };
     p.rect_filled(strip, radius, ink.gamma_multiply(0.85));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::panel::{Shown, SidePanelState};
+
+    /// The step between frames, seconds: 0.18 s of panel time is 12 frames.
+    const DT: f32 = 0.015;
+
+    /// The width of the glyph's strip drawn in frame `n`, with the panel in `shown`.
+    fn strip_width(ctx: &egui::Context, n: u32, shown: Shown) -> f32 {
+        let input = egui::RawInput {
+            time: Some(f64::from(n) * f64::from(DT)),
+            predicted_dt: DT,
+            ..Default::default()
+        };
+        let state = SidePanelState {
+            shown,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            let t = Tokens::of_ui(ui);
+            let rect = Rect::from_min_size(egui::pos2(10.0, 10.0), vec2(32.0, 32.0));
+            panel_glyph(ui, &t, Id::new("glyph"), rect, &state, Color32::WHITE);
+        });
+        out.textures_delta.clear();
+        out.shapes
+            .iter()
+            .find_map(|c| match &c.shape {
+                egui::Shape::Rect(r) if r.fill != Color32::TRANSPARENT => Some(r.rect.width()),
+                _ => None,
+            })
+            .expect("the strip is drawn")
+    }
+
+    /// Open to rail, `frames` frames after the switch: the strip's width as a share of the move made.
+    fn share_moved(ctx: &egui::Context, frames: u32) -> f32 {
+        let open = strip_width(ctx, 0, Shown::Open);
+        let mut w = open;
+        for n in 1..=frames {
+            w = strip_width(ctx, n, Shown::Rail);
+        }
+        let rail = open * STRIP_RAIL / STRIP_OPEN;
+        (open - w) / (open - rail)
+    }
+
+    /// The glyph follows the panel over the panel time with the brand easing (THM-39): half-way in time it
+    /// is past half-way, and slow motion slows it.
+    #[test]
+    fn the_glyph_eases_over_the_panel_time_and_slows() {
+        let half = 6;
+        let ctx = egui::Context::default();
+        let eased = share_moved(&ctx, half);
+        assert!(
+            eased > 0.75 && eased < 1.0,
+            "half the panel time, out-cubic near 0.875 of the way: {eased}"
+        );
+        let ctx = egui::Context::default();
+        crate::motion::set_slow(&ctx, crate::motion::SLOW_FACTOR);
+        let slowed = share_moved(&ctx, half);
+        assert!(
+            slowed > 0.2 && slowed < 0.5,
+            "x4: an eighth of the time, out-cubic near 0.33 of the way: {slowed}"
+        );
+        let ctx = egui::Context::default();
+        ctx.all_styles_mut(|s| s.animation_time = 0.0);
+        let at_once = share_moved(&ctx, 1);
+        assert!(
+            (at_once - 1.0).abs() < 1e-4,
+            "reduced motion: there at once: {at_once}"
+        );
+    }
 }

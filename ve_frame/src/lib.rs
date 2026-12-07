@@ -77,8 +77,8 @@ pub use size::{
     AUTO_HYSTERESIS, Height, HeightMode, Size, SizeHints, SizeMode, auto_height, auto_size,
 };
 pub use state::{
-    AWAY_SECS, FOLD_SECS, FrameAction, FrameState, GLOW_SECS, LandMode, PLUCK_SECS, Placement,
-    Toward, ViewportSlot, ViewportTarget,
+    AWAY_SECS, FrameAction, FrameState, GLOW_SECS, LandMode, PLUCK_SECS, Placement, Toward,
+    ViewportSlot, ViewportTarget,
 };
 
 /// The status an LED shows, from `ve_dash`.

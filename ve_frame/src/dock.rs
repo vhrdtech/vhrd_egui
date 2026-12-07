@@ -2,6 +2,7 @@
 
 use egui::{Id, Ui};
 use serde::{Deserialize, Serialize};
+use ve_theme::motion::{self, Motion};
 
 use crate::menu::Moves;
 use crate::remote::{Parcel, Remote};
@@ -372,22 +373,25 @@ fn keep_inside(pos: egui::Pos2, size: egui::Vec2, screen: egui::Rect) -> egui::P
 }
 
 /// The hop of a window that was just plucked out of the grid ([`FrameState::pluck_out`]): for
-/// [`PLUCK_SECS`] it is lifted, then it rests. Done by moving the window's layer, so its place and size stay what
-/// they are and nothing is rescaled. With animations off (`egui::Style::animation_time` 0, the
-/// reduced-motion setting) it rests at once.
+/// [`PLUCK_SECS`] (slowed in slow motion) it is lifted with the brand easing, then it rests. Done by moving
+/// the window's layer, so its place and size stay what they are and nothing is rescaled. With animations off
+/// (`egui::Style::animation_time` 0, the reduced-motion setting) it rests at once.
 fn pluck(ctx: &egui::Context, frame: &mut FrameState, window_id: Id) {
     let layer = egui::LayerId::new(egui::Order::Middle, window_id);
     let now = ctx.input(|i| i.time);
     if frame.plucking == Landing::Pending {
-        frame.plucking = if ctx.global_style().animation_time > 0.0 {
-            Landing::Since(now)
-        } else {
+        frame.plucking = if motion::reduced_in(ctx) {
             Landing::No
+        } else {
+            Landing::Since(now)
         };
     }
     let was = frame.pluck;
     frame.pluck = match frame.plucking {
-        Landing::Since(since) => (1.0 - ((now - since) / PLUCK_SECS) as f32).max(0.0),
+        Landing::Since(since) => {
+            let secs = motion::duration_in(ctx, PLUCK_SECS);
+            1.0 - Motion::of_ctx(ctx).progress((now - since) as f32, secs)
+        }
         _ => 0.0,
     };
     if frame.pluck <= 0.0 {

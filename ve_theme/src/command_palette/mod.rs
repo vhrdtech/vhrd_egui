@@ -47,8 +47,6 @@ pub const PALETTE_WIDTH: f32 = 640.0;
 pub const ROWS_SHOWN_MAX: usize = 12;
 /// Results kept per group.
 pub const RESULTS_MAX: usize = 200;
-/// The fade as the sheet opens, seconds (the playground's panel time; `Tokens::motion` once THM-23 lands).
-pub const FADE_SECS: f32 = 0.18;
 /// The input's placeholder when no group of the app's own is given.
 pub const INPUT_HINT: &str = "Search commands";
 /// The input's accessible label: the top bar field's, whose place it takes.
@@ -354,16 +352,13 @@ impl<'a> CommandPalette<'a> {
     /// (closed, it only keeps its fade in step).
     pub fn show(mut self, ctx: &Context, state: &mut PaletteState) -> PaletteOutput {
         let id = self.id;
-        let secs = if ctx.global_style().animation_time > 0.0 {
-            FADE_SECS
-        } else {
-            0.0
-        };
+        // the sheet comes in over the panel time (THM-23), slowed in slow motion
+        let m = crate::motion::Motion::of_ctx(ctx);
         let fade = ctx.animate_bool_with_time_and_easing(
             id.with("fade"),
             state.open,
-            secs,
-            egui::emath::easing::cubic_out,
+            m.panel_secs,
+            m.easing.function(),
         );
         let mut out = PaletteOutput::default();
         if !state.open {

@@ -187,8 +187,9 @@ pub struct FrameState {
     pub(crate) open_size: Option<[f32; 2]>,
 }
 
-/// How long the glow around a frame that just landed takes to fade, in seconds.
-pub const GLOW_SECS: f64 = 0.6;
+/// How long the glow around a frame that just landed takes to fade, in seconds; slow motion slows it
+/// (`ve_theme::motion::duration`).
+pub const GLOW_SECS: f32 = 0.6;
 
 /// How long a widget that landed outside the view waits to be seen, in seconds: that long its place is pointed
 /// at from the edge (or the view goes after it), and its landing glow is held back for the moment it shows.
@@ -208,11 +209,9 @@ pub enum LandMode {
     Follow,
 }
 
-/// How long folding a floating window down to its header, or unfolding it, takes, in seconds.
-pub const FOLD_SECS: f32 = 0.2;
-
-/// How long the lift of a widget that was just plucked out of the grid takes, in seconds.
-pub const PLUCK_SECS: f64 = 0.3;
+/// How long the lift of a widget that was just plucked out of the grid takes, in seconds; slow motion slows
+/// it (`ve_theme::motion::duration`).
+pub const PLUCK_SECS: f32 = 0.3;
 
 impl FrameState {
     /// A frame in the main grid with its size switch on `size` (a widget that arrived in a
