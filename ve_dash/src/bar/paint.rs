@@ -3,9 +3,9 @@
 use egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, pos2, vec2};
 use ve_theme::{LightStyle, PerforatedLight};
 
-use super::ProgressStrip;
 use super::cells::{Cell, Glyph, Metrics, Seg};
 use super::draw::Px;
+use super::{BarStyle, ProgressStrip};
 
 /// A glyph's shape as a fraction of its square: the error disc's diameter, and the inset of the triangle and
 /// the chevron.
@@ -156,6 +156,7 @@ fn glyph(px: &mut Px, m: &Metrics, g: &Glyph, color: Color32, r: Rect) {
 pub(super) fn strip(m: &Metrics, bar: Rect, fraction: f32, mode: ProgressStrip) -> Mesh {
     let c = &m.tokens.colors;
     let mut px = Px::new(m.ppp);
+    let one = px.px(m.tokens.stroke.thin) / m.ppp;
     let (x0, w) = (bar.left(), bar.width());
     let y = bar.top();
     let done_x = px.snap(x0 + w * fraction);
@@ -167,8 +168,66 @@ pub(super) fn strip(m: &Metrics, bar: Rect, fraction: f32, mode: ProgressStrip) 
                 c.primary,
             );
         }
+        ProgressStrip::Vernier => vernier(&mut px, m, bar, done_x, one),
     }
     px.mesh
+}
+
+/// The main scale along the edge and, at the progress point, the vernier.
+fn vernier(px: &mut Px, m: &Metrics, bar: Rect, done_x: f32, one: f32) {
+    let c = &m.tokens.colors;
+    let BarStyle {
+        long_tick_every,
+        vernier_span,
+        vernier_divisions,
+        ..
+    } = m.style;
+    let (x0, y, right) = (bar.left(), bar.top(), bar.right());
+    let (long, short) = (m.tokens.space.s, m.tokens.space.xs);
+    let pitch = m.tokens.space.m;
+    px.rect(
+        Rect::from_min_max(pos2(x0, y), pos2(done_x, y + one)),
+        c.primary,
+    );
+    let mut main_xs = Vec::new();
+    let mut k = 0u32;
+    loop {
+        let tx = px.snap(x0 + k as f32 * pitch);
+        if tx >= right {
+            break;
+        }
+        let h = if k.is_multiple_of(long_tick_every) {
+            long
+        } else {
+            short
+        };
+        let color = if tx < done_x {
+            c.primary
+        } else {
+            c.line_strong
+        };
+        px.rect(Rect::from_min_size(pos2(tx, y + one), vec2(one, h)), color);
+        main_xs.push(tx);
+        k += 1;
+    }
+    // `divisions` over `span` main pitches: each division is a tenth of a pitch shorter than a main one, and
+    // the tick that meets a main tick reads the tenth.
+    let step = pitch * vernier_span as f32 / vernier_divisions as f32;
+    let top = y + one + long;
+    for i in 0..=vernier_divisions {
+        let vx = px.snap(done_x + i as f32 * step);
+        if vx >= right {
+            break;
+        }
+        let meets = main_xs.iter().any(|&t| (t - vx).abs() < one * 0.5);
+        let h = if i == 0 { long } else { short };
+        let color = if i == 0 || meets {
+            c.primary
+        } else {
+            c.text_muted
+        };
+        px.rect(Rect::from_min_size(pos2(vx, top), vec2(one, h)), color);
+    }
 }
 
 #[cfg(test)]
@@ -178,7 +237,6 @@ mod tests {
     use ve_theme::{Chrome, Density, Tokens};
 
     use super::*;
-    use crate::bar::BarStyle;
 
     fn metrics(ppp: f32, density: Density) -> Metrics {
         let mut t = Tokens::dark();
@@ -191,7 +249,7 @@ mod tests {
     fn strip_vertices_are_on_whole_pixels() {
         for ppp in [1.0, 1.25, 1.5, 2.0] {
             let m = metrics(ppp, Density::Comfortable);
-            for mode in [ProgressStrip::Plain] {
+            for mode in [ProgressStrip::Vernier, ProgressStrip::Plain] {
                 for f in [0.0, 0.042, 0.42, 0.777, 1.0] {
                     let bar = Rect::from_min_size(pos2(0.3, 100.7), vec2(900.0, 28.0));
                     let mesh = strip(&m, bar, f, mode);
@@ -215,5 +273,23 @@ mod tests {
         let m = metrics(1.0, Density::Comfortable);
         let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(300.0, 28.0));
         assert!(strip(&m, bar, 0.5, ProgressStrip::Off).vertices.is_empty());
+    }
+
+    /// The vernier's first tick and the one that meets the scale are lit in `primary`.
+    #[test]
+    fn vernier_lights_the_tick_that_meets_the_scale() {
+        let m = metrics(1.0, Density::Comfortable);
+        let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 28.0));
+        let mesh = strip(&m, bar, 0.42, ProgressStrip::Vernier);
+        let low = 1.0 + m.tokens.space.s - 0.5;
+        let lit = mesh
+            .vertices
+            .chunks(4)
+            .filter(|q| q[0].pos.y >= low && q[0].color == m.tokens.colors.primary)
+            .count();
+        assert!(
+            lit >= 2,
+            "the first tick and at least one meeting tick are primary, got {lit}"
+        );
     }
 }

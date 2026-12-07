@@ -287,6 +287,11 @@ fn bottom_bar_settings(s: &mut SettingsUi<'_>, bottom_bar: &mut ve_dash::BarSett
                     &mut bottom_bar.strip,
                     &ProgressStrip::default(),
                     &[
+                        (
+                            ProgressStrip::Vernier,
+                            "Vernier",
+                            "Ticks with a vernier at the progress point",
+                        ),
                         (ProgressStrip::Plain, "Plain", "A plain line"),
                         (
                             ProgressStrip::Off,
