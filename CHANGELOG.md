@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-12-07
+
 ### Changed
 
 - `ResumeGuard::frame` trims at `Hidden` after `trim_after` once per hidden stretch; the shell uses the guard's trim (CHR-32).
