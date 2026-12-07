@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `paint_disabled_hatch`: disabled segments, cards and toggle chips are hatched, muted and take no hover (THM-41).
+
+### Fixed
+
+- `props::Segmented` and `ToggleChip` labels show their muted (disabled) and selected colours again (THM-41).
+
 ## [0.48.0] - 2026-12-07
 
 ### Added

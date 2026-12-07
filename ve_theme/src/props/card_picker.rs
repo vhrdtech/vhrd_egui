@@ -11,7 +11,7 @@
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{
     Color32, CornerRadius, Galley, Id, Key, Modifiers, Rect, Response, Sense, Stroke, StrokeKind,
-    Ui, WidgetInfo, WidgetType, pos2, vec2,
+    Ui, Vec2, WidgetInfo, WidgetType, pos2, vec2,
 };
 use std::sync::Arc;
 
@@ -381,11 +381,6 @@ fn paint_card<T>(
     let inner = rect.shrink(PAD);
 
     let icon_rect = Rect::from_min_size(inner.min, vec2(ICON_SIDE, ICON_SIDE));
-    IconImage::new(card.icon)
-        .size(ICON_SIDE)
-        .ink(if on { t.colors.accent } else { muted })
-        .paint(painter, t, icon_rect);
-
     let title = painter.layout_job(job(
         &card.title,
         t.type_scale.body.font_id(),
@@ -393,9 +388,7 @@ fn paint_card<T>(
         inner.width(),
         1,
     ));
-    let title_top = icon_rect.bottom() + ROW_GAP;
-    let title_h = title.size().y;
-    painter.galley(pos2(inner.left(), title_top), title, text_color);
+    let title_at = pos2(inner.left(), icon_rect.bottom() + ROW_GAP);
     let desc: Arc<Galley> = painter.layout_job(job(
         &card.description,
         t.type_scale.caption.font_id(),
@@ -403,10 +396,26 @@ fn paint_card<T>(
         inner.width(),
         DESC_ROWS,
     ));
-    painter.galley(pos2(inner.left(), title_top + title_h), desc, muted);
-
+    let desc_at = title_at + vec2(0.0, title.size().y);
     // The radio mark: a ring, filled with the accent and a check mark on the pick.
     let c = pos2(inner.right() - RADIO_RADIUS, icon_rect.center().y);
+
+    if !on {
+        let clear = [
+            icon_rect,
+            Rect::from_center_size(c, Vec2::splat(2.0 * RADIO_RADIUS)),
+            Rect::from_min_size(title_at, title.size()),
+            Rect::from_min_size(desc_at, desc.size()),
+        ];
+        crate::paint_disabled_hatch(painter, t, rect, CornerRadius::same(t.radius.l), &clear);
+    }
+    IconImage::new(card.icon)
+        .size(ICON_SIDE)
+        .ink(if on { t.colors.accent } else { muted })
+        .paint(painter, t, icon_rect);
+    painter.galley(title_at, title, text_color);
+    painter.galley(desc_at, desc, muted);
+
     let k = motion::toggle(ui, id.with("dot"), selected);
     let ring = if on {
         t.colors.line_strong

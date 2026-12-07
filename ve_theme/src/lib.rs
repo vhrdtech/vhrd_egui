@@ -63,6 +63,7 @@ mod desktop;
 mod fonts;
 pub mod gallery;
 mod gradient_button;
+mod hatch;
 pub mod hue;
 #[cfg(feature = "phosphor")]
 pub mod icons;
@@ -94,6 +95,10 @@ pub use fonts::{
     install_fonts, number_font, number_text,
 };
 pub use gradient_button::{GradientButton, SLANT, cover_polygon};
+pub use hatch::{
+    HATCH_CLEAR_PAD, HATCH_PITCH, HATCH_UNDER_LABEL, HatchLine, hatch_color, hatch_segments,
+    paint_disabled_hatch,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use look::{Look, omarchy_colors_path};
 pub use motion::Motion;

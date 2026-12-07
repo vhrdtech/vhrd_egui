@@ -55,6 +55,10 @@ mod tag_field;
 #[path = "props/switch.rs"]
 mod switch;
 
+/// The one disabled look (THM-41).
+#[path = "props/disabled.rs"]
+mod disabled;
+
 fn props_snapshot(theme: Theme, name: &str) {
     let mut gallery = PropsGallery::default();
     let mut h = Harness::builder()
