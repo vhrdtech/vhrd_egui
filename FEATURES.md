@@ -2967,6 +2967,23 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
   in rounds. The one `memory.reclaim` pass runs while the window is still drawn, and the pages of its last frames
   stay resident (23 of 27 MiB of anon went out). Fix: reclaim after the app went idle, in rounds until `VmSwap`
   stops growing, and drop the mapped file pages too.
+- ✅ **OS-9 resume-stages**: when a return from hidden or swapped out starts and ends, for hosts that warm up in
+  stages (`resume::Machine`, pure: each frame's facts with the time on the host's clock).
+  - Starts on the first of: a sure Hidden that ended (`Cause::Shown`), a frame after `Rules::gap` (2 s) with
+    `swap_bytes_min` (4 MiB) in swap, swap shrinking by `swap_drop_bytes` (16 MiB) between two reads, a frame
+    with `majflt_spike` (64) major faults. Faults and a swap drop wait `gap` after a warming: its own frames fault.
+  - `Stage::Warming { cause, since_ns }`, then `Stage::Full` when the prefetch finished, when no prefetch reads
+    and a warming frame held no part back, or after `warm_max` (3 s). `wants_swap` says when to read VmSwap
+    (after a gap, else every `swap_read_every`).
+  - `Prefetcher`: one prefetch (OS-7) at a time, shared with a listener's thread. `start_early` before the first
+    frame; the return claims that run (`begin_return`) or starts its own. Feature `fakes`: `Prefetcher::fake`,
+    runs finished by hand.
+  - `Probe`: the UI thread's major faults since the last read and the process's swap; `SelfProbe` from procfs,
+    `FakeProbe` (feature `fakes`) set by a test.
+  - `Hyprland::on_shown`: a hook run on the listener thread when the window's workspace comes back into view,
+    before the wake; the place for `start_early`.
+  - Code: `ve_os/src/resume/`, `ve_os/src/hyprland.rs`. Tests: `resume/tests.rs` (each cause, each end, the claim
+    of an early run), `follows_events_from_a_fake_hyprland`.
 
 ## Extracted from apps (`EXT`)
 

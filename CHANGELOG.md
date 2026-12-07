@@ -8,6 +8,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_demo --stall-log MS` prints each frame over MS with faults and scopes; `Stall` implements `Display` (CHR-28).
+- `ve_os::resume`: a return starts on a shown edge, a gap with swap, a swap drop or a fault spike (OS-9).
+- `ve_os::Prefetcher` runs one prefetch per return, started early from a listener thread or by the return (OS-9).
+- `ve_os::hyprland::Hyprland::on_shown` runs a hook on the listener thread when the window's workspace is shown again (OS-9).
 
 ## [0.52.0] - 2026-12-07
 

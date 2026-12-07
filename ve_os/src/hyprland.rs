@@ -61,9 +61,13 @@ impl From<&Window> for crate::presence::DesktopFacts {
     }
 }
 
+/// What runs on the listener thread when the window comes back into view.
+type OnShown = Arc<dyn Fn() + Send + Sync>;
+
 #[derive(Default)]
 struct Shared {
     window: Mutex<Option<Window>>,
+    on_shown: Mutex<Option<OnShown>>,
     stop: AtomicBool,
 }
 
@@ -72,15 +76,25 @@ impl Shared {
         self.window.lock().ok().and_then(|w| w.clone())
     }
 
-    /// Store a new answer; returns whether it differs from the last one.
+    /// Store a new answer; returns whether it differs from the last one. Runs the [`Hyprland::on_shown`] hook
+    /// when the window was known and not shown, and is shown now.
     fn set(&self, window: Option<Window>) -> bool {
-        match self.window.lock() {
+        let shown_again = match self.window.lock() {
             Ok(mut current) if *current != window => {
+                let was_hidden = current.as_ref().is_some_and(|w| !w.shown);
+                let shown = window.as_ref().is_some_and(|w| w.shown);
                 *current = window;
-                true
+                was_hidden && shown
             }
-            _ => false,
+            _ => return false,
+        };
+        if shown_again {
+            let hook = self.on_shown.lock().ok().and_then(|h| h.clone());
+            if let Some(hook) = hook {
+                hook();
+            }
         }
+        true
     }
 }
 
@@ -144,6 +158,15 @@ impl Hyprland {
     /// The window's place as last answered, `None` while it is not known (not found, Hyprland gone).
     pub fn window(&self) -> Option<Window> {
         self.owner.shared.get()
+    }
+
+    /// Run `hook` on the listener thread each time the window's workspace comes back into view, before the
+    /// wake: work that should not wait for the first frame starts there (a prefetch of swapped memory). It
+    /// replaces the hook set before; clones share it.
+    pub fn on_shown(&self, hook: impl Fn() + Send + Sync + 'static) {
+        if let Ok(mut slot) = self.owner.shared.on_shown.lock() {
+            *slot = Some(Arc::new(hook));
+        }
     }
 
     /// Whether the window is shown and focused, as last answered, without copying the rest: for every frame.
@@ -549,6 +572,11 @@ mod tests {
             wake_count.fetch_add(1, Ordering::Relaxed);
         })
         .expect("connects to the fake");
+        let shown_again = Arc::new(AtomicI32::new(0));
+        let shown_count = shown_again.clone();
+        provider.on_shown(move || {
+            shown_count.fetch_add(1, Ordering::Relaxed);
+        });
         let (mut event_stream, _) = events.accept().expect("the provider listens");
 
         wait_until("the first answer", || provider.window().is_some());
@@ -591,6 +619,11 @@ mod tests {
             woken.load(Ordering::Relaxed),
             4,
             "one wake for the switch back"
+        );
+        assert_eq!(
+            shown_again.load(Ordering::Relaxed),
+            1,
+            "the hook ran for the switch back alone, not for the first answer or a move"
         );
 
         drop(event_stream);
