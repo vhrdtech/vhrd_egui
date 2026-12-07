@@ -12,6 +12,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_os prefetch-trial` measures how fast a prefetch brings a buffer back from swap per thread count (OS-7).
 - `ve_os::psi` reads memory pressure averages from `/proc/pressure/memory` (OS-7).
 
+### Changed
+
+- **Breaking:** `RehearsalSettings::record_limit` (30 s) and `RehearsalOutcome::TimedOut`: a rehearsal short of frames gives up (OS-4).
+
+### Fixed
+
+- The swap rehearsal ends on an idle app: it asks for the frames it records (OS-4).
+
 ## [0.51.0] - 2026-12-07
 
 ### Added
