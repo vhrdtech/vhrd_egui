@@ -62,6 +62,7 @@ mod chrome;
 mod close_dialog;
 mod perf;
 mod process;
+mod rehearse;
 mod repainter;
 mod slots;
 mod state;
@@ -77,9 +78,11 @@ pub use process::{
     MAJOR_FAULTS, MINOR_FAULTS, ProcessSettings, RSS_GAUGE, STALL_SCOPES_MAX, STALLS_KEPT_MAX,
     SWAP_GAUGE, Stall,
 };
+pub use rehearse::RehearsalOutcome;
 pub use repainter::Repainter;
 pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
+pub use ve_os::{RehearsalSettings, SwitchBack};
 /// An entry of an app's list in the command palette ([`Slots::palette_group`]).
 pub use ve_theme::command_palette::Item as PaletteItem;
 pub use view::{
@@ -158,6 +161,9 @@ pub struct ShellOptions {
     pub frame_readout: bool,
     /// What the shell watches of the process beside the frames: UI-thread faults, memory, stalls (CHR-28).
     pub process: ProcessSettings,
+    /// How the swap rehearsal runs (OS-3): how much it reclaims, how long it waits and holds, the frames it
+    /// records.
+    pub rehearsal: RehearsalSettings,
     /// Which of eframe's and egui's spans the recorder takes as scopes (BAS-14); the shell installs the layer.
     #[cfg(feature = "phase-timing")]
     pub phases: ve_basics::perf::phase::PhaseSettings,
@@ -188,6 +194,7 @@ impl ShellOptions {
             readout: Readout::default(),
             frame_readout: true,
             process: ProcessSettings::default(),
+            rehearsal: RehearsalSettings::default(),
             #[cfg(feature = "phase-timing")]
             phases: ve_basics::perf::phase::PhaseSettings::default(),
         }
@@ -305,6 +312,12 @@ impl ShellOptions {
         self
     }
 
+    /// See [`Self::rehearsal`].
+    pub fn rehearsal(mut self, settings: RehearsalSettings) -> Self {
+        self.rehearsal = settings;
+        self
+    }
+
     /// See [`Self::phases`].
     #[cfg(feature = "phase-timing")]
     pub fn phases(mut self, settings: ve_basics::perf::phase::PhaseSettings) -> Self {
@@ -369,6 +382,8 @@ pub struct Shell {
     jobs: Jobs,
     messages: Messages,
     perf: perf::Perf,
+    /// The swap rehearsal running, and the last one's outcome (OS-3).
+    rehearsal: rehearse::Rehearsing,
     /// The command palette: open or closed, its query and selection.
     palette: PaletteState,
 }
@@ -409,6 +424,7 @@ impl Shell {
             jobs: Jobs::default(),
             messages: Messages::default(),
             perf,
+            rehearsal: rehearse::Rehearsing::default(),
             palette: PaletteState::default(),
         }
     }
@@ -438,6 +454,24 @@ impl Shell {
     /// The frames that took [`ProcessSettings::stall_after`] or longer, oldest first (CHR-28).
     pub fn stalls(&self) -> impl Iterator<Item = &Stall> {
         self.perf.process.stalls().iter()
+    }
+
+    /// Start a swap rehearsal (OS-3) with [`ShellOptions::rehearsal`], unless one runs: the app's memory goes
+    /// to swap through its own cgroup, then the shell records the frames that bring it back.
+    /// [`Self::rehearsal_finished`] gives the outcome; the Debug window shows it too.
+    pub fn rehearse(&mut self) {
+        self.rehearsal
+            .start(self.options.rehearsal, &self.repainter);
+    }
+
+    /// What the running rehearsal is doing; `None` while none runs.
+    pub fn rehearsal_running(&self) -> Option<&'static str> {
+        self.rehearsal.running()
+    }
+
+    /// The rehearsal's outcome, once: in the frame it ends.
+    pub fn rehearsal_finished(&mut self) -> Option<&RehearsalOutcome> {
+        self.rehearsal.take_finished()
     }
 
     /// The performance numbers to show, held at the readout's rate ([`ShellOptions::readout`]).
@@ -537,6 +571,7 @@ impl Shell {
     /// [`Self::show`] with a [`Body`] that fills the rest.
     pub fn show_with(&mut self, ui: &mut Ui, slots: Slots<'_>, body: &mut dyn Body) -> ShellOutput {
         self.perf.begin(ui.ctx());
+        self.rehearsal.frame(&mut self.perf);
         // A frame that is not recorded (the shell's own idle wake-up) opens no scopes either.
         let rec = self.perf.recording().then(|| self.perf.recorder.clone());
         body.begin(rec.as_ref());

@@ -309,8 +309,10 @@ struct Worker<W> {
 
 impl<W: Fn()> Worker<W> {
     fn set(&self, phase: Phase) {
+        // A frame while the pages go out or stay out would fault them back before the switch-back.
+        let wake = !matches!(phase, Phase::Reclaiming | Phase::Holding(_));
         // The host dropped the rehearsal: nobody is left to tell, the thread runs to its end.
-        if self.phases.send(phase).is_ok() {
+        if self.phases.send(phase).is_ok() && wake {
             (self.wake)();
         }
     }
@@ -342,8 +344,9 @@ impl<W: Fn()> Worker<W> {
 }
 
 impl Rehearsal {
-    /// Start one: check, settle, reclaim, hold, wake. `wake` runs on the rehearsal's thread after each phase
-    /// change (the host's repaint request), so the host shows the progress and records the switch-back.
+    /// Start one: check, settle, reclaim, hold, wake. `wake` runs on the rehearsal's thread after a phase
+    /// change (the host's repaint request), so the host shows the progress and records the switch-back; not
+    /// while reclaiming and holding, where a frame would fault the pages back in.
     pub fn start(settings: RehearsalSettings, wake: impl Fn() + Send + 'static) -> Self {
         let (tx, phases) = sync_channel(PHASES_MAX);
         let worker = Worker {
@@ -376,6 +379,12 @@ impl Rehearsal {
             self.phase = p;
         }
         &self.phase
+    }
+
+    /// Where it is now, owned: for the host to keep a done phase's outcome.
+    pub fn into_phase(mut self) -> Phase {
+        self.phase();
+        self.phase
     }
 }
 
@@ -557,6 +566,33 @@ mod tests {
             "{phase:?}"
         );
         assert!(phase.is_done());
+    }
+
+    /// A frame while the pages are out would fault them back: the host is not woken for those phases.
+    #[test]
+    fn the_host_is_not_woken_while_the_pages_go_out() {
+        let (tx, phases) = sync_channel(PHASES_MAX);
+        let wakes = std::cell::Cell::new(0);
+        let worker = Worker {
+            settings: RehearsalSettings::default(),
+            phases: tx,
+            wake: || wakes.set(wakes.get() + 1),
+        };
+        let r = Reclaim {
+            reclaimed: Reclaimed::All,
+            before: Status::default(),
+            after: Status::default(),
+            took: Duration::ZERO,
+            swap_free_bytes: 0,
+        };
+        worker.set(Phase::Settling);
+        assert_eq!(wakes.get(), 1);
+        worker.set(Phase::Reclaiming);
+        worker.set(Phase::Holding(r));
+        assert_eq!(wakes.get(), 1);
+        worker.set(Phase::Woken(r));
+        assert_eq!(wakes.get(), 2);
+        assert_eq!(phases.try_iter().count(), 4, "every phase is sent");
     }
 
     #[test]

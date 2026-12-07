@@ -2843,13 +2843,19 @@ Linux procfs and cgroupfs; native only. No egui and no eframe, so `ve_shell` can
   - A name is matched exactly against `/proc/PID/comm`; several matches or a name over 15 bytes are errors that say
     what to give instead. Completion offers running process names with their ids.
   - Code: `ve_os/src/watch.rs`, `ve_os_cli/src/main.rs`. Tests: `watch.rs` unit tests, `ve_os_cli/tests/it/`.
-- 🚧 **OS-3 swap-rehearsal**: push the app's memory to swap through its own cgroup, as real pressure would, then
+- ✅ **OS-3 swap-rehearsal**: push the app's memory to swap through its own cgroup, as real pressure would, then
   record the frames that bring it back.
   - `Rehearsal::start` on its own thread: check, settle, reclaim (`N swappiness=200` into `memory.reclaim`), hold,
     wake. `Target::check` refuses, with the reason, unless `cgroup.procs` holds this process alone, the file is
     writable and the machine has swap. `RehearsalSettings` holds every tunable. `SwitchBack` prints the report.
-  - Code: `ve_os/src/rehearse.rs`. Tests: `rehearse.rs` unit tests.
-  - Missing: the shell's Debug action and `ve_demo --rehearse-swap`.
+    The host is not woken while the pages go out or stay out: a frame would fault them back.
+  - The shell: *Rehearse a swap-out* in the Debug window's *Swap rehearsal* section (disabled with the reason
+    while one runs or recording is off), `Shell::rehearse` / `rehearsal_finished`, `ShellOptions::rehearsal`;
+    the frames from the wake on, with CPU time and UI-thread faults, become the report.
+  - `systemd-run --user --scope ve_demo --rehearse-swap` runs one at start, prints the report (a refusal to
+    stderr, exit code 1) and quits.
+  - Code: `ve_os/src/rehearse.rs`, `ve_shell/src/rehearse.rs`, `ve_demo/src/main.rs`. Tests: `rehearse.rs` unit
+    tests in both, `ve_shell/tests/it/rehearse.rs`, `ve_demo/tests/it/cli.rs`.
 
 ## Extracted from apps (`EXT`)
 

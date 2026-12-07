@@ -39,6 +39,8 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         options,
         look,
         perf,
+        rehearsal,
+        repainter,
         ..
     } = shell;
     let mut open = state.windows.settings;
@@ -56,6 +58,7 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
             ve_theme::motion::slow_switch(ui);
             body.debug(ui);
             perf.process.debug(ui, &perf.recorder);
+            rehearsal.debug(ui, &perf.recorder, options.rehearsal, repainter);
             ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });
 }

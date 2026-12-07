@@ -26,7 +26,8 @@ pub mod watch;
 pub use cgroup::{Cgroup, CgroupError, Reclaimed};
 pub use error::{ParseError, ReadError};
 pub use rehearse::{
-    FrameRow, Phase, Refusal, Rehearsal, RehearsalError, RehearsalSettings, SwitchBack, Target,
+    FrameRow, Phase, Reclaim, Refusal, Rehearsal, RehearsalError, RehearsalSettings, SwitchBack,
+    Target,
 };
 pub use smaps::{Breakdown, Group, Mapping, MappingKind};
 pub use stat::{Faults, TaskStat, ThreadFaults};

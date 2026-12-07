@@ -27,6 +27,17 @@ const INPUT: Cause<'static> = Cause::named("input");
 /// A frame with neither: the window was resized, exposed or woken by the system.
 const SYSTEM: Cause<'static> = Cause::named("window or system");
 
+/// A recorded frame that ended, as the next begin knows it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Ended {
+    /// Its begin, on the recorder's clock.
+    pub(crate) start_ns: u64,
+    /// Its CPU time: the host's, else the shell's ui.
+    pub(crate) cpu: Duration,
+    /// The UI thread's faults from its begin to the next.
+    pub(crate) faults: ve_os::Faults,
+}
+
 pub(crate) struct Perf {
     pub(crate) recorder: Recorder,
     pub(crate) readout: Readout,
@@ -49,6 +60,9 @@ pub(crate) struct Perf {
     frame: Option<FrameFacts>,
     /// The shell's ui time of the last recorded frame, its CPU time when the host gives none.
     ui_time: Duration,
+    /// The recorded frame that ended before this one began, until [`Self::take_ended`]; `None` when the last
+    /// frame was not recorded.
+    ended: Option<Ended>,
 }
 
 impl Perf {
@@ -76,6 +90,7 @@ impl Perf {
             booked: false,
             frame: None,
             ui_time: Duration::ZERO,
+            ended: None,
         }
     }
 
@@ -101,6 +116,18 @@ impl Perf {
             self.refresh_read_ns = Some(now);
             self.recorder.set_display_hz(read());
         }
+    }
+
+    /// When this frame began, while it is recorded.
+    pub(crate) fn frame_start(&self) -> Option<u64> {
+        self.recording
+            .then(|| self.frame.map(|f| f.start_ns))
+            .flatten()
+    }
+
+    /// The recorded frame that ended before this one began, once: egui's later passes of a frame get `None`.
+    pub(crate) fn take_ended(&mut self) -> Option<Ended> {
+        self.ended.take()
     }
 
     /// This frame is recorded: scopes go into it.
@@ -131,10 +158,15 @@ impl Perf {
         // The faults since the last begin belong to the frame that ended, its tail included; before this frame
         // begins, so they count into that one, as its stall check does.
         let faults = self.process.faults(&self.recorder, self.booked);
-        if let Some(frame) = self.frame.take() {
+        self.ended = self.frame.take().map(|frame| {
             let cpu = self.host_cpu.unwrap_or(self.ui_time);
             self.process.check_stall(&self.recorder, frame, cpu, faults);
-        }
+            Ended {
+                start_ns: frame.start_ns,
+                cpu,
+                faults,
+            }
+        });
         self.recording = !own_wakeup;
         self.booked = self.recording;
         if !self.recording {
@@ -295,6 +327,35 @@ mod process_tests {
         perf.recorder
             .counters(perf.recorder.last(Duration::from_secs(60)), &mut counters);
         assert!(counters.is_empty(), "{counters:?}");
+    }
+
+    /// OS-3: the swap rehearsal's switch-back rows come from here. The frame that ended is handed out at the next
+    /// begin, with its begin, the host's CPU time and its faults; once, so egui's later passes do not repeat it.
+    #[test]
+    fn the_frame_that_ended_is_handed_out_once_at_the_next_begin() {
+        let ctx = egui::Context::default();
+        let mut perf = Perf::new(None, Readout::default(), ProcessSettings::default());
+        let mut starts = Vec::new();
+        let mut ended = Vec::new();
+        for _ in 0..3 {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                perf.begin(ui.ctx());
+                starts.push(perf.frame_start());
+                ended.push(perf.take_ended());
+                assert!(perf.take_ended().is_none(), "handed out once");
+                perf.end(ui.ctx());
+                ui.ctx().request_repaint();
+            });
+            out.textures_delta.clear();
+            perf.host(Some(Duration::from_millis(7)), None);
+        }
+        assert!(ended[0].is_none(), "no frame before the first");
+        // Each frame hands out the one that began before it.
+        for (e, start) in ended[1..].iter().zip(&starts) {
+            let e = e.unwrap_or_else(|| panic!("{ended:?}"));
+            assert_eq!(Some(e.start_ns), *start);
+            assert_eq!(e.cpu, Duration::from_millis(7));
+        }
     }
 
     /// A frame whose CPU time, as the host gives it before the next frame, reaches the threshold is kept with its

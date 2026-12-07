@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use egui::Ui;
 use pages::{Bottom, Key, PAGES, Page, Start};
-use ve_app::ve_shell::{PaletteItem, Tab};
+use ve_app::ve_shell::{PaletteItem, RehearsalOutcome, Tab};
 use ve_app::{Shell, ShellOptions, Slots};
 use ve_theme::Tone;
 
@@ -117,12 +117,22 @@ pub fn palette_pages() -> impl Iterator<Item = PaletteItem<'static>> {
     })
 }
 
+/// Takes a swap rehearsal's outcome: `main` prints it.
+pub type Report = Box<dyn FnMut(&RehearsalOutcome)>;
+
+/// A swap rehearsal the app runs as it starts (`--rehearse-swap`, OS-3).
+struct Rehearse {
+    started: bool,
+    report: Report,
+}
+
 /// The app eframe runs: the shell around the pages.
 pub struct App {
     shell: Shell,
     demo: Demo,
     /// What the bottom bar reported last frame, for the page that put items there.
     bottom: Option<ve_dash::BarOutput>,
+    rehearse: Option<Rehearse>,
 }
 
 impl App {
@@ -148,7 +158,17 @@ impl App {
             shell,
             demo: Demo::new(start),
             bottom: None,
+            rehearse: None,
         }
+    }
+
+    /// Run a swap rehearsal (OS-3) from the first frame, hand its outcome to `report` and close the window.
+    pub fn rehearse_swap(mut self, report: Report) -> Self {
+        self.rehearse = Some(Rehearse {
+            started: false,
+            report,
+        });
+        self
     }
 
     /// The chrome, to read the picked page.
@@ -159,6 +179,25 @@ impl App {
     /// The chrome, to change its settings as the Settings window does.
     pub fn chrome_mut(&mut self) -> &mut ve_app::ve_shell::Shell {
         self.shell.chrome_mut()
+    }
+}
+
+impl App {
+    fn follow_rehearsal(&mut self, ctx: &egui::Context) {
+        let Some(r) = &mut self.rehearse else {
+            return;
+        };
+        let chrome = self.shell.chrome_mut();
+        if !r.started {
+            r.started = true;
+            chrome.rehearse();
+            return;
+        }
+        if let Some(outcome) = chrome.rehearsal_finished() {
+            (r.report)(outcome);
+            self.rehearse = None;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
     }
 }
 
@@ -201,6 +240,7 @@ impl eframe::App for App {
             ui.ctx().request_repaint();
         }
         self.bottom = Some(out.bottom);
+        self.follow_rehearsal(ui.ctx());
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
