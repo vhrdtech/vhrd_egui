@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-07
+
 ### Added
 
 - `ve_basics::snapshot`: a worker publishes a view `ui()` takes each frame; UX guide rule "comes back fast" (BAS-12).

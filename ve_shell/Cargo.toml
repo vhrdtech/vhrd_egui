@@ -18,10 +18,10 @@ egui.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-ve_basics = { path = "../ve_basics", version = "0.50" }
-ve_dash = { path = "../ve_dash", version = "0.50", features = ["serde"] }
-ve_theme = { path = "../ve_theme", version = "0.50", features = ["serde"] }
-ve_os = { path = "../ve_os", version = "0.50" }
+ve_basics = { path = "../ve_basics", version = "0.51" }
+ve_dash = { path = "../ve_dash", version = "0.51", features = ["serde"] }
+ve_theme = { path = "../ve_theme", version = "0.51", features = ["serde"] }
+ve_os = { path = "../ve_os", version = "0.51" }
 
 [dev-dependencies]
 # the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)
