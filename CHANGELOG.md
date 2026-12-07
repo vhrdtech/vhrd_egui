@@ -26,6 +26,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - The swap rehearsal ends on an idle app: it asks for the frames it records (OS-4).
+- The Hyprland listener bounds what it reads from Hyprland's sockets: 8 MiB per answer, 64 KiB per event line (OS-5).
 
 ### Removed
 

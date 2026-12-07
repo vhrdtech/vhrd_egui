@@ -27,6 +27,10 @@ const REFRESH_FLOATING: Duration = Duration::from_millis(50);
 const SETTLE: Duration = Duration::from_millis(15);
 /// A request that takes longer than this is given up.
 const REQUEST_TIMEOUT: Duration = Duration::from_millis(500);
+/// The longest answer read (`j/clients` with every window); a longer one fails the request.
+const ANSWER_BYTES_MAX: u64 = 8 << 20;
+/// The most kept of one event line; only its end matters, so a longer one is dropped in pieces.
+const EVENT_LINE_BYTES_MAX: u64 = 64 << 10;
 
 /// Where Hyprland shows the window of a process.
 #[derive(Clone, Debug, PartialEq)]
@@ -170,9 +174,35 @@ fn request(socket: &Path, command: &str) -> std::io::Result<String> {
     stream.set_read_timeout(Some(REQUEST_TIMEOUT))?;
     stream.set_write_timeout(Some(REQUEST_TIMEOUT))?;
     stream.write_all(command.as_bytes())?;
+    read_answer(stream, ANSWER_BYTES_MAX)
+}
+
+/// Everything `reader` sends, at most `max_bytes`; more is an error.
+fn read_answer(reader: impl Read, max_bytes: u64) -> std::io::Result<String> {
     let mut answer = String::new();
-    stream.read_to_string(&mut answer)?;
+    reader.take(max_bytes + 1).read_to_string(&mut answer)?;
+    if answer.len() as u64 > max_bytes {
+        return Err(std::io::Error::new(
+            ErrorKind::InvalidData,
+            format!("Hyprland's answer is longer than {max_bytes} bytes"),
+        ));
+    }
     Ok(answer)
+}
+
+/// Read up to the end of one event line into `line`, at most `max_bytes` of it; a complete line, or one that
+/// long, is dropped from `line` once read.
+fn read_event(
+    reader: &mut impl BufRead,
+    line: &mut Vec<u8>,
+    max_bytes: u64,
+) -> std::io::Result<usize> {
+    let room = max_bytes.saturating_sub(line.len() as u64).max(1);
+    let read = reader.take(room).read_until(b'\n', line)?;
+    if line.ends_with(b"\n") || line.len() as u64 >= max_bytes {
+        line.clear();
+    }
+    Ok(read)
 }
 
 fn query(socket: &Path, pid: u32) -> Option<Window> {
@@ -214,15 +244,10 @@ fn wait_for_event(
     if reader.get_ref().set_read_timeout(Some(timeout)).is_err() {
         return false;
     }
-    match reader.read_until(b'\n', line) {
+    // What the event says does not matter: anything may have moved the window.
+    match read_event(reader, line, EVENT_LINE_BYTES_MAX) {
         Ok(0) => false,
-        Ok(_) => {
-            // What the event says does not matter: anything may have moved the window.
-            if line.ends_with(b"\n") {
-                line.clear();
-            }
-            true
-        }
+        Ok(_) => true,
         // A timeout keeps what was read of a half-arrived line in `line`.
         Err(e) => matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut),
     }
@@ -234,13 +259,9 @@ fn wait_for_quiet(reader: &mut BufReader<UnixStream>, line: &mut Vec<u8>) -> boo
         return false;
     }
     loop {
-        match reader.read_until(b'\n', line) {
+        match read_event(reader, line, EVENT_LINE_BYTES_MAX) {
             Ok(0) => return false,
-            Ok(_) => {
-                if line.ends_with(b"\n") {
-                    line.clear();
-                }
-            }
+            Ok(_) => {}
             Err(e) => return matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut),
         }
     }
@@ -463,6 +484,30 @@ mod tests {
 
     /// A fake Hyprland: a request socket that answers `j/clients` and `j/monitors`, an event socket the
     /// test writes events to. The provider follows an event, and forgets the place when Hyprland goes away.
+    #[test]
+    fn a_long_answer_fails_the_request() {
+        assert_eq!(read_answer(&b"[1,2]"[..], 5).expect("fits"), "[1,2]");
+        let e = read_answer(&b"[1,2,3]"[..], 5).expect_err("too long");
+        assert_eq!(e.kind(), ErrorKind::InvalidData);
+    }
+
+    #[test]
+    fn an_event_line_without_end_is_kept_short() {
+        let endless = vec![b'x'; 1000];
+        let mut reader = std::io::BufReader::with_capacity(64, &endless[..]);
+        let mut line = Vec::new();
+        let mut longest = 0;
+        while read_event(&mut reader, &mut line, 100).expect("reads") > 0 {
+            longest = longest.max(line.len());
+        }
+        assert!(longest < 100, "{longest}");
+        let mut reader = &b"workspacev2>>2,2\nactivewindow>>a"[..];
+        read_event(&mut reader, &mut line, 100).expect("reads");
+        assert!(line.is_empty(), "a complete line is dropped");
+        read_event(&mut reader, &mut line, 100).expect("reads");
+        assert_eq!(line, b"activewindow>>a", "half a line waits for its end");
+    }
+
     #[test]
     fn follows_events_from_a_fake_hyprland() {
         let dir = std::env::temp_dir().join(format!("ve_os_hypr_{}", std::process::id()));
