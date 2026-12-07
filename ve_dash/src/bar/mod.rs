@@ -1,5 +1,5 @@
 //! The bottom bar (CHR-5, section C of the chrome design): status items on the left, fixed-width readouts on the
-//! right, an optional progress strip along the top edge (a plain line by default, or a vernier), the background jobs and the
+//! right, an optional progress strip along the top edge (a plain line by default, or one with a vernier scale), the jobs and the
 //! session's messages as popovers, and a collapse ladder that ends in a state that fits any width.
 //!
 //! ```ignore
@@ -44,11 +44,11 @@ pub use track::{Clock, Job, Jobs, MESSAGES_MAX, Message, MessageAction, Messages
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ProgressStrip {
-    /// A main scale of ticks along the edge, done ticks in `primary`, and at the progress point a vernier whose
-    /// one tick that meets a main tick reads the tenth.
+    /// The plain line with a scale: main ticks hang from the fill, lit where done, and a vernier rides the
+    /// fill's end inside the done part; its one tick that meets a main tick runs the strip's height and reads
+    /// the tenth of a pitch. Ahead of the fill only the unlit scale shows.
     Vernier,
-    /// A plain `primary` line, as thick as the thick stroke. The default: the vernier's sliding scale reads as
-    /// a glitch to anyone who does not know a vernier.
+    /// A plain `primary` line, as thick as the thick stroke: the default.
     #[default]
     Plain,
     /// No strip; the job item still shows progress.
@@ -86,9 +86,9 @@ impl BarSettings {
 pub struct BarStyle {
     /// Every this many main-scale ticks is a long one.
     pub long_tick_every: u32,
-    /// The vernier spans this many main pitches ...
+    /// The vernier spans this many main pitches back from the fill's end ...
     pub vernier_span: u32,
-    /// ... in this many divisions.
+    /// ... in this many divisions: 10 over 11 makes the meeting tick's index the tenth.
     pub vernier_divisions: u32,
     /// Characters of an error or warning count.
     pub count_chars: usize,
@@ -106,7 +106,7 @@ impl Default for BarStyle {
     fn default() -> Self {
         Self {
             long_tick_every: 8,
-            vernier_span: 9,
+            vernier_span: 11,
             vernier_divisions: 10,
             count_chars: 2,
             percent_chars: 5,
@@ -315,12 +315,12 @@ fn fit(ui: &Ui, m: &Metrics, inp: &Inputs, width: f32) -> (Ladder, Vec<Cell>, Ve
     }
 }
 
-/// The room above the items: the progress strip's height while it shows `strip` (the divider, and under it the
+/// The room above the items: the progress strip's height while it shows `strip` (the fill, and under it the
 /// ticks of a vernier), and never less than the room under them, so items sit centred when no strip shows.
 fn top_inset(m: &Metrics, strip: Option<ProgressStrip>) -> f32 {
     let s = &m.tokens;
     let height = match strip {
-        Some(ProgressStrip::Vernier) => s.stroke.thin + 2.0 * s.space.s,
+        Some(ProgressStrip::Vernier) => paint::vernier_height(s),
         Some(ProgressStrip::Plain) => s.stroke.thick,
         Some(ProgressStrip::Off) | None => s.stroke.thin,
     };

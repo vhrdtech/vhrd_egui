@@ -414,7 +414,7 @@ fn items_sit_below_the_strip() {
             let o = out(&h);
             let tokens = Tokens::of(&h.ctx, theme);
             let room = match strip {
-                ProgressStrip::Vernier => tokens.stroke.thin + 2.0 * tokens.space.s,
+                ProgressStrip::Vernier => tokens.stroke.thick + 2.0 * tokens.space.s,
                 _ => tokens.stroke.thick,
             };
             for (id, r) in &o.items {

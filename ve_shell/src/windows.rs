@@ -290,7 +290,7 @@ fn bottom_bar_settings(s: &mut SettingsUi<'_>, bottom_bar: &mut ve_dash::BarSett
                         (
                             ProgressStrip::Vernier,
                             "Vernier",
-                            "Ticks with a vernier at the progress point",
+                            "The line with a scale; a vernier at its end reads the tenth",
                         ),
                         (ProgressStrip::Plain, "Plain", "A plain line"),
                         (

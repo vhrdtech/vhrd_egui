@@ -9,6 +9,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s tick and vernier fields are back; choosable in the shell's settings and ve_demo (CHR-5).
 
+### Fixed
+
+- Vernier strip: no row of ten dots sliding ahead of the fill; the vernier rides the fill's end, one reading line (CHR-5).
+
 ## [0.47.0] - 2026-12-07
 
 ### Added

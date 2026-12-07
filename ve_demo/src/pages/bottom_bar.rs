@@ -94,15 +94,27 @@ impl super::Page for Page {
         ui.horizontal(|ui| {
             ui.label("Progress strip");
             for (v, n, why) in [
-                (ProgressStrip::Plain, "Plain line", "A line along the bar's top edge"),
+                (
+                    ProgressStrip::Plain,
+                    "Plain line",
+                    "A line along the bar's top edge",
+                ),
                 (
                     ProgressStrip::Vernier,
                     "Vernier",
-                    "A scale along the top edge; a short sliding scale at the progress point reads the tenth",
+                    "The line with a scale; a vernier at its end reads the tenth of a tick",
                 ),
-                (ProgressStrip::Off, "Off", "No strip; the job item still shows progress"),
+                (
+                    ProgressStrip::Off,
+                    "Off",
+                    "No strip; the job item still shows progress",
+                ),
             ] {
-                if ui.selectable_value(&mut self.strip, v, n).on_hover_text(why).clicked() {
+                if ui
+                    .selectable_value(&mut self.strip, v, n)
+                    .on_hover_text(why)
+                    .clicked()
+                {
                     self.strip_picked = true;
                 }
             }
