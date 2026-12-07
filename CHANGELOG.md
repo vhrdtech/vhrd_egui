@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `PropertyRow::inline`, `hint` and `disabled_because`: name left, control right, stacked when narrow (THM-40).
+
 ## [0.49.0] - 2026-12-07
 
 ### Added
