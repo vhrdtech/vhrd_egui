@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `RehearsalSettings::record_limit` (30 s) and `RehearsalOutcome::TimedOut`: a rehearsal short of frames gives up (OS-4).
+
+### Fixed
+
+- The swap rehearsal ends on an idle app: it asks for the frames it records (OS-4).
+
 ## [0.51.0] - 2026-12-07
 
 ### Added
