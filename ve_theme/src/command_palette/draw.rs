@@ -264,8 +264,14 @@ pub(super) fn list(
             if sheet.sections.is_empty() {
                 nothing(ui, t, &cx, &state.query);
             }
+            // A row under a moving pointer becomes the selected one before any row is painted, so every row
+            // and the plate show the pick in this frame. Only keys glide the plate (CHR-20).
             let moved = ui.input(|i| i.pointer.delta() != Vec2::ZERO);
-            // The selection plate sits under the rows and glides from the top of the content (CHR-20).
+            let hovered = moved.then(|| hovered_row(ui, t, &sheet.sections)).flatten();
+            let by_pointer = hovered.is_some_and(|n| n != state.selected);
+            if let Some(n) = hovered {
+                state.selected = n;
+            }
             let slot = glide::reserve(ui.painter());
             let top = ui.cursor().top();
             let mut plate = None;
@@ -276,10 +282,6 @@ pub(super) fn list(
                     let r = row_ui(ui, t, &cx, row, n == state.selected);
                     if r.clicked() {
                         clicked = Some(n);
-                    }
-                    if r.hovered() && moved && state.selected != n {
-                        state.selected = n;
-                        ui.ctx().request_repaint();
                     }
                     if n == state.selected {
                         plate = Some((n, r.rect));
@@ -292,7 +294,9 @@ pub(super) fn list(
             }
             let at = plate.map(|(i, rect)| (i, rect.top() - top));
             let id = sheet.id.with("plate");
-            if let Some(y) = glide::offset(ui, id, at.map(|a| a.0), at.map_or(0.0, |a| a.1)) {
+            if let Some(y) =
+                glide::offset(ui, id, at.map(|a| a.0), at.map_or(0.0, |a| a.1), by_pointer)
+            {
                 let rect = plate.map_or(Rect::NOTHING, |(_, r)| r);
                 let at = Rect::from_x_y_ranges(
                     rect.shrink2(vec2(t.space.xs, 0.0)).x_range(),
@@ -303,6 +307,28 @@ pub(super) fn list(
         });
     state.scroll = false;
     clicked
+}
+
+/// The row under the pointer, from the list's layout as [`list`] lays it out from `ui`'s cursor: each group's
+/// heading, then its rows, one [`Chrome::row`](crate::Chrome) each. `None` when the pointer is over no row or
+/// over something above the list (a tooltip).
+fn hovered_row(ui: &Ui, t: &Tokens, sections: &[Section]) -> Option<usize> {
+    let left = ui.cursor().left();
+    let width = ui.available_width();
+    let mut y = ui.cursor().top();
+    let mut n = 0;
+    for s in sections {
+        y += header_height(t);
+        for _ in &s.rows {
+            let rect = Rect::from_min_size(pos2(left, y), vec2(width, t.chrome.row));
+            if ui.rect_contains_pointer(rect) {
+                return Some(n);
+            }
+            y += t.chrome.row;
+            n += 1;
+        }
+    }
+    None
 }
 
 /// The line shown when nothing matches.
@@ -325,12 +351,12 @@ fn header(ui: &mut Ui, t: &Tokens, cx: &Ctx, title: &str) {
     cx.paint_galley(ui, rect.left() + t.space.m, rect.center().y + t.space.xs, g);
 }
 
-/// One row: the selection plate, icon, title with its matched letters marked, where it lives (or why it is
-/// disabled), key chips.
+/// One row: icon, title with its matched letters marked, where it lives (or why it is disabled), key chips.
+/// The selection plate is the list's, under the rows.
 fn row_ui(ui: &mut Ui, t: &Tokens, cx: &Ctx, row: &Row, selected: bool) -> Response {
     let c = &t.colors;
-    let h = t.chrome.row;
-    let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
+    let (rect, r) =
+        ui.allocate_exact_size(vec2(ui.available_width(), t.chrome.row), Sense::click());
     let enabled = row.disabled.is_none();
     r.widget_info(|| {
         WidgetInfo::selected(WidgetType::SelectableLabel, enabled, selected, &row.title)

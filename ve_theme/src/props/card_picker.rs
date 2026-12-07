@@ -221,7 +221,9 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
         }
         let selected = cards.iter().position(|c| c.value == *value);
         if let Some(s) = selected {
-            let marker = Glide::new(id.with("marker")).rect(ui, rects[s]);
+            let marker = Glide::new(id.with("marker"))
+                .within(rect.min)
+                .rect(ui, rects[s]);
             ui.painter().rect(
                 marker,
                 radius,

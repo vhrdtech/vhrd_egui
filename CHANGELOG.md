@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_shell`: *View → Scale* steps the UI from 75 % to 200 % with Ctrl+Plus, Ctrl+Minus, Ctrl+0; saved (CHR-24).
 - `ve_shell`: trackpad and mouse wheel scroll speeds in Settings → Input, saved (CHR-25).
 - `ve_dash::ProgressStrip::Vernier` and `BarStyle`'s tick and vernier fields are back; choosable in the shell's settings and ve_demo (CHR-5).
+- `Motion::glide_secs` (0.12 s), `Glide`'s default time, and `Glide::within` to glide relative to a control (THM-23).
 
 ### Changed
 
@@ -24,6 +25,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `loading`: spinner track and round head, ring `primary` → `primary_2` with round ends and %, pill skeleton lines (THM-30).
 - Panel lists: rounded selection plate, its bar on the panel's edge, the picked row's icon in `primary` (CHR-20).
 - `ve_frame` glow edge: the light turns from `primary` to `primary_2` as it falls off (FRM-20).
+- **Breaking:** `Motion` has a `glide_secs` field; selection plates glide 0.12 s instead of 0.18 s (THM-23, CHR-20).
 
 ### Fixed
 
@@ -34,6 +36,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - Status badges read clearly: brand soft fill and line, bold caption at 7:1, in dark and light (THM-4).
 - `ve_dash` tests: sparkline snapshots keep their axis labels and readout; hover tests pass alone and in the workspace (DASH-27).
 - `props::Switch`: the check mark in the on knob shows in the dark theme; it was white on white (THM-25).
+- `Glide` moves from where it was drawn on the target's first frame; slow frames and stale glides no longer jump (THM-23).
+- The motion demo's plate, the card picker's marker and the frame edge's light stay on their control when it scrolls (THM-23).
+- Command palette: the row under the pointer is selected and plated on the same frame, no glide behind it (CHR-19).
 
 ## [0.47.0] - 2026-12-07
 

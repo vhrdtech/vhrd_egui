@@ -433,7 +433,7 @@ fn palette_snapshots() {
     }
 }
 
-/// The selection plate glides to the next row (CHR-20): a key repaints for the panel time, none under reduced
+/// The selection plate glides to the next row (CHR-20): a key repaints for the glide time, none under reduced
 /// motion.
 #[test]
 fn the_selection_plate_glides_between_rows() {
@@ -446,9 +446,55 @@ fn the_selection_plate_glides_between_rows() {
     h.ctx.all_styles_mut(|s| s.animation_time = 0.1);
     h.key_press(Key::ArrowDown);
     let gliding = h.run();
-    // 0.18 s at 0.05 s a frame is a few frames more than a key alone.
+    // 0.12 s in frames of 0.05 s, each moving the glide at most 1/30 s, outlasts a key alone.
+    assert!(gliding > still, "glide {gliding} frames, still {still}");
+}
+
+/// The plate under the palette's rows: the rectangle in the selection colour that spans `row` across.
+fn plate_under(h: &Harness<'_>, row: egui::Rect) -> Option<egui::Rect> {
+    fn walk(s: &egui::Shape, fill: egui::Color32, out: &mut Vec<egui::Rect>) {
+        match s {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, fill, out)),
+            egui::Shape::Rect(r) if r.fill == fill => out.push(r.rect),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for c in &h.output().shapes {
+        walk(&c.shape, Tokens::dark().colors.selection, &mut out);
+    }
+    out.into_iter()
+        .find(|r| r.x_range().contains(row.center().x) && r.height() > row.height() * 0.5)
+}
+
+/// A row under a moving pointer is selected on the same frame, and the plate is under it at once: hover never
+/// glides behind the pointer (keys still glide).
+#[test]
+fn the_hovered_row_is_selected_with_its_plate_on_the_same_frame() {
+    let (mut h, seen) = harness(Theme::Dark, 1.0);
+    open(&mut h, &seen);
+    type_text(&mut h, "spec");
+    h.ctx.all_styles_mut(|s| s.animation_time = 0.1);
+    let row = h
+        .query_all_by_label("Show spectrogram")
+        .find(|n| n.rect().top() > Tokens::dark().chrome.top_bar)
+        .expect("the row")
+        .rect();
+    assert_ne!(selected(&h).as_deref(), Some("Show spectrogram"));
+    h.hover_at(row.center());
+    h.step();
+    assert_eq!(
+        selected(&h).as_deref(),
+        Some("Show spectrogram"),
+        "the hovered row is the selected one on this frame"
+    );
+    let marked = h
+        .query_all_by(|n| n.toggled() == Some(egui::accesskit::Toggled::True))
+        .count();
+    assert_eq!(marked, 1, "no other row still shows the selection");
+    let plate = plate_under(&h, row).expect("the plate");
     assert!(
-        gliding >= still + 2,
-        "glide {gliding} frames, still {still}"
+        (plate.top() - row.top()).abs() <= 1.0,
+        "the plate is under the hovered row at once: {plate:?}, row {row:?}"
     );
 }
