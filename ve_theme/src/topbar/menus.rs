@@ -217,10 +217,26 @@ fn menu_popup<'a>(anchor: &Response, cx: &Ctx) -> Popup<'a> {
         .frame(Frame::NONE.inner_margin(cx.tokens.space.s))
 }
 
+/// The gap egui's `SubMenu` leaves between a menu's edge and its submenu's, beyond the frames' margins
+/// (egui 0.36, `containers/menu.rs`).
+const SUBMENU_SEAM: f32 = 2.0;
+
 /// A menu's contents on a crisp ground: a whole-pixel shadow, `surface_raised` with a one pixel `line`,
 /// under whatever `add` draws. Submenus opened inside get the same frame.
+///
+/// The ground holds the pointer: egui's hit test lets the hover through to the layers below wherever no
+/// widget of the menu covers the pointer's interact radius, which is along every edge and in the seam the
+/// pointer crosses into a submenu. Tabs, panel edges and the bar's grip under the menu then lit up while the
+/// pointer moved over it (CHR-31).
 fn body(ui: &mut Ui, cx: &Ctx, add: impl FnOnce(&mut Ui)) {
     let t = &cx.tokens;
+    // Claimed before the entries so it sits under them in the layer: the entries keep the hover and clicks.
+    let hold = ui.id().with("ve_theme::topbar::menu_ground");
+    ui.interact(
+        Rect::from_min_size(ui.min_rect().min, vec2(0.0, 0.0)),
+        hold,
+        Sense::hover(),
+    );
     let painter = ui.ctx().layer_painter(ui.layer_id());
     let ground = painter.add(Shape::Noop);
     {
@@ -238,6 +254,14 @@ fn body(ui: &mut Ui, cx: &Ctx, add: impl FnOnce(&mut Ui)) {
     let width = ui.min_rect().width();
     ui.data_mut(|d| d.insert_temp(width_key(ui), width));
     let rect = ui.min_rect().expand(t.space.s);
+    // Out to the interact radius all round, and over the seam at the sides, where submenus open; never
+    // further above, where the anchor is.
+    let r = ui.style().interaction.interact_radius;
+    ui.interact(
+        rect.expand2(vec2(r + SUBMENU_SEAM, r)),
+        hold,
+        Sense::hover(),
+    );
     let radius = f32::from(t.radius.m);
     let mut p = cx.pixels();
     p.shadow(ui.ctx(), rect, radius, t.shadow.popup);
