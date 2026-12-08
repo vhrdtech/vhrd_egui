@@ -51,7 +51,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_demo` | Every crate's demo in one app on the `ve_app` shell, one tab per crate; the kittests built on the demos. |
-| `ve_alloc_count` | A counting global allocator, process-wide; the workspace's only unsafe code. |
+| `ve_alloc_count` | A counting global allocator, process-wide; unsafe code, as in `ve_pinch` only. |
+| `ve_pinch` | A trackpad pinch on Wayland as egui's zoom, through the pointer gestures protocol on winit's own connection; one unsafe call. |
 | `ve_basics_benchmarks` | Benchmarks of `ve_basics`: the frame recorder's cost per frame and per scope, on and off. |
 | `ve_theme_benchmarks` | Benchmarks of `ve_theme`: the first raster of an SVG icon per size. |
 | `ve_gpu_benchmarks` | Benchmarks of `ve_gpu`: frames of shape batches and range columns, per step and on the GPU, and a warm frame's allocations. |
@@ -209,6 +210,19 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_native/src/ime.rs`, `ve_app/src/lib.rs`, `ve_demo/src/lib.rs`. Tests: unit tests in `ime.rs`.
   - Left: the template's `App` (`egui_app_skill/templates/src/app.rs.j2`) does not run it yet.
   - No test drives a real input method.
+- ✅ **PLT-21 wayland-pinch**: `ve_pinch::Pinch` turns a trackpad pinch on Wayland into `egui::Event::Zoom`, so
+  `zoom_delta` sees it as on macOS.
+  - Cause: winit 0.30 makes a pinch event only on macOS and iOS. A Wayland compositor sends a pinch only through
+    `zwp_pointer_gestures_v1`, and only to the client whose surface has the pointer, so a second connection gets none.
+  - `Pinch::start(cc)` binds the gestures and the seat's pointer on winit's own display (`Backend::from_foreign_display`,
+    the crate's one unsafe call), on an event queue a thread of its own reads; each step wakes the context.
+    `Pinch::feed` adds the zoom since the last frame to the raw input. eframe keeps the display open while the app
+    lives; the drop stops and joins the thread.
+  - `ve_app::Shell` starts it in `new` and feeds it from `raw_input_hook`; an app on `ve_shell` alone does both itself.
+  - Code: `ve_pinch/src/lib.rs`, `ve_pinch/src/wayland.rs`, `ve_app/src/lib.rs`. Tests: unit tests in `lib.rs`; in
+    `wayland.rs` the reader binds on a display shared with the test's own connection, on the session's compositor
+    (skipped off Wayland).
+  - Left: X11 (XInput 2.4 gestures) feeds nothing. No test drives a real pinch.
 
 ## Widgets (`WID`)
 

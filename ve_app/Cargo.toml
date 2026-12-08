@@ -33,6 +33,8 @@ ve_theme = { path = "../ve_theme", version = "0.53", features = ["serde"] }
 ve_shell = { path = "../ve_shell", version = "0.53" }
 # the input method echo filter the eframe App impl runs (PLT-17)
 ve_native = { path = "../ve_native", version = "0.53", default-features = false }
+# a trackpad pinch on Wayland as egui's zoom, fed from the same hook (PLT-21)
+ve_pinch = { path = "../ve_pinch", version = "0.53" }
 ve_widget = { path = "../ve_widget", version = "0.53" }
 
 [dev-dependencies]

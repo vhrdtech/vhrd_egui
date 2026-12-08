@@ -27,6 +27,7 @@ members = [
     "ve_spacemouse",
     "ve_view3d",
     "ve_native",
+    "ve_pinch",
     "ve_os",
     "ve_os_cli",
     "ve_gpu",
@@ -36,7 +37,8 @@ members = [
     "ve_demo",
 ]
 
-# Crates that opt in with `[lints] workspace = true`; ve_alloc_count holds the only unsafe code, with its own table.
+# Crates that opt in with `[lints] workspace = true`; ve_alloc_count and ve_pinch hold the only unsafe code, each with
+# its own table.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

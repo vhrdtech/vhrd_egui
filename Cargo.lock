@@ -3874,6 +3874,7 @@ dependencies = [
  "ve_frame",
  "ve_native",
  "ve_os",
+ "ve_pinch",
  "ve_shell",
  "ve_theme",
  "ve_widget",
@@ -4063,6 +4064,20 @@ dependencies = [
  "ve_theme",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "ve_pinch"
+version = "0.53.2"
+dependencies = [
+ "eframe",
+ "egui",
+ "log",
+ "raw-window-handle",
+ "rustix 1.1.4",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
 ]
 
 [[package]]

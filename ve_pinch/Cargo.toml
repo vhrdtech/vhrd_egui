@@ -1,0 +1,32 @@
+[package]
+name = "ve_pinch"
+description = "A trackpad pinch on Wayland as egui's zoom: winit 0.30 makes none there, so the window's own connection binds the pointer gestures protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# The second crate here with unsafe code: one call shares winit's Wayland display. It cannot inherit the workspace's
+# forbid.
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+# the zoom event and the raw input it goes into, the repaint a pinch asks for
+egui = { workspace = true }
+# CreationContext: the display of the window eframe runs, and the guarantee that it outlives the app
+eframe = { workspace = true, features = ["wayland"] }
+# the display handle eframe gives
+raw-window-handle = { version = "0.6", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# the client on the display winit opened; libwayland, which winit loads already (`client_system`)
+wayland-backend = { version = "0.3", default-features = false, features = ["client_system"] }
+wayland-client = { version = "0.31", default-features = false }
+# zwp_pointer_gestures_v1 is in the protocols' unstable set
+wayland-protocols = { version = "0.32", default-features = false, features = ["client", "unstable"] }
+# the reader thread waits on the socket and on its stop
+rustix = { workspace = true, features = ["event"] }
+log.workspace = true
