@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.53.2] - 2026-12-08
+
 ### Fixed
 
 - The bottom bar's `Item::popover` stays open on clicks inside the app's content; a click outside or Escape closes it (CHR-5).
