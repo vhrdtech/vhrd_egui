@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.53.4] - 2026-12-08
+
 ### Added
 
 - `ve_pinch::Pinch`: a trackpad pinch on Wayland as egui's zoom; `ve_app::Shell` feeds it (PLT-21).
