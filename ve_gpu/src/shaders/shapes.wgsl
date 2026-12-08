@@ -64,6 +64,17 @@ fn snap_segment(a_in: vec4<f32>, width: f32, dashed: bool) -> vec4<f32> {
     return a;
 }
 
+// The offset of this paint of the batch (`Batch::paint_moved`), points; 0 for a plain paint.
+struct Moved {
+    offset: vec4<f32>,
+};
+@group(1) @binding(0) var<uniform> moved: Moved;
+
+// The paint's offset in whole pixels: clips and coverage are measured before it, so the picture moves unchanged.
+fn moved_px() -> vec2<f32> {
+    return round(moved.offset.xy * screen.pixels_per_point);
+}
+
 @vertex
 fn vs_shape(@builtin(vertex_index) vi: u32, s: ShapeIn) -> ShapeOut {
     let k = screen.pixels_per_point;
@@ -107,7 +118,7 @@ fn vs_shape(@builtin(vertex_index) vi: u32, s: ShapeIn) -> ShapeOut {
     hi = max(min(hi, clip.zw), lo);
     let px = mix(lo, hi, corner(vi));
     var o: ShapeOut;
-    o.pos = ndc(px);
+    o.pos = ndc(px + moved_px());
     o.a = a;
     o.clip = clip;
     o.p = p;

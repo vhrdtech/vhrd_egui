@@ -17,6 +17,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - Each settings row's Reset and Undo are named for its setting, so a screen reader tells them apart (CHR-10).
 - The shell's Settings window names itself once, in its header band; the panel's second title row is gone (THM-22).
 
+## [0.53.3] - 2026-12-08
+
+### Added
+
+- `ve_gpu::Batch::paint_moved`: a batch drawn again moved by an offset, from the frame's one upload (GPU-8).
+
 ## [0.53.2] - 2026-12-08
 
 ### Fixed

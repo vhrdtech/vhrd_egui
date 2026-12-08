@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use egui::mutex::Mutex;
-use egui::{Color32, Pos2, Rect, Stroke};
+use egui::{Color32, Pos2, Rect, Stroke, Vec2};
 
 use crate::plumbing::RetainedCallback;
 use crate::renderer::BatchCallback;
@@ -101,14 +101,19 @@ pub struct Batch {
     data: BatchData,
     /// The clip of shapes and runs added from now on.
     clip: [f32; 4],
+    /// The offsets of the paints since the last [`Batch::clear`]: 0 first, for [`Batch::paint`].
+    moves: Vec<[f32; 2]>,
     shared: Arc<Mutex<Shared>>,
-    callback: RetainedCallback,
+    /// The callback of each paint: [`Batch::paint`]'s first, then one per [`Batch::paint_moved`] of a frame, kept.
+    callbacks: Vec<RetainedCallback>,
 }
 
 /// What the callback reads: the batch as last painted, where the renderer placed it, and the frame it was queued in.
 #[derive(Debug, Default)]
 pub(crate) struct Shared {
     pub(crate) data: BatchData,
+    /// The offset of each paint of the batch, points: 0 for [`Batch::paint`], then one per [`Batch::paint_moved`].
+    pub(crate) moves: Vec<[f32; 2]>,
     pub(crate) placed: Placed,
     pub(crate) frame: u64,
 }
@@ -119,6 +124,8 @@ pub(crate) struct Placed {
     pub(crate) shapes: u64,
     pub(crate) columns: u64,
     pub(crate) runs: u64,
+    /// The slot of the batch's first moved paint in the moves buffer; its plain paint uses slot 0, all zero.
+    pub(crate) moves: u64,
 }
 
 impl Default for Batch {
@@ -127,7 +134,8 @@ impl Default for Batch {
         Self {
             data: BatchData::default(),
             clip: CLIP_NONE,
-            callback: RetainedCallback::new(BatchCallback(shared.clone())),
+            moves: vec![[0.0; 2]],
+            callbacks: vec![RetainedCallback::new(BatchCallback(shared.clone(), 0))],
             shared,
         }
     }
@@ -153,6 +161,7 @@ impl Batch {
     pub fn clear(&mut self) {
         self.data.clear();
         self.clip = CLIP_NONE;
+        self.moves.truncate(1);
     }
 
     /// Whether nothing was added since the last [`Batch::clear`].
@@ -254,8 +263,34 @@ impl Batch {
     /// The shape that draws the batch as it is now over `rect` (points), to add to egui's painter. The batch is
     /// copied for the callback, so it may change or be painted again afterwards.
     pub fn paint(&self, rect: Rect) -> egui::Shape {
-        self.shared.lock().data.copy_from(&self.data);
-        self.callback.shape(rect)
+        self.share();
+        self.callbacks[0].shape(rect)
+    }
+
+    /// The shape that draws the batch as it is now moved by `offset` (points, rounded to whole pixels in the
+    /// shader) over `rect`, clips included: the same picture elsewhere. Each paint of a frame, plain or moved,
+    /// draws the one copy of the batch the frame uploads, so a batch shown in two places costs its draws twice
+    /// and its upload once. Clip each paint with the painter's clip rect.
+    pub fn paint_moved(&mut self, rect: Rect, offset: Vec2) -> egui::Shape {
+        let k = self.moves.len();
+        self.moves.push([offset.x, offset.y]);
+        if self.callbacks.len() == k {
+            let id = u32::try_from(k).expect("a frame paints a batch fewer than 2^32 times");
+            self.callbacks.push(RetainedCallback::new(BatchCallback(
+                self.shared.clone(),
+                id,
+            )));
+        }
+        self.share();
+        self.callbacks[k].shape(rect)
+    }
+
+    /// Copies the batch and its paints' offsets for the callbacks.
+    fn share(&self) {
+        let mut s = self.shared.lock();
+        s.data.copy_from(&self.data);
+        s.moves.clear();
+        s.moves.extend_from_slice(&self.moves);
     }
 
     fn push(&mut self, shape: Option<ShapeInstance>) {
