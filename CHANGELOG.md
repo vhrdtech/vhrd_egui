@@ -393,7 +393,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `panel::SidePanel`, a side panel collapsing to its rail: filter, folds, resize, dock, float, hide (CHR-6).
 - `ve_theme`: `panel::RevealLink` reveals a tree row in its linked view, and a view's row in the tree (CHR-6).
 - `ve_theme`: `LightStyle` (S29), app-wide as `Tokens::chrome.lights`, overridden per panel (CHR-6).
-- `ve_theme`: `DebugBadge` is exported (CHR-5).
+- `ve_theme`: `DebugBadge` is exported (CHR-4).
 - `ve_theme`: `SidePanel::show_ui` for free content and `SidePanel::icon` (CHR-6).
 
 ### Changed
@@ -426,7 +426,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
-- `ve_basics`: the debug-build marker (`AppMenu::badge`, `build_info_label`) now matches `ve_theme`'s `colors.debug.text` per theme, instead of one fixed orange (CHR-5).
+- `ve_basics`: the debug-build marker (`AppMenu::badge`, `build_info_label`) now matches `ve_theme`'s `colors.debug.text` per theme, instead of one fixed orange (CHR-4).
 
 ## [0.35.0] - 2026-11-19
 

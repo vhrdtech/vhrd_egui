@@ -2481,7 +2481,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).
   - Controls: `Item::button`, `Item::toggle` (report `BarOutput::clicked`), `Item::choice` (reports
-    `BarOutput::chosen`), `Item::popover` (the app's content, `BottomBar::content`; stays open on clicks inside, closes on a click outside or Escape; picks, buttons and actions close it themselves), `Item::disabled_because` (muted,
+    `BarOutput::chosen`), `Item::popover` (the app's content, `BottomBar::content`; stays open on clicks inside, closes
+    on a click outside or Escape; picks, buttons and actions close it themselves), `Item::disabled_because` (muted,
     reachable by Tab, the reason in its tooltip).
   - Collapse ladder: message text, job label, recording size, readouts, then the left items fold into a "⌃ n" item that
     keeps what each can do; items sit below the strip while it shows, centred in the bar otherwise. Context menu on the
