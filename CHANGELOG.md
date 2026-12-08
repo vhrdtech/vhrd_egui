@@ -7,8 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
-- `Slots::settings`: the app declares its settings rows per frame on the Settings window's panel, with its state at hand; `Shell::open_settings` opens a page (CHR-11).
-- A settings category declared again under its key is the same page; an app adds rows to the shell's pages (CHR-10).
+- `Slots::settings`: the app declares its rows on the Settings window each frame; `Shell::open_settings` opens a page (CHR-11).
+- A settings category declared again under its key joins that page, so an app adds rows to the shell's (CHR-10).
 - `SettingsPanel::title_row(false)`: no title of its own in a titled window; wide, the search field heads the sidebar (CHR-10).
 
 ### Fixed
