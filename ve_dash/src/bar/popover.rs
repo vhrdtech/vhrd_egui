@@ -1,6 +1,6 @@
 //! The popovers an item opens and the bar's context menu.
 
-use egui::{Key, Popup, RectAlign, Response, RichText, Sense, Shape, Ui, vec2};
+use egui::{Popup, PopupCloseBehavior, RectAlign, Response, RichText, Sense, Shape, Ui, vec2};
 use ve_theme::Tone;
 use ve_theme::UiExt;
 
@@ -19,7 +19,7 @@ const ETA_MIN_FRACTION: f32 = 0.02;
 type First = Option<Response>;
 
 /// Open the item's popover when it is clicked (or Enter is pressed on it). The popover is no wider than the
-/// window; the keyboard focus goes into it when it opens and comes back to the item when Escape closes it.
+/// window; the keyboard focus goes into it when it opens and comes back to the item when it closes.
 pub(super) fn show(
     m: &Metrics,
     resp: &Response,
@@ -44,6 +44,9 @@ pub(super) fn show(
     Popup::from_toggle_button_response(resp)
         .id(id)
         .align(RectAlign::TOP_START)
+        // The app's content is clicked inside (checkboxes, scrubbers): only a click outside or Escape closes. The
+        // entries that end the popover (a pick, a button, an action) close it themselves.
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .width(width)
         .show(|ui| {
             ui.set_width(width);
@@ -65,7 +68,7 @@ pub(super) fn show(
     {
         f.request_focus();
     }
-    if was_open && !open && ctx.input(|i| i.key_pressed(Key::Escape)) {
+    if was_open && !open {
         resp.request_focus();
     }
 }
@@ -161,6 +164,7 @@ fn history(ui: &mut Ui, m: &Metrics, messages: &Messages, out: &mut BarOutput, f
             let r = ui.link(&a.label);
             if r.clicked() {
                 out.action = Some(a.id.clone());
+                ui.close();
             }
             first.get_or_insert(r);
         }
@@ -221,6 +225,7 @@ fn fold_list(
             };
             if r.clicked() {
                 out.clicked = Some(row.id.clone());
+                ui.close();
             }
             first.get_or_insert(r);
         } else if matches!(row.content, Popover::None) {

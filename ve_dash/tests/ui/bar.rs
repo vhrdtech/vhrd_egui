@@ -331,8 +331,8 @@ fn folded_items_keep_what_they_can_do_by_mouse() {
     }
 }
 
-/// The same by keyboard: Tab reaches the fold, Enter opens it with the focus inside, Enter on the action acts,
-/// Escape closes it and the focus is back on the fold.
+/// The same by keyboard: Tab reaches the fold, Enter opens it with the focus inside, Enter on the action acts and closes it,
+/// the focus is back on the fold.
 #[test]
 fn folded_items_keep_what_they_can_do_by_keyboard() {
     for (theme, density) in COMBOS {
@@ -361,16 +361,14 @@ fn folded_items_keep_what_they_can_do_by_keyboard() {
                 Some("goto.error"),
                 "{width} px {density:?}"
             );
-            h.key_press(Key::Escape);
-            h.run();
-            if h.query_by_label("Go to item").is_some() {
-                h.key_press(Key::Escape);
-                h.run();
-            }
+            assert!(
+                h.query_by_label("Go to item").is_none(),
+                "the action closed the popover at {width} px"
+            );
             assert_eq!(
                 h.ctx.memory(|m| m.focused()),
                 Some(marker),
-                "Escape returns to the fold at {width} px"
+                "the focus is back on the fold at {width} px"
             );
         }
     }
