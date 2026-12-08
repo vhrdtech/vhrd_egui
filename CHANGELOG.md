@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.53.3] - 2026-12-08
+
 ### Added
 
 - `ve_gpu::Batch::paint_moved`: a batch drawn again moved by an offset, from the frame's one upload (GPU-8).
