@@ -194,6 +194,109 @@ fn batches_of_a_frame_go_up_together() {
     assert_eq!(stats.upload_bytes, 16 + 6 * 64);
 }
 
+/// A moved paint draws the batch's picture elsewhere, its clip moved with it, from the one upload of the frame.
+#[test]
+fn a_moved_paint_draws_the_same_picture_elsewhere_from_one_upload() {
+    let mut h = headless(small());
+    let (ctx, mut batch) = (Context::default(), Batch::new());
+    h.frame(&ctx, |ui| {
+        batch.clear();
+        batch.set_clip(Rect::from_min_max(pos2(0.0, 0.0), pos2(20.0, 48.0)));
+        batch.rect(
+            Rect::from_min_size(pos2(10.0, 5.0), vec2(20.0, 10.0)),
+            &RectStyle::filled(RED),
+        );
+        let rect = ui.max_rect();
+        ui.painter().add(batch.paint(rect));
+        ui.painter().add(batch.paint_moved(rect, vec2(30.0, 20.0)));
+    })
+    .expect("a frame");
+    let img = h.read().expect("the pixels");
+    assert_eq!(count(&img, RED), 200, "the rect cut by its clip, twice");
+    assert_eq!(px(&img, 15, 8), RED);
+    assert_eq!(px(&img, 45, 28), RED, "moved by (30, 20)");
+    assert_eq!(px(&img, 55, 28), Color32::BLACK, "the clip moved with it");
+    let stats = ve_gpu::frame_stats(h.render_state()).expect("installed");
+    assert_eq!(
+        (stats.batches, stats.shapes),
+        (1, 1),
+        "one batch, its shape uploaded once"
+    );
+}
+
+/// A moved paint draws a run of columns moved, clipped where its clip moved to; a paint cut by the painter's clip
+/// shows only that part.
+#[test]
+fn a_moved_paint_moves_columns_and_the_painter_s_clip_cuts_it() {
+    let mut h = headless(small());
+    let (ctx, mut batch) = (Context::default(), Batch::new());
+    let style = ColumnStyle {
+        axis: Axis::X,
+        clip: Rect::from_min_max(pos2(0.0, 0.0), pos2(15.0, 48.0)),
+        value_lo: 0.0,
+        value_hi: 10.0,
+        across_lo: 40.0,
+        across_hi: 0.0,
+        band: RED,
+        edge: Stroke::NONE,
+        mean: Stroke::NONE,
+    };
+    h.frame(&ctx, |ui| {
+        batch.clear();
+        // one column a pixel, x 10..20, values 2..5 at y 20..32; the run's clip keeps x 10..15
+        let cols = (0..10).map(|i| Column {
+            along: 10.0 + i as f32,
+            min: 2.0,
+            max: 5.0,
+            mean: 3.0,
+        });
+        batch.columns(&style, 1.0, cols);
+        let rect = ui.max_rect();
+        let moved = batch.paint_moved(rect, vec2(40.0, 0.0));
+        ui.painter()
+            .with_clip_rect(Rect::from_min_max(pos2(52.0, 0.0), pos2(64.0, 48.0)))
+            .add(moved);
+    })
+    .expect("a frame");
+    let img = h.read().expect("the pixels");
+    assert_eq!(
+        count(&img, RED),
+        3 * 12,
+        "x 52..55: the moved clip ends at 55, the painter's starts at 52"
+    );
+    assert_eq!(px(&img, 52, 20), RED);
+    assert_eq!(px(&img, 55, 20), Color32::BLACK);
+    assert_eq!(px(&img, 12, 20), Color32::BLACK, "no plain paint");
+}
+
+/// An offset is whole pixels: at two pixels a point, a quarter point more moves nothing.
+#[test]
+fn a_moved_paint_moves_by_whole_pixels() {
+    let mut h = headless(HeadlessOptions {
+        size_px: [128, 96],
+        pixels_per_point: 2.0,
+        ..HeadlessOptions::default()
+    });
+    let (ctx, mut batch) = (Context::default(), Batch::new());
+    let mut shot = |offset: f32| {
+        h.frame(&ctx, |ui| {
+            batch.clear();
+            batch.rect(
+                Rect::from_min_size(pos2(10.0, 5.0), vec2(5.0, 5.0)),
+                &RectStyle::filled(RED),
+            );
+            ui.painter()
+                .add(batch.paint_moved(ui.max_rect(), vec2(offset, 0.0)));
+        })
+        .expect("a frame");
+        h.read().expect("the pixels")
+    };
+    let (at, past) = (shot(10.0), shot(10.2));
+    assert_eq!(count(&at, RED), 100);
+    assert_eq!(at.pixels, past.pixels, "10.2 points is 20.4 pixels: 20");
+    assert_eq!(px(&at, 40, 10), RED);
+}
+
 #[test]
 fn a_batch_left_unpainted_draws_nothing() {
     let mut h = headless(small());

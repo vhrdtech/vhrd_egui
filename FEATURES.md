@@ -2413,6 +2413,13 @@ no app's types. First user: eventfull's lanes (event glyphs, series envelopes). 
   - Tests: `tests/it/render.rs` (`edges_one_point_wide_match_egui_at_two_pixels_a_point`, `thick_edges_match_egui`,
     `thin_edges_match_egui`, `hairline_edges_match_egui`: 1 point at 2 pixels a point, 2.5 points, 0.3 points and the
     hairline, pixel for pixel against egui's painter).
+- ✅ **GPU-8 moved-paint**: `Batch::paint_moved` draws a batch's picture moved by an offset, its clips moved with it.
+  - Every paint of a frame draws the one upload of the batch: a picture in two places costs its draws twice, not its
+    instances (eventfull TL-197, a sweep's two parts).
+  - The offset is whole pixels, so the picture moves unchanged; the painter's clip cuts each paint.
+  - Code: `batch/mod.rs`, `renderer.rs` (the moves buffer, slot 0 all zero), `moved_px` in `shapes.wgsl` and `columns.wgsl`.
+  - Tests: `tests/it/render.rs` (`a_moved_paint_draws_the_same_picture_elsewhere_from_one_upload`,
+    `a_moved_paint_moves_columns_and_the_painter_s_clip_cuts_it`, `a_moved_paint_moves_by_whole_pixels`).
 
 ## App chrome (`CHR`)
 

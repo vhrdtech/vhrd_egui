@@ -29,8 +29,20 @@ fn place(along: f32, across: f32) -> vec2<f32> {
     return vec2<f32>(along, across);
 }
 
+// The offset of this paint of the batch (`Batch::paint_moved`), points; 0 for a plain paint.
+struct Moved {
+    offset: vec4<f32>,
+};
+@group(2) @binding(0) var<uniform> moved: Moved;
+
+// The paint's offset in whole pixels: the run is placed and clipped before it, so the picture moves unchanged.
+fn moved_px() -> vec2<f32> {
+    return round(moved.offset.xy * screen.pixels_per_point);
+}
+
+// Whether the framebuffer pixel `p` lies outside the run's clip, moved with the paint.
 fn outside(p: vec2<f32>) -> bool {
-    let c = run.clip * screen.pixels_per_point;
+    let c = run.clip * screen.pixels_per_point + vec4<f32>(moved_px(), moved_px());
     return p.x < c.x || p.y < c.y || p.x > c.z || p.y > c.w;
 }
 
@@ -49,7 +61,7 @@ fn vs_band(@builtin(vertex_index) vi: u32, @location(0) col: vec4<f32>) -> BandO
     let y1 = max(ceil(col.z * k), y0 + 1.0);
     let c = corner(vi);
     var o: BandOut;
-    o.pos = ndc(place(mix(x0, x1, c.x), mix(y0, y1, c.y)));
+    o.pos = ndc(place(mix(x0, x1, c.x), mix(y0, y1, c.y)) + moved_px());
     return o;
 }
 
@@ -79,7 +91,7 @@ fn vs_mean(@builtin(vertex_index) vi: u32, @location(0) c0: vec4<f32>, @location
     let m = run.map.w * screen.pixels_per_point * 0.5 + 1.5;
     let px = mix(min(a, b) - vec2<f32>(m), max(a, b) + vec2<f32>(m), corner(vi));
     var o: MeanOut;
-    o.pos = ndc(px);
+    o.pos = ndc(px + moved_px());
     o.px = px;
     o.ab = vec4<f32>(a, b);
     return o;
@@ -221,7 +233,7 @@ fn edge(vi: u32, k: u32, n: u32, a: vec2<f32>, b: vec2<f32>, c: vec2<f32>, d: ve
     } else {
         o.t = alpha;
     }
-    o.pos = ndc(p);
+    o.pos = ndc(p + moved_px());
     return o;
 }
 

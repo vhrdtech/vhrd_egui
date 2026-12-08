@@ -42,7 +42,11 @@ struct Staging {
     shapes: Vec<u8>,
     columns: Vec<u8>,
     runs: Vec<u8>,
+    moves: Vec<u8>,
 }
+
+/// Bytes of one paint's offset as the shaders read it (`Moved`): a vec4, its first two the offset in points.
+const MOVE_BYTES: u64 = 16;
 
 /// Pipelines, buffers and the frame's queue of batches, in egui_wgpu's callback resources.
 pub(crate) struct Renderer {
@@ -56,9 +60,15 @@ pub(crate) struct Renderer {
     run_layout: wgpu::BindGroupLayout,
     run_group: wgpu::BindGroup,
     run_stride: u64,
+    move_layout: wgpu::BindGroupLayout,
+    move_group: wgpu::BindGroup,
+    /// Bytes between two offsets in the moves buffer: the device's uniform offset alignment.
+    move_stride: u64,
     shapes: GrowBuffer,
     columns: GrowBuffer,
     runs: GrowBuffer,
+    /// The offsets of the frame's moved paints, slot 0 all zero for every plain paint.
+    moves: GrowBuffer,
     staging: Staging,
     pending: Vec<Arc<Mutex<Shared>>>,
     /// The frame being prepared or drawn; a batch queued in it carries the same number.
@@ -85,16 +95,51 @@ fn run_group(
     layout: &wgpu::BindGroupLayout,
     buffer: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
+    slot_group(device, ("ve_gpu runs", layout), buffer, RUN_BYTES)
+}
+
+fn move_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+) -> wgpu::BindGroup {
+    slot_group(device, ("ve_gpu moves", layout), buffer, MOVE_BYTES)
+}
+
+/// A bind group on one `size` bytes slot of `buffer`, picked by a dynamic offset.
+fn slot_group(
+    device: &wgpu::Device,
+    (label, layout): (&str, &wgpu::BindGroupLayout),
+    buffer: &wgpu::Buffer,
+    size: u64,
+) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("ve_gpu runs"),
+        label: Some(label),
         layout,
         entries: &[wgpu::BindGroupEntry {
             binding: 0,
             resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                 buffer,
                 offset: 0,
-                size: wgpu::BufferSize::new(RUN_BYTES),
+                size: wgpu::BufferSize::new(size),
             }),
+        }],
+    })
+}
+
+/// The layout of one uniform slot of `size` bytes picked by a dynamic offset.
+fn slot_layout(device: &wgpu::Device, label: &str, size: u64) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some(label),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: true,
+                min_binding_size: wgpu::BufferSize::new(size),
+            },
+            count: None,
         }],
     })
 }
@@ -122,27 +167,16 @@ impl Renderer {
         };
         let shapes_module = module("ve_gpu shapes", SHAPES_WGSL);
         let columns_module = module("ve_gpu columns", COLUMNS_WGSL);
-        let run_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("ve_gpu runs"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: wgpu::BufferSize::new(RUN_BYTES),
-                },
-                count: None,
-            }],
-        });
+        let run_layout = slot_layout(device, "ve_gpu runs", RUN_BYTES);
+        let move_layout = slot_layout(device, "ve_gpu moves", MOVE_BYTES);
         let shapes_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ve_gpu shapes"),
-            bind_group_layouts: &[Some(screen.layout())],
+            bind_group_layouts: &[Some(screen.layout()), Some(&move_layout)],
             immediate_size: 0,
         });
         let columns_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ve_gpu columns"),
-            bind_group_layouts: &[Some(screen.layout()), Some(&run_layout)],
+            bind_group_layouts: &[Some(screen.layout()), Some(&run_layout), Some(&move_layout)],
             immediate_size: 0,
         });
         let pipe = |label: &str,
@@ -222,6 +256,9 @@ impl Renderer {
         );
         let runs = GrowBuffer::new(device, "ve_gpu runs", wgpu::BufferUsages::UNIFORM);
         let run_group = run_group(device, &run_layout, runs.buffer());
+        let moves = GrowBuffer::new(device, "ve_gpu moves", wgpu::BufferUsages::UNIFORM);
+        let move_group = move_group(device, &move_layout, moves.buffer());
+        let align = u64::from(device.limits().min_uniform_buffer_offset_alignment);
         Self {
             target,
             screen,
@@ -230,13 +267,16 @@ impl Renderer {
             mean_pipe,
             edge_max_pipe,
             edge_min_pipe,
-            run_stride: u64::from(device.limits().min_uniform_buffer_offset_alignment)
-                .max(RUN_BYTES),
+            run_stride: align.max(RUN_BYTES),
             run_layout,
             run_group,
+            move_stride: align.max(MOVE_BYTES),
+            move_layout,
+            move_group,
             shapes: GrowBuffer::new(device, "ve_gpu shapes", wgpu::BufferUsages::VERTEX),
             columns: GrowBuffer::new(device, "ve_gpu columns", wgpu::BufferUsages::VERTEX),
             runs,
+            moves,
             staging: Staging::default(),
             pending: Vec::new(),
             frame: 0,
@@ -260,11 +300,12 @@ impl Renderer {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn held_bytes(&self) -> usize {
         let st = &self.staging;
-        let gpu = self.shapes.size() + self.columns.size() + self.runs.size();
+        let gpu = self.shapes.size() + self.columns.size() + self.runs.size() + self.moves.size();
         usize::try_from(gpu).unwrap_or(usize::MAX)
             + st.shapes.capacity()
             + st.columns.capacity()
             + st.runs.capacity()
+            + st.moves.capacity()
             + self.pending.capacity() * std::mem::size_of::<Arc<Mutex<Shared>>>()
     }
 
@@ -282,6 +323,9 @@ impl Renderer {
             self.columns.shrink(device);
             if self.runs.shrink(device) {
                 self.run_group = run_group(device, &self.run_layout, self.runs.buffer());
+            }
+            if self.moves.shrink(device) {
+                self.move_group = move_group(device, &self.move_layout, self.moves.buffer());
             }
         }
         before.saturating_sub(self.held_bytes())
@@ -325,14 +369,25 @@ impl Renderer {
         st.shapes.clear();
         st.columns.clear();
         st.runs.clear();
+        st.moves.clear();
         let pad = (self.run_stride - RUN_BYTES) as usize;
+        let move_stride = self.move_stride as usize;
+        // slot 0: no offset, for every plain paint
+        st.moves.resize(move_stride, 0);
         for shared in &self.pending {
             let mut s = shared.lock();
             s.placed = Placed {
                 shapes: st.shapes.len() as u64,
                 columns: st.columns.len() as u64,
                 runs: st.runs.len() as u64,
+                moves: (st.moves.len() / move_stride) as u64,
             };
+            for m in s.moves.iter().skip(1) {
+                let at = st.moves.len();
+                st.moves
+                    .extend_from_slice(bytemuck::cast_slice(&[m[0], m[1], 0.0, 0.0]));
+                st.moves.resize(at + move_stride, 0);
+            }
             st.shapes
                 .extend_from_slice(bytemuck::cast_slice(&s.data.shapes));
             st.columns
@@ -360,25 +415,52 @@ impl Renderer {
         if self.runs.write(device, queue, &st.runs) {
             self.run_group = run_group(device, &self.run_layout, self.runs.buffer());
         }
-        self.stats.upload_bytes += (st.shapes.len() + st.columns.len() + st.runs.len()) as u64;
+        // slot 0 stays all zero: written only with the frame's moved paints, a buffer starts zeroed
+        let moved = if st.moves.len() > self.move_stride as usize {
+            if self.moves.write(device, queue, &st.moves) {
+                self.move_group = move_group(device, &self.move_layout, self.moves.buffer());
+            }
+            st.moves.len()
+        } else {
+            0
+        };
+        self.stats.upload_bytes +=
+            (st.shapes.len() + st.columns.len() + st.runs.len() + moved) as u64;
         self.uploaded = true;
         self.last_stats = self.stats;
+    }
+
+    /// The dynamic offset of the slot paint `k` of a batch placed at `placed` reads its offset from.
+    fn move_offset(&self, placed: &Placed, k: u32) -> Option<u32> {
+        let slot = if k == 0 {
+            0
+        } else {
+            placed.moves + u64::from(k) - 1
+        };
+        u32::try_from(slot * self.move_stride).ok()
     }
 
     fn draw_shapes(
         &self,
         pass: &mut wgpu::RenderPass<'static>,
-        placed: &Placed,
+        (placed, moved): (&Placed, u32),
         range: &std::ops::Range<u32>,
     ) {
         let at = placed.shapes + u64::from(range.start) * SHAPE_BYTES;
         let end = placed.shapes + u64::from(range.end) * SHAPE_BYTES;
         pass.set_pipeline(&self.shapes_pipe);
+        pass.set_bind_group(1, &self.move_group, &[moved]);
         pass.set_vertex_buffer(0, self.shapes.buffer().slice(at..end));
         pass.draw(0..6, 0..range.end - range.start);
     }
 
-    fn draw_run(&self, pass: &mut wgpu::RenderPass<'static>, placed: &Placed, k: u32, run: &Run) {
+    fn draw_run(
+        &self,
+        pass: &mut wgpu::RenderPass<'static>,
+        (placed, moved): (&Placed, u32),
+        k: u32,
+        run: &Run,
+    ) {
         let col = |i: u32| placed.columns + u64::from(i) * COLUMN_BYTES;
         let offset = placed.runs + u64::from(k) * self.run_stride;
         let Ok(offset) = u32::try_from(offset) else {
@@ -387,6 +469,7 @@ impl Renderer {
         let buffer = self.columns.buffer();
         let u = &run.uniform;
         pass.set_bind_group(1, &self.run_group, &[offset]);
+        pass.set_bind_group(2, &self.move_group, &[moved]);
         if u.has_band() && !run.band.is_empty() {
             pass.set_pipeline(&self.band_pipe);
             pass.set_vertex_buffer(0, buffer.slice(col(run.band.start)..col(run.band.end)));
@@ -419,8 +502,8 @@ impl Renderer {
 }
 
 /// A batch's paint callback: queues the batch in prepare, uploads the frame's batches in the first finish, draws
-/// the batch in paint.
-pub(crate) struct BatchCallback(pub(crate) Arc<Mutex<Shared>>);
+/// the batch in paint, moved by the offset of its paint (0 the plain one, see [`Shared::moves`]).
+pub(crate) struct BatchCallback(pub(crate) Arc<Mutex<Shared>>, pub(crate) u32);
 
 impl CallbackTrait for BatchCallback {
     fn prepare(
@@ -462,18 +545,21 @@ impl CallbackTrait for BatchCallback {
             return;
         };
         let s = self.0.lock();
-        if s.frame != r.frame || !r.uploaded {
+        if s.frame != r.frame || !r.uploaded || self.1 as usize >= s.moves.len() {
             return;
         }
+        let Some(moved) = r.move_offset(&s.placed, self.1) else {
+            return;
+        };
         let [w, h] = info.screen_size_px;
         pass.set_viewport(0.0, 0.0, w as f32, h as f32, 0.0, 1.0);
         pass.set_bind_group(0, r.screen.group(), &[]);
         for item in &s.data.items {
             match item {
-                Item::Shapes(range) => r.draw_shapes(pass, &s.placed, range),
+                Item::Shapes(range) => r.draw_shapes(pass, (&s.placed, moved), range),
                 Item::Columns(k) => {
                     if let Some(run) = s.data.runs.get(*k as usize) {
-                        r.draw_run(pass, &s.placed, *k, run);
+                        r.draw_run(pass, (&s.placed, moved), *k, run);
                     }
                 }
             }
