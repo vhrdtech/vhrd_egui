@@ -9,6 +9,8 @@ use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_dash::Item;
 use ve_os::resume::{FakeProbe, Prefetcher};
 use ve_shell::{PaletteItem, ResumeGuard, ResumeSettings, Shell, ShellOptions, Slots};
+use ve_theme::UiExt as _;
+use ve_theme::settings::Setting;
 use ve_theme::split::Split;
 
 /// The loads, 10 % to 100 % in steps of 10.
@@ -95,7 +97,14 @@ pub struct Review {
     pub log: Vec<String>,
     /// Drawing the Frames view moves this clock on so long: a part that costs time (CHR-32).
     pub frames_cost: Option<(ManualClock, std::time::Duration)>,
+    /// The app's own setting on the shell's Input page: the wheel zooms and Ctrl+wheel scrolls.
+    pub swap_wheel: bool,
+    /// The app's own setting on a page of its own: seconds the playhead runs ahead of the view.
+    pub lead: u32,
 }
+
+/// The app's page in the Settings window.
+pub const REVIEW_PAGE: &str = "review";
 
 impl Review {
     pub fn new(shell: Shell) -> Self {
@@ -108,6 +117,8 @@ impl Review {
             load: 4,
             log: Vec::new(),
             frames_cost: None,
+            swap_wheel: false,
+            lead: 2,
         }
     }
 
@@ -133,6 +144,7 @@ impl Review {
             load = load.disabled_because("The service is not connected: start it first");
         }
         let (open, log) = (&mut self.open, &mut self.log);
+        let (swap_wheel, lead) = (&mut self.swap_wheel, &mut self.lead);
         let cost = self.frames_cost.clone();
         let mut imported = false;
         let out = self.shell.show(
@@ -158,6 +170,36 @@ impl Review {
                     ui.label("detector · running");
                 })
                 .bottom_right(load)
+                .settings(|s| {
+                    s.category("input", "Input", "", |s| {
+                        s.section("Wheel", |s| {
+                            s.value(
+                                Setting::new("review.swap_wheel", "Wheel zooms").description(
+                                    "The wheel zooms the timeline, Ctrl+wheel scrolls it",
+                                ),
+                                swap_wheel,
+                                &false,
+                                |ui, v| ui.check(v, ""),
+                            );
+                        });
+                    });
+                    s.category(
+                        REVIEW_PAGE,
+                        "Review",
+                        "The review window's own settings",
+                        |s| {
+                            s.section("Playhead", |s| {
+                                s.value(
+                                    Setting::new("review.lead", "Lead")
+                                        .description("Seconds the playhead runs ahead of the view"),
+                                    lead,
+                                    &2,
+                                    |ui, v| ui.add(egui::DragValue::new(v)),
+                                );
+                            });
+                        },
+                    );
+                })
                 .palette_group(
                     BROADCASTS_GROUP,
                     '@',

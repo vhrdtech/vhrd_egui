@@ -144,7 +144,8 @@ pub struct ShellOptions {
     pub right_panel_title: String,
     /// The app fills the left and the right panel through [`Slots`] (each `true` adds its *View* entry).
     pub slot_panels: [bool; 2],
-    /// The app's part of the Settings window, a category of its own.
+    /// The app's part of the Settings window, a category of its own drawn freely; [`Slots::settings`] declares
+    /// rows on the window's panel per frame instead, with the app's state at hand.
     pub settings: Option<UiFn>,
     /// The desktop theme's colours file the shell follows while the colour setting says *Desktop theme*
     /// (THM-18): omarchy's by default ([`ve_theme::omarchy_colors_path`]); `None` for none (tests: the brand
@@ -669,6 +670,20 @@ impl Shell {
         &self.state.right_panel
     }
 
+    /// Opens the Settings window, at the category `key` when given (one of the shell's, such as `"input"`, or
+    /// one the app declares through [`Slots::settings`]); the search is cleared.
+    pub fn open_settings(&mut self, key: Option<&str>) {
+        self.state.windows.settings = true;
+        if let Some(key) = key {
+            self.state.settings_page.open(key);
+        }
+    }
+
+    /// Whether the Settings window is open.
+    pub fn settings_open(&self) -> bool {
+        self.state.windows.settings
+    }
+
     /// The session's messages on the bottom bar; any thread may push to a clone.
     pub fn messages(&self) -> &Messages {
         &self.messages
@@ -753,6 +768,7 @@ impl Shell {
             right_list,
             centre,
             palette,
+            settings,
         } = slots;
 
         self.sync_actions(ui.ctx());
@@ -791,7 +807,7 @@ impl Shell {
             chrome::panels(self, ui, left, left_tabs, right, right_list, has_nav);
         let left = navigated.or(left);
 
-        windows::show(ui.ctx(), self, body);
+        windows::show(ui.ctx(), self, body, settings);
         if let Some(level) = self.memory.request.take() {
             self.trim_with(ui.ctx(), level, body);
         }

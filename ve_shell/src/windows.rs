@@ -20,7 +20,12 @@ const FIXED_COLORS: &str = "This app draws its content in fixed colours, so the 
 const SETTINGS_SIZE: [f32; 2] = [720.0, 480.0];
 
 /// Draw whichever windows are open.
-pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) {
+pub(crate) fn show(
+    ctx: &egui::Context,
+    shell: &mut Shell,
+    body: &mut dyn Body,
+    mut app: Option<crate::slots::DeclareSettings<'_>>,
+) {
     let about = shell.state.windows.about;
     if about {
         let mut open = true;
@@ -50,7 +55,9 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         .open(&mut open)
         .collapsible(true)
         .default_size(SETTINGS_SIZE)
-        .show(ctx, |ui| settings(ui, state, options, look));
+        .show(ctx, |ui| {
+            settings(ui, state, options, look, app.as_deref_mut())
+        });
     state.windows.settings = open;
     Window::new("Debug")
         .open(&mut state.windows.debug)
@@ -73,7 +80,13 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
 
 /// The settings: appearance (theme, colours, density, lights), input, the top bar, the bottom bar, coming back,
 /// the app's own.
-fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &ve_theme::Look) {
+fn settings(
+    ui: &mut Ui,
+    state: &mut State,
+    options: &mut ShellOptions,
+    look: &ve_theme::Look,
+    mut declare: Option<&mut (dyn FnMut(&mut SettingsUi<'_>) + '_)>,
+) {
     let State {
         settings_page,
         colors,
@@ -88,25 +101,30 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
     let app_name = options.app_name.clone();
     let fixed = options.fixed_colors.is_some();
     let app_settings = &mut options.settings;
-    let _ = SettingsPanel::new("ve_shell.settings").show(ui, settings_page, |s| {
-        appearance(
-            s,
-            look,
-            (!fixed).then_some(colors),
-            density,
-            lights,
-            &mut view.scale,
-        );
-        scroll_settings(s, &mut view.scroll);
-        top_bar_settings(s, top_bar);
-        bottom_bar_settings(s, bottom_bar);
-        crate::resume::coming_back_settings(s, coming_back, &options.resume);
-        if let Some(app) = app_settings {
-            s.category("app", &app_name, "Settings of this app", |s| {
-                s.custom("app.settings", &[], |ui| app(ui));
-            });
-        }
-    });
+    let _ = SettingsPanel::new("ve_shell.settings")
+        .title_row(false)
+        .show(ui, settings_page, |s| {
+            appearance(
+                s,
+                look,
+                (!fixed).then_some(colors),
+                density,
+                lights,
+                &mut view.scale,
+            );
+            scroll_settings(s, &mut view.scroll);
+            top_bar_settings(s, top_bar);
+            bottom_bar_settings(s, bottom_bar);
+            crate::resume::coming_back_settings(s, coming_back, &options.resume);
+            if let Some(declare) = declare.as_deref_mut() {
+                declare(s);
+            }
+            if let Some(app) = app_settings {
+                s.category("app", &app_name, "Settings of this app", |s| {
+                    s.custom("app.settings", &[], |ui| app(ui));
+                });
+            }
+        });
 }
 
 /// Appearance: theme, colours (THM-18; off while the app pins them, CHR-15), density (S3), status lights (S29),

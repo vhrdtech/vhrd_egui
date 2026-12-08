@@ -66,6 +66,8 @@
 //! - Input method echo (PLT-17): the `eframe::App` impl drops the input method's empty preedits from the raw
 //!   input (`ve_native::ImeEchoFilter`), which on Wayland would repaint a focused text field without end. An
 //!   app that wraps the shell in its own `eframe::App` forwards `raw_input_hook` to it.
+//! - Trackpad pinch (PLT-21): on Wayland, where winit makes none, the same hook adds a pinch as egui's zoom
+//!   (`ve_pinch::Pinch`), so `zoom_delta` sees it; [`Shell::new`] starts it on eframe's window.
 //! - [`prelude`]: what a widget implementation needs in one `use`.
 //!
 //! Persistence: with `persist` on (the default, [`ShellOptions::persist`]) the tile tree and the widgets go to
@@ -266,18 +268,22 @@ pub struct Shell {
     app_name: String,
     /// Drops the input method's echo from the raw input (PLT-17).
     ime: ve_native::ImeEchoFilter,
+    /// A trackpad pinch on Wayland as egui's zoom (PLT-21); feeds nothing off eframe.
+    pinch: ve_pinch::Pinch,
 }
 
 impl Shell {
     /// Set up theme and labels, restore the saved layout (if [`ShellOptions::persist`]) and init every widget.
     pub fn new(cc: &eframe::CreationContext<'_>, cx: Context, options: ShellOptions) -> Self {
         let load = cc.storage.map(EframeLoad);
-        Self::with_load(
+        let mut app = Self::with_load(
             &cc.egui_ctx,
             load.as_ref().map(|l| l as &dyn Load),
             cx,
             options,
-        )
+        );
+        app.pinch = ve_pinch::Pinch::start(cc);
+        app
     }
 
     /// [`Self::new`] on a plain egui context, restoring from `load` (if [`ShellOptions::persist`]): a host
@@ -318,6 +324,7 @@ impl Shell {
             remote,
             app_name,
             ime: ve_native::ImeEchoFilter::new(),
+            pinch: ve_pinch::Pinch::default(),
         };
         app.init_widgets();
         app
@@ -533,6 +540,7 @@ impl eframe::App for Shell {
 
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.ime.filter(raw_input);
+        self.pinch.feed(raw_input);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

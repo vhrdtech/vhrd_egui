@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_pinch::Pinch`: a trackpad pinch on Wayland as egui's zoom; `ve_app::Shell` feeds it (PLT-21).
+- `Slots::settings`: the app declares its rows on the Settings window each frame; `Shell::open_settings` opens a page (CHR-11).
+- A settings category declared again under its key joins that page, so an app adds rows to the shell's (CHR-10).
+- `SettingsPanel::title_row(false)`: no title of its own in a titled window; wide, the search field heads the sidebar (CHR-10).
+
+### Fixed
+
+- Each settings row's Reset and Undo are named for its setting, so a screen reader tells them apart (CHR-10).
+- The shell's Settings window names itself once, in its header band; the panel's second title row is gone (THM-22).
+
 ## [0.53.3] - 2026-12-08
 
 ### Added

@@ -133,7 +133,11 @@ fn badge_theme_and_settings() {
     assert_eq!(h.ctx.theme(), Theme::Light);
     click(&mut h, "Settings…");
     for row in ["Density", "Status lights"] {
-        assert!(h.query_by_label_contains(row).is_some(), "settings: {row}");
+        // the row's label and its Reset, named for it
+        assert!(
+            h.query_all_by_label_contains(row).next().is_some(),
+            "settings: {row}"
+        );
     }
     h.get_all_by_label("Top bar")
         .next()
