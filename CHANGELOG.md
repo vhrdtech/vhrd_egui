@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `SettingsPanel::title_row(false)`: no title of its own in a titled window; wide, the search field heads the sidebar (CHR-10).
+
+### Fixed
+
+- The shell's Settings window names itself once, in its header band; the panel's second title row is gone (THM-22).
+
 ## [0.53.2] - 2026-12-08
 
 ### Fixed

@@ -893,6 +893,8 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
     the header keeps the window's width. `is_moving` tells a dragged window for the backdrop's light.
   - Used by the shell's About, Settings and Debug windows, the SpaceMouse calibrate window, the backdrop
     playground.
+  - The Settings window's panel has no title row of its own (`title_row(false)`): one header band names it.
+    Test: `the_settings_window_names_itself_once_in_its_header`.
   - Code: `ve_theme/src/window.rs`. Tests: its unit tests (header height, fold, drag, close).
 - ✅ **THM-23 motion-tokens**: `Tokens::motion` (`Motion`: hover 0.12 s, toggle 0.14 s, panel 0.18 s, glide
   0.12 s, loop 1.6 s, `Easing::CubicOut`) and `ve_theme::motion`, so every animated piece shares its times: `fade`
@@ -2581,6 +2583,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `s.category`, `s.section`, `s.value(Setting, &mut T, &T, control)` (bound to its default: "changed", Reset, Undo of
     the reset), `s.row` (the app says `modified`, handles `reset_clicked`), `s.custom` (free content).
   - `Setting`: key, label, description, keywords, `default_text`, `problem`, `disabled_because`, tooltip.
+  - `title_row(false)` in a window whose header names it: no title row; wide, the search field heads the sidebar.
   - Wide from `narrow_below` (`NARROW_BELOW_DEFAULT`, 560 pt): a sidebar of categories with counts. Narrow: categories
     as cards, a page with "‹ Settings" back.
   - Search: every word matches label, description, keywords, section or category, case-insensitive; the rest folds into

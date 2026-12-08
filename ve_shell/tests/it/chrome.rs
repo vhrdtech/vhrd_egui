@@ -277,3 +277,46 @@ fn fixed_colours_win_over_the_desktop_theme() {
     h.get_by_label_contains("draws its content in fixed colours");
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// The Settings window names itself once, in its header band (THM-22): the search field heads the sidebar
+/// right under the band, and no second title row repeats the name (CHR-10).
+#[test]
+fn the_settings_window_names_itself_once_in_its_header() {
+    let mut h = harness();
+    click(&mut h, "File");
+    click(&mut h, "Settings…");
+    let window = h
+        .query_all_by_label("Settings")
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Window)
+        .expect("the Settings window")
+        .rect();
+    let titles: Vec<egui::Rect> = h
+        .query_all_by_label("Settings")
+        .filter(|n| n.accesskit_node().role() != egui::accesskit::Role::Window)
+        .map(|n| n.rect())
+        .collect();
+    assert_eq!(titles.len(), 1, "one title, the window's: {titles:?}");
+    let search = h
+        .query_all_by_role(egui::accesskit::Role::TextInput)
+        .map(|n| n.rect())
+        .find(|r| window.contains_rect(*r))
+        .expect("the search field");
+    // the sidebar's first category, under the search field
+    let first = h
+        .query_all_by_label("Appearance")
+        .map(|n| n.rect())
+        .find(|r| window.contains_rect(*r) && r.left() < search.right() && r.top() > search.top())
+        .expect("the first category");
+    let style = h.ctx.global_style();
+    let band = window.top() + ve_theme::window::WINDOW_HEADER_H;
+    let margin = f32::from(style.spacing.window_margin.top);
+    assert!(
+        search.top() <= band + margin + 1.0,
+        "the search right under the {band} pt band: {search:?}"
+    );
+    let control = style.spacing.interact_size.y;
+    assert!(
+        first.top() - search.bottom() <= control,
+        "the categories right under the search: {first:?}"
+    );
+}

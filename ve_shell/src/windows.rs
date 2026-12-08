@@ -88,25 +88,27 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
     let app_name = options.app_name.clone();
     let fixed = options.fixed_colors.is_some();
     let app_settings = &mut options.settings;
-    let _ = SettingsPanel::new("ve_shell.settings").show(ui, settings_page, |s| {
-        appearance(
-            s,
-            look,
-            (!fixed).then_some(colors),
-            density,
-            lights,
-            &mut view.scale,
-        );
-        scroll_settings(s, &mut view.scroll);
-        top_bar_settings(s, top_bar);
-        bottom_bar_settings(s, bottom_bar);
-        crate::resume::coming_back_settings(s, coming_back, &options.resume);
-        if let Some(app) = app_settings {
-            s.category("app", &app_name, "Settings of this app", |s| {
-                s.custom("app.settings", &[], |ui| app(ui));
-            });
-        }
-    });
+    let _ = SettingsPanel::new("ve_shell.settings")
+        .title_row(false)
+        .show(ui, settings_page, |s| {
+            appearance(
+                s,
+                look,
+                (!fixed).then_some(colors),
+                density,
+                lights,
+                &mut view.scale,
+            );
+            scroll_settings(s, &mut view.scroll);
+            top_bar_settings(s, top_bar);
+            bottom_bar_settings(s, bottom_bar);
+            crate::resume::coming_back_settings(s, coming_back, &options.resume);
+            if let Some(app) = app_settings {
+                s.category("app", &app_name, "Settings of this app", |s| {
+                    s.custom("app.settings", &[], |ui| app(ui));
+                });
+            }
+        });
 }
 
 /// Appearance: theme, colours (THM-18; off while the app pins them, CHR-15), density (S3), status lights (S29),

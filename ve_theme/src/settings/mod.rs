@@ -672,6 +672,7 @@ fn reset_buttons(ui: &mut Ui, s: &Setting, can_undo: bool, actions: &mut Actions
 pub struct SettingsPanel {
     id: Id,
     title: String,
+    title_row: bool,
     narrow_below: f32,
     close_button: bool,
 }
@@ -682,6 +683,7 @@ impl SettingsPanel {
         Self {
             id: Id::new(("ve_theme::SettingsPanel", id_salt)),
             title: "Settings".to_owned(),
+            title_row: true,
             narrow_below: NARROW_BELOW_DEFAULT,
             close_button: false,
         }
@@ -690,6 +692,15 @@ impl SettingsPanel {
     /// The header's title ("Settings").
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
+        self
+    }
+
+    /// Whether the panel shows its title (default on). Off in a window whose own header names it
+    /// ([`crate::window::Window`]): wide and without [`Self::close_button`], the search field heads the
+    /// sidebar and the panel has no head row; narrow, the search field stands alone and the title stays on the
+    /// back button.
+    pub fn title_row(mut self, on: bool) -> Self {
+        self.title_row = on;
         self
     }
 
@@ -757,15 +768,26 @@ impl SettingsPanel {
         response: &mut SettingsResponse,
     ) {
         let t = Tokens::of_ui(ui);
-        self.header(ui, state, response, true);
-        ui.separator();
+        // without a title or Close of its own the head is the window's: the search heads the sidebar
+        let search_in_sidebar = !self.title_row && !self.close_button;
+        if !search_in_sidebar {
+            self.header(ui, state, response, true);
+            ui.separator();
+        }
         let side =
             (ui.available_width() * SIDEBAR_SHARE).clamp(t.space.xxl * 6.0, t.space.xxl * 10.0);
         let height = ui.available_height();
         ui.horizontal_top(|ui| {
             ui.allocate_ui_with_layout(vec2(side, height), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(side);
-                self.sidebar(ui, state, view, height);
+                let mut list_height = height;
+                if search_in_sidebar {
+                    let top = ui.cursor().top();
+                    self.search(ui, state);
+                    ui.add_space(t.space.s);
+                    list_height -= ui.cursor().top() - top;
+                }
+                self.sidebar(ui, state, view, list_height);
             });
             ui.allocate_ui_with_layout(
                 vec2(ui.available_width(), height),
@@ -823,7 +845,8 @@ impl SettingsPanel {
             });
     }
 
-    /// The title, the search field and Close; `one_row` puts the field beside the title.
+    /// The title (unless [`Self::title_row`] is off), the search field and Close; `one_row` puts the field beside
+    /// the title.
     fn header(
         &self,
         ui: &mut Ui,
@@ -844,7 +867,9 @@ impl SettingsPanel {
             let size = vec2(ui.available_width(), height);
             ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
                 ui.set_min_height(height);
-                title(ui);
+                if self.title_row {
+                    title(ui);
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     self.close(ui, response);
                     let width = ui.available_width().min(t.space.xxl * 14.0);
@@ -855,12 +880,16 @@ impl SettingsPanel {
                 });
             });
         } else {
-            ui.horizontal(|ui| {
-                title(ui);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    self.close(ui, response);
+            if self.title_row || self.close_button {
+                ui.horizontal(|ui| {
+                    if self.title_row {
+                        title(ui);
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        self.close(ui, response);
+                    });
                 });
-            });
+            }
             self.search(ui, state);
         }
     }
