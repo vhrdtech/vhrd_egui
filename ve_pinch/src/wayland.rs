@@ -39,7 +39,10 @@ impl Reader {
         // SAFETY: the display is winit's. eframe keeps winit's event loop, which owns it, in a thread-local of the
         // thread that runs eframe until that thread ends, and drops the app inside the loop; the app owns the
         // `Pinch` and so this `Reader`, whose drop joins the thread.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "winit's display is shared by its raw pointer, the one way a second queue reaches it"
+        )]
         unsafe {
             Self::on_display(handle.display.as_ptr(), steps, ctx)
         }
@@ -51,7 +54,10 @@ impl Reader {
     ///
     /// `display` stays open until the `Reader` is dropped; the thread, joined by the drop, is the only user of the
     /// backend made on it, and a backend made from a foreign display never closes it.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "a backend on a foreign display is made from its raw pointer"
+    )]
     unsafe fn on_display(
         display: *mut std::ffi::c_void,
         steps: Arc<Mutex<Steps>>,
@@ -271,7 +277,10 @@ mod tests {
         let own = Connection::connect_to_env().expect("the session's compositor");
         let display = own.backend().display_ptr().cast();
         // SAFETY: `own` keeps the display open past the reader's drop, at the end of this block
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "the test shares its own connection's display, as winit's is shared"
+        )]
         let reader =
             unsafe { Reader::on_display(display, Arc::default(), egui::Context::default()) }
                 .expect("a reader");
