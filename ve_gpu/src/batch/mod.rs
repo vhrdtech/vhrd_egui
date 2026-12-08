@@ -275,7 +275,7 @@ impl Batch {
         let k = self.moves.len();
         self.moves.push([offset.x, offset.y]);
         if self.callbacks.len() == k {
-            let id = u32::try_from(k).unwrap_or(u32::MAX);
+            let id = u32::try_from(k).expect("a frame paints a batch fewer than 2^32 times");
             self.callbacks.push(RetainedCallback::new(BatchCallback(
                 self.shared.clone(),
                 id,
