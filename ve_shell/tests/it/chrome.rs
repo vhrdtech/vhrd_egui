@@ -320,3 +320,65 @@ fn the_settings_window_names_itself_once_in_its_header() {
         "the categories right under the search: {first:?}"
     );
 }
+
+/// The app declares its settings per frame (CHR-10): a row joins the shell's Input page, beside its scroll
+/// speeds, and a page of its own lists under the shell's; each row changes the app's state and resets to its
+/// default. `Shell::open_settings` opens the window at a page.
+#[test]
+fn the_app_settings_join_the_settings_window() {
+    let mut h = harness();
+    click(&mut h, "File");
+    click(&mut h, "Settings…");
+    let inputs: Vec<_> = h.query_all_by_label("Input").map(|n| n.rect()).collect();
+    assert_eq!(inputs.len(), 1, "one Input page: {inputs:?}");
+    pclick(&mut h, inputs[0].center());
+    h.get_by_label("Trackpad scroll speed");
+    let row = h.get_by_label("Wheel zooms").rect();
+    // the row's checkbox is in the control column, on the row's line
+    let check = h
+        .query_all_by_role(egui::accesskit::Role::CheckBox)
+        .map(|n| n.rect())
+        .find(|r| (r.center().y - row.center().y).abs() < row.height())
+        .expect("the row's checkbox");
+    pclick(&mut h, check.center());
+    assert!(
+        h.state().review().swap_wheel,
+        "the row sets the app's state"
+    );
+    let reset = h
+        .query_all_by_label("Reset")
+        .map(|n| n.rect())
+        .find(|r| (r.center().y - row.center().y).abs() < row.height())
+        .expect("the row's Reset");
+    pclick(&mut h, reset.center());
+    assert!(
+        !h.state().review().swap_wheel,
+        "Reset brings back the default"
+    );
+
+    // the shell opens the app's page
+    click(&mut h, "Appearance");
+    h.state_mut()
+        .review_mut()
+        .shell
+        .open_settings(Some(crate::review::REVIEW_PAGE));
+    h.run();
+    h.get_by_label("Seconds the playhead runs ahead of the view");
+    assert!(
+        h.query_by_label("Trackpad scroll speed").is_none(),
+        "only the Review page"
+    );
+
+    // the search finds the app's rows with the shell's
+    h.state_mut().review_mut().shell.open_settings(None);
+    let search = h
+        .query_all_by_role(egui::accesskit::Role::TextInput)
+        .find(|n| n.rect().left() < inputs[0].right())
+        .expect("the search field")
+        .rect();
+    pclick(&mut h, search.center());
+    h.event(egui::Event::Text("wheel".to_owned()));
+    h.run();
+    h.get_by_label("Wheel zooms");
+    h.get_by_label("Mouse wheel scroll speed");
+}

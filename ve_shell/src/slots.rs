@@ -7,11 +7,14 @@ use ve_dash::{BarOutput, Item};
 use ve_theme::Tone;
 use ve_theme::command_palette::{Group, Item as PaletteItem};
 use ve_theme::panel::{Icon, PanelBuilder, PanelResponse};
+use ve_theme::settings::SettingsUi;
 use ve_theme::split::Split;
 use ve_theme::topbar::TopBarOutput;
 
 pub(crate) type Draw<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
 pub(crate) type DrawOnce<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
+/// The app's part of the Settings window: categories, sections and rows on the shell's panel.
+pub(crate) type DeclareSettings<'a> = Box<dyn FnMut(&mut SettingsUi<'_>) + 'a>;
 
 /// An item of the top bar's left or right slot: its name in the menu when it folds, its width, its closure.
 pub(crate) struct TopItem<'a> {
@@ -158,6 +161,7 @@ pub struct Slots<'a> {
     pub(crate) right_list: Option<ListFill<'a>>,
     pub(crate) centre: Option<Centre<'a>>,
     pub(crate) palette: Vec<Group<'a>>,
+    pub(crate) settings: Option<DeclareSettings<'a>>,
 }
 
 impl<'a> Slots<'a> {
@@ -295,6 +299,16 @@ impl<'a> Slots<'a> {
     /// the body still draws over it (`ve_app`: floating widgets, other OS windows).
     pub fn centre(mut self, add: impl FnOnce(&mut Ui) + 'a) -> Self {
         self.centre = Some(Centre::One(Box::new(add)));
+        self
+    }
+
+    /// The app's settings in the Settings window this frame, after the shell's: `declare` adds categories,
+    /// sections and rows on the window's `ve_theme::settings::SettingsPanel` (CHR-10), with the app's state at
+    /// hand, so each row has its label, search words, Reset and Undo. A category under a key of the shell's
+    /// (`"input"`, `"appearance"`) adds to that page. The panel calls `declare` twice a frame (it counts, then
+    /// draws) and only while the window is open.
+    pub fn settings(mut self, declare: impl FnMut(&mut SettingsUi<'_>) + 'a) -> Self {
+        self.settings = Some(Box::new(declare));
         self
     }
 

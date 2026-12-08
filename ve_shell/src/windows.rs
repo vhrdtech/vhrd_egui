@@ -20,7 +20,12 @@ const FIXED_COLORS: &str = "This app draws its content in fixed colours, so the 
 const SETTINGS_SIZE: [f32; 2] = [720.0, 480.0];
 
 /// Draw whichever windows are open.
-pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) {
+pub(crate) fn show(
+    ctx: &egui::Context,
+    shell: &mut Shell,
+    body: &mut dyn Body,
+    mut app: Option<crate::slots::DeclareSettings<'_>>,
+) {
     let about = shell.state.windows.about;
     if about {
         let mut open = true;
@@ -50,7 +55,9 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
         .open(&mut open)
         .collapsible(true)
         .default_size(SETTINGS_SIZE)
-        .show(ctx, |ui| settings(ui, state, options, look));
+        .show(ctx, |ui| {
+            settings(ui, state, options, look, app.as_deref_mut())
+        });
     state.windows.settings = open;
     Window::new("Debug")
         .open(&mut state.windows.debug)
@@ -73,7 +80,13 @@ pub(crate) fn show(ctx: &egui::Context, shell: &mut Shell, body: &mut dyn Body) 
 
 /// The settings: appearance (theme, colours, density, lights), input, the top bar, the bottom bar, coming back,
 /// the app's own.
-fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &ve_theme::Look) {
+fn settings(
+    ui: &mut Ui,
+    state: &mut State,
+    options: &mut ShellOptions,
+    look: &ve_theme::Look,
+    mut declare: Option<&mut (dyn FnMut(&mut SettingsUi<'_>) + '_)>,
+) {
     let State {
         settings_page,
         colors,
@@ -103,6 +116,9 @@ fn settings(ui: &mut Ui, state: &mut State, options: &mut ShellOptions, look: &v
             top_bar_settings(s, top_bar);
             bottom_bar_settings(s, bottom_bar);
             crate::resume::coming_back_settings(s, coming_back, &options.resume);
+            if let Some(declare) = declare.as_deref_mut() {
+                declare(s);
+            }
             if let Some(app) = app_settings {
                 s.category("app", &app_name, "Settings of this app", |s| {
                     s.custom("app.settings", &[], |ui| app(ui));

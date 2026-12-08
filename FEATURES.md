@@ -263,6 +263,10 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     layout (CHR-6).
   - Windows: Settings (CHR-10's panel: appearance, top bar, bottom bar, `ShellOptions::settings`), About, Debug
     (tab bar settings, tile tree, egui inspection); which are open is saved.
+  - The app's settings rows per frame: `Slots::settings(|s| ..)` declares categories, sections and rows on the
+    Settings window's panel with the app's state at hand (labels, search, Reset, Undo); a category under a key of
+    the shell's (`input`) adds to that page. `Shell::open_settings(Some(key))` opens the window at a page.
+    Test: `the_app_settings_join_the_settings_window`.
   - `Repainter` wakes the UI from background work; `ve_app::prelude` holds what widget code needs. Every control
     has a tooltip.
   - Code: `ve_app/src/lib.rs`, `ve_shell/src/windows.rs`, `ve_shell/src/actions.rs`,
@@ -2584,6 +2588,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     the reset), `s.row` (the app says `modified`, handles `reset_clicked`), `s.custom` (free content).
   - `Setting`: key, label, description, keywords, `default_text`, `problem`, `disabled_because`, tooltip.
   - `title_row(false)` in a window whose header names it: no title row; wide, the search field heads the sidebar.
+  - A category declared again under its key is the same page: the rows join it, the first title stays.
+    Test: `a_category_declared_twice_is_one_page`.
   - Wide from `narrow_below` (`NARROW_BELOW_DEFAULT`, 560 pt): a sidebar of categories with counts. Narrow: categories
     as cards, a page with "‹ Settings" back.
   - Search: every word matches label, description, keywords, section or category, case-insensitive; the rest folds into

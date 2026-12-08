@@ -239,6 +239,8 @@ impl Collected {
 /// What the second pass draws.
 struct View {
     collected: Collected,
+    /// Per category: its heading is drawn this frame (a search shows each category's heading once).
+    headed: Vec<std::cell::Cell<bool>>,
     selected: Option<String>,
     narrow: bool,
     panel: Id,
@@ -279,6 +281,8 @@ impl SettingsUi<'_> {
     }
 
     /// A category: an entry in the sidebar, a page of its own. `key` is stable (saved as the open category).
+    /// Declared again under the same `key` (an app adding to a page of the shell's), it is the same page: the
+    /// rows join it, after the first declaration's, and the first title and description stay.
     pub fn category(
         &mut self,
         key: &str,
@@ -288,15 +292,21 @@ impl SettingsUi<'_> {
     ) {
         match &mut self.pass {
             Pass::Collect(c) => {
-                let index = c.categories.len();
-                c.categories.push(Category {
-                    key: key.to_owned(),
-                    title: title.to_owned(),
-                    description: description.to_owned(),
-                    changed: 0,
-                    problems: 0,
-                    matches: 0,
-                });
+                // a key declared again is the same page: its rows join the first declaration's
+                let index = match c.categories.iter().position(|c| c.key == key) {
+                    Some(index) => index,
+                    None => {
+                        c.categories.push(Category {
+                            key: key.to_owned(),
+                            title: title.to_owned(),
+                            description: description.to_owned(),
+                            changed: 0,
+                            problems: 0,
+                            matches: 0,
+                        });
+                        c.categories.len() - 1
+                    }
+                };
                 body(&mut SettingsUi::child(Pass::Collect(c), Some(index), None));
             }
             Pass::Draw { ui, view } => {
@@ -314,7 +324,10 @@ impl SettingsUi<'_> {
                 if !shown {
                     return;
                 }
-                if searching {
+                // a category declared twice gets its heading once, the first declaration's
+                if searching && !view.headed[index].replace(true) {
+                    let category = &view.collected.categories[index];
+                    let (title, description) = (&category.title, &category.description);
                     let t = Tokens::of_ui(ui);
                     ui.add_space(t.space.s);
                     ui.label(
@@ -740,6 +753,11 @@ impl SettingsPanel {
             state.category = collected.categories.first().map(|c| c.key.clone());
         }
         let view = View {
+            headed: collected
+                .categories
+                .iter()
+                .map(|_| std::cell::Cell::new(false))
+                .collect(),
             selected: state.category.clone(),
             narrow: ui.available_width() < self.narrow_below,
             panel: self.id,
@@ -1193,6 +1211,35 @@ mod tests {
             "without a search every row and the card match"
         );
         assert!(c.unmatched.is_empty());
+    }
+
+    #[test]
+    fn a_category_declared_twice_is_one_page() {
+        let c = collect("", |s| {
+            declare(s);
+            let mut keys = String::from("j");
+            s.category("pad", "Ignored title", "Ignored", |s| {
+                s.section("Keys", |s| {
+                    s.value(
+                        Setting::new("pad.keys", "Keys"),
+                        &mut keys,
+                        &String::from("k"),
+                        |_, _| (),
+                    );
+                });
+            });
+        });
+        assert_eq!(c.categories.len(), 2, "no third category");
+        let pad = &c.categories[1];
+        assert_eq!(
+            (pad.title.as_str(), pad.changed, pad.problems),
+            ("Touchpad", 1, 1)
+        );
+        assert_eq!(
+            c.sections[&(1, "Keys".to_owned())],
+            1,
+            "the section joins the page"
+        );
     }
 
     #[test]
