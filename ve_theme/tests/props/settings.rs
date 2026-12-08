@@ -224,21 +224,21 @@ fn reset_and_undo_a_row() {
             settle(&mut h);
             assert!(shown_containing(&h, "1 changed"), "the category counts it");
         }
-        h.get_by_label("Reset").click();
+        h.get_by_label("Reset Move scale").click();
         settle(&mut h);
         assert_eq!(h.state().values.scale, 2.0);
         assert!(!shown(&h, "changed"));
-        h.get_by_label("Undo").click();
+        h.get_by_label("Undo Move scale").click();
         settle(&mut h);
         assert_eq!(
             h.state().values.scale,
             3.0,
             "Undo restores the value before Reset"
         );
-        assert!(shown(&h, "Reset"), "Undo is spent");
+        assert!(shown(&h, "Reset Move scale"), "Undo is spent");
     }
     let h = harness(DESKTOP, Theme::Dark, opened("pointer"));
-    let reset = h.get_by_label("Reset");
+    let reset = h.get_by_label("Reset Move scale");
     assert!(
         reset.accesskit_node().is_disabled(),
         "the default needs no reset"

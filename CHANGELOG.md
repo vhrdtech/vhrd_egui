@@ -13,6 +13,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- Each settings row's Reset and Undo are named for its setting, so a screen reader tells them apart (CHR-10).
 - The shell's Settings window names itself once, in its header band; the panel's second title row is gone (THM-22).
 
 ## [0.53.2] - 2026-12-08

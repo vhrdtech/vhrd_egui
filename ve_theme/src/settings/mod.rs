@@ -655,9 +655,12 @@ fn reset_buttons(ui: &mut Ui, s: &Setting, can_undo: bool, actions: &mut Actions
     let Some(modified) = s.modified else {
         return;
     };
+    // named for the setting, so a screen reader tells one row's Reset from another's
     if can_undo {
-        actions.undo = ui
-            .button("Undo")
+        let undo = ui.button("Undo");
+        let name = format!("Undo {}", s.label);
+        undo.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
+        actions.undo = undo
             .on_hover_text("Put back the value this setting had before Reset")
             .clicked();
         return;
@@ -666,10 +669,10 @@ fn reset_buttons(ui: &mut Ui, s: &Setting, can_undo: bool, actions: &mut Actions
         Some(d) => format!("Reset {} to its default: {d}", s.label),
         None => format!("Reset {} to its default", s.label),
     };
-    let r = ui.add_enabled(
-        modified && s.disabled_because.is_none(),
-        Button::new("Reset"),
-    );
+    let enabled = modified && s.disabled_because.is_none();
+    let r = ui.add_enabled(enabled, Button::new("Reset"));
+    let name = format!("Reset {}", s.label);
+    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &name));
     let why = if modified {
         s.disabled_because.as_deref().unwrap_or_default()
     } else {

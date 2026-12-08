@@ -344,7 +344,11 @@ fn the_settings_window_shows_how_the_app_comes_back() {
         "Longest warming",
         "Prefetch",
     ] {
-        assert!(h.query_by_label_contains(row).is_some(), "settings: {row}");
+        // the row's label and its Reset, named for it
+        assert!(
+            h.query_all_by_label_contains(row).next().is_some(),
+            "settings: {row}"
+        );
     }
 }
 

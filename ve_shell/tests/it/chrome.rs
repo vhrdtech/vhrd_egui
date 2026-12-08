@@ -97,7 +97,11 @@ fn badge_theme_and_settings() {
     assert_eq!(h.ctx.theme(), Theme::Light);
     click(&mut h, "Settings…");
     for row in ["Density", "Status lights"] {
-        assert!(h.query_by_label_contains(row).is_some(), "settings: {row}");
+        // the row's label and its Reset, named for it
+        assert!(
+            h.query_all_by_label_contains(row).next().is_some(),
+            "settings: {row}"
+        );
     }
 }
 
@@ -345,11 +349,7 @@ fn the_app_settings_join_the_settings_window() {
         h.state().review().swap_wheel,
         "the row sets the app's state"
     );
-    let reset = h
-        .query_all_by_label("Reset")
-        .map(|n| n.rect())
-        .find(|r| (r.center().y - row.center().y).abs() < row.height())
-        .expect("the row's Reset");
+    let reset = h.get_by_label("Reset Wheel zooms").rect();
     pclick(&mut h, reset.center());
     assert!(
         !h.state().review().swap_wheel,
