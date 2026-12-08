@@ -210,6 +210,35 @@ fn a_popover_item_holds_the_apps_content() {
     assert!(h.state().shown_units > 0);
 }
 
+/// A click inside the app's content leaves the popover open; a click outside closes it.
+#[test]
+fn a_popover_item_stays_open_on_a_click_inside() {
+    let mut h = harness(900.0, Theme::Dark, Density::Comfortable);
+    h.get_by_label("3 units").click();
+    h.run();
+    h.get_by_label("decoder · running").click();
+    h.run();
+    h.get_by_label("uploader · idle");
+    h.get_by_label("Play").click();
+    h.run();
+    assert!(
+        h.query_by_label("decoder · running").is_none(),
+        "a click outside closed it"
+    );
+}
+
+/// Escape closes a popover with the app's content.
+#[test]
+fn a_popover_item_closes_on_escape() {
+    let mut h = harness(900.0, Theme::Dark, Density::Comfortable);
+    h.get_by_label("3 units").click();
+    h.run();
+    h.get_by_label("decoder · running");
+    h.key_press(Key::Escape);
+    h.run();
+    assert!(h.query_by_label("decoder · running").is_none());
+}
+
 /// Narrow enough that every control folds: the fold lists them, and each still does what it did on the bar.
 #[test]
 fn folded_controls_keep_what_they_can_do() {
