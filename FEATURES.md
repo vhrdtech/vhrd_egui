@@ -1159,6 +1159,11 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   lit only over the arrows.
   - Code: `ve_theme/src/props/path_field.rs` (`paint_frame`).
   - Tests: `ve_theme/tests/props/field_interaction.rs` (`path_hover_is_one_state_for_the_whole_field`).
+- ✅ **THM-47 empty-state**: `EmptyState`: what a view says while it has nothing to show. A title, a line saying
+  what will appear there, and the actions that fill it. An action that cannot run yet stays visible, disabled,
+  with its reason under it and on hover. The content sits centred a fifth down the view, at most 420 pt wide.
+  - Code: `ve_theme/src/empty_state.rs`.
+  - Tests: `ve_theme/tests/props/empty_state.rs`.
 
 ## Widget frame (`FRM`)
 

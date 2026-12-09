@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_alloc_count::thread_allocs`: the calling thread's allocations, for measurements while other threads allocate (WID-11).
 - `Slots::nav` with `Slots::left_tabs`: the places list is one tab of the left panel, marked `Tab::places` (CHR-33).
 - `ve_theme::panel::SidePanel::show_views` and `View::list`: rows in one view, free content in the others (CHR-33).
+- `ve_theme::EmptyState`: a view's title, what will appear, and its actions, disabled ones with their reason (THM-47).
 - Each page of `Slots::nav` has its own widgets and tiles; `ShellOptions::page_layout` gives a page its fresh layout (WID-15).
 - `Shell::page`, `page_widgets` and `is_page_empty`; `ve_shell::Body::place` names the page shown each frame (WID-15).
 - A widget's ☰ menu opens it alone in an OS window of its own, saved with the layout (FRM-21).

@@ -23,6 +23,10 @@ mod panel_edges;
 #[path = "props/panel_views.rs"]
 mod panel_views;
 
+/// A view's empty state, its actions on and off (THM-47).
+#[path = "props/empty_state.rs"]
+mod empty_state;
+
 /// The settings panel on phone and desktop sizes (CHR-10).
 #[path = "props/settings.rs"]
 mod settings;

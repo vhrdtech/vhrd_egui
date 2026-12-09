@@ -15,6 +15,7 @@
 //! - [`typography`]: the type scale on egui's text styles plus `title` and `caption` (THM-3).
 //! - [`UiExt`]: what `Style` cannot express — primary / danger buttons, section header, panel title bar,
 //!   toolbar, muted label, badge — each with its tooltip (THM-4).
+//! - [`EmptyState`]: a view with nothing to show: a title, what will appear, the actions that fill it (THM-47).
 //! - [`ColorSource`]: where the colours come from, a setting: the desktop theme (omarchy's `colors.toml`,
 //!   [`DesktopColors`], [`Tokens::with_desktop`]), the brand, or a fixed accent ([`Tokens::with_accent`]);
 //!   every text colour stays legible ([`Tokens::contrast_problems`]). [`Look::setup`] (native) installs it in
@@ -60,6 +61,7 @@ mod checklist;
 pub mod command_palette;
 pub mod contrast;
 mod desktop;
+mod empty_state;
 #[cfg(feature = "fonts")]
 mod fonts;
 pub mod gallery;
@@ -88,6 +90,7 @@ pub mod window;
 
 pub use checklist::checklist_item;
 pub use desktop::{ColorSource, DesktopColors, parse_hex, to_hex};
+pub use empty_state::{EMPTY_STATE_WIDTH_MAX, EmptyAction, EmptyState, EmptyStateResponse};
 #[cfg(all(feature = "fonts", feature = "phosphor"))]
 pub use fonts::install_icon_font;
 #[cfg(feature = "fonts")]
