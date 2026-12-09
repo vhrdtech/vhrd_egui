@@ -13,9 +13,9 @@ erased-serde.workspace = true
 typetag.workspace = true
 inventory.workspace = true
 ve_macro = { path = "../ve_macro" }
-ve_frame = { path = "../ve_frame", version = "0.54" }
+ve_frame = { path = "../ve_frame", version = "0.55" }
 # the trim level of `Widget::trim` (BAS-13)
-ve_basics = { path = "../ve_basics", version = "0.54" }
+ve_basics = { path = "../ve_basics", version = "0.55" }
 tokio = { workspace = true }
 
 [lints]

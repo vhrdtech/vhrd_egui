@@ -21,7 +21,7 @@ inventory.workspace = true
 # the keymap file, with spans for file:line problems (CHR-1)
 toml = { workspace = true, features = ["std", "parse"] }
 # trim hands freed heap back to the kernel (BAS-13); the counts are read with the feature alloc-count
-ve_alloc_count = { path = "../ve_alloc_count", version = "0.54" }
+ve_alloc_count = { path = "../ve_alloc_count", version = "0.55" }
 # perf::phase (BAS-14): eframe's and egui's profiling scopes, as tracing spans, into the recorder
 profiling = { workspace = true, optional = true, features = ["profile-with-tracing"] }
 tracing = { workspace = true, optional = true }
