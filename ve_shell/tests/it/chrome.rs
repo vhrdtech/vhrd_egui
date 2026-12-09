@@ -382,3 +382,25 @@ fn the_app_settings_join_the_settings_window() {
     h.get_by_label("Wheel zooms");
     h.get_by_label("Mouse wheel scroll speed");
 }
+
+/// *Windows › Center on screen* is greyed with its reason on Wayland, where the compositor places windows, and
+/// enabled on the other sessions. The session is injected, not read from the environment.
+#[test]
+fn center_on_screen_says_why_it_is_off_on_wayland() {
+    let reason = |session| {
+        let options = crate::review::options().session(session);
+        let mut h =
+            crate::harness_with(options, None, egui::vec2(1600.0, 900.0), egui::Theme::Dark);
+        h.run();
+        let actions = h.state_mut().review_mut().shell.actions_mut();
+        let enabled = actions.get(ve_shell::CENTER).map(|a| a.enabled);
+        enabled.map(|e| e.map_err(|why| why.to_string()))
+    };
+    assert_eq!(reason(ve_native::Session::Other), Some(Ok(())));
+    assert_eq!(
+        reason(ve_native::Session::Wayland),
+        Some(Err(
+            "On Wayland the compositor places windows; use its own command (Hyprland: centerwindow)".to_string()
+        ))
+    );
+}

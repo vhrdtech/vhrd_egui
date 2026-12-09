@@ -157,6 +157,9 @@ pub struct ShellOptions {
     pub fixed_colors: Option<ve_theme::ColorSource>,
     /// The desktop for the top bar's window controls; `None` detects it from the environment (tests set it).
     pub desktop: Option<Desktop>,
+    /// The display server, for what the window can do (*Windows › Center on screen* is off on Wayland);
+    /// `None` detects it from the environment (tests set it).
+    pub session: Option<ve_native::Session>,
     /// Where frames are recorded; `None` for a `ve_basics::perf::RingRecorder` with the default settings,
     /// recording (setting S18; turn it off through the recorder).
     pub recorder: Option<Recorder>,
@@ -209,6 +212,7 @@ impl ShellOptions {
             desktop_theme: ve_theme::omarchy_colors_path(),
             fixed_colors: None,
             desktop: None,
+            session: None,
             recorder: None,
             readout: Readout::default(),
             frame_readout: true,
@@ -238,6 +242,12 @@ impl ShellOptions {
     /// See [`Self::actions`]; adds to those given before.
     pub fn actions(mut self, actions: impl IntoIterator<Item = Action>) -> Self {
         self.actions.extend(actions);
+        self
+    }
+
+    /// See [`Self::session`].
+    pub fn session(mut self, session: ve_native::Session) -> Self {
+        self.session = Some(session);
         self
     }
 
@@ -941,6 +951,11 @@ impl Shell {
             );
         }
         view::sync_actions(a, self.state.view.scale);
+        let session = self
+            .options
+            .session
+            .unwrap_or_else(ve_native::Session::detect);
+        a.set_enabled(CENTER, actions::center_reason(session).map_err(Into::into));
     }
 
     /// The view settings: the scale and the scroll speeds.

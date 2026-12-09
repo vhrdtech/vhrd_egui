@@ -22,6 +22,8 @@ ve_basics = { path = "../ve_basics", version = "0.54" }
 ve_dash = { path = "../ve_dash", version = "0.54", features = ["serde"] }
 ve_theme = { path = "../ve_theme", version = "0.54", features = ["serde"] }
 ve_os = { path = "../ve_os", version = "0.54", features = ["egui"] }
+# only the session detection; without its features it pulls no eframe (CHR-14)
+ve_native = { path = "../ve_native", version = "0.54", default-features = false }
 
 [dev-dependencies]
 # the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)

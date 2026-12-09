@@ -266,6 +266,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   with its menus and windows.
   - `Shell::new(cc, cx, ShellOptions)` turns on `ve_theme`'s look and `ve_basics::setup_labels` and implements
     `eframe::App`; `Shell::ui` and `Shell::show` serve apps that wrap it.
+  - *Windows › Center on screen* is greyed with its reason on Wayland (the compositor places windows) and on
+    wasm32 (no window to move); the session comes from `ShellOptions::session`, detected when `None`.
   - Menus in the top bar: *File* (Settings, Quit), *View* (Open widget, the panels, Dark theme, Reset layout),
     *Windows* (Debug, Center on screen), *Help* (About, Reset UI memory, which keeps the layout and the theme's
     styles).

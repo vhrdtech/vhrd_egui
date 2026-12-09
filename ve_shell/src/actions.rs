@@ -110,3 +110,17 @@ pub(crate) fn registry(app: &[Action], left: bool, right: bool) -> Actions {
     }
     actions
 }
+
+/// Whether *Center on screen* can work, and when not, why: on Wayland the compositor places windows (xdg-shell
+/// gives a client no way to set its position), and a browser tab has no window to move.
+pub(crate) fn center_reason(session: ve_native::Session) -> Result<(), &'static str> {
+    if cfg!(target_arch = "wasm32") {
+        Err("A browser tab has no window to move")
+    } else if session == ve_native::Session::Wayland {
+        Err(
+            "On Wayland the compositor places windows; use its own command (Hyprland: centerwindow)",
+        )
+    } else {
+        Ok(())
+    }
+}

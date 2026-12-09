@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- *Windows › Center on screen* is greyed with its reason on Wayland and the web; `ShellOptions::session` (WID-8).
+
 ## [0.54.0] - 2026-12-09
 
 ### Added

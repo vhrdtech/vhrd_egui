@@ -78,6 +78,7 @@ pub fn options_with(
         .slot_panels(true, true)
         .desktop_theme(None)
         .desktop(ve_theme::topbar::Desktop::Tiling)
+        .session(ve_native::Session::Other)
         .recorder(Recorder::new(rec))
         .resume(resume)
         .resume_guard(guard)
