@@ -4,7 +4,6 @@
 use egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use ve_theme::icons::ph;
 use ve_theme::panel::{PanelForm, PanelSettings, Row, SidePanel, SidePanelState, View};
 
 #[derive(Default)]
@@ -23,10 +22,7 @@ fn mixed(ui: &mut egui::Ui, m: &mut Mixed) {
         .nav(true)
         .filter(false)
         .settings(settings)
-        .views([
-            View::new(ph::LIST, "Pages").list(),
-            View::new(ph::TREE_STRUCTURE, "Sources"),
-        ])
+        .views([View::new("≡", "Pages").list(), View::new("⊞", "Sources")])
         .show_views(
             ui,
             &mut m.state,
