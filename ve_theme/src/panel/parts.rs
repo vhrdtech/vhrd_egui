@@ -224,13 +224,16 @@ fn header<K: RowKey>(
         t.colors.title,
         rect.width() - t.space.l - t.space.s - fixed_w - actions_w - gap * 2.0,
     );
-    galley_at(
+    let title_rect = galley_at(
         p,
         g,
         rect.left() + t.space.l,
         rect.center().y,
         t.colors.title,
     );
+    // Painted text has no node of its own: a hover-only widget names it for screen readers and tests (CHR-34).
+    let title = ui.interact(title_rect, panel.id.with("title"), Sense::hover());
+    title.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, shown_title));
     let fixed_left = buttons.right() - fixed_w;
     if let Some(actions) = panel.actions.take() {
         let end = fixed_left - gap;

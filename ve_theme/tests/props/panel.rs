@@ -577,3 +577,11 @@ fn flash_snapshot() {
         snap(&mut h, &format!("panel_flash_{t}"), &mut results);
     }
 }
+
+/// The title in the panel's head is text a screen reader and a test find by its label (CHR-34).
+#[test]
+fn the_title_has_an_accessible_label() {
+    let h = harness(Theme::Dark, Density::Comfortable, PanelGallery::default());
+    let title = h.get_by_label("Tracks");
+    assert_eq!(title.accesskit_node().role(), Role::Label);
+}

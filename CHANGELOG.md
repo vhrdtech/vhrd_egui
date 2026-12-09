@@ -22,6 +22,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ViewportSlot::viewport_id` is `Dock::viewport_id`; `Placement` has `alone` (FRM-21).
 - Layouts saved before pages had tiles of their own are dropped once, with a log line (WID-15).
 
+### Fixed
+
+- A side panel's title is a label a screen reader reads; it was painted without a node (CHR-34).
+
 ## [0.53.4] - 2026-12-08
 
 ### Added

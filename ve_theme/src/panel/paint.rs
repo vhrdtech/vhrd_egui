@@ -67,9 +67,17 @@ pub(crate) fn line(
 }
 
 /// Draw `galley` with its left edge at `x`, centred on `cy`, its corner on a whole pixel.
-pub(crate) fn galley_at(painter: &Painter, galley: Arc<Galley>, x: f32, cy: f32, color: Color32) {
+pub(crate) fn galley_at(
+    painter: &Painter,
+    galley: Arc<Galley>,
+    x: f32,
+    cy: f32,
+    color: Color32,
+) -> Rect {
     let pos = snap_pos(painter, pos2(x, cy - galley.size().y * 0.5));
+    let rect = Rect::from_min_size(pos, galley.size());
     painter.galley(pos, galley, color);
+    rect
 }
 
 /// Draw `icon` in a square of side `side` centred on `center`.

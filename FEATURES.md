@@ -2924,6 +2924,9 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/chrome.rs` (`tabs_panel`, `place_rows`), `ve_theme/src/panel/mod.rs` (`show_views`).
     Tests: `ve_shell/tests/it/tabs.rs` (`places_are_one_tab_beside_the_others`,
     `places_get_a_tab_of_their_own_when_none_is_marked`), `ve_theme/tests/props/panel_views.rs`.
+- ✅ **CHR-34 panel-title-label**: a side panel's title is a label node, so a screen reader reads it and a test
+  finds it by name. Painted text had no node of its own. Code: `ve_theme/src/panel/parts.rs` (`header`). Test:
+  `ve_theme/tests/props/panel.rs` (`the_title_has_an_accessible_label`).
 
 ## Bit layouts (`BITS`)
 
