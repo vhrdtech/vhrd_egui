@@ -8,6 +8,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_alloc_count::thread_allocs`: the calling thread's allocations, for measurements while other threads allocate (WID-11).
+- `Slots::nav` with `Slots::left_tabs`: the places list is one tab of the left panel, marked `Tab::places` (CHR-33).
+- `ve_theme::panel::SidePanel::show_views` and `View::list`: rows in one view, free content in the others (CHR-33).
+
+### Changed
+
+- **Breaking:** the navigation list's pick is `Shell::place` and `Shell::pick_place`, apart from the left tab's (CHR-33).
 
 ## [0.53.4] - 2026-12-08
 

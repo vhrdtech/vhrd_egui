@@ -4,8 +4,9 @@
 use egui::{Frame, Panel, Ui};
 use ve_basics::AppMenuAction;
 use ve_dash::{BarOutput, BottomBar, Item, Message};
+use ve_theme::icons;
 use ve_theme::panel::{
-    Count, Group, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, View,
+    Count, Group, PanelBuilder, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, View,
 };
 use ve_theme::topbar::{Brand, PanelToggle, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
@@ -13,6 +14,9 @@ use ve_theme::{Chrome, Tokens, Tone};
 use crate::slots::{Draw, ListFill, PanelFill, Tab, TabsFill, TopItem};
 use crate::state::State;
 use crate::{Body, Shell, actions};
+
+/// The id of the tab made for a navigation list in a left panel of tabs that marks none ([`Tab::places`]).
+pub(crate) const PLACES_TAB: &str = "ve_shell.places";
 
 /// Characters of the frame readout's value ("16.7 ms", "idle").
 const FRAME_CHARS: usize = 7;
@@ -194,7 +198,7 @@ pub(crate) fn panels(
     let tabbed = left_tabs.is_some() || nav;
     let tabs = left_tabs
         .filter(|fill| !nav && !fill.tabs.is_empty())
-        .map(|fill| tabs_panel(ui, fill, &mut state.side_panel, &mut state.left_tab));
+        .map(|fill| tabs_panel(ui, fill, state, None).0);
     let left = left.filter(|_| !tabbed);
     let left = match (left, &mut options.side_panel) {
         (Some(fill), _) => Some(panel(
@@ -278,103 +282,158 @@ pub(crate) fn nav_panel(
     places: &[Tab],
 ) -> (PanelResponse<()>, Option<String>) {
     let state = &mut shell.state;
-    let at = state
-        .left_tab
-        .as_deref()
-        .filter(|id| places.iter().any(|p| p.id == *id))
-        .or_else(|| places.first().map(|p| p.id.as_str()))
-        .map(str::to_owned);
+    let at = place_at(state.place.as_deref(), places);
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
     let out = SidePanel::<String>::new("ve_shell_side_panel", title)
         .nav(true)
         .filter(false)
         .controlled_by(restore_control(true))
         .show(ui, &mut state.side_panel, |b| {
-            let row = |p: &Tab| {
-                let mut row = Row::new(p.id.clone(), p.name.clone())
-                    .icon(p.icon.clone())
-                    .selected(at.as_deref() == Some(p.id.as_str()));
-                if let Some(text) = &p.summary {
-                    row = row.tooltip(text.clone());
-                }
-                if p.count > 0 {
-                    row = row.count(Count::Unread(p.count));
-                }
-                if let Some(tone) = p.light {
-                    row = row.light(tone);
-                }
-                row
-            };
-            // runs of places with the same caption make a group; places without one are rows of their own
-            for run in places.chunk_by(|a, b| a.group == b.group) {
-                match run.first().and_then(|p| p.group.as_ref()) {
-                    Some(caption) => b.group(Group::new(caption.clone()), |g| {
-                        for p in run {
-                            g.row(row(p));
-                        }
-                    }),
-                    None => {
-                        for p in run {
-                            b.row(row(p));
-                        }
-                    }
-                }
-            }
+            place_rows(b, places, at.as_deref())
         });
-    let picked = match &out.clicked {
+    let picked = picked_place(ui, &out, &mut state.place, at);
+    (unkeyed(out), picked)
+}
+
+/// The place to show: the one picked before while it is there, else the first.
+fn place_at(picked: Option<&str>, places: &[Tab]) -> Option<String> {
+    picked
+        .filter(|id| places.iter().any(|p| p.id == *id))
+        .or_else(|| places.first().map(|p| p.id.as_str()))
+        .map(str::to_owned)
+}
+
+/// The place picked in the list this frame, kept; else the one shown.
+fn picked_place(
+    ui: &Ui,
+    out: &PanelResponse<String>,
+    place: &mut Option<String>,
+    at: Option<String>,
+) -> Option<String> {
+    match &out.clicked {
         Some(id) => {
-            state.left_tab = Some(id.clone());
+            *place = Some(id.clone());
             // The list was drawn with the place left still lit.
             ui.ctx().request_repaint();
             Some(id.clone())
         }
         None => at,
+    }
+}
+
+/// The places as rows: runs of places with the same caption make a group; places without one are rows of
+/// their own.
+fn place_rows(b: &mut PanelBuilder<String>, places: &[Tab], at: Option<&str>) {
+    let row = |p: &Tab| {
+        let mut row = Row::new(p.id.clone(), p.name.clone())
+            .icon(p.icon.clone())
+            .selected(at == Some(p.id.as_str()));
+        if let Some(text) = &p.summary {
+            row = row.tooltip(text.clone());
+        }
+        if p.count > 0 {
+            row = row.count(Count::Unread(p.count));
+        }
+        if let Some(tone) = p.light {
+            row = row.light(tone);
+        }
+        row
     };
-    (unkeyed(out), picked)
+    for run in places.chunk_by(|a, b| a.group == b.group) {
+        match run.first().and_then(|p| p.group.as_ref()) {
+            Some(caption) => b.group(Group::new(caption.clone()), |g| {
+                for p in run {
+                    g.row(row(p));
+                }
+            }),
+            None => {
+                for p in run {
+                    b.row(row(p));
+                }
+            }
+        }
+    }
+}
+
+/// The places of a navigation list inside a left panel of tabs: the tab that holds them.
+pub(crate) struct PlacesTab<'p> {
+    pub places: &'p [Tab],
+    /// Named after the navigation list, for a panel whose tabs mark none ([`Tab::places`]).
+    pub title: &'p str,
 }
 
 /// The left panel as tabs (`ve_theme`'s form B1): their rail, and the picked one's content. The picked tab is
 /// kept by its id; one that is not there this frame shows the first, and is picked again once it is back.
-fn tabs_panel(
+/// With `places`, the tab marked [`Tab::places`] (else a first one named after the list) holds the
+/// navigation list; the place to show comes back as the second value.
+pub(crate) fn tabs_panel(
     ui: &mut Ui,
     fill: TabsFill<'_>,
-    state: &mut ve_theme::panel::SidePanelState,
-    picked: &mut Option<String>,
-) -> PanelResponse<()> {
-    let TabsFill { title, tabs, add } = fill;
-    let at = picked
+    state: &mut State,
+    places: Option<PlacesTab<'_>>,
+) -> (PanelResponse<()>, Option<String>) {
+    let TabsFill {
+        title,
+        mut tabs,
+        add,
+    } = fill;
+    if let Some(p) = &places
+        && !tabs.iter().any(|t| t.places)
+    {
+        tabs.insert(0, Tab::new(PLACES_TAB, icons::ph::LIST, p.title).places());
+    }
+    let at = state
+        .left_tab
         .as_deref()
         .and_then(|id| tabs.iter().position(|t| t.id == id))
         .unwrap_or(0);
-    state.view = at;
+    state.side_panel.view = at;
     let views = tabs.iter().map(|t| {
-        let view = View::new(t.icon.clone(), t.name.clone()).unread(t.count);
-        match &t.summary {
-            Some(text) => view.summary(text.clone()),
-            None => view,
+        let mut view = View::new(t.icon.clone(), t.name.clone()).unread(t.count);
+        if let Some(text) = &t.summary {
+            view = view.summary(text.clone());
         }
+        if t.places && places.is_some() {
+            view = view.list();
+        }
+        view
     });
     let settings = PanelSettings {
         form: PanelForm::RailAndList,
         ..PanelSettings::default()
     };
     let ids: Vec<&str> = tabs.iter().map(|t| t.id.as_str()).collect();
+    let place = places
+        .as_ref()
+        .and_then(|p| place_at(state.place.as_deref(), p.places));
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
-    let out = SidePanel::<()>::new("ve_shell_side_panel", title)
+    let out = SidePanel::<String>::new("ve_shell_side_panel", title)
+        .nav(places.is_some())
+        .filter(false)
         .controlled_by(restore_control(true))
         .settings(settings)
         .views(views)
-        .show_view_ui(ui, state, |ui, view| {
-            if let Some(id) = ids.get(view) {
-                add(ui, id);
-            }
-        });
-    if state.view != at {
-        *picked = ids.get(state.view).map(|id| (*id).to_owned());
+        .show_views(
+            ui,
+            &mut state.side_panel,
+            |b| {
+                if let Some(p) = &places {
+                    place_rows(b, p.places, place.as_deref());
+                }
+            },
+            |ui, view| {
+                if let Some(id) = ids.get(view) {
+                    add(ui, id);
+                }
+            },
+        );
+    if state.side_panel.view != at {
+        state.left_tab = ids.get(state.side_panel.view).map(|id| (*id).to_owned());
         // The header and the content were laid out for the tab left.
         ui.ctx().request_discard("another tab of the side panel");
     }
-    out
+    let place = picked_place(ui, &out, &mut state.place, place);
+    (unkeyed(out), place)
 }
 
 fn panel(

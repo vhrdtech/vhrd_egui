@@ -161,7 +161,7 @@ impl App {
         let cx = ve_widget::context::Context::new(Box::new(()));
         let mut shell = Shell::new(cc, cx, options);
         if let Some(page) = page {
-            shell.chrome_mut().pick_left_tab(page.key());
+            shell.chrome_mut().pick_place(page.key());
         }
         let start = Start::new(cc, socket, shell.chrome());
         Self {
@@ -242,7 +242,7 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-        let picked = self.shell.chrome().left_tab().map(str::to_owned);
+        let picked = self.shell.chrome().place().map(str::to_owned);
         let mut bar = Bottom {
             settings: self.shell.chrome_mut().bottom_bar_settings_mut(),
             last: self.bottom.as_ref(),
@@ -273,7 +273,7 @@ impl eframe::App for App {
         if let Some(pick) = out.palette_picked
             && pick.group == PAGES_GROUP
         {
-            self.shell.chrome_mut().pick_left_tab(pick.id);
+            self.shell.chrome_mut().pick_place(pick.id);
             // This frame's centre still shows the page left.
             ui.ctx().request_repaint();
         }

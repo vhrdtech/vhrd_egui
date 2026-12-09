@@ -106,14 +106,14 @@ fn a_place_fills_the_centre_from_the_list_the_rail_and_a_restart() {
         ..Default::default()
     });
     assert!(shows(&h, "centre shows files"), "the pick after a restart");
-    assert_eq!(h.state().shell.as_ref().unwrap().left_tab(), Some("files"));
+    assert_eq!(h.state().shell.as_ref().unwrap().place(), Some("files"));
 }
 
 #[test]
 fn the_host_picks_a_place_without_opening_the_panel() {
     let mut h = harness(Nav::default());
     click(&mut h, "Left panel");
-    h.state_mut().shell.as_mut().unwrap().pick_left_tab("jobs");
+    h.state_mut().shell.as_mut().unwrap().pick_place("jobs");
     h.run();
     assert!(shows(&h, "centre shows jobs"));
     assert_eq!(shown(&h), Shown::Rail, "still on its rail");

@@ -19,6 +19,10 @@ mod panel;
 #[path = "props/panel_edges.rs"]
 mod panel_edges;
 
+/// A panel of views with rows in one and free content in another (CHR-33).
+#[path = "props/panel_views.rs"]
+mod panel_views;
+
 /// The settings panel on phone and desktop sizes (CHR-10).
 #[path = "props/settings.rs"]
 mod settings;

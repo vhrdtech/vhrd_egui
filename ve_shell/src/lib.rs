@@ -641,14 +641,13 @@ impl Shell {
         &mut self.actions
     }
 
-    /// The id of the tab picked in a left panel of tabs ([`Slots::left_tabs`]) or of the place picked in a
-    /// navigation list ([`Slots::nav`]); `None` until one was picked or restored, when the first shows.
+    /// The id of the tab picked in a left panel of tabs ([`Slots::left_tabs`]); `None` until one was picked or
+    /// restored, when the first shows.
     pub fn left_tab(&self) -> Option<&str> {
         self.state.left_tab.as_deref()
     }
 
-    /// Picks the left panel's tab or place `id` ([`Slots::nav`]) and leaves the panel as it shows: for the
-    /// host to start at a place it was asked for.
+    /// Picks the left panel's tab `id` and leaves the panel as it shows.
     pub fn pick_left_tab(&mut self, id: impl Into<String>) {
         self.state.left_tab = Some(id.into());
     }
@@ -658,6 +657,18 @@ impl Shell {
     pub fn open_left_tab(&mut self, id: impl Into<String>) {
         self.state.left_tab = Some(id.into());
         self.state.side_panel.shown = ve_theme::panel::Shown::Open;
+    }
+
+    /// The id of the place picked in the navigation list ([`Slots::nav`]); `None` until one was picked or
+    /// restored, when the first shows. A `ve_app` shell keeps a tile tree per place.
+    pub fn place(&self) -> Option<&str> {
+        self.state.place.as_deref()
+    }
+
+    /// Picks the place `id` of the navigation list and leaves the panel as it shows: for the host to start at
+    /// a place it was asked for, or to go to one from a command.
+    pub fn pick_place(&mut self, id: impl Into<String>) {
+        self.state.place = Some(id.into());
     }
 
     /// The left side panel's state: open, rail or hidden, docked or floating, its width.
@@ -779,13 +790,23 @@ impl Shell {
         let top = chrome::top_bar(self, ui, body, document, top_left, top_right);
         let bottom = chrome::bottom_bar(self, ui, bottom_left, bottom_right, bottom_contents);
         let nav = nav.filter(|n| !n.places.is_empty());
+        let mut left_tabs = left_tabs.filter(|t| !t.tabs.is_empty());
         let (navigated, centre) = match nav {
             Some(NavFill {
                 title,
                 places,
                 centre: draw,
             }) => {
-                let (response, picked) = chrome::nav_panel(self, ui, title, &places);
+                let (response, picked) = match left_tabs.take() {
+                    Some(fill) => {
+                        let tab = chrome::PlacesTab {
+                            places: &places,
+                            title,
+                        };
+                        chrome::tabs_panel(ui, fill, &mut self.state, Some(tab))
+                    }
+                    None => chrome::nav_panel(self, ui, title, &places),
+                };
                 let body_place = picked
                     .as_deref()
                     .and_then(|id| places.iter().find(|p| p.id == id))

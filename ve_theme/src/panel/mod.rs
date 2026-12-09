@@ -67,6 +67,8 @@ pub struct View {
     name: String,
     summary: Option<String>,
     unread: u32,
+    /// Its content is the panel's rows, not free content ([`Self::list`]).
+    list: bool,
 }
 
 impl View {
@@ -77,7 +79,16 @@ impl View {
             name: name.into(),
             summary: None,
             unread: 0,
+            list: false,
         }
+    }
+
+    /// In a panel of views with free content ([`SidePanel::show_views`]): this view holds the panel's rows
+    /// instead, with the filter (where [`SidePanel::filter`] is on), the list's keys and the row picks of
+    /// [`PanelResponse::clicked`].
+    pub fn list(mut self) -> Self {
+        self.list = true;
+        self
     }
 
     /// A line under the name on its rail icon's hover card: what the view holds.
@@ -289,13 +300,25 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
     /// [`Self::show_ui`] for a panel of views (form B1 with [`Self::views`]): `add` is given the index of the
     /// view picked on the views rail, the header reads its name, and collapsed the rail holds the views' icons.
     pub fn show_view_ui(
-        mut self,
+        self,
         ui: &mut Ui,
         state: &mut SidePanelState,
         add: impl FnOnce(&mut Ui, usize) + 'a,
     ) -> PanelResponse<K> {
+        self.show_views(ui, state, |_| {}, add)
+    }
+
+    /// A panel of views where some hold rows and the others free content: a view made with [`View::list`]
+    /// shows the rows `rows` adds, any other one what `add` draws given its index.
+    pub fn show_views(
+        mut self,
+        ui: &mut Ui,
+        state: &mut SidePanelState,
+        rows: impl FnOnce(&mut PanelBuilder<K>),
+        add: impl FnOnce(&mut Ui, usize) + 'a,
+    ) -> PanelResponse<K> {
         self.custom = Some(Box::new(add));
-        self.show(ui, state, |_| {})
+        self.show(ui, state, rows)
     }
 
     /// Draw the panel at its place in `ui` (the window's root `Ui`, or the part of it the panel may take),
@@ -379,7 +402,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
     /// panel, the rail's open button of a collapsed one.
     fn focus_after_open(&self, ui: &Ui, state: &SidePanelState) {
         match state.shown {
-            Shown::Open if self.filter && self.custom.is_none() => {
+            Shown::Open if self.filter && !self.free_view(state.view) => {
                 focus_next(ui, self.id, FocusNext::Filter);
             }
             Shown::Rail if self.settings.form != PanelForm::RailOnly => {
@@ -431,6 +454,11 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
             .inner;
         parts::resize(ui, t, self.id, &self.title, state, rect, rail_w, bounds);
         rect
+    }
+
+    /// Whether the view `view` shows free content rather than rows.
+    pub(crate) fn free_view(&self, view: usize) -> bool {
+        self.custom.is_some() && !self.views.get(view).is_some_and(|v| v.list)
     }
 
     /// Whether a rail of views stands beside the panel's content (form B1).

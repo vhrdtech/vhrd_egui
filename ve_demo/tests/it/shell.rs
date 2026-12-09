@@ -87,7 +87,7 @@ fn every_page_opens_in_the_centre_inside_the_shell() {
             );
         }
         assert!(drawn(&h, key), "{key:?}: the page is drawn");
-        assert_eq!(h.state().chrome().left_tab(), Some(key.key()));
+        assert_eq!(h.state().chrome().place(), Some(key.key()));
     }
 }
 
@@ -123,7 +123,7 @@ fn a_pick_in_the_palette_shows_that_page() {
     h.key_press(egui::Key::Enter);
     h.run_steps(4);
     assert!(!h.state().chrome().palette_open(), "a pick closes it");
-    assert_eq!(h.state().chrome().left_tab(), Some(Key::BottomBar.key()));
+    assert_eq!(h.state().chrome().place(), Some(Key::BottomBar.key()));
     assert!(drawn(&h, Key::BottomBar), "the picked page is drawn");
     assert!(!drawn(&h, Key::Bits), "the page left is not");
 }

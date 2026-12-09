@@ -2874,6 +2874,16 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/resume/` (`guard.rs`, `warm.rs`, `page.rs`), `ve_app/src/tiles.rs` (`framed`). Tests:
     `ve_shell/tests/it/resume.rs` (each cause, each end, a costly part, an app without the shell, Settings),
     `ve_app/tests/ui/views.rs` (`a_returning_app_draws_its_views_part_by_part`, snapshot `views_half_warm.png`).
+- ✅ **CHR-33 places-tab**: the navigation list of places (CHR-18) as one tab of a left panel of tabs (CHR-16):
+  `Slots::left_tabs` with `Slots::nav`, the tab marked `Tab::places` holding the list and the other tabs their own
+  content beside it; with none marked the shell adds a first one named after the list.
+  - The place picked is kept apart from the tab picked: `Shell::place` and `Shell::pick_place` for the list,
+    `Shell::left_tab`, `pick_left_tab` and `open_left_tab` for the tabs; both saved with the shell's state.
+  - `ve_theme::panel`: a panel of views where a view made with `View::list` holds the panel's rows and the
+    others free content (`SidePanel::show_views`).
+  - Code: `ve_shell/src/chrome.rs` (`tabs_panel`, `place_rows`), `ve_theme/src/panel/mod.rs` (`show_views`).
+    Tests: `ve_shell/tests/it/tabs.rs` (`places_are_one_tab_beside_the_others`,
+    `places_get_a_tab_of_their_own_when_none_is_marked`), `ve_theme/tests/props/panel_views.rs`.
 
 ## Bit layouts (`BITS`)
 

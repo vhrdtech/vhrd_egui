@@ -68,7 +68,9 @@ pub(crate) fn body<K: RowKey>(
     let rect = ui.max_rect();
     let head = Rect::from_min_size(rect.min, vec2(rect.width(), c.panel_header));
     header(panel, ui, t, state, head, float_bounds);
-    if let Some(add) = panel.custom.take() {
+    if panel.free_view(state.view)
+        && let Some(add) = panel.custom.take()
+    {
         let body = Rect::from_min_max(pos2(rect.left(), head.bottom()), rect.max);
         let mut child = ui.new_child(
             UiBuilder::new()

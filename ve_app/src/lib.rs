@@ -335,7 +335,8 @@ impl Shell {
         &self.chrome
     }
 
-    /// The chrome, to pick the left panel's tab or place ([`ve_shell::Shell::pick_left_tab`]) and the like.
+    /// The chrome, to pick the left panel's tab ([`ve_shell::Shell::pick_left_tab`]) or place
+    /// ([`ve_shell::Shell::pick_place`]) and the like.
     pub fn chrome_mut(&mut self) -> &mut ve_shell::Shell {
         &mut self.chrome
     }
