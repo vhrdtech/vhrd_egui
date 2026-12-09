@@ -19,6 +19,8 @@ ve_theme = { path = "../ve_theme", version = "0.53", default-features = false }
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
 egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+# a dock saved and loaded, in the tests
+serde_json = { workspace = true }
 # the backdrop the frames light up, in the tests
 ve_backdrop = { path = "../ve_backdrop", version = "0.53" }
 ve_theme = { path = "../ve_theme", version = "0.53" }

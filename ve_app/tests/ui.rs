@@ -33,6 +33,10 @@ mod chrome;
 #[path = "ui/views.rs"]
 mod views;
 
+/// Pages with tiles of their own (WID-15).
+#[path = "ui/pages.rs"]
+mod pages;
+
 /// Demo options with a fixed build info, so the snapshot doesn't change with every commit.
 fn options() -> ShellOptions {
     fixed(demo::options())
@@ -392,6 +396,52 @@ fn widget_goes_to_another_os_window_and_is_restored_there() {
     h.run();
     assert_eq!(placements(&h), [(1, false), (0, false)]);
     h.get_by_label("0 edits since start");
+}
+
+/// Where each widget sits: its OS window and whether it has that window to itself (FRM-21).
+fn alone(h: &Harness<'_, Shell>) -> Vec<(u32, bool)> {
+    let frames = h.state().frames();
+    frames
+        .map(|f| (f.placement.viewport.0, f.placement.alone))
+        .collect()
+}
+
+/// A widget alone in an OS window of its own (FRM-21): drawn there with its header, kept with the layout,
+/// and back into the main grid from its menu, where popping out is disabled with the reason.
+#[test]
+fn widget_takes_an_os_window_of_its_own_and_comes_back() {
+    let mut h = harness(options());
+    pick(&mut h, &["Own OS window"]);
+    assert_eq!(alone(&h), [(1, true), (0, false)]);
+    h.run();
+    h.get_by_label("0 edits since start");
+    h.get_by_label("Busy");
+
+    let mut storage = MemStorage::default();
+    eframe::App::save(h.state_mut(), &mut storage);
+    let storage: &'static MemStorage = Box::leak(Box::new(storage));
+    let mut h = restored(storage, options());
+    h.run();
+    assert_eq!(alone(&h), [(1, true), (0, false)], "restored alone");
+    h.get_by_label("0 edits since start");
+
+    // the lone widget's ☰ is in its own header, off the main window's tab bar
+    let bar = h.get_by_label("Level 0.0").rect();
+    let menu = h
+        .query_all_by_label("☰")
+        .find(|m| !bar.y_range().contains(m.rect().center().y))
+        .expect("the lone widget's menu");
+    menu.click();
+    h.run();
+    assert!(
+        h.get_by_label("Pop out as a window")
+            .accesskit_node()
+            .is_disabled(),
+        "no grid to float over"
+    );
+    h.get_by_label("Back into the main grid").click();
+    h.run();
+    assert_eq!(alone(&h), [(0, false), (0, false)]);
 }
 
 /// A transport that keeps what it was given.

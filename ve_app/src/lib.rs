@@ -50,9 +50,12 @@
 //! - Quit (WID-9): when a widget says it is not closeable ([`Widget::is_closeable`]), quitting asks first and
 //!   names the busy widgets.
 //! - Frames (FRM-7): every widget sits in a `ve_frame::WidgetFrame`. Its ☰ menu pops the widget out as a
-//!   floating window and back into the tiles, sends it to another OS window (which has tiles of its own), or to
-//!   another machine when the app gives a transport ([`ShellOptions::remote`], [`Shell::receive`]). What
-//!   [`Widget::frame_spec`] returns adds an LED, an ⓘ and the size switch.
+//!   floating window and back into the tiles, opens it alone in an OS window of its own (FRM-21), sends it to
+//!   another OS window (which has tiles of its own), or to another machine when the app gives a transport
+//!   ([`ShellOptions::remote`], [`Shell::receive`]). What [`Widget::frame_spec`] returns adds an LED, an ⓘ and
+//!   the size switch.
+//! - Pages (WID-15): each place of `Slots::nav` has widgets and tiles of its own ([`Shell::page`],
+//!   [`ShellOptions::page_layout`]); an app without pages has one.
 //! - [`Repainter`]: a cheap handle background tasks use to wake the UI.
 //! - Frame recording (WID-11): every frame goes into a `ve_basics::perf` recorder ([`ShellOptions::recorder`],
 //!   on by default), one frame across egui's passes. Each widget's `ui` runs in a scope named by its
@@ -76,6 +79,7 @@
 //! or when [`ShellOptions::layout_version`] changed.
 
 mod actions;
+mod body;
 mod debug;
 pub mod host;
 mod layout;
@@ -97,26 +101,26 @@ pub use ve_shell::{
 pub use views::{ViewInfo, Views};
 pub use widget_menu::registered_widgets;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use egui::Ui;
 use ve_basics::BuildInfo;
 use ve_basics::actions::Action;
 use ve_basics::perf::{Readout, Recorder, Shown};
-use ve_basics::trim::{Owned, PartBytes, PartTrim, TrimLevel, TrimReport};
-use ve_dash::{Jobs, Message, Messages};
-use ve_frame::{Applied, FrameAction, FrameState, Moves, Parcel, Remote, SlotId, ViewportSlot};
-use ve_shell::{Body, Load, Save};
-use ve_theme::Tone;
+use ve_basics::trim::{Owned, TrimLevel, TrimReport};
+use ve_dash::{Jobs, Messages};
+use ve_frame::{FrameState, Parcel, Remote, ViewportSlot};
+use ve_shell::{Load, Save};
 use ve_theme::topbar::{Desktop, Logo};
 use ve_widget::Widget;
 use ve_widget::context::Context;
 
+use crate::body::{Page, Tiles};
 use crate::host::{EframeLoad, EframeSave};
-use crate::state::{Defaults, State};
-use crate::tiles::{Behavior, Drawn, Pass};
-use crate::views::{NoViews, View, ViewTable};
-use crate::widget_menu::Pick;
+use crate::state::{Layouts, State};
+use crate::tiles::Behavior;
+use crate::views::{NoViews, ViewTable};
 
 /// Draws a part of the shell the app fills in (side panel, app settings), with the widgets' shared context.
 pub type UiFn = Box<dyn FnMut(&mut Ui, &Context)>;
@@ -128,8 +132,10 @@ pub struct ShellOptions {
     /// look, the recorder.
     pub shell: ve_shell::ShellOptions,
     /// The layout of a fresh start and of *View → Reset layout*: [`Self::default_widgets`] as tabs, or
-    /// [`Self::default_layout`].
+    /// [`Self::default_layout`]. Every page without a layout of its own starts with it.
     pub default_layout: Box<dyn Fn() -> Layout>,
+    /// The fresh layouts of pages, by place id ([`Self::page_layout`]).
+    pub page_layouts: BTreeMap<String, Box<dyn Fn() -> Layout>>,
     /// The app's own views (WID-12), drawn through [`Views`].
     pub views: &'static [ViewInfo],
     /// Which registered widgets the open-widget menus offer, e.g. by [`ve_widget::WidgetInfo::tags`].
@@ -165,6 +171,7 @@ impl ShellOptions {
         Self {
             shell: ve_shell::ShellOptions::new(app_name, build_info).resets(RESETS),
             default_layout: Box::new(|| Layout::Tabs(Vec::new())),
+            page_layouts: BTreeMap::new(),
             views: &[],
             widget_filter: |_| true,
             side_panel: None,
@@ -198,6 +205,16 @@ impl ShellOptions {
     /// See [`Self::default_layout`].
     pub fn default_layout(mut self, layout: impl Fn() -> Layout + 'static) -> Self {
         self.default_layout = Box::new(layout);
+        self
+    }
+
+    /// The fresh layout of the page `place` (a place of `Slots::nav`), apart from [`Self::default_layout`].
+    pub fn page_layout(
+        mut self,
+        place: impl Into<String>,
+        layout: impl Fn() -> Layout + 'static,
+    ) -> Self {
+        self.page_layouts.insert(place.into(), Box::new(layout));
         self
     }
 
@@ -262,7 +279,9 @@ pub struct Shell {
     cx: Context,
     state: State,
     behavior: Behavior,
-    defaults: Defaults,
+    layouts: Layouts,
+    /// The page shown; transient.
+    page: Page,
     remote: Option<Box<dyn Remote>>,
     /// The app's name, for the titles of the other OS windows.
     app_name: String,
@@ -296,7 +315,8 @@ impl Shell {
     ) -> Self {
         let ShellOptions {
             mut shell,
-            default_layout: defaults,
+            default_layout,
+            page_layouts,
             views,
             widget_filter,
             side_panel,
@@ -313,14 +333,22 @@ impl Shell {
         let layout_version = shell.layout_version;
         let app_name = shell.app_name.clone();
         let load = load.filter(|_| shell.persist);
-        let state = State::load(load, &defaults, layout_version);
+        let state = State::load(load, layout_version);
         let chrome = ve_shell::Shell::new(ctx, load, shell);
+        let page = Page {
+            id: chrome.place().unwrap_or_default().to_owned(),
+            title: String::new(),
+        };
         let mut app = Self {
             chrome,
             behavior: Behavior::new(cx.clone(), widget_filter, ViewTable(views)),
             cx,
             state,
-            defaults,
+            layouts: Layouts {
+                default: default_layout,
+                pages: page_layouts,
+            },
+            page,
             remote,
             app_name,
             ime: ve_native::ImeEchoFilter::new(),
@@ -384,45 +412,75 @@ impl Shell {
         &self.cx
     }
 
-    /// Open `widget` as a new tab next to the others and make it the active one; calls [`Widget::init`].
+    /// Open `widget` as a new tab next to the others on the page shown and make it the active one; calls
+    /// [`Widget::init`].
     pub fn open_widget(&mut self, mut widget: Box<dyn Widget>) {
         widget.init(&self.cx);
-        let id = self.state.widgets.add(widget);
-        tiles::open(&mut self.state.tree, id, None);
+        body::open_in(self.desk(), widget, None, ViewportSlot::MAIN);
     }
 
-    /// Open a widget that another machine sent ([`ShellOptions::remote`] on that side): it is rebuilt from
-    /// what was saved of it, [`Widget::init`] runs, and it shows up as a new tab with its size switch as it
-    /// was. `Err` when this build doesn't know the widget type or can't read it.
+    /// Open a widget that another machine sent ([`ShellOptions::remote`] on that side) on the page shown: it is
+    /// rebuilt from what was saved of it, [`Widget::init`] runs, and it shows up as a new tab with its size
+    /// switch as it was. `Err` when this build doesn't know the widget type or can't read it.
     pub fn receive(&mut self, parcel: Parcel) -> Result<(), String> {
         let mut widget: Box<dyn Widget> = serde_json::from_str(&parcel.widget)
             .map_err(|e| format!("{}: unreadable widget, {e}", parcel.title))?;
         widget.init(&self.cx);
-        self.state.widgets.add_with(widget, parcel.frame_state());
+        self.desk().widgets.add_with(widget, parcel.frame_state());
         Ok(())
     }
 
-    /// Open the app's view `key` ([`ShellOptions::views`]) as a tab next to the others, or bring its tab
-    /// forward when it is open.
+    /// Open the app's view `key` ([`ShellOptions::views`]) as a tab next to the others on the page shown, or
+    /// bring its tab forward when it is open there.
     pub fn open_view(&mut self, key: &str) {
-        self.tiles(&mut NoViews)
-            .open_view(key, None, ViewportSlot::MAIN);
+        body::open_view_in(self.desk(), key, None, ViewportSlot::MAIN);
     }
 
-    /// Whether the app's view `key` is open: in a tile, floating or in another OS window.
+    /// Whether the app's view `key` is open on the page shown: in a tile, floating or in another OS window.
     pub fn is_view_open(&self, key: &str) -> bool {
-        self.widgets().any(|w| w.app_view() == Some(key))
+        self.page_widgets(&self.page.id)
+            .any(|w| w.app_view() == Some(key))
     }
 
-    /// Every open widget, in the order they were opened: tiles, floating windows and other OS windows alike.
-    /// An app view is one too ([`Widget::app_view`]).
+    /// The page shown: the place of `Slots::nav` the last frame showed (before the first frame, the one the
+    /// chrome restored); empty in an app without pages. Each page has widgets and tiles of its own (WID-15).
+    pub fn page(&self) -> &str {
+        &self.page.id
+    }
+
+    /// Whether `page` holds no widget: never shown and with an empty fresh layout, or all closed. An app shows
+    /// such a page's empty state by giving it as a place without `Tab::body`.
+    pub fn is_page_empty(&self, page: &str) -> bool {
+        match self.state.desks.get(page) {
+            Some(desk) => desk.widgets.is_empty(),
+            None => matches!(self.layouts.of(page), Layout::Tabs(t) if t.is_empty()),
+        }
+    }
+
+    /// The open widgets of `page`, in the order they were opened: tiles, floating windows and other OS windows
+    /// alike. An app view is one too ([`Widget::app_view`]).
+    pub fn page_widgets(&self, page: &str) -> impl Iterator<Item = &dyn Widget> {
+        self.state
+            .desks
+            .get(page)
+            .into_iter()
+            .flat_map(|d| d.widgets.iter().map(|s| s.widget.as_ref()))
+    }
+
+    /// Every open widget of every page, page by page in the order they were opened.
     pub fn widgets(&self) -> impl Iterator<Item = &dyn Widget> {
-        self.state.widgets.iter().map(|s| s.widget.as_ref())
+        self.state
+            .desks
+            .values()
+            .flat_map(|d| d.widgets.iter().map(|s| s.widget.as_ref()))
     }
 
     /// Where each open widget sits and what its size switch is set to, in the order of [`Self::widgets`].
     pub fn frames(&self) -> impl Iterator<Item = &FrameState> {
-        self.state.widgets.iter().map(|s| &s.frame)
+        self.state
+            .desks
+            .values()
+            .flat_map(|d| d.widgets.iter().map(|s| &s.frame))
     }
 
     /// Draw the whole shell into the root `ui` with nothing from the app this frame: [`Self::show`] with
@@ -446,18 +504,17 @@ impl Shell {
         views: &mut dyn Views,
     ) -> ShellOutput {
         let messages = self.chrome.messages().clone();
-        let mut body = Tiles {
-            cx: &self.cx,
-            state: &mut self.state,
-            behavior: &mut self.behavior,
-            defaults: &self.defaults,
+        let mut body = Tiles::new(
+            &self.cx,
+            &mut self.state,
+            &mut self.behavior,
+            &self.layouts,
             views,
-            remote: self.remote.as_deref_mut(),
+            self.remote.as_deref_mut(),
             messages,
-            app_name: &self.app_name,
-            moves: Moves::default(),
-            picked: Vec::new(),
-        };
+            &self.app_name,
+            &mut self.page,
+        );
         self.chrome.show_with(ui, slots, &mut body)
     }
 
@@ -465,36 +522,36 @@ impl Shell {
     /// [`Widget::logic`]; also while the window is hidden and nothing is drawn (CHR-29). [`eframe::App::logic`]
     /// calls it; [`Self::show`] does when the host did not.
     pub fn logic(&mut self, ctx: &egui::Context) {
-        let mut body = Tiles {
-            cx: &self.cx,
-            state: &mut self.state,
-            behavior: &mut self.behavior,
-            defaults: &self.defaults,
-            views: &mut NoViews,
-            remote: self.remote.as_deref_mut(),
-            messages: self.chrome.messages().clone(),
-            app_name: &self.app_name,
-            moves: Moves::default(),
-            picked: Vec::new(),
-        };
+        let mut views = NoViews;
+        let mut body = Tiles::new(
+            &self.cx,
+            &mut self.state,
+            &mut self.behavior,
+            &self.layouts,
+            &mut views,
+            self.remote.as_deref_mut(),
+            self.chrome.messages().clone(),
+            &self.app_name,
+            &mut self.page,
+        );
         self.chrome.logic_with(ctx, &mut body);
     }
 
     /// Trims the memory the app can rebuild at `level` (BAS-13): the context's trim registry, every widget's
     /// ([`Widget::trim`]), the app's own (`ve_shell::ShellOptions::trim`), then the heap.
     pub fn trim(&mut self, ctx: &egui::Context, level: TrimLevel) -> &TrimReport {
-        let mut body = Tiles {
-            cx: &self.cx,
-            state: &mut self.state,
-            behavior: &mut self.behavior,
-            defaults: &self.defaults,
-            views: &mut NoViews,
-            remote: self.remote.as_deref_mut(),
-            messages: self.chrome.messages().clone(),
-            app_name: &self.app_name,
-            moves: Moves::default(),
-            picked: Vec::new(),
-        };
+        let mut views = NoViews;
+        let mut body = Tiles::new(
+            &self.cx,
+            &mut self.state,
+            &mut self.behavior,
+            &self.layouts,
+            &mut views,
+            self.remote.as_deref_mut(),
+            self.chrome.messages().clone(),
+            &self.app_name,
+            &mut self.page,
+        );
         self.chrome.trim_with(ctx, level, &mut body)
     }
 
@@ -507,24 +564,20 @@ impl Shell {
         }
     }
 
-    /// The widgets as the chrome's body, outside a frame.
-    fn tiles<'a>(&'a mut self, views: &'a mut dyn Views) -> Tiles<'a> {
-        Tiles {
-            cx: &self.cx,
-            state: &mut self.state,
-            behavior: &mut self.behavior,
-            defaults: &self.defaults,
-            views,
-            remote: self.remote.as_deref_mut(),
-            messages: self.chrome.messages().clone(),
-            app_name: &self.app_name,
-            moves: Moves::default(),
-            picked: Vec::new(),
-        }
+    /// The desk of the page shown, made when it is new.
+    fn desk(&mut self) -> &mut state::Desk {
+        body::desk(&mut self.state.desks, &self.layouts, &self.cx, &self.page)
     }
 
     fn init_widgets(&mut self) {
-        init_widgets(&mut self.state, &self.cx);
+        for slot in self
+            .state
+            .desks
+            .values_mut()
+            .flat_map(|d| d.widgets.iter_mut())
+        {
+            slot.widget.init(&self.cx);
+        }
     }
 }
 
@@ -559,294 +612,3 @@ impl eframe::App for Shell {
 
 /// What *Reset storage to defaults* puts back, for its confirm dialog.
 const RESETS: &str = "the layout, every widget and its settings, the panels, the bars, the open windows and the theme switch";
-
-/// The widgets as the chrome's body for one frame: their logic, the tiles in the centre, floating widgets, the
-/// other OS windows, their menus' picks, the Debug window's tile sections, the widget actions.
-struct Tiles<'a> {
-    cx: &'a Context,
-    state: &'a mut State,
-    behavior: &'a mut Behavior,
-    defaults: &'a Defaults,
-    views: &'a mut dyn Views,
-    remote: Option<&'a mut (dyn Remote + 'static)>,
-    messages: Messages,
-    app_name: &'a str,
-    /// Where each widget's menu may move it, this frame.
-    moves: Moves,
-    /// What the widgets' menus picked this frame.
-    picked: Vec<(SlotId, FrameAction)>,
-}
-
-impl Body for Tiles<'_> {
-    fn logic(&mut self, rec: Option<&Recorder>) {
-        let _g = rec.map(|r| r.scope(LOGIC_SCOPE));
-        for slot in self.state.widgets.iter_mut() {
-            slot.widget.logic(self.cx);
-        }
-    }
-
-    fn begin(&mut self, rec: Option<&Recorder>) {
-        self.behavior.recorder = rec.cloned();
-    }
-
-    fn centre(&mut self, ui: &mut Ui, rec: Option<&Recorder>, free: bool) {
-        self.moves = self.state.widgets.moves(self.remote.as_deref());
-        let State { widgets, tree, .. } = &mut *self.state;
-        tiles::sync(tree, widgets, ViewportSlot::MAIN);
-        if free {
-            if tree.is_empty() {
-                empty_hint(ui);
-            } else {
-                let mut pass = Pass {
-                    behavior: &mut *self.behavior,
-                    views: &mut *self.views,
-                    widgets: &mut *widgets,
-                    moves: &self.moves,
-                    picked: &mut self.picked,
-                    viewport: ViewportSlot::MAIN,
-                    bar: tab::BarLook::of(ui),
-                    bar_tabs: 0,
-                };
-                tree.ui(&mut pass, ui);
-            }
-        }
-        let (cx, moves, table) = (self.cx, &self.moves, self.behavior.views);
-        let views = &mut *self.views;
-        let floating = widgets.show_windows(ui, ViewportSlot::MAIN, |ui, slot| {
-            let drawn = Drawn {
-                cx,
-                rec,
-                moves,
-                views: &mut *views,
-                table,
-            };
-            tiles::framed(ui, slot, drawn, false)
-        });
-        self.picked.extend(floating);
-    }
-
-    fn end(&mut self, ui: &mut Ui, rec: Option<&Recorder>) {
-        // The other OS windows: each has tiles of its own and lives while a widget is in it.
-        let State { widgets, extra, .. } = &mut *self.state;
-        let open = widgets.viewports();
-        extra.retain(|n, _| open.contains(&ViewportSlot(*n)));
-        let (cx, moves, behavior, picked) =
-            (self.cx, &self.moves, &mut *self.behavior, &mut self.picked);
-        let views = &mut *self.views;
-        widgets.show_viewports(ui.ctx(), self.app_name, |widgets, ui, viewport| {
-            let tree = extra
-                .entry(viewport.0)
-                .or_insert_with(|| egui_tiles::Tree::empty(format!("ve_app_tiles_{}", viewport.0)));
-            tiles::sync(tree, widgets, viewport);
-            if !tree.is_empty() {
-                let mut pass = Pass {
-                    behavior: &mut *behavior,
-                    views: &mut *views,
-                    widgets: &mut *widgets,
-                    moves,
-                    picked: &mut *picked,
-                    viewport,
-                    bar: tab::BarLook::of(ui),
-                    bar_tabs: 0,
-                };
-                tree.ui(&mut pass, ui);
-            }
-            let table = behavior.views;
-            let floating = widgets.show_windows(ui, viewport, |ui, slot| {
-                let drawn = Drawn {
-                    cx,
-                    rec,
-                    moves,
-                    views: &mut *views,
-                    table,
-                };
-                tiles::framed(ui, slot, drawn, false)
-            });
-            picked.extend(floating);
-        });
-
-        for (id, action) in std::mem::take(&mut self.picked) {
-            self.apply(id, action);
-        }
-        match self.behavior.open_request.take() {
-            Some((Pick::Widget(info), parent, viewport)) => {
-                self.open_registered(info, parent, viewport);
-            }
-            Some((Pick::View(view), parent, viewport)) => {
-                self.open_view(view.key, parent, viewport);
-            }
-            None => {}
-        }
-    }
-
-    fn debug(&mut self, ui: &mut Ui) {
-        let State { widgets, tree, .. } = &mut *self.state;
-        debug::debug(ui, tree, widgets, self.behavior);
-    }
-
-    fn action(&mut self, id: &str) -> bool {
-        if id == RESET_LAYOUT {
-            self.reset();
-            return true;
-        }
-        if let Some(key) = actions::opened_view(id) {
-            self.open_view(key, None, ViewportSlot::MAIN);
-            return true;
-        }
-        match actions::open_widget_actions().iter().find(|w| w.id == id) {
-            Some(w) => {
-                self.open_registered(w.info, None, ViewportSlot::MAIN);
-                true
-            }
-            None => false,
-        }
-    }
-
-    fn busy(&self) -> Vec<String> {
-        self.state
-            .widgets
-            .iter()
-            .filter(|s| !s.widget.is_closeable())
-            .map(|s| {
-                self.behavior
-                    .views
-                    .title(s.widget.as_ref())
-                    .text()
-                    .to_owned()
-            })
-            .collect()
-    }
-
-    /// Every widget closed and the default ones opened again.
-    fn reset(&mut self) {
-        let (widgets, tree) = state::default_layout(self.defaults);
-        self.state.widgets = widgets;
-        self.state.tree = tree;
-        self.state.extra.clear();
-        init_widgets(self.state, self.cx);
-    }
-
-    fn memory(&self, parts: &mut Vec<PartBytes>) {
-        for slot in self.state.widgets.iter() {
-            let bytes = slot.widget.trim_bytes();
-            if bytes > 0 {
-                parts.push(PartBytes {
-                    name: slot.widget.base_title().to_owned(),
-                    bytes,
-                });
-            }
-        }
-    }
-
-    fn trim(&mut self, level: TrimLevel, report: &mut TrimReport) {
-        for slot in self.state.widgets.iter_mut() {
-            let before = slot.widget.trim_bytes();
-            let freed = slot.widget.trim(level);
-            if before > 0 || freed > 0 {
-                report.add(PartTrim {
-                    name: slot.widget.base_title().to_owned(),
-                    before,
-                    freed,
-                    after: slot.widget.trim_bytes(),
-                });
-            }
-        }
-    }
-}
-
-impl Tiles<'_> {
-    /// Open a registered widget in `viewport`, in the tabs container `parent` or next to the others.
-    fn open_registered(
-        &mut self,
-        info: &'static ve_widget::WidgetInfo,
-        parent: Option<egui_tiles::TileId>,
-        viewport: ViewportSlot,
-    ) {
-        let mut widget = (info.spawn_fn)();
-        widget.init(self.cx);
-        let mut frame = FrameState::default();
-        frame.placement.viewport = viewport;
-        let id = self.state.widgets.add_with(widget, frame);
-        let tree = match viewport.is_main() {
-            true => Some(&mut self.state.tree),
-            false => self.state.extra.get_mut(&viewport.0),
-        };
-        if let Some(tree) = tree {
-            tiles::open(tree, id, parent);
-        }
-    }
-
-    /// Open the app's view `key` in `viewport`, in the tabs container `parent` or next to the others; when it is
-    /// open already, bring it forward where it is.
-    fn open_view(&mut self, key: &str, parent: Option<egui_tiles::TileId>, viewport: ViewportSlot) {
-        let open = self
-            .state
-            .widgets
-            .iter()
-            .find(|s| s.widget.app_view() == Some(key))
-            .map(|s| (s.id, s.frame.placement));
-        let Some((id, placement)) = open else {
-            let mut frame = FrameState::default();
-            frame.placement.viewport = viewport;
-            let id = self.state.widgets.add_with(View::boxed(key), frame);
-            if let Some(tree) = self.tree_of(viewport) {
-                tiles::open(tree, id, parent);
-            }
-            return;
-        };
-        if placement.floating {
-            return;
-        }
-        if let Some(tree) = self.tree_of(placement.viewport) {
-            tree.make_active(|_, tile| matches!(tile, egui_tiles::Tile::Pane(p) if *p == id));
-        }
-    }
-
-    /// The tile tree of an OS window, while it has one.
-    fn tree_of(&mut self, viewport: ViewportSlot) -> Option<&mut state::Tree> {
-        match viewport.is_main() {
-            true => Some(&mut self.state.tree),
-            false => self.state.extra.get_mut(&viewport.0),
-        }
-    }
-
-    /// Carry out what a widget's menu picked.
-    fn apply(&mut self, id: SlotId, action: FrameAction) {
-        match self.state.widgets.apply(id, action) {
-            Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
-            Applied::Close => {
-                let closeable = self.state.widgets.get(id).map(|s| s.widget.is_closeable());
-                if closeable == Some(true) {
-                    self.state.widgets.remove(id);
-                }
-            }
-            Applied::Send(machine) => {
-                let Some(remote) = self.remote.as_deref_mut() else {
-                    return;
-                };
-                let sent = self.state.widgets.send(id, &machine, remote, |w| {
-                    let json = serde_json::to_string(w).map_err(|e| e.to_string())?;
-                    Ok((w.widget_text().text().to_owned(), json))
-                });
-                self.messages.push(match sent {
-                    Ok(()) => Message::new(Tone::Good, format!("Widget sent to {machine}")),
-                    Err(e) => {
-                        Message::new(Tone::Crit, format!("Widget not sent to {machine}: {e}"))
-                    }
-                });
-            }
-        }
-    }
-}
-
-fn init_widgets(state: &mut State, cx: &Context) {
-    for slot in state.widgets.iter_mut() {
-        slot.widget.init(cx);
-    }
-}
-
-fn empty_hint(ui: &mut Ui) {
-    ui.centered_and_justified(|ui| {
-        ui.weak("No widgets open. View → Open widget adds one.");
-    });
-}

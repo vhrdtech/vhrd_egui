@@ -20,15 +20,6 @@ impl ViewportSlot {
         self == Self::MAIN
     }
 
-    /// The egui viewport of this window.
-    pub fn viewport_id(self) -> egui::ViewportId {
-        if self.is_main() {
-            egui::ViewportId::ROOT
-        } else {
-            egui::ViewportId::from_hash_of(("ve_frame::viewport", self.0))
-        }
-    }
-
     /// "Main window", "Window 2", ...
     pub fn label(self) -> String {
         if self.is_main() {
@@ -40,11 +31,26 @@ impl ViewportSlot {
 }
 
 /// Where a frame sits: in which OS window, and there in the grid (tiles, rows, a physics layout: the host's
-/// business) or floating over it as an egui `Window`.
+/// business), floating over it as an egui `Window`, or alone in an OS window of its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Placement {
     pub viewport: ViewportSlot,
     pub floating: bool,
+    /// The only widget of its OS window ([`FrameAction::OwnWindow`]): the window is the frame, no grid around
+    /// it, and no other widget goes there.
+    #[serde(default)]
+    pub alone: bool,
+}
+
+impl Placement {
+    /// In the grid of `viewport`.
+    pub fn grid(viewport: ViewportSlot) -> Self {
+        Self {
+            viewport,
+            floating: false,
+            alone: false,
+        }
+    }
 }
 
 /// Whether a frame just arrived somewhere (popped out, put back, sent to another window) and shows it.
@@ -70,11 +76,13 @@ pub struct FrameState {
     /// Where the frame sits.
     pub placement: Placement,
     /// The size the user dragged the floating window to, in points; `None` until then: the window is as big
-    /// as the widget's content. Never smaller than the frame needs.
+    /// as the widget's content. Never smaller than the frame needs. For a widget alone in an OS window: that
+    /// window's inner size.
     pub window_size: Option<[f32; 2]>,
     /// Where the floating window's top left corner is, in points of its OS window; `None` until it floated.
     /// [`crate::Dock`] sets it when the widget pops out (where it sat in the grid) and follows the user's
-    /// drags.
+    /// drags. For a widget alone in an OS window ([`Placement::alone`]): that window's place on the screen,
+    /// where the platform tells it.
     pub window_pos: Option<[f32; 2]>,
     /// Whether the floating window is folded down to its header. The size it had stays in `window_size` and
     /// comes back when it is unfolded.
@@ -424,6 +432,8 @@ pub enum FrameAction {
     DockBack,
     /// Into the grid of another OS window.
     SendToViewport(ViewportTarget),
+    /// Alone into a new OS window of its own, sized to the frame: a floating OS window.
+    OwnWindow,
     /// To another machine, by [`crate::Machine::id`].
     SendToMachine(String),
     /// Close the widget.

@@ -347,6 +347,21 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_app/src/tab.rs`, `ve_app/src/tiles.rs` (`Spec`, `Pass::tab_ui`, `top_bar_right_ui`).
   - Tests: `ve_app/tests/ui.rs` (`a_tiled_widget_has_one_row_of_chrome`), snapshots `shell`,
     `shell_tokyo_night`.
+- ✅ **WID-15 tiles-per-page**: each page (a place of `Slots::nav`) has a desk of its own: widgets, the main
+  window's tiles, its floating windows and its other OS windows.
+  - The desk of a page is made from `ShellOptions::page_layout(place, layout)`, else `default_layout`, the first
+    time the page shows. `Shell::page` names the page shown; `ve_shell::Body::place` tells the body each frame.
+  - Floating windows show over their page only; the OS windows of every page stay open, titled
+    `app · page · Window N`. Window ids differ per page (`Dock::scoped`, FRM-21).
+  - *View → Reset layout*, *Open widget*, `open_widget`, `open_view` and `is_view_open` act on the page shown;
+    logic, quitting, memory and trims cover every page. `Shell::page_widgets(page)` lists a page's widgets.
+  - `Shell::is_page_empty(page)`: the app gives such a page as a place without `Tab::body`, so its centre shows
+    the app's empty state; once a widget opens there, the tiles take over.
+  - Saved per page (`SHELL_VERSION` 3: older layouts are dropped). A session tab (one project per tab, each with
+    its pages) is the same mechanism one level up: its desks keyed by tab and page.
+  - Code: `ve_app/src/body.rs`, `ve_app/src/state.rs` (`Desk`, `Layouts`), `ve_app/src/lib.rs`,
+    `ve_shell/src/lib.rs` (`Body::place`).
+  - Tests: `ve_app/tests/ui/pages.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -1285,7 +1300,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     `ui_sized(ui, cx, id, size, height)`, both with defaults.
   - `Shell` keeps its widgets in a `Dock<Box<dyn Widget>>`; in a tile the frame fills the pane without a border
     or header, which the tab bar shows (WID-14).
-  - The ☰ pops a widget out and back, sends it to another OS window (tiles of its own, `State::extra`), closes it
+  - The ☰ pops a widget out and back, sends it to another OS window (tiles of its own, `Desk::extra`), closes it
     (disabled with the reason while busy) or sends it to another machine through `ShellOptions::remote`
     (`Shell::receive(parcel)` on the other side; the bottom bar says how the send went).
   - Placements, size switches and the extra windows' tiles are saved (`SHELL_VERSION` 2: older layouts are
@@ -1424,6 +1439,26 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     reduced motion, spin repaints, body size, bare frame, the page's picker and tooltips; snapshots
     `glow_{dark,light}_{1x,2x}`).
   - Design: P2605 `design/ui-sandbox-ideas.md`.
+
+- ✅ **FRM-21 own-os-window**: a widget alone in an OS window of its own, the fourth place of a widget beside its
+  grid, a floating egui window and another OS window's grid.
+  - `FrameAction::OwnWindow` opens a new OS window sized to the frame drawn last; `Placement::alone` marks it.
+    The window takes no other widget: `Dock::moves` leaves it out of *Send to OS window*, and a send there opens a
+    new window. `Dock::alone_in(viewport)` names its widget.
+  - The ☰ menu: *Own OS window* (disabled with the reason where the widget is alone already); alone, *Back into
+    the main grid*, *Pop out as a window* disabled with the reason. A pop out from there floats over the main window.
+  - `Dock::show_viewports` opens the window at the size and place kept in `FrameState::window_size` and
+    `window_pos`, and keeps them as the platform reports them. `ve_app` draws the widget filling the window with
+    its header (`Seat::Alone`).
+  - `Dock::scoped(scope)`: the egui ids of a dock's floating windows and OS windows (`Dock::viewport_id`) are its
+    own, for several docks in one app (a page each, WID-15). `ViewportSlot::viewport_id` gave way to it.
+  - Saved with the dock; saves without `alone` or a scope load.
+  - Code: `ve_frame/src/dock.rs`, `ve_frame/src/menu.rs`, `ve_frame/src/state.rs`, `ve_app/src/body.rs`.
+  - Tests: `dock::tests` (`a_widget_alone_has_an_os_window_of_its_own`, `scoped_docks_have_window_ids_of_their_own`);
+    `ve_app/tests/ui.rs` (`widget_takes_an_os_window_of_its_own_and_comes_back`).
+- 📋 **FRM-22 drag-between-windows**: drag a tile from one OS window's grid into another's. egui_tiles drags only
+  inside one `Tree`, and each OS window has a tree and a pointer of its own: the drop needs a target that the
+  other viewport sees while the drag runs in the first. Today the ☰ menu moves it (FRM-7, FRM-21).
 
 ## Physics layout (`SETL`)
 

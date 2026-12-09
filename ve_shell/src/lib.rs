@@ -392,6 +392,11 @@ pub trait Body {
     /// The start of a drawn frame, inside its recording, before the chrome.
     fn begin(&mut self, _rec: Option<&Recorder>) {}
 
+    /// The place of the navigation list shown this frame, its id and title; `None` without [`Slots::nav`]. Called
+    /// once the left panel is drawn, before [`Self::centre`] and the fired actions: a body that keeps a part per
+    /// place (`ve_app`'s tiles per page) switches to it. Not called in a frame drawn while the app is hidden.
+    fn place(&mut self, _place: Option<(&str, &str)>) {}
+
     /// In the central panel, after the app's centre when [`Slots`] gave one; `free` says it gave none and the
     /// centre is the body's to fill.
     fn centre(&mut self, _ui: &mut Ui, _rec: Option<&Recorder>, _free: bool) {}
@@ -807,10 +812,13 @@ impl Shell {
                     }
                     None => chrome::nav_panel(self, ui, title, &places),
                 };
-                let body_place = picked
+                let shown = picked
                     .as_deref()
-                    .and_then(|id| places.iter().find(|p| p.id == id))
-                    .is_some_and(|p| p.body);
+                    .and_then(|id| places.iter().find(|p| p.id == id));
+                if !hidden {
+                    body.place(shown.map(|p| (p.id.as_str(), p.name.as_str())));
+                }
+                let body_place = shown.is_some_and(|p| p.body);
                 // a body place leaves the centre free for the body
                 let centre = (!body_place).then(|| {
                     Centre::One(Box::new(move |ui: &mut Ui| {
@@ -821,7 +829,12 @@ impl Shell {
                 });
                 (Some(response), centre)
             }
-            None => (None, centre),
+            None => {
+                if !hidden {
+                    body.place(None);
+                }
+                (None, centre)
+            }
         };
         let has_nav = navigated.is_some();
         let (left, right, right_clicked) =

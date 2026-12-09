@@ -132,7 +132,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
                     views: &mut *self.views,
                     table: self.behavior.views,
                 },
-                true,
+                Seat::Tile,
             );
             self.picked.extend(action.map(|a| (*id, a)));
         }
@@ -360,14 +360,26 @@ impl Spec {
     }
 }
 
+/// Where a frame is drawn, for [`framed`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Seat {
+    /// A pane of a tile tree: the tab bar shows its LED, title and controls.
+    Tile,
+    /// A floating egui window, which the frame is.
+    Floating,
+    /// Alone in an OS window, filling it.
+    Alone,
+}
+
 /// Draw a widget in its frame; an app view the same way, drawn by the app's [`Views`]. In a tile the frame
 /// fills the pane without a border or a header of its own: the tab bar shows its LED, title and controls
-/// ([`Pass::top_bar_right_ui`]). Floating, it is the whole window.
+/// ([`Pass::top_bar_right_ui`]). Floating, it is the whole window. Alone in an OS window, it fills that window
+/// with its header.
 pub(crate) fn framed(
     ui: &mut Ui,
     slot: &mut Slot<Box<dyn Widget>>,
     drawn: Drawn<'_>,
-    in_tile: bool,
+    seat: Seat,
 ) -> Option<FrameAction> {
     let Drawn {
         cx,
@@ -380,11 +392,12 @@ pub(crate) fn framed(
     let Slot { id, widget, frame } = slot;
     let instance = id.0;
     let widget_id = Id::new("ve_app_widget").with(id.0);
+    let placed = seat != Seat::Floating;
     let f = spec
         .frame(*id)
-        .fill(in_tile)
-        .bare(in_tile)
-        .header_shown(!in_tile);
+        .fill(placed)
+        .bare(placed)
+        .header_shown(seat != Seat::Tile);
     f.show_area(ui, frame, |ui, area| {
         // A part of a return's warming (CHR-32): the frame stays, the body may wait for a frame with room.
         ve_shell::resume::part(ui, widget_id, |ui| {

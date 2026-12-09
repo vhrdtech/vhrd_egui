@@ -36,12 +36,13 @@ impl Layout {
         Self::Tabs(widgets.into_iter().map(Self::Widget).collect())
     }
 
-    /// The dock and tile tree of this layout.
-    pub(crate) fn build(self) -> (Widgets, Tree) {
-        let mut widgets = Dock::new();
+    /// The dock and tile tree of this layout on `page`.
+    pub(crate) fn build(self, page: &str) -> (Widgets, Tree) {
+        let mut widgets = Dock::scoped(page);
         let mut tiles = Tiles::default();
         let root = self.insert(&mut widgets, &mut tiles);
-        (widgets, Tree::new(crate::state::TREE_ID, root, tiles))
+        let id = crate::state::Desk::tree_id(page, None);
+        (widgets, Tree::new(id, root, tiles))
     }
 
     fn insert(self, widgets: &mut Widgets, tiles: &mut Tiles<SlotId>) -> TileId {
@@ -108,7 +109,7 @@ mod tests {
                 Layout::Tabs(vec![Layout::View("c"), Layout::View("d")]),
             ),
         ])
-        .build();
+        .build("");
         assert_eq!(widgets.len(), 4, "one slot per view");
         let root = tree.root().expect("a root");
         let Some(Tile::Container(Container::Linear(v))) = tree.tiles.get(root) else {

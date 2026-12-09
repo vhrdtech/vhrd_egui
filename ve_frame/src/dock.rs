@@ -55,6 +55,10 @@ pub enum Applied {
 pub struct Dock<W> {
     slots: Vec<Slot<W>>,
     next_id: u64,
+    /// Keeps the egui ids of this dock's floating windows and OS windows apart from another dock's
+    /// ([`Dock::scoped`]).
+    #[serde(default)]
+    scope: String,
 }
 
 impl<W> Default for Dock<W> {
@@ -62,6 +66,7 @@ impl<W> Default for Dock<W> {
         Self {
             slots: Vec::new(),
             next_id: 0,
+            scope: String::new(),
         }
     }
 }
@@ -117,14 +122,48 @@ impl<W> Dock<W> {
         self.slots.is_empty()
     }
 
-    /// The widgets of one OS window: those in its grid (`floating` false) or those floating over it.
+    /// An empty dock whose floating windows and OS windows have ids of their own: one of several docks of an
+    /// app (a page each), shown side by side or one after another.
+    pub fn scoped(scope: impl Into<String>) -> Self {
+        Self {
+            scope: scope.into(),
+            ..Self::default()
+        }
+    }
+
+    /// What keeps this dock's window ids apart ([`Self::scoped`]); empty for the app's one dock.
+    pub fn scope(&self) -> &str {
+        &self.scope
+    }
+
+    /// The egui viewport of one of this dock's OS windows; the main one is egui's root.
+    pub fn viewport_id(&self, viewport: ViewportSlot) -> egui::ViewportId {
+        if viewport.is_main() {
+            egui::ViewportId::ROOT
+        } else {
+            egui::ViewportId::from_hash_of(("ve_frame::viewport", &self.scope, viewport.0))
+        }
+    }
+
+    /// The widgets of one OS window: those in its grid (`floating` false) or those floating over it. A widget
+    /// alone in its OS window counts as that window's grid.
     pub fn ids(&self, viewport: ViewportSlot, floating: bool) -> Vec<SlotId> {
-        let place = Placement { viewport, floating };
         self.slots
             .iter()
-            .filter(|s| s.frame.placement == place)
+            .filter(|s| {
+                let p = s.frame.placement;
+                p.viewport == viewport && p.floating == floating
+            })
             .map(|s| s.id)
             .collect()
+    }
+
+    /// The widget alone in the OS window `viewport` ([`Placement::alone`]), when that window is one.
+    pub fn alone_in(&self, viewport: ViewportSlot) -> Option<SlotId> {
+        self.slots
+            .iter()
+            .find(|s| s.frame.placement.viewport == viewport && s.frame.placement.alone)
+            .map(|s| s.id)
     }
 
     /// Every widget of one OS window in the order they were added, docked or floating (`true`): a host that
@@ -147,23 +186,50 @@ impl<W> Dock<W> {
         all
     }
 
-    /// What the frames' menus can offer right now: the open windows, and the machines of `remote` if the app
-    /// has one.
+    /// What the frames' menus can offer right now: the open windows with a grid, and the machines of `remote`
+    /// if the app has one.
     pub fn moves(&self, remote: Option<&dyn Remote>) -> Moves {
-        Moves::new(self.viewports()).remote(remote)
+        let grids = self
+            .viewports()
+            .into_iter()
+            .filter(|v| self.alone_in(*v).is_none())
+            .collect();
+        Moves::new(grids).remote(remote)
     }
 
     /// Carry out a menu pick. Moves happen here; sending and closing come back for the host to do.
     pub fn apply(&mut self, id: SlotId, action: FrameAction) -> Applied {
         let fresh = ViewportSlot(self.viewports().last().map_or(0, |v| v.0) + 1);
+        // A window a widget has to itself takes no other: a send there opens a new one.
+        let action = match action {
+            FrameAction::SendToViewport(ViewportTarget::Existing(v))
+                if self.alone_in(v).is_some() =>
+            {
+                FrameAction::SendToViewport(ViewportTarget::New)
+            }
+            other => other,
+        };
         let Some(slot) = self.get_mut(id) else {
             return Applied::Gone;
         };
         let place = &mut slot.frame.placement;
         match action {
+            FrameAction::PopOut if place.alone => {
+                // Out of its own window, floating over the main one.
+                *place = Placement {
+                    floating: true,
+                    ..Placement::default()
+                };
+                slot.frame.window_pos = None;
+            }
             FrameAction::PopOut => {
                 place.floating = true;
                 slot.frame.pluck_out();
+            }
+            FrameAction::DockBack if place.alone => {
+                *place = Placement::grid(ViewportSlot::MAIN);
+                slot.frame.window_size = None;
+                slot.frame.window_pos = None;
             }
             FrameAction::DockBack => {
                 place.floating = false;
@@ -171,12 +237,20 @@ impl<W> Dock<W> {
             }
             FrameAction::SendToViewport(target) => {
                 slot.frame.left_slot = None;
+                *place = Placement::grid(match target {
+                    ViewportTarget::New => fresh,
+                    ViewportTarget::Existing(v) => v,
+                });
+            }
+            FrameAction::OwnWindow => {
+                slot.frame.left_slot = None;
+                // The OS window opens as big as the frame was drawn.
+                slot.frame.window_size = slot.frame.drawn.map(|r| r.size().into());
+                slot.frame.window_pos = None;
                 *place = Placement {
-                    viewport: match target {
-                        ViewportTarget::New => fresh,
-                        ViewportTarget::Existing(v) => v,
-                    },
+                    viewport: fresh,
                     floating: false,
+                    alone: true,
                 };
             }
             FrameAction::SendToMachine(machine) => return Applied::Send(machine),
@@ -244,10 +318,10 @@ impl<W> Dock<W> {
         let origin = ui.max_rect().min;
         let screen = ctx.content_rect();
         for (n, id) in self.ids(viewport, true).into_iter().enumerate() {
+            let window_id = Id::new(("ve_frame::window", &self.scope, id.0));
             let Some(slot) = self.get_mut(id) else {
                 continue;
             };
-            let window_id = Id::new(("ve_frame::window", id.0));
             let step = 28.0 * (n % 8) as f32;
             let mut window = egui::Window::new("")
                 .id(window_id)
@@ -333,9 +407,11 @@ impl<W> Dock<W> {
     }
 
     /// The extra OS windows (egui viewports), each titled `app_title · Window N`. `add` draws one window's
-    /// content: its grid and, through [`Dock::show_windows`], its floating widgets. Where the backend has no
-    /// multi-viewport (web, tests) egui shows them as windows inside the main one. Closing an OS window puts
-    /// its widgets back into the main grid.
+    /// content: its grid and, through [`Dock::show_windows`], its floating widgets; or, in a window that holds a
+    /// widget alone ([`Dock::alone_in`]), that widget filling it. Where the backend has no multi-viewport (web,
+    /// tests) egui shows them as windows inside the main one. Closing an OS window puts its widgets back into
+    /// the main grid. A lone widget's window opens at the size it was drawn, and its size and place are kept
+    /// with the widget's frame state.
     pub fn show_viewports(
         &mut self,
         ctx: &egui::Context,
@@ -346,20 +422,43 @@ impl<W> Dock<W> {
             if slot.is_main() {
                 continue;
             }
-            let builder = egui::ViewportBuilder::default()
+            let alone = self.alone_in(slot);
+            let frame = alone.and_then(|id| self.get(id)).map(|s| s.frame);
+            let size = frame.and_then(|f| f.window_size).unwrap_or([720.0, 480.0]);
+            let mut builder = egui::ViewportBuilder::default()
                 .with_title(format!("{app_title} · {}", slot.label()))
-                .with_inner_size([720.0, 480.0]);
-            let closed = ctx.show_viewport_immediate(slot.viewport_id(), builder, |ui, class| {
+                .with_inner_size(size);
+            if let Some(pos) = frame.and_then(|f| f.window_pos) {
+                builder = builder.with_position(pos);
+            }
+            let id = self.viewport_id(slot);
+            let closed = ctx.show_viewport_immediate(id, builder, |ui, class| {
                 if class == egui::ViewportClass::EmbeddedWindow {
                     add(self, ui, slot);
                     false
                 } else {
                     egui::CentralPanel::default().show(ui, |ui| add(self, ui, slot));
+                    if let Some(id) = alone {
+                        self.keep_window(ui.ctx(), id);
+                    }
                     ui.ctx().input(|i| i.viewport().close_requested())
                 }
             });
             if closed {
                 self.close_viewport(slot);
+            }
+        }
+    }
+
+    /// Keep the size and place of the OS window a widget is alone in, as the platform reports them.
+    fn keep_window(&mut self, ctx: &egui::Context, id: SlotId) {
+        let (inner, outer) = ctx.input(|i| (i.viewport().inner_rect, i.viewport().outer_rect));
+        if let Some(slot) = self.get_mut(id) {
+            if let Some(r) = inner {
+                slot.frame.window_size = Some(r.size().into());
+            }
+            if let Some(r) = outer {
+                slot.frame.window_pos = Some(r.min.into());
             }
         }
     }
@@ -602,6 +701,66 @@ mod tests {
         dock.close_viewport(second);
         assert_eq!(dock.viewports(), [ViewportSlot::MAIN]);
         assert_eq!(dock.ids(ViewportSlot::MAIN, false), [a, b]);
+    }
+
+    #[test]
+    fn a_widget_alone_has_an_os_window_of_its_own() {
+        let mut dock = Dock::new();
+        let a = dock.add("a");
+        let b = dock.add("b");
+        assert_eq!(dock.apply(a, FrameAction::OwnWindow), Applied::Moved);
+        let own = ViewportSlot(1);
+        assert_eq!(dock.alone_in(own), Some(a), "the window is the widget's");
+        assert_eq!(
+            dock.ids(own, false),
+            [a],
+            "the widget is all the window holds"
+        );
+        assert_eq!(
+            dock.moves(None).viewports,
+            [ViewportSlot::MAIN],
+            "the menus offer no grid there"
+        );
+        dock.apply(
+            b,
+            FrameAction::SendToViewport(ViewportTarget::Existing(own)),
+        );
+        assert_eq!(dock.alone_in(own), Some(a), "still alone");
+        assert_eq!(
+            dock.ids(ViewportSlot(2), false),
+            [b],
+            "a send there opens a new window"
+        );
+
+        let json = serde_json::to_string(&dock).expect("a dock saves");
+        let mut dock: Dock<String> = serde_json::from_str(&json).expect("and loads");
+        assert_eq!(dock.alone_in(own), Some(a), "kept with the layout");
+
+        dock.apply(a, FrameAction::DockBack);
+        assert_eq!(dock.alone_in(own), None, "its window is gone");
+        assert_eq!(
+            dock.ids(ViewportSlot::MAIN, false),
+            [a],
+            "back in the main grid"
+        );
+        dock.apply(b, FrameAction::OwnWindow);
+        dock.apply(b, FrameAction::PopOut);
+        assert_eq!(
+            dock.ids(ViewportSlot::MAIN, true),
+            [b],
+            "out of its window, floating over the main one"
+        );
+    }
+
+    #[test]
+    fn scoped_docks_have_window_ids_of_their_own() {
+        let (one, two) = (Dock::<u8>::scoped("one"), Dock::<u8>::scoped("two"));
+        let second = ViewportSlot(1);
+        assert_ne!(one.viewport_id(second), two.viewport_id(second));
+        assert_eq!(one.viewport_id(ViewportSlot::MAIN), egui::ViewportId::ROOT);
+        let old: Dock<u8> = serde_json::from_str(r#"{"slots":[],"next_id":0}"#)
+            .expect("a save without a scope loads");
+        assert_eq!(old.scope(), "");
     }
 
     #[test]

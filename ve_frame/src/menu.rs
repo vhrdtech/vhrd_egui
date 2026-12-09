@@ -14,7 +14,7 @@ pub const NO_REMOTE: &str =
 /// be used stay in the menu, disabled, and say why.
 #[derive(Clone, Debug, Default)]
 pub struct Moves {
-    /// Every OS window open now, the main one included.
+    /// Every OS window open now with a grid, the main one included; not those a widget has to itself.
     pub viewports: Vec<ViewportSlot>,
     /// The machines the app can send to; `None` when it has no [`Remote`].
     pub machines: Option<Vec<Machine>>,
@@ -89,7 +89,17 @@ pub fn tidy_ui(ui: &mut Ui) -> Option<crate::Toward> {
 /// The menu's entries; returns what was picked.
 pub(crate) fn ui(ui: &mut Ui, moves: &Moves, placement: Placement) -> Option<FrameAction> {
     let mut action = None;
-    if placement.floating {
+    if placement.alone {
+        if ui
+            .button("Back into the main grid")
+            .on_hover_text("Close this window and put the widget back among the others of the main window")
+            .clicked()
+        {
+            action = Some(FrameAction::DockBack);
+        }
+        ui.add_enabled(false, Button::new("Pop out as a window"))
+            .on_disabled_hover_text("The widget has this OS window to itself: there is no grid to float over");
+    } else if placement.floating {
         if ui
             .button("Back into the grid")
             .on_hover_text("Put the widget back among the others of this window")
@@ -105,11 +115,19 @@ pub(crate) fn ui(ui: &mut Ui, moves: &Moves, placement: Placement) -> Option<Fra
         action = Some(FrameAction::PopOut);
     }
 
+    let r = ui.add_enabled(!placement.alone, Button::new("Own OS window"));
+    let r = r
+        .on_hover_text("Open the widget alone in a new window of this app, sized to it, e.g. for a second monitor")
+        .on_disabled_hover_text("The widget has this OS window to itself already");
+    if r.clicked() {
+        action = Some(FrameAction::OwnWindow);
+    }
+
     ui.menu_button("Send to OS window", |ui| {
         if ui
             .button("New window")
             .on_hover_text(
-                "Open another window of this app with the widget in it, e.g. for a second monitor",
+                "Open another window of this app with a grid, the widget in it, for more widgets to join",
             )
             .clicked()
         {
