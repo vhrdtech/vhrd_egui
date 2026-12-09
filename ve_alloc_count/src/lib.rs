@@ -8,6 +8,7 @@
 //! caches (`ve_basics::trim`), so freed pages are not swapped out and in again.
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A counter alone on its cache line, so the two counters do not contend.
@@ -16,6 +17,12 @@ struct Padded(AtomicU64);
 
 static ALLOCS: Padded = Padded(AtomicU64::new(0));
 static ALLOC_BYTES: Padded = Padded(AtomicU64::new(0));
+
+thread_local! {
+    /// The allocations of this thread, for [`thread_allocs`]. Owned by `count`; const-initialised and without a
+    /// destructor, so bumping it never allocates and works until the thread is gone.
+    static THREAD_ALLOCS: Cell<u64> = const { Cell::new(0) };
+}
 
 /// The system allocator, counting allocations and their bytes. Install it in the app's binary:
 ///
@@ -57,6 +64,14 @@ unsafe impl GlobalAlloc for CountingAlloc {
 fn count(bytes: usize) {
     ALLOCS.0.fetch_add(1, Ordering::Relaxed);
     ALLOC_BYTES.0.fetch_add(bytes as u64, Ordering::Relaxed);
+    // Fails only while the thread is torn down; nothing reads its count after that.
+    let _bumped = THREAD_ALLOCS.try_with(|n| n.set(n.get() + 1));
+}
+
+/// Allocations made by the calling thread since it started, when [`CountingAlloc`] is the global allocator: what
+/// a measurement reads where other threads allocate meanwhile (tests running in parallel).
+pub fn thread_allocs() -> u64 {
+    THREAD_ALLOCS.try_with(Cell::get).unwrap_or(0)
 }
 
 /// Allocations and their bytes since start, process-wide, when [`CountingAlloc`] is the global allocator; `None`

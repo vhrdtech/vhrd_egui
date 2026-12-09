@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_alloc_count::thread_allocs`: the calling thread's allocations, for measurements while other threads allocate (WID-11).
+
 ## [0.53.4] - 2026-12-08
 
 ### Added

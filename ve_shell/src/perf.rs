@@ -242,15 +242,16 @@ impl Perf {
 
 #[cfg(test)]
 mod tests {
-    use ve_alloc_count::{CountingAlloc, totals};
+    use ve_alloc_count::{CountingAlloc, thread_allocs};
 
     use super::*;
 
     #[global_allocator]
     static ALLOC: CountingAlloc = CountingAlloc;
 
+    /// This thread's: the other tests run on threads of their own and allocate meanwhile.
     fn allocs() -> u64 {
-        totals().map_or(0, |(n, _)| n)
+        thread_allocs()
     }
 
     /// WID-11, review finding 18: what the shell's own recording allocates per frame once the recorder's name and
