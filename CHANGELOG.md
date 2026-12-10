@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-10
+
 ### Added
 
 - `ve_graph`: a graph of nodes, edges, hyperedges and clusters with the caller's ids, labels, colours and tooltips (GRAPH-1).

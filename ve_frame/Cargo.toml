@@ -11,9 +11,9 @@ repository.workspace = true
 egui.workspace = true
 serde.workspace = true
 # notices: a red frame out of view sends rings across the backdrop (FRM-16); the CPU side only, no wgpu
-ve_backdrop = { path = "../ve_backdrop", version = "0.55", default-features = false }
-ve_dash = { path = "../ve_dash", version = "0.55", default-features = false }
-ve_theme = { path = "../ve_theme", version = "0.55", default-features = false }
+ve_backdrop = { path = "../ve_backdrop", version = "0.56", default-features = false }
+ve_dash = { path = "../ve_dash", version = "0.56", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.56", default-features = false }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
@@ -22,8 +22,8 @@ egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 # a dock saved and loaded, in the tests
 serde_json = { workspace = true }
 # the backdrop the frames light up, in the tests
-ve_backdrop = { path = "../ve_backdrop", version = "0.55" }
-ve_theme = { path = "../ve_theme", version = "0.55" }
+ve_backdrop = { path = "../ve_backdrop", version = "0.56" }
+ve_theme = { path = "../ve_theme", version = "0.56" }
 
 [lints]
 workspace = true
