@@ -3040,7 +3040,9 @@ as clusters, channels as hyperedges). A web crate: no clock, threads or files.
     clicked and whether the selection changed. `highlight` lights an item from outside.
   - Overlay: Fit, Re-layout, the zoom, the layout's state with steps and heat, the problems under a fold.
   - Each node is an accessibility node named by its label; the canvas says its counts.
-  - Code: `ve_graph/src/view/`. Tests: `view::paint::tests`.
+  - The canvas under the overlay takes no pointer; a camera that reached its fit stops repainting.
+  - Code: `ve_graph/src/view/`. Tests: `view::paint::tests`, `ve_demo/tests/it/graph.rs` (hover tooltips of a
+    node and an edge, click and Esc, scroll zoom and Fit, the problems fold).
 
 ## OS facts (`OS`)
 

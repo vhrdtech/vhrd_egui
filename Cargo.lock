@@ -3963,6 +3963,7 @@ dependencies = [
  "ve_bits",
  "ve_dash",
  "ve_frame",
+ "ve_graph",
  "ve_native",
  "ve_os",
  "ve_settle",

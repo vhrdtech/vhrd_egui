@@ -81,6 +81,9 @@ pub const LABELS_ZOOM_MIN: f32 = 0.5;
 /// Distance from an edge, in screen points, within which the pointer is on it.
 const EDGE_HIT: f32 = 5.0;
 
+/// Screen points from its fit at which a following camera snaps onto it and stops repainting.
+const FOLLOW_NEAR: f32 = 0.25;
+
 /// Something on the canvas: a node, an edge or a cluster.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Item {
@@ -123,6 +126,8 @@ pub struct GraphView {
     controls: bool,
     min_size: Vec2,
     dragging: Option<NodeId>,
+    /// Where the overlay was drawn last frame: the canvas under it takes no pointer.
+    overlay: Rect,
 }
 
 impl GraphView {
@@ -140,6 +145,7 @@ impl GraphView {
             controls: true,
             min_size: vec2(160.0, 120.0),
             dragging: None,
+            overlay: Rect::NOTHING,
         }
     }
 
@@ -225,7 +231,7 @@ impl GraphView {
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, &summary));
         let dt = ui.input(|i| i.stable_dt);
         let steps = self.layout.advance(dt);
-        self.move_camera(ui, rect, &response, dt);
+        let camera_moving = self.move_camera(ui, rect, &response, dt);
 
         let geometry = Geometry::new(graph, &resolved, &self.layout, self.camera, rect);
         let mut hovered = None;
@@ -331,7 +337,7 @@ impl GraphView {
             self.selected.as_ref(),
         );
         self.overlay(ui, rect, graph, &tokens);
-        if self.layout.is_moving() || self.follow {
+        if self.layout.is_moving() || camera_moving {
             ui.ctx().request_repaint();
         }
         GraphResponse {
@@ -343,8 +349,9 @@ impl GraphView {
         }
     }
 
-    /// Zoom by scroll or pinch at the pointer, pan by dragging the background, or follow the graph.
-    fn move_camera(&mut self, ui: &Ui, rect: Rect, response: &Response, dt: f32) {
+    /// Zoom by scroll or pinch at the pointer, pan by dragging the background, or follow the graph. Returns
+    /// whether the camera is still on its way to the graph it follows.
+    fn move_camera(&mut self, ui: &Ui, rect: Rect, response: &Response, dt: f32) -> bool {
         if response.hovered() {
             let (scroll, zoom, at) =
                 ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.pointer.hover_pos()));
@@ -363,21 +370,26 @@ impl GraphView {
         }
         if self.follow {
             let target = Camera::fitting(self.layout.bounds(), rect.size());
-            if self.fitted_once {
+            let near = (self.camera.center - target.center).length() * target.zoom < FOLLOW_NEAR
+                && (self.camera.zoom / target.zoom - 1.0).abs()
+                    < FOLLOW_NEAR / rect.width().max(1.0);
+            if self.fitted_once && !near {
                 let t = 1.0 - (-dt * 8.0).exp();
                 self.camera.center = self.camera.center.lerp(target.center, t);
                 self.camera.zoom += (target.zoom - self.camera.zoom) * t;
-            } else {
-                self.camera = target;
-                self.fitted_once = true;
+                return true;
             }
+            self.camera = target;
+            self.fitted_once = true;
         }
+        false
     }
 
     /// Fit, Re-layout, the zoom and the layout's state at the top left, and the graph's problems under a fold.
     fn overlay(&mut self, ui: &mut Ui, rect: Rect, graph: &Graph, tokens: &Tokens) {
         let problems = graph.problems();
         if !self.controls && problems.is_empty() {
+            self.overlay = Rect::NOTHING;
             return;
         }
         let area = rect.shrink(tokens.space.m);
@@ -386,7 +398,16 @@ impl GraphView {
                 .max_rect(area)
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
-        egui::Frame::new()
+        if self.overlay.is_positive() {
+            // Above the canvas and its nodes, under the controls: a click, drag or scroll on the overlay stays
+            // there.
+            let _blocker = child.interact(
+                self.overlay,
+                self.id_salt.with("overlay"),
+                Sense::click_and_drag(),
+            );
+        }
+        self.overlay = egui::Frame::new()
             .fill(tokens.colors.surface.gamma_multiply(0.92))
             .stroke(egui::Stroke::new(tokens.stroke.thin, tokens.colors.line))
             .corner_radius(tokens.radius.l)
@@ -412,7 +433,9 @@ impl GraphView {
                         }
                     });
                 }
-            });
+            })
+            .response
+            .rect;
     }
 
     fn controls_row(&mut self, ui: &mut Ui) {

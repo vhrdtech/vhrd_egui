@@ -34,6 +34,7 @@ ve_basics = { path = "../ve_basics", version = "0.55" }
 ve_bits = { path = "../ve_bits", version = "0.55" }
 ve_dash = { path = "../ve_dash", version = "0.55" }
 ve_frame = { path = "../ve_frame", version = "0.55" }
+ve_graph = { path = "../ve_graph", version = "0.55" }
 ve_native = { path = "../ve_native", version = "0.55", default-features = false, features = [
   "wgpu",
 ] }
