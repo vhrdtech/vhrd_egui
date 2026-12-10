@@ -266,3 +266,16 @@ fn empty_and_single_graphs_settle_at_once() {
     l.run(STEPS_MAX);
     assert_eq!(l.phase(), Phase::Settled);
 }
+
+#[test]
+fn held_heat_keeps_the_layout_moving_past_the_step_limit() {
+    let g = fifty();
+    let mut l = Layout::default();
+    l.sync(&g);
+    l.hold_heat(0.3);
+    assert_eq!(l.run(STEPS_MAX + 10), STEPS_MAX + 10);
+    assert_eq!(l.phase(), Phase::Moving);
+    l.hold_heat(0.0);
+    l.run(STEPS_MAX);
+    assert_eq!(l.phase(), Phase::Settled, "let go, it settles");
+}

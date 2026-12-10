@@ -73,7 +73,8 @@ impl Default for Params {
     }
 }
 
-/// Most steps the layout runs after a start before it gives up settling and stops as it is.
+/// Most steps the layout runs after a start before it gives up settling and stops as it is; not while its heat
+/// is held.
 pub const STEPS_MAX: u32 = 3_000;
 
 /// Most steps the view runs in one frame.
@@ -283,12 +284,10 @@ impl Layout {
         self.phase = Phase::Moving;
     }
 
-    /// Keeps the heat at `alpha` (0 to 1) instead of cooling to rest; 0 lets it settle.
+    /// Keeps the heat at `alpha` (0 to 1) instead of cooling to rest; 0 lets it cool and settle from here.
     pub fn hold_heat(&mut self, alpha: f32) {
         self.alpha_target = alpha.clamp(0.0, 1.0);
-        if self.alpha_target > 0.0 {
-            self.heat(self.alpha_target);
-        }
+        self.heat(self.alpha_target);
     }
 
     /// Holds node `id` at `at` while the rest moves around it (a drag); `None` lets it go.
@@ -428,7 +427,8 @@ impl Layout {
         self.steps = self.steps.saturating_add(1);
         if self.alpha < self.params.alpha_min && self.motion < self.params.settle_motion {
             self.phase = Phase::Settled;
-        } else if self.steps >= STEPS_MAX {
+        } else if self.steps >= STEPS_MAX && self.alpha_target == 0.0 {
+            // Held heat (a drag, `hold_heat`) moves on purpose and never gives up.
             self.phase = Phase::Stopped;
         }
         self.motion
