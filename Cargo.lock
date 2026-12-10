@@ -4011,6 +4011,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_graph"
+version = "0.55.0"
+dependencies = [
+ "egui",
+ "serde",
+ "ve_basics",
+ "ve_theme",
+]
+
+[[package]]
 name = "ve_macro"
 version = "0.55.0"
 dependencies = [

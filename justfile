@@ -41,11 +41,11 @@ check-features:
     cargo check -p ve_theme --no-default-features --features phosphor,serde --all-targets
     cargo check -p ve_spacemouse --no-default-features --all-targets
 
-# The crates a wasm32 dashboard build pulls in (PLT-7, PLT-9, BACK-3, BITS): no std::time/fs/thread/process that
+# The crates a wasm32 dashboard build pulls in (PLT-7, PLT-9, BACK-3, BITS, GRAPH): no std::time/fs/thread/process that
 # panics on the web; each crate's clippy.toml backs this with a disallowed-methods list. ve_backdrop twice:
 # the CPU painter alone (WebGL2 bundle) and with the shader (WebGPU bundle).
 check-wasm:
-    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits --features ve_settle/frame,ve_settle/serde -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_graph --features ve_settle/frame,ve_settle/serde -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --features wgpu -- -D warnings
 

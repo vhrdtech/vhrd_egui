@@ -1,0 +1,24 @@
+[package]
+name = "ve_graph"
+description = "Graph canvas for egui: nodes, edges, hyperedges and clusters on a force-directed layout, with pan, zoom, hover and selection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Serialize and Deserialize for `Camera` and `Params`, so an app keeps its view and layout settings.
+serde = ["dep:serde", "egui/serde"]
+
+[dependencies]
+egui.workspace = true
+serde = { workspace = true, optional = true }
+ve_theme = { path = "../ve_theme", version = "0.55", default-features = false }
+# the fold under the problems line of the canvas
+ve_basics = { path = "../ve_basics", version = "0.55" }
+
+[lints]
+workspace = true

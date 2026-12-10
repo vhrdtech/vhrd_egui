@@ -50,6 +50,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_update` | The update bar of a native app: a newer installed release and Restart, the kept releases to switch to. |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
+| `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_demo` | Every crate's demo in one app on the `ve_app` shell, one tab per crate; the kittests built on the demos. |
 | `ve_alloc_count` | A counting global allocator, process-wide; unsafe code, as in `ve_pinch` only. |
 | `ve_pinch` | A trackpad pinch on Wayland as egui's zoom, through the pointer gestures protocol on winit's own connection; one unsafe call. |
@@ -2999,6 +3000,47 @@ goes"). A web crate: no clock, threads or files.
 - 📋 **BITS-5 wireweaver-explain-adapter**: a `Layout` from what `ww_self::explain` read (`Part`: front bits, back
   nibbles, kind, label, type, value), so `ww explain` and a WireWeaver analyzer show any message this way.
   - Lives in wire_weaver, next to `ww_self`; vhrd_egui stays free of wire_weaver.
+
+## Graph canvas (`GRAPH`)
+
+A generic graph canvas (`ve_graph`, README there): the caller gives ids, labels, colours, sizes and tooltips; the
+crate lays the graph out and draws it. First user: the agent graph of a work dashboard (sessions as nodes, PCs
+as clusters, channels as hyperedges). A web crate: no clock, threads or files.
+
+- ✅ **GRAPH-1 graph-data-model**: `Graph` of `Node`s, `Edge`s and `Cluster`s with the caller's ids, labels,
+  tooltips, colours and sizes.
+  - A node: `NodeId`, label, tooltip, colour, radius (within `RADIUS_RANGE`), `NodeKind` (point or group hub),
+    cluster. An edge: ends, tooltip, colour, width, `directed`, `dashed`, `strength`. A cluster: id, label,
+    tooltip, colour.
+  - `Graph::hyperedge`: a group as a hub node with one member edge per `Member`, ten edges for a group of ten.
+  - `Graph::problems`: duplicate ids, edges to unknown nodes, unknown clusters, self loops, more than
+    `NODES_MAX` (2000) nodes or `EDGES_MAX` (20000) edges; the canvas lists them under a fold and leaves them out.
+  - `EdgeId`: an edge's ends and its place among the edges between them, stable across rebuilds.
+  - Code: `ve_graph/src/model.rs`. Tests: `model::tests`.
+- ✅ **GRAPH-2 force-directed-layout**: `Layout`, own code: springs on edges, repulsion between all pairs, each
+  cluster pulled to its centre, gravity, cooled from hot to still as d3-force does (`Params`, every force a field).
+  - Collisions between nodes and the separation of cluster outlines (and of nodes outside clusters from them) are
+    position corrections apart from the heat, so they hold once cold. `Phase`: moving, settled, or stopped after
+    `STEPS_MAX` steps.
+  - Nodes keep their places by id across `sync`; new ones start in their cluster or at their neighbours, and the
+    layout warms only a little. `pin` holds a dragged node; `restart` lays out again. Deterministic.
+  - `advance(dt)`: 600 steps a second, at most `STEPS_PER_FRAME_MAX` steps and `PAIRS_PER_FRAME_MAX` pairs a
+    frame, none once settled.
+  - 50 nodes in 5 clusters settle in under 300 steps, half a second at 600 steps a second.
+  - Code: `ve_graph/src/layout/`. Tests: `layout/tests.rs` (settles and stays still, clusters apart, nodes not
+    overlapping, nodes inside their outline, places kept across a change, pins, the frame budget, larger graphs).
+- ✅ **GRAPH-3 graph-canvas-view**: `GraphView` draws the layout and takes the input.
+  - Cluster outlines with labels, edges bent apart where two join the same nodes, arrow heads, dashes; points as
+    circles, group hubs as hollow rounded squares; labels from `LABELS_ZOOM_MIN` (50 %) and on lit nodes.
+  - Scroll or pinch zooms at the pointer (`ZOOM_RANGE`), dragging the background pans, dragging a node moves it
+    while the rest follows. The camera follows the graph until the user pans or zooms; Fit or a double click
+    follows again.
+  - Hover lights the item with its neighbours (a cluster with its nodes) and dims the rest; tooltips name the
+    item, the caller's text and what a click does. A click selects, Esc clears; `GraphResponse` gives hovered,
+    clicked and whether the selection changed. `highlight` lights an item from outside.
+  - Overlay: Fit, Re-layout, the zoom, the layout's state with steps and heat, the problems under a fold.
+  - Each node is an accessibility node named by its label; the canvas says its counts.
+  - Code: `ve_graph/src/view/`. Tests: `view::paint::tests`.
 
 ## OS facts (`OS`)
 

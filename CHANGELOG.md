@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_graph`: a graph of nodes, edges, hyperedges and clusters with the caller's ids, labels, colours and tooltips (GRAPH-1).
+- `ve_graph::Layout`: a force-directed layout with clusters kept apart, settling in under 300 steps for 50 nodes (GRAPH-2).
+- `ve_graph::GraphView`: the graph canvas with pan, zoom, hover, selection and node drags (GRAPH-3).
+
 ## [0.55.0] - 2026-12-09
 
 ### Changed

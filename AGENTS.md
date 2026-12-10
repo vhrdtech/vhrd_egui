@@ -100,9 +100,11 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   checks that a warm frame allocates nothing.
 - `ve_bits/` — bit layouts: `Layout` of fields over a buffer (`layout/`: value read, write and parse), `BitStrip`,
   `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`.
+- `ve_graph/` — the graph canvas: `Graph` of nodes, edges, hyperedges and clusters (`model.rs`), the
+  force-directed `Layout` in own code (`layout/`), `GraphView` with pan, zoom, hover and selection (`view/`).
 - `ve_demo/` — every crate's demo in one app on the `ve_app` shell (`ve_demo --page NAME`): the crates' pages in
   `src/pages/`, grouped by crate in the shell's navigation list, made when first shown; the kittests in `tests/it/`
-  (bits, frame, settle, pie). A crate's own example stays only where it needs its own window (backdrop
+  (bits, frame, graph, settle, pie). A crate's own example stays only where it needs its own window (backdrop
   transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a
   cut list (`FoldRest`), startup crash guard, the worker's snapshot for `ui()` (`snapshot.rs`), the frame
@@ -141,7 +143,7 @@ cargo fmt --all
 cargo test --workspace
 cargo run -p ve_demo  # every crate's demo; `-- --page bits` starts at one
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits: wasm-clean (PLT-7, PLT-9)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_graph: wasm-clean (PLT-7, PLT-9)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -150,7 +152,7 @@ run a GUI, say so and describe the manual check.
 ### Web crates
 
 A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls in `ve_dash`, `ve_theme`, `ve_basics`,
-`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3) and `ve_bits` (BITS): their code
+`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS) and `ve_graph` (GRAPH): their code
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
 `just check-wasm` clippies these for `wasm32-unknown-unknown` (`ve_backdrop` twice: `--no-default-features`, the CPU
 painter of a WebGL2 bundle, and `--features wgpu`, the shader of a WebGPU bundle), and each carries its own
