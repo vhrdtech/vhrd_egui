@@ -156,3 +156,109 @@ fn the_demo_graph_settles_within_a_second_at_sixty_frames() {
     assert!(settle.secs < 1.0, "{settle:?}");
     h.get_by_label_contains("settled in");
 }
+
+/// A canvas that keeps what the last frame answered.
+struct Probe {
+    view: GraphView,
+    hovered: Option<Item>,
+    animating: bool,
+}
+
+fn probe(graph: Graph) -> Harness<'static, Probe> {
+    let mut h = Harness::builder()
+        .with_size(vec2(600.0, 400.0))
+        .with_step_dt(STEP_DT)
+        .build_ui_state(
+            move |ui, p: &mut Probe| {
+                ve_theme::setup(ui.ctx());
+                let r = p.view.show(ui, &graph);
+                p.hovered = r.hovered;
+                p.animating = r.animating;
+            },
+            Probe {
+                view: GraphView::new("probe"),
+                hovered: None,
+                animating: false,
+            },
+        );
+    for _ in 0..150 {
+        h.step();
+        if !h.state().view.layout().is_moving() {
+            break;
+        }
+    }
+    h.run_steps(60);
+    h
+}
+
+fn on_screen(h: &Harness<'_, Probe>, id: &str) -> Pos2 {
+    let rect = h.get_by_label_contains("graph:").rect();
+    let at = h.state().view.layout().position(&NodeId::from(id)).unwrap();
+    h.state().view.camera().to_screen(rect, at)
+}
+
+fn pair(flow: f32) -> Graph {
+    let mut g = Graph::new();
+    g.node(Node::new("a", "a").radius(9.0))
+        .node(Node::new("b", "b").radius(9.0))
+        .edge(Edge::new("a", "b").directed().flow(flow));
+    g
+}
+
+#[test]
+fn the_hovered_item_holds_near_it_and_the_rest_dims_after_the_delay() {
+    let mut h = probe(pair(0.0));
+    let (a, b) = (on_screen(&h, "a"), on_screen(&h, "b"));
+    h.hover_at(a);
+    h.run_steps(5);
+    assert_eq!(h.state().hovered, Some(Item::Node("a".into())));
+    assert_eq!(h.state().view.dimming(), 0.0, "no dimming 83 ms in");
+    // Off the node's body towards the other node, still near it: the item holds.
+    let off = a + (b - a).normalized() * (9.0 * h.state().view.camera().zoom + 6.0);
+    h.hover_at(off);
+    h.run_steps(30);
+    assert_eq!(h.state().hovered, Some(Item::Node("a".into())));
+    assert_eq!(
+        h.state().view.dimming(),
+        1.0,
+        "dimmed after the delay and the fade"
+    );
+    h.hover_at(b);
+    h.run_steps(2);
+    assert_eq!(h.state().hovered, Some(Item::Node("b".into())));
+}
+
+#[test]
+fn the_flow_phase_moves_faster_with_a_higher_rate() {
+    let id = ve_graph::EdgeId {
+        from: "a".into(),
+        to: "b".into(),
+        nth: 0,
+    };
+    let mut moved = Vec::new();
+    for rate in [1.0, 20.0, 400.0] {
+        let mut h = probe(pair(rate));
+        let before = h.state().view.flow_phase(&id).expect("the edge flows");
+        h.run_steps(6);
+        moved.push(h.state().view.flow_phase(&id).unwrap() - before);
+    }
+    assert!(moved[0] > 0.0, "{moved:?}");
+    assert!(moved[0] < moved[1] && moved[1] < moved[2], "{moved:?}");
+}
+
+#[test]
+fn a_still_graph_asks_for_no_frame_and_a_flowing_one_keeps_asking() {
+    let still = probe(pair(0.0));
+    assert!(!still.state().animating);
+    assert_eq!(
+        still.state().view.flow_phase(&ve_graph::EdgeId {
+            from: "a".into(),
+            to: "b".into(),
+            nth: 0
+        }),
+        None
+    );
+    let mut flowing = probe(pair(30.0));
+    flowing.run_steps(5);
+    assert!(flowing.state().animating);
+}

@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_graph`: `Edge::flow` moves dots along an edge, faster and denser with its rate; the demo gets a rate per edge and a slider (GRAPH-6).
+
+### Changed
+
+- `ve_graph`: hover dims the rest only after `hover_delay` of rest and fades over `hover_fade`; the item sticks near the pointer (GRAPH-5).
+
 ## [0.56.0] - 2026-12-10
 
 ### Added

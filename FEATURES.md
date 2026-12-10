@@ -3050,6 +3050,20 @@ as clusters, channels as hyperedges). A web crate: no clock, threads or files.
   - Measured on screen: the last settle (ms, steps, frames), the frame rate and worst frame, the canvas's CPU
     time a frame. A card for the selected item.
   - Code: `ve_demo/src/pages/graph.rs`. Tests: `the_demo_graph_settles_within_a_second_at_sixty_frames`.
+- ✅ **GRAPH-5 calm-hover**: dimming starts after the pointer rests on one item (`GraphView::hover_delay`, 150 ms)
+  and fades in and out over `hover_fade` (120 ms).
+  - The hovered item sticks while the pointer stays within `HOVER_STICK` (10 points) of a node or edge, so a moving
+    layout or a pointer between two nodes does not flip it; a cluster gives way at once. `highlight` skips the delay.
+  - `GraphView::dimming` reads the fade; `GraphResponse::animating` says whether a frame was asked for.
+  - Code: `ve_graph/src/view/hover.rs`. Tests: `view::hover::tests`, `ve_demo/tests/it/graph.rs`
+    (`the_hovered_item_holds_near_it_and_the_rest_dims_after_the_delay`).
+- ✅ **GRAPH-6 edge-flow**: `Edge::flow(per_minute)`: dots move along the edge from `from` to `to`, faster and
+  denser as the rate grows (log scale, capped at `FLOW_RATE_CAP`, 1000); 0 draws a still edge.
+  - The phase is kept per `EdgeId` (`GraphView::flow_phase`), so a changed rate changes the speed without a jump.
+    A repaint is requested only while an edge with flow is in view.
+  - Demo: a rate per edge and a `flow` slider scaling them.
+  - Code: `ve_graph/src/view/flow.rs`. Tests: `view::flow::tests`, `ve_demo/tests/it/graph.rs`
+    (`the_flow_phase_moves_faster_with_a_higher_rate`, `a_still_graph_asks_for_no_frame_and_a_flowing_one_keeps_asking`).
 
 ## OS facts (`OS`)
 

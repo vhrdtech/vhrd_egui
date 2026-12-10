@@ -179,6 +179,10 @@ pub struct Edge {
     /// How strongly the edge pulls its ends together, 1 the default, 0 not at all; the layout keeps it within
     /// 0 to [`STRENGTH_MAX`].
     pub strength: f32,
+    /// How many events a minute pass along the edge, from `from` to `to`; the caller decides what it counts.
+    /// The canvas moves dots along an edge with a rate above 0, faster and denser as it grows (log scale,
+    /// capped at [`FLOW_RATE_CAP`](crate::FLOW_RATE_CAP)); 0 draws a still edge.
+    pub flow: f32,
     /// Whether the edge joins a member to a hyperedge's hub ([`Graph::hyperedge`]).
     pub(crate) member: bool,
 }
@@ -198,6 +202,7 @@ impl Edge {
             directed: false,
             dashed: false,
             strength: 1.0,
+            flow: 0.0,
             member: false,
         }
     }
@@ -241,6 +246,13 @@ impl Edge {
     #[must_use]
     pub fn strength(mut self, strength: f32) -> Self {
         self.strength = strength;
+        self
+    }
+
+    /// Events a minute along the edge, from `from` to `to`: dots move that way, faster and denser as it grows.
+    #[must_use]
+    pub fn flow(mut self, per_minute: f32) -> Self {
+        self.flow = per_minute;
         self
     }
 

@@ -95,10 +95,12 @@ fn session(pc: usize, s: usize) -> String {
 
 /// The demo's agent graph: `pcs` PCs with `per` sessions each, a tree of parents on each, files and tasks shared
 /// across, three channels as hyperedges, the person and the conversation outside the clusters. `churn` swaps one
-/// session for a new one per step, as a dashboard rebuilding the graph sees sessions end and start.
-pub fn agent_graph(tokens: &Tokens, pcs: usize, per: usize, churn: u32) -> Graph {
+/// session for a new one per step, as a dashboard rebuilding the graph sees sessions end and start. Each edge
+/// carries a rate in events a minute, its kind's own times `flow`.
+pub fn agent_graph(tokens: &Tokens, pcs: usize, per: usize, churn: u32, flow: f32) -> Graph {
     let pcs = pcs.clamp(1, PCS.len());
     let per = per.clamp(1, SESSIONS_MAX);
+    let rate = |per_minute: f32| per_minute * flow;
     let mut g = Graph::new();
     g.node(
         Node::new("person", "person")
@@ -112,7 +114,11 @@ pub fn agent_graph(tokens: &Tokens, pcs: usize, per: usize, churn: u32) -> Graph
             .color(tokens.colors.cat[1])
             .tooltip("The chat that started the work"),
     )
-    .edge(Edge::new("person", "conversation").tooltip("talks in"));
+    .edge(
+        Edge::new("person", "conversation")
+            .tooltip("talks in")
+            .flow(rate(40.0)),
+    );
     // The session churn takes away, a leaf of a PC's tree, and the one it adds in its place.
     let leaves = per - per / 2;
     let gone =
@@ -148,21 +154,24 @@ pub fn agent_graph(tokens: &Tokens, pcs: usize, per: usize, churn: u32) -> Graph
                 g.edge(
                     Edge::new(id.as_str(), "conversation")
                         .directed()
-                        .tooltip("started from the conversation"),
+                        .tooltip("started from the conversation")
+                        .flow(rate(15.0)),
                 );
             } else {
                 let parent = session(pc, (s - 1) / 2);
                 g.edge(
                     Edge::new(id.as_str(), parent)
                         .directed()
-                        .tooltip("parent: spawned by it"),
+                        .tooltip("parent: spawned by it")
+                        .flow(rate(2.0 + (s * 37 % 11) as f32 * 9.0)),
                 );
             }
             if s % 4 == 3 && present(pc + 1, s - 2) {
                 g.edge(
                     Edge::new(id.as_str(), session(pc + 1, s - 2))
                         .dashed()
-                        .tooltip("both edit ve_graph/src/model.rs"),
+                        .tooltip("both edit ve_graph/src/model.rs")
+                        .flow(rate(3.0)),
                 );
             }
             if s % 5 == 2 && present(pc + 2, s) {
@@ -170,7 +179,8 @@ pub fn agent_graph(tokens: &Tokens, pcs: usize, per: usize, churn: u32) -> Graph
                     Edge::new(id.as_str(), session(pc + 2, s))
                         .color(tokens.colors.cat[3])
                         .width(2.5)
-                        .tooltip("same task: P2619#9dec-1434c"),
+                        .tooltip("same task: P2619#9dec-1434c")
+                        .flow(rate(150.0)),
                 );
             }
         }
@@ -187,7 +197,8 @@ pub fn agent_graph(tokens: &Tokens, pcs: usize, per: usize, churn: u32) -> Graph
             .edge(
                 Edge::new(id.as_str(), session(pc, 0))
                     .directed()
-                    .tooltip("parent: spawned by it"),
+                    .tooltip("parent: spawned by it")
+                    .flow(rate(20.0)),
             );
         }
     }
@@ -232,6 +243,8 @@ pub struct Page {
     churn_at: f64,
     /// Holds the layout's heat so it never settles: the frame rate under load.
     pub stir: bool,
+    /// Scales every edge's rate; 0 stops the flow.
+    pub flow: f32,
     /// When the running settle began on egui's clock, and the frames drawn in it so far.
     began: Option<(f64, u32)>,
     /// The last settle measured.
@@ -257,6 +270,7 @@ impl Page {
             churn_step: 0,
             churn_at: 0.0,
             stir: false,
+            flow: 1.0,
             began: None,
             last: None,
             frames: VecDeque::new(),
@@ -282,6 +296,11 @@ impl Page {
         {
             self.view.layout_mut().hold_heat(if self.stir { STIR_HEAT } else { 0.0 });
         }
+        ui.add(egui::Slider::new(&mut self.flow, 0.0..=10.0).text("flow").logarithmic(true))
+            .on_hover_text(
+                "Scales the events a minute of every edge: dots move faster and closer together as it grows, \
+                 0 draws still edges",
+            );
         ui.weak(format!(
             "{} nodes, {} edges, {} clusters",
             graph.nodes().len(),
@@ -416,6 +435,7 @@ impl Page {
             self.pcs,
             self.per,
             if self.churn { self.churn_step } else { 0 },
+            self.flow,
         );
         egui::Panel::right("graph-side")
             .min_size(280.0)

@@ -7,7 +7,7 @@ use egui::{
 };
 use ve_theme::Tokens;
 
-use super::{Camera, EDGE_HIT, Item, LABELS_ZOOM_MIN};
+use super::{Camera, EDGE_HIT, Item, LABELS_ZOOM_MIN, flow};
 use crate::layout::Layout;
 use crate::model::{Cluster, Edge, Graph, NodeKind, Resolved};
 
@@ -109,8 +109,22 @@ impl Geometry {
             .map(|(c, _, _)| Item::Cluster(graph.clusters()[r.clusters[c]].id.clone()))
     }
 
+    /// How far `p` is from `item`'s body, in screen points; 0 on it, infinite for a cluster or an unknown item.
+    pub fn off(&self, graph: &Graph, r: &Resolved, item: &Item, p: Pos2) -> f32 {
+        match item {
+            Item::Node(id) => r.index.get(id).map_or(f32::INFINITY, |&i| {
+                (self.nodes[i].distance(p) - self.radii[i].max(4.0)).max(0.0)
+            }),
+            Item::Edge(id) => (0..self.edges.len())
+                .find(|&k| Resolved::edge_id(graph, r.edges[k].0) == *id)
+                .map_or(f32::INFINITY, |k| distance_to_line(&self.edges[k], p)),
+            Item::Cluster(_) => f32::INFINITY,
+        }
+    }
+
     /// Draws outlines, edges, nodes and labels; what `lit` refers to and its neighbours in full colour, the rest
-    /// dimmed, `selected` ringed.
+    /// dimmed by `level` (0 to 1), `selected` ringed. `phases` holds each edge's flow phase.
+    #[allow(clippy::too_many_arguments)]
     pub fn paint(
         &self,
         painter: Painter,
@@ -118,8 +132,11 @@ impl Geometry {
         r: &Resolved,
         look: &Look,
         lit: Option<&Item>,
+        level: f32,
+        phases: &[Option<f32>],
         selected: Option<&Item>,
     ) {
+        let dim = 1.0 - level.clamp(0.0, 1.0) * (1.0 - DIM);
         let focus = lit.map(|item| Focus::of(item, graph, r));
         let node_on = |i: usize| focus.as_ref().is_none_or(|f| f.nodes[i]);
         let edge_on = |k: usize| focus.as_ref().is_none_or(|f| f.edges[k]);
@@ -152,7 +169,7 @@ impl Geometry {
             let e = &graph.edges()[r.edges[k].0];
             let mut color = e.color.unwrap_or(look.edge);
             if !edge_on(k) {
-                color = color.gamma_multiply(DIM);
+                color = color.gamma_multiply(dim);
             }
             let is_selected = matches!(selected, Some(Item::Edge(id)) if graph.edge_by(id).is_some_and(|x| std::ptr::eq(x, e)));
             let width = e.width.clamp(0.5, 12.0) * look.scale;
@@ -173,6 +190,16 @@ impl Geometry {
             {
                 arrow(&painter, *before, *end, width, color);
             }
+            if let Some(phase) = phases[k] {
+                let mut ink = e.color.unwrap_or(look.text);
+                if !edge_on(k) {
+                    ink = ink.gamma_multiply(dim);
+                }
+                let radius = width * 0.5 + 1.3;
+                flow::dots(line, e.flow, phase, |p| {
+                    painter.circle_filled(p, radius, ink);
+                });
+            }
         }
 
         for (i, &gi) in r.nodes.iter().enumerate() {
@@ -182,7 +209,7 @@ impl Geometry {
             let mut color = node.color.unwrap_or(look.node);
             let on = node_on(i);
             if !on {
-                color = color.gamma_multiply(DIM);
+                color = color.gamma_multiply(dim);
             }
             match node.kind {
                 NodeKind::Point => {
@@ -210,7 +237,7 @@ impl Geometry {
                 let ink = if on {
                     look.text
                 } else {
-                    look.text.gamma_multiply(DIM * 1.5)
+                    look.text.gamma_multiply((dim * 1.5).min(1.0))
                 };
                 painter.text(
                     at + vec2(0.0, rad + 2.0),

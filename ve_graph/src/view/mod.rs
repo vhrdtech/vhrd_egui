@@ -1,5 +1,7 @@
 //! The canvas (GRAPH-3): the layout drawn in egui, with pan, zoom, hover, selection and node drags.
 
+mod flow;
+mod hover;
 mod paint;
 
 use std::hash::Hash;
@@ -13,7 +15,12 @@ use ve_theme::Tokens;
 use crate::layout::{Layout, Phase};
 use crate::model::{ClusterId, EdgeId, Graph, NodeId, NodeKind, Resolved};
 
+use flow::Flow;
+use hover::{HOVER_STICK, Hover};
 use paint::{Geometry, Look};
+
+pub use flow::{FLOW_RATE_CAP, flow_motion};
+pub use hover::{HOVER_DELAY, HOVER_FADE};
 
 /// Where the canvas looks: the layout point at its centre and the zoom.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -108,6 +115,9 @@ pub struct GraphResponse {
     pub selection_changed: bool,
     /// Layout steps run this frame.
     pub steps: usize,
+    /// Whether the canvas asked for another frame: the layout or the camera moves, an edge in view flows or
+    /// the dimming fades. A still graph without flow asks for none.
+    pub animating: bool,
 }
 
 /// The graph canvas: keeps the layout, the camera and the selection; draws a [`Graph`] each frame.
@@ -128,6 +138,12 @@ pub struct GraphView {
     dragging: Option<NodeId>,
     /// Where the overlay was drawn last frame: the canvas under it takes no pointer.
     overlay: Rect,
+    /// Seconds the pointer rests on one item before the rest dims; [`HOVER_DELAY`] by default.
+    pub hover_delay: f32,
+    /// Seconds the dimming takes to fade in and out; [`HOVER_FADE`] by default.
+    pub hover_fade: f32,
+    hover: Hover,
+    flow: Flow,
 }
 
 impl GraphView {
@@ -146,6 +162,10 @@ impl GraphView {
             min_size: vec2(160.0, 120.0),
             dragging: None,
             overlay: Rect::NOTHING,
+            hover_delay: HOVER_DELAY,
+            hover_fade: HOVER_FADE,
+            hover: Hover::default(),
+            flow: Flow::default(),
         }
     }
 
@@ -215,6 +235,18 @@ impl GraphView {
         self.highlight = Some(item);
     }
 
+    /// How much of the hover dimming shows: 0 before the pointer has rested [`GraphView::hover_delay`], 1
+    /// when the fade has finished.
+    pub fn dimming(&self) -> f32 {
+        self.hover.level()
+    }
+
+    /// The phase of edge `id`'s flow, in cycles of the distance between dots, wrapping at 4096; `None` for an
+    /// edge without flow.
+    pub fn flow_phase(&self, id: &EdgeId) -> Option<f32> {
+        self.flow.phase(id)
+    }
+
     /// Lays out and draws `graph` in the room left in `ui`.
     pub fn show(&mut self, ui: &mut Ui, graph: &Graph) -> GraphResponse {
         let resolved = Resolved::new(graph);
@@ -234,7 +266,7 @@ impl GraphView {
         let camera_moving = self.move_camera(ui, rect, &response, dt);
 
         let geometry = Geometry::new(graph, &resolved, &self.layout, self.camera, rect);
-        let mut hovered = None;
+        let mut raw = None;
         let mut clicked = None;
         let mut changed = false;
         for (i, &gi) in resolved.nodes.iter().enumerate() {
@@ -271,7 +303,7 @@ impl GraphView {
                 clicked = Some(item);
             }
             if resp.hovered() || self.dragging.as_ref() == Some(&node.id) {
-                hovered = Some(Item::Node(node.id.clone()));
+                raw = Some(Item::Node(node.id.clone()));
             }
             let kind = if node.kind == NodeKind::Group {
                 "group"
@@ -290,11 +322,16 @@ impl GraphView {
             });
         }
         let mut response = response;
-        if hovered.is_none()
-            && let Some(p) = response.hover_pos()
+        let pointer = response.hover_pos();
+        if raw.is_none()
+            && let Some(p) = pointer
         {
-            hovered = geometry.item_at(graph, &resolved, p);
+            raw = geometry.item_at(graph, &resolved, p);
         }
+        let now = ui.input(|i| i.time);
+        let hovered = self.hover.track(now, raw, pointer.is_some(), |item| {
+            pointer.is_some_and(|p| geometry.off(graph, &resolved, item, p) <= HOVER_STICK)
+        });
         if response.clicked() {
             changed |= self.selected != hovered;
             self.selected.clone_from(&hovered);
@@ -326,19 +363,32 @@ impl GraphView {
             _ => response,
         };
 
-        let lit = self.highlight.take().or_else(|| hovered.clone());
+        let lit = self.hover.lit(
+            now,
+            dt,
+            self.hover_delay,
+            self.hover_fade,
+            self.highlight.take(),
+        );
+        let (lit_item, level, repaint) = (lit.item.cloned(), lit.level, lit.repaint);
+        let (phases, flowing) = self.flow.advance(dt, graph, &resolved, &geometry, rect);
         let look = Look::new(&tokens, ui, self.camera.zoom);
         geometry.paint(
             ui.painter_at(rect),
             graph,
             &resolved,
             &look,
-            lit.as_ref(),
+            lit_item.as_ref(),
+            level,
+            &phases,
             self.selected.as_ref(),
         );
         self.overlay(ui, rect, graph, &tokens);
-        if self.layout.is_moving() || camera_moving {
+        let animating = self.layout.is_moving() || camera_moving || flowing;
+        if animating || repaint == Some(std::time::Duration::ZERO) {
             ui.ctx().request_repaint();
+        } else if let Some(wait) = repaint {
+            ui.ctx().request_repaint_after(wait);
         }
         GraphResponse {
             response,
@@ -346,6 +396,7 @@ impl GraphView {
             clicked,
             selection_changed: changed,
             steps,
+            animating: animating || repaint.is_some(),
         }
     }
 

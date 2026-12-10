@@ -42,4 +42,7 @@ pub use model::{
     Cluster, ClusterId, EDGES_MAX, Edge, EdgeId, Graph, Member, NODES_MAX, Node, NodeId, NodeKind,
     Problem, RADIUS_DEFAULT, RADIUS_RANGE, STRENGTH_MAX,
 };
-pub use view::{Camera, FIT_ZOOM_MAX, GraphResponse, GraphView, Item, LABELS_ZOOM_MIN, ZOOM_RANGE};
+pub use view::{
+    Camera, FIT_ZOOM_MAX, FLOW_RATE_CAP, GraphResponse, GraphView, HOVER_DELAY, HOVER_FADE, Item,
+    LABELS_ZOOM_MIN, ZOOM_RANGE, flow_motion,
+};
