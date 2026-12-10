@@ -1,5 +1,5 @@
 //! The graph canvas driven as a person would: hover for tooltips, click to select, Esc to clear, scroll to zoom,
-//! the problems under their fold.
+//! the problems under their fold; and the demo's 50 nodes settling within a second at 60 frames a second.
 
 use egui::accesskit::Role;
 use egui::{Key, Pos2, vec2};
@@ -136,4 +136,23 @@ fn problems_are_listed_under_a_fold() {
     h.run_steps(3);
     h.get_by_label_contains("nowhere");
     h.get_by_label_contains("node a is given twice");
+}
+
+#[test]
+fn the_demo_graph_settles_within_a_second_at_sixty_frames() {
+    let mut h = Harness::builder()
+        .with_size(vec2(1200.0, 800.0))
+        .with_step_dt(STEP_DT)
+        .build_ui_state(
+            |ui, page: &mut ve_demo::pages::graph::Page| {
+                ve_theme::setup(ui.ctx());
+                page.ui(ui);
+            },
+            ve_demo::pages::graph::Page::new(),
+        );
+    h.run_steps(60);
+    h.get_by_label_contains("graph: 50 nodes");
+    let settle = h.state().last.expect("the layout settled within 60 frames");
+    assert!(settle.secs < 1.0, "{settle:?}");
+    h.get_by_label_contains("settled in");
 }

@@ -29,6 +29,7 @@ fn own_text(key: Key) -> &'static str {
         Key::View3d => "Measure",
         Key::Spacemouse => "Fired",
         Key::Bits => "Bit size",
+        Key::Graph => "Keep it moving",
     }
 }
 

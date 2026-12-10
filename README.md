@@ -36,6 +36,11 @@ past SDR white while the UI stays at it. The demo: `cargo run -p ve_phosphor --r
 - **Without a window**: `ve_phosphor --headless DIR` renders every scene to PNGs (as an SDR screen shows it, the HDR
   frame clipped, the HDR frame scaled down by its peak); `ve_phosphor --bench` measures the waveforms per second.
 
+Graph canvas: `ve_graph` lays out nodes, edges, hyperedges and clusters with its own force-directed layout and
+draws them with pan, zoom, hover and selection; the caller gives ids, labels, colours, sizes and tooltips. Try it
+with `cargo run -p ve_demo -- --page graph`: an agent graph of 50 nodes on 5 PCs, a slider on every force, the settle
+time and frame rate on screen (README in the crate).
+
 SpaceMouse: `ve_spacemouse` pans and zooms a view with a 3Dconnexion puck through spacenavd and opens a pie menu
 on its buttons (tap for one action, hold for a ring of eight); a calibrate step measures which way is which. Try it
 with `cargo run -p ve_demo -- --page spacemouse` (README in the crate).

@@ -3043,6 +3043,13 @@ as clusters, channels as hyperedges). A web crate: no clock, threads or files.
   - The canvas under the overlay takes no pointer; a camera that reached its fit stops repainting.
   - Code: `ve_graph/src/view/`. Tests: `view::paint::tests`, `ve_demo/tests/it/graph.rs` (hover tooltips of a
     node and an edge, click and Esc, scroll zoom and Fit, the problems fold).
+- ✅ **GRAPH-4 agent-graph-demo**: the demo page `cargo run -p ve_demo -- --page graph`: sessions on 1 to 8 PCs
+  (clusters), parents, shared files and tasks as edges, three channels as hyperedges.
+  - Sliders for the PCs, the sessions per PC and every force; Churn swaps a session every 5 s as a rebuilding
+    dashboard would; Keep it moving holds the heat.
+  - Measured on screen: the last settle (ms, steps, frames), the frame rate and worst frame, the canvas's CPU
+    time a frame. A card for the selected item.
+  - Code: `ve_demo/src/pages/graph.rs`. Tests: `the_demo_graph_settles_within_a_second_at_sixty_frames`.
 
 ## OS facts (`OS`)
 

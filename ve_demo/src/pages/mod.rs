@@ -7,6 +7,7 @@ pub mod bottom_bar;
 pub mod dash;
 pub mod frame;
 pub mod gallery;
+pub mod graph;
 pub mod settle;
 pub mod spacemouse;
 pub mod tiles;
@@ -121,6 +122,8 @@ pub enum Key {
     Spacemouse,
     /// ve_bits: bytes and registers bit by bit.
     Bits,
+    /// ve_graph: an agent graph on the force-directed layout.
+    Graph,
 }
 
 /// A page's place in the navigation list: its `--page` name, group, title, what it shows and its icon.
@@ -241,6 +244,13 @@ pub const PAGES: &[PageInfo] = &[
         "Bytes and registers bit by bit, coloured by field, with a field table and editing",
         ph::BINARY,
     ),
+    page(
+        "graph",
+        "ve_graph",
+        "Graph",
+        "An agent graph of sessions on PCs: clusters, hyperedges, pan, zoom, hover, selection, every force a slider",
+        ph::GRAPH,
+    ),
 ];
 
 const fn page(
@@ -261,7 +271,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -276,6 +286,7 @@ impl Key {
         Self::View3d,
         Self::Spacemouse,
         Self::Bits,
+        Self::Graph,
     ];
 
     /// The page's key, as [`PAGES`] and `--page` name it.
@@ -310,6 +321,7 @@ impl Key {
             Self::View3d => Box::new(view3d::Page::new(start)),
             Self::Spacemouse => Box::new(spacemouse::Page::new(start)),
             Self::Bits => Box::new(bits::Demo::new()),
+            Self::Graph => Box::new(graph::Page::new()),
         }
     }
 }
