@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-10
+
 ### Added
 
 - `ve_graph`: `Edge::flow` moves dots along an edge, faster and denser with its rate; the demo gets a rate per edge and a slider (GRAPH-6).

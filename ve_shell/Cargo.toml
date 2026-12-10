@@ -18,12 +18,12 @@ egui.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-ve_basics = { path = "../ve_basics", version = "0.56" }
-ve_dash = { path = "../ve_dash", version = "0.56", features = ["serde"] }
-ve_theme = { path = "../ve_theme", version = "0.56", features = ["serde"] }
-ve_os = { path = "../ve_os", version = "0.56", features = ["egui"] }
+ve_basics = { path = "../ve_basics", version = "0.57" }
+ve_dash = { path = "../ve_dash", version = "0.57", features = ["serde"] }
+ve_theme = { path = "../ve_theme", version = "0.57", features = ["serde"] }
+ve_os = { path = "../ve_os", version = "0.57", features = ["egui"] }
 # only the session detection; without its features it pulls no eframe (CHR-14)
-ve_native = { path = "../ve_native", version = "0.56", default-features = false }
+ve_native = { path = "../ve_native", version = "0.57", default-features = false }
 
 [dev-dependencies]
 # the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)

@@ -10,12 +10,12 @@ repository.workspace = true
 [dependencies]
 egui.workspace = true
 egui-wgpu.workspace = true
-ve_gpu = { path = "../ve_gpu", version = "0.56" }
+ve_gpu = { path = "../ve_gpu", version = "0.57" }
 bytemuck = { version = "1.25", features = ["derive"] }
 glam = { version = "0.34", default-features = false, features = ["std", "serde", "bytemuck"] }
 serde.workspace = true
-ve_spacemouse = { path = "../ve_spacemouse", version = "0.56", default-features = false }
-ve_theme = { path = "../ve_theme", version = "0.56", default-features = false }
+ve_spacemouse = { path = "../ve_spacemouse", version = "0.57", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.57", default-features = false }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
@@ -23,7 +23,7 @@ egui = { workspace = true, features = ["default_fonts"] }
 # the crate doc's example takes eframe's creation context
 eframe = { workspace = true, features = ["wgpu"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
-ve_spacemouse = { path = "../ve_spacemouse", version = "0.56" }
+ve_spacemouse = { path = "../ve_spacemouse", version = "0.57" }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 [lints]
