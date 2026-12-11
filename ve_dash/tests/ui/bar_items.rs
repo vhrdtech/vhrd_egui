@@ -3,8 +3,8 @@
 //! when the collapse ladder folds it. After an intended visual change:
 //! `UPDATE_SNAPSHOTS=1 cargo test -p ve_dash --test ui bar_items::`.
 
-use egui::accesskit::Toggled;
-use egui::{Key, Theme, vec2};
+use egui::accesskit::{Role, Toggled};
+use egui::{Color32, Key, Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use ve_dash::{BarOutput, BarSettings, BottomBar, Item, Jobs, Messages};
@@ -239,6 +239,71 @@ fn a_popover_item_closes_on_escape() {
     assert!(h.query_by_label("decoder · running").is_none());
 }
 
+/// A second click on the item closes its popover, as a toggle does.
+#[test]
+fn a_popover_item_closes_on_a_second_click() {
+    let mut h = harness(900.0, Theme::Dark, Density::Comfortable);
+    h.get_by_label("3 units").click();
+    h.run();
+    h.get_by_label("decoder · running");
+    h.get_by_label("3 units").click();
+    h.run();
+    assert!(h.query_by_label("decoder · running").is_none());
+    h.get_by_label("3 units").click();
+    h.run();
+    h.get_by_label("decoder · running");
+}
+
+/// The colour of the rendered pixel at `p` (points; the harness renders at one pixel per point).
+fn pixel(h: &mut Harness<'_, App>, p: egui::Pos2) -> Color32 {
+    let image = h.render().expect("the wgpu renderer");
+    let px = image.get_pixel(p.x as u32, p.y as u32).0;
+    Color32::from_rgba_unmultiplied(px[0], px[1], px[2], px[3])
+}
+
+/// A value item reads as a label and gets no hover ground; a control reads as a button and gets one.
+#[test]
+fn a_value_is_not_a_button() {
+    let mut h = harness(900.0, Theme::Dark, Density::Comfortable);
+    let c = Tokens::dark().colors;
+    let frame = h.get_by_label("frame 4.2 ms");
+    assert_eq!(frame.accesskit_node().role(), Role::Label);
+    let corner = |r: egui::Rect| r.left_top() + vec2(2.0, r.height() / 2.0);
+    let (frame_at, play_at) = (corner(frame.rect()), corner(h.get_by_label("Play").rect()));
+    assert_eq!(h.get_by_label("Play").accesskit_node().role(), Role::Button);
+    h.get_by_label("frame 4.2 ms").hover();
+    h.run();
+    assert_eq!(
+        pixel(&mut h, frame_at),
+        c.surface,
+        "no ground under a value"
+    );
+    h.get_by_label("Play").hover();
+    h.run();
+    assert_eq!(
+        pixel(&mut h, play_at),
+        c.hover,
+        "a control shows it can be clicked"
+    );
+}
+
+/// An item whose popover is open carries the short `primary` line under it; closed, it is gone.
+#[test]
+fn an_open_popover_item_carries_the_line() {
+    let mut h = harness(900.0, Theme::Dark, Density::Comfortable);
+    let primary = Tokens::dark().colors.primary;
+    let units = h.get_by_label("3 units").rect();
+    let line = units.center_bottom() - vec2(0.0, 1.0);
+    h.hover_at(egui::pos2(450.0, 100.0));
+    h.run();
+    assert_ne!(pixel(&mut h, line), primary, "closed: no line");
+    h.get_by_label("3 units").click();
+    h.hover_at(egui::pos2(450.0, 100.0));
+    h.run();
+    h.get_by_label("decoder · running");
+    assert_eq!(pixel(&mut h, line), primary, "open: the line");
+}
+
 /// Narrow enough that every control folds: the fold lists them, and each still does what it did on the bar.
 #[test]
 fn folded_controls_keep_what_they_can_do() {
@@ -288,6 +353,23 @@ fn controls_snapshots() {
         h.state_mut().connected = false;
         h.run();
         h.snapshot(format!("bar_controls_{t}"));
+        results.extend(h.take_snapshot_results());
+    }
+}
+
+/// A value item, closed toggles (Follow off, the load, the messages) and an open one (the units, its popover
+/// above it), in both themes.
+#[test]
+fn open_toggle_snapshots() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (theme, t) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
+        let mut h = harness(900.0, theme, Density::Comfortable);
+        h.set_size(vec2(900.0, 160.0));
+        h.run();
+        h.get_by_label("3 units").click();
+        h.hover_at(egui::pos2(600.0, 20.0));
+        h.run();
+        h.snapshot(format!("bar_open_toggle_{t}"));
         results.extend(h.take_snapshot_results());
     }
 }

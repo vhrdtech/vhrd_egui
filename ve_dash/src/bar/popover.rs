@@ -18,17 +18,18 @@ const ETA_MIN_FRACTION: f32 = 0.02;
 /// popover opens, so Tab then moves inside it.
 type First = Option<Response>;
 
-/// Open the item's popover when it is clicked (or Enter is pressed on it). The popover is no wider than the
-/// window; the keyboard focus goes into it when it opens and comes back to the item when it closes.
+/// Open the item's popover when it is clicked (or Enter is pressed on it); a second click or Escape closes it.
+/// The popover is no wider than the window; the keyboard focus goes into it when it opens and comes back to the
+/// item when it closes. Returns whether it is open after this frame.
 pub(super) fn show(
     m: &Metrics,
     resp: &Response,
     cell: &Cell,
     data: &mut Data<'_, '_>,
     out: &mut BarOutput,
-) {
-    if matches!(cell.popover, Popover::None | Popover::Button { .. }) || cell.disabled.is_some() {
-        return;
+) -> bool {
+    if !cell.opens() || cell.disabled.is_some() {
+        return false;
     }
     let ctx = resp.ctx.clone();
     let id = resp.id.with("popover");
@@ -71,6 +72,7 @@ pub(super) fn show(
     if was_open && !open {
         resp.request_focus();
     }
+    open
 }
 
 /// The item a popover's content belongs to.

@@ -97,6 +97,19 @@ pub(super) struct Cell {
     pub disabled: Option<String>,
 }
 
+impl Cell {
+    /// Shows a value only (a link, a recording, text, a readout): no click does anything, so it never looks like a
+    /// button.
+    pub(super) fn is_value(&self) -> bool {
+        matches!(self.popover, Popover::None)
+    }
+
+    /// Opens a popover: a toggle of it.
+    pub(super) fn opens(&self) -> bool {
+        !matches!(self.popover, Popover::None | Popover::Button { .. })
+    }
+}
+
 pub(super) struct Metrics {
     pub tokens: Arc<Tokens>,
     pub chrome: Chrome,

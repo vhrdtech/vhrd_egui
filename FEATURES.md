@@ -2552,6 +2552,10 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     popover with ages and counts, an action id in `BarOutput::action`).
   - Controls: `Item::button`, `Item::toggle` (report `BarOutput::clicked`), `Item::choice` (reports
     `BarOutput::chosen`), `Item::popover` (the app's content, `BottomBar::content`; stays open on clicks inside, closes
+  - Values and toggles: an item that only shows a value (link, recording, text, readout) has no hover ground and
+    reads as a label. An item that opens a popover (messages, jobs, the fold, a choice, a popover item) is its toggle:
+    a hover ground, a short `primary` line under it while open (`BarStyle::toggle_line_pitches`), a second click
+    or Escape closes it. An `Item::toggle` that is on carries the same line; no item has a button frame.
     on a click outside or Escape; picks, buttons and actions close it themselves), `Item::disabled_because` (muted,
     reachable by Tab, the reason in its tooltip).
   - Collapse ladder: message text, job label, recording size, readouts, then the left items fold into a "⌃ n" item that
@@ -2561,7 +2565,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     readouts) is serde with the `serde` feature; every shape is pixel-aligned quads (`draw.rs`).
   - Code: `ve_dash/src/bar/`; the `bottom_bar` example. Tests: `ve_dash/tests/ui/bar.rs` (widths, overlap, 240 to 1600
     px in both themes and densities, keyboard, jobs, snapshots), `ve_dash/tests/ui/bar_items.rs` (controls,
-    `bar_controls_{dark,light}`), unit tests in `bar/`.
+    `a_value_is_not_a_button`, `an_open_popover_item_carries_the_line`, `a_popover_item_closes_on_a_second_click`,
+    snapshots `bar_controls_{dark,light}`, `bar_open_toggle_{dark,light}`), unit tests in `bar/`.
   - Open: the message counts' icons are drawn shapes, not CHR-7 icons; notices and toasts are K6; one Tab stop per item
     until the keyboard regions (K8).
 - ✅ **CHR-6 side-panel-rail**: `ve_theme::panel::SidePanel`, a tree panel that collapses to a rail, docks, floats or

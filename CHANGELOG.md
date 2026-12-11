@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- `ve_dash`: bottom-bar values have no hover ground; popover items and on toggles show a short line under them (CHR-5).
+
 ## [0.57.0] - 2026-12-10
 
 ### Added

@@ -21,26 +21,45 @@ pub(super) fn ground(painter: &Painter, m: &Metrics, rect: Rect) {
     painter.add(Shape::mesh(px.mesh));
 }
 
-/// The ground of an item (`selection` for a toggle that is on, else `hover` while hovered) and its focus ring.
-pub(super) fn item_highlight(
-    painter: &Painter,
-    m: &Metrics,
-    rect: Rect,
-    (selected, fill, ring): (bool, bool, bool),
-) {
+/// How an item is marked: a `hover` ground while the pointer or the focus is on an item that can be clicked, a
+/// short `primary` line under a toggle that is on or an item whose popover is open, a focus ring.
+#[derive(Clone, Copy)]
+pub(super) struct Highlight {
+    pub fill: bool,
+    pub line: bool,
+    pub ring: bool,
+}
+
+/// The item's [`Highlight`]. A value item never gets the ground: it shows a value, it is not a button.
+pub(super) fn item_highlight(painter: &Painter, m: &Metrics, rect: Rect, h: Highlight) {
     let c = &m.tokens.colors;
     let mut px = Px::new(m.ppp);
     let radius = px.px(f32::from(m.tokens.radius.m));
-    if selected {
-        px.rounded(rect, radius, c.selection);
-    } else if fill {
+    if h.fill {
         px.rounded(rect, radius, c.hover);
     }
-    if ring {
+    if h.line {
+        px.rect(toggle_line(m, rect), c.primary);
+    }
+    if h.ring {
         let thick = px.px(m.tokens.stroke.thin);
         px.ring(rect, radius + thick, thick, c.focus);
     }
     painter.add(Shape::mesh(px.mesh));
+}
+
+/// The line under an item that is on or open: `toggle_line_pitches` wide (at most the item), `stroke.thick` high,
+/// centred on the item's bottom edge.
+pub(super) fn toggle_line(m: &Metrics, item: Rect) -> Rect {
+    let width = (m.style.toggle_line_pitches as f32 * m.tokens.space.m).min(item.width());
+    let height = m.tokens.stroke.thick;
+    Rect::from_min_size(
+        pos2(
+            m.snap(item.center().x - width / 2.0),
+            m.snap(item.bottom() - height),
+        ),
+        vec2(width, height),
+    )
 }
 
 /// A divider between two neighbours at `x`.
