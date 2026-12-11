@@ -543,7 +543,7 @@ fn colours_follow_the_desktop_theme_and_the_setting() {
     h.get_by_label("Brand").click();
     h.run();
     assert_eq!(accent(&h), ve_theme::Tokens::dark().colors.accent);
-    h.get_by_label_contains("The vhrd brand colours.");
+    h.get_by_label_contains("The vhrd brand colours: the red accent.");
     #[allow(
         clippy::disallowed_methods,
         reason = "a native test removes its temp folder"

@@ -282,6 +282,53 @@ fn fixed_colours_win_over_the_desktop_theme() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// THM-18: a new app starts on the vhrd red brand in both styles, whatever the desktop theme; the desktop's
+/// colours and a fixed accent stay a click away in Settings.
+#[test]
+fn a_new_app_starts_on_the_red_brand() {
+    use ve_theme::{Tokens, vhrd};
+    let dir = std::env::temp_dir().join(format!("ve_shell_red_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("colors.toml");
+    std::fs::write(&file, "mode = \"dark\"\naccent = \"#7aa2f7\"\n").unwrap();
+    let primary = |h: &Harness<'_, App>, theme| Tokens::of(&h.ctx, theme).colors.primary;
+    let hover_outline = |h: &Harness<'_, App>| {
+        h.ctx
+            .style_of(Theme::Dark)
+            .visuals
+            .widgets
+            .hovered
+            .bg_stroke
+            .color
+    };
+
+    let mut h = harness_with(
+        options().desktop_theme(Some(file)),
+        None,
+        vec2(1600.0, 900.0),
+        Theme::Dark,
+    );
+    assert_eq!(primary(&h, Theme::Dark), vhrd::dark::RED);
+    assert_eq!(primary(&h, Theme::Light), vhrd::brand::RED);
+    assert_eq!(hover_outline(&h), vhrd::dark::RED, "focus is the red too");
+
+    click(&mut h, "Settings…");
+    h.get_by_label("Fixed accent").click();
+    h.run();
+    assert_eq!(
+        primary(&h, Theme::Dark),
+        Tokens::dark().colors.accent,
+        "a fixed accent starts at the teal series colour"
+    );
+    h.get_by_label("Desktop theme").click();
+    h.run();
+    assert_eq!(
+        primary(&h, Theme::Dark),
+        ve_theme::parse_hex("#7aa2f7").unwrap()
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// The Settings window names itself once, in its header band (THM-22): the search field heads the sidebar
 /// right under the band, and no second title row repeats the name (CHR-10).
 #[test]

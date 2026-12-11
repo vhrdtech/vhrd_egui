@@ -112,7 +112,7 @@ impl Look {
             .as_deref()
             .map_or("no file".into(), |p| p.display().to_string());
         match (inner.source, &inner.desktop) {
-            (ColorSource::Brand, _) => "The vhrd brand colours.".into(),
+            (ColorSource::Brand, _) => "The vhrd brand colours: the red accent.".into(),
             (ColorSource::Fixed(c), _) => {
                 format!(
                     "The vhrd brand colours with the accent {}.",
@@ -152,7 +152,7 @@ impl Look {
                      when it switches; the vhrd brand colours where there is none",
                 );
             ui.selectable_value(&mut source, ColorSource::Brand, "Brand")
-                .on_hover_text("The vhrd brand colours, whatever the desktop's theme");
+                .on_hover_text("The vhrd brand colours with its red accent, whatever the desktop's theme");
             ui.selectable_value(&mut source, ColorSource::Fixed(fixed), "Fixed accent")
                 .on_hover_text("The vhrd brand colours with an accent of your own");
             if let ColorSource::Fixed(mut c) = source

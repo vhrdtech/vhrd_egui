@@ -763,8 +763,8 @@ categorical hues, identifier colours), `Space` (xs 2, s 4, m 8, l 12, xl 16, xxl
 (bar and row sizes per `Density`) and `Perforation`. `Tokens::apply` turns it into the egui style for one theme and
 stores it in ctx memory; widgets and helpers read it back with `Tokens::of_ui(ui)` (by the `Ui`'s dark / light
 visuals), never from globals. Colours are vhrd_brand (`web/palette.json`); deviations for a dense tool UI are
-listed in `ve_theme/src/tokens.rs`. Interaction (primary, focus, selection) is the brand CAN teal; red stays for
-crit / danger. Text is WCAG AA on every background (unit-tested); status colours always come with a text label.
+listed in `ve_theme/src/tokens.rs`. Interaction (primary, focus, selection) is the brand red, the brand's accent;
+crit / danger is a crimson apart from it, and the first chart series (`accent`) stays the CAN teal. Text is WCAG AA on every background (unit-tested); status colours always come with a text label.
 
 - ✅ **THM-1 theme-tokens**: `Tokens` fills a whole egui style from named colours, spacing, radii, strokes, shadows
   and type scale.
@@ -897,8 +897,9 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Refs: P2605#13nov-1624.
 - ✅ **THM-18 desktop-theme-colours**: `ColorSource` chooses where the colours come from: the desktop theme, the
   brand, or the brand with a fixed accent.
-  - `ColorSource` is a setting saved as `"desktop"`, `"brand"` (the default) or `"#rrggbb"`; serde behind the
-    `serde` feature.
+  - `ColorSource` is a setting saved as `"desktop"`, `"brand"` (the default: the brand set, its red accent) or
+    `"#rrggbb"`; serde behind the `serde` feature. A new app starts on the red brand whatever the desktop theme;
+    *Fixed accent* starts at the teal series colour.
   - *Desktop* reads omarchy's `colors.toml` (`omarchy_colors_path`, `DesktopColors::parse`): its accent goes into
     `accent`, `primary`, `focus` and the selection of both styles (`Tokens::with_accent`); its background,
     lighter background, foreground, dark foreground and selection into the style of its mode
@@ -915,7 +916,8 @@ crit / danger. Text is WCAG AA on every background (unit-tested); status colours
   - Tests: `desktop::tests` (`parses_omarchy_colors`, `the_setting_round_trips`, `desktop_colours_go_where_they_fit`,
     `every_source_keeps_the_contrast`), `look::tests` (`follows_the_file_and_falls_back_to_brand`,
     `the_watcher_applies_a_switch_by_itself`); `ve_app/tests/ui.rs` (`colours_follow_the_desktop_theme_and_the_setting`,
-    `snapshot_with_a_desktop_theme`: snapshot `shell_tokyo_night`).
+    `snapshot_with_a_desktop_theme`: snapshot `shell_tokyo_night`); `ve_shell/tests/it/chrome.rs`
+    (`a_new_app_starts_on_the_red_brand`).
 - ✅ **THM-21 figure-colour-pairs**: `Palette::figure` (`Figure` of `Pair`s: ink and fill) holds the kind colours of
   figures: blue, green, purple, teal, pink and neutral, the same values as the docs' figures (vhrd_zensical
   `vz-figures.css`, the WireWeaver `bits` fence) in dark and light; pink stands in for the docs' amber, an alert hue.
@@ -2550,12 +2552,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).
-  - Controls: `Item::button`, `Item::toggle` (report `BarOutput::clicked`), `Item::choice` (reports
-    `BarOutput::chosen`), `Item::popover` (the app's content, `BottomBar::content`; stays open on clicks inside, closes
   - Values and toggles: an item that only shows a value (link, recording, text, readout) has no hover ground and
     reads as a label. An item that opens a popover (messages, jobs, the fold, a choice, a popover item) is its toggle:
     a hover ground, a short `primary` line under it while open (`BarStyle::toggle_line_pitches`), a second click
     or Escape closes it. An `Item::toggle` that is on carries the same line; no item has a button frame.
+  - Controls: `Item::button`, `Item::toggle` (report `BarOutput::clicked`), `Item::choice` (reports
+    `BarOutput::chosen`), `Item::popover` (the app's content, `BottomBar::content`; stays open on clicks inside, closes
     on a click outside or Escape; picks, buttons and actions close it themselves), `Item::disabled_because` (muted,
     reachable by Tab, the reason in its tooltip).
   - Collapse ladder: message text, job label, recording size, readouts, then the left items fold into a "⌃ n" item that

@@ -109,7 +109,7 @@ pub enum ColorSource {
     /// The desktop theme (omarchy's `colors.toml`) when there is one: its accent in both styles, its
     /// background and text in the style of its mode; the brand colours where there is none.
     Desktop,
-    /// The vhrd brand colours: the default.
+    /// The vhrd brand colours, the red accent: the default.
     #[default]
     Brand,
     /// The brand colours with this accent.

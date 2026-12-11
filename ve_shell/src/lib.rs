@@ -17,7 +17,7 @@
 //! shell.save(storage_mut);
 //! ```
 //!
-//! [`Shell::new`] turns on the VHRD theme (`ve_theme::Look`: the brand colours by default, or the desktop
+//! [`Shell::new`] turns on the VHRD theme (`ve_theme::Look`: the brand colours with the red accent by default, or the desktop
 //! theme's, a setting in the Settings window, THM-18) and non-selectable labels (`ve_basics::setup_labels`) and restores the saved
 //! state.
 //!
