@@ -21,4 +21,4 @@ anstream.workspace = true
 anstyle.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
-ve_os = { path = "../ve_os", version = "0.57" }
+ve_os = { path = "../ve_os", version = "0.58" }

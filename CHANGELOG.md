@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-11
+
 ### Changed
 
 - `ve_theme`: the brand set's interaction colour (primary, focus, selection) is the brand red, not the CAN teal (THM-18).
