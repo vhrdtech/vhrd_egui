@@ -373,3 +373,55 @@ fn open_toggle_snapshots() {
         results.extend(h.take_snapshot_results());
     }
 }
+
+/// A click outside closes the popover without the focus ring (CHR-5) on the item in any frame; Escape brings the focus
+/// back to the item, for the keyboard.
+#[test]
+fn a_click_away_leaves_no_focus_ring() {
+    let mut h = harness(900.0, Theme::Dark, Density::Comfortable);
+    h.get_by_label("3 units").click();
+    h.run();
+    h.get_by_label("decoder · running");
+    let away = egui::pos2(450.0, 100.0);
+    h.hover_at(away);
+    h.step();
+    assert!(
+        !h.get_by_label("3 units").is_focused(),
+        "open: focus inside"
+    );
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: away,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+        assert!(
+            !h.get_by_label("3 units").is_focused(),
+            "no focus ring on the press or the release (pressed: {pressed})"
+        );
+    }
+    // The frame of the release, where the ring used to show.
+    h.snapshot("bar_click_away_dark");
+    for _ in 0..3 {
+        h.step();
+        assert!(
+            !h.get_by_label("3 units").is_focused(),
+            "no focus ring after a click away"
+        );
+    }
+    assert!(h.query_by_label("decoder · running").is_none());
+
+    h.get_by_label("3 units").focus();
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+    h.get_by_label("decoder · running");
+    h.key_press(Key::Escape);
+    h.run();
+    assert!(
+        h.get_by_label("3 units").is_focused(),
+        "Escape brings the focus back"
+    );
+}

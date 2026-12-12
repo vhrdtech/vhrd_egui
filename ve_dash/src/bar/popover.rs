@@ -20,7 +20,7 @@ type First = Option<Response>;
 
 /// Open the item's popover when it is clicked (or Enter is pressed on it); a second click or Escape closes it.
 /// The popover is no wider than the window; the keyboard focus goes into it when it opens and comes back to the
-/// item when it closes. Returns whether it is open after this frame.
+/// item when it closes from the keyboard. Returns whether it is open after this frame.
 pub(super) fn show(
     m: &Metrics,
     resp: &Response,
@@ -69,7 +69,9 @@ pub(super) fn show(
     {
         f.request_focus();
     }
-    if was_open && !open {
+    // Only a popover closed from the keyboard (Escape, Enter on an entry) gives the focus back: after a click the
+    // pointer is the user's tool, and a returned focus would paint the item's focus ring.
+    if was_open && !open && !ctx.input(|i| i.pointer.any_click()) {
         resp.request_focus();
     }
     open

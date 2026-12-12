@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_dash`: closing a bottom-bar popover with a click away no longer flashes the item's focus ring (CHR-5).
+
 ## [0.58.0] - 2026-12-11
 
 ### Changed
