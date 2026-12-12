@@ -2789,6 +2789,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     rest scroll.
   - Keys: Up, Down, Page Up, Page Down move; Enter runs; Tab fills in; Escape closes and gives the focus back. A
     disabled entry stays listed with its reason in the row, its tooltip and the footer.
+  - The frame it closes in shows the window as it is underneath, never the scrim without its sheet; a click that
+    closes it gives no focus back (`a_click_outside_closes_without_a_flash`, snapshot `palette_click_away_dark`).
   - Its selection plate glides on a key (CHR-20). A row under a moving pointer is selected before it is painted,
     and the plate jumps under it on that frame, so hover never lags the pointer. `ve_shell` opens it (CHR-22).
   - Code: `ve_theme/src/command_palette/` (`mod.rs`, `results.rs`, `draw.rs`, `gallery.rs`); the anchor in

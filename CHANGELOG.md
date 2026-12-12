@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - `ve_dash`: closing a bottom-bar popover with a click away no longer flashes the item's focus ring (CHR-5).
+- `ve_theme`: closing the command palette with a click no longer flashes the scrim over the window (CHR-19).
 
 ## [0.58.0] - 2026-12-11
 

@@ -249,7 +249,7 @@ pub struct PaletteState {
     anchor: Option<Anchor>,
     focus_input: bool,
     scroll: bool,
-    /// Gets the focus once the palette's modal layer is gone, the frame after it closed.
+    /// Gets the focus once the palette's modal layer is gone, the frame after it closed from the keyboard.
     focus_back: Option<Id>,
 }
 
@@ -374,7 +374,9 @@ impl<'a> CommandPalette<'a> {
             .order(egui::Order::Foreground)
             .fixed_pos(ctx.content_rect().min)
             .interactable(true);
-        ctx.memory_mut(|m| m.set_modal_layer(area.layer()));
+        let layer = area.layer();
+        ctx.memory_mut(|m| m.set_modal_layer(layer));
+        let start = ctx.graphics_mut(|g| g.entry(layer).next_idx());
         area.show(ctx, |ui| {
             ui.multiply_opacity(fade);
             let mut sheet = Sheet::new(ui, &tokens, id, &self, state, Some(anchor), fade);
@@ -382,7 +384,19 @@ impl<'a> CommandPalette<'a> {
             sheet.run(ui, &mut self, state, &mut out);
         });
         if out.closed {
+            // The frame it closes in shows the window as it is under the palette. What the palette painted
+            // before it knew is taken back: the scrim without its sheet flashed over the whole window.
+            ctx.graphics_mut(|g| {
+                let list = g.entry(layer);
+                for i in start.0..list.next_idx().0 {
+                    list.reset_shape(egui::layers::ShapeIdx(i));
+                }
+            });
             state.close();
+            // A click closed it: the pointer is the user's tool, and the focus back would ring the field.
+            if ctx.input(|i| i.pointer.any_click()) {
+                state.focus_back = None;
+            }
             ctx.request_repaint();
         }
         out

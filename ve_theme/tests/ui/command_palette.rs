@@ -605,3 +605,43 @@ fn the_hovered_row_is_selected_with_its_plate_on_the_same_frame() {
         "the plate is under the hovered row at once: {plate:?}, row {row:?}"
     );
 }
+
+/// The colour of the rendered pixel at `p` (points; the harness renders at one pixel per point).
+fn pixel(h: &mut Harness<'_>, p: Pos2) -> egui::Color32 {
+    let image = h.render().expect("the wgpu renderer");
+    let px = image.get_pixel(p.x as u32, p.y as u32).0;
+    egui::Color32::from_rgba_unmultiplied(px[0], px[1], px[2], px[3])
+}
+
+/// The frame a click outside closes the palette shows the window as it is underneath: no scrim without its
+/// sheet, which flashed over the whole window; the field does not take the focus (its ring) after a click.
+#[test]
+fn a_click_outside_closes_without_a_flash() {
+    let (mut h, seen) = harness(Theme::Dark, 1.0);
+    let bg = Tokens::dark().colors.bg;
+    let far = Pos2::new(1050.0, 400.0);
+    assert_eq!(pixel(&mut h, far), bg, "closed: the window's ground");
+    open(&mut h, &seen);
+    assert_ne!(pixel(&mut h, far), bg, "open: the scrim");
+    let p = Pos2::new(900.0, 500.0);
+    h.hover_at(p);
+    h.step();
+    h.drag_at(p);
+    h.step();
+    h.event(Event::PointerButton {
+        pos: p,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    h.step();
+    assert!(!seen.borrow().open, "the click closed it");
+    // The frame of the release, where the scrim used to show alone.
+    h.snapshot("palette_click_away_dark");
+    assert_eq!(pixel(&mut h, far), bg, "no scrim in the frame it closes");
+    h.run();
+    assert!(
+        !focused(&h, FIELD_LABEL),
+        "no focus ring on the field after a click"
+    );
+}
