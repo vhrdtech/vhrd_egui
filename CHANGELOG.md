@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_theme`: a rail's icons stand under the top bar's panel switch; `Chrome::rail_width` is 52 comfortable, 48 compact (CHR-6).
+
 ## [0.59.0] - 2026-12-13
 
 ### Added

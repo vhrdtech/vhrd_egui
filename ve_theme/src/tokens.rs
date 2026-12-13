@@ -295,7 +295,8 @@ pub struct Chrome {
     pub bar_button: f32,
     /// The logo mark's side (its clear space is 4 pt on every side, at every density).
     pub logo_mark: f32,
-    /// A side panel collapsed to its rail: that rail's width.
+    /// A side panel collapsed to its rail: that rail's width. Twice the top bar's edge ([`Space::l`]) plus
+    /// `bar_button`, so the rail's icons, centred in it, stand under the panel switch at the bar's end.
     pub rail_width: f32,
     /// A list row or a menu row's height.
     pub row: f32,
@@ -364,7 +365,7 @@ impl Chrome {
                 bottom_bar: 28.0,
                 bar_button: 28.0,
                 logo_mark: 24.0,
-                rail_width: 48.0,
+                rail_width: rail_width(28.0),
                 row: 28.0,
                 panel_header: 36.0,
                 text_field: 28.0,
@@ -398,7 +399,7 @@ impl Chrome {
                 bottom_bar: 24.0,
                 bar_button: 24.0,
                 logo_mark: 20.0,
-                rail_width: 40.0,
+                rail_width: rail_width(24.0),
                 row: 24.0,
                 panel_header: 28.0,
                 text_field: 24.0,
@@ -444,6 +445,12 @@ pub struct Tokens {
     pub perforation: Perforation,
     /// Durations and easing of every animation (THM-23).
     pub motion: crate::motion::Motion,
+}
+
+/// The rail's width for a bar button of `bar_button`: the top bar's edge ([`Space::l`]) on both sides of the
+/// button, so the centre of a rail at the window's edge is the centre of the panel switch at the bar's end.
+const fn rail_width(bar_button: f32) -> f32 {
+    2.0 * SPACE.l + bar_button
 }
 
 const fn rgb(hex: u32) -> Color32 {

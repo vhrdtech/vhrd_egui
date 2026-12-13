@@ -441,6 +441,7 @@ impl<'a> TopBar<'a> {
         let ctl = 3.0 * c.window_control;
         Widths {
             bar: cx.rect.width(),
+            // `Chrome::rail_width` follows it: a rail's icons stand under the panel switch
             edge: t.space.l,
             gap: t.space.m,
             drag: if drags { c.drag_min } else { 0.0 },

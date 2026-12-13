@@ -1,5 +1,5 @@
-//! The left panel's rail of tabs: each tab's icon as big as the top bar's switch of the panel, an SVG icon in its
-//! slots' colours, and a tab that is off drawn off with its reason on the hover card.
+//! The left panel's rail of tabs: each tab's icon as big as the top bar's switch of the panel and under it, an
+//! SVG icon in its slots' colours, and a tab that is off drawn off with its reason on the hover card.
 
 use egui::epaint::{Shape, TextShape};
 use egui::{Color32, Rect, TextureId, Theme, vec2};
@@ -174,4 +174,64 @@ fn an_off_tab_is_drawn_off_says_why_and_still_opens() {
         h.query_by_label("content of tape").is_some(),
         "a click still opens it"
     );
+}
+
+/// The centre x of the switch's glyph: the window frame it strokes inside `area`.
+fn switch_glyph_centre(h: &Harness<'_, Railed>, area: Rect) -> f32 {
+    h.output()
+        .shapes
+        .iter()
+        .find_map(|c| match &c.shape {
+            Shape::Rect(r) if r.stroke.width > 0.0 && area.contains_rect(r.rect) => {
+                Some(r.rect.center().x)
+            }
+            _ => None,
+        })
+        .expect("the switch strokes its window frame")
+}
+
+/// Every tab's icon on the rail, open and collapsed, both schemes: its button's centre and its painted icon's
+/// centre stand on the switch's vertical through its glyph's centre.
+#[test]
+fn the_rails_icons_stand_under_the_panels_switch() {
+    for theme in [Theme::Light, Theme::Dark] {
+        let mut h = harness(theme);
+        for shown in ["open", "collapsed"] {
+            let switch = button_rect(&h, "Left panel");
+            let x = switch.center().x;
+            assert_eq!(
+                switch_glyph_centre(&h, switch),
+                x,
+                "the switch's glyph is centred in its button, {shown}, {theme:?}"
+            );
+            for tab in ["Files", "Probe", OFF_TAB] {
+                let rect = button_rect(&h, tab);
+                assert_eq!(
+                    rect.center().x,
+                    x,
+                    "{tab}'s button {rect:?} under the switch {switch:?}, panel {shown}, {theme:?}"
+                );
+            }
+            for tab in ["Probe", OFF_TAB] {
+                for (r, _) in masks(&h, button_rect(&h, tab)) {
+                    assert_eq!(
+                        r.center().x,
+                        x,
+                        "{tab}'s icon {r:?} under the switch at {x}, panel {shown}, {theme:?}"
+                    );
+                }
+            }
+            let files = texts(&h, button_rect(&h, "Files"));
+            let [glyph] = &files[..] else {
+                panic!("the Files tab's glyph is one text: {files:?}");
+            };
+            let ink = glyph.visual_bounding_rect();
+            assert!(
+                (ink.center().x - x).abs() <= 0.5,
+                "the Files glyph {ink:?} under the switch at {x}, panel {shown}, {theme:?}"
+            );
+            crate::click(&mut h, "Left panel");
+            assert!(h.query_by_label("content of files").is_none());
+        }
+    }
 }
