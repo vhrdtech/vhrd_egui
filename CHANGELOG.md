@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-13
+
 ### Added
 
 - `ve_theme`: a side panel's icon may be an SVG icon with colour slots (`panel::Icon::Svg`, `From<&'static SvgIcon>`), drawn in the theme's slot colours on rows and the rail (CHR-6).
