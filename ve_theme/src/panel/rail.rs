@@ -7,7 +7,7 @@ use egui::{
 
 use super::glide;
 use super::model::Icon;
-use super::paint::{self, fill, focus_ring, key_chip};
+use super::paint::{self, Ink, fill, focus_ring, key_chip};
 use super::state::Side;
 use crate::{LightStyle, Tokens, Tone};
 
@@ -20,6 +20,8 @@ pub(crate) struct RailItem<'a> {
     pub light: Option<Tone>,
     pub unread: u32,
     pub active: bool,
+    /// Why it is off: drawn in `colors.off`, the reason on its hover card.
+    pub off: Option<&'a str>,
 }
 
 /// Draw `items` top down in `ui` (a rail-wide column); returns the index clicked.
@@ -31,7 +33,7 @@ pub(crate) fn items(
     side: Side,
     items: &[RailItem<'_>],
 ) -> Option<usize> {
-    let button = t.chrome.bar_button;
+    let button = button_side(t);
     let mut clicked = None;
     ui.add_space(t.space.s);
     // The active item's marker, under the items, glides from the first item's top (CHR-20).
@@ -82,6 +84,13 @@ pub(crate) fn items(
     clicked
 }
 
+/// A rail item's square: the bar's buttons' side, or more where the rail's icon needs it.
+pub(crate) fn button_side(t: &Tokens) -> f32 {
+    t.chrome
+        .bar_button
+        .max(t.chrome.rail_icon + 2.0 * t.space.xs)
+}
+
 /// One item: its ground, the active bar on the window's edge of the rail, the icon, then its unread pill or
 /// light in the top corner. `rects` the item's row and button.
 fn paint_item(
@@ -101,16 +110,20 @@ fn paint_item(
     if !item.active && r.hovered() {
         fill(p, rect, t.radius.m, t.colors.hover);
     }
-    let ink = if item.active || r.hovered() {
-        t.colors.text
+    // The top bar's buttons' inks (`topbar::parts::icon_button`), so an icon here reads as the panel's switch.
+    let ink = if item.off.is_some() {
+        Ink::Whole(t.colors.off)
+    } else if item.active || r.hovered() {
+        Ink::Slots(t.colors.text)
     } else {
-        t.colors.text_muted
+        Ink::Slots(t.colors.text_muted)
     };
     match item.icon {
-        Some(icon) => paint::icon(p, t, icon, rect.center(), t.space.xl, ink),
+        Some(icon) => paint::icon(p, t, icon, rect.center(), t.chrome.rail_icon, ink),
         None => {
+            let (Ink::Slots(color) | Ink::Whole(color)) = ink;
             let letter: String = item.name.chars().take(1).collect();
-            paint::text_in(p, rect, &letter, paint::text_font(t), ink);
+            paint::text_in(p, rect, &letter, paint::text_font(t), color);
         }
     }
     if item.unread > 0 {
@@ -142,6 +155,9 @@ fn card(ui: &mut Ui, t: &Tokens, item: &RailItem<'_>) {
     });
     if let Some(s) = item.summary {
         ui.label(RichText::new(s).color(t.colors.text_muted));
+    }
+    if let Some(why) = item.off {
+        ui.label(RichText::new(why).color(t.colors.warn));
     }
 }
 

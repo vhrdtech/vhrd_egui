@@ -330,24 +330,35 @@ impl IconImage {
     }
 
     fn paint_glyph(&self, painter: &Painter, tokens: &Tokens, glyph: &str, rect: Rect) {
-        // The icon family is bound from the frame after `install_fonts`; until then the proportional stack.
-        let family = FontFamily::Name(ICON_FAMILY.into());
-        let bound = painter
-            .ctx()
-            .fonts(|f| f.definitions().families.contains_key(&family));
-        let family = if bound {
-            family
-        } else {
-            FontFamily::Proportional
-        };
-        let font = FontId::new(rect.height(), family);
-        let galley =
-            painter.layout_no_wrap(glyph.to_owned(), font, self.slot_color(Slot::Ink, tokens));
-        // Centred on the glyph's own ink, not its line box (which carries the font's ascent and descent).
-        let pos = (rect.center() - galley.mesh_bounds.center().to_vec2())
-            .round_to_pixels(painter.pixels_per_point());
-        painter.galley(pos, galley, Color32::PLACEHOLDER);
+        paint_glyph(painter, glyph, rect, self.slot_color(Slot::Ink, tokens));
     }
+}
+
+/// Whether `glyph` is one glyph of the icon font: one character in Unicode's private use area, where the
+/// Phosphor glyphs sit.
+pub(crate) fn is_icon_glyph(glyph: &str) -> bool {
+    let mut chars = glyph.chars();
+    matches!((chars.next(), chars.next()), (Some(c), None) if ('\u{E000}'..='\u{F8FF}').contains(&c))
+}
+
+/// Paint the icon font's `glyph` as tall as `rect`, centred on its own ink, in `color`.
+pub(crate) fn paint_glyph(painter: &Painter, glyph: &str, rect: Rect, color: Color32) {
+    // The icon family is bound from the frame after `install_fonts`; until then the proportional stack.
+    let family = FontFamily::Name(ICON_FAMILY.into());
+    let bound = painter
+        .ctx()
+        .fonts(|f| f.definitions().families.contains_key(&family));
+    let family = if bound {
+        family
+    } else {
+        FontFamily::Proportional
+    };
+    let font = FontId::new(rect.height(), family);
+    let galley = painter.layout_no_wrap(glyph.to_owned(), font, color);
+    // Centred on the glyph's own ink, not its line box (which carries the font's ascent and descent).
+    let pos = (rect.center() - galley.mesh_bounds.center().to_vec2())
+        .round_to_pixels(painter.pixels_per_point());
+    painter.galley(pos, galley, Color32::PLACEHOLDER);
 }
 
 impl Widget for IconImage {

@@ -80,26 +80,43 @@ pub(crate) fn galley_at(
     rect
 }
 
-/// Draw `icon` in a square of side `side` centred on `center`.
-pub(crate) fn icon(
-    painter: &Painter,
-    t: &Tokens,
-    icon: &Icon,
-    center: Pos2,
-    side: f32,
-    color: Color32,
-) {
+/// How an icon's colours are given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ink {
+    /// The ink in this colour; an SVG icon's other slots in their tokens' colours.
+    Slots(Color32),
+    /// Every slot in this colour: an icon that is off.
+    Whole(Color32),
+}
+
+/// Draw `icon` in a square of side `side` centred on `center`: an icon font glyph and an SVG icon fill the
+/// square, another glyph is chrome text.
+pub(crate) fn icon(painter: &Painter, t: &Tokens, icon: &Icon, center: Pos2, side: f32, ink: Ink) {
+    let (Ink::Slots(color) | Ink::Whole(color)) = ink;
+    let rect = snap(painter, Rect::from_center_size(center, Vec2::splat(side)));
     match icon {
+        #[cfg(feature = "phosphor")]
+        Icon::Glyph(g) if crate::icons::is_icon_glyph(g) => {
+            crate::icons::paint_glyph(painter, g, rect, color);
+        }
         Icon::Glyph(g) => {
             let galley =
                 painter.layout_no_wrap(g.to_string(), FontId::monospace(t.chrome.text_size), color);
             let pos = snap_pos(painter, center - galley.size() * 0.5);
             painter.galley(pos, galley, color);
         }
-        Icon::Paint(p) => {
-            let rect = snap(painter, Rect::from_center_size(center, Vec2::splat(side)));
-            p(painter, rect, color);
+        #[cfg(feature = "icons")]
+        Icon::Svg(svg) => {
+            let mut image = crate::icons::IconImage::new(*svg).size(side);
+            image = match ink {
+                Ink::Slots(c) => image.ink(c),
+                Ink::Whole(c) => crate::icons::Slot::ALL
+                    .into_iter()
+                    .fold(image, |image, slot| image.color(slot, c)),
+            };
+            image.paint(painter, t, rect);
         }
+        Icon::Paint(p) => p(painter, rect, color),
     }
 }
 

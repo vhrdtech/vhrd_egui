@@ -17,11 +17,15 @@ impl<T: Clone + PartialEq + Hash + std::fmt::Debug> RowKey for T {}
 /// A painter for an icon: draws into the square it is given, in the colour it is given.
 pub type IconPainter = Arc<dyn Fn(&Painter, Rect, Color32) + Send + Sync>;
 
-/// A row's, group's or view's icon: a glyph of the monospace font stack, or a painter of the app's own.
+/// A row's, group's or view's icon: a glyph, an SVG icon with colour slots, or a painter of the app's own.
 #[derive(Clone)]
 pub enum Icon {
-    /// A glyph (`"∿"`, `"⚙"`), drawn centred in the icon square.
+    /// A glyph (`"∿"`, `"⚙"`, a Phosphor glyph of [`crate::icons::ph`]), drawn centred in the icon square, as tall
+    /// as it.
     Glyph(Cow<'static, str>),
+    /// An SVG icon whose slots take the theme's colours ([`crate::icons::SvgIcon`]); the colour given is its ink.
+    #[cfg(feature = "icons")]
+    Svg(&'static crate::icons::SvgIcon),
     /// The app paints it into the icon square, in the colour given.
     Paint(IconPainter),
 }
@@ -30,8 +34,17 @@ impl std::fmt::Debug for Icon {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Glyph(g) => write!(f, "Icon::Glyph({g:?})"),
+            #[cfg(feature = "icons")]
+            Self::Svg(s) => write!(f, "Icon::Svg({:?})", s.name),
             Self::Paint(_) => f.write_str("Icon::Paint(..)"),
         }
+    }
+}
+
+#[cfg(feature = "icons")]
+impl From<&'static crate::icons::SvgIcon> for Icon {
+    fn from(icon: &'static crate::icons::SvgIcon) -> Self {
+        Self::Svg(icon)
     }
 }
 
@@ -104,6 +117,7 @@ impl<K: RowKey> Row<K> {
                 _ => 0,
             },
             active: self.selected,
+            off: self.disabled_because.as_deref(),
         }
     }
 

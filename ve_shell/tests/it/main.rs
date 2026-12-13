@@ -9,6 +9,7 @@ mod body;
 mod chrome;
 mod nav;
 mod palette;
+mod rail;
 mod rehearse;
 mod resume;
 mod review;

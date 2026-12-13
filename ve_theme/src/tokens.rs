@@ -307,6 +307,9 @@ pub struct Chrome {
     pub text_size: f32,
     /// An icon's side in bars, rows and menus (CHR-7).
     pub icon: f32,
+    /// An icon's side on a side panel's rail: its live area, the middle 18 of the 24 units where the Phosphor
+    /// and SVG icons draw, is as wide as the panel switch's glyph, which fills `icon`.
+    pub rail_icon: f32,
     /// A tree row's indent per level.
     pub tree_indent: f32,
     /// A side panel's default width.
@@ -367,6 +370,7 @@ impl Chrome {
                 text_field: 28.0,
                 text_size: 13.0,
                 icon: 16.0,
+                rail_icon: 22.0,
                 tree_indent: 16.0,
                 side_panel_default: 264.0,
                 side_panel_min: 200.0,
@@ -400,6 +404,7 @@ impl Chrome {
                 text_field: 24.0,
                 text_size: 12.0,
                 icon: 16.0,
+                rail_icon: 22.0,
                 tree_indent: 12.0,
                 side_panel_default: 264.0,
                 side_panel_min: 200.0,

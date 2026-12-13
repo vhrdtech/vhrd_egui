@@ -393,6 +393,9 @@ pub(crate) fn tabs_panel(
         if let Some(text) = &t.summary {
             view = view.summary(text.clone());
         }
+        if let Some(why) = &t.off {
+            view = view.off(why.clone());
+        }
         if t.places && places.is_some() {
             view = view.list();
         }

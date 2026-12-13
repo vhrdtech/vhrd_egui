@@ -67,6 +67,8 @@ pub struct View {
     name: String,
     summary: Option<String>,
     unread: u32,
+    /// Why it is off ([`Self::off`]).
+    off: Option<String>,
     /// Its content is the panel's rows, not free content ([`Self::list`]).
     list: bool,
 }
@@ -79,6 +81,7 @@ impl View {
             name: name.into(),
             summary: None,
             unread: 0,
+            off: None,
             list: false,
         }
     }
@@ -100,6 +103,13 @@ impl View {
     /// An unread count on its rail icon.
     pub fn unread(mut self, n: u32) -> Self {
         self.unread = n;
+        self
+    }
+
+    /// Off for the reason `why`: its rail icon is drawn in `colors.off` and its hover card says why. A click still
+    /// opens it, so its content can say what would turn it on.
+    pub fn off(mut self, why: impl Into<String>) -> Self {
+        self.off = Some(why.into());
         self
     }
 }
@@ -479,6 +489,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 light: None,
                 unread: v.unread,
                 active: i == state.view,
+                off: v.off.as_deref(),
             })
             .collect();
         if let Some(i) = rail::items(
@@ -525,6 +536,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                         light: None,
                         unread: 0,
                         active: false,
+                        off: None,
                     }];
                     if rail::items(
                         ui,
@@ -553,7 +565,10 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                         side,
                         &items,
                     ) {
-                        out.clicked = rows.get(i).map(|r| r.key.clone());
+                        out.clicked = rows
+                            .get(i)
+                            .filter(|r| r.disabled_because.is_none())
+                            .map(|r| r.key.clone());
                     }
                 } else {
                     let items: Vec<RailItem<'_>> = groups
@@ -566,6 +581,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                             light: g.rail_light(),
                             unread: g.unread(),
                             active: g.rows.iter().any(any_selected),
+                            off: None,
                         })
                         .collect();
                     if let Some(i) = rail::items(

@@ -2592,6 +2592,10 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `RevealLink`: a click in the tree reveals the row in the view and back (unfold, scroll, a flash for
     `Chrome::flash_secs`, eased, slowed in slow motion), hover lights both; `_at` methods take the caller's clock. `show_ui` holds free content
     instead of rows; `ShellOptions::side_panel` is built on it.
+  - The rail draws each icon at `Chrome::rail_icon`, its live area as wide as the top bar's panel switch, in buttons
+    that fit it; ink muted at rest, the text colour hovered or picked, as on the switch. An `Icon` is a glyph, an SVG
+    icon with colour slots (`Icon::Svg`) or a painter. A row disabled with a reason, or a `View::off(why)`, is drawn
+    in the off colour with the reason on its card.
   - Code: `ve_theme/src/panel/`; the gallery's *Side panel* page (`PanelGallery`).
   - Tests: unit tests in `panel/model.rs`, `list.rs`, `state.rs`, `reveal.rs`; `ve_theme/tests/props/panel.rs`,
     `panel_edges.rs` (`panel_cost`, ignored), `panel_keyboard.rs`; `ve_app/tests/ui.rs`
@@ -2740,7 +2744,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     the panel. A floating panel keeps its rail.
   - `ve_theme::panel`: `SidePanel::show_view_ui` draws free content per view of form B1; `View::summary`.
   - `ve_theme::install_icon_font` gives the Phosphor glyphs to an app with text faces of its own.
-  - Tests: `ve_shell/tests/it/tabs.rs`.
+  - `Tab::off(why)`: the tab's icon is drawn in the off colour and its hover card says why; a click still picks it.
+  - Tests: `ve_shell/tests/it/tabs.rs`, `ve_shell/tests/it/rail.rs` (icon as big as the panel switch, an off tab).
   - Refs: zyablik's REVIEW-29.
 - ✅ **CHR-17 top-bar-panel-toggles**: each side panel's toggle at its end of the top bar is the panel's only
   control: a click steps it open, rail, hidden, open; its icon draws the state and animates between them.

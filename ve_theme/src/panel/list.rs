@@ -594,14 +594,21 @@ fn contents<K: RowKey>(
     }
     let mut x = ch.right();
     if let Some(icon) = &row.icon {
-        let side = t.space.xl;
+        let side = t.chrome.icon;
         let icon_ink = if row.selected && ink == Ink::Normal {
             // the picked row's icon in the accent, kept visible on the plate
             crate::contrast::ensure_contrast(t.colors.primary, t.colors.selection, color, 3.0)
         } else {
             t.colors.text_muted
         };
-        paint::icon(p, t, icon, pos2(x + side * 0.5, cy), side, icon_ink);
+        paint::icon(
+            p,
+            t,
+            icon,
+            pos2(x + side * 0.5, cy),
+            side,
+            paint::Ink::Slots(icon_ink),
+        );
         x += side + t.space.s;
     }
     let mut right = rect.right() - t.space.m;

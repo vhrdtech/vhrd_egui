@@ -61,6 +61,8 @@ pub struct Tab {
     pub(crate) name: String,
     pub(crate) summary: Option<String>,
     pub(crate) count: u32,
+    /// Why it is off ([`Self::off`]).
+    pub(crate) off: Option<String>,
     /// Its status light.
     pub(crate) light: Option<Tone>,
     /// The caption of the group it sits in, in a navigation list.
@@ -81,6 +83,7 @@ impl Tab {
             name: name.into(),
             summary: None,
             count: 0,
+            off: None,
             light: None,
             group: None,
             body: false,
@@ -92,6 +95,13 @@ impl Tab {
     /// holds the list of places, and the other tabs their own content beside it.
     pub fn places(mut self) -> Self {
         self.places = true;
+        self
+    }
+
+    /// Off for the reason `why`: its rail icon is drawn in the off colour and its hover card says why. A click
+    /// still picks it, so its content can say what would turn it on.
+    pub fn off(mut self, why: impl Into<String>) -> Self {
+        self.off = Some(why.into());
         self
     }
 

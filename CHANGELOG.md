@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: a side panel's icon may be an SVG icon with colour slots (`panel::Icon::Svg`, `From<&'static SvgIcon>`), drawn in the theme's slot colours on rows and the rail (CHR-6).
+- `ve_shell`: `Tab::off(why)` and `ve_theme`'s `View::off(why)`: the tab's icon is drawn in the off colour and its hover card says why; a click still picks it (CHR-16).
+
+### Changed
+
+- `ve_theme`: a side panel's rail draws each icon at `Chrome::rail_icon` (22), whose live area is as wide as the top bar's panel switch, and grows its buttons to fit; at rest an icon's ink is muted, hovered or picked it is the text colour, as on the switch. A row disabled with a reason is drawn off on the rail too, with the reason on its card, and its click is ignored (CHR-6).
+- `ve_theme`: a row's Phosphor icon is drawn in the icon face at `Chrome::icon`, not as 13 pt monospace text (CHR-6).
+- **Breaking:** `Chrome` gains `rail_icon`, and `panel::Icon` gains `Svg` with the `icons` feature (CHR-6).
+
 ## [0.58.1] - 2026-12-12
 
 ### Fixed
