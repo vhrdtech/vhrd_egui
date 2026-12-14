@@ -15,6 +15,8 @@
 //! - [`typography`]: the type scale on egui's text styles plus `title` and `caption` (THM-3).
 //! - [`UiExt`]: what `Style` cannot express — primary / danger buttons, section header, panel title bar,
 //!   toolbar, muted label, badge — each with its tooltip (THM-4).
+//! - [`ActionButton`]: a plain, primary, danger or icon button with its tooltip, off with the reason it says
+//!   (THM-49).
 //! - [`EmptyState`]: a view with nothing to show: a title, what will appear, the actions that fill it (THM-47).
 //! - [`ColorSource`]: where the colours come from, a setting: the desktop theme (omarchy's `colors.toml`,
 //!   [`DesktopColors`], [`Tokens::with_desktop`]), the brand, or a fixed accent ([`Tokens::with_accent`]);
@@ -56,6 +58,7 @@
 //! Colors come from vhrd_brand (`web/palette.json`, `tokens.css`). The bundled fonts are IBM Plex Sans and
 //! IBM Plex Mono, © IBM Corp., SIL Open Font License 1.1 (`fonts/LICENSE.txt`), which permits embedding.
 
+mod action_button;
 mod checklist;
 #[cfg(feature = "icons")]
 pub mod command_palette;
@@ -88,6 +91,7 @@ pub mod typography;
 mod ui_ext;
 pub mod window;
 
+pub use action_button::{ActionButton, ButtonRole};
 pub use checklist::checklist_item;
 pub use desktop::{ColorSource, DesktopColors, parse_hex, to_hex};
 pub use empty_state::{EMPTY_STATE_WIDTH_MAX, EmptyAction, EmptyState, EmptyStateResponse};

@@ -46,9 +46,9 @@ Show it disabled, never hide it; the tooltip says why and what would enable it, 
 the disabled item and the cause share a `hover_link` key:
 
 ```rust
-let r = ui
-    .add_enabled(node.running, egui::Button::new("Deploy"))
-    .on_disabled_hover_text(format!("not clickable: {} is stopped; start it first", node.name));
+let why_not = (!node.running).then(|| format!("not clickable: {} is stopped; start it first", node.name));
+let deploy = ve_theme::ActionButton::new("Deploy", "Deploys the build to the node");
+let r = ui.add(deploy.disabled_because(why_not));
 ve_basics::hover_link(ui, ("node", &node.name), &r); // the same key on the node's status light
 ```
 
@@ -230,10 +230,25 @@ A menu of actions (one click does one thing) stays a `menu_button`.
 
 ### Buttons, confirms and notices
 
-The guide's rules for button labels, prominence, confirms, toasts and alerts, and messages next to a field
-have no helper of their own yet: label buttons with a verb (`"Reset storage to defaults…"`), use
-`ve_theme::UiExt`'s primary and danger buttons for the prominent and the destructive one, and keep a validation
-message right under its field in `ui.tokens().colors.warn`.
+A button is a `ve_theme::ActionButton` (THM-49): its tooltip is an argument, `.primary()` makes it the prominent
+one, `.danger()` the filled destructive one, `ActionButton::icon(glyph, name, tooltip)` a glyph with a name for
+screen readers. `.disabled_because(why_not)` turns it off with the reason, whatever its role: it is hatched, never
+filled (THM-41), and says why on hover. `UiExt::primary_button` and `danger_button` are the short form of a button
+that is never off.
+
+```rust
+use ve_theme::ActionButton;
+
+let why_not = draft.is_empty().then_some("Nothing to save: the draft has no edits");
+let save = ActionButton::new("Save policy", "Puts the draft in force").primary();
+if ui.add(save.disabled_because(why_not)).clicked() {
+    store(&draft);
+}
+```
+
+The guide's rules for confirms, toasts and alerts, and messages next to a field have no helper of their own yet:
+label buttons with a verb (`"Reset storage to defaults…"`), and keep a validation message right under its field
+in `ui.tokens().colors.warn`.
 
 An editor that applies its edits only on Save (a policy, a form) keeps them in a `ve_basics::Draft` (BAS-16): the
 value in force, the draft, and up to `DRAFT_UNDO_MAX` steps of undo. Each `edit` that changes the draft is one

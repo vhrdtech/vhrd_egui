@@ -35,18 +35,31 @@ pub fn paint_disabled_hatch(
     radius: impl Into<CornerRadius>,
     labels: &[Rect],
 ) {
+    painter.extend(disabled_hatch(t, rect, radius.into(), labels));
+}
+
+/// The shapes [`paint_disabled_hatch`] paints, for a caller that places them under something drawn later.
+pub(crate) fn disabled_hatch(
+    t: &Tokens,
+    rect: Rect,
+    radius: CornerRadius,
+    labels: &[Rect],
+) -> Vec<Shape> {
     let color = hatch_color(t);
     let width = t.stroke.thin;
     let labels: Vec<Rect> = labels.iter().map(|r| r.expand(HATCH_CLEAR_PAD)).collect();
-    let lines = hatch_segments(rect, radius.into(), HATCH_PITCH, width * 0.5, &labels);
-    painter.extend(lines.into_iter().map(|l| {
-        let c = if l.under_label {
-            color.gamma_multiply(HATCH_UNDER_LABEL)
-        } else {
-            color
-        };
-        Shape::line_segment(l.points, Stroke::new(width, c))
-    }));
+    let lines = hatch_segments(rect, radius, HATCH_PITCH, width * 0.5, &labels);
+    lines
+        .into_iter()
+        .map(|l| {
+            let c = if l.under_label {
+                color.gamma_multiply(HATCH_UNDER_LABEL)
+            } else {
+                color
+            };
+            Shape::line_segment(l.points, Stroke::new(width, c))
+        })
+        .collect()
 }
 
 /// The colour of the hatch lines: the strong line colour, quiet enough to sit beside a muted label.
