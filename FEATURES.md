@@ -1240,17 +1240,6 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     themes, the same size off, inside a disabled `Ui`); snapshots `gallery_{dark,light}`.
   - Source: Scopewright `sw_devices_ui/src/list.rs` (`button`), `sw_actors_ui/src/policy.rs` (`icon`, `save`),
     `actors.rs` (`stop_all`), `waiting.rs` (`tab_ui`), `sw_devices_ui/src/roles.rs` (Remove).
-- ✅ **THM-51 confirm-button**: `ConfirmButton`: the helper for the ux-guide rule "a tap that throws work away
-  asks first". A click arms it in place, no popup: the question in plain words, a plain Cancel and the confirm in
-  the crit tone, never filled or prominent. Cancel or Escape disarms it; `show` returns whether the confirm was
-  clicked this frame. The armed state is transient, in egui memory under its id. Armed from the keyboard, the
-  focus moves to Cancel. `disabled_because` turns it off with the reason (THM-49); going off disarms it.
-  - `ActionButton::tone` gives a plain button a tone's ink; the confirm uses `Tone::Crit`.
-  - Code: `ve_theme/src/confirm_button.rs`, `action_button.rs` (`tone`). Gallery: the Buttons section.
-  - Tests: `ve_theme/tests/ui/confirm_button.rs` (arms in place, Cancel, Escape, confirm once, keyboard focus on
-    Cancel, off says why, crit and never filled in both themes); snapshots `confirm_button_armed_{dark,light}`.
-  - Source: Scopewright `sw_devices_ui/src/roles.rs` ("Remove…", then "Cancel" and "Confirm remove").
-
 - ✅ **THM-50 blink-in-place**: a thing that needs attention blinks in place (UX guide "Interruptions match their
   weight"). `motion::blink` is on for `Motion::blink_secs` (0.6 s) and off as long, for as long as it is called;
   every blink on screen keeps one phase. `motion::blink_after(ui, since)` blinks for `Motion::blink_for_secs` (8 s)
@@ -1265,6 +1254,25 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     `blink_asks_for_a_repaint_at_the_flip_and_stays_on_when_reduced`,
     `blink_after_blinks_for_its_run_then_stops_asking_for_repaints`); snapshots `gallery_dark` / `gallery_light`.
   - Source: Scopewright `crates/ui/sw_actors_ui/src/lib.rs` (`blink`) and `waiting.rs` (`Waiting::tab_badge`).
+
+- ✅ **THM-51 confirm-button**: `ConfirmButton`: the helper for the ux-guide rule "a tap that throws work away
+  asks first". A click arms it in place, no popup: the question in plain words, a plain Cancel and the confirm in
+  the crit tone, never filled or prominent. Cancel or Escape disarms it; `show` returns whether the confirm was
+  clicked this frame. The armed state is transient, in egui memory under its id. Armed from the keyboard, the
+  focus moves to Cancel. `disabled_because` turns it off with the reason (THM-49); going off disarms it.
+  - `ActionButton::tone` gives a plain button a tone's ink; the confirm uses `Tone::Crit`.
+  - Code: `ve_theme/src/confirm_button.rs`, `action_button.rs` (`tone`). Gallery: the Buttons section.
+  - Tests: `ve_theme/tests/ui/confirm_button.rs` (arms in place, Cancel, Escape, confirm once, keyboard focus on
+    Cancel, off says why, crit and never filled in both themes); snapshots `confirm_button_armed_{dark,light}`.
+  - Source: Scopewright `sw_devices_ui/src/roles.rs` ("Remove…", then "Cancel" and "Confirm remove").
+
+- ✅ **THM-52 group-as-card**: a `props::Group` may stand as a card. `Group::raised` fills it with
+  `surface_raised` instead of `surface`. `Group::edge(Option<Tone>)` draws its edge thick, in the tone's colour
+  while one is set and in the line colour while `None`, so an edge that comes and goes moves nothing.
+  - Code: `ve_theme/src/props.rs` (`Group`); gallery `ve_theme/src/gallery.rs` (`cards_ui`, "Card groups").
+  - Tests: `ve_theme/tests/props/group.rs`, snapshots `props_dark` / `props_light`.
+  - Source: Scopewright `crates/ui/sw_devices_ui/src/list.rs` (the device card) and
+    `crates/ui/sw_actors_ui/src/approvals.rs` (`card`: a waiting call's edge lit in the warn colour).
 
 ## Widget frame (`FRM`)
 

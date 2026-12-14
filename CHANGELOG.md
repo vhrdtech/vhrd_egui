@@ -17,6 +17,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `motion::blink` and `motion::blink_after` blink a thing in place, steady under reduced motion (THM-50).
 - `ve_theme`: `ConfirmButton`, a button that asks in place, with Cancel and a crit confirm, before it acts (THM-51).
 - `ve_theme`: `ActionButton::tone` colours a plain button's label in a tone's ink (THM-51).
+- `ve_theme`: `props::Group::raised` and `Group::edge(Option<Tone>)` make a group a card with a toned edge (THM-52).
 
 ### Changed
 

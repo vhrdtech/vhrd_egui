@@ -208,6 +208,15 @@ if let Some(label) = &r.committed
 }
 ```
 
+A card standing on a panel (a device in a list, a call waiting for an answer) is a `Group` too (THM-52):
+`.raised()` fills it a step lighter, `.edge(Option<Tone>)` draws a thick edge in a tone while it is set. The
+edge keeps its width when the tone goes, so a lit edge moves nothing:
+
+```rust
+Group::untitled().raised().show(ui, |ui| device_card(ui, &device));
+Group::untitled().raised().edge(lit.then_some(Tone::Warn)).show(ui, |ui| approval(ui, &call));
+```
+
 An app that keeps egui's own style elsewhere calls `ve_theme::props::style_ui(ui)` at the top of the panel.
 
 ## Controls, menus and dialogs ([guide §7](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#7-controls-menus-and-dialogs))

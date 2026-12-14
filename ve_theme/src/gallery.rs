@@ -564,6 +564,10 @@ impl PropsGallery {
                                 }
                             });
                     });
+                SubPane::new("Card groups")
+                    .summary("raised, edged")
+                    .tooltip("Groups as cards: a raised fill, a thick edge in a tone")
+                    .show(ui, cards_ui);
                 crate::props::tag_field_gallery(ui, &mut self.tags);
                 #[cfg(feature = "phosphor")]
                 crate::props::card_picker_gallery(ui, &mut self.card);
@@ -585,6 +589,27 @@ impl PropsGallery {
                     });
             });
     }
+}
+
+/// Groups as cards (THM-52): a raised one with a title, a raised one with a thick edge in the warn tone, and the
+/// same edge without a tone.
+fn cards_ui(ui: &mut Ui) {
+    use crate::props::{Group, hint};
+    Group::new("Raised")
+        .tooltip("Group::raised: a card standing on the panel, a step lighter than a group")
+        .raised()
+        .show(ui, |ui| {
+            hint(ui, "A device in a list: its names, identity, commands")
+        });
+    Group::untitled()
+        .raised()
+        .edge(Some(Tone::Warn))
+        .show(ui, |ui| {
+            hint(ui, "Edge in the warn tone: a call waiting for an answer")
+        });
+    Group::untitled().raised().edge(None).show(ui, |ui| {
+        hint(ui, "The same edge off: as wide, in the line colour")
+    });
 }
 
 /// The path fields (THM-32): label and browse, a folded middle, other separators, a disabled one.

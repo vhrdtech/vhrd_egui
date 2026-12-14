@@ -472,8 +472,28 @@ fn chevron(ui: &Ui, center: egui::Pos2, size: f32, openness: f32, color: Color32
 
 /// A rounded box a step lighter than its [`SubPane`], with a quiet title: a few properties that belong together
 /// (the three of a placement, the knobs of the view).
+///
+/// [`raised`](Self::raised) fills it a step lighter still, a card on a panel; [`edge`](Self::edge) draws its
+/// edge thick, in a [`Tone`] while that is set.
+///
+/// ```ignore
+/// Group::untitled().raised().show(ui, |ui| device_card(ui, device));
+/// // a card waiting for an answer: its edge lit in the warn tone while `lit`
+/// Group::untitled().raised().edge(lit.then_some(Tone::Warn)).show(ui, |ui| approval(ui, call));
+/// ```
 pub struct Group {
     title: Option<(String, Option<WidgetText>)>,
+    raised: bool,
+    edge: Edge,
+}
+
+/// How a [`Group`]'s edge is drawn.
+#[derive(Clone, Copy)]
+enum Edge {
+    /// A thin line, the default.
+    Thin,
+    /// A thick edge in the tone's colour, in the line colour without one.
+    Thick(Option<Tone>),
 }
 
 impl Group {
@@ -481,12 +501,18 @@ impl Group {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             title: Some((title.into(), None)),
+            raised: false,
+            edge: Edge::Thin,
         }
     }
 
     /// A group without a title.
     pub fn untitled() -> Self {
-        Self { title: None }
+        Self {
+            title: None,
+            raised: false,
+            edge: Edge::Thin,
+        }
     }
 
     /// What the group holds, on hover of its title.
@@ -497,12 +523,39 @@ impl Group {
         self
     }
 
+    /// Fill it with `surface_raised` instead of `surface`: a card standing on a panel (a device in a list).
+    #[must_use]
+    pub fn raised(mut self) -> Self {
+        self.raised = true;
+        self
+    }
+
+    /// A thick edge: in `tone`'s colour while it is `Some`, in the line colour while `None`. The edge keeps its
+    /// width both ways, so an edge that comes and goes (a blink) moves nothing.
+    #[must_use]
+    pub fn edge(mut self, tone: Option<Tone>) -> Self {
+        self.edge = Edge::Thick(tone);
+        self
+    }
+
     /// Draw the group around `add_body`.
     pub fn show<R>(self, ui: &mut Ui, add_body: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
         let t = Tokens::of_ui(ui);
+        let fill = if self.raised {
+            t.colors.surface_raised
+        } else {
+            t.colors.surface
+        };
+        let stroke = match self.edge {
+            Edge::Thin => Stroke::new(t.stroke.thin, t.colors.line),
+            Edge::Thick(tone) => Stroke::new(
+                t.stroke.thick,
+                tone.map_or(t.colors.line, |tone| tone.color(&t)),
+            ),
+        };
         Frame::new()
-            .fill(t.colors.surface)
-            .stroke(Stroke::new(t.stroke.thin, t.colors.line))
+            .fill(fill)
+            .stroke(stroke)
             .corner_radius(CornerRadius::same(t.radius.m))
             .inner_margin(Margin::same(t.space.m as i8))
             .show(ui, |ui| {
