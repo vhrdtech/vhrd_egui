@@ -16,7 +16,8 @@
 //! - [`UiExt`]: what `Style` cannot express — primary / danger buttons, section header, panel title bar,
 //!   toolbar, muted label, badge — each with its tooltip (THM-4).
 //! - [`ActionButton`]: a plain, primary, danger or icon button with its tooltip, off with the reason it says
-//!   (THM-49).
+//!   (THM-49). [`ConfirmButton`]: a button that asks in place, with Cancel and a crit confirm, before it throws
+//!   work away (THM-51).
 //! - [`EmptyState`]: a view with nothing to show: a title, what will appear, the actions that fill it (THM-47).
 //! - [`ColorSource`]: where the colours come from, a setting: the desktop theme (omarchy's `colors.toml`,
 //!   [`DesktopColors`], [`Tokens::with_desktop`]), the brand, or a fixed accent ([`Tokens::with_accent`]);
@@ -62,6 +63,7 @@ mod action_button;
 mod checklist;
 #[cfg(feature = "icons")]
 pub mod command_palette;
+mod confirm_button;
 pub mod contrast;
 mod desktop;
 mod empty_state;
@@ -93,6 +95,7 @@ pub mod window;
 
 pub use action_button::{ActionButton, ButtonRole};
 pub use checklist::checklist_item;
+pub use confirm_button::{CONFIRM_CANCEL, ConfirmButton, ConfirmResponse};
 pub use desktop::{ColorSource, DesktopColors, parse_hex, to_hex};
 pub use empty_state::{EMPTY_STATE_WIDTH_MAX, EmptyAction, EmptyState, EmptyStateResponse};
 #[cfg(all(feature = "fonts", feature = "phosphor"))]

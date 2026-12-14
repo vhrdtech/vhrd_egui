@@ -6,7 +6,7 @@
 
 use egui::{Color32, Frame, Margin, RichText, Theme, Ui};
 
-use crate::{ActionButton, Tokens, Tone, UiExt};
+use crate::{ActionButton, ConfirmButton, Tokens, Tone, UiExt};
 
 /// The side panel page (CHR-6).
 pub use crate::panel::PanelGallery;
@@ -23,6 +23,7 @@ pub struct Gallery {
     combo: usize,
     toggle: bool,
     selected: usize,
+    removed: u32,
     motion: crate::motion::MotionDemo,
 }
 
@@ -37,6 +38,7 @@ impl Default for Gallery {
             combo: 0,
             toggle: true,
             selected: 1,
+            removed: 0,
             motion: crate::motion::MotionDemo::default(),
         }
     }
@@ -115,7 +117,7 @@ impl Gallery {
 
         ui.section_header(
             "Buttons",
-            "Plain egui buttons, the UiExt buttons (THM-4), and buttons off with their reason (THM-49)",
+            "Plain egui buttons, the UiExt buttons (THM-4), buttons off with their reason (THM-49), the confirm button (THM-51)",
         );
         ui.horizontal(|ui| {
             ui.primary_button("Save", "Primary button: the one main action of a view");
@@ -136,6 +138,22 @@ impl Gallery {
                     .disabled_because(why),
             );
             ui.add(ActionButton::icon("×", "Close", "Icon button, off").disabled_because(why));
+        });
+        ui.horizontal(|ui| {
+            let asked = ConfirmButton::new(
+                "gallery_remove",
+                "Remove…",
+                "Confirm button (THM-51): a click asks in place before the role is removed",
+            )
+            .question("Remove bench-psu? Its device gets a new role when it comes back.")
+            .confirm("Confirm remove", "Removes the role bench-psu")
+            .show(ui);
+            if asked.confirmed {
+                self.removed += 1;
+            }
+            if self.removed > 0 {
+                ui.muted_label(format!("removed {} times", self.removed));
+            }
         });
         crate::gradient_button::gallery(ui);
         ui.horizontal(|ui| {

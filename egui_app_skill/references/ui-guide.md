@@ -224,9 +224,28 @@ if ui.add(save.disabled_because(why_not)).clicked() {
 }
 ```
 
-The guide's rules for confirms, undo, toasts and alerts, and messages next to a field have no helper of their own
-yet: label buttons with a verb (`"Reset storage to defaults…"`), and keep a validation message right under its
-field in `ui.tokens().colors.warn`.
+`ve_theme::ConfirmButton` (THM-51) is the helper for the rule "a tap that throws work away asks first". The
+first click arms it in place, with no popup: the question in plain words, a plain Cancel and the confirm in the
+crit tone, never filled or prominent. Cancel or Escape disarms it, and `show` returns whether it was confirmed
+this frame. Its armed state lives in egui memory under its id salt: give each row its own. It takes
+`.disabled_because(why_not)` as an `ActionButton` does.
+
+```rust
+use ve_theme::ConfirmButton;
+
+let asked = ConfirmButton::new(("remove", &name), "Remove…", "Takes this role out of the session")
+    .question(format!("Remove {name}? Its device gets a new role when it comes back."))
+    .confirm("Confirm remove", "Takes this role out of the session")
+    .disabled_because(busy.then_some("The last command for this role is still on its way"))
+    .show(ui);
+if asked.confirmed {
+    remove(&name);
+}
+```
+
+The guide's rules for undo, toasts and alerts, and messages next to a field have no helper of their own yet: label
+buttons with a verb (`"Reset storage to defaults…"`), and keep a validation message right under its field in
+`ui.tokens().colors.warn`.
 
 ## Speed, state and errors ([guide §9](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#9-speed-state-and-errors))
 
