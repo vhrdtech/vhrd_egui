@@ -178,8 +178,15 @@ pub(crate) fn source(m: &Mapping) -> Option<Source> {
 }
 
 /// The page size.
+#[cfg(unix)]
 pub(crate) fn page_bytes() -> u64 {
     rustix::param::page_size() as u64
+}
+
+/// Not on Unix: no pagemap to read, so x86_64's 4 KiB, which only the parsers use.
+#[cfg(not(unix))]
+pub(crate) fn page_bytes() -> u64 {
+    4096
 }
 
 /// The process's own mappings and its pagemap.

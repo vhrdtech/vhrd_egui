@@ -10,13 +10,18 @@
 //! [`WatcherSettings::read_every`], for the Debug window. Dropping [`Watcher`] stops the thread. With the feature
 //! `fakes`, `Watcher::fake` watches a `FakePsi` instead, which a test fires by hand.
 
+#[cfg(unix)]
 use std::fs::{File, OpenOptions};
+#[cfg(unix)]
 use std::io::Write as _;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
 use rustix::event::{PollFd, PollFlags, Timespec};
 
 use super::Pressure;
@@ -75,6 +80,7 @@ impl Trigger {
 
     /// The bytes written: the line and a NUL. `/proc/pressure/*` replaces the last byte written with a NUL, so
     /// without one it would cut the window's last digit.
+    #[cfg(unix)]
     fn bytes(&self) -> Vec<u8> {
         let mut bytes = self.line().into_bytes();
         bytes.push(0);
@@ -181,6 +187,7 @@ impl Shared {
         f(&mut self.snapshot.lock().unwrap_or_else(PoisonError::into_inner));
     }
 
+    #[cfg(unix)]
     fn wake(&self) {
         let wake = self
             .wake
@@ -194,6 +201,7 @@ impl Shared {
 }
 
 /// How the thread waits on a source.
+#[cfg(unix)]
 #[derive(Clone, Copy)]
 enum Wait {
     /// A PSI trigger: `POLLPRI`.
@@ -203,6 +211,7 @@ enum Wait {
     Readable,
 }
 
+#[cfg(unix)]
 struct Source {
     file: File,
     wait: Wait,
@@ -214,11 +223,13 @@ struct Source {
 pub struct Watcher {
     shared: Arc<Shared>,
     /// Its other end is in the thread's poll set: dropping this one hangs it up.
+    #[cfg(unix)]
     _stop: Option<UnixStream>,
 }
 
 impl Watcher {
     /// Set `settings.trigger` on the machine's and the own cgroup's pressure file and watch them.
+    #[cfg(unix)]
     pub fn start(settings: &WatcherSettings) -> Self {
         let cgroup = crate::Cgroup::of_self()
             .map(|c| c.dir().join("memory.pressure"))
@@ -236,7 +247,27 @@ impl Watcher {
         Self::watch(states, sources, settings.read_every)
     }
 
+    /// Not on Unix: pressure stall information is Linux's, so every source is off and no thread starts.
+    #[cfg(not(unix))]
+    pub fn start(_settings: &WatcherSettings) -> Self {
+        let shared = Arc::new(Shared::default());
+        shared.update(|s| {
+            s.sources = [Scope::System, Scope::Cgroup]
+                .into_iter()
+                .map(|scope| SourceState {
+                    scope,
+                    path: "?".to_owned(),
+                    watch: Watch::Off("no pressure stall information on this OS".to_owned()),
+                    edges: 0,
+                    reading: None,
+                })
+                .collect();
+        });
+        Self { shared }
+    }
+
     /// Watch `sources`, the armed ones of `states` in their order.
+    #[cfg(unix)]
     fn watch(states: Vec<SourceState>, sources: Vec<Source>, read_every: Duration) -> Self {
         let slots: Vec<usize> = (0..states.len())
             .filter(|&i| states[i].watch == Watch::Armed)
@@ -302,7 +333,7 @@ impl Watcher {
     }
 
     /// Watch a [`FakePsi`] through the real thread instead of the kernel's files.
-    #[cfg(any(test, feature = "fakes"))]
+    #[cfg(all(unix, any(test, feature = "fakes")))]
     pub fn fake(read_every: Duration) -> (Self, FakePsi) {
         let (ours, theirs) = match UnixStream::pair() {
             Ok(pair) => pair,
@@ -340,12 +371,12 @@ impl Watcher {
 }
 
 /// A pressure source a test fires by hand ([`Watcher::fake`]); dropping it closes the source.
-#[cfg(any(test, feature = "fakes"))]
+#[cfg(all(unix, any(test, feature = "fakes")))]
 pub struct FakePsi {
     stream: Option<UnixStream>,
 }
 
-#[cfg(any(test, feature = "fakes"))]
+#[cfg(all(unix, any(test, feature = "fakes")))]
 impl FakePsi {
     /// Report one edge.
     ///
@@ -359,6 +390,7 @@ impl FakePsi {
 }
 
 /// Open `path` and write the trigger into it.
+#[cfg(unix)]
 fn arm(
     scope: Scope,
     path: Result<PathBuf, String>,
@@ -409,10 +441,12 @@ fn arm(
     }
 }
 
+#[cfg(unix)]
 fn read(path: &Path) -> Result<Pressure, String> {
     super::read_pressure(path).map_err(|e| e.to_string())
 }
 
+#[cfg(unix)]
 fn timespec(d: Duration) -> Timespec {
     Timespec {
         tv_sec: i64::try_from(d.as_secs()).unwrap_or(i64::MAX),
@@ -422,6 +456,7 @@ fn timespec(d: Duration) -> Timespec {
 
 /// The thread: poll the sources and the stop socket, count edges, read averages on time. `slots` holds each
 /// source's index into the snapshot's sources.
+#[cfg(unix)]
 fn listen(
     shared: &Shared,
     stop: &UnixStream,
@@ -498,7 +533,7 @@ fn listen(
 }
 
 /// Read what a fake sent; `false` when it hung up.
-#[cfg(any(test, feature = "fakes"))]
+#[cfg(all(unix, any(test, feature = "fakes")))]
 fn drain(file: &mut File) -> bool {
     use std::io::Read as _;
 
@@ -506,7 +541,7 @@ fn drain(file: &mut File) -> bool {
     matches!(file.read(&mut buf), Ok(n) if n > 0)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

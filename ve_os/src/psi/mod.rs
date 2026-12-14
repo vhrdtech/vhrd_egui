@@ -2,14 +2,12 @@
 //! cgroup's `memory.pressure`.
 //!
 //! One read of the averages, for a decision at one moment (whether to prefetch now); the edges as they happen
-//! from a [`Watcher`] (Unix), whose thread waits on PSI triggers.
+//! from a [`Watcher`], whose thread waits on PSI triggers; elsewhere it reports every source off.
 
-#[cfg(unix)]
 mod trigger;
 
 #[cfg(all(unix, any(test, feature = "fakes")))]
 pub use trigger::FakePsi;
-#[cfg(unix)]
 pub use trigger::{Scope, Snapshot, SourceState, Stall, Trigger, Watch, Watcher, WatcherSettings};
 
 use std::path::Path;

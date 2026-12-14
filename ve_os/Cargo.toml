@@ -20,6 +20,9 @@ fakes = []
 
 [dependencies]
 egui = { workspace = true, optional = true }
+
+# Unix only: procfs, PSI triggers and Hyprland are Linux's
+[target.'cfg(unix)'.dependencies]
 # the kernel's clock tick for CPU times in /proc/PID/stat, poll for PSI triggers; pure Rust (linux-raw-sys), no libc
 rustix = { workspace = true, features = ["event"] }
 # Hyprland's JSON answers (`hyprland`)

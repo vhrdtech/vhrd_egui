@@ -92,8 +92,15 @@ pub fn read_stat(path: &Path) -> Result<TaskStat, ReadError> {
 }
 
 /// The kernel's clock ticks per second, the unit of the CPU times in stat files (100 on common Linux builds).
+#[cfg(unix)]
 pub fn clock_ticks_per_second() -> u64 {
     rustix::param::clock_ticks_per_second()
+}
+
+/// Not on Unix: no stat file to read, so Linux's common 100, which only the parsers use.
+#[cfg(not(unix))]
+pub fn clock_ticks_per_second() -> u64 {
+    100
 }
 
 /// The faults of the thread that opened it, read without allocating: for a counter per frame.
