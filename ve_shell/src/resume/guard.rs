@@ -44,9 +44,11 @@ pub struct ResumeGuard {
     settings: ResumeSettings,
     tracker: Option<Tracker>,
     facts: Facts,
-    /// The listener, once looked for.
+    /// The listener, once looked for. Hyprland is a Linux compositor: Unix only.
+    #[cfg(unix)]
     hyprland: Option<Option<ve_os::hyprland::Hyprland>>,
     /// The hook that starts an early prefetch is on the listener.
+    #[cfg(unix)]
     hooked: bool,
     /// The wake-up asked for, so a frame asks again only for an earlier one.
     wake_at: Option<Instant>,
@@ -98,7 +100,9 @@ impl ResumeGuard {
             settings,
             tracker: None,
             facts: Facts::default(),
+            #[cfg(unix)]
             hyprland: None,
+            #[cfg(unix)]
             hooked: false,
             wake_at: None,
             machine: Machine::new(),
@@ -144,12 +148,18 @@ impl ResumeGuard {
             match (settings.prefetch, &self.prefetcher) {
                 (None, _) => {
                     self.prefetcher = None;
-                    self.hooked = false;
+                    #[cfg(unix)]
+                    {
+                        self.hooked = false;
+                    }
                 }
                 (Some(p), Some(prefetcher)) => prefetcher.set_settings(p),
                 (Some(p), None) => {
                     self.prefetcher = Some(Prefetcher::new(p));
-                    self.hooked = false;
+                    #[cfg(unix)]
+                    {
+                        self.hooked = false;
+                    }
                 }
             }
         }
@@ -313,6 +323,32 @@ impl ResumeGuard {
     fn presence_frame(&mut self, ctx: &egui::Context, fresh_input: bool) {
         let now = Instant::now();
         let settings = self.settings;
+        #[cfg(unix)]
+        self.hyprland_frame(ctx);
+        let input =
+            fresh_input && ctx.input(|i| i.pointer.is_moving() || i.events.iter().any(is_input));
+        if input {
+            self.facts.last_input = Some(now);
+        }
+        self.facts.viewport = ctx.input(|i| {
+            i.raw
+                .viewports
+                .get(&ViewportId::ROOT)
+                .map(ViewportFacts::from)
+                .unwrap_or_default()
+        });
+        let tracker = self.tracker.get_or_insert_with(|| Tracker::new(now));
+        tracker.update(now, &self.facts, &settings.presence);
+        if let Some(wait) = tracker.next_change_in(now, &self.facts, &settings.presence) {
+            self.wake(ctx, now, wait);
+        }
+    }
+
+    /// Hyprland's part of the presence: the listener, connected on the first frame that asks for it, with the
+    /// early prefetch on its hook, and the desktop's facts.
+    #[cfg(unix)]
+    fn hyprland_frame(&mut self, ctx: &egui::Context) {
+        let settings = self.settings;
         if settings.hyprland && self.hyprland.is_none() {
             self.hyprland = Some(ve_os::hyprland::for_context(ctx));
         }
@@ -327,29 +363,12 @@ impl ResumeGuard {
             });
             self.hooked = true;
         }
-        let input =
-            fresh_input && ctx.input(|i| i.pointer.is_moving() || i.events.iter().any(is_input));
-        if input {
-            self.facts.last_input = Some(now);
-        }
-        self.facts.viewport = ctx.input(|i| {
-            i.raw
-                .viewports
-                .get(&ViewportId::ROOT)
-                .map(ViewportFacts::from)
-                .unwrap_or_default()
-        });
         self.facts.desktop = self
             .hyprland
             .as_ref()
             .and_then(Option::as_ref)
             .filter(|_| settings.hyprland)
             .and_then(ve_os::hyprland::Hyprland::desktop);
-        let tracker = self.tracker.get_or_insert_with(|| Tracker::new(now));
-        tracker.update(now, &self.facts, &settings.presence);
-        if let Some(wait) = tracker.next_change_in(now, &self.facts, &settings.presence) {
-            self.wake(ctx, now, wait);
-        }
     }
 
     /// Wake in `wait`, unless an earlier wake-up is asked for already.

@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_os`, `ve_shell` and `ve_pinch` build for Windows; there the pressure watcher reports every source off (OS-6).
+
 ## [0.59.1] - 2026-12-13
 
 ### Fixed

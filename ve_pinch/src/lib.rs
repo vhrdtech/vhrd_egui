@@ -69,6 +69,10 @@ impl Pinch {
 #[derive(Debug)]
 struct Steps {
     /// The scale of the pinch at its last step; none between pinches.
+    #[cfg_attr(
+        all(not(target_os = "linux"), not(test)),
+        expect(dead_code, reason = "only the Wayland reader steps a pinch")
+    )]
     last: Option<f64>,
     /// The zoom since it was last taken: the product of the steps.
     pending: f64,
@@ -85,11 +89,19 @@ impl Default for Steps {
 
 impl Steps {
     /// A pinch began: its scale is 1.
+    #[cfg_attr(
+        all(not(target_os = "linux"), not(test)),
+        expect(dead_code, reason = "only the Wayland reader steps a pinch")
+    )]
     fn begin(&mut self) {
         self.last = Some(1.0);
     }
 
     /// The pinch is at `scale` times its size when it began; a step outside a pinch, or not positive, is dropped.
+    #[cfg_attr(
+        all(not(target_os = "linux"), not(test)),
+        expect(dead_code, reason = "only the Wayland reader steps a pinch")
+    )]
     fn update(&mut self, scale: f64) {
         if let Some(last) = self.last.filter(|l| *l > 0.0)
             && scale > 0.0
@@ -101,6 +113,10 @@ impl Steps {
     }
 
     /// The pinch ended, done or cancelled: what it zoomed stays.
+    #[cfg_attr(
+        all(not(target_os = "linux"), not(test)),
+        expect(dead_code, reason = "only the Wayland reader steps a pinch")
+    )]
     fn end(&mut self) {
         self.last = None;
     }
