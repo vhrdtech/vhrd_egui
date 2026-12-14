@@ -219,7 +219,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Typed layered settings in `ve_settings`, the form generated from the schema with the disabled-says-why and nothing-hidden rules, the same schema the config portal uses.
   - Why: no form written by hand per setting, and the app and the portal never disagree.
   - Example: a `max_rows: u32` field with its doc line becomes a number box with that tooltip in both places.
-  - Built now: the panel the form goes into, `ve_theme::settings` (CHR-10): categories, search across every setting, a description per row, Reset with Undo, problems inline. Apps declare their rows by hand until the schema exists.
+  - Built now: the panel the form goes into, `ve_theme::settings` (CHR-10): categories, search across every setting, a description per row, Reset with Undo, problems inline. `ve_settings` (CHR-35) makes the rows from the typed layered settings of vhrd_cli's `vc_settings`: the doc line, the value with its origin, the problem, Reset, why a variable or flag fixes it; a yes or no is a switch, the rest a text field. Still to come: a number box and a choice from the schema, and the config portal's form from the same schema.
 
 ## 8. Keyboard
 

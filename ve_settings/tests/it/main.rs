@@ -1,0 +1,280 @@
+//! The rows of layered settings (CHR-35) on the settings panel, driven as a person would: a switch and a typed
+//! value written to the user's file with its comments kept, Reset, a refused value kept as a draft, a later layer
+//! that fixes a row and says so, a bad value at the start, no user file. Each on a small example settings type,
+//! in a scratch home. Snapshot `tests/snapshots/layered_page.png`; after an intended visual change:
+//! `UPDATE_SNAPSHOTS=1 cargo test -p ve_settings`.
+
+use std::ffi::OsString;
+use std::num::NonZeroU32;
+use std::path::PathBuf;
+
+use egui::accesskit::Role;
+use egui::{Key, Modifiers, Theme, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use vc_settings::{Files, Tool};
+use ve_settings::{Layered, NO_USER_FILE, Sources};
+use ve_theme::settings::{SettingsPanel, SettingsState};
+
+/// The settings of an example bench app.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+struct Demo {
+    /// The bench the app drives.
+    bench: Bench,
+}
+
+/// The bench.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+struct Bench {
+    /// Whether the bench powers the board at the start
+    power: bool,
+    /// The bench's name in the device list
+    name: String,
+    /// The most samples one capture takes
+    samples_max: NonZeroU32,
+}
+
+impl Default for Bench {
+    fn default() -> Self {
+        Self {
+            power: true,
+            name: "bench".to_owned(),
+            samples_max: NonZeroU32::new(256).expect("not zero"),
+        }
+    }
+}
+
+fn tool() -> Tool<Demo> {
+    Tool::new("demo", "0.0.0")
+}
+
+/// A scratch folder that holds the user's file.
+struct Home(tempfile::TempDir);
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a native test writes and reads its scratch user file; the crate's code never touches files"
+)]
+impl Home {
+    /// A home whose user file holds `text`; none when `text` is empty.
+    fn with(text: &str) -> Self {
+        let home = Self(tempfile::tempdir().expect("a scratch home"));
+        if !text.is_empty() {
+            std::fs::create_dir_all(home.file().parent().expect("a folder"))
+                .expect("the config folder");
+            std::fs::write(home.file(), text).expect("the user file");
+        }
+        home
+    }
+
+    fn file(&self) -> PathBuf {
+        self.0.path().join("demo").join("demo.toml")
+    }
+
+    fn text(&self) -> String {
+        std::fs::read_to_string(self.file()).expect("the user file")
+    }
+
+    /// The settings in this home, with the variables `env` and the flags `sets`.
+    fn layered(&self, env: &[(&str, &str)], sets: &[(&str, &str)]) -> Layered<Demo> {
+        let tool = tool();
+        let files = Files {
+            user: Some(self.file()),
+            ..Files::default()
+        };
+        let env: Vec<(String, OsString)> = env
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).into()))
+            .collect();
+        let var = |name: &str| env.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
+        let sets = sets
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        let sources = Sources::new(&tool, files, var, sets);
+        Layered::load(tool, sources)
+    }
+}
+
+/// The panel with the Bench category, and what was not saved.
+struct Page {
+    layered: Layered<Demo>,
+    state: SettingsState,
+    failed: Vec<String>,
+}
+
+fn page(layered: Layered<Demo>) -> Harness<'static, Page> {
+    let page = Page {
+        layered,
+        state: SettingsState::default(),
+        failed: Vec::new(),
+    };
+    let mut h = Harness::builder()
+        .with_size(vec2(900.0, 560.0))
+        .with_theme(Theme::Dark)
+        .build_ui_state(
+            |ui, p: &mut Page| {
+                let r = SettingsPanel::new("demo.settings").show(ui, &mut p.state, |s| {
+                    p.layered
+                        .category(s, "bench", "Bench", "The bench the app drives");
+                });
+                assert!(!r.close_clicked, "the page has no Close");
+                p.failed
+                    .extend(p.layered.take_failed().iter().map(ToString::to_string));
+            },
+            page,
+        );
+    ve_theme::setup(&h.ctx);
+    h.run_steps(4);
+    h
+}
+
+/// Types `text` into the text field that shows `value`, in place of it, and presses Enter.
+fn enter(h: &mut Harness<'static, Page>, value: &str, text: &str) {
+    let field = || {
+        h.get_all_by_value(value)
+            .find(|n| n.accesskit_node().role() == Role::TextInput)
+    };
+    field().expect("a text field").focus();
+    h.run_steps(2);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.run_steps(1);
+    let focused = h.get_all_by_role(Role::TextInput).find(|n| n.is_focused());
+    focused.expect("the field has the focus").type_text(text);
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+}
+
+/// Whether a text field shows `value`.
+fn field_shows(h: &Harness<'static, Page>, value: &str) -> bool {
+    h.get_all_by_value(value)
+        .any(|n| n.accesskit_node().role() == Role::TextInput)
+}
+
+#[test]
+fn the_switch_writes_the_user_file_and_keeps_its_comments() {
+    let home = Home::with("# mine\n[bench]\npower = false # off on this desk\n");
+    let mut h = page(home.layered(&[], &[]));
+    assert!(
+        !h.state().layered.settings().bench.power,
+        "the file turned it off"
+    );
+    h.get_by_label("bench.power");
+    h.get_by_role(Role::CheckBox).click();
+    h.run_steps(4);
+    assert!(h.state().layered.settings().bench.power, "on again");
+    assert_eq!(
+        home.text(),
+        "# mine\n[bench]\npower = true # off on this desk\n"
+    );
+    assert!(h.state().failed.is_empty(), "{:?}", h.state().failed);
+}
+
+#[test]
+fn a_number_typed_is_saved_and_reset_takes_it_out() {
+    let home = Home::with("");
+    let mut h = page(home.layered(&[], &[]));
+    enter(&mut h, "256", "2560");
+    assert_eq!(h.state().layered.settings().bench.samples_max.get(), 2560);
+    assert_eq!(home.text(), "[bench]\nsamples_max = 2560\n");
+    assert!(field_shows(&h, "2560"), "the field shows the saved value");
+    h.get_by_label("Reset bench.samples_max").click();
+    h.run_steps(4);
+    assert_eq!(h.state().layered.settings().bench, Bench::default());
+    assert!(!home.text().contains("samples_max"), "{}", home.text());
+}
+
+#[test]
+fn a_text_typed_is_saved_as_a_text() {
+    let home = Home::with("");
+    let mut h = page(home.layered(&[], &[]));
+    enter(&mut h, "bench", "rig a");
+    assert_eq!(h.state().layered.settings().bench.name, "rig a");
+    assert_eq!(home.text(), "[bench]\nname = \"rig a\"\n");
+}
+
+#[test]
+fn a_value_the_setting_does_not_take_stays_as_a_draft_and_nothing_is_written() {
+    let home = Home::with("[bench]\nsamples_max = 77\n");
+    let mut h = page(home.layered(&[], &[]));
+    enter(&mut h, "77", "x");
+    let [failed] = &h.state().failed[..] else {
+        panic!("one change not saved: {:?}", h.state().failed)
+    };
+    assert!(failed.contains("samples_max"), "{failed}");
+    assert_eq!(
+        home.text(),
+        "[bench]\nsamples_max = 77\n",
+        "the file stays as it was"
+    );
+    assert!(field_shows(&h, "x"), "the text stays, to be fixed");
+    h.get_all_by_value("x")
+        .find(|n| n.accesskit_node().role() == Role::TextInput)
+        .expect("the field")
+        .focus();
+    h.run_steps(2);
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    assert!(field_shows(&h, "77"), "Escape takes it back");
+    assert_eq!(h.state().failed.len(), 1, "not written again");
+}
+
+#[test]
+fn a_setting_a_later_layer_decides_says_why_it_cannot_change_here() {
+    let home = Home::with("");
+    let layered = home.layered(
+        &[("DEMO_BENCH_POWER", "false")],
+        &[("bench.samples_max", "4")],
+    );
+    let h = page(layered);
+    assert!(
+        h.get_by_role(Role::CheckBox).accesskit_node().is_disabled(),
+        "the variable decides it"
+    );
+    h.get_by_label_contains("Comes from the environment DEMO_BENCH_POWER");
+    h.get_by_label_contains("Comes from the flag --set");
+    let field = h
+        .get_all_by_value("4")
+        .find(|n| n.accesskit_node().role() == Role::TextInput)
+        .expect("the field");
+    assert!(field.accesskit_node().is_disabled(), "the flag decides it");
+    assert_eq!(h.state().layered.settings().bench.samples_max.get(), 4);
+}
+
+#[test]
+fn a_bad_value_at_the_start_is_a_problem_and_the_default_stays() {
+    let home = Home::with("[bench]\nsamples_max = 0\n");
+    let layered = home.layered(&[], &[]);
+    assert_eq!(
+        *layered.settings(),
+        Demo::default(),
+        "the bad value is left out"
+    );
+    assert_eq!(layered.problems().len(), 1, "{:?}", layered.problems());
+    let h = page(layered);
+    h.get_by_label_contains(&format!("{}:2: `bench.samples_max`", home.file().display()));
+}
+
+#[test]
+fn without_a_user_file_every_row_is_off_and_says_why() {
+    let h = page(Layered::defaults(tool()));
+    assert!(h.get_by_role(Role::CheckBox).accesskit_node().is_disabled());
+    assert_eq!(
+        h.query_all_by_label_contains(NO_USER_FILE).count(),
+        3,
+        "one line per row"
+    );
+}
+
+#[test]
+fn the_page_in_dark() {
+    // no problem here: it would name the scratch folder, which differs per run
+    let home = Home::with("[bench]\nname = \"rig a\"\n");
+    let mut h = page(home.layered(&[("DEMO_BENCH_POWER", "false")], &[]));
+    h.snapshot("layered_page");
+}

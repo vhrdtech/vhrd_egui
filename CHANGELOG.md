@@ -11,6 +11,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_basics`: `calls`: futures polled per frame, bounded, waking egui; a timer `Refresh` and a panel `Feed` (BAS-17).
 - `ve_basics`: `countdown(now, until)`, the time left as minutes and seconds, "4:05" (BAS-18).
 - `ve_basics`: `hover_link_outline` lights a linked item with the caller's stroke and radius instead of the default outline (BAS-19).
+- `ve_settings`: the settings panel's rows made from `vc_settings` entries, with value, origin, problem and Reset (CHR-35).
 - `ve_theme`: `props::TextField`, a text committed on Enter or a click elsewhere, taken back with Escape (THM-48).
 
 ## [0.59.1] - 2026-12-13

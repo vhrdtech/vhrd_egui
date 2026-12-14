@@ -1,0 +1,34 @@
+[package]
+name = "ve_settings"
+description = "Typed layered settings on the settings panel: the rows made from vc_settings entries, with value, origin, problem and Reset"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+egui.workspace = true
+# the settings, their layers, origins and edits of the user file
+vc_settings.workspace = true
+# Layered::set takes any value the setting's type serializes
+serde.workspace = true
+ve_theme = { path = "../ve_theme", version = "0.59", default-features = false }
+
+[dev-dependencies]
+# egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
+egui = { workspace = true, features = ["default_fonts"] }
+egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+# the example settings type of the tests
+schemars = { workspace = true, features = ["derive"] }
+# a scratch home for the user's file
+tempfile.workspace = true
+ve_theme = { path = "../ve_theme", version = "0.59" }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

@@ -118,6 +118,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_update/` — the update bar (`UpdateBar` in `bar.rs`): Restart into a newer installed release, the kept releases to
   switch to; its data from the `Releases` trait (`model.rs`), the restart in `relaunch.rs` (`Relaunch`, `Placement`).
   Not a web crate (processes, files).
+- `ve_settings/` — typed layered settings on the settings panel: `Layered` (`layered.rs`) makes a row per entry of
+  vhrd_cli's `vc_settings` (value, origin, problem, Reset, why a later layer fixes it), the control per value in
+  `row.rs`, the layers' sources in `sources.rs`. Rows are never written by hand per setting.
 - `ve_native/` — the eframe `NativeOptions` every app starts from (`native_options()`: vsync off on Wayland, where
   a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu).
   Apps and examples build their options on it, never on `NativeOptions::default()`.
@@ -144,7 +147,7 @@ cargo fmt --all
 cargo test --workspace
 cargo run -p ve_demo  # every crate's demo; `-- --page bits` starts at one
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_graph: wasm-clean (PLT-7, PLT-9)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_graph, ve_settings: wasm-clean (PLT-7, PLT-9)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -155,6 +158,8 @@ run a GUI, say so and describe the manual check.
 A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls in `ve_dash`, `ve_theme`, `ve_basics`,
 `ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS) and `ve_graph` (GRAPH): their code
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
+`ve_settings` is one too: a web build shows its settings with every row off, since `vc_settings` writes the user's
+file only where one exists, and there is none on wasm32.
 `just check-wasm` clippies these for `wasm32-unknown-unknown` (`ve_backdrop` twice: `--no-default-features`, the CPU
 painter of a WebGL2 bundle, and `--features wgpu`, the shader of a WebGPU bundle), and each carries its own
 `clippy.toml` with a `disallowed-methods` list (`std::time::Instant::now`, `std::time::SystemTime::now`,

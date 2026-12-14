@@ -33,6 +33,7 @@ members = [
     "ve_gpu",
     "ve_gpu_benchmarks",
     "ve_update",
+    "ve_settings",
     "ve_bits",
     "ve_graph",
     "ve_demo",
@@ -73,6 +74,11 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 # ve_os: the kernel's clock tick for /proc CPU times.
 rustix = { version = "1", default-features = false, features = ["std", "param"] }
+# ve_settings (CHR-35): typed layered settings, their origins and edits of the user's file.
+vc_settings = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+# ve_settings' tests: the example settings type's schema, a scratch home.
+schemars = { version = "1.2", default-features = false, features = ["std"] }
+tempfile = { version = "3", default-features = false }
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

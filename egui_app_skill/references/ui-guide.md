@@ -253,6 +253,23 @@ if undo.clicked() {
 }
 ```
 
+### Settings forms come from the settings schema
+
+An app's settings are one serde type declared with vhrd_cli's `vc_settings` (a doc line and a default per field).
+`ve_settings::Layered` loads its layers and makes the rows of the settings panel from it (CHR-35): no row is
+written by hand. A change goes into the user's file; one not saved comes back for the bottom bar.
+
+```rust
+let tool = vc_settings::Tool::<MySettings>::new("my_app", env!("CARGO_PKG_VERSION"));
+let sources = ve_settings::Sources::new(&tool, vc_settings::Files::of_process("my_app"), |k| std::env::var_os(k), sets);
+let mut layered = ve_settings::Layered::load(tool, sources);
+// in the Settings window:
+panel.show(ui, &mut state, |s| layered.category(s, "net", "Network", "Where the app listens"));
+for failed in layered.take_failed() {
+    bar.warn(format!("The setting was not saved: {failed}"));
+}
+```
+
 ## Speed, state and errors ([guide §9](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#9-speed-state-and-errors))
 
 - Keep the UI thread free: no blocking I/O or long computation inside `ui()`; workers send results and wake the
