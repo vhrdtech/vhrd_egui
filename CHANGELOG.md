@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- `ve_theme`: the brand set's primary, focus and selection are the CAN teal again; red marks only errors (THM-18).
+
 ## [0.61.0] - 2026-12-14
 
 ### Added

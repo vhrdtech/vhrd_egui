@@ -13,9 +13,10 @@
 //!   stand off the panels.
 //! - `line` in light is the brand `line-strong` (#d0d0d0): the brand hairline #e6e6e6 vanishes on `surface`.
 //! - `text_muted` in light is #666666 (brand #6e6e6e) so it stays AA on `surface` too.
-//! - Interaction (`primary`, `focus`, `selection`) is the brand red, the brand's accent. `crit` / danger is a
-//!   crimson apart from it (`error_and_warning_are_apart_from_brand_red_and_power_orange`). `accent`, the
-//!   first chart series, stays the CAN teal: a series is never an alert hue.
+//! - Interaction (`primary`, `focus`, `selection`) is the brand CAN teal, as `accent`, the first chart series.
+//!   Red reads as an error, so it marks only `crit` / danger, a crimson apart from the brand red
+//!   (`error_and_warning_are_apart_from_brand_red_and_power_orange`); the brand red is the wordmark's
+//!   (`interaction_stays_out_of_the_alert_hues`).
 //!
 //! Status colors come from the brand status groups ([`Status`]: error, warning, ok, info, neutral, each a
 //! [`Ramp`] of solid, soft, line and hover); `good`, `warn`, `crit` are the solids of ok, warning and error,
@@ -136,8 +137,8 @@ pub struct Palette {
     pub accent_alt: Color32,
     /// Fill of the one main action per view ([`crate::UiExt::primary_button`]).
     pub primary: Color32,
-    /// The colour `primary` runs to in a gradient ([`crate::GradientButton`], THM-28): a neighbour of the brand
-    /// red, coral in dark and deep red in light; the on-colour of `primary` is AA on both.
+    /// The colour `primary` runs to in a gradient ([`crate::GradientButton`], THM-28): a blue neighbour of the
+    /// brand teal; the on-colour of `primary` is AA on both.
     pub primary_2: Color32,
     /// Status: healthy / online (`status.ok.solid`).
     pub good: Color32,
@@ -496,8 +497,8 @@ impl Tokens {
                 text_muted: vhrd::dark::MUTED,
                 accent: rgb(0x118ea1),     // signal.can, chart-darkened
                 accent_alt: rgb(0xaa74d4), // signal.analog, chart-darkened
-                primary: vhrd::dark::RED,
-                primary_2: rgb(0xff7a66), // coral, a lighter neighbour of the red
+                primary: vhrd::signal_dark::CAN,
+                primary_2: rgb(0x5b9cff),
                 good: vhrd::status_dark::ok::SOLID,
                 warn: vhrd::status_dark::warning::SOLID,
                 crit: vhrd::status_dark::error::SOLID,
@@ -505,9 +506,9 @@ impl Tokens {
                 status: status!(status_dark),
                 cat: categorical!(categorical_dark),
                 red: vhrd::dark::RED,
-                selection: rgb(0x5c1a1d), // brand red, deep
+                selection: rgb(0x0d4a54), // signal.can, deep
                 hover: rgb(0x2c2c2e),
-                focus: vhrd::dark::RED,
+                focus: vhrd::signal_dark::CAN,
                 slug: rgb(0xa6e3c4),                   // pale mint
                 task: rgb(0xe8c44e),                   // gold
                 scrim: Color32::from_black_alpha(128), // 50 %
@@ -551,8 +552,8 @@ impl Tokens {
                 text_muted: rgb(0x666666), // brand.grey, a touch darker for AA
                 accent: vhrd::signal::CAN,
                 accent_alt: vhrd::signal::ANALOG,
-                primary: vhrd::brand::RED,
-                primary_2: rgb(0x8a1210), // a deeper red
+                primary: vhrd::signal::CAN,
+                primary_2: rgb(0x1a5fb4),
                 good: vhrd::status::ok::SOLID,
                 warn: vhrd::status::warning::SOLID,
                 crit: vhrd::status::error::SOLID,
@@ -560,9 +561,9 @@ impl Tokens {
                 status: status!(status),
                 cat: categorical!(categorical),
                 red: vhrd::brand::RED,
-                selection: rgb(0xf6d2d0), // brand red, pale
+                selection: rgb(0xc4e5ea), // signal.can, pale
                 hover: vhrd::grey::S200,
-                focus: vhrd::brand::RED,
+                focus: vhrd::signal::CAN,
                 slug: rgb(0x1f8a54),                  // deep mint
                 task: rgb(0xa48200),                  // deep gold
                 scrim: Color32::from_black_alpha(64), // 25 %
@@ -951,6 +952,26 @@ mod tests {
                 crate::hue::delta_e(c.slug, c.task) > 0.1,
                 "{name}: slug vs task (OKLab)"
             );
+        }
+    }
+
+    /// THM-18: the interaction colours stay out of the hues kept for error and warning, so a selection, a focus
+    /// ring or a main action never reads as an error.
+    #[test]
+    fn interaction_stays_out_of_the_alert_hues() {
+        for (name, t) in [("dark", Tokens::dark()), ("light", Tokens::light())] {
+            let c = t.colors;
+            for (n, fg) in [
+                ("primary", c.primary),
+                ("primary_2", c.primary_2),
+                ("focus", c.focus),
+                ("selection", c.selection),
+            ] {
+                assert!(
+                    !crate::hue::is_alert_hue(fg),
+                    "{name}: {n} is in the error / warning hue range"
+                );
+            }
         }
     }
 

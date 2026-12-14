@@ -809,8 +809,8 @@ categorical hues, identifier colours), `Space` (xs 2, s 4, m 8, l 12, xl 16, xxl
 (bar and row sizes per `Density`) and `Perforation`. `Tokens::apply` turns it into the egui style for one theme and
 stores it in ctx memory; widgets and helpers read it back with `Tokens::of_ui(ui)` (by the `Ui`'s dark / light
 visuals), never from globals. Colours are vhrd_brand (`web/palette.json`); deviations for a dense tool UI are
-listed in `ve_theme/src/tokens.rs`. Interaction (primary, focus, selection) is the brand red, the brand's accent;
-crit / danger is a crimson apart from it, and the first chart series (`accent`) stays the CAN teal. Text is WCAG AA on every background (unit-tested); status colours always come with a text label.
+listed in `ve_theme/src/tokens.rs`. Interaction (primary, focus, selection) is the brand CAN teal, as the first chart series (`accent`);
+red reads as an error, so it marks only crit / danger, a crimson apart from the brand red of the wordmark. Text is WCAG AA on every background (unit-tested); status colours always come with a text label.
 
 - ✅ **THM-1 theme-tokens**: `Tokens` fills a whole egui style from named colours, spacing, radii, strokes, shadows
   and type scale.
@@ -943,8 +943,8 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Refs: P2605#13nov-1624.
 - ✅ **THM-18 desktop-theme-colours**: `ColorSource` chooses where the colours come from: the desktop theme, the
   brand, or the brand with a fixed accent.
-  - `ColorSource` is a setting saved as `"desktop"`, `"brand"` (the default: the brand set, its red accent) or
-    `"#rrggbb"`; serde behind the `serde` feature. A new app starts on the red brand whatever the desktop theme;
+  - `ColorSource` is a setting saved as `"desktop"`, `"brand"` (the default: the brand set, its teal accent) or
+    `"#rrggbb"`; serde behind the `serde` feature. A new app starts on the brand whatever the desktop theme;
     *Fixed accent* starts at the teal series colour.
   - *Desktop* reads omarchy's `colors.toml` (`omarchy_colors_path`, `DesktopColors::parse`): its accent goes into
     `accent`, `primary`, `focus` and the selection of both styles (`Tokens::with_accent`); its background,
@@ -963,7 +963,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     `every_source_keeps_the_contrast`), `look::tests` (`follows_the_file_and_falls_back_to_brand`,
     `the_watcher_applies_a_switch_by_itself`); `ve_app/tests/ui.rs` (`colours_follow_the_desktop_theme_and_the_setting`,
     `snapshot_with_a_desktop_theme`: snapshot `shell_tokyo_night`); `ve_shell/tests/it/chrome.rs`
-    (`a_new_app_starts_on_the_red_brand`).
+    (`a_new_app_starts_on_the_brand`); `tokens::tests::interaction_stays_out_of_the_alert_hues`.
 - ✅ **THM-21 figure-colour-pairs**: `Palette::figure` (`Figure` of `Pair`s: ink and fill) holds the kind colours of
   figures: blue, green, purple, teal, pink and neutral, the same values as the docs' figures (vhrd_zensical
   `vz-figures.css`, the WireWeaver `bits` fence) in dark and light; pink stands in for the docs' amber, an alert hue.
