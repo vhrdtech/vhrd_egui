@@ -217,7 +217,8 @@ message right under its field in `ui.tokens().colors.warn`.
 
 - Keep the UI thread free: no blocking I/O or long computation inside `ui()`; workers send results and wake the
   UI. A worker that fails sends its error too. For what a screen shows, publish a snapshot (below); for events
-  that must each arrive, use a channel, call `ctx.request_repaint()` and drain it per frame.
+  that must each arrive, use a channel, call `ctx.request_repaint()` and drain it per frame. For an async API,
+  poll its futures from the frames (below).
 - Three kinds of state: *settings* or *seed* (what the user configured, serialized), *visual* (layout, view
   state, serialized), *transient* (connections, caches, rebuilt at start, in `Widget::init` for a `ve_app`
   widget, never serialized). Saved structs carry `#[serde(default)]` so new fields load from old files;
@@ -226,6 +227,49 @@ message right under its field in `ui.tokens().colors.warn`.
   step.
 - `ve_basics::StartupGuard` moves the saved state aside when the last start died (PLT-4); the template wires it
   in `main.rs`.
+
+### Calls polled from frames
+
+A panel that calls an async API (a device, a session) keeps the futures in `ve_basics::calls` and polls them once
+per frame (BAS-17). The waker repaints the viewport that polled, so nothing polls while nothing moves; no runtime is
+needed. `Feed` runs a panel's reads on a timer and its commands apart from them; a finished command reads again.
+
+```rust
+use ve_basics::calls::Feed;
+
+struct DevicesPanel {
+    api: Api,
+    feed: Feed<Done>, // transient: #[serde(skip)], made in Widget::init
+    devices: Option<Vec<Device>>,
+    failed: Option<String>,
+}
+
+// in ui(): take what finished, then draw
+let api = &self.api;
+for done in self.feed.poll(ui.ctx(), || read(api.clone())) {
+    match done {
+        Done::Read(devices) => self.devices = Some(devices),
+        Done::Sent(result) => self.failed = result.err(),
+    }
+}
+let full = self.feed.commands().is_full();
+let rescan = ui
+    .add_enabled(!full, egui::Button::new("Rescan"))
+    .on_hover_text("Ask the hub to scan the USB bus again")
+    .on_disabled_hover_text("not sent: as many commands wait for their answers as may");
+if rescan.clicked() {
+    if let Err(full) = self.feed.send(rescan_bus(self.api.clone())) {
+        self.failed = Some(format!("Rescan was not sent: {full}"));
+    }
+}
+```
+
+- `Feed::new(period)` reads in the first frame, then each period; `read_within(ctx, after)` brings the next read
+  forward for something that ends at a known time.
+- A read that follows something other than a timer (a change feed) is a `calls::Trigger` of the app's own:
+  `Feed::with_trigger(trigger)`.
+- For a single kind of call without reads, use `calls::Calls` alone; `calls::waker(ctx)` serves any API that
+  takes a `Waker` to tell the UI of a change.
 
 ### Comes back fast
 
