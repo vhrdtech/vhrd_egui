@@ -1,5 +1,8 @@
 //! Headless UI tests for ve_basics (BAS-1..3).
 
+#[path = "ui/calls.rs"]
+mod calls;
+
 use egui::{pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};

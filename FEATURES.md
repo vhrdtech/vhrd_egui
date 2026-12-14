@@ -761,6 +761,24 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Code: `ve_basics/src/draft.rs`.
   - Tests: unit tests in `ve_basics/src/draft.rs` and its doc example.
 
+- ✅ **BAS-17 frame-polled-calls**: futures that `ui()` polls once per frame without blocking, with a waker that asks
+  egui for a frame; the frame-polled half of EXT-4 promise.
+  - `calls::Calls<T>`: `start` takes a `Send` future, bounded (`CALLS_MAX` 16, `with_max`; one more is `Full`);
+    `poll(ctx)` runs each one step and returns what the finished ones gave, in start order.
+  - `calls::waker(ctx)`: a `Waker` that repaints the viewport current when it was made, the one that polled; also
+    for any API that takes a waker to tell the UI of a change.
+  - `calls::Refresh`: a timer on egui's input time; the first frame reads, then one read each period, one at a
+    time; it asks for the frame of the next read. `read_within` brings the next read forward.
+  - `calls::Feed<T, G = Refresh>`: a panel's reads, started by a `Trigger` (`Refresh` or the app's own, such as a
+    change feed), and its commands, apart from the reads, so waiting commands never hold a read back. A finished
+    command tells the trigger: `Refresh` reads again at once.
+  - Runtime-agnostic: nothing starts a thread or a task, so it is wasm-clean; what drives a call wakes it.
+  - Code: `ve_basics/src/calls/`; rule code in `egui_app_skill/references/ui-guide.md` "Calls polled from frames".
+  - Tests: `ve_basics/src/calls/tests.rs` (the bound, polling order, wake to the polling viewport, the timer on egui
+    time and the repaint it asks for, the feed's reads and commands), `ve_basics/tests/ui/calls.rs` (a panel in
+    kittest frames: timer reads, a command's answer reads again, a full feed disables its button).
+  - Source: Scopewright `crates/ui/sw_panels/src/calls.rs`, `refresh.rs` and the timer half of `panel.rs`.
+
 ## Theme (`THM`)
 
 The VHRD design system, crate `ve_theme`, ideas from Rerun's `re_ui` (licence check in the crate docs). Apps opt
@@ -3206,11 +3224,15 @@ Code that lives in an app today and belongs here. Port the app in the same piece
 - 📋 **EXT-3 demo-overlay-player**: a scripted demo or tutorial over the app: cursor, arrows and fading text.
   - Source: a sibling app's `src/demo`, about 470 lines.
   - Missing: none of it is in this repo.
-- 💡 **EXT-4 promise**: one promise type for UI code waiting on background work, from the two latest designs.
+- 🚧 **EXT-4 promise**: one promise type for UI code waiting on background work, from the two latest designs.
   - Sources: a sibling app's `promise.rs` and `wire_weaver_client/src/client/promise.rs`; another sibling GUI app's
     `src/promise.rs` with `UiRepainter` is older.
   - The repaint side is here already: `ve_shell::Repainter` replaces `UiRepainter`.
-  - Open: where the shared type lives, decided once the two designs converge.
+  - Settled: work that is a `Future` is polled from frames through `ve_basics::calls` (BAS-17); its waker
+    repaints, so nothing polls while nothing moves, and no runtime is tied in.
+  - Open: whether `wire_weaver_client`'s `Promise`, polled without a waker, becomes a future for `Calls` or stays
+    its own type; a type for work on a thread with a progress value; `!Send` futures on the web, which `Calls`
+    does not take.
 - 💡 **EXT-5 byte-array-editor**: a view and editor of byte arrays (`byte_array_ui`) from a sibling app.
   - Barely developed; it stays in the app until it grows.
 - 💡 **EXT-6 small-helpers**: small helpers from a sibling app's `util.rs`: `PersistentFileDialog`, `label_click_tooltip`

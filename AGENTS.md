@@ -108,8 +108,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a
   cut list (`FoldRest`), a draft with bounded undo (`Draft`), startup crash guard, the worker's snapshot for
-  `ui()` (`snapshot.rs`), the frame recorder (`perf/`: the `FrameRecorder` trait, the ring behind it in `ring/`,
-  its reads in `ring/read.rs`).
+  `ui()` (`snapshot.rs`), futures polled from frames with the panel's `Feed` (`calls/`), the frame recorder
+  (`perf/`: the `FrameRecorder` trait, the ring behind it in `ring/`, its reads in `ring/read.rs`).
   `ve_basics_benchmarks/` measures what the recorder costs; `ve_alloc_count/` is the counting allocator, one of the
   two crates with unsafe code (the workspace forbids it).
 - `ve_pinch/` — a trackpad pinch on Wayland as egui's zoom (`Pinch`): the pointer gestures protocol bound on winit's

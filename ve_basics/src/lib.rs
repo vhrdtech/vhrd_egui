@@ -14,6 +14,8 @@
 //! - [`load_icon`]: decode a PNG into a texture, for an app's own icon (BAS-9; the top bar draws it as `ve_theme::topbar::Logo::Image`).
 //! - [`perf`]: the frame recorder behind the performance panel: frame times, named scopes, counters, repaint
 //!   causes, statistics over a window (BAS-10).
+//! - [`calls`]: futures `ui()` polls once per frame, bounded, with a waker that asks for a frame; a panel's reads on
+//!   a timer and its commands in one [`calls::Feed`] (BAS-17).
 //! - [`snapshot`]: a worker publishes an `Arc` snapshot that `ui()` takes each frame, with a repaint wake (BAS-12).
 //! - [`trim`]: parts holding memory they can rebuild register in the egui context; one call drops it and hands
 //!   the heap back to the kernel, with a report of each part's bytes (BAS-13).
@@ -23,6 +25,7 @@
 pub mod actions;
 mod app_menu;
 mod build_info;
+pub mod calls;
 mod checklist;
 mod draft;
 mod fold_rest;

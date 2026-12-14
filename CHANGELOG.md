@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_basics`: `Draft<T>`, a draft edited apart from the value in force, with bounded undo (BAS-16).
+- `ve_basics`: `calls`: futures polled per frame, bounded, waking egui; a timer `Refresh` and a panel `Feed` (BAS-17).
 
 ## [0.59.1] - 2026-12-13
 
