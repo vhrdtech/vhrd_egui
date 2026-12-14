@@ -204,7 +204,7 @@ impl Gallery {
 
         ui.section_header(
             "Motion",
-            "Motion tokens and helpers (THM-23): fade, toggle, a glide; reduced motion, slow motion",
+            "Motion tokens and helpers (THM-23): fade, toggle, a glide, a blink; reduced motion, slow motion",
         );
         self.motion.ui(ui);
 

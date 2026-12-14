@@ -981,9 +981,10 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     Test: `the_settings_window_names_itself_once_in_its_header`.
   - Code: `ve_theme/src/window.rs`. Tests: its unit tests (header height, fold, drag, close).
 - ✅ **THM-23 motion-tokens**: `Tokens::motion` (`Motion`: hover 0.12 s, toggle 0.14 s, panel 0.18 s, glide
-  0.12 s, loop 1.6 s, `Easing::CubicOut`) and `ve_theme::motion`, so every animated piece shares its times: `fade`
-  (hover time), `toggle` (toggle time), `slide` (panel time), `Glide` (a value, point or rectangle running to a
-  new target over the glide time; `jump` for a move too far), `duration` for any other time.
+  0.12 s, loop 1.6 s, blink 0.6 s for 8 s, `Easing::CubicOut`) and `ve_theme::motion`, so every animated piece
+  shares its times: `fade` (hover time), `toggle` (toggle time), `slide` (panel time), `Glide` (a value, point or
+  rectangle running to a new target over the glide time; `jump` for a move too far), `duration` for any other
+  time, `blink` and `blink_after` (THM-50).
   - `Glide` starts from where it was drawn the frame before and moves on the frame the target changes. Each frame
     moves it by the frame's time, at most `GLIDE_STEP_MAX_SECS` (1/30 s), so a slow frame (a page built on a
     click) never skips the glide. One not drawn the frame before shows its target, never a run from a stale place.
@@ -1239,6 +1240,21 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     themes, the same size off, inside a disabled `Ui`); snapshots `gallery_{dark,light}`.
   - Source: Scopewright `sw_devices_ui/src/list.rs` (`button`), `sw_actors_ui/src/policy.rs` (`icon`, `save`),
     `actors.rs` (`stop_all`), `waiting.rs` (`tab_ui`), `sw_devices_ui/src/roles.rs` (Remove).
+
+- ✅ **THM-50 blink-in-place**: a thing that needs attention blinks in place (UX guide "Interruptions match their
+  weight"). `motion::blink` is on for `Motion::blink_secs` (0.6 s) and off as long, for as long as it is called;
+  every blink on screen keeps one phase. `motion::blink_after(ui, since)` blinks for `Motion::blink_for_secs` (8 s)
+  after `since`, then stays on.
+  - Reduced motion: steady on. Slow motion stretches both times. Time from egui's input; each asks for a repaint
+    at its next flip, never every frame, and none once it stays on. `blink_in` and `blink_after_in` take a
+    `Context`.
+  - Gallery: the Motion section's *waiting* badge and *Arrive* with its *arrived* badge.
+  - Code: `ve_theme/src/motion.rs` (`blink`, `blink_after`, `blink_phase`).
+  - Tests: `motion::tests` (`a_steady_blink_flips_each_half_and_names_the_next_flip`,
+    `a_blink_after_arrival_stops_on_after_its_run`, `a_blink_before_its_start_or_without_a_half_stays_on`,
+    `blink_asks_for_a_repaint_at_the_flip_and_stays_on_when_reduced`,
+    `blink_after_blinks_for_its_run_then_stops_asking_for_repaints`); snapshots `gallery_dark` / `gallery_light`.
+  - Source: Scopewright `crates/ui/sw_actors_ui/src/lib.rs` (`blink`) and `waiting.rs` (`Waiting::tab_badge`).
 
 ## Widget frame (`FRM`)
 

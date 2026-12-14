@@ -14,10 +14,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_settings`: the settings panel's rows made from `vc_settings` entries, with value, origin, problem and Reset (CHR-35).
 - `ve_theme`: `props::TextField`, a text committed on Enter or a click elsewhere, taken back with Escape (THM-48).
 - `ve_theme`: `ActionButton`, a plain, primary, danger or icon button off with the reason it says; hatched when off (THM-49).
+- `ve_theme`: `motion::blink` and `motion::blink_after` blink a thing in place, steady under reduced motion (THM-50).
 
 ### Changed
 
 - `ve_theme`: `UiExt::primary_button` and `danger_button` in a disabled `Ui` are hatched on the plain fill, not a faded fill (THM-49).
+- **Breaking:** `motion::Motion` gains `blink_secs` (0.6 s) and `blink_for_secs` (8 s) (THM-50).
 
 ## [0.59.1] - 2026-12-13
 
