@@ -1,0 +1,181 @@
+//! [`Layered`]: the settings from their layers, and their rows on the settings panel.
+
+use serde::Serialize;
+use vc_settings::{Edit, Entry, Key, Layer, Loaded, Problem, SaveError, Settings, Tool};
+use ve_theme::settings::{Setting, SettingsUi};
+
+use crate::row::{self, Changed};
+use crate::sources::{NO_USER_FILE, Sources, WriteError};
+
+/// The settings of a tool from their layers, and the rows that show and change them.
+#[derive(Debug)]
+pub struct Layered<T> {
+    tool: Tool<T>,
+    keys: Vec<Key>,
+    sources: Sources,
+    loaded: Loaded<T>,
+    /// Transient: the changes on the rows that were not saved, for the app to say.
+    failed: Vec<WriteError>,
+}
+
+impl<T: Settings> Layered<T> {
+    /// The settings of `tool` from `sources`; a bad value is left out and named in [`Self::problems`].
+    pub fn load(tool: Tool<T>, sources: Sources) -> Self {
+        let loaded = sources.layers(&tool).resolve();
+        let keys = tool.keys();
+        Self {
+            tool,
+            keys,
+            sources,
+            loaded,
+            failed: Vec::new(),
+        }
+    }
+
+    /// The defaults of `tool` alone, without files, variables or flags: a test, the web.
+    pub fn defaults(tool: Tool<T>) -> Self {
+        Self::load(tool, Sources::default())
+    }
+
+    /// The settings in use.
+    pub fn settings(&self) -> &T {
+        &self.loaded.settings
+    }
+
+    /// What was skipped or left out on the way: a key this version does not know, a bad value, a bad file.
+    pub fn problems(&self) -> &[Problem] {
+        &self.loaded.problems
+    }
+
+    /// Every setting with its value and the place it came from, in the order of the type.
+    pub fn entries(&self) -> &[Entry] {
+        &self.loaded.entries
+    }
+
+    /// Sets `key` to `value` in the user's file, then loads the layers again.
+    ///
+    /// # Errors
+    ///
+    /// [`WriteError::NoUserFile`] without one, [`WriteError::Save`] when the value is wrong or the file cannot be
+    /// read or written; the file stays as it was.
+    pub fn set(&mut self, key: &str, value: impl Serialize) -> Result<(), WriteError> {
+        self.write(|edit| edit.set(key, value).map(drop))
+    }
+
+    /// Sets `key` to `text` as a person types it, read as its variable is: `true`, `8080`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::set`].
+    pub fn set_text(&mut self, key: &str, text: &str) -> Result<(), WriteError> {
+        self.write(|edit| edit.set_text(key, text).map(drop))
+    }
+
+    /// Takes `key` out of the user's file, so the layers below decide it again.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::set`].
+    pub fn unset(&mut self, key: &str) -> Result<(), WriteError> {
+        self.write(|edit| edit.unset(key).map(drop))
+    }
+
+    /// The changes on the rows that were not saved since the last call.
+    pub fn take_failed(&mut self) -> Vec<WriteError> {
+        std::mem::take(&mut self.failed)
+    }
+
+    /// Declares the category `section` on the panel, titled `title` and about `about`, with a row per setting
+    /// under `section` (`net` holds `net.port`, `net.tls`).
+    pub fn category(&mut self, s: &mut SettingsUi<'_>, section: &str, title: &str, about: &str) {
+        s.category(section, title, about, |s| self.rows(s, section));
+    }
+
+    /// Declares a row per setting under `section`, in the category or section the caller is in; every setting
+    /// for an empty `section`.
+    pub fn rows(&mut self, s: &mut SettingsUi<'_>, section: &str) {
+        let inside = |e: &&Entry| {
+            section.is_empty()
+                || e.key
+                    .strip_prefix(section)
+                    .is_some_and(|k| k.starts_with('.'))
+        };
+        let entries: Vec<Entry> = self.loaded.entries.iter().filter(inside).cloned().collect();
+        for entry in &entries {
+            self.row(s, entry);
+        }
+    }
+
+    fn write(
+        &mut self,
+        change: impl FnOnce(&mut Edit<'_, T>) -> Result<(), SaveError>,
+    ) -> Result<(), WriteError> {
+        let path = self.sources.user_file().ok_or(WriteError::NoUserFile)?;
+        let mut edit = self
+            .tool
+            .edit_file(Layer::User, path)
+            .map_err(WriteError::Save)?;
+        change(&mut edit).map_err(WriteError::Save)?;
+        edit.save().map_err(WriteError::Save)?;
+        self.loaded = self.sources.layers(&self.tool).resolve();
+        Ok(())
+    }
+
+    /// The row of `entry`: made from its key's doc line and default, its origin and its problem.
+    fn row(&mut self, s: &mut SettingsUi<'_>, entry: &Entry) {
+        let declared = self.keys.iter().find(|k| k.key == entry.key);
+        let origin = entry.origin.to_string();
+        let problem = self
+            .loaded
+            .problems
+            .iter()
+            .find(|p| p.key == entry.key)
+            .map(ToString::to_string);
+        let why = self.why_fixed(entry);
+        let mut setting = Setting::new(&entry.key, &entry.key)
+            .description(declared.map(|k| k.doc.as_str()).unwrap_or_default())
+            .tooltip(format!("{}: from the {origin}", entry.key))
+            .problem(problem)
+            .disabled_because(why.clone())
+            .modified(entry.origin.layer == Layer::User);
+        if let Some(key) = declared {
+            setting = setting.keywords(&[key.env.as_str()]);
+            if let Some(default) = key.default.as_deref() {
+                setting = setting.default_text(default);
+            }
+        }
+        let Some(row) = s.row(setting, |ui| {
+            row::control(ui, entry, &origin, why.as_deref())
+        }) else {
+            return;
+        };
+        let done = match &row.inner {
+            _ if row.reset_clicked => Some(self.unset(&entry.key)),
+            Changed::Switched(on) => Some(self.set(&entry.key, on)),
+            Changed::Typed(r) => r
+                .committed
+                .as_deref()
+                .map(|text| self.set_text(&entry.key, text)),
+            Changed::Nothing => None,
+        };
+        if let Some(Err(error)) = done {
+            if let Changed::Typed(r) = &row.inner {
+                r.refuse(&r.response.ctx);
+            }
+            self.failed.push(error);
+        }
+    }
+
+    /// Why the row of `entry` cannot change it: no user file, or a later layer that wins over it.
+    fn why_fixed(&self, entry: &Entry) -> Option<String> {
+        if self.sources.user_file().is_none() {
+            return Some(NO_USER_FILE.to_owned());
+        }
+        (entry.origin.layer > Layer::User).then(|| {
+            format!(
+                "Comes from the {}, which wins over your settings file: change it there",
+                entry.origin
+            )
+        })
+    }
+}

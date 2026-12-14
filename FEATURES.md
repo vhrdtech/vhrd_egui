@@ -47,6 +47,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_settle` | Physics layout prototype: bodies that settle under gravity, home springs, walls and contacts; no dependencies. With the feature `frame`: `ve_frame` widgets on the bodies. |
 | `ve_spacemouse` | 3D mouse input through spacenavd (pure-Rust socket client), axis mapping with a guided calibration, a pie menu on the device's buttons. |
 | `ve_view3d` | 3D view of meshes, edges and marks: offscreen wgpu render with depth and 4x MSAA, orbit camera with preset views, CPU picking with a BVH, the SpaceMouse on six axes. |
+| `ve_settings` | Typed layered settings on the settings panel: the rows made from vc_settings entries, with value, origin, problem and Reset. |
 | `ve_update` | The update bar of a native app: a newer installed release and Restart, the kept releases to switch to. |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
@@ -2959,6 +2960,22 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
 - ✅ **CHR-34 panel-title-label**: a side panel's title is a label node, so a screen reader reads it and a test
   finds it by name. Painted text had no node of its own. Code: `ve_theme/src/panel/parts.rs` (`header`). Test:
   `ve_theme/tests/props/panel.rs` (`the_title_has_an_accessible_label`).
+- ✅ **CHR-35 layered-settings-rows**: `ve_settings::Layered`, the settings panel's rows made from vhrd_cli's
+  `vc_settings` entries, never written by hand per setting.
+  - A row per setting of a section (`Layered::category`, `rows`): the key's doc line, its value, its origin on
+    hover, its problem under it, Reset where the user's file sets it (`default_text` from the schema's default),
+    the variable's name as a search word.
+  - A yes or no is a `props::Switch`; the rest a `props::TextField` (THM-48), read as its variable is (`8080`,
+    `true`). A change goes into the user's file, which keeps its comments, and the layers load again.
+  - A later layer (a variable, a `--set` flag) fixes the row and says so: "Comes from the environment X, which wins
+    over your settings file: change it there". Without a user file (the web) every row is off with `NO_USER_FILE`.
+  - A change not saved stays in its field as a draft and comes back from `take_failed` as a `WriteError`.
+  - Code: `ve_settings/src/` (`layered.rs`, `row.rs`, `sources.rs`). Tests: `ve_settings/tests/it/main.rs` (a
+    switch and a number written with comments kept, Reset, a text, a refused value, later layers, a bad value at
+    the start, no user file); snapshot `layered_page`.
+  - Source: Scopewright `crates/product/scopewright/src/settings.rs` (`Layered`, `Sources`).
+  - Missing: a choice (`Key::choices`) as a segmented control, a number as `props::ScalarField`, the config portal's
+    form from the same schema (P2619).
 
 ## Bit layouts (`BITS`)
 

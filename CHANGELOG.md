@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_settings`: the settings panel's rows made from `vc_settings` entries, with value, origin, problem and Reset (CHR-35).
 - `ve_theme`: `props::TextField`, a text committed on Enter or a click elsewhere, taken back with Escape (THM-48).
 
 ## [0.59.1] - 2026-12-13
