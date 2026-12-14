@@ -2652,7 +2652,10 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     over 11 pitches riding the fill's end inside the done part, on a plate closed onto the fill; its one tick that
     meets a main tick runs the strip's height and reads the tenth. Ahead of the fill only the unlit scale shows
     (`bar/paint.rs` `vernier`; tests `nothing_slides_ahead_of_the_fill`, `one_full_tick_reads_the_tenth`,
-    `vernier_snapshots`).
+    `vernier_snapshots`). Hovering the strip names each running job with its percent (and time left where the
+    fraction and elapsed time make a guess worth showing; `JobView::eta`), and in vernier mode adds a line on
+    reading the scale and that the bar's context menu switches it (`cells::strip_tooltip`; test
+    `hovering_the_strip_lists_jobs_and_how_to_read_it`).
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).

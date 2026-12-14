@@ -7,12 +7,9 @@ use ve_theme::UiExt;
 use super::cells::{Cell, FoldRow, Metrics, Popover};
 use super::draw::Px;
 use super::item::Item;
-use super::track::{JobView, Messages, eta_text};
+use super::track::{JobView, Messages};
 use super::{BarOutput, BarSettings, Contents, ProgressStrip, paint};
 use crate::sparkline::age_label;
-
-/// Below this progress no time left is shown: the estimate would be noise.
-const ETA_MIN_FRACTION: f32 = 0.02;
 
 /// The first widget in a popover that can be used (a link, a button): where the keyboard focus goes when the
 /// popover opens, so Tab then moves inside it.
@@ -185,12 +182,7 @@ fn job_list(ui: &mut Ui, m: &Metrics, jobs: &[JobView], first: &mut First) {
             let mut px = Px::new(m.ppp);
             paint::bar(&mut px, m, r, j.fraction);
             ui.painter().add(Shape::mesh(px.mesh));
-            let left = match j.fraction {
-                Some(f) if f > ETA_MIN_FRACTION && j.elapsed > 0.0 => {
-                    eta_text(j.elapsed * (1.0 - f) / f)
-                }
-                _ => "time left unknown".to_owned(),
-            };
+            let left = j.eta().unwrap_or_else(|| "time left unknown".to_owned());
             ui.label(RichText::new(left).color(c.text_muted));
             let cancel = ui.small_button("Cancel");
             if cancel.clicked() {

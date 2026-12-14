@@ -502,6 +502,54 @@ fn hovering_a_readout_shows_its_tooltip() {
     }
 }
 
+/// Hovering the strip names each running job with its percent, "progress unknown" for one with none yet; in
+/// vernier mode it also says how to read the scale and that the bar's context menu switches it.
+#[test]
+fn hovering_the_strip_lists_jobs_and_how_to_read_it() {
+    for (theme, density) in COMBOS {
+        let mut h = harness(Cfg::new(1000.0, theme, density));
+        let job = h.state().jobs.start("Spectrogram L3");
+        job.set(0.01); // at or under ETA_MIN_FRACTION: no "time left" noise in the text
+        let pending = h.state().jobs.start("Waiting job");
+        h.run();
+        let rect = out(&h).rect;
+        let pos = egui::pos2(rect.center().x, rect.top() + 1.0);
+        h.hover_at(pos);
+        for _ in 0..8 {
+            h.step();
+        }
+        assert!(
+            h.query_by_label_contains("Spectrogram L3: 1 %").is_some(),
+            "the strip's hover names the job and its percent"
+        );
+        assert!(
+            h.query_by_label_contains("Waiting job: progress unknown")
+                .is_some(),
+            "a job with no fraction yet reads as unknown, not stuck"
+        );
+        assert!(
+            h.query_by_label_contains("right-click").is_none(),
+            "plain mode says nothing about reading a scale"
+        );
+
+        h.state_mut().settings.strip = ProgressStrip::Vernier;
+        for _ in 0..8 {
+            h.step();
+        }
+        assert!(
+            h.query_by_label_contains("Spectrogram L3: 1 %").is_some(),
+            "vernier mode still names the job"
+        );
+        assert!(
+            h.query_by_label_contains("right-click the bar to switch it")
+                .is_some(),
+            "vernier mode says how to read the scale and that it can be switched"
+        );
+        drop(job);
+        drop(pending);
+    }
+}
+
 /// The settings are on the bar's context menu, on bare ground and on an item of a full bar alike: each entry
 /// sets what it names, and a readout's own entry comes first.
 #[test]

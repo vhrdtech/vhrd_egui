@@ -7,7 +7,7 @@ use ve_theme::{Chrome, Tokens, Tone};
 
 use super::item::{Item, ItemKind};
 use super::track::{JobView, Summary};
-use super::{BarStyle, fit_text};
+use super::{BarStyle, ProgressStrip, fit_text};
 use crate::steady::steady_of;
 
 /// One step of the collapse ladder: the newest message's text, then the job's label, then the recording's
@@ -433,6 +433,32 @@ fn messages_cell(ui: &Ui, m: &Metrics, inp: &Inputs, ladder: Ladder) -> Cell {
 pub(super) fn mean_progress(jobs: &[JobView]) -> Option<f32> {
     let known: Vec<f32> = jobs.iter().filter_map(|j| j.fraction).collect();
     (!known.is_empty()).then(|| known.iter().sum::<f32>() / known.len() as f32)
+}
+
+/// What the strip's hover says: each running job by name, its percent where known and time left where that can
+/// be estimated; in vernier mode, one more line on reading the scale and that the bar's context menu switches it.
+pub(super) fn strip_tooltip(jobs: &[JobView], mode: ProgressStrip) -> String {
+    let mut lines: Vec<String> = jobs
+        .iter()
+        .map(|j| match j.fraction {
+            Some(f) => {
+                let pct = (f * 100.0).round() as u32;
+                match j.eta() {
+                    Some(eta) => format!("{}: {pct} % · {eta}", j.name),
+                    None => format!("{}: {pct} %", j.name),
+                }
+            }
+            None => format!("{}: progress unknown", j.name),
+        })
+        .collect();
+    if mode == ProgressStrip::Vernier {
+        lines.push(
+            "Vernier: the thin rail's tall tick behind the fill's end reads the tenth; \
+             right-click the bar to switch it."
+                .to_owned(),
+        );
+    }
+    lines.join("\n")
 }
 
 fn jobs_cell(ui: &Ui, m: &Metrics, inp: &Inputs, ladder: Ladder) -> Option<Cell> {

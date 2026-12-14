@@ -83,9 +83,22 @@ pub(super) struct JobView {
     job: Arc<JobShared>,
 }
 
+/// Below this progress no time left is shown: the estimate would be noise.
+const ETA_MIN_FRACTION: f32 = 0.02;
+
 impl JobView {
     pub(super) fn cancel(&self) {
         self.job.cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// Time left, in words, when the fraction and the elapsed time make it worth a guess.
+    pub(super) fn eta(&self) -> Option<String> {
+        match self.fraction {
+            Some(f) if f > ETA_MIN_FRACTION && self.elapsed > 0.0 => {
+                Some(eta_text(self.elapsed * (1.0 - f) / f))
+            }
+            _ => None,
+        }
     }
 }
 

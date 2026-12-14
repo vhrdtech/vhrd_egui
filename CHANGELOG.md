@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_dash`: hovering the bottom bar's progress strip names each running job with its percent and time left where
+  known, and in vernier mode says how to read the scale and switch it (CHR-5).
+
 ## [0.60.1] - 2026-12-14
 
 ### Fixed

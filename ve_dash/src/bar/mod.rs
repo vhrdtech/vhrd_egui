@@ -42,7 +42,7 @@ use egui::{
 };
 use ve_theme::Tokens;
 
-use cells::{Cell, Inputs, Ladder, Metrics, Popover, build, mean_progress};
+use cells::{Cell, Inputs, Ladder, Metrics, Popover, build, mean_progress, strip_tooltip};
 pub use item::Item;
 pub use track::{Clock, Job, Jobs, MESSAGES_MAX, Message, MessageAction, Messages, wall_clock};
 
@@ -245,17 +245,17 @@ impl<'a> BottomBar<'a> {
         let painter = ui.painter_at(rect);
         paint::ground(&painter, &m, rect);
         let progress = mean_progress(&job_views);
+        let inset = top_inset(&m, progress.map(|_| settings.strip));
         if let Some(mean) = progress {
             painter.add(Shape::mesh(paint::strip(&m, rect, mean, settings.strip)));
+            if settings.strip != ProgressStrip::Off {
+                let strip_rect = Rect::from_min_size(rect.min, vec2(rect.width(), inset));
+                let strip_resp = ui.interact(strip_rect, bar_id.with("strip"), Sense::hover());
+                strip_resp.on_hover_text(strip_tooltip(&job_views, settings.strip));
+            }
         }
 
-        let placed = place(
-            &m,
-            rect,
-            top_inset(&m, progress.map(|_| settings.strip)),
-            &left_cells,
-            &right_cells,
-        );
+        let placed = place(&m, rect, inset, &left_cells, &right_cells);
         let cells: Vec<&Cell> = left_cells.iter().chain(&right_cells).collect();
         let responses = interact(ui, &m, bar_id, &cells, &placed);
 
