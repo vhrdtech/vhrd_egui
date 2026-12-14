@@ -7,6 +7,7 @@
 //!   copying is: one label (BAS-2) or a whole region (BAS-7).
 //! - [`hover_link`]: hovering one item highlights every item registered under the same key (BAS-3).
 //! - [`FoldRest`] / [`fold_rest`]: a list cut for room ends in a fold with the rest, never a bare "N more" (BAS-5).
+//! - [`Draft`]: a draft edited apart from the value in force, with bounded undo, for an editor that applies it (BAS-16).
 //! - [`ScrollStrip`]: a row wider than its room scrolls in place, with arrows that say so (BAS-8).
 //! - [`StartupGuard`]: a start that died before its first frame moves the persisted state aside (PLT-4).
 //! - [`actions`]: one registry of the app's actions for menus, palette and keys, with a user keymap (CHR-1).
@@ -23,6 +24,7 @@ pub mod actions;
 mod app_menu;
 mod build_info;
 mod checklist;
+mod draft;
 mod fold_rest;
 mod hover_link;
 mod icon;
@@ -36,6 +38,7 @@ pub mod trim;
 pub use app_menu::{AppMenu, AppMenuAction, AppMenuResponse, BADGE_HOVER, reset_egui_memory};
 pub use build_info::{BuildInfo, ago, build_info_label};
 pub use checklist::Checklist;
+pub use draft::{DRAFT_UNDO_MAX, Draft};
 pub use fold_rest::{FoldRest, fold_rest};
 pub use hover_link::hover_link;
 pub use icon::load_icon;

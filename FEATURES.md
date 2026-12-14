@@ -749,6 +749,18 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
     `host_scopes_outside_a_frame_or_its_tail_count_nowhere`), `ve_basics/src/perf/phase.rs`
     (`eframe_s_spans_become_scopes_of_the_frame`).
 
+- ✅ **BAS-16 draft-undo**: `Draft<T>`, a draft edited apart from the value in force, with bounded undo, for an
+  editor that applies its edits only when asked (a policy, a settings form).
+  - `Draft::new(in_force)`; `follow(in_force)` takes a new value in force, and an unedited draft follows it;
+    `edited()` says whether the draft differs (the title's "edited, not saved", an enabled Save).
+  - `edit(|draft| ..)` changes the draft; a call that changed it keeps the state before as one undo step. `undo()`
+    takes back the last step; `can_undo`, `undo_len`. Steps stay over a `follow`, so an undo goes back past a save.
+  - At most `DRAFT_UNDO_MAX` (32) steps, the oldest dropped first; `with_undo_max` sets another limit.
+  - Pure logic, no egui. Steps are not named: the caller's Undo tooltip says what Undo takes back.
+  - Source: Scopewright `crates/ui/sw_actors_ui/src/policy.rs` (`Editor`).
+  - Code: `ve_basics/src/draft.rs`.
+  - Tests: unit tests in `ve_basics/src/draft.rs` and its doc example.
+
 ## Theme (`THM`)
 
 The VHRD design system, crate `ve_theme`, ideas from Rerun's `re_ui` (licence check in the crate docs). Apps opt
