@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_basics`: `countdown(now, until)`, the time left as minutes and seconds, "4:05" (BAS-18).
+
 ## [0.59.1] - 2026-12-13
 
 ### Fixed

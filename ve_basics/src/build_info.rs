@@ -1,4 +1,4 @@
-//! Build info: what is running, spelled out on hover.
+//! Build info: what is running, spelled out on hover; and times in words ([`ago`], [`countdown`]).
 
 use egui::{Color32, Response, RichText, Ui};
 use web_time::{SystemTime, UNIX_EPOCH};
@@ -123,6 +123,16 @@ pub fn ago(commit_unix: i64, now_unix: i64) -> String {
     }
 }
 
+/// The time from `now` to `until`, both in seconds on one clock, as minutes and seconds: `"4:05"`.
+///
+/// For a countdown, such as the time left to answer: `format!("{} left", countdown(now, until))`. The minutes do
+/// not roll over into hours (`"75:00"`); a time past reads `"0:00"`.
+pub fn countdown(now: i64, until: i64) -> String {
+    const MIN_S: i64 = 60;
+    let secs = until.saturating_sub(now).max(0);
+    format!("{}:{:02}", secs / MIN_S, secs % MIN_S)
+}
+
 /// Small monospace line `version · sha · debug|release` with the details as tooltip. The debug marker is
 /// orange ([`debug_marker_color`]) so a debug build is never mistaken for a release one.
 pub fn build_info_label(ui: &mut Ui, info: &BuildInfo) -> Response {
@@ -147,7 +157,7 @@ pub(crate) fn debug_marker_color(ui: &Ui) -> Color32 {
 
 #[cfg(test)]
 mod tests {
-    use super::ago;
+    use super::{ago, countdown};
 
     const NOW: i64 = 1_800_000_000;
 
@@ -169,5 +179,33 @@ mod tests {
         for (commit, want) in cases {
             assert_eq!(ago(commit, NOW), want, "commit {commit}");
         }
+    }
+
+    #[test]
+    fn countdown_as_minutes_and_seconds_and_its_edges() {
+        let cases = [
+            (NOW, "0:00"),
+            (NOW + 1, "0:01"),
+            (NOW + 9, "0:09"),
+            (NOW + 59, "0:59"),
+            (NOW + 60, "1:00"),
+            (NOW + 245, "4:05"),
+            (NOW + 3599, "59:59"),
+            (NOW + 3600, "60:00"),
+            (NOW + 4500, "75:00"),
+            (NOW - 1, "0:00"),
+            (NOW - 3600, "0:00"),
+            (i64::MIN, "0:00"),
+            (i64::MAX, "153722867250912930:07"),
+        ];
+        for (until, want) in cases {
+            assert_eq!(countdown(NOW, until), want, "until {until}");
+        }
+        assert_eq!(
+            countdown(i64::MIN, i64::MAX),
+            "153722867280912930:07",
+            "saturates"
+        );
+        assert_eq!(countdown(-90, -30), "1:00", "any clock, negative times too");
     }
 }

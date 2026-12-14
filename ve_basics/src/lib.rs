@@ -1,7 +1,8 @@
 //! Small egui basics every vhrd app wants.
 //!
 //! - [`BuildInfo`] / [`build_info!`] / [`build_info_label`]: version, git SHA, build time and a
-//!   debug / release marker, with a tooltip spelling it out (BAS-1).
+//!   debug / release marker, with a tooltip spelling it out (BAS-1); [`ago`] and [`countdown`] put a time in
+//!   words (BAS-1, BAS-18).
 //! - [`AppMenu`]: the app menu on the version badge (about, build, reset storage to defaults) (BAS-4).
 //! - [`setup_labels`] / [`copyable_label`] / [`copyable`]: labels are not selectable by default, text worth
 //!   copying is: one label (BAS-2) or a whole region (BAS-7).
@@ -34,7 +35,7 @@ mod startup_guard;
 pub mod trim;
 
 pub use app_menu::{AppMenu, AppMenuAction, AppMenuResponse, BADGE_HOVER, reset_egui_memory};
-pub use build_info::{BuildInfo, ago, build_info_label};
+pub use build_info::{BuildInfo, ago, build_info_label, countdown};
 pub use checklist::Checklist;
 pub use fold_rest::{FoldRest, fold_rest};
 pub use hover_link::hover_link;
