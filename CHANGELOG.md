@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-14
+
 ### Added
 
 - `ve_dash`: hovering the bottom bar's progress strip names each running job with its percent and time left where
