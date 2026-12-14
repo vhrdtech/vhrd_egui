@@ -1169,6 +1169,13 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   with its reason under it and on hover. The content sits centred a fifth down the view, at most 420 pt wide.
   - Code: `ve_theme/src/empty_state.rs`.
   - Tests: `ve_theme/tests/props/empty_state.rs`.
+- ✅ **THM-52 group-as-card**: a `props::Group` may stand as a card. `Group::raised` fills it with
+  `surface_raised` instead of `surface`. `Group::edge(Option<Tone>)` draws its edge thick, in the tone's colour
+  while one is set and in the line colour while `None`, so an edge that comes and goes moves nothing.
+  - Code: `ve_theme/src/props.rs` (`Group`); gallery `ve_theme/src/gallery.rs` (`cards_ui`, "Card groups").
+  - Tests: `ve_theme/tests/props/group.rs`, snapshots `props_dark` / `props_light`.
+  - Source: Scopewright `crates/ui/sw_devices_ui/src/list.rs` (the device card) and
+    `crates/ui/sw_actors_ui/src/approvals.rs` (`card`: a waiting call's edge lit in the warn colour).
 
 ## Widget frame (`FRM`)
 

@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: `props::Group::raised` and `Group::edge(Option<Tone>)` make a group a card with a toned edge (THM-52).
+
 ## [0.59.1] - 2026-12-13
 
 ### Fixed

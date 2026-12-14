@@ -75,6 +75,10 @@ mod inline_row;
 #[path = "props/disabled.rs"]
 mod disabled;
 
+/// A group as a card: raised, with an edge in a tone (THM-52).
+#[path = "props/group.rs"]
+mod group;
+
 fn props_snapshot(theme: Theme, name: &str) {
     let mut gallery = PropsGallery::default();
     let mut h = Harness::builder()
