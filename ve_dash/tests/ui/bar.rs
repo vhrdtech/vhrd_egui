@@ -412,7 +412,7 @@ fn items_sit_below_the_strip() {
             let o = out(&h);
             let tokens = Tokens::of(&h.ctx, theme);
             let room = match strip {
-                ProgressStrip::Vernier => tokens.stroke.thick + 2.0 * tokens.space.s,
+                ProgressStrip::Vernier => tokens.stroke.thick + tokens.space.s,
                 _ => tokens.stroke.thick,
             };
             for (id, r) in &o.items {
@@ -503,7 +503,7 @@ fn hovering_a_readout_shows_its_tooltip() {
 }
 
 /// Hovering the strip names each running job with its percent, "progress unknown" for one with none yet; in
-/// vernier mode it also says how to read the scale and that the bar's context menu switches it.
+/// vernier mode it also says the bar's context menu switches it.
 #[test]
 fn hovering_the_strip_lists_jobs_and_how_to_read_it() {
     for (theme, density) in COMBOS {
@@ -543,7 +543,7 @@ fn hovering_the_strip_lists_jobs_and_how_to_read_it() {
         assert!(
             h.query_by_label_contains("right-click the bar to switch it")
                 .is_some(),
-            "vernier mode says how to read the scale and that it can be switched"
+            "vernier mode says the strip can be switched"
         );
         drop(job);
         drop(pending);

@@ -102,7 +102,7 @@ impl super::Page for Page {
                 (
                     ProgressStrip::Vernier,
                     "Vernier",
-                    "The line with a scale; a vernier at its end reads the tenth of a tick",
+                    "A line with a scale under it, lit where done",
                 ),
                 (
                     ProgressStrip::Off,

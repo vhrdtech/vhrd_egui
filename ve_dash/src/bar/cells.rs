@@ -436,7 +436,7 @@ pub(super) fn mean_progress(jobs: &[JobView]) -> Option<f32> {
 }
 
 /// What the strip's hover says: each running job by name, its percent where known and time left where that can
-/// be estimated; in vernier mode, one more line on reading the scale and that the bar's context menu switches it.
+/// be estimated; in vernier mode, one more line saying the bar's context menu switches it.
 pub(super) fn strip_tooltip(jobs: &[JobView], mode: ProgressStrip) -> String {
     let mut lines: Vec<String> = jobs
         .iter()
@@ -452,11 +452,7 @@ pub(super) fn strip_tooltip(jobs: &[JobView], mode: ProgressStrip) -> String {
         })
         .collect();
     if mode == ProgressStrip::Vernier {
-        lines.push(
-            "Vernier: the thin rail's tall tick behind the fill's end reads the tenth; \
-             right-click the bar to switch it."
-                .to_owned(),
-        );
+        lines.push("Vernier: right-click the bar to switch it.".to_owned());
     }
     lines.join("\n")
 }

@@ -171,10 +171,9 @@ fn glyph(px: &mut Px, m: &Metrics, g: &Glyph, color: Color32, r: Rect) {
     }
 }
 
-/// The vernier strip's height: the fill as thick as the plain line, the main scale's long ticks under it, and
-/// the vernier's ticks under those.
+/// The vernier strip's height: the fill as thick as the plain line, the main scale's long ticks under it.
 pub(super) fn vernier_height(t: &Tokens) -> f32 {
-    t.stroke.thick + 2.0 * t.space.s
+    t.stroke.thick + t.space.s
 }
 
 /// The progress strip on the bar's top edge, on top of the divider.
@@ -192,28 +191,23 @@ pub(super) fn strip(m: &Metrics, bar: Rect, fraction: f32, mode: ProgressStrip) 
                 c.primary,
             );
         }
-        ProgressStrip::Vernier => vernier(&mut px, m, bar, done_x),
+        ProgressStrip::Vernier => ruler(&mut px, m, bar, done_x),
     }
     px.mesh
 }
 
-/// One progress bar with a scale: the fill, the main scale hanging from it (fixed to the bar, lit where done),
-/// and the vernier riding the fill's end inside the done part, on a plate closed onto the fill. The vernier tick
-/// that meets a main tick runs the strip's full height on it and reads the tenth of a pitch. Ahead of the fill
-/// only the unlit main scale shows, so nothing there moves.
-fn vernier(px: &mut Px, m: &Metrics, bar: Rect, done_x: f32) {
+/// One progress bar with a scale: the fill, and the main scale hanging from it (fixed to the bar, every
+/// `space.m`, a long tick every `long_tick_every`, lit where done). Ahead of the fill only the unlit scale
+/// shows, so nothing there moves. The exact percent is on the strip's hover, not read off the scale.
+fn ruler(px: &mut Px, m: &Metrics, bar: Rect, done_x: f32) {
     let t = &m.tokens;
     let c = &t.colors;
     let BarStyle {
-        long_tick_every,
-        vernier_span,
-        vernier_divisions,
-        ..
+        long_tick_every, ..
     } = m.style;
     let one = px.px(t.stroke.thin) / m.ppp;
     let (x0, y, right) = (bar.left(), bar.top(), bar.right());
     let band = y + px.px(t.stroke.thick) / m.ppp;
-    let bottom = px.snap(y + vernier_height(t));
     let (long, short) = (t.space.s, t.space.xs);
     let pitch = t.space.m;
     px.rect(
@@ -241,47 +235,6 @@ fn vernier(px: &mut Px, m: &Metrics, bar: Rect, done_x: f32) {
         px.rect(Rect::from_min_size(pos2(tx, band), vec2(one, h)), color);
         k += 1;
     }
-    // `divisions` over `span` main pitches, laid back from the fill's end. Tick i sits at i * span / divisions
-    // pitches behind it and meets a main tick when that offset matches the fill's fraction of a pitch; with
-    // 10 over 11 the meeting tick's index is the tenth. Only the meeting tick is decided here, so exactly one
-    // reads, at the main tick's own pixel.
-    let along = (done_x - x0) / pitch;
-    let ratio = vernier_span as f32 / vernier_divisions as f32;
-    let off = |i: u32| {
-        let d = along - i as f32 * ratio;
-        (d - d.round()).abs()
-    };
-    let reading = (0..vernier_divisions)
-        .min_by(|&a, &b| off(a).total_cmp(&off(b)))
-        .unwrap_or(0);
-    // The vernier's plate: a base line under its ticks, closed onto the fill by the zero tick, so the fill
-    // and its vernier read as one head; the reading tick crosses from the main tick to the base.
-    if done_x - one < x0 - 0.01 {
-        return; // no progress yet: no fill to ride
-    }
-    let mut far = done_x;
-    for i in 0..=vernier_divisions {
-        let at = along - i as f32 * ratio;
-        if at < 0.0 {
-            break;
-        }
-        let (vx, top) = if i == 0 {
-            (done_x - one, band)
-        } else if i == reading {
-            (main_x(at.round()), band)
-        } else {
-            (px.snap(x0 + at * pitch), bottom - short)
-        };
-        px.rect(
-            Rect::from_min_max(pos2(vx, top), pos2(vx + one, bottom)),
-            c.primary,
-        );
-        far = vx;
-    }
-    px.rect(
-        Rect::from_min_max(pos2(far, bottom - one), pos2(done_x, bottom)),
-        c.primary,
-    );
 }
 
 #[cfg(test)]
@@ -386,57 +339,22 @@ mod tests {
         }
     }
 
-    /// Besides the zero tick closing the plate at the fill's end, at most one vernier tick runs the strip's full
-    /// height, on the main tick it meets; its index is the tenth of the main pitch the fill has reached. Without
-    /// one the zero tick reads.
+    /// Every quad is either the fill (anchored to the bar's left edge) or a tick (`one` stroke wide): nothing
+    /// else rides the fill's end now that the vernier is gone.
     #[test]
-    fn one_full_tick_reads_the_tenth() {
+    fn every_quad_is_the_fill_or_a_tick() {
         for ppp in [1.0, 1.25, 2.0] {
             let m = metrics(ppp, Density::Comfortable);
-            let t = &m.tokens;
-            let pitch = t.space.m;
-            let step = pitch * m.style.vernier_span as f32 / m.style.vernier_divisions as f32;
-            let band = Px::new(ppp).px(t.stroke.thick) / ppp;
-            let bottom = Px::new(ppp).snap(vernier_height(t));
             let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 28.0));
-            for k in 200..=1000 {
+            let one = Px::new(ppp).px(m.tokens.stroke.thin) / ppp;
+            for k in 0..=1000 {
                 let f = k as f32 / 1000.0;
-                let done_x = (600.0 * f * ppp).round() / ppp;
-                let full: Vec<_> = quads(&strip(&m, bar, f, ProgressStrip::Vernier))
-                    .into_iter()
-                    .filter(|(r, _)| r.top() <= band + 0.01 && r.bottom() >= bottom - 0.01)
-                    .filter(|(r, _)| r.width() < pitch)
-                    .collect();
-                assert!(
-                    full.iter().any(|(r, _)| (r.right() - done_x).abs() < 0.01),
-                    "f={f} at {ppp}x: the zero tick closes the plate on the fill's last pixel"
-                );
-                let reading: Vec<_> = full
-                    .iter()
-                    .filter(|(r, _)| r.right() < done_x - 0.01)
-                    .collect();
-                assert!(
-                    reading.len() <= 1,
-                    "f={f} at {ppp}x: one reading tick, got {full:?}"
-                );
-                let i = match reading.first() {
-                    Some((r, _)) => {
-                        let x = r.left();
-                        let on_scale = (x / pitch - (x / pitch).round()).abs() * pitch * ppp;
-                        assert!(
-                            on_scale < 0.51,
-                            "f={f}: the reading tick {x} is on a main tick"
-                        );
-                        ((done_x - x) / step).round()
-                    }
-                    None => 0.0,
-                };
-                let tenths = (done_x / pitch).fract() * 10.0;
-                let miss = (tenths - i).rem_euclid(10.0);
-                assert!(
-                    miss.min(10.0 - miss) <= 0.5 + 1e-3,
-                    "f={f} at {ppp}x: tick {i} reads {tenths} tenths"
-                );
+                for (r, _) in quads(&strip(&m, bar, f, ProgressStrip::Vernier)) {
+                    assert!(
+                        r.left() <= bar.left() + 0.01 || (r.width() - one).abs() < 0.01,
+                        "f={f} at {ppp}x: {r:?} is neither the fill nor a tick"
+                    );
+                }
             }
         }
     }

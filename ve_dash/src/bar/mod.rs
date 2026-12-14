@@ -50,9 +50,8 @@ pub use track::{Clock, Job, Jobs, MESSAGES_MAX, Message, MessageAction, Messages
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ProgressStrip {
-    /// The plain line with a scale: main ticks hang from the fill, lit where done, and a vernier rides the
-    /// fill's end inside the done part; its one tick that meets a main tick runs the strip's height and reads
-    /// the tenth of a pitch. Ahead of the fill only the unlit scale shows.
+    /// The plain line with a scale under it: main ticks hang from the fill, lit where done. Ahead of the fill
+    /// only the unlit scale shows; the strip's hover gives the exact percent.
     Vernier,
     /// A plain `primary` line, as thick as the thick stroke: the default.
     #[default]
@@ -92,10 +91,6 @@ impl BarSettings {
 pub struct BarStyle {
     /// Every this many main-scale ticks is a long one.
     pub long_tick_every: u32,
-    /// The vernier spans this many main pitches back from the fill's end ...
-    pub vernier_span: u32,
-    /// ... in this many divisions: 10 over 11 makes the meeting tick's index the tenth.
-    pub vernier_divisions: u32,
     /// Characters of an error or warning count.
     pub count_chars: usize,
     /// Characters of a job's percentage ("100 %").
@@ -115,8 +110,6 @@ impl Default for BarStyle {
     fn default() -> Self {
         Self {
             long_tick_every: 8,
-            vernier_span: 11,
-            vernier_divisions: 10,
             count_chars: 2,
             percent_chars: 5,
             job_bar_pitches: 8,

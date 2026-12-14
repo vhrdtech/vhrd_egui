@@ -409,7 +409,7 @@ fn bottom_bar_settings(s: &mut SettingsUi<'_>, bottom_bar: &mut ve_dash::BarSett
                         (
                             ProgressStrip::Vernier,
                             "Vernier",
-                            "The line with a scale; a vernier at its end reads the tenth",
+                            "A line with a scale under it, lit where done",
                         ),
                         (ProgressStrip::Plain, "Plain", "A plain line"),
                         (
