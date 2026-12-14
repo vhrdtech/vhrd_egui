@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-14
+
 ### Added
 
 - `ve_basics`: `Draft<T>`, a draft edited apart from the value in force, with bounded undo (BAS-16).
