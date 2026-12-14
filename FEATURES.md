@@ -1169,6 +1169,19 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   with its reason under it and on hover. The content sits centred a fifth down the view, at most 420 pt wide.
   - Code: `ve_theme/src/empty_state.rs`.
   - Tests: `ve_theme/tests/props/empty_state.rs`.
+- ✅ **THM-48 commit-text-field**: `props::TextField`: a text set on Enter, Tab or a click elsewhere, taken back
+  with Escape. The field shows a value the caller keeps and sets nothing: `TextFieldResponse::committed` holds the
+  typed text once, in the frame it is committed, when it differs from the value.
+  - The draft lives in egui memory under the field's id (`id_salt`), so a new read of the value underneath (a
+    device polled, settings loaded again) leaves the text being typed alone.
+  - A caller that cannot take the text calls `TextFieldResponse::refuse`: it stays in the field as a draft, to be
+    fixed or taken back. `trim` drops blanks at the ends; typed text is capped at `TEXT_CHARS_MAX`.
+  - Tooltip with how to set it; `disabled_because` shows the value greyed, the reason on hover, and drops a draft.
+  - Shown on the gallery's props page (sub-pane *Texts*).
+  - Code: `ve_theme/src/props/text_field.rs`. Tests: `ve_theme/tests/props/text_field.rs` (Enter, Escape, a click
+    elsewhere, the same text, a new value under a draft, a refused text, disabled); snapshots `props_{dark,light}`.
+  - Source: Scopewright `crates/ui/sw_devices_ui/src/edit.rs` (`Draft`) and the text half of `control()` in
+    `crates/product/scopewright/src/settings.rs`.
 
 ## Widget frame (`FRM`)
 

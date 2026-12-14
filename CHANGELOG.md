@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: `props::TextField`, a text committed on Enter or a click elsewhere, taken back with Escape (THM-48).
+
 ## [0.59.1] - 2026-12-13
 
 ### Fixed

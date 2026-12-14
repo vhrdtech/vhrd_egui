@@ -186,6 +186,20 @@ SubPane::new("Placement").summary(format!("{x:.2}, {y:.2} mm · {rot:.0}°")).sh
 });
 ```
 
+A text the app sets somewhere (a device's label, a setting) is a `TextField` (THM-48): Enter or a click elsewhere
+commits, Escape takes it back, and the draft survives a new read of the value. It gives the text back once and sets
+nothing; a text the app cannot take stays in the field as a draft.
+
+```rust
+let r = TextField::new(&device.label).label(format!("Label of {serial}")).tooltip("Your own words for it").show(ui);
+if let Some(label) = &r.committed
+    && let Err(e) = commands.set_label(serial, label)
+{
+    r.refuse(ui.ctx()); // the text stays in the field, to be fixed
+    toasts.warn(e.to_string());
+}
+```
+
 An app that keeps egui's own style elsewhere calls `ve_theme::props::style_ui(ui)` at the top of the panel.
 
 ## Controls, menus and dialogs ([guide §7](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#7-controls-menus-and-dialogs))

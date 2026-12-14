@@ -59,6 +59,10 @@ mod drop_zone;
 #[path = "props/tag_field.rs"]
 mod tag_field;
 
+/// The text field that commits on Enter (THM-48).
+#[path = "props/text_field.rs"]
+mod text_field;
+
 /// Click, drag and hover on the fields' text and edges.
 #[path = "props/field_interaction.rs"]
 mod field_interaction;
