@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `Tone::Accent` is the teal `accent` again, not `focus`'s brand red that read as an error (THM-4).
+
 ## [0.61.0] - 2026-12-14
 
 ### Added

@@ -841,7 +841,8 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Helpers: `primary_button`, `danger_button`, `section_header`, `panel_title_bar`, `toolbar`, `muted_label`,
     `badge` (`Tone`: neutral, accent, good, warn, crit, off).
   - A state badge takes its brand status ramp (`Tone::badge_colors`: soft fill, line, solid caption raised to
-    AAA, `contrast::AAA_TEXT`) and a bold mono caption; accent takes the teal figure fill under `focus`.
+    AAA, `contrast::AAA_TEXT`) and a bold mono caption; accent takes the teal figure fill under `accent`, the
+    first series, never `focus`'s brand red, which beside crit would read as an error.
   - ve_dash's `Theme` is built with `Theme::from_tokens`.
   - Code: `ve_theme/src/ui_ext.rs`.
   - Tests: `ve_theme/tests/ui.rs` (`helpers_are_accessible_and_have_tooltips`, `buttons_are_buttons_and_click`,

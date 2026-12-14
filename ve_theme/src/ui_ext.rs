@@ -19,7 +19,8 @@ use crate::{ActionButton, Tokens};
 pub enum Tone {
     /// Versions, variants, counts: hairline box, muted text.
     Neutral,
-    /// Something to notice, not a state: the focus / interaction teal.
+    /// Something to notice or going on, not a problem: the teal of `accent`, the first series. Not `focus`, the
+    /// brand red, which beside `Crit` would read as an error.
     Accent,
     /// Healthy / online.
     Good,
@@ -37,7 +38,7 @@ impl Tone {
         let c = &tokens.colors;
         match self {
             Self::Neutral => c.line_strong,
-            Self::Accent => c.focus,
+            Self::Accent => c.accent,
             Self::Good => c.good,
             Self::Warn => c.warn,
             Self::Crit => c.crit,
@@ -69,7 +70,7 @@ pub struct BadgeColors {
 
 impl Tone {
     /// The badge colours of this tone in `tokens`. The states take their brand status ramp (soft, line, solid);
-    /// `Accent` takes the teal figure fill under `focus`; `Neutral` is a hairline box with muted text on no
+    /// `Accent` takes the teal figure fill under `accent`; `Neutral` is a hairline box with muted text on no
     /// fill. The caption of a filled badge is AAA ([`AAA_TEXT`]): it is small mono text.
     pub fn badge_colors(self, tokens: &Tokens) -> BadgeColors {
         let c = &tokens.colors;
@@ -81,7 +82,7 @@ impl Tone {
                     text: c.text_muted,
                 };
             }
-            Self::Accent => (c.figure.teal.fill, c.focus, c.focus),
+            Self::Accent => (c.figure.teal.fill, c.accent, c.accent),
             Self::Good => (c.status.ok.soft, c.status.ok.line, c.status.ok.solid),
             Self::Warn => (
                 c.status.warning.soft,
@@ -317,6 +318,7 @@ impl UiExt for Ui {
 mod tests {
     use super::*;
     use crate::contrast::{AA_TEXT, contrast};
+    use crate::hue::is_alert_hue;
 
     /// A filled badge is an opaque fill with an AAA caption and a 3:1 outline, in both themes.
     #[test]
@@ -335,6 +337,21 @@ mod tests {
                 contrast(n.text, t.colors.bg) >= AA_TEXT,
                 "{name} neutral caption"
             );
+        }
+    }
+
+    /// The accent tone is no red or orange: beside `Crit` it would read as an error, whatever `focus` is.
+    #[test]
+    fn the_accent_tone_is_no_alert_hue() {
+        for (name, t) in [("dark", Tokens::dark()), ("light", Tokens::light())] {
+            let b = Tone::Accent.badge_colors(&t);
+            for (what, c) in [
+                ("color", Tone::Accent.color(&t)),
+                ("badge line", b.line),
+                ("badge text", b.text),
+            ] {
+                assert!(!is_alert_hue(c), "{name} accent {what}: {c:?}");
+            }
         }
     }
 }
