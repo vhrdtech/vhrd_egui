@@ -288,6 +288,7 @@ pub struct PropsGallery {
     #[cfg(feature = "phosphor")]
     icon_clicks: u32,
     paths: [String; 4],
+    texts: [String; 2],
     dropped: Vec<String>,
     #[cfg(feature = "phosphor")]
     card: u8,
@@ -314,6 +315,7 @@ impl Default for PropsGallery {
             dropped: Vec::new(),
             #[cfg(feature = "phosphor")]
             card: 1,
+            texts: ["bench left".to_owned(), String::new()],
             paths: [
                 "/home/ana/captures/bench-2/can0".to_owned(),
                 "/srv/lab/data/2026/12/rig-a/run-14/raw".to_owned(),
@@ -540,6 +542,9 @@ impl PropsGallery {
                 SubPane::new("Paths")
                     .summary("4 fields")
                     .show(ui, |ui| paths_ui(ui, &mut self.paths));
+                SubPane::new("Texts")
+                    .summary("3 fields")
+                    .show(ui, |ui| crate::props::text_field_gallery(ui, &mut self.texts));
                 SubPane::new("Folded")
                     .default_open(false)
                     .summary("3 settings inside")

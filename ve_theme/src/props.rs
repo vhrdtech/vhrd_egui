@@ -20,6 +20,8 @@
 //! - [`Switch`] and [`Checkbox`]: animated two-state controls (THM-25, THM-26, `props/switch.rs`).
 //! - [`DropZone`]: a box to drop files on or click to browse (THM-35, `props/drop_zone.rs`).
 //! - [`TagField`]: removable tag chips in a field that grows a row as they wrap (THM-31, `props/tag_field.rs`).
+//! - [`TextField`]: a text set on Enter or a click elsewhere, taken back with Escape; a draft survives a new read
+//!   of the value underneath (THM-48, `props/text_field.rs`).
 //!
 //! Every interactive part takes its tooltip, and every part that can be disabled takes the reason
 //! (`disabled_because`), shown on hover: the UI guide's "disabled things say why" by construction. Colours,
@@ -68,6 +70,9 @@ pub use path_field::{PATH_CHARS_MAX, PathField, PathFieldResponse};
 mod switch;
 pub(crate) use switch::gallery as switch_gallery;
 pub use switch::{CHECKBOX_BOX, Checkbox, SWITCH_KNOB, SWITCH_TRACK, Switch, trace};
+mod text_field;
+pub(crate) use text_field::gallery as text_field_gallery;
+pub use text_field::{TEXT_CHARS_MAX, TextField, TextFieldResponse};
 
 /// Give `ui` (and what it holds) the ve_theme style of its theme: the tokens' visuals, spacing and type scale.
 /// For an app that keeps egui's own style elsewhere and wants one panel in the vhrd look; an app that called
