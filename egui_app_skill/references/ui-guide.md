@@ -208,10 +208,28 @@ A menu of actions (one click does one thing) stays a `menu_button`.
 
 ### Buttons, confirms and notices
 
-The guide's rules for button labels, prominence, confirms, undo, toasts and alerts, and messages next to a field
+The guide's rules for button labels, prominence, confirms, toasts and alerts, and messages next to a field
 have no helper of their own yet: label buttons with a verb (`"Reset storage to defaults…"`), use
 `ve_theme::UiExt`'s primary and danger buttons for the prominent and the destructive one, and keep a validation
 message right under its field in `ui.tokens().colors.warn`.
+
+An editor that applies its edits only on Save (a policy, a form) keeps them in a `ve_basics::Draft` (BAS-16): the
+value in force, the draft, and up to `DRAFT_UNDO_MAX` steps of undo. Each `edit` that changes the draft is one
+step; the steps are not named, so the Undo button's tooltip says what it takes back.
+
+```rust
+// each frame: the value in force as read; an unedited draft follows it
+self.rules.follow(shown.policy.clone());
+let title = if self.rules.edited() { "Policy (edited, not saved)" } else { "Policy" };
+self.rules.edit(|draft| rules_ui(ui, draft)); // the frame's edits are one step
+let undo = ui
+    .add_enabled(self.rules.can_undo(), egui::Button::new("Undo"))
+    .on_hover_text("Takes back the last change to the draft")
+    .on_disabled_hover_text("Nothing to undo: the draft has not changed");
+if undo.clicked() {
+    self.rules.undo();
+}
+```
 
 ## Speed, state and errors ([guide §9](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#9-speed-state-and-errors))
 
