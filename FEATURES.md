@@ -787,6 +787,13 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Code: `ve_basics/src/build_info.rs`.
   - Tests: `countdown_as_minutes_and_seconds_and_its_edges` in `build_info.rs`.
 
+- ✅ **BAS-19 hover-link-outline**: a linked item may wear its highlight in a stroke of its own.
+  `hover_link_outline(ui, key, &response, stroke, radius)` is `hover_link` (BAS-3), with the outline drawn in
+  `stroke` and `radius`, one stroke width off the item, instead of the default selection-coloured one.
+  - Code: `ve_basics/src/hover_link.rs`.
+  - Tests: `ve_basics/tests/ui.rs` (`hover_link_outline_draws_the_callers_stroke_instead_of_the_default`).
+  - Source: Scopewright `crates/ui/sw_actors_ui/src/actors.rs` (`link`: an accent outline around a linked actor).
+
 ## Theme (`THM`)
 
 The VHRD design system, crate `ve_theme`, ideas from Rerun's `re_ui` (licence check in the crate docs). Apps opt

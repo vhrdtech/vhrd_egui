@@ -129,6 +129,14 @@ ve_basics::hover_link(ui, "iface-eth0", &r);   // and the same key on the rx cha
 
 `hover_link(ui, key, &response) -> bool` registers the item under the key and returns whether it is highlighted
 now (hovered itself or linked to the hovered one), so custom painters can draw the highlight (BAS-3).
+The highlight is an outline in the selection colour; `hover_link_outline` draws it in a stroke and radius of
+your own instead, such as the theme's accent (BAS-19):
+
+```rust
+let t = ve_theme::Tokens::of_ui(ui);
+let stroke = egui::Stroke::new(t.stroke.medium, t.colors.accent);
+ve_basics::hover_link_outline(ui, ("actor", id), &r, stroke, t.radius.s); // and on the actor's calls and grants
+```
 
 ### Labels
 

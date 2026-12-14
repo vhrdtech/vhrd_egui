@@ -6,7 +6,8 @@
 //! - [`AppMenu`]: the app menu on the version badge (about, build, reset storage to defaults) (BAS-4).
 //! - [`setup_labels`] / [`copyable_label`] / [`copyable`]: labels are not selectable by default, text worth
 //!   copying is: one label (BAS-2) or a whole region (BAS-7).
-//! - [`hover_link`]: hovering one item highlights every item registered under the same key (BAS-3).
+//! - [`hover_link`]: hovering one item highlights every item registered under the same key (BAS-3);
+//!   [`hover_link_outline`] draws that highlight in a stroke of the caller's.
 //! - [`FoldRest`] / [`fold_rest`]: a list cut for room ends in a fold with the rest, never a bare "N more" (BAS-5).
 //! - [`Draft`]: a draft edited apart from the value in force, with bounded undo, for an editor that applies it (BAS-16).
 //! - [`ScrollStrip`]: a row wider than its room scrolls in place, with arrows that say so (BAS-8).
@@ -44,7 +45,7 @@ pub use build_info::{BuildInfo, ago, build_info_label, countdown};
 pub use checklist::Checklist;
 pub use draft::{DRAFT_UNDO_MAX, Draft};
 pub use fold_rest::{FoldRest, fold_rest};
-pub use hover_link::hover_link;
+pub use hover_link::{hover_link, hover_link_outline};
 pub use icon::load_icon;
 pub use labels::{copyable, copyable_label, setup_labels};
 pub use scroll_strip::{ScrollStrip, StripTexts};
