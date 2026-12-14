@@ -6,7 +6,7 @@
 
 use egui::{Color32, Frame, Margin, RichText, Theme, Ui};
 
-use crate::{Tokens, Tone, UiExt};
+use crate::{ActionButton, Tokens, Tone, UiExt};
 
 /// The side panel page (CHR-6).
 pub use crate::panel::PanelGallery;
@@ -115,13 +115,27 @@ impl Gallery {
 
         ui.section_header(
             "Buttons",
-            "Plain egui buttons and the UiExt buttons (THM-4)",
+            "Plain egui buttons, the UiExt buttons (THM-4), and buttons off with their reason (THM-49)",
         );
         ui.horizontal(|ui| {
             ui.primary_button("Save", "Primary button: the one main action of a view");
             ui.button("Cancel").on_hover_text("Plain egui button");
             ui.danger_button("Delete", "Danger button: destroys something; say what");
-            ui.add_enabled(false, egui::Button::new("Disabled"));
+        });
+        ui.horizontal(|ui| {
+            let why = Some("Off in the gallery: nothing to act on");
+            ui.add(
+                ActionButton::new("Save", "Primary button, off")
+                    .primary()
+                    .disabled_because(why),
+            );
+            ui.add(ActionButton::new("Cancel", "Plain button, off").disabled_because(why));
+            ui.add(
+                ActionButton::new("Delete", "Danger button, off")
+                    .danger()
+                    .disabled_because(why),
+            );
+            ui.add(ActionButton::icon("×", "Close", "Icon button, off").disabled_because(why));
         });
         crate::gradient_button::gallery(ui);
         ui.horizontal(|ui| {

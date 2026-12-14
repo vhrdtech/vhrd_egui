@@ -4,14 +4,14 @@
 //! tooltips" holds by construction: say what it is, its unit, what clicking it does.
 
 use egui::{
-    Align2, Button, Color32, CornerRadius, Frame, InnerResponse, Margin, Response, RichText, Sense,
-    Stroke, StrokeKind, Ui, Vec2, WidgetInfo, WidgetText, WidgetType, vec2,
+    Align2, Color32, CornerRadius, Frame, InnerResponse, Margin, Response, RichText, Sense, Stroke,
+    StrokeKind, Ui, Vec2, WidgetInfo, WidgetText, WidgetType, vec2,
 };
 use std::sync::Arc;
 
-use crate::Tokens;
 use crate::contrast::{AAA_TEXT, ensure_contrast};
 use crate::typography::{Face, TypeStep};
+use crate::{ActionButton, Tokens};
 
 /// What a [`UiExt::badge`] says, which picks its color. Status tones are never the only carrier of meaning:
 /// the badge text is the label.
@@ -117,26 +117,25 @@ pub trait UiExt {
         Tokens::of_ui(self.ui_mut())
     }
 
-    /// The one main action of a view: filled with `primary`, text in the matching on-color.
+    /// The one main action of a view: filled with `primary`, text in the matching on-color. A button that can be
+    /// off is an [`ActionButton`] with `.primary().disabled_because(why)`.
     fn primary_button(
         &mut self,
         text: impl Into<String>,
         tooltip: impl Into<WidgetText>,
     ) -> Response {
-        let ui = self.ui_mut();
-        let fill = Tokens::of_ui(ui).colors.primary;
-        filled_button(ui, text.into(), fill, tooltip.into())
+        self.ui_mut()
+            .add(ActionButton::new(text, tooltip).primary())
     }
 
-    /// A destructive action (delete, reset, disconnect): filled with `crit`. Say in the tooltip what is lost.
+    /// A destructive action (delete, reset, disconnect): filled with `crit`. Say in the tooltip what is lost. A
+    /// button that can be off is an [`ActionButton`] with `.danger().disabled_because(why)`.
     fn danger_button(
         &mut self,
         text: impl Into<String>,
         tooltip: impl Into<WidgetText>,
     ) -> Response {
-        let ui = self.ui_mut();
-        let fill = Tokens::of_ui(ui).colors.crit;
-        filled_button(ui, text.into(), fill, tooltip.into())
+        self.ui_mut().add(ActionButton::new(text, tooltip).danger())
     }
 
     /// A section title in the `title` style with a hairline running to the right edge. Returns the title's
@@ -312,29 +311,6 @@ impl UiExt for Ui {
     fn ui_mut(&mut self) -> &mut Ui {
         self
     }
-}
-
-fn filled_button(ui: &mut Ui, text: String, fill: Color32, tooltip: WidgetText) -> Response {
-    let t = Tokens::of_ui(ui);
-    let on = t.on(fill);
-    let hovered = fill.lerp_to_gamma(t.colors.text, 0.15);
-    let pressed = fill.lerp_to_gamma(t.colors.text, 0.28);
-    ui.scope(|ui| {
-        let w = &mut ui.visuals_mut().widgets;
-        for (state, f) in [
-            (&mut w.inactive, fill),
-            (&mut w.hovered, hovered),
-            (&mut w.active, pressed),
-        ] {
-            state.weak_bg_fill = f;
-            state.bg_fill = f;
-            state.bg_stroke = Stroke::new(t.stroke.thin, f);
-            state.fg_stroke.color = on;
-        }
-        ui.add(Button::new(text))
-    })
-    .inner
-    .on_hover_text(tooltip)
 }
 
 #[cfg(test)]

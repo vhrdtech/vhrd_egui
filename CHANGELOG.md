@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: `ActionButton`, a plain, primary, danger or icon button off with the reason it says; hatched when off (THM-49).
+
+### Changed
+
+- `ve_theme`: `UiExt::primary_button` and `danger_button` in a disabled `Ui` are hatched on the plain fill, not a faded fill (THM-49).
+
 ## [0.59.1] - 2026-12-13
 
 ### Fixed

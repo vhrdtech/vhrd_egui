@@ -1169,6 +1169,16 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   with its reason under it and on hover. The content sits centred a fifth down the view, at most 420 pt wide.
   - Code: `ve_theme/src/empty_state.rs`.
   - Tests: `ve_theme/tests/props/empty_state.rs`.
+- ✅ **THM-49 why-not-buttons**: `ActionButton`: a plain, primary, danger or icon button with its tooltip as an
+  argument, off with the reason it says (`disabled_because(Option<..>)`, as `props::Switch`). Off, every role wears
+  the one disabled look (THM-41): the plain rest fill, never the role's, hatched, the label muted, as wide as on;
+  no click, no focus, the reason on hover. An icon button is named for screen readers apart from its glyph.
+  - `UiExt::primary_button` and `danger_button` are built on it. Gallery: the Buttons section, a row off.
+  - Code: `ve_theme/src/action_button.rs`, `ui_ext.rs`, `hatch.rs` (`disabled_hatch`).
+  - Tests: `ve_theme/tests/ui/action_button.rs` (clicks and tooltips, off says why, no fill and hatched in both
+    themes, the same size off, inside a disabled `Ui`); snapshots `gallery_{dark,light}`.
+  - Source: Scopewright `sw_devices_ui/src/list.rs` (`button`), `sw_actors_ui/src/policy.rs` (`icon`, `save`),
+    `actors.rs` (`stop_all`), `waiting.rs` (`tab_ui`), `sw_devices_ui/src/roles.rs` (Remove).
 
 ## Widget frame (`FRM`)
 
