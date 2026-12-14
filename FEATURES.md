@@ -779,6 +779,14 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
     kittest frames: timer reads, a command's answer reads again, a full feed disables its button).
   - Source: Scopewright `crates/ui/sw_panels/src/calls.rs`, `refresh.rs` and the timer half of `panel.rs`.
 
+- ✅ **BAS-18 countdown-text**: `countdown(now, until)` puts the time left as minutes and seconds, `"4:05"`, beside
+  `ago`.
+  - Both in seconds on one clock, as `ago` takes them. The minutes do not roll over into hours (`"75:00"`); a time
+    past reads `"0:00"`.
+  - Source: Scopewright `crates/ui/sw_actors_ui/src/text.rs` (`left`).
+  - Code: `ve_basics/src/build_info.rs`.
+  - Tests: `countdown_as_minutes_and_seconds_and_its_edges` in `build_info.rs`.
+
 ## Theme (`THM`)
 
 The VHRD design system, crate `ve_theme`, ideas from Rerun's `re_ui` (licence check in the crate docs). Apps opt
