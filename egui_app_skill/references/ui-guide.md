@@ -213,6 +213,16 @@ have no helper of their own yet: label buttons with a verb (`"Reset storage to d
 `ve_theme::UiExt`'s primary and danger buttons for the prominent and the destructive one, and keep a validation
 message right under its field in `ui.tokens().colors.warn`.
 
+Something that needs attention blinks in place instead of popping up: `ve_theme::motion::blink` while it waits,
+`motion::blink_after` for a while (8 s) after it arrives, then steady (THM-50). Both stay on under reduced motion
+and repaint only at a flip.
+
+```rust
+use ve_theme::motion;
+let edge = if motion::blink(ui) { t.colors.warn } else { t.colors.line }; // a card waiting for an answer
+let shown = if motion::blink_after(ui, arrived) { waiting } else { 0 }; // arrived: ui.input(|i| i.time) then
+```
+
 ## Speed, state and errors ([guide §9](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#9-speed-state-and-errors))
 
 - Keep the UI thread free: no blocking I/O or long computation inside `ui()`; workers send results and wake the

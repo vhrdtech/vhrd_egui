@@ -10,12 +10,15 @@
 //!   a selection marker, a segmented pill, a tab underline.
 //! - [`duration`]: any other duration with the same slow-down and reduced motion; [`Motion::progress`] eases
 //!   a transition timed from its start.
+//! - [`blink`]: on and off each [`Motion::blink_secs`], for a thing that needs attention, as long as it does;
+//!   [`blink_after`]: the same for [`Motion::blink_for_secs`] after something arrives, then steady on.
 //!
 //! Code without a `Ui` (a modal sheet, a window's layer) reads the same through [`Motion::of_ctx`],
-//! [`reduced_in`] and [`duration_in`].
+//! [`reduced_in`], [`duration_in`], [`blink_in`] and [`blink_after_in`].
 //!
 //! Reduced motion: egui has no flag of its own, so `Style::animation_time` 0 means no motion. Every transition
-//! then lasts 0 s and shows its end state at once; [`reduced`] tells a loop to show a still busy form.
+//! then lasts 0 s and shows its end state at once; [`reduced`] tells a loop to show a still busy form; a blink
+//! stays on.
 //!
 //! Slow motion: [`set_slow`] multiplies every duration for tuning (the Debug window's [`slow_switch`]).
 //!
@@ -24,6 +27,7 @@
 
 use crate::UiExt;
 use egui::{Context, Id, Pos2, Rect, Response, Ui, Vec2, emath::easing};
+use std::time::Duration;
 
 /// The slow-down the Debug window's switch sets.
 pub const SLOW_FACTOR: f32 = 4.0;
@@ -83,6 +87,10 @@ pub struct Motion {
     pub glide_secs: f32,
     /// One period of a loop that runs while busy: spinner, running bar, skeleton sweep.
     pub loop_secs: f32,
+    /// Half a blink: a thing that needs attention shows this long, then hides this long ([`blink`]).
+    pub blink_secs: f32,
+    /// How long a thing blinks after it arrives before it stays on ([`blink_after`]).
+    pub blink_for_secs: f32,
     /// The curve every transition follows.
     pub easing: Easing,
 }
@@ -94,7 +102,8 @@ impl Default for Motion {
 }
 
 impl Motion {
-    /// The brand set: hover 0.12 s, toggle 0.14 s, panel 0.18 s, glide 0.12 s, loop 1.6 s, out-cubic.
+    /// The brand set: hover 0.12 s, toggle 0.14 s, panel 0.18 s, glide 0.12 s, loop 1.6 s, blink 0.6 s for
+    /// 8 s, out-cubic.
     pub const fn new() -> Self {
         Self {
             hover_secs: 0.12,
@@ -102,11 +111,14 @@ impl Motion {
             panel_secs: 0.18,
             glide_secs: 0.12,
             loop_secs: 1.6,
+            blink_secs: 0.6,
+            blink_for_secs: 8.0,
             easing: Easing::CubicOut,
         }
     }
 
-    /// Every duration, the loop's included, multiplied by `factor` (4: the Debug window's slow motion).
+    /// Every duration, the loop's and the blink's included, multiplied by `factor` (4: the Debug window's slow
+    /// motion).
     ///
     /// # Panics
     ///
@@ -121,12 +133,14 @@ impl Motion {
             panel_secs: self.panel_secs * factor,
             glide_secs: self.glide_secs * factor,
             loop_secs: self.loop_secs * factor,
+            blink_secs: self.blink_secs * factor,
+            blink_for_secs: self.blink_for_secs * factor,
             easing: self.easing,
         }
     }
 
-    /// No transitions: hover, toggle, panel and glide take 0 s. The loop keeps its period, so a phase computed from it
-    /// stays defined; a loop checks [`reduced`] to show its still form.
+    /// No transitions: hover, toggle, panel and glide take 0 s. The loop and the blink keep their periods, so a
+    /// phase computed from them stays defined; a loop checks [`reduced`] to show its still form, a blink stays on.
     #[must_use]
     pub const fn still(self) -> Self {
         Self {
@@ -135,6 +149,8 @@ impl Motion {
             panel_secs: 0.0,
             glide_secs: 0.0,
             loop_secs: self.loop_secs,
+            blink_secs: self.blink_secs,
+            blink_for_secs: self.blink_for_secs,
             easing: self.easing,
         }
     }
@@ -248,6 +264,101 @@ pub fn slide(ui: &Ui, id: Id, on: bool) -> f32 {
     let m = Motion::of_ui(ui);
     ui.ctx()
         .animate_bool_with_time_and_easing(id, on, m.panel_secs, m.easing.function())
+}
+
+/// Whether a thing that needs attention shows now: on for [`Motion::blink_secs`], off as long, again, for as long
+/// as it is called. Every blink on screen keeps the same phase. It stays on under reduced motion.
+///
+/// It asks for a repaint at its next flip, never every frame.
+///
+/// ```ignore
+/// let edge = if motion::blink(ui) { t.colors.warn } else { t.colors.line };
+/// ```
+pub fn blink(ui: &Ui) -> bool {
+    run_blink(ui.ctx(), Motion::of_ui(ui), reduced(ui), None)
+}
+
+/// [`blink`] for code without a `Ui`: `ctx`'s global style.
+pub fn blink_in(ctx: &Context) -> bool {
+    run_blink(ctx, Motion::of_ctx(ctx), reduced_in(ctx), None)
+}
+
+/// Whether a thing that arrived at `since` shows now: it blinks as [`blink`] for [`Motion::blink_for_secs`]
+/// after `since`, then stays on. `since` is egui's input time, seconds (`ui.input(|i| i.time)` when it arrived).
+/// It stays on under reduced motion, and until `since` when that is still to come.
+///
+/// It asks for a repaint at its next flip while it blinks, never every frame.
+///
+/// ```ignore
+/// let shown = if motion::blink_after(ui, arrived) { count } else { 0 };
+/// ```
+pub fn blink_after(ui: &Ui, since: f64) -> bool {
+    run_blink(ui.ctx(), Motion::of_ui(ui), reduced(ui), Some(since))
+}
+
+/// [`blink_after`] for code without a `Ui`: `ctx`'s global style.
+pub fn blink_after_in(ctx: &Context, since: f64) -> bool {
+    run_blink(ctx, Motion::of_ctx(ctx), reduced_in(ctx), Some(since))
+}
+
+fn run_blink(ctx: &Context, m: Motion, reduced: bool, since: Option<f64>) -> bool {
+    if reduced {
+        return true;
+    }
+    let now = ctx.input(|i| i.time);
+    let half = f64::from(m.blink_secs);
+    let phase = match since {
+        None => blink_phase(now, half, None),
+        Some(since) => blink_phase(now - since, half, Some(f64::from(m.blink_for_secs))),
+    };
+    // A flip too far for a `Duration` (a `since` ages away) needs no repaint.
+    if let Some(next) = phase
+        .next_secs
+        .and_then(|s| Duration::try_from_secs_f64(s).ok())
+    {
+        ctx.request_repaint_after(next);
+    }
+    phase.on
+}
+
+/// Where a blink is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct BlinkPhase {
+    /// It shows now.
+    on: bool,
+    /// Seconds until it next changes; `None` when it stays as it is.
+    next_secs: Option<f64>,
+}
+
+/// The phase of a blink of `half` seconds on and `half` off, `elapsed` seconds after its start. It blinks for
+/// `run` seconds and then stays on; for ever when `run` is `None`. Before its start (`elapsed` below 0) it is on
+/// until the start. With `half` not above 0, or `elapsed` not a finite number, it does not blink.
+fn blink_phase(elapsed: f64, half: f64, run: Option<f64>) -> BlinkPhase {
+    let steady = BlinkPhase {
+        on: true,
+        next_secs: None,
+    };
+    if half.is_nan() || half <= 0.0 || !elapsed.is_finite() {
+        return steady;
+    }
+    if elapsed < 0.0 {
+        return BlinkPhase {
+            on: true,
+            next_secs: Some(-elapsed),
+        };
+    }
+    let left = match run {
+        Some(run) if elapsed >= run => return steady,
+        Some(run) => run - elapsed,
+        None => f64::INFINITY,
+    };
+    let into = elapsed.rem_euclid(2.0 * half);
+    let on = into < half;
+    let flip = if on { half - into } else { 2.0 * half - into };
+    BlinkPhase {
+        on,
+        next_secs: Some(flip.min(left)),
+    }
 }
 
 /// Where a glide is, kept in egui memory by its id.
@@ -419,11 +530,14 @@ impl Glide {
     }
 }
 
-/// The gallery's motion section: the tokens, [`fade`], [`toggle`] and a [`Glide`] marker to try them.
+/// The gallery's motion section: the tokens, [`fade`], [`toggle`], a [`Glide`] marker, a [`blink`] and a
+/// [`blink_after`] to try them.
 #[derive(Clone, Debug)]
 pub struct MotionDemo {
     on: bool,
     picked: usize,
+    /// When *Arrive* was last clicked, egui's input time.
+    arrived: Option<f64>,
 }
 
 impl Default for MotionDemo {
@@ -431,6 +545,7 @@ impl Default for MotionDemo {
         Self {
             on: true,
             picked: 0,
+            arrived: None,
         }
     }
 }
@@ -456,11 +571,13 @@ impl MotionDemo {
         ui.colored_label(
             c.text_muted,
             format!(
-                "hover {} s · toggle {} s · panel {} s · loop {} s · {}",
+                "hover {} s · toggle {} s · panel {} s · loop {} s · blink {} s for {} s · {}",
                 base.hover_secs,
                 base.toggle_secs,
                 base.panel_secs,
                 base.loop_secs,
+                base.blink_secs,
+                base.blink_for_secs,
                 base.easing.name()
             ),
         );
@@ -570,6 +687,40 @@ impl MotionDemo {
                 self.picked = i;
             }
         }
+        self.blink_ui(ui);
+    }
+
+    /// A badge that blinks while it needs attention, and one that blinks for a while after *Arrive*.
+    fn blink_ui(&mut self, ui: &mut Ui) {
+        use crate::Tone;
+        let m = Motion::of_ui(ui);
+        ui.horizontal(|ui| {
+            let tone = |on: bool| if on { Tone::Warn } else { Tone::Neutral };
+            ui.badge(
+                "waiting",
+                tone(blink(ui)),
+                format!(
+                    "blink: {} s on, {} s off, as long as something waits; steady under reduced motion",
+                    m.blink_secs, m.blink_secs
+                ),
+            );
+            if ui
+                .button("Arrive")
+                .on_hover_text("Something arrives: the badge beside it blinks for a while, then stays")
+                .clicked()
+            {
+                self.arrived = Some(ui.input(|i| i.time));
+            }
+            let lit = self.arrived.is_some_and(|since| blink_after(ui, since));
+            let tip = match self.arrived {
+                None => "Nothing arrived yet: click Arrive".to_owned(),
+                Some(_) => format!(
+                    "blink after: it blinks for {} s after Arrive, then stays on",
+                    m.blink_for_secs
+                ),
+            };
+            ui.badge("arrived", tone(lit), tip);
+        });
     }
 }
 
@@ -588,6 +739,165 @@ mod tests {
         let mut output = ctx.run_ui(input, |ui| out = Some(f(ui)));
         output.textures_delta.clear();
         out.expect("the frame ran")
+    }
+
+    /// [`frame`], with the delay of the repaint it asked for: `Duration::MAX` when none.
+    fn frame_and_repaint<R>(
+        ctx: &Context,
+        time: f64,
+        mut f: impl FnMut(&mut Ui) -> R,
+    ) -> (R, Duration) {
+        let input = egui::RawInput {
+            time: Some(time),
+            predicted_dt: 1.0 / 60.0,
+            ..Default::default()
+        };
+        let mut out = None;
+        let mut output = ctx.run_ui(input, |ui| out = Some(f(ui)));
+        output.textures_delta.clear();
+        let delay = output
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .map_or(Duration::MAX, |v| v.repaint_delay);
+        (out.expect("the frame ran"), delay)
+    }
+
+    fn phase(on: bool, next_secs: Option<f64>) -> BlinkPhase {
+        BlinkPhase { on, next_secs }
+    }
+
+    fn assert_phase(got: BlinkPhase, on: bool, next_secs: Option<f64>, what: &str) {
+        assert_eq!(got.on, on, "{what}: on");
+        match (got.next_secs, next_secs) {
+            (Some(g), Some(w)) => assert!((g - w).abs() < 1e-9, "{what}: next {g} not {w}"),
+            (g, w) => assert_eq!(g, w, "{what}: next"),
+        }
+    }
+
+    #[test]
+    fn a_steady_blink_flips_each_half_and_names_the_next_flip() {
+        let half = 0.6;
+        assert_phase(blink_phase(0.0, half, None), true, Some(0.6), "start");
+        assert_phase(
+            blink_phase(0.25, half, None),
+            true,
+            Some(0.35),
+            "first half",
+        );
+        assert_phase(
+            blink_phase(0.6, half, None),
+            false,
+            Some(0.6),
+            "second half",
+        );
+        assert_phase(
+            blink_phase(1.0, half, None),
+            false,
+            Some(0.2),
+            "late second half",
+        );
+        assert_phase(blink_phase(1.2, half, None), true, Some(0.6), "a period on");
+        assert_phase(
+            blink_phase(600.3, half, None),
+            true,
+            Some(0.3),
+            "much later",
+        );
+    }
+
+    #[test]
+    fn a_blink_after_arrival_stops_on_after_its_run() {
+        let (half, run) = (0.6, Some(8.0));
+        assert_phase(blink_phase(0.0, half, run), true, Some(0.6), "arrived");
+        assert_phase(blink_phase(0.7, half, run), false, Some(0.5), "off");
+        // 7.9 s is 0.7 s into the seventh period: off, and the run ends before the flip.
+        assert_phase(
+            blink_phase(7.9, half, run),
+            false,
+            Some(0.1),
+            "the end comes first",
+        );
+        assert_eq!(
+            blink_phase(8.0, half, run),
+            phase(true, None),
+            "on after the run"
+        );
+        assert_eq!(
+            blink_phase(60.0, half, run),
+            phase(true, None),
+            "and stays on"
+        );
+    }
+
+    #[test]
+    fn a_blink_before_its_start_or_without_a_half_stays_on() {
+        assert_phase(blink_phase(-2.0, 0.6, Some(8.0)), true, Some(2.0), "before");
+        assert_eq!(blink_phase(1.0, 0.0, None), phase(true, None), "half 0");
+        assert_eq!(
+            blink_phase(1.0, f64::NAN, None),
+            phase(true, None),
+            "half NaN"
+        );
+        assert_eq!(
+            blink_phase(f64::NAN, 0.6, None),
+            phase(true, None),
+            "elapsed NaN"
+        );
+        assert_eq!(
+            blink_phase(f64::NEG_INFINITY, 0.6, Some(8.0)),
+            phase(true, None),
+            "since at infinity"
+        );
+    }
+
+    #[test]
+    fn blink_asks_for_a_repaint_at_the_flip_and_stays_on_when_reduced() {
+        let ctx = Context::default();
+        // egui repaints at once after its first frames (fonts); the blink's own delay shows after them.
+        for i in 0..3 {
+            frame(&ctx, f64::from(i) * 0.01, |_| ());
+        }
+        let (on, delay) = frame_and_repaint(&ctx, 0.25, |ui| blink(ui));
+        assert!(on, "on in the first half");
+        // egui starts the repaint one predicted frame (1/60 s) early, so it lands on the flip.
+        let early = 0.35 - 1.0 / 60.0;
+        assert!(
+            (delay.as_secs_f64() - early).abs() < 1e-3,
+            "repaint at the flip, not every frame: {delay:?}"
+        );
+        let (on, _) = frame_and_repaint(&ctx, 0.7, |ui| blink(ui));
+        assert!(!on, "off in the second half");
+
+        set_slow(&ctx, SLOW_FACTOR);
+        assert!(
+            frame(&ctx, 0.7, |ui| blink(ui)),
+            "slowed ×4: a half is 2.4 s"
+        );
+        set_slow(&ctx, 1.0);
+
+        ctx.all_styles_mut(|s| s.animation_time = 0.0);
+        let (on, delay) = frame_and_repaint(&ctx, 0.7, |ui| blink(ui));
+        assert!(on, "reduced motion: steady on");
+        assert_eq!(delay, Duration::MAX, "and no repaint");
+        assert!(blink_in(&ctx), "the same without a Ui");
+    }
+
+    #[test]
+    fn blink_after_blinks_for_its_run_then_stops_asking_for_repaints() {
+        let ctx = Context::default();
+        let since = 10.0;
+        assert!(
+            frame(&ctx, 10.1, |ui| blink_after(ui, since)),
+            "on as it arrives"
+        );
+        assert!(
+            !frame(&ctx, 10.7, |ui| blink_after(ui, since)),
+            "off after half a blink"
+        );
+        assert!(!blink_after_in(&ctx, since), "the same without a Ui");
+        let (on, delay) = frame_and_repaint(&ctx, 18.5, |ui| blink_after(ui, since));
+        assert!(on, "on after 8 s");
+        assert_eq!(delay, Duration::MAX, "no repaint once it stays");
     }
 
     #[test]
@@ -609,6 +919,9 @@ mod tests {
         assert!((s.panel_secs - 0.72).abs() < 1e-6);
         assert!((s.glide_secs - 0.48).abs() < 1e-6);
         assert!((s.loop_secs - 6.4).abs() < 1e-6);
+        assert_eq!((m.blink_secs, m.blink_for_secs), (0.6, 8.0));
+        assert!((s.blink_secs - 2.4).abs() < 1e-6);
+        assert!((s.blink_for_secs - 32.0).abs() < 1e-6);
         let still = m.still();
         assert_eq!(
             (
@@ -620,6 +933,7 @@ mod tests {
             (0.0, 0.0, 0.0, 0.0)
         );
         assert_eq!(still.loop_secs, 1.6);
+        assert_eq!((still.blink_secs, still.blink_for_secs), (0.6, 8.0));
     }
 
     #[test]

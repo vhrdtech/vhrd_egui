@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: `motion::blink` and `motion::blink_after` blink a thing in place, steady under reduced motion (THM-50).
+
+### Changed
+
+- **Breaking:** `motion::Motion` gains `blink_secs` (0.6 s) and `blink_for_secs` (8 s) (THM-50).
+
 ## [0.59.1] - 2026-12-13
 
 ### Fixed
