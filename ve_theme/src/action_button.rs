@@ -4,12 +4,12 @@
 //! one call: `ui.add(ActionButton::new("Save", "Writes the file").primary().disabled_because(why_not))`.
 
 use egui::{
-    Button, Color32, Rect, Response, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode, Ui,
-    Widget, WidgetInfo, WidgetText, WidgetType,
+    Button, Color32, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode,
+    Ui, Widget, WidgetInfo, WidgetText, WidgetType,
 };
 
-use crate::Tokens;
 use crate::hatch::disabled_hatch;
+use crate::{Tokens, Tone};
 
 /// How an [`ActionButton`] stands out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -47,6 +47,7 @@ pub struct ActionButton {
     name: Option<String>,
     tooltip: WidgetText,
     role: ButtonRole,
+    tone: Option<Tone>,
     disabled_because: Option<String>,
 }
 
@@ -58,6 +59,7 @@ impl ActionButton {
             name: None,
             tooltip: tooltip.into(),
             role: ButtonRole::Plain,
+            tone: None,
             disabled_because: None,
         }
     }
@@ -91,6 +93,13 @@ impl ActionButton {
         self
     }
 
+    /// The label of a plain button in `tone`'s ink, kept legible on the button's fill: `Tone::Crit` for a
+    /// destructive action that must not stand out ("Delete" beside a prominent "Keep"). A filled role ignores it.
+    pub fn tone(mut self, tone: Tone) -> Self {
+        self.tone = Some(tone);
+        self
+    }
+
     /// Off while `why` is `Some`: what stops it and what would turn it on. The reason shows on hover in place of
     /// the tooltip.
     pub fn disabled_because(mut self, why: Option<impl Into<String>>) -> Self {
@@ -110,7 +119,7 @@ impl Widget for ActionButton {
         let enabled = ui.is_enabled() && self.disabled_because.is_none();
         let response = if enabled {
             match self.role {
-                ButtonRole::Plain => ui.add(Button::new(self.text.as_str())),
+                ButtonRole::Plain => plain(ui, &t, &self.text, self.tone),
                 ButtonRole::Primary => filled(ui, &t, &self.text, t.colors.primary),
                 ButtonRole::Danger => filled(ui, &t, &self.text, t.colors.crit),
             }
@@ -127,6 +136,16 @@ impl Widget for ActionButton {
             None => response.on_disabled_hover_text(self.tooltip),
         }
     }
+}
+
+/// egui's own button, its label in `tone`'s ink when there is one.
+fn plain(ui: &mut Ui, t: &Tokens, text: &str, tone: Option<Tone>) -> Response {
+    let Some(tone) = tone else {
+        return ui.add(Button::new(text));
+    };
+    let fill = ui.visuals().widgets.inactive.weak_bg_fill;
+    let ink = t.legible(tone.ink(t), fill);
+    ui.add(Button::new(RichText::new(text).color(ink)))
 }
 
 /// An egui button whose rest, hover and press fills are `fill` and whose label is the matching on-colour.

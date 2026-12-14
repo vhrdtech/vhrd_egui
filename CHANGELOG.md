@@ -15,6 +15,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `props::TextField`, a text committed on Enter or a click elsewhere, taken back with Escape (THM-48).
 - `ve_theme`: `ActionButton`, a plain, primary, danger or icon button off with the reason it says; hatched when off (THM-49).
 - `ve_theme`: `motion::blink` and `motion::blink_after` blink a thing in place, steady under reduced motion (THM-50).
+- `ve_theme`: `ConfirmButton`, a button that asks in place, with Cancel and a crit confirm, before it acts (THM-51).
+- `ve_theme`: `ActionButton::tone` colours a plain button's label in a tone's ink (THM-51).
 
 ### Changed
 
