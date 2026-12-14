@@ -6,7 +6,10 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ve_basics::{BuildInfo, build_info_label, copyable_label, hover_link, load_icon, setup_labels};
+use ve_basics::{
+    BuildInfo, build_info_label, copyable_label, hover_link, hover_link_outline, load_icon,
+    setup_labels,
+};
 
 fn info(debug: bool) -> BuildInfo {
     BuildInfo {
@@ -123,6 +126,73 @@ fn hover_highlights_every_item_with_the_key_and_clears() {
         (false, false, false),
         "highlight clears after leaving"
     );
+}
+
+/// The outlines painted the last frame: (rect, stroke) of every stroked rectangle.
+fn outlines(h: &Harness<'_>) -> Vec<(egui::Rect, egui::Stroke)> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<(egui::Rect, egui::Stroke)>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| walk(s, out)),
+            egui::Shape::Rect(r) if r.stroke.width > 0.0 => out.push((r.rect, r.stroke)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in &h.output().shapes {
+        walk(&clipped.shape, &mut out);
+    }
+    out
+}
+
+/// BAS-19: a linked item lit with `hover_link_outline` wears the caller's stroke, one stroke width off it, and
+/// not the default outline; a plain `hover_link` under the same key keeps the default.
+#[test]
+fn hover_link_outline_draws_the_callers_stroke_instead_of_the_default() {
+    let accent = egui::Stroke::new(2.0, egui::Color32::from_rgb(0x11, 0x8e, 0xa1));
+    let lit = Rc::new(Cell::new((false, false, false)));
+    let mut h = Harness::builder().with_size(vec2(300.0, 100.0)).build_ui({
+        let lit = lit.clone();
+        move |ui| {
+            ui.horizontal(|ui| {
+                ui.add_space(8.0);
+                let a = ui.button("a");
+                let b = ui.button("b");
+                let c = ui.button("c");
+                lit.set((
+                    hover_link_outline(ui, "k", &a, accent, 2),
+                    hover_link_outline(ui, "k", &b, accent, 2),
+                    hover_link(ui, "k", &c),
+                ));
+            });
+        }
+    });
+    h.run();
+    assert_eq!(lit.get(), (false, false, false));
+    assert!(
+        !outlines(&h).iter().any(|(_, s)| *s == accent),
+        "no outline while nothing is hovered"
+    );
+    let a = h.get_by_label("a").rect();
+    let b = h.get_by_label("b").rect();
+    h.hover_at(a.center());
+    h.run();
+    assert_eq!(lit.get(), (true, true, true), "the key lights all three");
+    let drawn = outlines(&h);
+    for (name, rect) in [("a", a), ("b", b)] {
+        let around = rect.expand(accent.width);
+        assert!(
+            drawn.iter().any(|(r, s)| *s == accent && *r == around),
+            "{name}: the caller's stroke one width off it: {drawn:?}"
+        );
+        assert!(
+            !drawn
+                .iter()
+                .any(|(r, s)| *s != accent && *r == rect.expand(2.0) && s.width == 1.5),
+            "{name}: no default outline under it"
+        );
+    }
+    let accents = drawn.iter().filter(|(_, s)| *s == accent).count();
+    assert_eq!(accents, 2, "c keeps the default outline, not the caller's");
 }
 
 /// BAS-4: the badge opens the menu with the build in full; the reset asks first, Cancel keeps everything,

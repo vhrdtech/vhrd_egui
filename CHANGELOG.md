@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_basics`: `hover_link_outline` lights a linked item with the caller's stroke and radius instead of the default outline (BAS-19).
+
 ## [0.59.1] - 2026-12-13
 
 ### Fixed
