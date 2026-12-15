@@ -35,7 +35,8 @@
 //! - The centre: what the app gives in [`Slots`] (one view, or two with a [`ve_theme::split::Split`] whose
 //!   ratio is saved), else what the [`Body`] draws.
 //! - Left panel tabs ([`Slots::left_tabs`], CHR-16): a rail of icons beside the picked tab, the rail alone while
-//!   collapsed; the picked tab is saved by its id.
+//!   collapsed; the picked tab is saved by its id. Given with [`Slots::nav`], the places stand on the same rail
+//!   above a divider (CHR-36): a click on one picks it for the centre and leaves the panel as it is.
 //! - Command palette (`ve_theme::command_palette`, CHR-22): Ctrl K or a click on the top bar's field opens it
 //!   in place of the field over every action; [`Slots::palette_group`] adds the app's own lists, and the entry
 //!   picked comes back as [`ShellOutput::palette_picked`].
@@ -813,13 +814,7 @@ impl Shell {
                 centre: draw,
             }) => {
                 let (response, picked) = match left_tabs.take() {
-                    Some(fill) => {
-                        let tab = chrome::PlacesTab {
-                            places: &places,
-                            title,
-                        };
-                        chrome::tabs_panel(ui, fill, &mut self.state, Some(tab))
-                    }
+                    Some(fill) => chrome::tabs_panel(ui, fill, &mut self.state, Some(&places)),
                     None => chrome::nav_panel(self, ui, title, &places),
                 };
                 let shown = picked

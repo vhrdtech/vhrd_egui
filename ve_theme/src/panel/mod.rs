@@ -57,7 +57,7 @@ pub use model::{Count, GROUPS_MAX, Group, Icon, IconPainter, PanelBuilder, Row, 
 pub use reveal::RevealLink;
 pub use state::{FOLDS_MAX, Follow, PanelForm, PanelSettings, Shown, Side, SidePanelState};
 
-use crate::Tokens;
+use crate::{Tokens, Tone};
 use rail::RailItem;
 
 /// A panel view on the views rail (form B1): an icon and a name.
@@ -71,6 +71,8 @@ pub struct View {
     off: Option<String>,
     /// Its content is the panel's rows, not free content ([`Self::list`]).
     list: bool,
+    /// Its status light on the rail ([`Self::light`]).
+    light: Option<Tone>,
 }
 
 impl View {
@@ -83,7 +85,14 @@ impl View {
             unread: 0,
             off: None,
             list: false,
+            light: None,
         }
+    }
+
+    /// A status light in its rail icon's top corner, in the panel's light style; an unread count wins.
+    pub fn light(mut self, tone: Tone) -> Self {
+        self.light = Some(tone);
+        self
     }
 
     /// In a panel of views with free content ([`SidePanel::show_views`]): this view holds the panel's rows
@@ -112,6 +121,19 @@ impl View {
         self.off = Some(why.into());
         self
     }
+
+    fn rail_item(&self, active: bool) -> RailItem<'_> {
+        RailItem {
+            icon: Some(&self.icon),
+            name: &self.name,
+            summary: self.summary.as_deref(),
+            key: None,
+            light: self.light,
+            unread: self.unread,
+            active,
+            off: self.off.as_deref(),
+        }
+    }
 }
 
 /// What the person did in the panel this frame.
@@ -125,6 +147,8 @@ pub struct PanelResponse<K> {
     pub hovered: Option<K>,
     /// A rail item clicked in form B3 (the group's index); the other forms open the panel at the group.
     pub rail_clicked: Option<usize>,
+    /// A place clicked on the views rail ([`SidePanel::places`]): its index.
+    pub place_clicked: Option<usize>,
     /// How much of the panel shows after this frame.
     pub shown: Shown,
     /// Whether it floats.
@@ -140,6 +164,7 @@ impl<K> PanelResponse<K> {
             double_clicked: None,
             hovered: None,
             rail_clicked: None,
+            place_clicked: None,
             shown: state.shown,
             floating: state.floating,
             rect: Rect::NOTHING,
@@ -163,6 +188,9 @@ pub struct SidePanel<'a, K> {
     filter: bool,
     settings: PanelSettings,
     views: Vec<View>,
+    /// The places above the views on the rail, and the picked one ([`Self::places`]).
+    places: Vec<View>,
+    place: Option<usize>,
     actions: Option<Actions<'a>>,
     link: Option<&'a mut RevealLink<K>>,
     row_menu: Option<RowMenu<'a, K>>,
@@ -194,6 +222,8 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
             filter: true,
             settings: PanelSettings::default(),
             views: Vec::new(),
+            places: Vec::new(),
+            place: None,
             actions: None,
             link: None,
             row_menu: None,
@@ -257,6 +287,15 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
     /// [`PanelBuilder::view`].
     pub fn views(mut self, views: impl IntoIterator<Item = View>) -> Self {
         self.views = views.into_iter().collect();
+        self
+    }
+
+    /// The app's places (pages) on the views rail (form B1), above a divider and the views: `picked` is lit
+    /// apart from the view picked. A click on a place comes back as [`PanelResponse::place_clicked`] and leaves
+    /// the panel and its view as they are; the host shows the place.
+    pub fn places(mut self, places: impl IntoIterator<Item = View>, picked: Option<usize>) -> Self {
+        self.places = places.into_iter().collect();
+        self.place = picked;
         self
     }
 
@@ -453,7 +492,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 let (rail_rect, list_rect) = split(full, rail_w, side);
                 if views {
                     let mut rail_ui = ui.new_child(UiBuilder::new().max_rect(rail_rect));
-                    self.views_rail(&mut rail_ui, t, state);
+                    out.place_clicked = self.views_rail(&mut rail_ui, t, state);
                 }
                 let mut list_ui = ui.new_child(UiBuilder::new().max_rect(list_rect));
                 parts::body(self, &mut list_ui, t, state, groups, out, reveal, None);
@@ -473,36 +512,44 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
 
     /// Whether a rail of views stands beside the panel's content (form B1).
     pub(crate) fn has_views(&self) -> bool {
-        self.settings.form == PanelForm::RailAndList && !self.views.is_empty()
+        self.settings.form == PanelForm::RailAndList
+            && !(self.views.is_empty() && self.places.is_empty())
     }
 
-    pub(crate) fn views_rail(&self, ui: &mut Ui, t: &Tokens, state: &mut SidePanelState) {
+    /// The views rail: the places, a divider, then the views. Returns the place clicked.
+    pub(crate) fn views_rail(
+        &self,
+        ui: &mut Ui,
+        t: &Tokens,
+        state: &mut SidePanelState,
+    ) -> Option<usize> {
+        let lights = self.settings.lights.unwrap_or(t.chrome.lights);
+        let place = if self.places.is_empty() {
+            None
+        } else {
+            let items: Vec<RailItem<'_>> = self
+                .places
+                .iter()
+                .enumerate()
+                .map(|(i, v)| v.rail_item(self.place == Some(i)))
+                .collect();
+            let clicked = rail::items(ui, t, self.id.with("places"), lights, state.side, &items);
+            if !self.views.is_empty() {
+                rail::divider(ui, t);
+            }
+            clicked
+        };
         let items: Vec<RailItem<'_>> = self
             .views
             .iter()
             .enumerate()
-            .map(|(i, v)| RailItem {
-                icon: Some(&v.icon),
-                name: &v.name,
-                summary: v.summary.as_deref(),
-                key: None,
-                light: None,
-                unread: v.unread,
-                active: i == state.view,
-                off: v.off.as_deref(),
-            })
+            .map(|(i, v)| v.rail_item(i == state.view))
             .collect();
-        if let Some(i) = rail::items(
-            ui,
-            t,
-            self.id.with("views"),
-            self.settings.lights.unwrap_or(t.chrome.lights),
-            state.side,
-            &items,
-        ) {
+        if let Some(i) = rail::items(ui, t, self.id.with("views"), lights, state.side, &items) {
             state.view = i;
             state.shown = Shown::Open;
         }
+        place
     }
 
     /// The panel collapsed to its rail, or form B3.
@@ -526,7 +573,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 paint::fill(ui.painter(), full, 0, t.colors.surface);
                 parts::edge_line(ui, t, full, side);
                 if self.has_views() {
-                    self.views_rail(ui, t, state);
+                    out.place_clicked = self.views_rail(ui, t, state);
                 } else if self.custom.is_some() {
                     let own = [RailItem {
                         icon: self.icon.as_ref(),

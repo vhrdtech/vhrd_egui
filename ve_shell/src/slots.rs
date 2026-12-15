@@ -69,8 +69,6 @@ pub struct Tab {
     pub(crate) group: Option<String>,
     /// A place whose centre is the body's (the tiles of a `ve_app` shell), in a navigation list.
     pub(crate) body: bool,
-    /// The tab of a left panel of tabs that holds the navigation list ([`Self::places`]).
-    pub(crate) places: bool,
 }
 
 impl Tab {
@@ -87,15 +85,7 @@ impl Tab {
             light: None,
             group: None,
             body: false,
-            places: false,
         }
-    }
-
-    /// In a left panel of tabs ([`Slots::left_tabs`]) given with a navigation list ([`Slots::nav`]): this tab
-    /// holds the list of places, and the other tabs their own content beside it.
-    pub fn places(mut self) -> Self {
-        self.places = true;
-        self
     }
 
     /// Off for the reason `why`: its rail icon is drawn in the off colour and its hover card says why. A click
@@ -257,7 +247,7 @@ impl<'a> Slots<'a> {
     /// its id; collapsed, only the rail shows and a click on an icon opens that tab. It takes the place of
     /// [`Self::left`]; `title` names the panel in its menus. The picked tab is kept with the
     /// layout; the host moves it with [`crate::Shell::open_left_tab`]. With no tabs the panel is not drawn.
-    /// Given with [`Self::nav`], one tab holds the navigation list ([`Tab::places`]).
+    /// Given with [`Self::nav`], the places stand on the rail above a divider and the tabs.
     pub fn left_tabs(
         mut self,
         title: &'a str,
@@ -275,7 +265,8 @@ impl<'a> Slots<'a> {
     /// The app's places (pages, views) as the left panel, a list of their icons and names that collapses to
     /// a rail of the icons and hides behind its top-bar toggle; the picked one fills the centre, drawn by
     /// `centre` given its id. It takes the place of [`Self::left`] and [`Self::centre`]; with
-    /// [`Self::left_tabs`] the list is one tab of those ([`Tab::places`]). The picked place is kept with the
+    /// [`Self::left_tabs`] there is no list: the places stand on the tabs' rail above a divider, and a click on one
+    /// picks it and leaves the panel as it is. The picked place is kept with the
     /// layout by its id, the first one until a pick; the host moves it with [`crate::Shell::pick_place`] and
     /// reads it with [`crate::Shell::place`]. With no places the panel is not drawn and the centre is the
     /// body's.

@@ -904,7 +904,7 @@ pub(crate) fn floating<K: RowKey>(
                         rail.set_width(rail_w);
                         inner.min.x = rail.right();
                         let mut rail_ui = ui.new_child(UiBuilder::new().max_rect(rail));
-                        panel.views_rail(&mut rail_ui, t, state);
+                        out.place_clicked = panel.views_rail(&mut rail_ui, t, state);
                     }
                     let mut child = ui.new_child(UiBuilder::new().max_rect(inner));
                     body(

@@ -84,6 +84,18 @@ pub(crate) fn items(
     clicked
 }
 
+/// A line across the rail between two runs of items, inset like the items' squares.
+pub(crate) fn divider(ui: &mut Ui, t: &Tokens) {
+    let row = ui.allocate_space(vec2(ui.available_width(), t.space.s)).1;
+    let inset = (row.width() - button_side(t)) * 0.5;
+    let y = row.center().y;
+    let stroke = egui::Stroke::new(t.stroke.thin, t.colors.line);
+    let p = ui.painter();
+    let a = paint::snap_pos(p, pos2(row.left() + inset, y));
+    let b = paint::snap_pos(p, pos2(row.right() - inset, y));
+    p.line_segment([a, b], stroke);
+}
+
 /// A rail item's square: the bar's buttons' side, or more where the rail's icon needs it.
 pub(crate) fn button_side(t: &Tokens) -> f32 {
     t.chrome

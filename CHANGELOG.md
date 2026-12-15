@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: `SidePanel::places` puts places above a divider on the views rail; `View::light` (CHR-36).
+
+### Changed
+
+- `ve_shell`: with `Slots::nav` and `Slots::left_tabs`, the places stand on the tabs' rail, not in a list (CHR-36).
+
+### Removed
+
+- **Breaking:** `ve_shell::Tab::places`; the shell no longer adds a *Pages* tab of places (CHR-36).
+
 ## [0.61.1] - 2026-12-14
 
 ### Fixed

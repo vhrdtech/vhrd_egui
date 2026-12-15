@@ -3039,16 +3039,6 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/resume/` (`guard.rs`, `warm.rs`, `page.rs`), `ve_app/src/tiles.rs` (`framed`). Tests:
     `ve_shell/tests/it/resume.rs` (each cause, each end, a costly part, an app without the shell, Settings),
     `ve_app/tests/ui/views.rs` (`a_returning_app_draws_its_views_part_by_part`, snapshot `views_half_warm.png`).
-- ✅ **CHR-33 places-tab**: the navigation list of places (CHR-18) as one tab of a left panel of tabs (CHR-16):
-  `Slots::left_tabs` with `Slots::nav`, the tab marked `Tab::places` holding the list and the other tabs their own
-  content beside it; with none marked the shell adds a first one named after the list.
-  - The place picked is kept apart from the tab picked: `Shell::place` and `Shell::pick_place` for the list,
-    `Shell::left_tab`, `pick_left_tab` and `open_left_tab` for the tabs; both saved with the shell's state.
-  - `ve_theme::panel`: a panel of views where a view made with `View::list` holds the panel's rows and the
-    others free content (`SidePanel::show_views`).
-  - Code: `ve_shell/src/chrome.rs` (`tabs_panel`, `place_rows`), `ve_theme/src/panel/mod.rs` (`show_views`).
-    Tests: `ve_shell/tests/it/tabs.rs` (`places_are_one_tab_beside_the_others`,
-    `places_get_a_tab_of_their_own_when_none_is_marked`), `ve_theme/tests/props/panel_views.rs`.
 - ✅ **CHR-34 panel-title-label**: a side panel's title is a label node, so a screen reader reads it and a test
   finds it by name. Painted text had no node of its own. Code: `ve_theme/src/panel/parts.rs` (`header`). Test:
   `ve_theme/tests/props/panel.rs` (`the_title_has_an_accessible_label`).
@@ -3068,6 +3058,19 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Source: Scopewright `crates/product/scopewright/src/settings.rs` (`Layered`, `Sources`).
   - Missing: a choice (`Key::choices`) as a segmented control, a number as `props::ScalarField`, the config portal's
     form from the same schema (P2619).
+- ✅ **CHR-36 places-on-rail**: the app's places (CHR-18) on the rail of a left panel of tabs (CHR-16): their
+  icons first, a divider, then the tabs. `Slots::left_tabs` with `Slots::nav`; there is no list of places.
+  - A click on a place picks it for the centre and leaves the panel as it is: open, on its rail, the tab picked.
+    The place picked and the tab picked are lit each, and kept apart: `Shell::place` and `Shell::pick_place`,
+    `Shell::left_tab`, `pick_left_tab` and `open_left_tab`; both saved with the shell's state. A saved tab that is
+    gone shows the first.
+  - A place's icon has its hover card (name, summary, off reason), unread count and light (`Tab::light`).
+  - `ve_theme::panel`: `SidePanel::places(views, picked)` above the views, `PanelResponse::place_clicked`,
+    `View::light`.
+  - Code: `ve_shell/src/chrome.rs` (`tabs_panel`), `ve_theme/src/panel/mod.rs` (`views_rail`),
+    `ve_theme/src/panel/rail.rs` (`divider`). Tests: `ve_shell/tests/it/tabs.rs` (the rail, the collapsed rail, the
+    hover card, a saved tab that is gone; snapshots `places_rail_{dark,light}`),
+    `ve_theme/tests/props/panel_views.rs` (`a_place_on_the_rail_leaves_the_view_and_the_panel`).
 
 ## Bit layouts (`BITS`)
 
@@ -3332,6 +3335,9 @@ Code that lives in an app today and belongs here. Port the app in the same piece
 
 ## Dropped and superseded
 
+- **CHR-33 places-tab**: the navigation list of places as one tab of a left panel of tabs (`Tab::places`, the
+  shell's own *Pages* tab when none was marked); replaced by the places on the tabs' rail (CHR-36). `ve_theme`'s
+  `View::list` and `SidePanel::show_views`, a view holding the panel's rows, stay.
 - **CHR-3 anodised-tint**: a per-app tint of the chrome (`ShellOptions::app_color`, the *Anodised tint* setting,
   `Tokens::anodised`, `Bars`); removed because the chrome design keeps it out.
 - **DASH-7 titled-panel**: a dashboard panel with a title (`ve_dash::panel()`); replaced by `ve_frame::WidgetFrame`

@@ -4,7 +4,6 @@
 use egui::{Frame, Panel, Ui};
 use ve_basics::AppMenuAction;
 use ve_dash::{BarOutput, BottomBar, Item, Message};
-use ve_theme::icons;
 use ve_theme::panel::{
     Count, Group, PanelBuilder, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, View,
 };
@@ -14,9 +13,6 @@ use ve_theme::{Chrome, Tokens, Tone};
 use crate::slots::{Draw, ListFill, PanelFill, Tab, TabsFill, TopItem};
 use crate::state::State;
 use crate::{Body, Shell, actions};
-
-/// The id of the tab made for a navigation list in a left panel of tabs that marks none ([`Tab::places`]).
-pub(crate) const PLACES_TAB: &str = "ve_shell.places";
 
 /// Characters of the frame readout's value ("16.7 ms", "idle").
 const FRAME_CHARS: usize = 7;
@@ -266,6 +262,7 @@ fn unkeyed(out: PanelResponse<String>) -> PanelResponse<()> {
         double_clicked: out.double_clicked.map(|_| ()),
         hovered: out.hovered.map(|_| ()),
         rail_clicked: out.rail_clicked,
+        place_clicked: out.place_clicked,
         shown: out.shown,
         floating: out.floating,
         rect: out.rect,
@@ -355,88 +352,75 @@ fn place_rows(b: &mut PanelBuilder<String>, places: &[Tab], at: Option<&str>) {
     }
 }
 
-/// The places of a navigation list inside a left panel of tabs: the tab that holds them.
-pub(crate) struct PlacesTab<'p> {
-    pub places: &'p [Tab],
-    /// Named after the navigation list, for a panel whose tabs mark none ([`Tab::places`]).
-    pub title: &'p str,
-}
-
 /// The left panel as tabs (`ve_theme`'s form B1): their rail, and the picked one's content. The picked tab is
 /// kept by its id; one that is not there this frame shows the first, and is picked again once it is back.
-/// With `places`, the tab marked [`Tab::places`] (else a first one named after the list) holds the
-/// navigation list; the place to show comes back as the second value.
+/// With `places` (CHR-36), the places stand on the rail above a divider and the tabs: a click on one picks it
+/// for the centre and leaves the panel as it is. The place to show comes back as the second value.
 pub(crate) fn tabs_panel(
     ui: &mut Ui,
     fill: TabsFill<'_>,
     state: &mut State,
-    places: Option<PlacesTab<'_>>,
+    places: Option<&[Tab]>,
 ) -> (PanelResponse<()>, Option<String>) {
-    let TabsFill {
-        title,
-        mut tabs,
-        add,
-    } = fill;
-    if let Some(p) = &places
-        && !tabs.iter().any(|t| t.places)
-    {
-        tabs.insert(0, Tab::new(PLACES_TAB, icons::ph::LIST, p.title).places());
-    }
+    let TabsFill { title, tabs, add } = fill;
     let at = state
         .left_tab
         .as_deref()
         .and_then(|id| tabs.iter().position(|t| t.id == id))
         .unwrap_or(0);
     state.side_panel.view = at;
-    let views = tabs.iter().map(|t| {
-        let mut view = View::new(t.icon.clone(), t.name.clone()).unread(t.count);
-        if let Some(text) = &t.summary {
-            view = view.summary(text.clone());
-        }
-        if let Some(why) = &t.off {
-            view = view.off(why.clone());
-        }
-        if t.places && places.is_some() {
-            view = view.list();
-        }
-        view
-    });
     let settings = PanelSettings {
         form: PanelForm::RailAndList,
         ..PanelSettings::default()
     };
     let ids: Vec<&str> = tabs.iter().map(|t| t.id.as_str()).collect();
-    let place = places
-        .as_ref()
-        .and_then(|p| place_at(state.place.as_deref(), p.places));
+    let places = places.unwrap_or_default();
+    let place = place_at(state.place.as_deref(), places);
+    let picked = place
+        .as_deref()
+        .and_then(|id| places.iter().position(|p| p.id == id));
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
     let out = SidePanel::<String>::new("ve_shell_side_panel", title)
-        .nav(places.is_some())
         .filter(false)
         .controlled_by(restore_control(true))
         .settings(settings)
-        .views(views)
-        .show_views(
-            ui,
-            &mut state.side_panel,
-            |b| {
-                if let Some(p) = &places {
-                    place_rows(b, p.places, place.as_deref());
-                }
-            },
-            |ui, view| {
-                if let Some(id) = ids.get(view) {
-                    add(ui, id);
-                }
-            },
-        );
+        .places(places.iter().map(rail_view), picked)
+        .views(tabs.iter().map(rail_view))
+        .show_view_ui(ui, &mut state.side_panel, |ui, view| {
+            if let Some(id) = ids.get(view) {
+                add(ui, id);
+            }
+        });
     if state.side_panel.view != at {
         state.left_tab = ids.get(state.side_panel.view).map(|id| (*id).to_owned());
         // The header and the content were laid out for the tab left.
         ui.ctx().request_discard("another tab of the side panel");
     }
-    let place = picked_place(ui, &out, &mut state.place, place);
+    let place = match out.place_clicked.and_then(|i| places.get(i)) {
+        Some(p) => {
+            state.place = Some(p.id.clone());
+            // The rail was drawn with the place left still lit.
+            ui.ctx().request_repaint();
+            Some(p.id.clone())
+        }
+        None => place,
+    };
     (unkeyed(out), place)
+}
+
+/// A tab or a place as an icon on the rail.
+fn rail_view(t: &Tab) -> View {
+    let mut view = View::new(t.icon.clone(), t.name.clone()).unread(t.count);
+    if let Some(text) = &t.summary {
+        view = view.summary(text.clone());
+    }
+    if let Some(why) = &t.off {
+        view = view.off(why.clone());
+    }
+    if let Some(tone) = t.light {
+        view = view.light(tone);
+    }
+    view
 }
 
 fn panel(

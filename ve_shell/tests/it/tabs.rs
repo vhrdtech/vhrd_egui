@@ -3,7 +3,7 @@
 
 use egui::{Theme, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use ve_shell::{Load, MemoryStorage, Shell, Slots, Tab};
 
 use crate::review::options;
@@ -49,11 +49,11 @@ fn harness(app: Tabbed) -> Harness<'static, Tabbed> {
     h
 }
 
-fn shows(h: &Harness<'_, Tabbed>, text: &str) -> bool {
+fn shows<S>(h: &Harness<'_, S>, text: &str) -> bool {
     h.query_by_label(text).is_some()
 }
 
-fn pick(h: &mut Harness<'_, Tabbed>, label: &str) {
+fn pick<S>(h: &mut Harness<'_, S>, label: &str) {
     h.get_by_label(label).click();
     h.run();
 }
@@ -105,36 +105,38 @@ fn a_floating_panel_keeps_its_rail() {
     assert!(shows(&h, "content of jobs"));
 }
 
-/// Places and tabs together (CHR-33): the navigation list is one tab of the panel, the others keep their own
-/// content, and the place picked is kept apart from the tab picked.
+/// Places and tabs together (CHR-36): the places stand on the tabs' rail above a divider; a place picks the
+/// centre and leaves the panel as it is, and the place picked is kept apart from the tab picked.
 #[derive(Default)]
 struct Paged {
     shell: Option<Shell>,
     storage: Option<MemoryStorage>,
-    /// No tab marked for the places: the shell adds one.
-    unmarked: bool,
+    /// The picked tab the saved layout names before the first frame.
+    saved_tab: Option<&'static str>,
 }
 
 impl Paged {
     fn frame(&mut self, ui: &mut egui::Ui) {
         let storage = self.storage.take();
+        let saved_tab = self.saved_tab.take();
         let shell = self.shell.get_or_insert_with(|| {
-            Shell::new(
+            let mut shell = Shell::new(
                 ui.ctx(),
                 storage.as_ref().map(|s| s as &dyn Load),
                 options(),
-            )
+            );
+            if let Some(id) = saved_tab {
+                shell.pick_left_tab(id);
+            }
+            shell
         });
-        let mut tabs = vec![
-            Tab::new("pages", "P", "Pages").places(),
+        let tabs = vec![
             Tab::new("sources", "S", "Sources"),
+            Tab::new("agents", "A", "Agents"),
         ];
-        if self.unmarked {
-            tabs.remove(0);
-        }
         let places = vec![
             Tab::new("session", "1", "Session"),
-            Tab::new("devices", "2", "Devices"),
+            Tab::new("devices", "2", "Devices").summary("Devices around"),
         ];
         let slots = Slots::new()
             .left_tabs("Side", tabs, |ui, id| {
@@ -156,30 +158,58 @@ fn paged(app: Paged) -> Harness<'static, Paged> {
     h
 }
 
+/// The rail item `label`: a button (the panel's header repeats the picked tab's name).
+fn rail_item<'h>(h: &'h Harness<'_, Paged>, label: &'h str) -> egui_kittest::Node<'h> {
+    h.query_all_by_label(label)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .unwrap_or_else(|| panic!("no rail item {label}"))
+}
+
+/// Whether the rail item `label` is drawn lit (picked).
+fn lit(h: &Harness<'_, Paged>, label: &str) -> bool {
+    rail_item(h, label).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+}
+
+/// The top of the rail item `label`.
+fn top(h: &Harness<'_, Paged>, label: &str) -> f32 {
+    rail_item(h, label).rect().top()
+}
+
 #[test]
-fn places_are_one_tab_beside_the_others() {
+fn places_stand_on_the_rail_above_the_tabs() {
     let mut h = paged(Paged::default());
+    assert!(shows(&h, "centre shows session"), "the first place");
+    assert!(shows(&h, "content of sources"), "the first tab");
     assert!(
-        h.query_by_label("centre shows session").is_some(),
-        "the first place"
+        lit(&h, "Session") && lit(&h, "Sources"),
+        "a place and a tab lit, each"
     );
-    h.get_by_label("Devices").click();
-    h.run();
-    assert!(h.query_by_label("centre shows devices").is_some());
+    assert!(!lit(&h, "Devices") && !lit(&h, "Agents"));
+    assert!(
+        top(&h, "Session") < top(&h, "Devices") && top(&h, "Devices") < top(&h, "Sources"),
+        "the places first, then the tabs"
+    );
+    let gap = top(&h, "Sources") - top(&h, "Devices");
+    let step = top(&h, "Agents") - top(&h, "Sources");
+    assert!(
+        gap > step,
+        "a divider between the places and the tabs: {gap} vs {step}"
+    );
+
+    crate::click(&mut h, "Agents");
+    crate::click(&mut h, "Devices");
+    assert!(shows(&h, "centre shows devices"));
+    assert!(
+        shows(&h, "content of agents"),
+        "a place leaves the tab as it is"
+    );
+    assert!(lit(&h, "Devices") && lit(&h, "Agents"));
     let shell = h.state().shell.as_ref().unwrap();
     assert_eq!(shell.place(), Some("devices"));
-    assert_eq!(shell.left_tab(), None, "a place pick is not a tab pick");
-
-    h.get_by_label("Sources").click();
-    h.run();
-    assert!(h.query_by_label("content of sources").is_some());
-    assert!(
-        h.query_by_label("Session").is_none(),
-        "the list went with its tab"
-    );
-    assert!(
-        h.query_by_label("centre shows devices").is_some(),
-        "another tab leaves the place shown"
+    assert_eq!(
+        shell.left_tab(),
+        Some("agents"),
+        "a place pick is not a tab pick"
     );
 
     let mut storage = MemoryStorage::new();
@@ -190,23 +220,60 @@ fn places_are_one_tab_beside_the_others() {
     });
     let shell = h.state().shell.as_ref().unwrap();
     assert_eq!(shell.place(), Some("devices"), "the place after a restart");
-    assert_eq!(shell.left_tab(), Some("sources"), "the tab after a restart");
+    assert_eq!(shell.left_tab(), Some("agents"), "the tab after a restart");
 }
 
 #[test]
-fn places_get_a_tab_of_their_own_when_none_is_marked() {
-    let mut h = paged(Paged {
-        unmarked: true,
+fn a_place_on_the_collapsed_rail_keeps_the_rail() {
+    let mut h = paged(Paged::default());
+    crate::click(&mut h, "Left panel");
+    assert!(!shows(&h, "content of sources"), "only the rail is left");
+    crate::click(&mut h, "Devices");
+    assert!(shows(&h, "centre shows devices"));
+    assert!(
+        !shows(&h, "content of sources"),
+        "the panel stays on its rail"
+    );
+    crate::click(&mut h, "Agents");
+    assert!(shows(&h, "content of agents"), "a tab opens the panel");
+    assert!(shows(&h, "centre shows devices"));
+}
+
+#[test]
+fn a_place_shows_its_hover_card() {
+    let mut h = paged(Paged::default());
+    rail_item(&h, "Devices").hover();
+    h.run();
+    assert!(
+        shows(&h, "Devices around"),
+        "the place's summary on its card"
+    );
+}
+
+#[test]
+fn a_saved_tab_that_is_gone_opens_the_first() {
+    let h = paged(Paged {
+        saved_tab: Some("pages"),
         ..Default::default()
     });
-    assert!(
-        h.query_by_label("Session").is_some(),
-        "the list's tab shows first"
-    );
-    h.get_by_label("Sources").click();
-    h.run();
-    assert!(h.query_by_label("content of sources").is_some());
-    h.get_by_label("Pages").click();
-    h.run();
-    assert!(h.query_by_label("Devices").is_some(), "back on the list");
+    assert!(shows(&h, "content of sources"));
+    assert!(lit(&h, "Sources"));
+    assert!(shows(&h, "centre shows session"));
+}
+
+/// The places' rail in both themes: the two places, the divider, the two tabs, a place and a tab lit.
+#[test]
+fn places_rail_snapshots() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (theme, t) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
+        let mut h = Harness::builder()
+            .with_size(vec2(900.0, 500.0))
+            .with_theme(theme)
+            .build_ui_state(|ui, app: &mut Paged| app.frame(ui), Paged::default());
+        h.run();
+        crate::click(&mut h, "Agents");
+        crate::click(&mut h, "Devices");
+        h.snapshot(format!("places_rail_{t}"));
+        results.extend(h.take_snapshot_results());
+    }
 }
