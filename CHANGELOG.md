@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-15
+
 ### Added
 
 - `ve_theme`: `SidePanel::places` puts places above a divider on the views rail; `View::light` (CHR-36).
