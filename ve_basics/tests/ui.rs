@@ -46,7 +46,7 @@ fn build_info_label_shows_marker_and_spells_out_on_hover() {
     for _ in 0..8 {
         h.step();
     }
-    let tip = h.get_by_label_contains("built: 8 Oct 2026 10:00 UTC");
+    let tip = h.get_by_label_contains("committed: 8 Oct 2026 10:00 UTC");
     assert!(format!("{tip:?}").contains("debug (unoptimized"));
 }
 

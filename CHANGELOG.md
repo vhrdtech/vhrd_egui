@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_basics`: the app menu and the build tooltip label the commit time "committed", not "built" (BAS-4).
+
 ## [0.62.0] - 2026-12-15
 
 ### Added

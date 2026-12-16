@@ -13,7 +13,7 @@ pub struct BuildInfo {
     pub version: &'static str,
     /// Short git SHA, `-dirty` with local changes, `unknown` without git (`GIT_SHA` from the app's `build.rs`).
     pub git_sha: &'static str,
-    /// Build time as text (`BUILD_TIME` from the app's `build.rs`), `unknown` when not set.
+    /// Time of the commit built, as text (`BUILD_TIME` from the app's `build.rs`), `unknown` when not set.
     pub build_time: &'static str,
     /// `cfg!(debug_assertions)` of the app's crate.
     pub debug: bool,
@@ -100,7 +100,7 @@ impl BuildInfo {
             "release (optimized)"
         };
         format!(
-            "{}\nversion: {}\ngit commit: {} (-dirty means uncommitted changes were built in)\nbuilt: {}\nprofile: {}",
+            "{}\nversion: {}\ngit commit: {} (-dirty means uncommitted changes were built in)\ncommitted: {}\nprofile: {}",
             self.name, self.version, self.git_sha, self.build_time, profile
         )
     }

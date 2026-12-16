@@ -150,8 +150,8 @@ impl<'a> AppMenu<'a> {
                 );
                 row(
                     ui,
-                    "built",
-                    "When this binary was built",
+                    "committed",
+                    "When the commit built here was made",
                     self.info.build_time,
                 );
                 row(
