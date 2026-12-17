@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-18
+
 ### Added
 
 - `ve_shell`, `ve_app`: `ShellOptions::scope`, a shell whose egui ids and saved keys stay apart from another's (CHR-39).
