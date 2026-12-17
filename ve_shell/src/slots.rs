@@ -9,7 +9,7 @@ use ve_theme::command_palette::{Group, Item as PaletteItem};
 use ve_theme::panel::{Icon, PanelBuilder, PanelResponse};
 use ve_theme::settings::SettingsUi;
 use ve_theme::split::Split;
-use ve_theme::topbar::TopBarOutput;
+use ve_theme::topbar::{DocTabs, DocTabsOutput, TopBarOutput};
 
 pub(crate) type Draw<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
 pub(crate) type DrawOnce<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
@@ -176,6 +176,7 @@ pub(crate) enum Centre<'a> {
 #[must_use = "pass to Shell::show"]
 pub struct Slots<'a> {
     pub(crate) document: Option<(&'a str, &'a str, bool)>,
+    pub(crate) documents: Option<DocTabs<'a>>,
     pub(crate) top_left: Vec<TopItem<'a>>,
     pub(crate) top_right: Vec<TopItem<'a>>,
     pub(crate) bottom_left: Vec<Item>,
@@ -202,6 +203,16 @@ impl<'a> Slots<'a> {
     /// The open document in the top bar's command field: its name and whether it has unsaved changes.
     pub fn document(mut self, name: &'a str, dirty: bool) -> Self {
         self.document = Some((name, "", dirty));
+        self
+    }
+
+    /// The open documents as tabs in the top bar (CHR-38), in place of [`Self::document`]'s one: each with its
+    /// unsaved dot, colour band, tag and close button, a `+` for a new one, the rest folded into a menu of every
+    /// document when they do not fit. The shell only reports what the person did, in
+    /// [`ShellOutput::documents`]: the app focuses, closes and adds, and draws the focused document in the
+    /// panels and the centre.
+    pub fn documents(mut self, tabs: DocTabs<'a>) -> Self {
+        self.documents = Some(tabs);
         self
     }
 
@@ -409,6 +420,8 @@ pub struct ShellOutput {
     pub fired: Vec<Fired>,
     /// The top bar's output: refused actions, problems, what folded.
     pub top: TopBarOutput,
+    /// What the person did with the document tabs ([`Slots::documents`]): picked, close asked, new asked.
+    pub documents: DocTabsOutput,
     /// The bottom bar's output: the item clicked, the option chosen, a message's action.
     pub bottom: BarOutput,
     /// The left side panel's response, when there is one.

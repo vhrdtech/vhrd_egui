@@ -7,6 +7,7 @@
 
 mod body;
 mod chrome;
+mod doc_tabs;
 mod nav;
 mod palette;
 mod rail;

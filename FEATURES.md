@@ -3102,6 +3102,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `TopBarOutput::documents`, `Folded::tabs`, `Folded::tabs_in_menu`; tokens `Chrome::doc_tab`, `doc_tab_min`.
   - Code: `ve_theme/src/topbar/tabs.rs`, `ve_theme/src/topbar/ladder.rs`, `menus.rs` (`doc_menu`). Tests:
     `ve_theme/tests/ui/doc_tabs.rs` (snapshots `doc_tabs_{dark,light}`).
+  - `ve_shell`: `Slots::documents` hands them to the top bar, `ShellOutput::documents` gives back what the
+    person did; `Slots::document` keeps the one document in the field. Test: `ve_shell/tests/it/doc_tabs.rs`.
 
 ## Bit layouts (`BITS`)
 

@@ -8,7 +8,7 @@ use ve_theme::panel::{
     Count, Group, PanelBuilder, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, ToolPick,
     View,
 };
-use ve_theme::topbar::{Brand, PanelToggle, TopBar, TopBarOutput};
+use ve_theme::topbar::{Brand, DocTabs, PanelToggle, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
 use crate::slots::{Draw, DrawTab, ListFill, PanelFill, Tab, TabsFill, ToolsFill, TopItem};
@@ -50,7 +50,7 @@ pub(crate) fn top_bar(
     shell: &mut Shell,
     ui: &mut Ui,
     body: &mut dyn Body,
-    document: Option<(&str, &str, bool)>,
+    (document, documents): (Option<(&str, &str, bool)>, Option<DocTabs<'_>>),
     left: Vec<TopItem<'_>>,
     right: Vec<TopItem<'_>>,
 ) -> TopBarOutput {
@@ -91,6 +91,9 @@ pub(crate) fn top_bar(
             }
             if let Some((name, path, dirty)) = document {
                 bar = bar.document(name, dirty).document_path(path);
+            }
+            if let Some(tabs) = documents {
+                bar = bar.documents(tabs);
             }
             for it in left {
                 bar = bar.left(it.label, it.width, it.add);

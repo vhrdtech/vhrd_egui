@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_theme`: `TopBar::documents`, the open documents as tabs with close, new and a fold of the rest (CHR-38).
+- `ve_shell`: `Slots::documents` and `ShellOutput::documents`, the top bar's document tabs in the shell (CHR-38).
 
 ## [0.63.0] - 2026-12-17
 

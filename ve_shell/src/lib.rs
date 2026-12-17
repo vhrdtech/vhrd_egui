@@ -22,7 +22,7 @@
 //! state.
 //!
 //! - Top bar (`ve_theme::topbar::TopBar`, CHR-8): the app's name and logo ([`ShellOptions::logo`]), the menus,
-//!   the app's slot items, the build badge (the app menu of `ve_basics::AppMenu`, BAS-4: name, description,
+//!   the app's slot items, the open documents as tabs ([`Slots::documents`], CHR-38), the build badge (the app menu of `ve_basics::AppMenu`, BAS-4: name, description,
 //!   build, reset storage to defaults), the theme and settings buttons, window controls where the desktop has
 //!   none. Every entry is an action of one registry (`ve_basics::actions`, CHR-1; [`Shell::actions_mut`]): the
 //!   shell's *File* (Settings, Quit), *View* (the panels, theme, scale), *Windows* (Debug, center), *Help* (About,
@@ -90,6 +90,7 @@ pub use storage::{Load, MemoryStorage, Save};
 pub use ve_os::{RehearsalSettings, SwitchBack};
 /// An entry of an app's list in the command palette ([`Slots::palette_group`]).
 pub use ve_theme::command_palette::Item as PaletteItem;
+pub use ve_theme::topbar::{DocTab, DocTabs, DocTabsOutput};
 pub use view::{
     SCALE_DEFAULT, SCALE_STEPS, SCROLL_SPEED_MAX, SCROLL_SPEED_MIN, ScrollSpeed,
     TRACKPAD_SPEED_DEFAULT, ViewSettings, WHEEL_SPEED_DEFAULT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET,
@@ -809,6 +810,7 @@ impl Shell {
         self.apply_view(ui.ctx());
         let Slots {
             document,
+            documents,
             top_left,
             top_right,
             bottom_left,
@@ -831,7 +833,7 @@ impl Shell {
             self.messages
                 .push(Message::new(Tone::Neutral, refused.to_string()));
         }
-        let top = chrome::top_bar(self, ui, body, document, top_left, top_right);
+        let top = chrome::top_bar(self, ui, body, (document, documents), top_left, top_right);
         let bottom = chrome::bottom_bar(self, ui, bottom_left, bottom_right, bottom_contents);
         let nav = nav.filter(|n| !n.places.is_empty());
         let mut left_tabs = left_tabs.filter(|t| !t.tabs.is_empty());
@@ -944,6 +946,7 @@ impl Shell {
         self.perf.end(ui.ctx());
         ShellOutput {
             fired,
+            documents: top.documents.clone(),
             top,
             bottom,
             left,
