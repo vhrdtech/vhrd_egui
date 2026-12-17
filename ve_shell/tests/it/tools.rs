@@ -17,17 +17,23 @@ struct Tooled {
     tabs: bool,
     /// The tool the saved layout names before the first frame.
     saved_tool: Option<&'static str>,
+    /// [`ve_shell::ShellOptions::first_tool`].
+    first_tool: Option<&'static str>,
 }
 
 impl Tooled {
     fn frame(&mut self, ui: &mut egui::Ui) {
         let storage = self.storage.take();
         let saved_tool = self.saved_tool.take();
+        let first_tool = self.first_tool;
         let shell = self.shell.get_or_insert_with(|| {
             let mut shell = Shell::new(
                 ui.ctx(),
                 storage.as_ref().map(|s| s as &dyn Load),
-                options(),
+                match first_tool {
+                    Some(id) => options().first_tool(id),
+                    None => options(),
+                },
             );
             if let Some(id) = saved_tool {
                 shell.open_tool(id);
@@ -196,6 +202,25 @@ fn the_open_tool_and_its_split_survive_a_restart() {
         (after - moved).abs() < 2.0,
         "the split's ratio kept: {moved} vs {after}"
     );
+}
+
+#[test]
+fn a_fresh_layout_opens_the_first_tool_and_a_saved_one_keeps_its_own() {
+    let mut h = harness(Tooled {
+        first_tool: Some("sources"),
+        ..Default::default()
+    });
+    assert!(shows(&h, "tool sources"), "a fresh layout opens it");
+    crate::click(&mut h, "Sources");
+    assert!(!shows(&h, "tool sources"));
+    let mut storage = MemoryStorage::new();
+    shell(&h).save(&mut storage);
+    let h = harness(Tooled {
+        storage: Some(storage),
+        first_tool: Some("sources"),
+        ..Default::default()
+    });
+    assert!(!shows(&h, "tool sources"), "a saved layout keeps it closed");
 }
 
 #[test]

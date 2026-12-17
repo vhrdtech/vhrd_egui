@@ -91,7 +91,7 @@ impl State {
             side_panel: ve_theme::panel::SidePanelState::docked(ve_theme::panel::Side::Left),
             left_tab: None,
             place: None,
-            tool: None,
+            tool: options.first_tool.clone(),
             right_panel: right_panel_state(),
             splits: BTreeMap::new(),
             top_bar: top_bar_settings(),

@@ -139,6 +139,8 @@ pub struct ShellOptions {
     pub side_panel: Option<UiFn>,
     /// The left side panel's title, in its header and its menus.
     pub side_panel_title: String,
+    /// The id of the tool ([`Slots::tools`]) a fresh layout opens; a saved layout keeps its own.
+    pub first_tool: Option<String>,
     /// Contents of the right side panel; [`Slots::right`] gives it per frame instead.
     pub right_panel: Option<UiFn>,
     /// The right side panel's title.
@@ -206,6 +208,7 @@ impl ShellOptions {
             resets: RESETS.to_owned(),
             side_panel: None,
             side_panel_title: String::new(),
+            first_tool: None,
             right_panel: None,
             right_panel_title: String::new(),
             slot_panels: [false; 2],
@@ -279,6 +282,12 @@ impl ShellOptions {
     /// See [`Self::layout_version`].
     pub fn layout_version(mut self, version: u32) -> Self {
         self.layout_version = version;
+        self
+    }
+
+    /// See [`Self::first_tool`].
+    pub fn first_tool(mut self, id: impl Into<String>) -> Self {
+        self.first_tool = Some(id.into());
         self
     }
 
