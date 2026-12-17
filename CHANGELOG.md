@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-17
+
 ### Added
 
 - `ve_shell`: `Slots::tools`, tool panels toggled at the left rail's foot into a lower split, saved (CHR-37).
