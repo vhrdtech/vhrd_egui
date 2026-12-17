@@ -175,7 +175,7 @@ fn history(ui: &mut Ui, m: &Metrics, messages: &Messages, out: &mut BarOutput, f
 fn job_list(ui: &mut Ui, m: &Metrics, jobs: &[JobView], first: &mut First) {
     let c = &m.tokens.colors;
     for j in jobs {
-        ui.horizontal_wrapped(|ui| {
+        let row = ui.horizontal_wrapped(|ui| {
             ui.label(&j.name);
             let (r, _) =
                 ui.allocate_exact_size(vec2(m.job_bar(), m.tokens.space.s), Sense::hover());
@@ -184,12 +184,24 @@ fn job_list(ui: &mut Ui, m: &Metrics, jobs: &[JobView], first: &mut First) {
             ui.painter().add(Shape::mesh(px.mesh));
             let left = j.eta().unwrap_or_else(|| "time left unknown".to_owned());
             ui.label(RichText::new(left).color(c.text_muted));
-            let cancel = ui.small_button("Cancel");
+            j.no_cancel.is_none().then(|| ui.small_button("Cancel"))
+        });
+        if let Some(reason) = &j.no_cancel {
+            // row.response itself senses nothing (a plain layout group), so egui may pick a stray click-sensing
+            // widget elsewhere in the popup as "closer" and suppress its tooltip; a fresh hover-sense widget over
+            // the same rect, registered after the row, always wins.
+            let hover = ui.interact(
+                row.response.rect,
+                row.response.id.with("no_cancel"),
+                Sense::hover(),
+            );
+            hover.on_hover_text(reason);
+        } else if let Some(cancel) = row.inner {
             if cancel.clicked() {
                 j.cancel();
             }
             first.get_or_insert(cancel);
-        });
+        }
     }
 }
 

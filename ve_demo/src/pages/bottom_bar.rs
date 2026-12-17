@@ -127,6 +127,13 @@ impl super::Page for Page {
                 self.running
                     .push((self.jobs.start(format!("Spectrogram L{n}")), 0.0));
             }
+            if ui.button("Start an uncancellable job").clicked() {
+                let job = self
+                    .jobs
+                    .start("Save")
+                    .uncancellable("saving cannot be interrupted safely");
+                self.running.push((job, 0.0));
+            }
             if ui.button("Error").clicked() {
                 self.messages.push(
                     Message::new(Tone::Crit, "CRC error on can0 at 0.4528 s")

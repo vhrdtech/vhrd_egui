@@ -495,9 +495,13 @@ fn jobs_cell(ui: &Ui, m: &Metrics, inp: &Inputs, ladder: Ladder) -> Option<Cell>
         ));
     }
     let tip = if jobs.len() == 1 {
-        format!("{name}: click for time left and cancel")
+        if jobs[0].no_cancel.is_some() {
+            format!("{name}: click for time left")
+        } else {
+            format!("{name}: click for time left and cancel")
+        }
     } else {
-        "Running jobs: click for each one's progress, time left and cancel".to_owned()
+        "Running jobs: click for each one's progress and time left".to_owned()
     };
     Some(cell("jobs", name, tip, segs, Popover::Jobs))
 }

@@ -682,6 +682,40 @@ fn jobs_fold_show_a_mean_and_cancel() {
     }
 }
 
+/// A job that cannot be cancelled shows its progress with no Cancel button; the reason sits in its tooltip
+/// (CHR-41).
+#[test]
+fn an_uncancellable_job_shows_no_cancel() {
+    let mut cfg = Cfg::new(320.0, Theme::Dark, Density::Comfortable);
+    cfg.height = 400.0;
+    let mut h = harness(cfg);
+    full_app(&mut h);
+    let job = h
+        .state()
+        .jobs
+        .start("Save")
+        .uncancellable("saving cannot be interrupted safely");
+    h.run();
+    h.get_by_label_contains("more items").click();
+    h.run();
+    assert!(
+        h.query_by_label("Cancel").is_none(),
+        "an uncancellable job offers no Cancel"
+    );
+    let eta = h.get_by_label("time left unknown"); // unique to the job's row in the open popover
+    let pos = eta.rect().center();
+    h.hover_at(pos);
+    for _ in 0..8 {
+        h.step();
+    }
+    assert!(
+        h.query_by_label("saving cannot be interrupted safely")
+            .is_some(),
+        "the reason shows in the job's tooltip"
+    );
+    drop(job);
+}
+
 /// A job starting does not close an open popover or drop the focus: item ids do not depend on their place.
 #[test]
 fn a_job_starting_keeps_the_popover_and_the_focus() {

@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_dash`: `Job::uncancellable`, a job that cannot be stopped (CHR-41).
+
+### Fixed
+
+- `ve_dash`: a job marked `uncancellable` shows its progress with no Cancel, the reason in its tooltip (CHR-41).
+
 ## [0.65.0] - 2026-12-18
 
 ### Added

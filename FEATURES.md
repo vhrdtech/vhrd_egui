@@ -2658,6 +2658,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).
+  - `Job::uncancellable(reason)`: a job that cannot be stopped shows its progress with no Cancel, `reason` in its
+    tooltip instead (CHR-41, tests `an_uncancellable_job_shows_no_cancel`, `uncancellable_keeps_the_reason`).
   - Values and toggles: an item that only shows a value (link, recording, text, readout) has no hover ground and
     reads as a label. An item that opens a popover (messages, jobs, the fold, a choice, a popover item) is its toggle:
     a hover ground, a short `primary` line under it while open (`BarStyle::toggle_line_pitches`), a second click

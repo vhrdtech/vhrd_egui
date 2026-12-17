@@ -51,6 +51,8 @@ struct JobShared {
     /// `f32` bits; NaN: no end known.
     fraction: AtomicU32,
     cancel: AtomicBool,
+    /// `Some(reason)`: the job cannot be cancelled, and why; `None`: it can (the default).
+    no_cancel: Mutex<Option<String>>,
     done: AtomicBool,
     started: f32,
     notify: Arc<Notifier>,
@@ -80,6 +82,8 @@ pub(super) struct JobView {
     pub name: String,
     pub fraction: Option<f32>,
     pub elapsed: f32,
+    /// `Some(reason)`: it cannot be cancelled, and why.
+    pub no_cancel: Option<String>,
     job: Arc<JobShared>,
 }
 
@@ -118,6 +122,7 @@ impl Jobs {
             name: name.into(),
             fraction: AtomicU32::new(f32::NAN.to_bits()),
             cancel: AtomicBool::new(false),
+            no_cancel: Mutex::new(None),
             done: AtomicBool::new(false),
             started: (self.clock)(),
             notify: self.notify.clone(),
@@ -151,6 +156,7 @@ impl Jobs {
                     name: j.name.clone(),
                     fraction: (!f.is_nan()).then_some(f.clamp(0.0, 1.0)),
                     elapsed: now - j.started,
+                    no_cancel: lock(&j.no_cancel).clone(),
                     job: j.clone(),
                 }
             })
@@ -170,6 +176,14 @@ impl Job {
     /// Whether the person asked to cancel (the popover's button); the job stops itself and drops the handle.
     pub fn cancelled(&self) -> bool {
         self.shared.cancel.load(Ordering::Relaxed)
+    }
+
+    /// This job cannot be stopped once started: the popover shows its progress with no Cancel, `reason` in its
+    /// tooltip instead.
+    pub fn uncancellable(self, reason: impl Into<String>) -> Self {
+        *lock(&self.shared.no_cancel) = Some(reason.into());
+        self.shared.notify.wake();
+        self
     }
 
     /// Done: the item goes. Dropping the handle does the same.
@@ -347,6 +361,19 @@ mod tests {
         assert_eq!(jobs.views()[0].fraction, Some(0.5));
         a.finish();
         assert!(jobs.is_empty());
+    }
+
+    #[test]
+    fn uncancellable_keeps_the_reason() {
+        let jobs = Jobs::default();
+        let a = jobs.start("a");
+        let b = jobs.start("b").uncancellable("cannot be interrupted");
+        assert_eq!(jobs.views()[0].no_cancel, None);
+        assert_eq!(
+            jobs.views()[1].no_cancel.as_deref(),
+            Some("cannot be interrupted")
+        );
+        drop((a, b));
     }
 
     #[test]
