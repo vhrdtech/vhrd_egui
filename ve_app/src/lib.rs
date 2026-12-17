@@ -190,6 +190,7 @@ impl ShellOptions {
         persist(persist: bool);
         layout_version(version: u32);
         slot_panels(left: bool, right: bool);
+        first_tool(id: impl Into<String>);
         recorder(recorder: Recorder);
         readout(readout: Readout);
         frame_readout(on: bool);

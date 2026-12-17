@@ -8,7 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_shell`: `Slots::tools`, tool panels toggled at the left rail's foot into a lower split, saved (CHR-37).
-- `ve_shell`: `ShellOptions::first_tool`, the tool a fresh layout opens (CHR-37).
+- `ve_shell`, `ve_app`: `ShellOptions::first_tool`, the tool a fresh layout opens (CHR-37).
 - `ve_shell`: `Tab::panel` and `Slots::place_panel`, a page's own left panel shown only with that page (CHR-37).
 - `ve_theme`: `SidePanel::tools`, `tool_ui` and `empty`; `PanelResponse::tool_pick`, `ToolPick` (CHR-37).
 
