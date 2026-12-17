@@ -3071,6 +3071,21 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `ve_theme/src/panel/rail.rs` (`divider`). Tests: `ve_shell/tests/it/tabs.rs` (the rail, the collapsed rail, the
     hover card, a saved tab that is gone; snapshots `places_rail_{dark,light}`),
     `ve_theme/tests/props/panel_views.rs` (`a_place_on_the_rail_leaves_the_view_and_the_panel`).
+- ✅ **CHR-37 tool-panels**: tool panels as an IDE docks its lower tool windows: toggles in a group at the foot
+  of the left panel's rail, under a divider, drawn pressed while open (a sunken `line` plate, no marker), apart from
+  the pages above them (lit with the marker and its bar).
+  - The open tool takes a lower split of the left panel under the page's own panel, the picked tab or the panel's
+    content, with a head of its name and a hide button; it fills the panel where there is none. With neither, the
+    panel shows its rail alone and stays open in its state. One tool is open at a time.
+  - A page may have a left panel of its own (`Tab::panel`, drawn by `Slots::place_panel`): it shows only with
+    that page.
+  - The open tool (`Shell::tool`, `open_tool`, `close_tool`) and the split's ratio are saved with the layout. A
+    press on a collapsed rail opens the panel; a saved tool that is gone leaves none open.
+  - `ve_theme::panel`: `SidePanel::tools`, `tool_ui`, `empty`, `PanelResponse::tool_pick` (`ToolPick`).
+  - Code: `ve_shell/src/chrome.rs` (`rail_panel`), `ve_shell/src/slots.rs` (`Slots::tools`, `place_panel`),
+    `ve_theme/src/panel/tool.rs`, `ve_theme/src/panel/rail.rs` (`foot_items`, `pressed_plate`). Tests:
+    `ve_shell/tests/it/tools.rs` (snapshots `tools_rail_{dark,light}`), `ve_theme/tests/props/panel_views.rs`
+    (`a_tool_fills_an_empty_panel_and_its_hide_button_closes_it`).
 
 ## Bit layouts (`BITS`)
 

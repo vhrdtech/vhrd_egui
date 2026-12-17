@@ -7,8 +7,7 @@ use std::sync::Arc;
 use egui::epaint::TextShape;
 use egui::{
     Align, Area, Button, CursorIcon, Frame, Id, Key, LayerId, Layout, Margin, Modifiers, Order,
-    Rect, RichText, ScrollArea, Sense, TextEdit, Theme, Ui, UiBuilder, WidgetInfo, WidgetType,
-    pos2, vec2,
+    Rect, RichText, Sense, TextEdit, Theme, Ui, UiBuilder, WidgetInfo, WidgetType, pos2, vec2,
 };
 
 use super::list::{self, ListCx};
@@ -48,13 +47,13 @@ pub(crate) fn edge_line(ui: &Ui, t: &Tokens, full: Rect, side: Side) {
     fill(ui.painter(), r, 0, t.colors.line);
 }
 
-/// Header, filter, list and footer in `ui`'s whole rectangle. `float_bounds` is the window's rectangle when
+/// The panel's own header, filter, list and footer in `rect`. `float_bounds` is the window's rectangle when
 /// the panel floats (its header then drags it).
 #[expect(
     clippy::too_many_arguments,
     reason = "the panel's parts, each needed once"
 )]
-pub(crate) fn body<K: RowKey>(
+pub(crate) fn own<K: RowKey>(
     panel: &mut SidePanel<'_, K>,
     ui: &mut Ui,
     t: &Arc<Tokens>,
@@ -63,37 +62,19 @@ pub(crate) fn body<K: RowKey>(
     out: &mut PanelResponse<K>,
     reveal: Option<K>,
     float_bounds: Option<Rect>,
+    rect: Rect,
 ) {
     let c = t.chrome;
-    let rect = ui.max_rect();
     let head = Rect::from_min_size(rect.min, vec2(rect.width(), c.panel_header));
-    header(panel, ui, t, state, head, float_bounds);
+    header(panel, ui, t, state, head, float_bounds, None);
     if panel.free_view(state.view)
         && let Some(add) = panel.custom.take()
     {
         let body = Rect::from_min_max(pos2(rect.left(), head.bottom()), rect.max);
-        let mut child = ui.new_child(
-            UiBuilder::new()
-                .max_rect(body)
-                .layout(Layout::top_down(Align::Min)),
-        );
-        child.set_clip_rect(body.intersect(ui.clip_rect()));
         let view = state.view;
-        // Framed in the panel's ground, so the scroll fade blends toward it.
-        Frame::new().fill(t.colors.surface).show(&mut child, |ui| {
-            ui.set_min_size(ui.available_size());
-            ScrollArea::vertical()
-                // Each view keeps its own scroll place.
-                .id_salt((panel.id.with("body"), view))
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    Frame::new()
-                        .inner_margin(Margin::symmetric(t.space.l as i8, t.space.s as i8))
-                        .show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            add(ui, view);
-                        });
-                });
+        // Each view keeps its own scroll place.
+        super::tool::content(ui, t, body, panel.id.with(("body", view)), |ui| {
+            add(ui, view);
         });
         return;
     }
@@ -184,15 +165,28 @@ fn follow_target<K: RowKey>(ui: &Ui, panel: &SidePanel<'_, K>) -> Option<K> {
     Some(k)
 }
 
-/// Title, the app's actions, the menu, collapse (docked) or dock and hide (floating).
-fn header<K: RowKey>(
+/// The title the header shows: the view's name in a panel of views with free content, else the panel's.
+pub(crate) fn shown_title<'p, K: RowKey>(
+    panel: &'p SidePanel<'_, K>,
+    state: &SidePanelState,
+) -> &'p str {
+    match panel.views.get(state.view) {
+        Some(view) if panel.has_views() && panel.custom.is_some() => &view.name,
+        _ => &panel.title,
+    }
+}
+
+/// Title, the app's actions, the menu, collapse (docked) or dock and hide (floating). With `tool`, the open
+/// tool fills the panel: the header shows its name and its hide button; returns whether that was pressed.
+pub(crate) fn header<K: RowKey>(
     panel: &mut SidePanel<'_, K>,
     ui: &mut Ui,
     t: &Tokens,
     state: &mut SidePanelState,
     rect: Rect,
     float_bounds: Option<Rect>,
-) {
+    tool: Option<&str>,
+) -> bool {
     if let Some(bounds) = float_bounds {
         drag_head(ui, t, panel.id, &panel.title, state, rect, bounds);
     }
@@ -201,11 +195,12 @@ fn header<K: RowKey>(
     let gap = t.space.xs;
     let controlled = panel.controlled_by.is_some();
     // The panel's own buttons: ⋯ and collapse docked, ⋯, dock and hide floating; none when the host controls it.
-    let fixed: f32 = match (controlled, floating) {
+    let own: f32 = match (controlled, floating) {
         (true, _) => 0.0,
         (false, true) => 3.0,
         (false, false) => 2.0,
     };
+    let fixed = own + if tool.is_some() { 1.0 } else { 0.0 };
     let fixed_w = (fixed * size + (fixed - 1.0) * gap).max(0.0);
     let buttons = rect.shrink2(vec2(t.space.s, 0.0));
     // Everything is added left to right, in the order Tab reaches it; the app's actions end where the panel's
@@ -213,10 +208,8 @@ fn header<K: RowKey>(
     let width_id = panel.id.with("actions width");
     let actions_w = ui.data(|d| d.get_temp::<f32>(width_id)).unwrap_or(0.0);
     let p = ui.painter();
-    let shown_title = match panel.views.get(state.view) {
-        Some(view) if panel.has_views() && panel.custom.is_some() => &view.name,
-        _ => &panel.title,
-    };
+    let shown_title = tool.unwrap_or_else(|| shown_title(panel, state)).to_owned();
+    let shown_title = shown_title.as_str();
     let g = line(
         p,
         shown_title,
@@ -254,13 +247,19 @@ fn header<K: RowKey>(
                 .request_discard("the side panel's actions changed width");
         }
     }
+    let mut hide_tool = false;
+    let own_left = buttons.right() - (own * size + (own - 1.0) * gap).max(0.0);
+    if let Some(name) = tool {
+        let room = Rect::from_min_max(buttons.min, pos2(own_left - gap, buttons.bottom()));
+        hide_tool = super::tool::hide_button(ui, t, room, name);
+    }
     if controlled {
-        return;
+        return hide_tool;
     }
     let mut bar = ui.new_child(
         UiBuilder::new()
             .max_rect(Rect::from_min_max(
-                pos2(fixed_left, buttons.top()),
+                pos2(own_left, buttons.top()),
                 buttons.max,
             ))
             .layout(Layout::left_to_right(Align::Center)),
@@ -313,6 +312,7 @@ fn header<K: RowKey>(
             }
         }
     }
+    hide_tool
 }
 
 /// The floating panel's head: drag to move; dropped near a window edge, it docks there.
@@ -904,10 +904,10 @@ pub(crate) fn floating<K: RowKey>(
                         rail.set_width(rail_w);
                         inner.min.x = rail.right();
                         let mut rail_ui = ui.new_child(UiBuilder::new().max_rect(rail));
-                        out.place_clicked = panel.views_rail(&mut rail_ui, t, state);
+                        panel.views_rail(&mut rail_ui, t, state, out, true);
                     }
                     let mut child = ui.new_child(UiBuilder::new().max_rect(inner));
-                    body(
+                    super::tool::body(
                         &mut panel,
                         &mut child,
                         t,

@@ -29,7 +29,7 @@ pub(crate) struct PanelFill<'a> {
     pub add: DrawOnce<'a>,
 }
 
-type DrawTab<'a> = Box<dyn FnOnce(&mut Ui, &str) + 'a>;
+pub(crate) type DrawTab<'a> = Box<dyn FnOnce(&mut Ui, &str) + 'a>;
 type BuildList<'a> = Box<dyn FnOnce(&mut PanelBuilder<String>) + 'a>;
 
 /// The right panel as a list this frame: its title and what adds its rows.
@@ -42,6 +42,12 @@ pub(crate) struct ListFill<'a> {
 pub(crate) struct TabsFill<'a> {
     pub title: &'a str,
     pub tabs: Vec<Tab>,
+    pub add: DrawTab<'a>,
+}
+
+/// The tool panels on the left panel's rail this frame (CHR-37), and what draws the open one.
+pub(crate) struct ToolsFill<'a> {
+    pub tools: Vec<Tab>,
     pub add: DrawTab<'a>,
 }
 
@@ -69,6 +75,8 @@ pub struct Tab {
     pub(crate) group: Option<String>,
     /// A place whose centre is the body's (the tiles of a `ve_app` shell), in a navigation list.
     pub(crate) body: bool,
+    /// The title of the place's own left panel ([`Self::panel`]).
+    pub(crate) panel: Option<String>,
 }
 
 impl Tab {
@@ -85,6 +93,7 @@ impl Tab {
             light: None,
             group: None,
             body: false,
+            panel: None,
         }
     }
 
@@ -113,6 +122,14 @@ impl Tab {
     /// `ve_app` shell's tiles of widgets) instead of what the list's `centre` draws.
     pub fn body(mut self) -> Self {
         self.body = true;
+        self
+    }
+
+    /// A place of [`Slots::nav`] with a left panel of its own, titled `title`: [`Slots::place_panel`] draws it
+    /// while the place is picked, above an open tool (CHR-37). A place without one leaves the panel to the
+    /// tools; with no tool open the panel shows its rail alone.
+    pub fn panel(mut self, title: impl Into<String>) -> Self {
+        self.panel = Some(title.into());
         self
     }
 
@@ -167,6 +184,8 @@ pub struct Slots<'a> {
     pub(crate) left: Option<PanelFill<'a>>,
     pub(crate) left_tabs: Option<TabsFill<'a>>,
     pub(crate) nav: Option<NavFill<'a>>,
+    pub(crate) place_panel: Option<DrawTab<'a>>,
+    pub(crate) tools: Option<ToolsFill<'a>>,
     pub(crate) right: Option<PanelFill<'a>>,
     pub(crate) right_list: Option<ListFill<'a>>,
     pub(crate) centre: Option<Centre<'a>>,
@@ -280,6 +299,28 @@ impl<'a> Slots<'a> {
             title,
             places,
             centre: Box::new(centre),
+        });
+        self
+    }
+
+    /// The left panel of the place picked in [`Self::nav`], drawn by `add` given the place's id, for the places
+    /// marked with [`Tab::panel`]; the panel shows only with its place. Not drawn while [`Self::left_tabs`] fills
+    /// the panel.
+    pub fn place_panel(mut self, add: impl FnOnce(&mut Ui, &str) + 'a) -> Self {
+        self.place_panel = Some(Box::new(add));
+        self
+    }
+
+    /// Tool panels (CHR-37): toggles in a group at the foot of the left panel's rail, drawn pressed while open,
+    /// apart from the places above. The open tool, drawn by `add` given its id, takes a lower split of the left
+    /// panel under the place's own panel ([`Self::place_panel`]), the tab ([`Self::left_tabs`]) or the panel's
+    /// content ([`Self::left`]), as an IDE docks its lower tool windows; it fills the panel where there is none.
+    /// One tool is open at a time, kept by its id with the layout, as is the split's ratio; the host moves it
+    /// with [`crate::Shell::open_tool`] and [`crate::Shell::close_tool`].
+    pub fn tools(mut self, tools: Vec<Tab>, add: impl FnOnce(&mut Ui, &str) + 'a) -> Self {
+        self.tools = Some(ToolsFill {
+            tools,
+            add: Box::new(add),
         });
         self
     }

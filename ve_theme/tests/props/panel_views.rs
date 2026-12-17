@@ -132,3 +132,70 @@ fn a_place_on_the_rail_leaves_the_view_and_the_panel() {
         "a place keeps the rail"
     );
 }
+
+/// A panel with tools at its rail's foot (CHR-37) and no content of its own: the rail alone until a tool
+/// opens; the host keeps the open tool from the picks that come back.
+#[derive(Default)]
+struct Tooled {
+    state: SidePanelState,
+    split: ve_theme::split::SplitState,
+    open: Option<usize>,
+}
+
+fn tooled(ui: &mut egui::Ui, m: &mut Tooled) {
+    let settings = PanelSettings {
+        form: PanelForm::RailAndList,
+        ..PanelSettings::default()
+    };
+    // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
+    let out = SidePanel::<String>::new("tooled", "Left")
+        .filter(false)
+        .settings(settings)
+        .places([View::new("1", "Session")], Some(0))
+        .tools(
+            [View::new("S", "Sources"), View::new("A", "Agents")],
+            m.open,
+        )
+        .tool_ui(&mut m.split, |ui, i| {
+            ui.label(format!("tool {i}"));
+        })
+        .empty(true)
+        .show_ui(ui, &mut m.state, |ui| {
+            ui.label("own content");
+        });
+    match out.tool_pick {
+        Some(ve_theme::panel::ToolPick::Open(i)) => m.open = Some(i),
+        Some(ve_theme::panel::ToolPick::Close) => m.open = None,
+        None => {}
+    }
+}
+
+#[test]
+fn a_tool_fills_an_empty_panel_and_its_hide_button_closes_it() {
+    let mut h = Harness::builder()
+        .with_size(vec2(800.0, 500.0))
+        .build_ui_state(tooled, Tooled::default());
+    ve_theme::setup(&h.ctx);
+    h.run_steps(4);
+    assert!(
+        h.query_by_label("Collapse Left").is_none(),
+        "empty: the rail alone"
+    );
+    assert_eq!(
+        h.state().state.shown,
+        ve_theme::panel::Shown::Open,
+        "kept open"
+    );
+    h.get_by_label("Agents").click();
+    h.run_steps(4);
+    assert_eq!(h.state().open, Some(1));
+    assert!(h.query_by_label("tool 1").is_some(), "the tool fills it");
+    assert!(
+        h.query_by_label("own content").is_none(),
+        "an empty panel draws none of its own"
+    );
+    h.get_by_label("Hide Agents").click();
+    h.run_steps(4);
+    assert_eq!(h.state().open, None);
+    assert!(h.query_by_label("tool 1").is_none());
+}

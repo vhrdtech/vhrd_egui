@@ -15,6 +15,7 @@ mod resume;
 mod review;
 mod storage;
 mod tabs;
+mod tools;
 mod view;
 
 use egui::{Event, Modifiers, PointerButton, Pos2, Theme, Vec2, vec2};

@@ -46,6 +46,7 @@ pub(crate) mod parts;
 mod rail;
 mod reveal;
 mod state;
+mod tool;
 
 use std::sync::Arc;
 
@@ -57,6 +58,7 @@ pub use model::{Count, GROUPS_MAX, Group, Icon, IconPainter, PanelBuilder, Row, 
 pub use reveal::RevealLink;
 pub use state::{FOLDS_MAX, Follow, PanelForm, PanelSettings, Shown, Side, SidePanelState};
 
+use crate::split::SplitState;
 use crate::{Tokens, Tone};
 use rail::RailItem;
 
@@ -131,9 +133,19 @@ impl View {
             light: self.light,
             unread: self.unread,
             active,
+            pressed: false,
             off: self.off.as_deref(),
         }
     }
+}
+
+/// What a click on a tool panel's toggle asks of the host ([`SidePanel::tools`]), which keeps the open tool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolPick {
+    /// Open the tool at this index in the lower split; another one open closes.
+    Open(usize),
+    /// Close the open tool.
+    Close,
 }
 
 /// What the person did in the panel this frame.
@@ -149,6 +161,9 @@ pub struct PanelResponse<K> {
     pub rail_clicked: Option<usize>,
     /// A place clicked on the views rail ([`SidePanel::places`]): its index.
     pub place_clicked: Option<usize>,
+    /// A tool panel's toggle pressed ([`SidePanel::tools`]): on the rail's foot, or the open tool's hide
+    /// button.
+    pub tool_pick: Option<ToolPick>,
     /// How much of the panel shows after this frame.
     pub shown: Shown,
     /// Whether it floats.
@@ -165,6 +180,7 @@ impl<K> PanelResponse<K> {
             hovered: None,
             rail_clicked: None,
             place_clicked: None,
+            tool_pick: None,
             shown: state.shown,
             floating: state.floating,
             rect: Rect::NOTHING,
@@ -176,6 +192,12 @@ type Actions<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
 /// Free content of a panel, given the view picked on its views rail.
 type Content<'a> = Box<dyn FnOnce(&mut Ui, usize) + 'a>;
 type RowMenu<'a, K> = Box<dyn FnMut(&mut Ui, &K) + 'a>;
+
+/// The open tool panel's content and the split it shares with the panel's own content.
+struct ToolPart<'a> {
+    split: &'a mut SplitState,
+    add: Content<'a>,
+}
 
 /// A side panel: build it each frame, fill it from a closure, keep its [`SidePanelState`] in the app's visual
 /// state. See the [module docs](self).
@@ -191,6 +213,12 @@ pub struct SidePanel<'a, K> {
     /// The places above the views on the rail, and the picked one ([`Self::places`]).
     places: Vec<View>,
     place: Option<usize>,
+    /// The tool panels at the rail's foot, and the open one ([`Self::tools`]).
+    tools: Vec<View>,
+    tool: Option<usize>,
+    tool_part: Option<ToolPart<'a>>,
+    /// The panel's own content is empty this frame ([`Self::empty`]).
+    empty: bool,
     actions: Option<Actions<'a>>,
     link: Option<&'a mut RevealLink<K>>,
     row_menu: Option<RowMenu<'a, K>>,
@@ -224,6 +252,10 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
             views: Vec::new(),
             places: Vec::new(),
             place: None,
+            tools: Vec::new(),
+            tool: None,
+            tool_part: None,
+            empty: false,
             actions: None,
             link: None,
             row_menu: None,
@@ -297,6 +329,45 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         self.places = places.into_iter().collect();
         self.place = picked;
         self
+    }
+
+    /// Tool panels (CHR-37): toggles in a group at the views rail's foot, drawn pressed while open, apart from
+    /// the places and views above. `open` is the tool open in a lower split under the panel's content, kept by
+    /// the host: a toggle pressed comes back as [`PanelResponse::tool_pick`], and a press on a collapsed rail
+    /// also opens the panel. [`Self::tool_ui`] draws the open tool.
+    pub fn tools(mut self, tools: impl IntoIterator<Item = View>, open: Option<usize>) -> Self {
+        self.tools = tools.into_iter().collect();
+        self.tool = open;
+        self
+    }
+
+    /// What the open tool shows ([`Self::tools`]), given its index: in the lower part of `split` (the ratio of
+    /// the panel's content above it, kept by the host), under a head with its name and a hide button; alone,
+    /// with the panel's header, while the panel's own content is [`Self::empty`].
+    pub fn tool_ui(
+        mut self,
+        split: &'a mut SplitState,
+        add: impl FnOnce(&mut Ui, usize) + 'a,
+    ) -> Self {
+        self.tool_part = Some(ToolPart {
+            split,
+            add: Box::new(add),
+        });
+        self
+    }
+
+    /// The panel has no content of its own this frame (a page without a panel of its own): an open tool fills
+    /// it, and with none open it shows only its rail, while the state keeps it open.
+    pub fn empty(mut self, empty: bool) -> Self {
+        self.empty = empty;
+        self
+    }
+
+    /// The open tool's index and name, while there is a part to draw it.
+    pub(crate) fn open_tool(&self) -> Option<(usize, String)> {
+        self.tool_part.as_ref()?;
+        let i = self.tool?;
+        self.tools.get(i).map(|v| (i, v.name.clone()))
     }
 
     /// The panel's own actions in its header, right of the title, laid out left to right before the panel's
@@ -397,7 +468,11 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         }
         let bounds = ui.available_rect_before_wrap();
         let mut out = PanelResponse::new(state);
-        let shown = fit_shown(&t, state, bounds);
+        let mut shown = fit_shown(&t, state, bounds);
+        if shown == Shown::Open && self.empty && self.open_tool().is_none() {
+            // Nothing to show open: the rail alone, the person's choice kept.
+            shown = Shown::Rail;
+        }
         out.rect = match (self.settings.form, shown) {
             (_, Shown::Hidden) if self.controlled_by.is_some() => Rect::NOTHING,
             (_, Shown::Hidden) => parts::edge_tab(ui, &t, self.id, &self.title, state, bounds),
@@ -492,10 +567,10 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 let (rail_rect, list_rect) = split(full, rail_w, side);
                 if views {
                     let mut rail_ui = ui.new_child(UiBuilder::new().max_rect(rail_rect));
-                    out.place_clicked = self.views_rail(&mut rail_ui, t, state);
+                    self.views_rail(&mut rail_ui, t, state, out, true);
                 }
                 let mut list_ui = ui.new_child(UiBuilder::new().max_rect(list_rect));
-                parts::body(self, &mut list_ui, t, state, groups, out, reveal, None);
+                tool::body(self, &mut list_ui, t, state, groups, out, reveal, None);
                 // After the body: its ground frame would cover the line.
                 parts::edge_line(ui, t, full, side);
                 full
@@ -513,17 +588,22 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
     /// Whether a rail of views stands beside the panel's content (form B1).
     pub(crate) fn has_views(&self) -> bool {
         self.settings.form == PanelForm::RailAndList
-            && !(self.views.is_empty() && self.places.is_empty())
+            && !(self.views.is_empty() && self.places.is_empty() && self.tools.is_empty())
     }
 
-    /// The views rail: the places, a divider, then the views. Returns the place clicked.
+    /// The views rail: the places, a divider, then the views; the tools at its foot. Sets the place clicked and
+    /// the tool picked in `out`; `open` says whether the panel is drawn open beside the rail.
     pub(crate) fn views_rail(
         &self,
         ui: &mut Ui,
         t: &Tokens,
         state: &mut SidePanelState,
-    ) -> Option<usize> {
+        out: &mut PanelResponse<K>,
+        open: bool,
+    ) {
         let lights = self.settings.lights.unwrap_or(t.chrome.lights);
+        let foot = !open && self.controlled_by.is_none();
+        out.tool_pick = self.tools_rail(ui, t, state, foot, open);
         let place = if self.places.is_empty() {
             None
         } else {
@@ -549,7 +629,53 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
             state.view = i;
             state.shown = Shown::Open;
         }
-        place
+        out.place_clicked = place;
+    }
+
+    /// The tools at the rail's foot, above its open button when `foot`; returns what a press asks. A press on
+    /// the open tool closes it while the panel is drawn `open`, else opens the panel.
+    fn tools_rail(
+        &self,
+        ui: &mut Ui,
+        t: &Tokens,
+        state: &mut SidePanelState,
+        foot: bool,
+        open: bool,
+    ) -> Option<ToolPick> {
+        if self.tools.is_empty() {
+            return None;
+        }
+        let lights = self.settings.lights.unwrap_or(t.chrome.lights);
+        let items: Vec<RailItem<'_>> = self
+            .tools
+            .iter()
+            .enumerate()
+            .map(|(i, v)| RailItem {
+                pressed: self.tool == Some(i),
+                ..v.rail_item(false)
+            })
+            .collect();
+        let foot_room = if foot {
+            t.chrome.bar_button + 2.0 * t.space.s
+        } else {
+            0.0
+        };
+        let i = rail::foot_items(
+            ui,
+            t,
+            self.id.with("tools"),
+            lights,
+            state.side,
+            &items,
+            foot_room,
+        )?;
+        if self.tool == Some(i) && open {
+            return Some(ToolPick::Close);
+        }
+        if state.shown != Shown::Open {
+            state.shown = Shown::Open;
+        }
+        Some(ToolPick::Open(i))
     }
 
     /// The panel collapsed to its rail, or form B3.
@@ -573,7 +699,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                 paint::fill(ui.painter(), full, 0, t.colors.surface);
                 parts::edge_line(ui, t, full, side);
                 if self.has_views() {
-                    out.place_clicked = self.views_rail(ui, t, state);
+                    self.views_rail(ui, t, state, out, false);
                 } else if self.custom.is_some() {
                     let own = [RailItem {
                         icon: self.icon.as_ref(),
@@ -583,6 +709,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                         light: None,
                         unread: 0,
                         active: false,
+                        pressed: false,
                         off: None,
                     }];
                     if rail::items(
@@ -628,6 +755,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                             light: g.rail_light(),
                             unread: g.unread(),
                             active: g.rows.iter().any(any_selected),
+                            pressed: false,
                             off: None,
                         })
                         .collect();

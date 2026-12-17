@@ -27,6 +27,9 @@ pub(crate) struct State {
     /// The id of the place picked in the navigation list; `None` until a person picks one.
     #[serde(default)]
     pub(crate) place: Option<String>,
+    /// The id of the tool panel open in the left panel's lower split (CHR-37); `None` while none is.
+    #[serde(default)]
+    pub(crate) tool: Option<String>,
     /// The right side panel's.
     #[serde(default = "right_panel_state")]
     pub(crate) right_panel: ve_theme::panel::SidePanelState,
@@ -88,6 +91,7 @@ impl State {
             side_panel: ve_theme::panel::SidePanelState::docked(ve_theme::panel::Side::Left),
             left_tab: None,
             place: None,
+            tool: None,
             right_panel: right_panel_state(),
             splits: BTreeMap::new(),
             top_bar: top_bar_settings(),

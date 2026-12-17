@@ -687,6 +687,23 @@ impl Shell {
         self.state.place = Some(id.into());
     }
 
+    /// The id of the tool panel open in the left panel's lower split ([`Slots::tools`]); `None` while none is.
+    pub fn tool(&self) -> Option<&str> {
+        self.state.tool.as_deref()
+    }
+
+    /// Opens the tool panel `id` in the left panel's lower split, closing another one, and opens the panel,
+    /// also from its rail or hidden: for the host to show something there that waits on the person.
+    pub fn open_tool(&mut self, id: impl Into<String>) {
+        self.state.tool = Some(id.into());
+        self.state.side_panel.shown = ve_theme::panel::Shown::Open;
+    }
+
+    /// Closes the open tool panel; the left panel stays as it shows.
+    pub fn close_tool(&mut self) {
+        self.state.tool = None;
+    }
+
     /// The left side panel's state: open, rail or hidden, docked or floating, its width.
     pub fn left_panel_state(&self) -> &ve_theme::panel::SidePanelState {
         &self.state.side_panel
@@ -791,6 +808,8 @@ impl Shell {
             left,
             left_tabs,
             nav,
+            place_panel,
+            tools,
             right,
             right_list,
             centre,
@@ -807,15 +826,40 @@ impl Shell {
         let bottom = chrome::bottom_bar(self, ui, bottom_left, bottom_right, bottom_contents);
         let nav = nav.filter(|n| !n.places.is_empty());
         let mut left_tabs = left_tabs.filter(|t| !t.tabs.is_empty());
+        let mut tools = tools.filter(|t| !t.tools.is_empty());
         let (navigated, centre) = match nav {
             Some(NavFill {
                 title,
                 places,
                 centre: draw,
             }) => {
-                let (response, picked) = match left_tabs.take() {
-                    Some(fill) => chrome::tabs_panel(ui, fill, &mut self.state, Some(&places)),
-                    None => chrome::nav_panel(self, ui, title, &places),
+                // The place's own panel, of the place shown before a pick this frame.
+                let own = chrome::place_at(self.state.place.as_deref(), &places)
+                    .and_then(|id| places.iter().find(|p| p.id == id))
+                    .and_then(|p| Some((p.id.clone(), p.panel.as_deref()?)));
+                let railed = left_tabs.is_some()
+                    || tools.is_some()
+                    || places.iter().any(|p| p.panel.is_some());
+                let upper = match (left_tabs.take(), own, place_panel) {
+                    (Some(fill), _, _) => chrome::Upper::Tabs(fill),
+                    (None, Some((id, panel_title)), Some(add)) => {
+                        chrome::Upper::Fill(slots::PanelFill {
+                            title: panel_title,
+                            add: Box::new(move |ui: &mut Ui| add(ui, &id)),
+                        })
+                    }
+                    _ => chrome::Upper::None,
+                };
+                let (response, picked) = if railed {
+                    let fill = chrome::RailFill {
+                        title,
+                        upper,
+                        places: &places,
+                        tools: tools.take(),
+                    };
+                    chrome::rail_panel(ui, fill, &mut self.state)
+                } else {
+                    chrome::nav_panel(self, ui, title, &places)
                 };
                 let shown = picked
                     .as_deref()
@@ -843,7 +887,7 @@ impl Shell {
         };
         let has_nav = navigated.is_some();
         let (left, right, right_clicked) =
-            chrome::panels(self, ui, left, left_tabs, right, right_list, has_nav);
+            chrome::panels(self, ui, left, left_tabs, tools, right, right_list, has_nav);
         let left = navigated.or(left);
 
         windows::show(ui.ctx(), self, body, settings);

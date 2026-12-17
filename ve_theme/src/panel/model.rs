@@ -117,6 +117,7 @@ impl<K: RowKey> Row<K> {
                 _ => 0,
             },
             active: self.selected,
+            pressed: false,
             off: self.disabled_because.as_deref(),
         }
     }

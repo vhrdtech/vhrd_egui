@@ -5,17 +5,22 @@ use egui::{Frame, Panel, Ui};
 use ve_basics::AppMenuAction;
 use ve_dash::{BarOutput, BottomBar, Item, Message};
 use ve_theme::panel::{
-    Count, Group, PanelBuilder, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, View,
+    Count, Group, PanelBuilder, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, ToolPick,
+    View,
 };
 use ve_theme::topbar::{Brand, PanelToggle, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
-use crate::slots::{Draw, ListFill, PanelFill, Tab, TabsFill, TopItem};
+use crate::slots::{Draw, DrawTab, ListFill, PanelFill, Tab, TabsFill, ToolsFill, TopItem};
 use crate::state::State;
 use crate::{Body, Shell, actions};
 
 /// Characters of the frame readout's value ("16.7 ms", "idle").
 const FRAME_CHARS: usize = 7;
+/// The key of the split between the left panel's upper part and its open tool, among the shell's splits.
+const TOOL_SPLIT: &str = "ve_shell.left.tools";
+/// The left panel's name while only tools fill it.
+const TOOLS_TITLE: &str = "Tools";
 
 /// The density (S3) and the status lights (S29) of the state in both themes' tokens; applied again only when
 /// they differ (a desktop theme reload rebuilds the tokens).
@@ -175,13 +180,18 @@ fn frame_item(shown: &ve_basics::perf::Shown) -> Item {
 }
 
 /// The left and the right side panel: the app's content this frame, else the options' closure; none without
-/// either, and no left one where `nav` drew it. The right one has no keys of its own (Ctrl+B is the left
-/// one's); *View → Right panel* toggles it.
+/// either, and no left one where `nav` drew it. With tools or tabs the left one has a rail ([`rail_panel`]).
+/// The right one has no keys of its own (Ctrl+B is the left one's); *View → Right panel* toggles it.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the slots of the two panels, each needed once"
+)]
 pub(crate) fn panels(
     shell: &mut Shell,
     ui: &mut Ui,
     left: Option<PanelFill<'_>>,
     left_tabs: Option<TabsFill<'_>>,
+    tools: Option<ToolsFill<'_>>,
     right: Option<PanelFill<'_>>,
     right_list: Option<ListFill<'_>>,
     nav: bool,
@@ -191,35 +201,41 @@ pub(crate) fn panels(
     Option<String>,
 ) {
     let Shell { options, state, .. } = shell;
-    let tabbed = left_tabs.is_some() || nav;
-    let tabs = left_tabs
-        .filter(|fill| !nav && !fill.tabs.is_empty())
-        .map(|fill| tabs_panel(ui, fill, state, None).0);
-    let left = left.filter(|_| !tabbed);
-    let left = match (left, &mut options.side_panel) {
-        (Some(fill), _) => Some(panel(
+    let upper = match (left_tabs, left, &mut options.side_panel) {
+        _ if nav => Upper::None,
+        (Some(tabs), _, _) => Upper::Tabs(tabs),
+        (None, Some(fill), _) => Upper::Fill(fill),
+        (None, None, Some(add)) => Upper::Fill(PanelFill {
+            title: &options.side_panel_title,
+            add: Box::new(|ui: &mut Ui| add(ui)),
+        }),
+        (None, None, None) => Upper::None,
+    };
+    let tools = tools.filter(|_| !nav);
+    let left = match (upper, tools) {
+        (Upper::None, None) => None,
+        (Upper::Fill(fill), None) => Some(panel(
             ui,
             "ve_shell_side_panel",
             fill,
             &mut state.side_panel,
             true,
         )),
-        (None, Some(add)) if !tabbed => {
-            let fill = PanelFill {
-                title: &options.side_panel_title,
-                add: Box::new(|ui: &mut Ui| add(ui)),
+        (upper, tools) => {
+            let title = match &upper {
+                Upper::Tabs(fill) => fill.title,
+                Upper::Fill(fill) => fill.title,
+                Upper::None => TOOLS_TITLE,
             };
-            Some(panel(
-                ui,
-                "ve_shell_side_panel",
-                fill,
-                &mut state.side_panel,
-                true,
-            ))
+            let fill = RailFill {
+                title,
+                upper,
+                places: &[],
+                tools,
+            };
+            Some(rail_panel(ui, fill, state).0)
         }
-        (None, _) => None,
     };
-    let left = tabs.or(left);
     if let Some(fill) = right_list {
         // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
         let out = SidePanel::<String>::new("ve_shell_right_panel", fill.title)
@@ -263,6 +279,7 @@ fn unkeyed(out: PanelResponse<String>) -> PanelResponse<()> {
         hovered: out.hovered.map(|_| ()),
         rail_clicked: out.rail_clicked,
         place_clicked: out.place_clicked,
+        tool_pick: out.tool_pick,
         shown: out.shown,
         floating: out.floating,
         rect: out.rect,
@@ -293,7 +310,7 @@ pub(crate) fn nav_panel(
 }
 
 /// The place to show: the one picked before while it is there, else the first.
-fn place_at(picked: Option<&str>, places: &[Tab]) -> Option<String> {
+pub(crate) fn place_at(picked: Option<&str>, places: &[Tab]) -> Option<String> {
     picked
         .filter(|id| places.iter().any(|p| p.id == *id))
         .or_else(|| places.first().map(|p| p.id.as_str()))
@@ -352,60 +369,134 @@ fn place_rows(b: &mut PanelBuilder<String>, places: &[Tab], at: Option<&str>) {
     }
 }
 
-/// The left panel as tabs (`ve_theme`'s form B1): their rail, and the picked one's content. The picked tab is
-/// kept by its id; one that is not there this frame shows the first, and is picked again once it is back.
-/// With `places` (CHR-36), the places stand on the rail above a divider and the tabs: a click on one picks it
-/// for the centre and leaves the panel as it is. The place to show comes back as the second value.
-pub(crate) fn tabs_panel(
+/// What fills the upper part of a left panel with a rail (CHR-37): the place's own panel or the panel's
+/// content, the picked tab, or nothing.
+pub(crate) enum Upper<'a> {
+    None,
+    Fill(PanelFill<'a>),
+    Tabs(TabsFill<'a>),
+}
+
+/// A left panel with a rail: what fills it above an open tool, the places on its rail, the tools at its foot.
+pub(crate) struct RailFill<'a, 'p> {
+    pub title: &'a str,
+    pub upper: Upper<'a>,
+    pub places: &'p [Tab],
+    pub tools: Option<ToolsFill<'a>>,
+}
+
+/// The left panel with a rail (`ve_theme`'s form B1). Its rail holds the places (CHR-36), a divider and the
+/// tabs, and at its foot the tools (CHR-37); beside it the upper part ([`Upper`]) with the open tool in a split
+/// under it, the tool alone where there is no upper part, the rail alone with neither.
+///
+/// The picked tab and the open tool are kept by their ids; a tab that is not there this frame shows the first,
+/// a tool that is not there leaves none open. A click on a place picks it for the centre and leaves the panel
+/// as it is; the place to show comes back as the second value.
+pub(crate) fn rail_panel(
     ui: &mut Ui,
-    fill: TabsFill<'_>,
+    fill: RailFill<'_, '_>,
     state: &mut State,
-    places: Option<&[Tab]>,
 ) -> (PanelResponse<()>, Option<String>) {
-    let TabsFill { title, tabs, add } = fill;
-    let at = state
-        .left_tab
+    let RailFill {
+        title,
+        upper,
+        places,
+        tools,
+    } = fill;
+    let State {
+        side_panel,
+        left_tab,
+        place,
+        tool,
+        splits,
+        ..
+    } = state;
+    let (tabs, add, title, empty): (Vec<Tab>, Option<DrawTab<'_>>, &str, bool) = match upper {
+        Upper::Tabs(TabsFill { title, tabs, add }) => (tabs, Some(add), title, false),
+        Upper::Fill(PanelFill { title, add }) => (
+            Vec::new(),
+            Some(Box::new(move |ui: &mut Ui, _: &str| add(ui))),
+            title,
+            false,
+        ),
+        Upper::None => (Vec::new(), None, title, true),
+    };
+    let at = left_tab
         .as_deref()
         .and_then(|id| tabs.iter().position(|t| t.id == id))
         .unwrap_or(0);
-    state.side_panel.view = at;
+    side_panel.view = at;
     let settings = PanelSettings {
         form: PanelForm::RailAndList,
         ..PanelSettings::default()
     };
     let ids: Vec<&str> = tabs.iter().map(|t| t.id.as_str()).collect();
-    let places = places.unwrap_or_default();
-    let place = place_at(state.place.as_deref(), places);
-    let picked = place
+    let shown_place = place_at(place.as_deref(), places);
+    let picked = shown_place
         .as_deref()
         .and_then(|id| places.iter().position(|p| p.id == id));
+    let (tool_list, tool_add) = match tools {
+        Some(ToolsFill { tools, add }) => (tools, Some(add)),
+        None => (Vec::new(), None),
+    };
+    let open = tool
+        .as_deref()
+        .and_then(|id| tool_list.iter().position(|t| t.id == id));
+    let tool_ids: Vec<&str> = tool_list.iter().map(|t| t.id.as_str()).collect();
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
-    let out = SidePanel::<String>::new("ve_shell_side_panel", title)
+    let mut panel = SidePanel::<String>::new("ve_shell_side_panel", title)
         .filter(false)
         .controlled_by(restore_control(true))
         .settings(settings)
         .places(places.iter().map(rail_view), picked)
         .views(tabs.iter().map(rail_view))
-        .show_view_ui(ui, &mut state.side_panel, |ui, view| {
-            if let Some(id) = ids.get(view) {
+        .tools(tool_list.iter().map(rail_view), open)
+        .empty(empty);
+    if let Some(add) = tool_add {
+        let split = splits.entry(TOOL_SPLIT.to_owned()).or_default();
+        let tool_ids = tool_ids.clone();
+        panel = panel.tool_ui(split, move |ui, i| {
+            if let Some(id) = tool_ids.get(i) {
                 add(ui, id);
             }
         });
-    if state.side_panel.view != at {
-        state.left_tab = ids.get(state.side_panel.view).map(|id| (*id).to_owned());
+    }
+    let out = panel.show_view_ui(ui, side_panel, |ui, view| {
+        let id = if ids.is_empty() {
+            Some("")
+        } else {
+            ids.get(view).copied()
+        };
+        if let (Some(add), Some(id)) = (add, id) {
+            add(ui, id);
+        }
+    });
+    if !ids.is_empty() && side_panel.view != at {
+        *left_tab = ids.get(side_panel.view).map(|id| (*id).to_owned());
         // The header and the content were laid out for the tab left.
         ui.ctx().request_discard("another tab of the side panel");
     }
-    let place = match out.place_clicked.and_then(|i| places.get(i)) {
+    match out.tool_pick {
+        Some(ToolPick::Open(i)) => {
+            *tool = tool_ids.get(i).map(|id| (*id).to_owned());
+            ui.ctx().request_discard("a tool panel opened");
+        }
+        Some(ToolPick::Close) => {
+            *tool = None;
+            ui.ctx().request_discard("a tool panel closed");
+        }
+        None => {}
+    }
+    let shown_place = match out.place_clicked.and_then(|i| places.get(i)) {
         Some(p) => {
-            state.place = Some(p.id.clone());
-            // The rail was drawn with the place left still lit.
-            ui.ctx().request_repaint();
+            *place = Some(p.id.clone());
+            // The rail was drawn with the place left still lit, the panel with its own panel.
+            ui.ctx().request_discard("another place picked");
             Some(p.id.clone())
         }
-        None => place,
+        None => shown_place,
     };
-    (unkeyed(out), place)
+    (unkeyed(out), shown_place)
 }
 
 /// A tab or a place as an icon on the rail.

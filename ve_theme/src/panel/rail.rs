@@ -1,5 +1,6 @@
 //! The rail: a column of icons, one per group (the panel collapsed, or form B3) or per panel view (form B1),
-//! each with its light, its unread count and a hover card.
+//! each with its light, its unread count and a hover card. Tool panels sit in a group at its foot, drawn
+//! pressed while open (CHR-37).
 
 use egui::{
     CursorIcon, Id, Rect, Response, RichText, Sense, Ui, Vec2, WidgetInfo, WidgetType, pos2, vec2,
@@ -20,6 +21,8 @@ pub(crate) struct RailItem<'a> {
     pub light: Option<Tone>,
     pub unread: u32,
     pub active: bool,
+    /// A toggle that is on (an open tool panel): drawn pressed, with no marker.
+    pub pressed: bool,
     /// Why it is off: drawn in `colors.off`, the reason on its hover card.
     pub off: Option<&'a str>,
 }
@@ -54,7 +57,8 @@ pub(crate) fn items(
         let r = ui.interact(rect, id.with(("rail", i)), Sense::click());
         paint_item(ui, t, lights, item, (row, rect), &r);
         let name = item.name.to_owned();
-        r.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, item.active, &name));
+        let on = item.active || item.pressed;
+        r.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, on, &name));
         let r = r
             .on_hover_cursor(CursorIcon::PointingHand)
             .on_hover_ui(|ui| card(ui, t, item));
@@ -82,6 +86,35 @@ pub(crate) fn items(
         glide::paint(ui.painter(), slot, t, plate, t.radius.m, Some(bar_x));
     }
     clicked
+}
+
+/// `items` as a group at the rail's foot, `foot_room` above its bottom (room for its open button), under a
+/// divider; returns the index clicked. Its items are toggles ([`RailItem::pressed`]), never marked active.
+pub(crate) fn foot_items(
+    ui: &mut Ui,
+    t: &Tokens,
+    id: Id,
+    lights: LightStyle,
+    side: Side,
+    items: &[RailItem<'_>],
+    foot_room: f32,
+) -> Option<usize> {
+    let full = ui.max_rect();
+    let n = items.len() as f32;
+    // A divider's row, the items' rows and the space `items` adds above them.
+    let height = t.space.s * 2.0 + n * (button_side(t) + t.space.s);
+    let bottom = full.bottom() - foot_room;
+    let rect = Rect::from_min_max(
+        pos2(full.left(), bottom - height),
+        pos2(full.right(), bottom),
+    );
+    let mut group = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    divider(&mut group, t);
+    let body = Rect::from_min_max(pos2(rect.left(), group.cursor().top()), rect.max);
+    let mut group = ui.new_child(egui::UiBuilder::new().max_rect(body));
+    // `items` starts with `space.s`: the divider's row already holds it.
+    group.add_space(-t.space.s);
+    self::items(&mut group, t, id, lights, side, items)
 }
 
 /// A line across the rail between two runs of items, inset like the items' squares.
@@ -119,13 +152,15 @@ fn paint_item(
     }
     let p = ui.painter();
     // The active item's plate and bar are the glided marker's, painted under the items.
-    if !item.active && r.hovered() {
+    if item.pressed {
+        pressed_plate(p, t, rect);
+    } else if !item.active && r.hovered() {
         fill(p, rect, t.radius.m, t.colors.hover);
     }
     // The top bar's buttons' inks (`topbar::parts::icon_button`), so an icon here reads as the panel's switch.
     let ink = if item.off.is_some() {
         Ink::Whole(t.colors.off)
-    } else if item.active || r.hovered() {
+    } else if item.active || item.pressed || r.hovered() {
         Ink::Slots(t.colors.text)
     } else {
         Ink::Slots(t.colors.text_muted)
@@ -154,6 +189,18 @@ fn paint_item(
     if r.has_focus() {
         focus_ring(p, t, rect);
     }
+}
+
+/// A toggle that is on, as the top bar's pressed buttons: a `line` plate, sunk by a `line_strong` edge along
+/// its top.
+fn pressed_plate(p: &egui::Painter, t: &Tokens, rect: Rect) {
+    fill(p, rect, t.radius.m, t.colors.line);
+    let inset = f32::from(t.radius.m);
+    let edge = Rect::from_min_max(
+        pos2(rect.left() + inset, rect.top()),
+        pos2(rect.right() - inset, rect.top() + t.stroke.thin),
+    );
+    fill(p, edge, 0, t.colors.line_strong);
 }
 
 /// The hover card: the item's name and its key, then its summary.
