@@ -1,7 +1,8 @@
 //! The open documents as tabs in the top bar's centre (CHR-38): a tab per document with its name, unsaved dot,
 //! colour band, tag and close button, a button that opens a new one, and a menu with every document once
-//! the tabs do not all fit. The bar only reports what the person did ([`DocTabsOutput`]); the app picks,
-//! closes and adds.
+//! the tabs do not all fit. A tab's context menu holds the entries the app gives ([`DocTabs::menu`], CHR-40).
+//! The bar only reports what the person did ([`DocTabsOutput`]); the app picks, closes, adds and runs the
+//! menu's entries.
 
 use egui::{Color32, CursorIcon, FontId, PointerButton, Rect, Sense, Ui, WidgetInfo, WidgetType};
 use egui::{pos2, vec2};
@@ -13,7 +14,7 @@ use crate::icons::ph;
 const KIND_DEFAULT: &str = "documents";
 
 /// One open document as a tab ([`DocTabs::tab`]).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct DocTab<'a> {
     pub(crate) id: &'a str,
     pub(crate) name: &'a str,
@@ -21,6 +22,8 @@ pub struct DocTab<'a> {
     pub(crate) dirty: bool,
     pub(crate) color: Option<Color32>,
     pub(crate) tag: Option<(&'a str, &'a str)>,
+    /// Entries of the tab's menu that cannot be used on this document, by entry id, each with why.
+    pub(crate) menu_off: Vec<(&'a str, &'a str)>,
 }
 
 impl<'a> DocTab<'a> {
@@ -33,6 +36,7 @@ impl<'a> DocTab<'a> {
             dirty: false,
             color: None,
             tag: None,
+            menu_off: Vec::new(),
         }
     }
 
@@ -59,6 +63,65 @@ impl<'a> DocTab<'a> {
         self.tag = Some((text, why));
         self
     }
+
+    /// The menu entry `entry` ([`DocMenuEntry::new`]) is disabled on this document, saying `why` and what
+    /// would enable it.
+    pub fn menu_off(mut self, entry: &'a str, why: &'a str) -> Self {
+        self.menu_off.push((entry, why));
+        self
+    }
+
+    /// Why the menu entry `entry` cannot be used on this document, if it cannot.
+    pub(crate) fn off_why(&self, entry: &DocMenuEntry<'a>) -> Option<&'a str> {
+        self.menu_off
+            .iter()
+            .find(|(id, _)| *id == entry.id)
+            .map(|(_, why)| *why)
+            .or(entry.off)
+    }
+}
+
+/// An entry of every tab's context menu ([`DocTabs::menu`]): picking it on a tab reports
+/// [`DocTabsOutput::menu`].
+#[derive(Clone, Copy, Debug)]
+pub struct DocMenuEntry<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) label: &'a str,
+    pub(crate) tooltip: Option<&'a str>,
+    pub(crate) off: Option<&'a str>,
+}
+
+impl<'a> DocMenuEntry<'a> {
+    /// The entry keyed `id`, which comes back in [`DocMenuPick::entry`], shown as `label`.
+    pub fn new(id: &'a str, label: &'a str) -> Self {
+        Self {
+            id,
+            label,
+            tooltip: None,
+            off: None,
+        }
+    }
+
+    /// What picking it does, shown on hover.
+    pub fn tooltip(mut self, text: &'a str) -> Self {
+        self.tooltip = Some(text);
+        self
+    }
+
+    /// Disabled on every tab, saying `why` and what would enable it; [`DocTab::menu_off`] disables it on one.
+    pub fn off(mut self, why: &'a str) -> Self {
+        self.off = Some(why);
+        self
+    }
+}
+
+/// A pick in a tab's context menu: which entry, on which document.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DocMenuPick {
+    /// The document's id ([`DocTab::new`]).
+    pub document: String,
+    /// The entry's id ([`DocMenuEntry::new`]).
+    pub entry: String,
 }
 
 /// The open documents as tabs in the top bar ([`super::TopBar::documents`]), in the centre where the command
@@ -79,6 +142,7 @@ pub struct DocTabs<'a> {
     pub(crate) focused: Option<&'a str>,
     pub(crate) new_button: Option<&'a str>,
     pub(crate) kind: Option<&'a str>,
+    pub(crate) menu: Vec<DocMenuEntry<'a>>,
 }
 
 impl<'a> DocTabs<'a> {
@@ -103,6 +167,13 @@ impl<'a> DocTabs<'a> {
     /// (`New project`).
     pub fn new_button(mut self, label: &'a str) -> Self {
         self.new_button = Some(label);
+        self
+    }
+
+    /// An entry of every tab's context menu (a secondary click on the tab), after the ones added before. A tab
+    /// without entries has no context menu.
+    pub fn menu(mut self, entry: DocMenuEntry<'a>) -> Self {
+        self.menu.push(entry);
         self
     }
 
@@ -142,6 +213,8 @@ pub struct DocTabsOutput {
     pub close: Option<String>,
     /// The `+` button was clicked: open a new document.
     pub new: bool,
+    /// An entry of a tab's context menu was picked ([`DocTabs::menu`]).
+    pub menu: Option<DocMenuPick>,
 }
 
 /// The accessible label of a tab's close button.
@@ -234,7 +307,12 @@ pub(crate) fn show(
     let shown = fit(&widths, focused, room, gap, fold_w, t.chrome.doc_tab_min);
     let mut x = x0;
     for &(i, w) in &shown {
-        tab(ui, cx, &tabs.tabs[i], Some(i) == focused, x, w, out);
+        let seat = Seat {
+            focused: Some(i) == focused,
+            x,
+            w,
+        };
+        tab(ui, cx, tabs, &tabs.tabs[i], seat, out);
         x += w + gap;
     }
     let folded = n - shown.len();
@@ -310,16 +388,25 @@ fn tab_width(ui: &Ui, cx: &Ctx, d: &DocTab<'_>) -> f32 {
     want.clamp(t.chrome.doc_tab_min, t.chrome.doc_tab)
 }
 
-/// One tab at `x`, `w` wide: its plate, colour band, name, unsaved dot, tag and close button.
-fn tab(
-    ui: &mut Ui,
-    cx: &Ctx,
-    d: &DocTab<'_>,
+/// Where a tab stands: whether it is the focused one, its left edge and its width.
+#[derive(Clone, Copy)]
+struct Seat {
     focused: bool,
     x: f32,
     w: f32,
+}
+
+/// One tab of `tabs` at its seat: its plate, colour band, name, unsaved dot, tag, close button and context
+/// menu.
+fn tab(
+    ui: &mut Ui,
+    cx: &Ctx,
+    tabs: &DocTabs<'_>,
+    d: &DocTab<'_>,
+    seat: Seat,
     out: &mut DocTabsOutput,
 ) {
+    let Seat { focused, x, w } = seat;
     let t = &cx.tokens;
     let c = &t.colors;
     let h = t.chrome.text_field;
@@ -390,6 +477,12 @@ fn tab(
     let r = r
         .on_hover_text(tip)
         .on_hover_cursor(CursorIcon::PointingHand);
+    if let Some(entry) = super::menus::doc_tab_menu(cx, &r, tabs, d) {
+        out.menu = Some(DocMenuPick {
+            document: d.id.to_owned(),
+            entry,
+        });
+    }
     let label = close_label(d.name);
     let cr = ui.interact(close, cx.id.with(("doc_close", d.id)), Sense::click());
     cr.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));

@@ -1,13 +1,21 @@
 //! Document tabs in the shell's top bar (CHR-38, [`ve_shell::Slots::documents`]): what the person does comes
-//! back in [`ve_shell::ShellOutput::documents`] by the document's id, and nothing changes until the app acts.
+//! back in [`ve_shell::ShellOutput::documents`] by the document's id, and nothing changes until the app acts. A
+//! tab's context menu holds the app's entries (CHR-40), disabled with why where one cannot be used.
 
+use egui::accesskit::Role;
 use egui::{Theme, vec2};
 use egui_kittest::Harness;
+use egui_kittest::kittest::NodeT;
 use egui_kittest::kittest::Queryable;
-use ve_shell::{DocTab, DocTabs, DocTabsOutput, Shell, Slots};
+use ve_shell::{DocMenuEntry, DocMenuPick, DocTab, DocTabs, DocTabsOutput, Shell, Slots};
 use ve_theme::topbar::close_label;
 
 use crate::review::options;
+
+const MOVE: &str = "Move to a new window";
+const MOVE_TIP: &str = "Open this project in a window of its own";
+const ALONE: &str = "It is the only project in this window";
+const RENAME: &str = "Rename";
 
 /// An app with two open documents that applies none of what the bar reports, only keeps it.
 #[derive(Default)]
@@ -25,7 +33,13 @@ impl Docs {
             .kind("projects")
             .new_button("New project")
             .focused("a")
-            .tab(DocTab::new("a", "bench.wwt").dirty(true))
+            .menu(DocMenuEntry::new("move", MOVE).tooltip(MOVE_TIP))
+            .menu(DocMenuEntry::new("rename", RENAME).off("Projects are named by their folder"))
+            .tab(
+                DocTab::new("a", "bench.wwt")
+                    .dirty(true)
+                    .menu_off("move", ALONE),
+            )
             .tab(DocTab::new("b", "rig.wwt").tag("read-only", "Another app writes it"));
         let out = shell.show(ui, Slots::new().documents(tabs));
         if out.documents != DocTabsOutput::default() {
@@ -68,4 +82,42 @@ fn picks_closes_and_new_come_back_by_id() {
         h.query_by_label("bench.wwt").is_some(),
         "nothing closes by itself"
     );
+}
+
+/// A secondary click on a tab opens its menu; an entry picked there comes back with the document's id. An entry
+/// that cannot be used on that document, or on any, is disabled and says why.
+#[test]
+fn a_tab_menu_entry_comes_back_with_its_document() {
+    let mut h = harness();
+    let p = h.get_by_label("rig.wwt").rect().center();
+    crate::right_click(&mut h, p);
+    let entry = |h: &Harness<'_, Docs>, label: &str| {
+        h.query_all_by_label(label)
+            .find(|n| n.accesskit_node().role() == Role::Button)
+            .map(|n| n.accesskit_node().is_disabled())
+    };
+    assert_eq!(entry(&h, MOVE), Some(false), "move is open on rig.wwt");
+    assert_eq!(entry(&h, RENAME), Some(true), "rename is off everywhere");
+    assert!(
+        h.query_by_label("Projects are named by their folder")
+            .is_some()
+    );
+    crate::click(&mut h, MOVE);
+    let pick = DocTabsOutput {
+        menu: Some(DocMenuPick {
+            document: "b".into(),
+            entry: "move".into(),
+        }),
+        ..Default::default()
+    };
+    assert_eq!(h.state().out, [pick]);
+    assert!(h.query_by_label(MOVE).is_none(), "the menu closed");
+
+    let p = h.get_by_label("bench.wwt").rect().center();
+    crate::right_click(&mut h, p);
+    assert_eq!(entry(&h, MOVE), Some(true), "move is off on bench.wwt");
+    assert!(h.query_by_label(ALONE).is_some(), "and says why");
+    let p = h.get_by_label(MOVE).rect().center();
+    crate::pclick(&mut h, p);
+    assert_eq!(h.state().out.len(), 1, "a disabled entry does nothing");
 }

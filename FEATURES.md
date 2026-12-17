@@ -3122,6 +3122,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `ve_app/src/state.rs` (`Desk::dock_scope`, `tree_id`, `reseat`), `ve_frame/src/dock.rs` (`Dock::set_scope`).
     Test: `ve_app/tests/ui/scope.rs`, two scoped shells, one in an immediate viewport drawn by a fake renderer.
 
+- 🚧 **CHR-40 doc-tab-menu**: a document tab's context menu (secondary click) with the app's entries
+  (`DocTabs::menu`, `DocMenuEntry` with a tooltip). An entry that cannot be used is disabled with why, on every
+  tab (`DocMenuEntry::off`) or on one (`DocTab::menu_off`). A pick comes back as `DocTabsOutput::menu`
+  (`DocMenuPick`: document and entry ids), in the shell through `ShellOutput::documents`.
+  - Code: `ve_theme/src/topbar/tabs.rs`, `menus.rs` (`doc_tab_menu`). Test: `ve_shell/tests/it/doc_tabs.rs`
+    (`a_tab_menu_entry_comes_back_with_its_document`).
+  - A document folded out of the bar has no context menu yet; its entry in the fold's menu only picks it.
+
 ## Bit layouts (`BITS`)
 
 Every bit of a buffer or a register, coloured by the field that holds it, for analyzers and controllers of

@@ -46,7 +46,7 @@ pub(crate) use pixels::Pixels;
 pub use settings::{
     BadgePlace, Desktop, FieldMode, MenuButton, MenuStyle, TopBarSettings, WindowControls,
 };
-pub use tabs::{DocTab, DocTabs, DocTabsOutput, close_label};
+pub use tabs::{DocMenuEntry, DocMenuPick, DocTab, DocTabs, DocTabsOutput, close_label};
 
 use egui::{Align, Id, Key, Layout, Modifiers, Rect, Response, Sense, Ui, UiBuilder, pos2, vec2};
 use ve_basics::actions::{Action, Actions, MenuNode, Refused, Source};

@@ -220,6 +220,41 @@ pub(crate) fn doc_menu(
     picked
 }
 
+/// The context menu of the tab `anchor` of document `d`: the app's entries ([`super::DocTabs::menu`]), each
+/// disabled with why where it cannot be used on `d`; the id of the one picked. Nothing without entries.
+pub(crate) fn doc_tab_menu(
+    cx: &Ctx,
+    anchor: &Response,
+    tabs: &super::DocTabs<'_>,
+    d: &super::DocTab<'_>,
+) -> Option<String> {
+    if tabs.menu.is_empty() {
+        return None;
+    }
+    let mut picked = None;
+    Popup::context_menu(anchor)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .frame(Frame::NONE.inner_margin(cx.tokens.space.s))
+        .show(|ui| {
+            body(ui, cx, |ui| {
+                let owner = Popup::default_response_id(anchor);
+                for m in &tabs.menu {
+                    let e = Entry {
+                        label: m.label.to_owned(),
+                        disabled: d.off_why(m).map(str::to_owned),
+                        help: m.tooltip.unwrap_or_default().to_owned(),
+                        ..Entry::default()
+                    };
+                    if entry(ui, cx, owner, &e).clicked() {
+                        picked = Some(m.id.to_owned());
+                        ui.close();
+                    }
+                }
+            });
+        });
+    picked
+}
+
 /// Every document as an entry of the menu `owner`, the focused one checked; the index of the one picked.
 fn doc_entries(ui: &mut Ui, cx: &Ctx, owner: Id, tabs: &super::DocTabs<'_>) -> Option<usize> {
     let mut picked = None;

@@ -93,7 +93,7 @@ pub use storage::{Load, MemoryStorage, Save};
 pub use ve_os::{RehearsalSettings, SwitchBack};
 /// An entry of an app's list in the command palette ([`Slots::palette_group`]).
 pub use ve_theme::command_palette::Item as PaletteItem;
-pub use ve_theme::topbar::{DocTab, DocTabs, DocTabsOutput};
+pub use ve_theme::topbar::{DocMenuEntry, DocMenuPick, DocTab, DocTabs, DocTabsOutput};
 pub use view::{
     SCALE_DEFAULT, SCALE_STEPS, SCROLL_SPEED_MAX, SCROLL_SPEED_MIN, ScrollSpeed,
     TRACKPAD_SPEED_DEFAULT, ViewSettings, WHEEL_SPEED_DEFAULT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET,

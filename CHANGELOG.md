@@ -10,10 +10,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_shell`, `ve_app`: `ShellOptions::scope`, a shell whose egui ids and saved keys stay apart from another's (CHR-39).
 - `ve_shell`: `ShellOutput::closing`, `Shell::scoped_id`, `scoped_id` and `scoped_key` (CHR-39).
 - `ve_frame`: `Dock::set_scope` (CHR-39).
+- `ve_theme`, `ve_shell`: `DocTabs::menu`, a document tab's context menu; picks in `DocTabsOutput::menu` (CHR-40).
 
 ### Changed
 
 - `ve_shell`: the close dialog acts on its shell's viewport and says Close outside the root window (CHR-39).
+- **Breaking:** `ve_theme`: `DocTab` is no longer `Copy` (CHR-40).
 
 ## [0.64.0] - 2026-12-18
 
