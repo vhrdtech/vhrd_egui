@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-18
+
 ### Added
 
 - `ve_theme`: `TopBar::documents`, the open documents as tabs with close, new and a fold of the rest (CHR-38).
