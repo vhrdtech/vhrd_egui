@@ -3088,6 +3088,21 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `ve_shell/tests/it/tools.rs` (snapshots `tools_rail_{dark,light}`), `ve_theme/tests/props/panel_views.rs`
     (`a_tool_fills_an_empty_panel_and_its_hide_button_closes_it`).
 
+- 🚧 **CHR-38 document-tabs**: the open documents as tabs in the top bar's centre, where the command field shows
+  one document; the field becomes the search button beside them.
+  - A tab: name (cut in the middle), unsaved dot, a colour band along its top, a short tag (`read-only`) whose
+    reason shows on hover with the path, a close button. The focused tab is raised. A `+` after the tabs asks
+    for a new document, labelled by the app.
+  - Tabs that do not fit fold under a control saying what it holds ("2 more projects"); its menu lists every
+    document. The focused tab stays while it fits. Narrower, every tab folds behind a square button, last
+    into a submenu of the menu button's menu (ladder steps `TabsFolded`, `TabsToMenu`).
+  - Nothing closes or switches by itself: a click picks, the close button or a middle click asks to close, `+`
+    asks for a new one, each reported by the document's id for the app to act on.
+  - `ve_theme::topbar`: `TopBar::documents`, `DocTabs`, `DocTab`, `DocTabsOutput`, `close_label`;
+    `TopBarOutput::documents`, `Folded::tabs`, `Folded::tabs_in_menu`; tokens `Chrome::doc_tab`, `doc_tab_min`.
+  - Code: `ve_theme/src/topbar/tabs.rs`, `ve_theme/src/topbar/ladder.rs`, `menus.rs` (`doc_menu`). Tests:
+    `ve_theme/tests/ui/doc_tabs.rs` (snapshots `doc_tabs_{dark,light}`).
+
 ## Bit layouts (`BITS`)
 
 Every bit of a buffer or a register, coloured by the field that holds it, for analyzers and controllers of

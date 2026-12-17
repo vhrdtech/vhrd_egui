@@ -13,6 +13,9 @@ mod checklist;
 mod command_palette;
 #[path = "ui/confirm_button.rs"]
 mod confirm_button;
+#[cfg(feature = "icons")]
+#[path = "ui/doc_tabs.rs"]
+mod doc_tabs;
 #[path = "ui/gradient_button.rs"]
 mod gradient_button;
 #[cfg(feature = "phosphor")]

@@ -28,6 +28,8 @@ pub(crate) struct Folded<'f, 's> {
     pub badge: Option<&'f Brand<'f>>,
     /// The breadcrumb folded: the document's name.
     pub document: Option<&'f str>,
+    /// The document tabs folded: a submenu of every document and the new button's entry.
+    pub tabs: Option<&'f super::DocTabs<'f>>,
 }
 
 /// Where a menu's wish to focus an entry is kept: the label to focus, empty for the first entry.
@@ -123,6 +125,7 @@ pub(crate) fn name_menu(
         globals,
         badge,
         document,
+        tabs,
     } = folded;
     let palette = palette_keys(ui.ctx(), actions.as_deref());
     menu_popup(anchor, cx).show(|ui| {
@@ -136,6 +139,29 @@ pub(crate) fn name_menu(
                 SubMenu::new().show(ui, &r, |ui| {
                     body(ui, cx, |ui| {
                         entries(ui, cx, sub, &m.items, actions.as_deref_mut(), out);
+                    });
+                });
+            }
+            if let Some(tabs) = tabs {
+                separator(ui, cx);
+                let r = entry(ui, cx, popup, &Entry::submenu(&tabs.title()));
+                let sub = submenu_of(&r);
+                SubMenu::new().show(ui, &r, |ui| {
+                    body(ui, cx, |ui| {
+                        if let Some(i) = doc_entries(ui, cx, sub, tabs) {
+                            out.documents.picked = Some(tabs.tabs[i].id.to_owned());
+                        }
+                        if let Some(label) = tabs.new_button {
+                            let e = Entry {
+                                label: label.to_owned(),
+                                icon: Some(ph::PLUS.into()),
+                                ..Entry::default()
+                            };
+                            if entry(ui, cx, sub, &e).clicked() {
+                                out.documents.new = true;
+                                ui.close();
+                            }
+                        }
                     });
                 });
             }
@@ -175,6 +201,45 @@ pub(crate) fn name_menu(
             }
         });
     });
+}
+
+/// The document tabs' fold menu on `anchor`: every document, the focused one checked, each with its folder and
+/// state on hover. Returns the index of the one picked.
+pub(crate) fn doc_menu(
+    ui: &mut Ui,
+    cx: &Ctx,
+    anchor: &Response,
+    tabs: &super::DocTabs<'_>,
+) -> Option<usize> {
+    let popup = Popup::default_response_id(anchor);
+    open_by_keys(ui, anchor, popup);
+    let mut picked = None;
+    menu_popup(anchor, cx).show(|ui| {
+        body(ui, cx, |ui| picked = doc_entries(ui, cx, popup, tabs));
+    });
+    picked
+}
+
+/// Every document as an entry of the menu `owner`, the focused one checked; the index of the one picked.
+fn doc_entries(ui: &mut Ui, cx: &Ctx, owner: Id, tabs: &super::DocTabs<'_>) -> Option<usize> {
+    let mut picked = None;
+    for (i, d) in tabs.tabs.iter().enumerate() {
+        let mut help = super::parts::document_whole(d.name, d.path, d.dirty);
+        if let Some((text, why)) = d.tag {
+            help.push_str(&format!("\n{text}: {why}"));
+        }
+        let e = Entry {
+            label: d.name.to_owned(),
+            checked: Some(tabs.focused == Some(d.id)),
+            help,
+            ..Entry::default()
+        };
+        if entry(ui, cx, owner, &e).clicked() {
+            picked = Some(i);
+            ui.close();
+        }
+    }
+    picked
 }
 
 /// The label of the folded badge's entry: the app's name and version.

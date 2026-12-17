@@ -346,6 +346,10 @@ pub struct Chrome {
     pub drag_min: f32,
     /// The document's breadcrumb after the app's name (top bar style B).
     pub breadcrumb: f32,
+    /// A document's tab in the top bar at its widest (CHR-38); a longer name is cut in the middle.
+    pub doc_tab: f32,
+    /// A document's tab at its narrowest; tabs that would need less fold into the tabs' menu.
+    pub doc_tab_min: f32,
     /// The narrowest a menu is drawn.
     pub menu_width_min: f32,
     /// A small icon: chevrons on menu buttons and submenu entries.
@@ -389,6 +393,8 @@ impl Chrome {
                 field_width_min: 200.0,
                 drag_min: 32.0,
                 breadcrumb: 192.0,
+                doc_tab: 240.0,
+                doc_tab_min: 104.0,
                 menu_width_min: 208.0,
                 icon_small: 12.0,
                 wordmark_size: 15.0,
@@ -423,6 +429,8 @@ impl Chrome {
                 field_width_min: 200.0,
                 drag_min: 24.0,
                 breadcrumb: 160.0,
+                doc_tab: 208.0,
+                doc_tab_min: 96.0,
                 menu_width_min: 192.0,
                 icon_small: 12.0,
                 wordmark_size: 14.0,

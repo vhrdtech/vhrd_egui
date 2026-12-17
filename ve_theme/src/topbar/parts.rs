@@ -472,7 +472,15 @@ impl Ctx {
     }
 
     /// The document's name cut to `room` and its unsaved dot; the rectangle both take.
-    fn document_name(&self, ui: &Ui, x: f32, cy: f32, room: f32, name: &str, dirty: bool) -> Rect {
+    pub(crate) fn document_name(
+        &self,
+        ui: &Ui,
+        x: f32,
+        cy: f32,
+        room: f32,
+        name: &str,
+        dirty: bool,
+    ) -> Rect {
         let t = &self.tokens;
         let font = self.font();
         let cut = fit_middle(name, room, |s| self.text_width(ui, s, font.clone()));
@@ -614,7 +622,7 @@ impl Ctx {
     // Buttons
 
     /// A square bar button with an icon (a `crit` box when `icon` is `None`); `label` for accessibility.
-    fn icon_button(
+    pub(crate) fn icon_button(
         &self,
         ui: &mut Ui,
         x: f32,
@@ -884,7 +892,7 @@ fn document_label(name: &str, dirty: bool) -> String {
 }
 
 /// The document's whole name, folder and state, for its tooltip.
-fn document_whole(name: &str, path: &str, dirty: bool) -> String {
+pub(crate) fn document_whole(name: &str, path: &str, dirty: bool) -> String {
     let mut s = name.to_owned();
     if !path.is_empty() {
         s.push('\n');

@@ -1,6 +1,6 @@
 //! The top bar every vhrd egui app shares (CHR-8, app-chrome.md section A): a layout of slots, left to
 //! right: window controls on macOS, the brand (logo and name), the menus, the app's left slot, the command
-//! field in the centre (optional), the app's right slot, the build badge, the global actions, window
+//! field or the document tabs ([`DocTabs`], CHR-38) in the centre (optional), the app's right slot, the build badge, the global actions, window
 //! controls on Windows and other stacking desktops.
 //!
 //! ```ignore
@@ -37,6 +37,7 @@ mod menus;
 mod parts;
 mod pixels;
 mod settings;
+mod tabs;
 mod text;
 
 pub use gallery::{TopBarGallery, settings_choices};
@@ -45,6 +46,7 @@ pub(crate) use pixels::Pixels;
 pub use settings::{
     BadgePlace, Desktop, FieldMode, MenuButton, MenuStyle, TopBarSettings, WindowControls,
 };
+pub use tabs::{DocTab, DocTabs, DocTabsOutput, close_label};
 
 use egui::{Align, Id, Key, Layout, Modifiers, Rect, Response, Sense, Ui, UiBuilder, pos2, vec2};
 use ve_basics::actions::{Action, Actions, MenuNode, Refused, Source};
@@ -159,6 +161,7 @@ pub struct TopBar<'a> {
     desktop: Option<Desktop>,
     actions: Option<&'a mut Actions>,
     document: Option<Document<'a>>,
+    documents: Option<DocTabs<'a>>,
     globals: &'a [&'a str],
     left: Vec<SlotItem<'a>>,
     right: Vec<SlotItem<'a>>,
@@ -218,6 +221,8 @@ pub struct TopBarOutput {
     pub problems: Vec<Problem>,
     /// What the collapse ladder folded.
     pub folded: Folded,
+    /// What was done with the document tabs ([`TopBar::documents`]).
+    pub documents: DocTabsOutput,
     /// The field (`true`) or the search button shown this frame: where the command palette opens
     /// (`palette_anchor`, CHR-19).
     pub(crate) palette_from: Option<(Response, bool)>,
@@ -248,6 +253,10 @@ pub struct Folded {
     pub badge_in_menu: bool,
     /// The name is cut to fit.
     pub name_cut: bool,
+    /// Document tabs folded into the tabs' menu ([`TopBar::documents`]).
+    pub tabs: usize,
+    /// The document tabs are a submenu of the menu button's menu.
+    pub tabs_in_menu: bool,
 }
 
 impl<'a> TopBar<'a> {
@@ -259,6 +268,7 @@ impl<'a> TopBar<'a> {
             desktop: None,
             actions: None,
             document: None,
+            documents: None,
             globals: &[],
             left: Vec::new(),
             right: Vec::new(),
@@ -293,6 +303,15 @@ impl<'a> TopBar<'a> {
         if let Some(d) = &mut self.document {
             d.path = path;
         }
+        self
+    }
+
+    /// The open documents as tabs in the centre (CHR-38), in place of the command field and of the one
+    /// document of [`Self::document`], which is then not shown; with [`FieldMode::Document`] or
+    /// [`FieldMode::Search`] the search button stands beside them. Tabs that do not fit fold into a menu of
+    /// every document; what the person did comes back in [`TopBarOutput::documents`].
+    pub fn documents(mut self, tabs: DocTabs<'a>) -> Self {
+        self.documents = Some(tabs);
         self
     }
 
@@ -388,7 +407,10 @@ impl<'a> TopBar<'a> {
                 globals: self.globals.len() - plan.globals_shown,
                 badge_in_menu: !plan.badge,
                 name_cut: plan.wordmark && plan.wordmark_width < widths.wordmark,
+                tabs: 0,
+                tabs_in_menu: self.documents.is_some() && plan.tabs <= 0.0,
             },
+            documents: DocTabsOutput::default(),
             palette_from: None,
         };
         keyboard(ui, &cx, &menus, &plan);
@@ -409,7 +431,12 @@ impl<'a> TopBar<'a> {
         let c = &t.chrome;
         let style = self.settings.menu_style;
         let has_logo = !matches!(self.brand.logo, Logo::None);
-        let has_field = style != MenuStyle::Classic && self.settings.field != FieldMode::None;
+        let wants_field = style != MenuStyle::Classic && self.settings.field != FieldMode::None;
+        let has_field = wants_field && self.documents.is_none();
+        let (tabs_min, tabs_fold) = self
+            .documents
+            .as_ref()
+            .map_or((0.0, 0.0), |d| tabs::measure(ui, cx, d));
         let name_button = self.settings.menu_button == MenuButton::Name
             || (self.settings.menu_button == MenuButton::Mark && !has_logo);
         // The name carries a chevron only while it is the menu button; measured with it, so the ladder never
@@ -455,7 +482,10 @@ impl<'a> TopBar<'a> {
             menu_row,
             menu_button,
             menu_button_min,
-            breadcrumb: if style == MenuStyle::Button && self.document.is_some() {
+            breadcrumb: if style == MenuStyle::Button
+                && self.document.is_some()
+                && self.documents.is_none()
+            {
                 c.breadcrumb
             } else {
                 0.0
@@ -465,7 +495,9 @@ impl<'a> TopBar<'a> {
             field_full: if has_field { c.field_width } else { 0.0 },
             field_mid: if has_field { c.field_width_mid } else { 0.0 },
             field_min: if has_field { c.field_width_min } else { 0.0 },
-            search_button: if has_field || style == MenuStyle::Classic {
+            tabs_min,
+            tabs_fold,
+            search_button: if wants_field || style == MenuStyle::Classic {
                 cx.square_width()
             } else {
                 0.0
@@ -517,10 +549,12 @@ impl<'a> TopBar<'a> {
         self.lay_out_centre(ui, cx, plan, w, left_end, rx, out);
         if let Some(anchor) = anchor {
             let shown_globals = self.globals.len() - plan.globals_shown;
-            let folded_doc = (self.settings.menu_style == MenuStyle::Button && !plan.breadcrumb)
-                .then_some(self.document)
-                .flatten()
-                .map(|d| d.name);
+            let folded_doc = (self.settings.menu_style == MenuStyle::Button
+                && !plan.breadcrumb
+                && self.documents.is_none())
+            .then_some(self.document)
+            .flatten()
+            .map(|d| d.name);
             let shown_right = self.right.len() - plan.right_shown;
             let folded = menus::Folded {
                 left: &mut self.left[plan.left_shown..],
@@ -528,6 +562,7 @@ impl<'a> TopBar<'a> {
                 globals: &self.globals[..shown_globals],
                 badge: (!plan.badge).then_some(self.brand),
                 document: folded_doc,
+                tabs: self.documents.as_ref().filter(|_| plan.tabs <= 0.0),
             };
             menus::name_menu(
                 ui,
@@ -716,7 +751,11 @@ impl<'a> TopBar<'a> {
         out: &mut TopBarOutput,
     ) {
         let style = self.settings.menu_style;
-        if plan.field > 0.0 {
+        if let Some(docs) = self.documents.as_ref().filter(|_| plan.tabs > 0.0) {
+            // The tabs start after the left group; the drag stretch stays free after them.
+            let x1 = rx - w.gap - w.drag;
+            out.folded.tabs = tabs::show(ui, cx, docs, left_end + w.gap, x1, &mut out.documents);
+        } else if plan.field > 0.0 {
             let lo = left_end + w.gap;
             let hi = rx - w.gap - plan.field;
             let mut fx = (cx.rect.center().x - plan.field / 2.0).clamp(lo, hi.max(lo));

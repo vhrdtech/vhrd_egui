@@ -1,0 +1,323 @@
+//! The top bar's document tabs (CHR-38) driven through egui_kittest as a person would: pick, close by the
+//! close button and by a middle click, add, and the fold of the tabs that do not fit. The bar only reports;
+//! the harness plays the app and applies what it reports. Snapshots `doc_tabs_{dark,light}`: a wide bar with
+//! three tabs (one unsaved, one tagged and coloured) over a narrow one with the fold's menu open. After an intended visual
+//! change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_theme --test ui doc_tabs`.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use egui::accesskit::{Role, Toggled};
+use egui::{Color32, Event, Modifiers, PointerButton, Pos2, Theme, UiBuilder, vec2};
+use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
+use ve_basics::BuildInfo;
+use ve_basics::actions::{Action, Actions};
+use ve_theme::Tokens;
+use ve_theme::topbar::{
+    Brand, Desktop, DocTab, DocTabs, Folded, Logo, MENU_LABEL, TopBar, TopBarSettings, close_label,
+    palette_action,
+};
+
+const INFO: BuildInfo = BuildInfo {
+    name: "scopewright",
+    version: "0.4.0",
+    git_sha: "dfd23ca",
+    build_time: "17 Dec 2026 10:00",
+    debug: false,
+    commit_unix: None,
+};
+const NEW: &str = "New project";
+const STEP_DT: f32 = 0.05;
+const TOOLTIP_STEPS: usize = 16;
+
+/// An open document as the app keeps it.
+#[derive(Clone)]
+struct Doc {
+    id: String,
+    name: String,
+    dirty: bool,
+    tag: bool,
+}
+
+fn doc(id: &str, name: &str) -> Doc {
+    Doc {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        dirty: false,
+        tag: false,
+    }
+}
+
+/// The app: its documents, the focused one, the closes it was asked for, and what the bars folded.
+struct App {
+    docs: Vec<Doc>,
+    focused: String,
+    closes: Vec<String>,
+    news: usize,
+    folded: Vec<Folded>,
+}
+
+fn three() -> Vec<Doc> {
+    vec![
+        Doc {
+            dirty: true,
+            ..doc("a", "bench-18nov2026.wwt")
+        },
+        doc("b", "rig.wwt"),
+        Doc {
+            tag: true,
+            ..doc("c", "field-test.wwt")
+        },
+    ]
+}
+
+/// A harness drawing one bar per width in `widths`, stacked, over the app `docs` with `focused`.
+fn harness(
+    docs: Vec<Doc>,
+    focused: &str,
+    widths: &[f32],
+    theme: Theme,
+) -> (Harness<'static>, Rc<RefCell<App>>) {
+    let app = Rc::new(RefCell::new(App {
+        docs,
+        focused: focused.to_owned(),
+        closes: Vec::new(),
+        news: 0,
+        folded: Vec::new(),
+    }));
+    let state = app.clone();
+    let widths = widths.to_vec();
+    let window = widths.iter().copied().fold(640.0, f32::max);
+    let mut acts: Vec<Actions> = widths
+        .iter()
+        .map(|_| {
+            Actions::from_list([
+                Action::new("file.open", "Open").group("File"),
+                Action::new("help.about", "About").group("Help"),
+                palette_action(),
+            ])
+        })
+        .collect();
+    let settings = TopBarSettings::default();
+    let mut h = Harness::builder()
+        .with_size(vec2(window, widths.len() as f32 * 52.0 + 8.0).max(vec2(0.0, 320.0)))
+        .with_step_dt(STEP_DT)
+        .with_theme(theme)
+        .build_ui(move |ui| {
+            let full = ui.ctx().viewport_rect();
+            let t = Tokens::of_ui(ui);
+            ui.painter().rect_filled(full, 0.0, t.colors.bg);
+            state.borrow_mut().folded.clear();
+            ui.scope_builder(UiBuilder::new().max_rect(full), |ui| {
+                ui.spacing_mut().item_spacing.y = t.space.l;
+                for (i, (&w, acts)) in widths.iter().zip(acts.iter_mut()).enumerate() {
+                    ui.push_id(i, |ui| {
+                        ui.allocate_ui(vec2(w, t.chrome.top_bar), |ui| {
+                            ui.set_max_width(w);
+                            let out = {
+                                let app = state.borrow();
+                                let brand =
+                                    Brand::new("Scopewright", &INFO).logo(Logo::Placeholder("sw"));
+                                let mut tabs = DocTabs::new()
+                                    .kind("projects")
+                                    .new_button(NEW)
+                                    .focused(&app.focused);
+                                for d in &app.docs {
+                                    let mut tab = DocTab::new(&d.id, &d.name)
+                                        .path("~/captures")
+                                        .dirty(d.dirty);
+                                    if d.tag {
+                                        tab = tab
+                                            .tag("read-only", "Another Scopewright writes it")
+                                            .color(Color32::from_rgb(0x3d, 0x9b, 0x6e));
+                                    }
+                                    tabs = tabs.tab(tab);
+                                }
+                                TopBar::new(&brand, &settings)
+                                    .desktop(Desktop::Tiling)
+                                    .menus(acts)
+                                    .documents(tabs)
+                                    .show(ui)
+                            };
+                            let mut app = state.borrow_mut();
+                            app.folded.push(out.folded);
+                            let d = out.documents;
+                            if let Some(id) = d.picked {
+                                app.focused = id;
+                            }
+                            if let Some(id) = d.close {
+                                app.closes.push(id.clone());
+                                app.docs.retain(|x| x.id != id);
+                            }
+                            if d.new {
+                                app.news += 1;
+                                let n = app.news;
+                                app.docs
+                                    .push(doc(&format!("new{n}"), &format!("untitled-{n}")));
+                            }
+                        });
+                    });
+                }
+            });
+        });
+    ve_theme::setup_with(&h.ctx, Tokens::dark(), Tokens::light());
+    h.run();
+    (h, app)
+}
+
+/// A press and release of `button` at `p`.
+fn press(h: &mut Harness<'_>, p: Pos2, button: PointerButton) {
+    h.hover_at(p);
+    h.step();
+    for pressed in [true, false] {
+        h.event(Event::PointerButton {
+            pos: p,
+            button,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        h.step();
+    }
+    h.run();
+}
+
+/// The centre of the node labelled `label` with `role`.
+fn at(h: &Harness<'_>, label: &str, role: Role) -> Pos2 {
+    h.query_all_by_label(label)
+        .find(|n| n.accesskit_node().role() == role)
+        .unwrap_or_else(|| panic!("no {role:?} {label}"))
+        .rect()
+        .center()
+}
+
+fn click(h: &mut Harness<'_>, label: &str, role: Role) {
+    let p = at(h, label, role);
+    press(h, p, PointerButton::Primary);
+}
+
+#[test]
+fn a_click_on_a_tab_picks_it() {
+    let (mut h, app) = harness(three(), "a", &[1280.0], Theme::Dark);
+    assert_eq!(app.borrow().folded[0].tabs, 0, "three tabs fit 1280 points");
+    let tab = h.query_by_label("rig.wwt").expect("the tab of rig.wwt");
+    assert_eq!(tab.accesskit_node().toggled(), Some(Toggled::False));
+    let focused = h
+        .query_by_label("bench-18nov2026.wwt")
+        .expect("the focused tab");
+    assert_eq!(focused.accesskit_node().toggled(), Some(Toggled::True));
+    let p = tab.rect().center();
+    press(&mut h, p, PointerButton::Primary);
+    assert_eq!(app.borrow().focused, "b");
+    assert!(app.borrow().closes.is_empty());
+}
+
+#[test]
+fn the_close_button_and_a_middle_click_ask_to_close() {
+    let (mut h, app) = harness(three(), "a", &[1280.0], Theme::Dark);
+    click(&mut h, &close_label("rig.wwt"), Role::Button);
+    assert_eq!(app.borrow().closes, ["b"]);
+    assert_eq!(app.borrow().focused, "a", "closing does not pick");
+    let p = h
+        .query_by_label("field-test.wwt")
+        .expect("the tab of field-test.wwt")
+        .rect()
+        .center();
+    press(&mut h, p, PointerButton::Middle);
+    assert_eq!(app.borrow().closes, ["b", "c"]);
+    assert!(h.query_by_label("field-test.wwt").is_none());
+}
+
+#[test]
+fn the_new_button_asks_for_a_document() {
+    let (mut h, app) = harness(three(), "a", &[1280.0], Theme::Dark);
+    click(&mut h, NEW, Role::Button);
+    assert_eq!(app.borrow().news, 1);
+    assert!(h.query_by_label("untitled-1").is_some());
+}
+
+#[test]
+fn a_tab_shows_its_path_state_and_tag_on_hover() {
+    let (mut h, _) = harness(three(), "a", &[1280.0], Theme::Dark);
+    let p = h
+        .query_by_label("field-test.wwt")
+        .expect("tab")
+        .rect()
+        .center();
+    h.hover_at(p);
+    for _ in 0..TOOLTIP_STEPS {
+        h.step();
+    }
+    assert!(h.query_by_label_contains("~/captures").is_some());
+    assert!(
+        h.query_by_label_contains("Another Scopewright writes it")
+            .is_some()
+    );
+}
+
+/// Narrow, the focused tab stays and the rest fold under a control that says what it holds; its menu lists
+/// every document and a pick there focuses it.
+#[test]
+fn tabs_that_do_not_fit_fold_into_a_menu_of_every_document() {
+    let (mut h, app) = harness(three(), "c", &[560.0], Theme::Dark);
+    let folded = app.borrow().folded[0];
+    assert_eq!(folded.tabs, 2, "{folded:?}");
+    assert!(
+        h.query_by_label("field-test.wwt").is_some(),
+        "the focused tab stays"
+    );
+    assert!(h.query_by_label("rig.wwt").is_none());
+    click(&mut h, "2 more projects", Role::Button);
+    for name in ["bench-18nov2026.wwt", "rig.wwt", "field-test.wwt"] {
+        assert!(
+            h.query_all_by_label(name).count() >= 1,
+            "{name} in the menu"
+        );
+    }
+    let p = h
+        .query_by_label("rig.wwt")
+        .expect("rig.wwt in the menu")
+        .rect()
+        .center();
+    press(&mut h, p, PointerButton::Primary);
+    assert_eq!(app.borrow().focused, "b");
+}
+
+/// Narrower still, the tabs leave the bar for a submenu of the menu button's menu, with the new entry.
+#[test]
+fn at_the_narrowest_the_tabs_are_a_submenu() {
+    let (mut h, app) = harness(three(), "a", &[130.0], Theme::Dark);
+    let folded = app.borrow().folded[0];
+    assert!(folded.tabs_in_menu, "{folded:?}");
+    assert!(h.query_by_label(&close_label("rig.wwt")).is_none());
+    let menu = ["Scopewright", "Scopewright: Menu", MENU_LABEL]
+        .into_iter()
+        .find(|l| h.query_all_by_label(l).next().is_some())
+        .expect("a menu button");
+    click(&mut h, menu, Role::Button);
+    let p = at(&h, "Projects", Role::Button);
+    h.hover_at(p);
+    for _ in 0..TOOLTIP_STEPS {
+        h.step();
+    }
+    click(&mut h, NEW, Role::Button);
+    assert_eq!(app.borrow().news, 1);
+}
+
+/// No pixel may differ (see the top bar's tests for the rasterisers).
+fn exact() -> SnapshotOptions {
+    SnapshotOptions::new().threshold(0.0).max_failed_pixels(0)
+}
+
+#[test]
+fn doc_tabs_snapshots() {
+    let mut results = SnapshotResults::new();
+    for (theme, name) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
+        let (mut h, _) = harness(three(), "b", &[1280.0, 640.0], theme);
+        click(&mut h, "2 more projects", Role::Button);
+        h.event(Event::PointerGone);
+        h.run();
+        h.snapshot_options(format!("doc_tabs_{name}"), &exact());
+        results.extend(h.take_snapshot_results());
+    }
+}

@@ -1,10 +1,11 @@
 //! The collapse ladder (A2): what the bar shows at a given width. Pure: widths in, a plan out.
 //!
 //! As the bar narrows: the field shrinks to its middle width, the menu row becomes the menu button, the field
-//! shrinks to its minimum, the badge keeps only the version, the field becomes a search button, the app's
+//! shrinks to its minimum, the badge keeps only the version, the field becomes a search button, the document
+//! tabs fold behind a square button (until then they keep their least room and take what the bar leaves), the app's
 //! slot items fold into the menu (left slot from its end, then the right slot from the centre outwards), the
 //! breadcrumb folds, the wordmark goes while a logo carries the menu, then the search button, the global
-//! actions and the badge move into the menu, the word menu button becomes an icon button. Last the name is
+//! actions, the badge and the document tabs move into the menu, the word menu button becomes an icon button. Last the name is
 //! cut to the room left. Nothing is dropped: each part moves behind the menu button. A stretch of `drag` points stays free to move the window.
 
 /// The widths of every part, in points, as laid out at full size.
@@ -38,6 +39,9 @@ pub(crate) struct Widths {
     pub field_full: f32,
     pub field_mid: f32,
     pub field_min: f32,
+    /// The document tabs at their least and with every tab folded; 0 without tabs.
+    pub tabs_min: f32,
+    pub tabs_fold: f32,
     /// The search button the field collapses to (also a classic style's search).
     pub search_button: f32,
     /// The app's slot items' widths, in the order the app gave them.
@@ -63,6 +67,8 @@ pub(crate) struct Plan {
     pub menu_button_small: bool,
     /// The field's width; 0 for none (then `search_button` may show).
     pub field: f32,
+    /// The room kept for the document tabs; they take what the bar leaves beyond it. 0 without tabs.
+    pub tabs: f32,
     pub search_button: bool,
     pub badge_full: bool,
     /// The badge is in the bar; folded, it is an entry of the menu.
@@ -88,6 +94,7 @@ pub(crate) enum Step {
     FieldShrunk,
     BadgeToVersion,
     FieldToButton,
+    TabsFolded,
     LeftItemFolded,
     RightItemFolded,
     BreadcrumbFolded,
@@ -95,6 +102,7 @@ pub(crate) enum Step {
     SearchFolded,
     GlobalFolded,
     BadgeFolded,
+    TabsToMenu,
     MenuButtonNarrowed,
     NameCut,
 }
@@ -122,6 +130,11 @@ impl Plan {
         } else {
             w.gap
         };
+        let tabs = if self.tabs > 0.0 {
+            self.tabs + w.gap
+        } else {
+            0.0
+        };
         let wordmark = if self.wordmark {
             self.wordmark_width
         } else {
@@ -136,6 +149,7 @@ impl Plan {
             + if self.breadcrumb { w.breadcrumb } else { 0.0 }
             + items(&w.left[..self.left_shown])
             + centre
+            + tabs
             + w.drag
             + items(&w.right[w.right.len() - self.right_shown..])
             + badge
@@ -155,6 +169,7 @@ pub(crate) fn plan(w: &Widths) -> Plan {
         menu_row: w.menu_row > 0.0,
         menu_button_small: false,
         field: w.field_full,
+        tabs: w.tabs_min,
         search_button: w.field_full <= 0.0 && w.search_button > 0.0,
         badge_full: true,
         badge: true,
@@ -168,7 +183,7 @@ pub(crate) fn plan(w: &Widths) -> Plan {
     };
     let fits = |p: &Plan| p.need(w) <= w.bar;
     // Each step folds one thing; `true` when it changed the plan.
-    let steps: [&StepFn<'_>; 14] = [
+    let steps: [&StepFn<'_>; 16] = [
         &|p| {
             (p.field > w.field_mid && w.field_mid > 0.0).then(|| {
                 p.field = w.field_mid;
@@ -199,6 +214,12 @@ pub(crate) fn plan(w: &Widths) -> Plan {
                 p.field = 0.0;
                 p.search_button = true;
                 Step::FieldToButton
+            })
+        },
+        &|p| {
+            (p.tabs > w.tabs_fold).then(|| {
+                p.tabs = w.tabs_fold;
+                Step::TabsFolded
             })
         },
         &|p| {
@@ -241,6 +262,12 @@ pub(crate) fn plan(w: &Widths) -> Plan {
             p.badge.then(|| {
                 p.badge = false;
                 Step::BadgeFolded
+            })
+        },
+        &|p| {
+            (p.tabs > 0.0).then(|| {
+                p.tabs = 0.0;
+                Step::TabsToMenu
             })
         },
         &|p| {
@@ -294,6 +321,8 @@ mod tests {
             field_full: 440.0,
             field_mid: 320.0,
             field_min: 200.0,
+            tabs_min: 0.0,
+            tabs_fold: 0.0,
             search_button: 32.0,
             left: vec![120.0],
             right: vec![80.0],
@@ -306,12 +335,13 @@ mod tests {
         }
     }
 
-    const ORDER: [Step; 14] = [
+    const ORDER: [Step; 16] = [
         Step::FieldMid,
         Step::MenuRowToButton,
         Step::FieldShrunk,
         Step::BadgeToVersion,
         Step::FieldToButton,
+        Step::TabsFolded,
         Step::LeftItemFolded,
         Step::RightItemFolded,
         Step::BreadcrumbFolded,
@@ -319,6 +349,7 @@ mod tests {
         Step::SearchFolded,
         Step::GlobalFolded,
         Step::BadgeFolded,
+        Step::TabsToMenu,
         Step::MenuButtonNarrowed,
         Step::NameCut,
     ];
@@ -339,7 +370,8 @@ mod tests {
         let cases = cases
             .into_iter()
             .chain([(false, 160.0, 0.0), (false, 0.0, 74.0)]);
-        for (logo, breadcrumb, word) in cases {
+        let cases = cases.map(|c| (c, false)).chain([((true, 0.0, 0.0), true)]);
+        for ((logo, breadcrumb, word), tabs) in cases {
             let mut last = 0;
             for bar in (240..=1600).rev().step_by(4) {
                 let mut w = widths(bar as f32);
@@ -353,6 +385,11 @@ mod tests {
                 if !logo {
                     w.logo = 0.0;
                     w.wordmark_may_go = false;
+                }
+                if tabs {
+                    // The tabs take the field's place.
+                    (w.field_full, w.field_mid, w.field_min) = (0.0, 0.0, 0.0);
+                    (w.tabs_min, w.tabs_fold) = (250.0, 64.0);
                 }
                 let p = plan(&w);
                 let rank = |s: &Step| ORDER.iter().position(|o| o == s).expect("known step");
@@ -370,6 +407,11 @@ mod tests {
                 );
                 if p.field > 0.0 {
                     assert!(p.field >= w.field_min);
+                }
+                if tabs {
+                    assert!([w.tabs_min, w.tabs_fold, 0.0].contains(&p.tabs), "{bar}");
+                    assert_eq!(p.tabs < w.tabs_min, p.steps.contains(&Step::TabsFolded));
+                    assert_eq!(p.tabs == 0.0, p.steps.contains(&Step::TabsToMenu));
                 }
             }
         }
