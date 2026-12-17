@@ -136,6 +136,11 @@ impl<W> Dock<W> {
         &self.scope
     }
 
+    /// Gives a dock restored from a save the scope of its place now, whatever it was saved with.
+    pub fn set_scope(&mut self, scope: impl Into<String>) {
+        self.scope = scope.into();
+    }
+
     /// The egui viewport of one of this dock's OS windows; the main one is egui's root.
     pub fn viewport_id(&self, viewport: ViewportSlot) -> egui::ViewportId {
         if viewport.is_main() {

@@ -11,6 +11,7 @@ use ve_theme::panel::{
 use ve_theme::topbar::{Brand, DocTabs, PanelToggle, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
+use crate::scope::Salt;
 use crate::slots::{Draw, DrawTab, ListFill, PanelFill, Tab, TabsFill, ToolsFill, TopItem};
 use crate::state::State;
 use crate::{Body, Shell, actions};
@@ -21,6 +22,11 @@ const FRAME_CHARS: usize = 7;
 const TOOL_SPLIT: &str = "ve_shell.left.tools";
 /// The left panel's name while only tools fill it.
 const TOOLS_TITLE: &str = "Tools";
+/// The id salts of the chrome's panels, with the shell's scope in a scoped shell (CHR-39).
+const TOP_BAR: &str = "ve_shell_top_bar";
+const BOTTOM_BAR: &str = "ve_shell_bottom_bar";
+const LEFT: &str = "ve_shell_side_panel";
+const RIGHT: &str = "ve_shell_right_panel";
 
 /// The density (S3) and the status lights (S29) of the state in both themes' tokens; applied again only when
 /// they differ (a desktop theme reload rebuilds the tokens).
@@ -56,6 +62,7 @@ pub(crate) fn top_bar(
 ) -> TopBarOutput {
     let height = Tokens::of_ui(ui).chrome.top_bar;
     let [has_left, has_right] = shell.options.panels();
+    let id = shell.salt(TOP_BAR).id();
     let Shell {
         options,
         state,
@@ -72,7 +79,7 @@ pub(crate) fn top_bar(
         .description(&options.description)
         .resets(&options.resets)
         .logo(options.logo.clone());
-    let out = Panel::top("ve_shell_top_bar")
+    let out = Panel::top(id)
         .exact_size(height)
         .resizable(false)
         .show_separator_line(false)
@@ -127,6 +134,7 @@ pub(crate) fn bottom_bar(
     contents: Vec<(String, Draw<'_>)>,
 ) -> BarOutput {
     let height = Tokens::of_ui(ui).chrome.bottom_bar;
+    let id = shell.salt(BOTTOM_BAR).id();
     let frame = shell
         .options
         .frame_readout
@@ -137,7 +145,7 @@ pub(crate) fn bottom_bar(
         messages,
         ..
     } = shell;
-    Panel::bottom("ve_shell_bottom_bar")
+    Panel::bottom(id)
         .exact_size(height)
         .resizable(false)
         .show_separator_line(false)
@@ -204,6 +212,7 @@ pub(crate) fn panels(
     Option<String>,
 ) {
     let Shell { options, state, .. } = shell;
+    let scope = options.scope.as_deref();
     let upper = match (left_tabs, left, &mut options.side_panel) {
         _ if nav => Upper::None,
         (Some(tabs), _, _) => Upper::Tabs(tabs),
@@ -219,7 +228,7 @@ pub(crate) fn panels(
         (Upper::None, None) => None,
         (Upper::Fill(fill), None) => Some(panel(
             ui,
-            "ve_shell_side_panel",
+            Salt::new(LEFT, scope),
             fill,
             &mut state.side_panel,
             true,
@@ -236,12 +245,12 @@ pub(crate) fn panels(
                 places: &[],
                 tools,
             };
-            Some(rail_panel(ui, fill, state).0)
+            Some(rail_panel(ui, fill, state, scope).0)
         }
     };
     if let Some(fill) = right_list {
         // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
-        let out = SidePanel::<String>::new("ve_shell_right_panel", fill.title)
+        let out = SidePanel::<String>::new(Salt::new(RIGHT, scope), fill.title)
             .controlled_by(restore_control(false))
             .keys(None, None)
             .show(ui, &mut state.right_panel, fill.build);
@@ -251,7 +260,7 @@ pub(crate) fn panels(
     let right = match (right, &mut options.right_panel) {
         (Some(fill), _) => Some(panel(
             ui,
-            "ve_shell_right_panel",
+            Salt::new(RIGHT, scope),
             fill,
             &mut state.right_panel,
             false,
@@ -263,7 +272,7 @@ pub(crate) fn panels(
             };
             Some(panel(
                 ui,
-                "ve_shell_right_panel",
+                Salt::new(RIGHT, scope),
                 fill,
                 &mut state.right_panel,
                 false,
@@ -298,10 +307,10 @@ pub(crate) fn nav_panel(
     title: &str,
     places: &[Tab],
 ) -> (PanelResponse<()>, Option<String>) {
-    let state = &mut shell.state;
+    let Shell { options, state, .. } = shell;
     let at = place_at(state.place.as_deref(), places);
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
-    let out = SidePanel::<String>::new("ve_shell_side_panel", title)
+    let out = SidePanel::<String>::new(Salt::new(LEFT, options.scope.as_deref()), title)
         .nav(true)
         .filter(false)
         .controlled_by(restore_control(true))
@@ -399,6 +408,7 @@ pub(crate) fn rail_panel(
     ui: &mut Ui,
     fill: RailFill<'_, '_>,
     state: &mut State,
+    scope: Option<&str>,
 ) -> (PanelResponse<()>, Option<String>) {
     let RailFill {
         title,
@@ -447,7 +457,7 @@ pub(crate) fn rail_panel(
         .and_then(|id| tool_list.iter().position(|t| t.id == id));
     let tool_ids: Vec<&str> = tool_list.iter().map(|t| t.id.as_str()).collect();
     // spirit-level: allow(egui-panel-api) ve_theme's own SidePanel, not egui's old one
-    let mut panel = SidePanel::<String>::new("ve_shell_side_panel", title)
+    let mut panel = SidePanel::<String>::new(Salt::new(LEFT, scope), title)
         .filter(false)
         .controlled_by(restore_control(true))
         .settings(settings)
@@ -519,7 +529,7 @@ fn rail_view(t: &Tab) -> View {
 
 fn panel(
     ui: &mut Ui,
-    id: &str,
+    id: Salt<'_>,
     fill: PanelFill<'_>,
     state: &mut ve_theme::panel::SidePanelState,
     keys: bool,

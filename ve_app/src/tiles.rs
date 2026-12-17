@@ -27,6 +27,8 @@ pub(crate) struct Behavior {
     pub(crate) views: ViewTable,
     /// Picked in a menu this frame: open it in that OS window, in that tabs container or next to the others.
     pub(crate) open_request: Option<(Pick, Option<TileId>, ViewportSlot)>,
+    /// The shell's scope (CHR-39), keeping its widgets' ids apart from another shell's.
+    pub(crate) scope: Option<String>,
 }
 
 impl Behavior {
@@ -34,6 +36,7 @@ impl Behavior {
         cx: Context,
         widget_filter: fn(&WidgetInfo) -> bool,
         views: ViewTable,
+        scope: Option<String>,
     ) -> Self {
         Self {
             cx,
@@ -52,6 +55,7 @@ impl Behavior {
             widget_filter,
             views,
             open_request: None,
+            scope,
         }
     }
 
@@ -131,6 +135,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
                     moves: self.moves,
                     views: &mut *self.views,
                     table: self.behavior.views,
+                    scope: self.behavior.scope.as_deref(),
                 },
                 Seat::Tile,
             );
@@ -247,7 +252,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
             return;
         };
         let spec = Spec::of(slot.widget.as_ref(), &*self.views, views, self.moves);
-        let f = spec.frame(*slot_id);
+        let f = spec.frame(*slot_id, self.behavior.scope.as_deref());
         let width = f.controls_width(&slot.frame).min(ui.available_width());
         let (rect, _) = ui.allocate_exact_size(vec2(width, ui.available_height()), Sense::hover());
         let action = f.show_controls(ui, &mut slot.frame, rect);
@@ -282,6 +287,8 @@ pub(crate) struct Drawn<'a> {
     pub(crate) moves: &'a Moves,
     pub(crate) views: &'a mut dyn Views,
     pub(crate) table: ViewTable,
+    /// The shell's scope ([`Behavior::scope`]).
+    pub(crate) scope: Option<&'a str>,
 }
 
 /// Everything a widget's or view's frame shows around its body this frame: what [`Widget::frame_spec`] (or the
@@ -328,14 +335,15 @@ impl Spec {
         }
     }
 
-    /// The frame of widget `id`, without a body yet.
-    pub(crate) fn frame(&self, id: SlotId) -> WidgetFrame<'_> {
+    /// The frame of widget `id` in the shell scoped `scope`, without a body yet.
+    pub(crate) fn frame(&self, id: SlotId, scope: Option<&str>) -> WidgetFrame<'_> {
         let spec = &self.frame;
-        let mut f = WidgetFrame::new(&self.title)
-            .id_salt(("ve_app", id.0))
-            .moves(&self.moves)
-            .about(&spec.about)
-            .scroll(spec.scroll);
+        let f = WidgetFrame::new(&self.title);
+        let mut f = match scope {
+            None => f.id_salt(("ve_app", id.0)),
+            Some(scope) => f.id_salt(("ve_app", id.0, scope)),
+        };
+        f = f.moves(&self.moves).about(&spec.about).scroll(spec.scroll);
         if let Some((status, why)) = &spec.led {
             f = f.led(*status, why);
         }
@@ -387,14 +395,15 @@ pub(crate) fn framed(
         moves,
         views,
         table,
+        scope,
     } = drawn;
     let spec = Spec::of(slot.widget.as_ref(), &*views, table, moves);
     let Slot { id, widget, frame } = slot;
     let instance = id.0;
-    let widget_id = Id::new("ve_app_widget").with(id.0);
+    let widget_id = ve_shell::scoped_id(Id::new("ve_app_widget").with(id.0), scope);
     let placed = seat != Seat::Floating;
     let f = spec
-        .frame(*id)
+        .frame(*id, scope)
         .fill(placed)
         .bare(placed)
         .header_shown(seat != Seat::Tile);

@@ -60,6 +60,7 @@
 //! when [`ShellOptions::layout_version`] changed.
 
 mod actions;
+mod appearance;
 mod chrome;
 mod close_dialog;
 mod memory;
@@ -68,6 +69,7 @@ mod process;
 mod rehearse;
 mod repainter;
 pub mod resume;
+mod scope;
 mod slots;
 mod state;
 mod storage;
@@ -85,6 +87,7 @@ pub use process::{
 pub use rehearse::RehearsalOutcome;
 pub use repainter::Repainter;
 pub use resume::{ResumeGuard, ResumeSettings};
+pub use scope::{scoped_id, scoped_key};
 pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
 pub use ve_os::{RehearsalSettings, SwitchBack};
@@ -129,6 +132,9 @@ pub struct ShellOptions {
     /// The app's own actions: their menus join the shell's in the top bar, their keys work everywhere, and
     /// [`ShellOutput::fired`] names them when they run.
     pub actions: Vec<Action>,
+    /// What keeps this shell's egui ids and saved state apart from another shell's in the same context
+    /// (CHR-39): a second shell drawn in an OS window of its own. `None` for the app's one shell.
+    pub scope: Option<String>,
     /// Save and restore the state ([`Shell::new`], [`Shell::save`]).
     pub persist: bool,
     /// Bump when the default layout or the meaning of the saved state changes: saves with another number are
@@ -204,6 +210,7 @@ impl ShellOptions {
             build_info,
             logo: Logo::None,
             actions: Vec::new(),
+            scope: None,
             persist: true,
             layout_version: 0,
             resets: RESETS.to_owned(),
@@ -247,6 +254,13 @@ impl ShellOptions {
     /// See [`Self::actions`]; adds to those given before.
     pub fn actions(mut self, actions: impl IntoIterator<Item = Action>) -> Self {
         self.actions.extend(actions);
+        self
+    }
+
+    /// See [`Self::scope`]: `key` keeps this shell apart from the others, such as a project's id for the
+    /// project's own window.
+    pub fn scope(mut self, key: impl Into<String>) -> Self {
+        self.scope = Some(key.into());
         self
     }
 
@@ -448,6 +462,12 @@ pub trait Body {
     fn trim(&mut self, _level: TrimLevel, _report: &mut TrimReport) {}
 }
 
+/// What a scoped shell found in the context as it began a frame ([`Shell::enter`]).
+struct Entered {
+    recorder: Option<Recorder>,
+    gate: Option<resume::Gate>,
+}
+
 /// The body of an app on slots alone.
 struct NoBody;
 
@@ -475,6 +495,8 @@ pub struct Shell {
     resume: resume::Resume,
     /// [`Self::logic_with`] ran for this frame: `Some(began)`, `began` when it also began the frame's recording.
     logic_ran: Option<bool>,
+    /// The appearance as this shell last shared it with the others in the context.
+    shared: appearance::Shared,
 }
 
 impl Shell {
@@ -486,15 +508,22 @@ impl Shell {
             options.readout.clone(),
             options.process.clone(),
         );
-        ve_basics::perf::install(ctx, perf.recorder.clone());
+        // A scoped shell beside another leaves the context's recorder to the first; it puts its own in only
+        // while it draws.
+        let first = options.scope.is_none() || ve_basics::perf::recorder(ctx).is_none();
+        if first {
+            ve_basics::perf::install(ctx, perf.recorder.clone());
+        }
         #[cfg(feature = "phase-timing")]
-        if let Err(e) =
-            ve_basics::perf::phase::install(perf.recorder.clone(), options.phases.clone())
+        if first
+            && let Err(e) =
+                ve_basics::perf::phase::install(perf.recorder.clone(), options.phases.clone())
         {
             log::warn!("ve_shell: phase timing off, the process has a tracing subscriber: {e}");
         }
         let storage = if options.persist { storage } else { None };
-        let state = State::load(storage, &options);
+        let mut state = State::load(storage, &options);
+        let shared = appearance::Shared::join(ctx, &mut state);
         let colors = options.fixed_colors.unwrap_or(state.colors);
         let look = ve_theme::Look::setup_with_path(ctx, colors, options.desktop_theme.clone());
         ve_basics::setup_labels(ctx);
@@ -529,7 +558,24 @@ impl Shell {
             memory: memory::Memory::default(),
             resume,
             logic_ran: None,
+            shared,
         }
+    }
+
+    /// The scope keeping this shell apart from another in the same context ([`ShellOptions::scope`]).
+    pub fn scope(&self) -> Option<&str> {
+        self.options.scope.as_deref()
+    }
+
+    /// `base` kept apart for this shell ([`scoped_id`]): for the ids of what the app draws in it that another
+    /// shell may draw too, such as its splits. `base` itself in an unscoped shell.
+    pub fn scoped_id(&self, base: impl Into<egui::Id>) -> egui::Id {
+        scoped_id(base.into(), self.scope())
+    }
+
+    /// The salt of a part of the chrome named `base`, with this shell's scope.
+    pub(crate) fn salt<'a>(&'a self, base: &'a str) -> scope::Salt<'a> {
+        scope::Salt::new(base, self.scope())
     }
 
     /// The frame's logic without a body: [`Self::logic_with`].
@@ -541,13 +587,18 @@ impl Shell {
     /// or occluded (`eframe::App::logic`): presence and memory pressure, the trims they call for (CHR-29), then
     /// `body`'s logic ([`Body::logic`]). [`Self::show_with`] calls it when the host did not.
     pub fn logic_with(&mut self, ctx: &egui::Context, body: &mut dyn Body) {
+        let viewport = ctx.viewport_id();
         let drawn = ctx.input(|i| {
             i.raw
                 .viewports
-                .get(&egui::ViewportId::ROOT)
+                .get(&viewport)
                 .is_none_or(|v| v.visible() != Some(false))
         });
+        let entered = self.enter(ctx);
         self.logic_frame(ctx, body, drawn);
+        if let Some(entered) = entered {
+            self.leave(ctx, entered);
+        }
         self.logic_ran = Some(drawn);
     }
 
@@ -613,7 +664,7 @@ impl Shell {
     /// Save the state into `storage` (if [`ShellOptions::persist`]).
     pub fn save(&self, storage: &mut dyn Save) {
         if self.options.persist {
-            self.state.save(storage);
+            self.state.save(storage, self.scope());
         }
     }
 
@@ -793,6 +844,10 @@ impl Shell {
 
     /// [`Self::show`] with a [`Body`] that fills the rest.
     pub fn show_with(&mut self, ui: &mut Ui, slots: Slots<'_>, body: &mut dyn Body) -> ShellOutput {
+        let entered = self.enter(ui.ctx());
+        let fixed = self.options.fixed_colors.is_some();
+        self.shared
+            .follow(ui.ctx(), &mut self.state, &self.look, fixed);
         match self.logic_ran.take() {
             None => self.logic_frame(ui.ctx(), body, true),
             // The host thought the window hidden and drew all the same.
@@ -868,7 +923,7 @@ impl Shell {
                         places: &places,
                         tools: tools.take(),
                     };
-                    chrome::rail_panel(ui, fill, &mut self.state)
+                    chrome::rail_panel(ui, fill, &mut self.state, self.options.scope.as_deref())
                 } else {
                     chrome::nav_panel(self, ui, title, &places)
                 };
@@ -942,8 +997,15 @@ impl Shell {
         let palette_picked = self.palette(ui.ctx(), palette);
         // What the palette ran.
         fired.extend(self.run_fired(ui.ctx(), body, anchor));
-        self.close.ui(ui.ctx(), &self.options.app_name, body.busy());
+        let close_id = self.salt("ve_shell_close_dialog").id();
+        let closing = self
+            .close
+            .ui(ui.ctx(), close_id, &self.options.app_name, body.busy());
+        self.shared.publish(ui.ctx(), &self.state);
         self.perf.end(ui.ctx());
+        if let Some(entered) = entered {
+            self.leave(ui.ctx(), entered);
+        }
         ShellOutput {
             fired,
             documents: top.documents.clone(),
@@ -953,7 +1015,27 @@ impl Shell {
             right,
             right_clicked,
             palette_picked,
+            closing,
         }
+    }
+
+    /// A scoped shell puts its recorder and its warm gate into the context while it runs a frame, for the
+    /// widgets drawn in it; the ones it found there come back after ([`Self::leave`]). `None` for an unscoped
+    /// shell, whose are there all along.
+    fn enter(&self, ctx: &egui::Context) -> Option<Entered> {
+        self.scope()?;
+        let recorder = ve_basics::perf::recorder(ctx);
+        ve_basics::perf::install(ctx, self.perf.recorder.clone());
+        let gate = self.resume.guard.swap_gate(ctx);
+        Some(Entered { recorder, gate })
+    }
+
+    /// Puts back what [`Self::enter`] found.
+    fn leave(&self, ctx: &egui::Context, entered: Entered) {
+        if let Some(recorder) = entered.recorder {
+            ve_basics::perf::install(ctx, recorder);
+        }
+        self.resume.guard.restore_gate(ctx, entered.gate);
     }
 
     /// Whether the command palette is open.
@@ -965,7 +1047,7 @@ impl Shell {
     /// commands are also said on the bottom bar. Returns the app's entry picked.
     fn palette(&mut self, ctx: &egui::Context, groups: Vec<Group<'_>>) -> Option<PalettePick> {
         let out = CommandPalette::new()
-            .id_salt("ve_shell")
+            .id_salt(scope::Salt::new("ve_shell", self.options.scope.as_deref()))
             .actions(&mut self.actions)
             .groups(groups)
             .show(ctx, &mut self.palette);

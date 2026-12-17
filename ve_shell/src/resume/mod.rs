@@ -24,6 +24,7 @@ use ve_theme::UiExt;
 
 pub use guard::{OverBudget, ResumeGuard};
 pub(crate) use page::{ComingBack, coming_back_settings};
+pub(crate) use warm::Warm as Gate;
 pub use warm::{COMING_BACK, part};
 
 /// When the shell trims, what it watches, and how the app comes back (CHR-29, CHR-32).

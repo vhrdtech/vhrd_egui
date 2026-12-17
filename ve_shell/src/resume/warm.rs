@@ -64,6 +64,23 @@ impl Warm {
         ctx.data_mut(|d| d.insert_temp(gate_id(), self.clone()));
     }
 
+    /// Put the gate into `ctx` as [`Self::install`] does; returns the gate that was there.
+    pub(crate) fn swap_in(&self, ctx: &egui::Context) -> Option<Self> {
+        crate::scope::swap_temp(ctx, gate_id(), self.clone())
+    }
+
+    /// Put `gate` back into `ctx`, or take this one out where there was none.
+    pub(crate) fn restore(ctx: &egui::Context, gate: Option<Self>) {
+        ctx.data_mut(|d| match gate {
+            Some(gate) => {
+                d.insert_temp(gate_id(), gate);
+            }
+            None => {
+                d.remove::<Self>(gate_id());
+            }
+        });
+    }
+
     /// The clock the frame's time is read on.
     pub(crate) fn set_clock(&self, clock: Arc<dyn Clock>) {
         self.lock().clock = clock;

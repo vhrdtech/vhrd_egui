@@ -1,6 +1,7 @@
-//! Quit, and ask first while something is busy (WID-9).
+//! Quit, and ask first while something is busy (WID-9). Both act on the viewport the shell is drawn in: the
+//! app's main window, or the OS window of a second shell (CHR-39), which closes alone.
 
-use egui::{Id, Modal, ViewportCommand};
+use egui::{Id, Modal, ViewportCommand, ViewportId};
 use ve_theme::UiExt as _;
 
 /// Quit handling: closes right away unless something is busy ([`crate::Body::busy`]); then a modal names what is
@@ -24,19 +25,35 @@ impl CloseDialog {
         }
     }
 
-    /// Catch the window's close button and draw the dialog when it is open.
-    pub(crate) fn ui(&mut self, ctx: &egui::Context, app_name: &str, busy: Vec<String>) {
-        if ctx.input(|i| i.viewport().close_requested()) && !self.confirmed && !busy.is_empty() {
+    /// Catch the window's close button and draw the dialog, with the id `id`, when it is open. Returns whether
+    /// the window closes this frame: its close was asked for and not cancelled.
+    pub(crate) fn ui(
+        &mut self,
+        ctx: &egui::Context,
+        id: Id,
+        app_name: &str,
+        busy: Vec<String>,
+    ) -> bool {
+        let asked = ctx.input(|i| i.viewport().close_requested());
+        let mut closing = asked;
+        if asked && !self.confirmed && !busy.is_empty() {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.asking = Some(busy);
+            closing = false;
         }
         let Some(names) = &self.asking else {
-            return;
+            return closing;
+        };
+        // A second shell's window closes alone; the app goes on in the others.
+        let verb = if ctx.viewport_id() == ViewportId::ROOT {
+            "Quit"
+        } else {
+            "Close"
         };
         let mut answer = None;
-        let modal = Modal::new(Id::new("ve_shell_close_dialog")).show(ctx, |ui| {
+        let modal = Modal::new(id).show(ctx, |ui| {
             ui.set_max_width(320.0);
-            ui.heading(format!("Quit {app_name}?"));
+            ui.heading(format!("{verb} {app_name}?"));
             ui.add_space(8.0);
             ui.label("These are busy and may lose work:");
             for name in names {
@@ -49,13 +66,16 @@ impl CloseDialog {
                 |ui| {
                     if ui
                         .button("Cancel")
-                        .on_hover_text("Keep the app open (Esc)")
+                        .on_hover_text("Keep it open (Esc)")
                         .clicked()
                     {
                         answer = Some(false);
                     }
                     if ui
-                        .danger_button("Quit anyway", "Close now; what is busy stops where it is")
+                        .danger_button(
+                            format!("{verb} anyway"),
+                            "Close now; what is busy stops where it is",
+                        )
                         .clicked()
                     {
                         answer = Some(true);
@@ -75,5 +95,6 @@ impl CloseDialog {
             Some(false) => self.asking = None,
             None => {}
         }
+        closing
     }
 }

@@ -185,6 +185,7 @@ impl ShellOptions {
         description(description: impl Into<String>);
         logo(logo: Logo<'static>);
         actions(actions: impl IntoIterator<Item = Action>);
+        scope(key: impl Into<String>);
         desktop_theme(path: Option<PathBuf>);
         desktop(desktop: Desktop);
         persist(persist: bool);
@@ -334,7 +335,8 @@ impl Shell {
         let layout_version = shell.layout_version;
         let app_name = shell.app_name.clone();
         let load = load.filter(|_| shell.persist);
-        let state = State::load(load, layout_version);
+        let scope = shell.scope.clone();
+        let state = State::load(load, layout_version, scope.as_deref());
         let chrome = ve_shell::Shell::new(ctx, load, shell);
         let page = Page {
             id: chrome.place().unwrap_or_default().to_owned(),
@@ -342,12 +344,13 @@ impl Shell {
         };
         let mut app = Self {
             chrome,
-            behavior: Behavior::new(cx.clone(), widget_filter, ViewTable(views)),
+            behavior: Behavior::new(cx.clone(), widget_filter, ViewTable(views), scope.clone()),
             cx,
             state,
             layouts: Layouts {
                 default: default_layout,
                 pages: page_layouts,
+                scope,
             },
             page,
             remote,
@@ -561,7 +564,7 @@ impl Shell {
     pub fn save(&mut self, storage: &mut dyn Save) {
         self.chrome.save(storage);
         if self.chrome.options().persist {
-            self.state.save(storage);
+            self.state.save(storage, self.chrome.scope());
         }
     }
 

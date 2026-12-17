@@ -8,6 +8,7 @@ use ve_theme::topbar::{BadgePlace, FieldMode, MenuButton, MenuStyle, WindowContr
 use ve_theme::window::Window;
 use ve_theme::{Density, LightStyle};
 
+use crate::scope::Salt;
 use crate::state::State;
 use crate::{
     Body, SCALE_DEFAULT, SCROLL_SPEED_MAX, SCROLL_SPEED_MIN, ScrollSpeed, Shell, ShellOptions, view,
@@ -26,10 +27,13 @@ pub(crate) fn show(
     body: &mut dyn Body,
     mut app: Option<crate::slots::DeclareSettings<'_>>,
 ) {
+    let scope = shell.options.scope.clone();
+    let scope = scope.as_deref();
     let about = shell.state.windows.about;
     if about {
         let mut open = true;
         Window::new("About")
+            .id(Salt::new("About", scope).id())
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -52,6 +56,7 @@ pub(crate) fn show(
     } = shell;
     let mut open = state.windows.settings;
     Window::new("Settings")
+        .id(Salt::new("Settings", scope).id())
         .open(&mut open)
         .collapsible(true)
         .default_size(SETTINGS_SIZE)
@@ -60,6 +65,7 @@ pub(crate) fn show(
         });
     state.windows.settings = open;
     Window::new("Debug")
+        .id(Salt::new("Debug", scope).id())
         .open(&mut state.windows.debug)
         .collapsible(true)
         .scroll([true, true])
@@ -101,7 +107,7 @@ fn settings(
     let app_name = options.app_name.clone();
     let fixed = options.fixed_colors.is_some();
     let app_settings = &mut options.settings;
-    let _ = SettingsPanel::new("ve_shell.settings")
+    let _ = SettingsPanel::new(Salt::new("ve_shell.settings", options.scope.as_deref()))
         .title_row(false)
         .show(ui, settings_page, |s| {
             appearance(

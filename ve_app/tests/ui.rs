@@ -37,6 +37,10 @@ mod views;
 #[path = "ui/pages.rs"]
 mod pages;
 
+/// Two scoped shells, one in a viewport of its own (CHR-39).
+#[path = "ui/scope.rs"]
+mod scope;
+
 /// Demo options with a fixed build info, so the snapshot doesn't change with every commit.
 fn options() -> ShellOptions {
     fixed(demo::options())

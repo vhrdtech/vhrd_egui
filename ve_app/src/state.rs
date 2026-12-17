@@ -26,6 +26,9 @@ pub(crate) type Defaults = Box<dyn Fn() -> Layout>;
 pub(crate) struct Layouts {
     pub(crate) default: Defaults,
     pub(crate) pages: BTreeMap<String, Defaults>,
+    /// The shell's scope (CHR-39): the desks it builds keep their window and tile ids apart from another
+    /// shell's.
+    pub(crate) scope: Option<String>,
 }
 
 impl Layouts {
@@ -40,6 +43,18 @@ impl Layouts {
 
 /// A tile tree; its panes name widgets of [`State::widgets`].
 pub(crate) type Tree = egui_tiles::Tree<SlotId>;
+
+/// `tree` with the id `id`, its tiles kept.
+fn reseat_tree(tree: &mut Tree, id: egui::Id) {
+    if tree.id() == id {
+        return;
+    }
+    let tiles = std::mem::take(&mut tree.tiles);
+    *tree = match tree.root {
+        Some(root) => Tree::new(id, root, tiles),
+        None => Tree::empty(id),
+    };
+}
 
 /// Every open widget with its frame state (size switch, placement).
 pub(crate) type Widgets = Dock<Box<dyn Widget>>;
@@ -62,7 +77,7 @@ pub(crate) struct Desk {
 impl Desk {
     /// The fresh desk of `page`, its widgets not yet initialised.
     pub(crate) fn new(page: &str, title: &str, layouts: &Layouts) -> Self {
-        let (widgets, tree) = layouts.of(page).build(page);
+        let (widgets, tree) = layouts.of(page).build(layouts.scope.as_deref(), page);
         Self {
             title: title.to_owned(),
             widgets,
@@ -71,11 +86,31 @@ impl Desk {
         }
     }
 
-    /// The egui id of a tile tree of `page`: the main window's (`None`) or an extra OS window's.
-    pub(crate) fn tree_id(page: &str, viewport: Option<u32>) -> String {
-        match viewport {
+    /// Gives a desk of `page` restored from a save the ids of the shell scoped `scope`, whatever it was saved
+    /// with: its dock's scope and its trees' ids.
+    fn reseat(&mut self, scope: Option<&str>, page: &str) {
+        self.widgets.set_scope(Self::dock_scope(scope, page));
+        reseat_tree(&mut self.tree, Self::tree_id(scope, page, None));
+        for (n, tree) in &mut self.extra {
+            reseat_tree(tree, Self::tree_id(scope, page, Some(*n)));
+        }
+    }
+
+    /// The egui id of a tile tree of `page` in the shell scoped `scope`: the main window's (`None`) or an
+    /// extra OS window's.
+    pub(crate) fn tree_id(scope: Option<&str>, page: &str, viewport: Option<u32>) -> egui::Id {
+        let base = match viewport {
             None => format!("ve_app_tiles_{page}"),
             Some(n) => format!("ve_app_tiles_{page}_{n}"),
+        };
+        ve_shell::scoped_id(egui::Id::new(base), scope)
+    }
+
+    /// The scope of the dock of `page` in the shell scoped `scope`: the page alone in an unscoped shell.
+    pub(crate) fn dock_scope(scope: Option<&str>, page: &str) -> String {
+        match scope {
+            None => page.to_owned(),
+            Some(scope) => format!("{}:{scope}/{page}", scope.len()),
         }
     }
 }
@@ -97,12 +132,22 @@ impl State {
     }
 
     /// The saved state when there is one from this layout version, else a fresh one.
-    pub(crate) fn load(storage: Option<&dyn Load>, layout_version: u32) -> Self {
-        let Some(json) = storage.and_then(|s| s.get_string(KEY)) else {
+    pub(crate) fn load(
+        storage: Option<&dyn Load>,
+        layout_version: u32,
+        scope: Option<&str>,
+    ) -> Self {
+        let Some(json) = storage.and_then(|s| s.get_string(&ve_shell::scoped_key(KEY, scope)))
+        else {
             return Self::new(layout_version);
         };
         match Self::from_json(&json, layout_version) {
-            Ok(state) => state,
+            Ok(mut state) => {
+                for (page, desk) in &mut state.desks {
+                    desk.reseat(scope, page);
+                }
+                state
+            }
             Err(reason) => {
                 log::info!("ve_app: starting with the default layout, {reason}");
                 Self::new(layout_version)
@@ -123,9 +168,10 @@ impl State {
         Ok(state)
     }
 
-    pub(crate) fn save(&self, storage: &mut dyn Save) {
+    /// Writes the layout under the key of the shell scoped `scope`.
+    pub(crate) fn save(&self, storage: &mut dyn Save, scope: Option<&str>) {
         match serde_json::to_string(self) {
-            Ok(json) => storage.set_string(KEY, json),
+            Ok(json) => storage.set_string(&ve_shell::scoped_key(KEY, scope), json),
             Err(e) => log::warn!("ve_app: layout not saved: {e}"),
         }
     }

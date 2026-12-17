@@ -433,6 +433,11 @@ pub struct ShellOutput {
     /// The entry of an app's group in the command palette ([`Slots::palette_group`]) picked this frame; a command
     /// picked there fires as from the menus and comes back in [`Self::fired`] when it is the app's.
     pub palette_picked: Option<PalettePick>,
+    /// The viewport the shell is drawn in closes this frame: its close was asked for (the window's button,
+    /// *Quit*) and nothing busy held it, or the person confirmed. eframe closes the app's main window by itself;
+    /// the host of a second shell in an OS window of its own (CHR-39) stops drawing that viewport and drops
+    /// the shell.
+    pub closing: bool,
 }
 
 /// An entry of the app's own picked in the command palette.

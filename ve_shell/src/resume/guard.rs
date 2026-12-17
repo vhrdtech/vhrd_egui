@@ -272,6 +272,16 @@ impl ResumeGuard {
         self.trim_due = Some(TrimLevel::Hidden);
     }
 
+    /// Puts this guard's warm gate into `ctx`; returns the one that was there, for [`Self::restore_gate`].
+    pub(crate) fn swap_gate(&self, ctx: &egui::Context) -> Option<Warm> {
+        self.warm.swap_in(ctx)
+    }
+
+    /// Puts back the gate [`Self::swap_gate`] found.
+    pub(crate) fn restore_gate(&self, ctx: &egui::Context, gate: Option<Warm>) {
+        Warm::restore(ctx, gate);
+    }
+
     /// [`Self::frame`]; `fresh_input` says the context's input is this frame's (a ui pass, its first), not one
     /// left from the last pass.
     pub(crate) fn frame_with(&mut self, ctx: &egui::Context, fresh_input: bool) -> Stage {

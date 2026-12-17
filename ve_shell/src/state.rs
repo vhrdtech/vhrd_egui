@@ -108,7 +108,8 @@ impl State {
 
     /// The saved state when there is one from this layout version, else a fresh one.
     pub(crate) fn load(storage: Option<&dyn Load>, options: &ShellOptions) -> Self {
-        let Some(json) = storage.and_then(|s| s.get_string(KEY)) else {
+        let key = crate::scoped_key(KEY, options.scope.as_deref());
+        let Some(json) = storage.and_then(|s| s.get_string(&key)) else {
             return Self::new(options);
         };
         match Self::from_json(&json, options) {
@@ -136,9 +137,10 @@ impl State {
         })
     }
 
-    pub(crate) fn save(&self, storage: &mut dyn Save) {
+    /// Writes the state under the key of the shell scoped `scope`.
+    pub(crate) fn save(&self, storage: &mut dyn Save, scope: Option<&str>) {
         match serde_json::to_string(self) {
-            Ok(json) => storage.set_string(KEY, json),
+            Ok(json) => storage.set_string(&crate::scoped_key(KEY, scope), json),
             Err(e) => log::warn!("ve_shell: layout not saved: {e}"),
         }
     }

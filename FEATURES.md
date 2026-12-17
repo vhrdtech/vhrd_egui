@@ -3105,6 +3105,23 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `ve_shell`: `Slots::documents` hands them to the top bar, `ShellOutput::documents` gives back what the
     person did; `Slots::document` keeps the one document in the field. Test: `ve_shell/tests/it/doc_tabs.rs`.
 
+- 🚧 **CHR-39 scoped-shell**: several shells in one `egui::Context`, such as a window per document, each drawn
+  in a viewport of its own beside the root window's.
+  - `ShellOptions::scope(key)` keeps every egui id of the shell apart from another shell's: the panels, the
+    Settings, About and Debug windows, the settings pane, the command palette, the close dialog, and in `ve_app`
+    each page's dock (floating and OS windows), tile trees, widget ids and frames. An unscoped shell keeps the
+    ids and saved keys it had.
+  - A scoped shell saves under keys of its own (`scoped_key`: `ve_shell.KEY`, `ve_app_shell.KEY`); a restored
+    desk takes its scope's ids whatever it was saved with.
+  - Colours, density, lights and view settings stay one for all shells: a change in one reaches the others
+    (`ve_shell/src/appearance.rs`). The frame recorder and the resume gate are each shell's own while it draws.
+  - The close dialog acts on the viewport the shell is drawn in: Quit in the root window, Close in another;
+    `ShellOutput::closing` says the window closes now.
+  - An app's own ids (a `Split`, a window) take the scope through `Shell::scoped_id` or `ve_shell::scoped_id`.
+  - Code: `ve_shell/src/scope.rs`, `ve_shell/src/lib.rs` (`enter`, `leave`), `ve_shell/src/close_dialog.rs`,
+    `ve_app/src/state.rs` (`Desk::dock_scope`, `tree_id`, `reseat`), `ve_frame/src/dock.rs` (`Dock::set_scope`).
+    Test: `ve_app/tests/ui/scope.rs`, two scoped shells, one in an immediate viewport drawn by a fake renderer.
+
 ## Bit layouts (`BITS`)
 
 Every bit of a buffer or a register, coloured by the field that holds it, for analyzers and controllers of
