@@ -1,0 +1,5 @@
+error: `hidden-n.tooltip` needs n = ... (locales/en/*.ftl)
+ --> tests/cases/fail_missing_variable_of_attribute.rs:4:25
+  |
+4 |     let _ = ve_i18n::t!("hidden-n.tooltip");
+  |                         ^^^^^^^^^^^^^^^^^^

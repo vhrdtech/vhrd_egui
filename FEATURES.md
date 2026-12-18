@@ -61,6 +61,9 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_os` | Facts about the process and the OS from procfs: UI-thread page faults, resident and swapped memory, mappings, the own cgroup, the swap rehearsal. |
 | `ve_os_cli` | The `ve_os` command: `watch` follows any process's main-thread faults, CPU and swap. |
 | `ve_template` | The app template as a command: `new`, `check-answers`, `compare`, `version` (`egui_app_skill/`). |
+| `ve_i18n` | Translations: a Fluent domain per crate, the compile-checked `t!` lookup, the language in use with English under it, the locale check. |
+| `ve_i18n_ftl` | The `.ftl` analysis `ve_i18n`'s macros and its check share: ids, attributes, variables, terms, plural selectors. |
+| `ve_i18n_macros` | `ve_i18n`'s proc macros, `locales!` and `t!`; used through `ve_i18n`. |
 
 ## Platform (`PLT`)
 
@@ -3396,6 +3399,28 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
     before the wake; the place for `start_early`.
   - Code: `ve_os/src/resume/`, `ve_os/src/hyprland.rs`. Tests: `resume/tests.rs` (each cause, each end, the claim
     of an early run), `follows_events_from_a_fake_hyprland`.
+
+## Translations (`I18N`)
+
+Every text a person sees comes from Fluent files, one domain per crate, English always complete (`ve_i18n`). The
+crate authors' guide: [docs/i18n.md](docs/i18n.md).
+
+- ✅ **I18N-1 ve-i18n-crate**: the translation setup: per-crate `.ftl` files, a checked lookup, one language per
+  process with English under it.
+  - `ve_i18n::locales!()` embeds `locales/<lang>/*.ftl` as the crate's `LOCALES` domain; `t!("id")`,
+    `t!("id.attr", n = x)`, `t!(in lang, "id")` fail to compile when English lacks the message or attribute, or
+    when the variables differ.
+  - Lookup falls back from the language to its base language, then English; no lock on the way (a per-thread copy
+    keyed on `generation()`). Integers and floats choose plural forms; numbers always use the dot.
+  - `init(&LOCALES)` with the app's domain: its languages are the shipped ones, its `terms.ftl` replaces the default
+    terms (`-app-name`, `-widget`) in every crate. `system_language()` and `pick()` for the first start,
+    `language_name()` for a picker, `UnitSymbols` for the unit-symbol setting.
+  - Pseudo-language `en-XA`: English with accented letters and doubled vowels, to find text outside the files.
+  - The check, a test `locales!()` adds to each crate: files on disk against embedded, syntax, duplicates,
+    translations against English, undefined terms and references, missing plural categories, unused English ids.
+  - Code: `ve_i18n/src/{domain,language,pseudo}.rs`, `ve_i18n/src/check/`, `ve_i18n_ftl`, `ve_i18n_macros`.
+    Tests: unit tests per module, `check::tests` on `tests/fixtures/broken`, `ve_i18n/tests/it/` (`init`, terms,
+    switch), `ve_i18n_macros` tests of each `t!` refusal.
 
 ## Extracted from apps (`EXT`)
 

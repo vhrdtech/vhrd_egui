@@ -1,0 +1,5 @@
+error: `hidden-n` needs n = ... (locales/en/*.ftl)
+ --> tests/cases/fail_missing_variable.rs:4:25
+  |
+4 |     let _ = ve_i18n::t!("hidden-n");
+  |                         ^^^^^^^^^^

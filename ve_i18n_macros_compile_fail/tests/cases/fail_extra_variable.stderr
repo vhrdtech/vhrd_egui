@@ -1,0 +1,5 @@
+error: `quit` does not use `$n`; it uses no variables (locales/en/*.ftl)
+ --> tests/cases/fail_extra_variable.rs:4:33
+  |
+4 |     let _ = ve_i18n::t!("quit", n = 1);
+  |                                 ^

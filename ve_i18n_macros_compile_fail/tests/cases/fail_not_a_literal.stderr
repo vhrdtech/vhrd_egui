@@ -1,0 +1,5 @@
+error: expected string literal
+ --> tests/cases/fail_not_a_literal.rs:6:25
+  |
+6 |     let _ = ve_i18n::t!(ID);
+  |                         ^^

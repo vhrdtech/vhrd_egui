@@ -45,7 +45,7 @@ check-features:
 # panics on the web; each crate's clippy.toml backs this with a disallowed-methods list. ve_backdrop twice:
 # the CPU painter alone (WebGL2 bundle) and with the shader (WebGPU bundle).
 check-wasm:
-    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_graph -p ve_settings --features ve_settle/frame,ve_settle/serde -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_graph -p ve_settings -p ve_i18n --features ve_settle/frame,ve_settle/serde -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --features wgpu -- -D warnings
 

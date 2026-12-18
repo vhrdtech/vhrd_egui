@@ -1,0 +1,7 @@
+error: locales!() takes no arguments
+ --> tests/cases/fail_locales_with_args.rs:1:1
+  |
+1 | ve_i18n::locales!(extra);
+  | ^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `ve_i18n::locales` (in Nightly builds, run with -Z macro-backtrace for more info)

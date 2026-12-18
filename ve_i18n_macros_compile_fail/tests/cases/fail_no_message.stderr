@@ -1,0 +1,5 @@
+error: no message `gone` in English (locales/en/*.ftl)
+ --> tests/cases/fail_no_message.rs:4:25
+  |
+4 |     let _ = ve_i18n::t!("gone");
+  |                         ^^^^^^

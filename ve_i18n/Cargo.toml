@@ -1,0 +1,28 @@
+[package]
+name = "ve_i18n"
+description = "Translations for vhrd_egui apps: a Fluent domain per crate, the compile-checked t! lookup, the language in use with English under it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fluent-bundle.workspace = true
+unic-langid.workspace = true
+# the system's language: LANG and the LC_ variables natively, the browser's on the web
+sys-locale = "0.3"
+ve_i18n_macros = { path = "../ve_i18n_macros", version = "0.67" }
+
+# The locale check (`check`) runs in a crate's tests, natively.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+intl_pluralrules.workspace = true
+ve_i18n_ftl = { path = "../ve_i18n_ftl", version = "0.67" }
+
+# The browser's language on the web.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+sys-locale = { version = "0.3", features = ["js"] }

@@ -37,6 +37,10 @@ members = [
     "ve_bits",
     "ve_graph",
     "ve_demo",
+    "ve_i18n",
+    "ve_i18n_ftl",
+    "ve_i18n_macros",
+    "ve_i18n_macros_compile_fail",
 ]
 
 # Crates that opt in with `[lints] workspace = true`; ve_alloc_count and ve_pinch hold the only unsafe code, each with
@@ -79,6 +83,11 @@ vc_settings = { git = "https://github.com/vhrdtech/vhrd_cli", default-features =
 # ve_settings' tests: the example settings type's schema, a scratch home.
 schemars = { version = "1.2", default-features = false, features = ["std"] }
 tempfile = { version = "3", default-features = false }
+# ve_i18n (I18N-1): Fluent bundles per crate, the .ftl syntax for the compile-time check, CLDR plural rules.
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+unic-langid = "0.9"
+intl_pluralrules = "7"
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

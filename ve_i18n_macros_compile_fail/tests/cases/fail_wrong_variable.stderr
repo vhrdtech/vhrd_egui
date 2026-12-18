@@ -1,0 +1,5 @@
+error: `hidden-n` does not use `$count`; it uses $n (locales/en/*.ftl)
+ --> tests/cases/fail_wrong_variable.rs:4:37
+  |
+4 |     let _ = ve_i18n::t!("hidden-n", count = 3);
+  |                                     ^^^^^

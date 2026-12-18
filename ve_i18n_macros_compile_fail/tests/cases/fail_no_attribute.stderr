@@ -1,0 +1,5 @@
+error: `quit` has no attribute `quit.tooltip` in English (locales/en/*.ftl)
+ --> tests/cases/fail_no_attribute.rs:4:25
+  |
+4 |     let _ = ve_i18n::t!("quit.tooltip");
+  |                         ^^^^^^^^^^^^^^

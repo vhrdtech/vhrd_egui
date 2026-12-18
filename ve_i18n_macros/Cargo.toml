@@ -1,0 +1,21 @@
+[package]
+name = "ve_i18n_macros"
+description = "ve_i18n's macros: locales! embeds a crate's .ftl files, t! looks a message up and checks it against English at compile time"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", default-features = false, features = ["parsing", "printing", "proc-macro", "full"] }
+ve_i18n_ftl = { path = "../ve_i18n_ftl", version = "0.67" }
