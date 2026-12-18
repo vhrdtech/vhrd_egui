@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-18
+
 ### Added
 
 - `ve_i18n`: Fluent translations per crate, compile-checked `t!`, English fallback, pseudo-language, locale check test (I18N-1).
