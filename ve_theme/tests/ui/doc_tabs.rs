@@ -1,8 +1,9 @@
 //! The top bar's document tabs (CHR-38) driven through egui_kittest as a person would: pick, close by the
 //! close button and by a middle click, add, and the fold of the tabs that do not fit. The bar only reports;
-//! the harness plays the app and applies what it reports. Snapshots `doc_tabs_{dark,light}`: a wide bar with
-//! three tabs (one unsaved, one tagged and coloured) over a narrow one with the fold's menu open. After an intended visual
-//! change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_theme --test ui doc_tabs`.
+//! the harness plays the app and applies what it reports. The search field stays centred beside the tabs
+//! (CHR-42). Snapshots `doc_tabs_{dark,light}`: bars of 1600 points with no, one and three documents (one unsaved,
+//! one tagged and coloured) over a narrow one with the fold's menu open. After an intended visual change:
+//! `UPDATE_SNAPSHOTS=1 cargo test -p ve_theme --test ui doc_tabs`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -15,8 +16,8 @@ use ve_basics::BuildInfo;
 use ve_basics::actions::{Action, Actions};
 use ve_theme::Tokens;
 use ve_theme::topbar::{
-    Brand, Desktop, DocTab, DocTabs, Folded, Logo, MENU_LABEL, TopBar, TopBarSettings, close_label,
-    palette_action,
+    Brand, Desktop, DocTab, DocTabs, FIELD_LABEL, Folded, Logo, MENU_LABEL, TopBar, TopBarSettings,
+    close_label, palette_action,
 };
 
 const INFO: BuildInfo = BuildInfo {
@@ -30,6 +31,25 @@ const INFO: BuildInfo = BuildInfo {
 const NEW: &str = "New project";
 const STEP_DT: f32 = 0.05;
 const TOOLTIP_STEPS: usize = 16;
+/// A bar wide enough for the three documents' tabs beside the centred field.
+const ROOMY: f32 = 2400.0;
+/// A bar where the field stands centred, with the focused tab and the fold beside it.
+const WIDE: f32 = 1600.0;
+
+/// One bar of the harness: its width and how many of the app's documents it shows, from the first.
+#[derive(Clone, Copy)]
+struct Row {
+    width: f32,
+    docs: usize,
+}
+
+/// A bar of `width` with every document.
+fn all(width: f32) -> Row {
+    Row {
+        width,
+        docs: usize::MAX,
+    }
+}
 
 /// An open document as the app keeps it.
 #[derive(Clone)]
@@ -72,11 +92,11 @@ fn three() -> Vec<Doc> {
     ]
 }
 
-/// A harness drawing one bar per width in `widths`, stacked, over the app `docs` with `focused`.
+/// A harness drawing one bar per row of `rows`, stacked, over the app `docs` with `focused`.
 fn harness(
     docs: Vec<Doc>,
     focused: &str,
-    widths: &[f32],
+    rows: &[Row],
     theme: Theme,
 ) -> (Harness<'static>, Rc<RefCell<App>>) {
     let app = Rc::new(RefCell::new(App {
@@ -87,9 +107,9 @@ fn harness(
         folded: Vec::new(),
     }));
     let state = app.clone();
-    let widths = widths.to_vec();
-    let window = widths.iter().copied().fold(640.0, f32::max);
-    let mut acts: Vec<Actions> = widths
+    let rows = rows.to_vec();
+    let window = rows.iter().map(|r| r.width).fold(640.0, f32::max);
+    let mut acts: Vec<Actions> = rows
         .iter()
         .map(|_| {
             Actions::from_list([
@@ -101,7 +121,7 @@ fn harness(
         .collect();
     let settings = TopBarSettings::default();
     let mut h = Harness::builder()
-        .with_size(vec2(window, widths.len() as f32 * 52.0 + 8.0).max(vec2(0.0, 320.0)))
+        .with_size(vec2(window, rows.len() as f32 * 52.0 + 8.0).max(vec2(0.0, 320.0)))
         .with_step_dt(STEP_DT)
         .with_theme(theme)
         .build_ui(move |ui| {
@@ -111,7 +131,8 @@ fn harness(
             state.borrow_mut().folded.clear();
             ui.scope_builder(UiBuilder::new().max_rect(full), |ui| {
                 ui.spacing_mut().item_spacing.y = t.space.l;
-                for (i, (&w, acts)) in widths.iter().zip(acts.iter_mut()).enumerate() {
+                for (i, (row, acts)) in rows.iter().zip(acts.iter_mut()).enumerate() {
+                    let w = row.width;
                     ui.push_id(i, |ui| {
                         ui.allocate_ui(vec2(w, t.chrome.top_bar), |ui| {
                             ui.set_max_width(w);
@@ -123,7 +144,7 @@ fn harness(
                                     .kind("projects")
                                     .new_button(NEW)
                                     .focused(&app.focused);
-                                for d in &app.docs {
+                                for d in app.docs.iter().take(row.docs) {
                                     let mut tab = DocTab::new(&d.id, &d.name)
                                         .path("~/captures")
                                         .dirty(d.dirty);
@@ -198,8 +219,12 @@ fn click(h: &mut Harness<'_>, label: &str, role: Role) {
 
 #[test]
 fn a_click_on_a_tab_picks_it() {
-    let (mut h, app) = harness(three(), "a", &[1280.0], Theme::Dark);
-    assert_eq!(app.borrow().folded[0].tabs, 0, "three tabs fit 1280 points");
+    let (mut h, app) = harness(three(), "a", &[all(ROOMY)], Theme::Dark);
+    assert_eq!(
+        app.borrow().folded[0].tabs,
+        0,
+        "three tabs fit beside the field"
+    );
     let tab = h.query_by_label("rig.wwt").expect("the tab of rig.wwt");
     assert_eq!(tab.accesskit_node().toggled(), Some(Toggled::False));
     let focused = h
@@ -214,7 +239,7 @@ fn a_click_on_a_tab_picks_it() {
 
 #[test]
 fn the_close_button_and_a_middle_click_ask_to_close() {
-    let (mut h, app) = harness(three(), "a", &[1280.0], Theme::Dark);
+    let (mut h, app) = harness(three(), "a", &[all(ROOMY)], Theme::Dark);
     click(&mut h, &close_label("rig.wwt"), Role::Button);
     assert_eq!(app.borrow().closes, ["b"]);
     assert_eq!(app.borrow().focused, "a", "closing does not pick");
@@ -230,7 +255,7 @@ fn the_close_button_and_a_middle_click_ask_to_close() {
 
 #[test]
 fn the_new_button_asks_for_a_document() {
-    let (mut h, app) = harness(three(), "a", &[1280.0], Theme::Dark);
+    let (mut h, app) = harness(three(), "a", &[all(ROOMY)], Theme::Dark);
     click(&mut h, NEW, Role::Button);
     assert_eq!(app.borrow().news, 1);
     assert!(h.query_by_label("untitled-1").is_some());
@@ -238,7 +263,7 @@ fn the_new_button_asks_for_a_document() {
 
 #[test]
 fn a_tab_shows_its_path_state_and_tag_on_hover() {
-    let (mut h, _) = harness(three(), "a", &[1280.0], Theme::Dark);
+    let (mut h, _) = harness(three(), "a", &[all(ROOMY)], Theme::Dark);
     let p = h
         .query_by_label("field-test.wwt")
         .expect("tab")
@@ -255,11 +280,48 @@ fn a_tab_shows_its_path_state_and_tag_on_hover() {
     );
 }
 
+/// With no, one and three documents the search field stays a box centred on the bar, and the tabs end before
+/// it: one tab stands whole, of three the focused one stands with the fold beside it.
+#[test]
+fn the_field_stays_centred_beside_the_tabs() {
+    let rows: Vec<Row> = [0, 1, 3]
+        .into_iter()
+        .map(|docs| Row { width: WIDE, docs })
+        .collect();
+    let (h, app) = harness(three(), "c", &rows, Theme::Dark);
+    let fields: Vec<egui::Rect> = h
+        .query_all_by_label(FIELD_LABEL)
+        .map(|n| n.rect())
+        .collect();
+    assert_eq!(fields.len(), 3, "a field in every bar");
+    for f in &fields {
+        assert!(
+            (f.center().x - WIDE / 2.0).abs() < 1.0,
+            "the field is centred: {f:?}"
+        );
+    }
+    let folded: Vec<usize> = app.borrow().folded.iter().map(|f| f.tabs).collect();
+    assert_eq!(
+        folded,
+        [0, 0, 2],
+        "one tab stands whole; of three the focused one"
+    );
+    for name in ["bench-18nov2026.wwt", "field-test.wwt"] {
+        let tab = h.query_by_label(name).expect("a tab").rect();
+        let field = fields
+            .iter()
+            .find(|f| (f.center().y - tab.center().y).abs() < 1.0)
+            .expect("the field of the tab's bar");
+        assert!(tab.right() < field.left(), "{name} ends before the field");
+    }
+    assert!(h.query_by_label("2 more projects").is_some());
+}
+
 /// Narrow, the focused tab stays and the rest fold under a control that says what it holds; its menu lists
 /// every document and a pick there focuses it.
 #[test]
 fn tabs_that_do_not_fit_fold_into_a_menu_of_every_document() {
-    let (mut h, app) = harness(three(), "c", &[560.0], Theme::Dark);
+    let (mut h, app) = harness(three(), "c", &[all(560.0)], Theme::Dark);
     let folded = app.borrow().folded[0];
     assert_eq!(folded.tabs, 2, "{folded:?}");
     assert!(
@@ -286,7 +348,7 @@ fn tabs_that_do_not_fit_fold_into_a_menu_of_every_document() {
 /// Narrower still, the tabs leave the bar for a submenu of the menu button's menu, with the new entry.
 #[test]
 fn at_the_narrowest_the_tabs_are_a_submenu() {
-    let (mut h, app) = harness(three(), "a", &[130.0], Theme::Dark);
+    let (mut h, app) = harness(three(), "a", &[all(130.0)], Theme::Dark);
     let folded = app.borrow().folded[0];
     assert!(folded.tabs_in_menu, "{folded:?}");
     assert!(h.query_by_label(&close_label("rig.wwt")).is_none());
@@ -313,7 +375,19 @@ fn exact() -> SnapshotOptions {
 fn doc_tabs_snapshots() {
     let mut results = SnapshotResults::new();
     for (theme, name) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
-        let (mut h, _) = harness(three(), "b", &[1280.0, 640.0], theme);
+        let rows = [
+            Row {
+                width: WIDE,
+                docs: 0,
+            },
+            Row {
+                width: WIDE,
+                docs: 1,
+            },
+            all(WIDE),
+            all(640.0),
+        ];
+        let (mut h, _) = harness(three(), "b", &rows, theme);
         click(&mut h, "2 more projects", Role::Button);
         h.event(Event::PointerGone);
         h.run();

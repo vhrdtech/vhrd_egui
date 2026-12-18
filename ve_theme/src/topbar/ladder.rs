@@ -2,11 +2,12 @@
 //!
 //! As the bar narrows: the field shrinks to its middle width, the menu row becomes the menu button, the field
 //! shrinks to its minimum, the badge keeps only the version, the field becomes a search button, the document
-//! tabs fold behind a square button (until then they keep their least room and take what the bar leaves), the app's
-//! slot items fold into the menu (left slot from its end, then the right slot from the centre outwards), the
-//! breadcrumb folds, the wordmark goes while a logo carries the menu, then the search button, the global
-//! actions, the badge and the document tabs move into the menu, the word menu button becomes an icon button. Last the name is
-//! cut to the room left. Nothing is dropped: each part moves behind the menu button. A stretch of `drag` points stays free to move the window.
+//! tabs fold behind a square button (until then they keep their least room and take what is left before the
+//! field), the app's slot items fold into the menu (left slot from its end, then the right slot from the centre
+//! outwards), the breadcrumb folds, the wordmark goes while a logo carries the menu, then the search button,
+//! the global actions, the badge and the document tabs move into the menu, the word menu button becomes an icon
+//! button. Last the name is cut to the room left. Nothing is dropped: each part moves behind the menu button. A
+//! stretch of `drag` points stays free to move the window.
 
 /// The widths of every part, in points, as laid out at full size.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -387,8 +388,7 @@ mod tests {
                     w.wordmark_may_go = false;
                 }
                 if tabs {
-                    // The tabs take the field's place.
-                    (w.field_full, w.field_mid, w.field_min) = (0.0, 0.0, 0.0);
+                    // The tabs stand beside the field.
                     (w.tabs_min, w.tabs_fold) = (250.0, 64.0);
                 }
                 let p = plan(&w);
