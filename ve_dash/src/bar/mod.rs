@@ -175,8 +175,9 @@ impl<'a> BottomBar<'a> {
         }
     }
 
-    /// The content of the popover of the [`Item::popover`] with this `id`, drawn while it is open (and in the
-    /// fold's list while the item is folded).
+    /// The content of the popover of the [`Item::popover`] with this `id`, drawn while it is open, or of the
+    /// [`Item::slot`] with this `id`, drawn in its cell every frame; either in the fold's list while the item is
+    /// folded.
     pub fn content(mut self, id: impl Into<String>, add: impl FnMut(&mut Ui) + 'a) -> Self {
         self.contents.push((id.into(), Box::new(add)));
         self
@@ -282,6 +283,9 @@ impl<'a> BottomBar<'a> {
                 },
             );
             paint::cell(&painter, &m, cell, at.rect);
+            if matches!(cell.popover, Popover::Slot) {
+                draw_slot(ui, &m, cell, at.rect, &mut contents);
+            }
             if placed.get(i + 1).is_some_and(|n| n.right == at.right) {
                 paint::divider(&painter, &m, at.rect);
             }
@@ -296,10 +300,29 @@ impl<'a> BottomBar<'a> {
         }
         popover::context_menu(&bg, settings, &right, None);
         for ((cell, _), resp) in cells.iter().zip(&placed).zip(responses) {
-            resp.on_hover_text(cell.tooltip.clone());
+            // A slot's widgets carry their own tooltips.
+            if !matches!(cell.popover, Popover::Slot) {
+                resp.on_hover_text(cell.tooltip.clone());
+            }
         }
         out
     }
+}
+
+/// Draws the app's content of the slot `cell` into `rect`, inside the cell's padding.
+fn draw_slot(ui: &mut Ui, m: &Metrics, cell: &Cell, rect: Rect, contents: &mut Contents<'_>) {
+    let Some((_, add)) = contents.iter_mut().find(|(id, _)| *id == cell.id) else {
+        return;
+    };
+    let inner = rect.shrink2(vec2(m.pad(), 0.0));
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt(("ve_dash::slot", &cell.id))
+            .max_rect(inner)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    child.set_clip_rect(inner.intersect(ui.clip_rect()));
+    add(&mut child);
 }
 
 /// The first step of the ladder that fits `width`; the last step (everything folded) is taken whatever the
@@ -378,7 +401,12 @@ fn interact(ui: &Ui, m: &Metrics, bar_id: Id, cells: &[&Cell], placed: &[Placed]
             let nth = seen.entry((at.right, cell.id.as_str())).or_default();
             let id = bar_id.with(("item", at.right, &cell.id, *nth));
             *nth += 1;
-            let resp = ui.interact(at.rect, id, Sense::click());
+            // A slot's own widgets take the clicks on it.
+            let sense = match cell.popover {
+                Popover::Slot => Sense::hover(),
+                _ => Sense::click(),
+            };
+            let resp = ui.interact(at.rect, id, sense);
             let kind = match cell.popover {
                 Popover::Choice { .. } => WidgetType::ComboBox,
                 Popover::None => WidgetType::Label,

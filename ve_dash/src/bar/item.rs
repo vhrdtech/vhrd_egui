@@ -41,6 +41,10 @@ pub(super) enum ItemKind {
         options: Vec<String>,
         selected: usize,
     },
+    Slot {
+        name: String,
+        width: f32,
+    },
 }
 
 impl Item {
@@ -179,6 +183,20 @@ impl Item {
                 options,
                 selected,
             },
+        }
+    }
+
+    /// A cell `width` points wide that the app draws itself (CHR-44): the closure given to
+    /// [`super::BottomBar::content`] under the same id draws into it each frame, with the app's own widgets, tooltips
+    /// and clicks. `name` is what accessibility and the fold call it; folded, the fold's list shows `name` and the
+    /// closure draws under it. On either side.
+    pub fn slot(id: impl Into<String>, name: impl Into<String>, width: f32) -> Self {
+        let name = name.into();
+        Self {
+            id: id.into(),
+            tooltip: String::new(),
+            disabled: None,
+            kind: ItemKind::Slot { name, width },
         }
     }
 

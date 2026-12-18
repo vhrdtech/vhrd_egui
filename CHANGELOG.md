@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_dash`: `Item::slot`, a bottom bar cell the app draws with its own widgets (CHR-44).
+
 ## [0.66.0] - 2026-12-18
 
 ### Added

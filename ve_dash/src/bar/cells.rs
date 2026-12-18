@@ -44,6 +44,8 @@ pub(super) enum Popover {
     },
     /// The app's own content, drawn by its closure.
     Custom,
+    /// A cell the app draws itself (CHR-44): its closure draws into the cell, and into the fold's list while folded.
+    Slot,
     /// A choice: the options, one selected.
     Choice {
         options: Vec<String>,
@@ -81,6 +83,8 @@ pub(super) enum Seg {
     Bar {
         fraction: Option<f32>,
     },
+    /// Room the app draws in, this many points wide.
+    Room(f32),
 }
 
 pub(super) struct Cell {
@@ -98,15 +102,18 @@ pub(super) struct Cell {
 }
 
 impl Cell {
-    /// Shows a value only (a link, a recording, text, a readout): no click does anything, so it never looks like a
-    /// button.
+    /// Shows a value only (a link, a recording, text, a readout) or the app's own widgets (a slot): no click on the
+    /// cell itself does anything, so it never looks like a button.
     pub(super) fn is_value(&self) -> bool {
-        matches!(self.popover, Popover::None)
+        matches!(self.popover, Popover::None | Popover::Slot)
     }
 
     /// Opens a popover: a toggle of it.
     pub(super) fn opens(&self) -> bool {
-        !matches!(self.popover, Popover::None | Popover::Button { .. })
+        !matches!(
+            self.popover,
+            Popover::None | Popover::Button { .. } | Popover::Slot
+        )
     }
 }
 
@@ -166,6 +173,7 @@ impl Metrics {
             Seg::Light(_) | Seg::Recording { .. } => self.light_w(),
             Seg::Gap => self.gap(),
             Seg::Glyph(..) => self.icon(),
+            Seg::Room(w) => *w,
         }
     }
     /// A cell's width, whole pixels.
@@ -319,6 +327,13 @@ fn control(ui: &Ui, m: &Metrics, key: Id, it: &Item) -> Option<Cell> {
             cl.line = (label.clone(), value);
             cl
         }
+        ItemKind::Slot { name, width } => cell(
+            &it.id,
+            name.clone(),
+            tooltip,
+            vec![Seg::Room(width.max(0.0))],
+            Popover::Slot,
+        ),
         _ => return None,
     };
     cl.disabled.clone_from(&it.disabled);
@@ -359,7 +374,10 @@ fn left_items(ui: &Ui, m: &Metrics, inp: &Inputs, ladder: Ladder) -> Vec<Cell> {
                 (segs, format!("{word} {elapsed} {size}"))
             }
             ItemKind::Text(t) => (vec![text(ui, m, t, false, c.text)], t.clone()),
-            ItemKind::Button { .. } | ItemKind::Choice { .. } | ItemKind::Popover(_) => {
+            ItemKind::Button { .. }
+            | ItemKind::Choice { .. }
+            | ItemKind::Popover(_)
+            | ItemKind::Slot { .. } => {
                 out.extend(control(ui, m, key, it));
                 continue;
             }
@@ -542,7 +560,10 @@ fn right_cells(ui: &Ui, m: &Metrics, inp: &Inputs) -> Vec<Cell> {
                 t.clone(),
                 false,
             ),
-            ItemKind::Button { .. } | ItemKind::Choice { .. } | ItemKind::Popover(_) => {
+            ItemKind::Button { .. }
+            | ItemKind::Choice { .. }
+            | ItemKind::Popover(_)
+            | ItemKind::Slot { .. } => {
                 out.extend(control(ui, m, inp.key.with(("right", &it.id)), it));
                 continue;
             }

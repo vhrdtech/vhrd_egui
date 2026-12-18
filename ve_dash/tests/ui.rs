@@ -885,3 +885,6 @@ mod bar;
 
 #[path = "ui/bar_items.rs"]
 mod bar_items;
+
+#[path = "ui/bar_slot.rs"]
+mod bar_slot;

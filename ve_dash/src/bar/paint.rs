@@ -109,7 +109,7 @@ pub(super) fn cell(painter: &Painter, m: &Metrics, cell: &Cell, rect: Rect) {
                 }
             }
             Seg::Recording { paused: false } => recording(painter, m, centre),
-            Seg::Gap => {}
+            Seg::Gap | Seg::Room(_) => {}
             Seg::Glyph(g, color) => glyph(
                 &mut px,
                 m,

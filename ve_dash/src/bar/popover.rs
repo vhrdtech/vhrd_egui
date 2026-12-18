@@ -102,7 +102,7 @@ fn content(
         Popover::Messages => history(ui, m, data.messages, out, first),
         Popover::Jobs => job_list(ui, m, data.jobs, first),
         Popover::Fold(rows) => fold_list(ui, m, rows, data, out, first),
-        Popover::Custom => {
+        Popover::Custom | Popover::Slot => {
             if let Some((_, add)) = data.contents.iter_mut().find(|(id, _)| id == own.id) {
                 add(ui);
             } else {

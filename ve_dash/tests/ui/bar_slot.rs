@@ -1,0 +1,119 @@
+//! A bar cell the app draws itself (CHR-44): its widgets sit in the cell and take their own clicks, the cell
+//! reports none, and folded, the fold lists the slot by name with its widgets under it.
+
+use egui::{Theme, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use ve_dash::{BarOutput, BarSettings, BottomBar, Item, Jobs, Messages};
+use ve_theme::Tokens;
+
+/// The slot's width, points.
+const SLOT_PX: f32 = 120.0;
+
+struct App {
+    settings: BarSettings,
+    jobs: Jobs,
+    messages: Messages,
+    picks: u32,
+    out: Option<BarOutput>,
+}
+
+impl App {
+    fn bar(&mut self, ui: &mut egui::Ui) {
+        let bar_h = Tokens::of_ui(ui).chrome.bottom_bar;
+        ui.add_space(ui.available_height() - bar_h);
+        let picks = &mut self.picks;
+        let out = BottomBar::new(&mut self.settings, &self.jobs, &self.messages)
+            .left(Item::text("Connected to dev0"))
+            .right(Item::slot("tools", "View tools", SLOT_PX))
+            .right(Item::readout("frame", "frame", "4.2 ms", 7))
+            .content("tools", move |ui| {
+                if ui.button("Pick").on_hover_text("Pick a tool").clicked() {
+                    *picks += 1;
+                }
+            })
+            .show(ui);
+        self.out = Some(out);
+    }
+
+    fn item(&self, id: &str) -> Option<egui::Rect> {
+        let out = self.out.as_ref().expect("the bar ran");
+        out.items.iter().find(|(i, _)| i == id).map(|(_, r)| *r)
+    }
+}
+
+fn harness(width: f32) -> Harness<'static, App> {
+    let mut h = Harness::builder()
+        .with_size(vec2(width, 320.0))
+        .with_theme(Theme::Dark)
+        .build_ui_state(
+            |ui, app: &mut App| app.bar(ui),
+            App {
+                settings: BarSettings::default(),
+                jobs: Jobs::default(),
+                messages: Messages::default(),
+                picks: 0,
+                out: None,
+            },
+        );
+    ve_theme::setup(&h.ctx);
+    ve_dash::reset_steady(&h.ctx);
+    h.run();
+    h
+}
+
+/// The app's button sits inside the slot's cell, as wide as asked, and its click is the app's alone.
+#[test]
+fn a_slot_holds_the_apps_widgets() {
+    let mut h = harness(900.0);
+    let cell = h.state().item("tools").expect("the slot is on the bar");
+    assert!(
+        cell.width() >= SLOT_PX,
+        "the cell holds the asked width: {cell:?}"
+    );
+    let button = h.get_by_label("Pick").rect();
+    assert!(cell.contains(button.center()), "{button:?} inside {cell:?}");
+    h.get_by_label("Pick").click();
+    h.run();
+    assert_eq!(h.state().picks, 1);
+    assert_eq!(
+        h.state().out.as_ref().and_then(|o| o.clicked.clone()),
+        None,
+        "the bar reports no click of its own"
+    );
+}
+
+/// A click on the slot's empty part is no click of the bar's.
+#[test]
+fn a_slot_cell_is_no_button() {
+    let mut h = harness(900.0);
+    let cell = h.state().item("tools").expect("the slot is on the bar");
+    let pos = egui::pos2(cell.right() - 4.0, cell.center().y);
+    h.hover_at(pos);
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    h.run();
+    let out = h.state().out.as_ref().expect("the bar ran");
+    assert_eq!(out.clicked, None);
+    assert_eq!(h.state().picks, 0);
+}
+
+/// Narrow, the slot folds: the fold lists it by name and its widgets still work there.
+#[test]
+fn a_folded_slot_keeps_its_widgets() {
+    let mut h = harness(160.0);
+    assert!(h.state().item("tools").is_none(), "the slot folded");
+    assert!(h.query_by_label("Pick").is_none());
+    h.get_by_label_contains("more items").click();
+    h.run();
+    h.get_by_label("View tools");
+    h.get_by_label("Pick").click();
+    h.run();
+    assert_eq!(h.state().picks, 1);
+}

@@ -3131,6 +3131,13 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_theme/src/topbar/tabs.rs`, `menus.rs` (`doc_tab_menu`). Test: `ve_shell/tests/it/doc_tabs.rs`
     (`a_tab_menu_entry_comes_back_with_its_document`).
   - A document folded out of the bar has no context menu yet; its entry in the fold's menu only picks it.
+- ✅ **CHR-44 bar-slot**: a bottom bar cell the app draws itself, for a widget's own controls on the app's bar (a
+  timeline's readout and tools when it is the window's only one). `Item::slot(id, name, width)` on either side; the
+  closure of `BottomBar::content` (`Slots::bottom_content` in the shell) under the same id draws into the cell every
+  frame. The cell takes no click of its own and shows no tooltip: the app's widgets carry theirs. Folded, the fold
+  lists the slot by `name` with its widgets under it.
+  - Code: `ve_dash/src/bar/` (`ItemKind::Slot`, `Popover::Slot`, `draw_slot`). Tests: `ve_dash/tests/ui/bar_slot.rs`
+    (`a_slot_holds_the_apps_widgets`, `a_slot_cell_is_no_button`, `a_folded_slot_keeps_its_widgets`).
 
 ## Bit layouts (`BITS`)
 

@@ -257,7 +257,8 @@ impl<'a> Slots<'a> {
         self
     }
 
-    /// The content of the popover of the bottom bar's `Item::popover` with this `id`.
+    /// The content of the popover of the bottom bar's `Item::popover` with this `id`, or of the cell of its
+    /// `Item::slot` with this `id` (CHR-44).
     pub fn bottom_content(mut self, id: impl Into<String>, add: impl FnMut(&mut Ui) + 'a) -> Self {
         self.bottom_contents.push((id.into(), Box::new(add)));
         self
