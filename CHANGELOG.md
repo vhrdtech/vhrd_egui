@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - `ve_theme`: with document tabs the search field stays centred; the tabs stand left of it (CHR-42).
+- `ve_shell`, `ve_frame`: the dock meets the top bar, side panels and window edges, with no 8-point margin (CHR-43).
 
 ## [0.66.0] - 2026-12-18
 

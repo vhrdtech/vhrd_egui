@@ -102,7 +102,7 @@ pub use view::{
 
 use std::time::Duration;
 
-use egui::{CentralPanel, Ui};
+use egui::{CentralPanel, Frame, Ui};
 use ve_basics::actions::{Action, Actions, Fired, Source};
 use ve_basics::perf::{Readout, Recorder, Shown};
 use ve_basics::trim::{self, Owned, PartBytes, TrimLevel, TrimReport};
@@ -962,29 +962,36 @@ impl Shell {
         }
 
         let splits = &mut self.state.splits;
-        CentralPanel::default().show(ui, |ui| {
+        // The body's dock meets the panels, the bars and the window's edges (CHR-43); the app's own centre
+        // keeps the theme's margin.
+        let margin = ve_theme::Tokens::of_ui(ui).space.m;
+        let panel = Frame::central_panel(ui.style()).inner_margin(0.0);
+        CentralPanel::default().frame(panel).show(ui, |ui| {
             let free = centre.is_none();
             // The app's centre is a part of the return's warming (CHR-32), each side of a split one.
             let part = |ui: &mut Ui, salt: &str, add: slots::DrawOnce<'_>| {
                 resume::part(ui, egui::Id::new(("ve_shell.centre", salt)), add);
             };
-            match centre {
-                Some(Centre::One(add)) => part(ui, "one", add),
-                Some(Centre::Split {
-                    key,
-                    split,
-                    first,
-                    second,
-                }) => {
-                    let state = splits.entry(key.to_owned()).or_default();
-                    split.show(
-                        ui,
-                        state,
-                        Box::new(move |ui: &mut Ui| part(ui, "first", first)),
-                        Box::new(move |ui: &mut Ui| part(ui, "second", second)),
-                    );
-                }
-                None => {}
+            if let Some(centre) = centre {
+                Frame::NONE
+                    .inner_margin(margin)
+                    .show(ui, |ui| match centre {
+                        Centre::One(add) => part(ui, "one", add),
+                        Centre::Split {
+                            key,
+                            split,
+                            first,
+                            second,
+                        } => {
+                            let state = splits.entry(key.to_owned()).or_default();
+                            split.show(
+                                ui,
+                                state,
+                                Box::new(move |ui: &mut Ui| part(ui, "first", first)),
+                                Box::new(move |ui: &mut Ui| part(ui, "second", second)),
+                            );
+                        }
+                    });
             }
             if !hidden {
                 body.centre(ui, rec.as_ref(), free);

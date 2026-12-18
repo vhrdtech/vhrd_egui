@@ -3139,6 +3139,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_theme/src/topbar/mod.rs` (`lay_out_centre`). Tests: `ve_theme/tests/ui/doc_tabs.rs`
     (`the_field_stays_centred_beside_the_tabs`, snapshots `doc_tabs_{dark,light}` with no, one and three
     documents).
+- ✅ **CHR-43 dock-meets-edges**: the body's dock fills the centre to its edges: its tab row starts right under
+  the top bar, at the side panel's or rail's edge, and reaches the window's right edge and the bottom bar. The
+  centre drew egui's 8-point margin around it.
+  - An app's own centre (`Slots::centre`, a split) keeps a margin of `Space::m`. An OS window of the dock meets its
+    edges the same way.
+  - Code: `ve_shell/src/lib.rs` (the centre panel), `ve_frame/src/dock.rs` (`show_viewports`). Test:
+    `ve_app/tests/ui.rs` (`a_docked_panel_meets_the_side_panel_and_the_window_edges`, snapshots `shell`,
+    `shell_tokyo_night`, `views_half_warm`).
 
 ## Bit layouts (`BITS`)
 
