@@ -1574,6 +1574,11 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - Code: `ve_frame/src/dock.rs`, `ve_frame/src/menu.rs`, `ve_frame/src/state.rs`, `ve_app/src/body.rs`.
   - Tests: `dock::tests` (`a_widget_alone_has_an_os_window_of_its_own`, `scoped_docks_have_window_ids_of_their_own`);
     `ve_app/tests/ui.rs` (`widget_takes_an_os_window_of_its_own_and_comes_back`).
+- ✅ **FRM-24 flush-body**: a frame whose body meets its edges, with no padding, for a body that draws to its edges
+  (a timeline, a plot, a map). `WidgetFrame::flush(true)`; a widget asks for it with `FrameSpec::flush`, which
+  `ve_app` passes on. A hexagon keeps its padding.
+  - Code: `ve_frame/src/frame.rs` (`body_pad`), `ve_widget/src/lib.rs`, `ve_app/src/tiles.rs`.
+  - Tests: `ve_demo/tests/it/frame.rs` (`a_flush_frame_gives_its_body_the_whole_place`).
 - 📋 **FRM-22 drag-between-windows**: drag a tile from one OS window's grid into another's. egui_tiles drags only
   inside one `Tree`, and each OS window has a tree and a pointer of its own: the drop needs a target that the
   other viewport sees while the drag runs in the first. Today the ☰ menu moves it (FRM-7, FRM-21).

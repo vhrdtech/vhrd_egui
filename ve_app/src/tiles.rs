@@ -343,7 +343,11 @@ impl Spec {
             None => f.id_salt(("ve_app", id.0)),
             Some(scope) => f.id_salt(("ve_app", id.0, scope)),
         };
-        f = f.moves(&self.moves).about(&spec.about).scroll(spec.scroll);
+        f = f
+            .moves(&self.moves)
+            .about(&spec.about)
+            .scroll(spec.scroll)
+            .flush(spec.flush);
         if let Some((status, why)) = &spec.led {
             f = f.led(*status, why);
         }

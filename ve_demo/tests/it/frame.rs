@@ -1887,3 +1887,38 @@ fn snapshot_playground_pair_dark() {
 fn snapshot_playground_pair_light() {
     playground_pair(egui::Theme::Light, "playground_pair_light");
 }
+
+/// A bare frame that fills its place, as a tile's, with or without `flush`, in a `Ui` 400 by 300.
+fn tile_frame(flush: bool) -> Harness<'static, ve_frame::FrameState> {
+    let mut h = Harness::builder()
+        .with_size(vec2(400.0, 300.0))
+        .build_ui_state(
+            move |ui, state: &mut ve_frame::FrameState| {
+                ve_frame::WidgetFrame::new("timeline")
+                    .fill(true)
+                    .bare(true)
+                    .header_shown(false)
+                    .flush(flush)
+                    .show(ui, state, |ui, _| {
+                        ui.allocate_space(ui.available_size());
+                    });
+            },
+            ve_frame::FrameState::default(),
+        );
+    h.run();
+    h
+}
+
+/// A flush frame gives its body the whole place: the body meets the frame's edges (FRM-24). Without it the body
+/// keeps the 8 pt padding on every side.
+#[test]
+fn a_flush_frame_gives_its_body_the_whole_place() {
+    let rects = |h: &Harness<'_, ve_frame::FrameState>| {
+        let drawn = h.state().drawn_rect().expect("drawn");
+        (drawn, h.state().body_rect().expect("a body"))
+    };
+    let (drawn, body) = rects(&tile_frame(true));
+    assert_eq!(body, drawn, "the body meets the frame's edges");
+    let (drawn, body) = rects(&tile_frame(false));
+    assert_eq!(body, drawn.shrink(8.0), "the usual padding");
+}

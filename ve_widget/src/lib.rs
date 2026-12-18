@@ -30,6 +30,9 @@ pub struct FrameSpec {
     /// Let the body scroll on these axes when it wants more than its place gives (a tile, a small window);
     /// off on both by default (`ve_frame::WidgetFrame::scroll`).
     pub scroll: egui::Vec2b,
+    /// The body meets the frame's edges, with no padding around it, for a body that draws to its edges (a
+    /// timeline, a plot); off by default (`ve_frame::WidgetFrame::flush`).
+    pub flush: bool,
 }
 
 #[typetag::serde(tag = "type")]
