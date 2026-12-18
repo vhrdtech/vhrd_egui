@@ -159,6 +159,7 @@ pub struct WidgetFrame<'a> {
     hex_sides: Vec<(HexFace, Vec<SideItem>)>,
     fill: bool,
     bare: bool,
+    flush: bool,
     title_shown: bool,
     header_shown: bool,
     hex_wings: bool,
@@ -201,6 +202,7 @@ impl<'a> WidgetFrame<'a> {
             hex_sides: Vec::new(),
             fill: false,
             bare: false,
+            flush: false,
             title_shown: true,
             header_shown: true,
             hex_wings: false,
@@ -332,6 +334,13 @@ impl<'a> WidgetFrame<'a> {
     /// No background and border of its own, for a place that has them already (a tile).
     pub fn bare(mut self, bare: bool) -> Self {
         self.bare = bare;
+        self
+    }
+
+    /// The body meets the frame's edges, with no padding around it, for a body that draws to its edges (a
+    /// timeline, a plot, a map). A hexagon keeps its padding.
+    pub fn flush(mut self, flush: bool) -> Self {
+        self.flush = flush;
         self
     }
 
@@ -499,8 +508,10 @@ impl<'a> WidgetFrame<'a> {
         let border = if self.bare { 0.0 } else { 1.0 };
         // What the body can have of the room the frame was given.
         let room = vec2(
-            finite(avail.x - 2.0 * border - learned.sides_w - 2.0 * PAD),
-            finite(avail.y - 2.0 * border - self.header_h() - learned.footer_h - 2.0 * PAD),
+            finite(avail.x - 2.0 * border - learned.sides_w - 2.0 * self.body_pad()),
+            finite(
+                avail.y - 2.0 * border - self.header_h() - learned.footer_h - 2.0 * self.body_pad(),
+            ),
         );
         let shape = self.shape;
         let sized = (floating && state.window_size.is_some())
@@ -718,6 +729,15 @@ impl<'a> WidgetFrame<'a> {
         !self.hex_wings && !self.hex_sides.is_empty()
     }
 
+    /// The space around a rectangle's body: none for a flush frame, else the usual padding.
+    fn body_pad(&self) -> f32 {
+        if self.flush && self.shape == Shape::Rect {
+            0.0
+        } else {
+            PAD
+        }
+    }
+
     /// The space left and right of a hexagon's body: the usual padding, or what its side bars need. A bar
     /// reaches furthest toward the body where it meets the header or the footer.
     fn hex_pad(&self) -> f32 {
@@ -764,7 +784,8 @@ impl<'a> WidgetFrame<'a> {
         let header_h = self.header_h();
         let border = if self.bare { 0.0 } else { 1.0 };
         // The body may be narrower than the header needs: the rest is left empty beside it.
-        let least_w = (header_min - learned.sides_w - 2.0 * PAD).max(0.0);
+        let pad = self.body_pad();
+        let least_w = (header_min - learned.sides_w - 2.0 * pad).max(0.0);
         let plan = BodyPlan::new(
             self.sizes.as_ref(),
             (state.size, state.height),
@@ -805,14 +826,20 @@ impl<'a> WidgetFrame<'a> {
             let mid = ui.horizontal_top(|ui| {
                 if fill {
                     // the footer stays at the bottom whatever the body takes
-                    ui.set_min_height(room.y + 2.0 * PAD);
+                    ui.set_min_height(room.y + 2.0 * pad);
                 }
                 if let Some(add) = left {
                     let r = side_ui(ui, spacing, add);
                     sides_w += r.width();
                     dividers.push(r.right());
                 }
-                let shown = plan.show(ui, spacing, (size, height), (scroll, room, fill), body);
+                let shown = plan.show(
+                    ui,
+                    (spacing, pad),
+                    (size, height),
+                    (scroll, room, fill),
+                    body,
+                );
                 let body_rect = shown.rect;
                 let spare = least_w - body_rect.width();
                 if spare > 0.0 {
@@ -2052,7 +2079,7 @@ impl BodyPlan {
     fn show<R>(
         self,
         ui: &mut Ui,
-        spacing: Vec2,
+        (spacing, pad): (Vec2, f32),
         (size, height): (Size, Height),
         (scroll, room, held): (Vec2b, Vec2, bool),
         body: impl FnOnce(&mut Ui, &BodyArea) -> R,
@@ -2074,7 +2101,7 @@ impl BodyPlan {
                 f32::INFINITY
             }
         };
-        let out = Frame::new().inner_margin(PAD).show(ui, |ui| {
+        let out = Frame::new().inner_margin(pad).show(ui, |ui| {
             ui.spacing_mut().item_spacing = spacing;
             match self {
                 Self::Exact(exact) => {

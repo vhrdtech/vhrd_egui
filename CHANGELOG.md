@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_frame`, `ve_widget`: `WidgetFrame::flush` and `FrameSpec::flush`: the body meets the frame's edges, no padding (FRM-24).
+
 ## [0.67.1] - 2026-12-18
 
 ### Fixed
