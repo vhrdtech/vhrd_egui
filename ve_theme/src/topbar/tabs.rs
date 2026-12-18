@@ -124,8 +124,8 @@ pub struct DocMenuPick {
     pub entry: String,
 }
 
-/// The open documents as tabs in the top bar ([`super::TopBar::documents`]), in the centre where the command
-/// field shows one document; the field becomes the search button beside them.
+/// The open documents as tabs in the top bar ([`super::TopBar::documents`]), between the menus and the
+/// command field, which stays centred.
 ///
 /// ```ignore
 /// let mut tabs = DocTabs::new().kind("projects").new_button("New project");

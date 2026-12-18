@@ -3090,8 +3090,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `ve_shell/tests/it/tools.rs` (snapshots `tools_rail_{dark,light}`), `ve_theme/tests/props/panel_views.rs`
     (`a_tool_fills_an_empty_panel_and_its_hide_button_closes_it`).
 
-- 🚧 **CHR-38 document-tabs**: the open documents as tabs in the top bar's centre, where the command field shows
-  one document; the field becomes the search button beside them.
+- 🚧 **CHR-38 document-tabs**: the open documents as tabs in the top bar, between the menus and the command
+  field, which stays centred (CHR-42).
   - A tab: name (cut in the middle), unsaved dot, a colour band along its top, a short tag (`read-only`) whose
     reason shows on hover with the path, a close button. The focused tab is raised. A `+` after the tabs asks
     for a new document, labelled by the app.
@@ -3138,6 +3138,22 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   lists the slot by `name` with its widgets under it.
   - Code: `ve_dash/src/bar/` (`ItemKind::Slot`, `Popover::Slot`, `draw_slot`). Tests: `ve_dash/tests/ui/bar_slot.rs`
     (`a_slot_holds_the_apps_widgets`, `a_slot_cell_is_no_button`, `a_folded_slot_keeps_its_widgets`).
+
+- ✅ **CHR-42 search-beside-tabs**: with document tabs the command field stays a full box centred on the bar; the
+  tabs take the room between the left group and the field, and fold what does not fit there.
+  - The field moves right only when not even the tabs' square fold button fits on its left; the drag stretch
+    stays free on its right. Narrower, the ladder shrinks the field and turns it into the search button as before.
+  - Code: `ve_theme/src/topbar/mod.rs` (`lay_out_centre`). Tests: `ve_theme/tests/ui/doc_tabs.rs`
+    (`the_field_stays_centred_beside_the_tabs`, snapshots `doc_tabs_{dark,light}` with no, one and three
+    documents).
+- ✅ **CHR-43 dock-meets-edges**: the body's dock fills the centre to its edges: its tab row starts right under
+  the top bar, at the side panel's or rail's edge, and reaches the window's right edge and the bottom bar. The
+  centre drew egui's 8-point margin around it.
+  - An app's own centre (`Slots::centre`, a split) keeps a margin of `Space::m`. An OS window of the dock meets its
+    edges the same way.
+  - Code: `ve_shell/src/lib.rs` (the centre panel), `ve_frame/src/dock.rs` (`show_viewports`). Test:
+    `ve_app/tests/ui.rs` (`a_docked_panel_meets_the_side_panel_and_the_window_edges`, snapshots `shell`,
+    `shell_tokyo_night`, `views_half_warm`).
 
 ## Bit layouts (`BITS`)
 

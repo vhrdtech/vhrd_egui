@@ -1,7 +1,7 @@
 //! The top bar every vhrd egui app shares (CHR-8, app-chrome.md section A): a layout of slots, left to
-//! right: window controls on macOS, the brand (logo and name), the menus, the app's left slot, the command
-//! field or the document tabs ([`DocTabs`], CHR-38) in the centre (optional), the app's right slot, the build badge, the global actions, window
-//! controls on Windows and other stacking desktops.
+//! right: window controls on macOS, the brand (logo and name), the menus, the app's left slot, the document
+//! tabs ([`DocTabs`], CHR-38) and the command field in the centre (both optional), the app's right slot, the
+//! build badge, the global actions, window controls on Windows and other stacking desktops.
 //!
 //! ```ignore
 //! let brand = Brand::new("eventfull", &self.build).logo(Logo::Placeholder("ef"));
@@ -306,10 +306,10 @@ impl<'a> TopBar<'a> {
         self
     }
 
-    /// The open documents as tabs in the centre (CHR-38), in place of the command field and of the one
-    /// document of [`Self::document`], which is then not shown; with [`FieldMode::Document`] or
-    /// [`FieldMode::Search`] the search button stands beside them. Tabs that do not fit fold into a menu of
-    /// every document; what the person did comes back in [`TopBarOutput::documents`].
+    /// The open documents as tabs (CHR-38), between the left group and the command field, which stays
+    /// centred (CHR-42); the one document of [`Self::document`] is then not shown, and the field shows its
+    /// hint. Tabs that do not fit fold into a menu of every document; what the person did comes back in
+    /// [`TopBarOutput::documents`].
     pub fn documents(mut self, tabs: DocTabs<'a>) -> Self {
         self.documents = Some(tabs);
         self
@@ -431,8 +431,7 @@ impl<'a> TopBar<'a> {
         let c = &t.chrome;
         let style = self.settings.menu_style;
         let has_logo = !matches!(self.brand.logo, Logo::None);
-        let wants_field = style != MenuStyle::Classic && self.settings.field != FieldMode::None;
-        let has_field = wants_field && self.documents.is_none();
+        let has_field = style != MenuStyle::Classic && self.settings.field != FieldMode::None;
         let (tabs_min, tabs_fold) = self
             .documents
             .as_ref()
@@ -497,7 +496,7 @@ impl<'a> TopBar<'a> {
             field_min: if has_field { c.field_width_min } else { 0.0 },
             tabs_min,
             tabs_fold,
-            search_button: if wants_field || style == MenuStyle::Classic {
+            search_button: if has_field || style == MenuStyle::Classic {
                 cx.square_width()
             } else {
                 0.0
@@ -734,8 +733,11 @@ impl<'a> TopBar<'a> {
         }
     }
 
-    /// The centre between `left_end` and `rx`: the field, or style A's title. The field is centred on the
-    /// window unless that leaves no stretch of `drag` points free on either side; then it moves left.
+    /// The centre between `left_end` and `rx`: the document tabs, the field, or style A's title. The field is
+    /// centred on the window. The tabs stand between the left group and the field and fold what does not fit
+    /// there; the field moves right only when the tabs, all folded, have no room. Without tabs, the field moves
+    /// left when centred leaves no stretch of `drag` points free on either side. With tabs, that stretch stays
+    /// free on the field's right.
     #[expect(
         clippy::too_many_arguments,
         reason = "the layout pass reads every input of the bar"
@@ -751,23 +753,31 @@ impl<'a> TopBar<'a> {
         out: &mut TopBarOutput,
     ) {
         let style = self.settings.menu_style;
-        if let Some(docs) = self.documents.as_ref().filter(|_| plan.tabs > 0.0) {
-            // The tabs start after the left group; the drag stretch stays free after them.
-            let x1 = rx - w.gap - w.drag;
-            out.folded.tabs = tabs::show(ui, cx, docs, left_end + w.gap, x1, &mut out.documents);
-        } else if plan.field > 0.0 {
-            let lo = left_end + w.gap;
-            let hi = rx - w.gap - plan.field;
+        let tabs = self.documents.is_some() && plan.tabs > 0.0;
+        let tabs_x0 = left_end + w.gap;
+        // Where the tabs end: before the field, or before the drag stretch without one.
+        let mut tabs_x1 = rx - w.gap - w.drag;
+        if plan.field > 0.0 {
+            let (lo, hi) = if tabs {
+                (
+                    tabs_x0 + w.tabs_fold + w.gap,
+                    rx - w.gap - plan.field - w.drag,
+                )
+            } else {
+                (tabs_x0, rx - w.gap - plan.field)
+            };
             let mut fx = (cx.rect.center().x - plan.field / 2.0).clamp(lo, hi.max(lo));
             let free = |fx: f32| (fx - lo).max(hi - fx);
-            if free(fx) < w.drag {
+            if !tabs && free(fx) < w.drag {
                 fx = lo;
             }
+            tabs_x1 = fx - w.gap;
             let doc = (self.settings.field == FieldMode::Document
-                && style == MenuStyle::RowAndField)
-                .then_some(self.document)
-                .flatten()
-                .map(|d| (d.name, d.path, d.dirty));
+                && style == MenuStyle::RowAndField
+                && self.documents.is_none())
+            .then_some(self.document)
+            .flatten()
+            .map(|d| (d.name, d.path, d.dirty));
             let keys = parts::palette_keys(ui.ctx(), self.actions.as_deref());
             let r = cx.field(ui, fx, plan.field, doc, &keys);
             if r.clicked() {
@@ -775,11 +785,14 @@ impl<'a> TopBar<'a> {
             }
             out.palette_from = Some((r, true));
         } else if style == MenuStyle::Classic
+            && !tabs
             && let Some(doc) = self.document
         {
             // The title keeps the drag stretch free on its right.
-            let x1 = rx - w.gap - w.drag;
-            cx.title(ui, left_end + w.gap, x1, doc.name, doc.path, doc.dirty);
+            cx.title(ui, tabs_x0, tabs_x1, doc.name, doc.path, doc.dirty);
+        }
+        if let Some(docs) = self.documents.as_ref().filter(|_| tabs) {
+            out.folded.tabs = tabs::show(ui, cx, docs, tabs_x0, tabs_x1, &mut out.documents);
         }
     }
 

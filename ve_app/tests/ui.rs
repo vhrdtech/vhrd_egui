@@ -1056,3 +1056,36 @@ fn a_trim_reaches_the_widgets_and_the_app() {
             .is_some_and(|r| r.level == TrimLevel::Pressure)
     );
 }
+
+/// A docked panel meets the chrome (CHR-43): its tab row starts under the top bar and at the side panel's edge,
+/// and its controls reach the window's right edge, with no margin of the centre between.
+#[test]
+fn a_docked_panel_meets_the_side_panel_and_the_window_edges() {
+    let mut h = harness(options());
+    h.run();
+    let rect = |label: &str| {
+        h.query_all_by_label(label)
+            .next()
+            .unwrap_or_else(|| panic!("no {label}"))
+            .rect()
+    };
+    let edge = rect("Resize Navigation");
+    let tab = rect("Note");
+    assert_eq!(
+        tab.top(),
+        edge.top(),
+        "the tab row starts under the top bar"
+    );
+    assert_eq!(
+        tab.left(),
+        edge.center().x,
+        "the tab row starts at the panel's edge"
+    );
+    let add = rect("Open a widget here");
+    let gap = h.ctx.content_rect().right() - add.right();
+    let s = ve_theme::Tokens::dark().space.s;
+    assert!(
+        gap <= s,
+        "the tab row reaches the window's edge: {gap} points left"
+    );
+}

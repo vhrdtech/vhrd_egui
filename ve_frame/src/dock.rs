@@ -442,7 +442,11 @@ impl<W> Dock<W> {
                     add(self, ui, slot);
                     false
                 } else {
-                    egui::CentralPanel::default().show(ui, |ui| add(self, ui, slot));
+                    // The window's tiles or widget meet its edges (CHR-43).
+                    let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
+                    egui::CentralPanel::default()
+                        .frame(panel)
+                        .show(ui, |ui| add(self, ui, slot));
                     if let Some(id) = alone {
                         self.keep_window(ui.ctx(), id);
                     }
