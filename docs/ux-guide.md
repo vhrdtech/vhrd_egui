@@ -211,10 +211,10 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Updates install only when the person asks, and older versions stay selectable.
   - Why: a bench tool that changes mid-measurement ruins the measurement.
   - Example: the app menu says "0.33 is out: Update…" and the version list keeps 0.31 and 0.32.
-- 🔜 **One modal layer.** [from Zed's workspace modal layer]
+- **One modal layer.** [from Zed's workspace modal layer]
   - A dialog, picker or confirm shows on top in one place, takes keyboard focus, closes with Escape or a click outside, and returns a typed result.
-  - Why: every app builds its own modal today, each closing differently.
-  - Example: `ve_app` opens a confirm and gets back `Confirm::Yes`.
+  - Why: every app builds its own modal otherwise, each closing differently.
+  - Example: the import question shows as a `ve_theme::Dialog` and gets back `DialogOutcome::Answer(Import::Go)`.
 - 🔜 **Settings forms are made from the settings schema.** [; house rule "every tunable is a setting"]
   - Typed layered settings in `ve_settings`, the form generated from the schema with the disabled-says-why and nothing-hidden rules, the same schema the config portal uses.
   - Why: no form written by hand per setting, and the app and the portal never disagree.

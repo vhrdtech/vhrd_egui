@@ -107,6 +107,11 @@ impl ActionButton {
         self
     }
 
+    /// Whether Enter in a [`crate::Dialog`] answers with it: a primary button that is on.
+    pub(crate) fn answers_enter(&self) -> bool {
+        self.role == ButtonRole::Primary && self.disabled_because.is_none()
+    }
+
     /// The name a screen reader and a test find it by: the icon's name, else the text.
     fn label(&self) -> &str {
         self.name.as_deref().unwrap_or(&self.text)

@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: `Dialog`, the one modal layer: title, body, buttons with typed answers; Escape or outside dismisses (THM-53).
+
 ## [0.68.0] - 2026-12-18
 
 ### Added

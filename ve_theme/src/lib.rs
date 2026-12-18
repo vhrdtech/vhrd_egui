@@ -17,7 +17,8 @@
 //!   toolbar, muted label, badge — each with its tooltip (THM-4).
 //! - [`ActionButton`]: a plain, primary, danger or icon button with its tooltip, off with the reason it says
 //!   (THM-49). [`ConfirmButton`]: a button that asks in place, with Cancel and a crit confirm, before it throws
-//!   work away (THM-51).
+//!   work away (THM-51). [`Dialog`]: the one modal layer, a question over the window that closes with a typed
+//!   answer (THM-53).
 //! - [`EmptyState`]: a view with nothing to show: a title, what will appear, the actions that fill it (THM-47).
 //! - [`ColorSource`]: where the colours come from, a setting: the desktop theme (omarchy's `colors.toml`,
 //!   [`DesktopColors`], [`Tokens::with_desktop`]), the brand, or a fixed accent ([`Tokens::with_accent`]);
@@ -66,6 +67,7 @@ pub mod command_palette;
 mod confirm_button;
 pub mod contrast;
 mod desktop;
+mod dialog;
 mod empty_state;
 #[cfg(feature = "fonts")]
 mod fonts;
@@ -97,6 +99,7 @@ pub use action_button::{ActionButton, ButtonRole};
 pub use checklist::checklist_item;
 pub use confirm_button::{CONFIRM_CANCEL, ConfirmButton, ConfirmResponse};
 pub use desktop::{ColorSource, DesktopColors, parse_hex, to_hex};
+pub use dialog::{Answers, DIALOG_WIDTH, Dialog, DialogOutcome};
 pub use empty_state::{EMPTY_STATE_WIDTH_MAX, EmptyAction, EmptyState, EmptyStateResponse};
 #[cfg(all(feature = "fonts", feature = "phosphor"))]
 pub use fonts::install_icon_font;

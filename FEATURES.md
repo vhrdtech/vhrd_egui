@@ -1278,6 +1278,19 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Source: Scopewright `crates/ui/sw_devices_ui/src/list.rs` (the device card) and
     `crates/ui/sw_actors_ui/src/approvals.rs` (`card`: a waiting call's edge lit in the warn colour).
 
+- ✅ **THM-53 modal-dialog**: `Dialog`: the ux-guide's one modal layer. A title, the caller's body and a row of
+  `ActionButton`s over a scrim, through egui's modal layer. Each button gives a typed answer; `show` returns
+  `DialogOutcome::Answer(A)`, `DialogOutcome::Dismissed` on Escape or a click outside, or `None` while it stays
+  open. Enter answers with the first primary button that is on, unless a field holds the keyboard.
+  - Code: `ve_theme/src/dialog.rs`, `action_button.rs` (`answers_enter`).
+  - Tests: `ve_theme/tests/ui/dialog.rs` (a button answers, an off one says why, Enter only while the primary is
+    on, Escape and a click outside dismiss); snapshots `dialog_{dark,light}`.
+  - Source: Scopewright's import question (FILE-5), which asks where a picked file goes.
+- 📋 **THM-54 dialog-ports**: the modals built by hand move onto `Dialog` (THM-53), so every one closes alike.
+  - `ve_shell/src/close_dialog.rs` (quit while busy), `ve_basics/src/app_menu.rs` (the reset confirm),
+    `ve_spacemouse/src/panel.rs` (leave the calibration), Scopewright's close ask
+    (`sw_session_ui/src/keep/ask.rs`, which keeps the ask open while its Save runs).
+
 ## Widget frame (`FRM`)
 
 One frame every widget sits in, crate `ve_frame`: a header, the body, an optional footer and sides, size switches

@@ -274,6 +274,25 @@ if asked.confirmed {
 }
 ```
 
+A question the work cannot go on without is a `ve_theme::Dialog` (THM-53), the one modal layer: a title, the
+body, and `ActionButton`s that each give a typed answer. Escape or a click outside dismisses it; Enter takes the
+first primary button that is on. Show it each frame while it is open and stop once `show` returned an outcome.
+
+```rust
+use ve_theme::{ActionButton, Dialog, DialogOutcome};
+
+let asked = Dialog::new("import", format!("Import {name}")).show(ctx, |ui, answers| {
+    ui.radio_value(&mut self.onto, Onto::New, "New track");
+    answers.button(ActionButton::new("Don't import", "Leaves the file unread"), Import::Skip);
+    answers.button(ActionButton::new("Import", "Reads the file").primary().disabled_because(why_not), Import::Go);
+});
+match asked {
+    Some(DialogOutcome::Answer(Import::Go)) => self.import(),
+    Some(DialogOutcome::Answer(Import::Skip) | DialogOutcome::Dismissed) => self.asking = None,
+    None => {}
+}
+```
+
 The guide's rules for toasts and alerts, and messages next to a field have no helper of their own yet: label
 buttons with a verb (`"Reset storage to defaults…"`), and keep a validation message right under its field in
 `ui.tokens().colors.warn`.

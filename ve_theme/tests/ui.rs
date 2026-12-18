@@ -13,6 +13,8 @@ mod checklist;
 mod command_palette;
 #[path = "ui/confirm_button.rs"]
 mod confirm_button;
+#[path = "ui/dialog.rs"]
+mod dialog;
 #[cfg(feature = "icons")]
 #[path = "ui/doc_tabs.rs"]
 mod doc_tabs;
