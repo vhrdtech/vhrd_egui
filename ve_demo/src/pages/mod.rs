@@ -8,6 +8,7 @@ pub mod dash;
 pub mod frame;
 pub mod gallery;
 pub mod graph;
+pub mod i18n;
 pub mod settle;
 pub mod spacemouse;
 pub mod tiles;
@@ -124,6 +125,8 @@ pub enum Key {
     Bits,
     /// ve_graph: an agent graph on the force-directed layout.
     Graph,
+    /// ve_i18n: the language, the pseudo-language, plural forms and terms.
+    I18n,
 }
 
 /// A page's place in the navigation list: its `--page` name, group, title, what it shows and its icon.
@@ -251,6 +254,13 @@ pub const PAGES: &[PageInfo] = &[
         "An agent graph of sessions on PCs: clusters, hyperedges, pan, zoom, hover, selection, every force a slider",
         ph::GRAPH,
     ),
+    page(
+        "i18n",
+        "ve_i18n",
+        "Translations",
+        "The language and the pseudo-language, unit symbols, a plural message, the app's name in a shared message",
+        ph::TRANSLATE,
+    ),
 ];
 
 const fn page(
@@ -271,7 +281,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -287,6 +297,7 @@ impl Key {
         Self::Spacemouse,
         Self::Bits,
         Self::Graph,
+        Self::I18n,
     ];
 
     /// The page's key, as [`PAGES`] and `--page` name it.
@@ -322,6 +333,7 @@ impl Key {
             Self::Spacemouse => Box::new(spacemouse::Page::new(start)),
             Self::Bits => Box::new(bits::Demo::new()),
             Self::Graph => Box::new(graph::Page::new()),
+            Self::I18n => Box::new(i18n::Page::default()),
         }
     }
 }

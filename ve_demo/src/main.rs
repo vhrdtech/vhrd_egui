@@ -52,6 +52,7 @@ struct Args {
 fn main() -> ExitCode {
     clap_complete::CompleteEnv::with_factory(Args::command).complete();
     let args = Args::parse();
+    ve_demo::init_i18n().expect("the first call, before any lookup");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1400.0, 900.0])

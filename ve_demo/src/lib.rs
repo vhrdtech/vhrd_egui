@@ -7,6 +7,18 @@
 
 pub mod pages;
 
+ve_i18n::locales!();
+
+/// Hands ve_i18n the demo's domain: its languages and its name in every crate's messages (I18N-1). Call it once,
+/// before the first frame.
+///
+/// # Errors
+///
+/// A second call, or one after the first lookup.
+pub fn init_i18n() -> Result<(), ve_i18n::InitError> {
+    ve_i18n::init(&LOCALES)
+}
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 

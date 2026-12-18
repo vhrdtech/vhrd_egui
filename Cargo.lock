@@ -4164,6 +4164,7 @@ dependencies = [
  "ve_dash",
  "ve_frame",
  "ve_graph",
+ "ve_i18n",
  "ve_native",
  "ve_os",
  "ve_settle",

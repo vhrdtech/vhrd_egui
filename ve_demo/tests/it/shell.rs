@@ -30,6 +30,7 @@ fn own_text(key: Key) -> &'static str {
         Key::Spacemouse => "Fired",
         Key::Bits => "Bit size",
         Key::Graph => "Keep it moving",
+        Key::I18n => "Unit symbols",
     }
 }
 
@@ -78,6 +79,7 @@ fn drawn(h: &Harness<'_, ve_demo::App>, key: Key) -> bool {
 
 #[test]
 fn every_page_opens_in_the_centre_inside_the_shell() {
+    let _english = crate::LANGUAGE.lock();
     for key in Key::ALL {
         let h = app(Some(key));
         for page in PAGES {

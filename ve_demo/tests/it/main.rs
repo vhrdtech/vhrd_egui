@@ -11,7 +11,12 @@ mod frame;
 mod frame_motion;
 mod glow;
 mod graph;
+mod i18n;
 mod motion;
 mod pie;
 mod settle;
 mod shell;
+
+/// Held by every test that switches ve_i18n's language or reads a translated text: the language is one for the
+/// process, and `cargo test` runs the tests on threads of one process.
+static LANGUAGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
