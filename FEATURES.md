@@ -3142,10 +3142,20 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
 - ✅ **CHR-42 search-beside-tabs**: with document tabs the command field stays a full box centred on the bar; the
   tabs take the room between the left group and the field, and fold what does not fit there.
   - The field moves right only when not even the tabs' square fold button fits on its left; the drag stretch
-    stays free on its right. Narrower, the ladder shrinks the field and turns it into the search button as before.
+    stays free on its right. Narrower, the field narrows beside the tabs first (CHR-45).
   - Code: `ve_theme/src/topbar/mod.rs` (`lay_out_centre`). Tests: `ve_theme/tests/ui/doc_tabs.rs`
     (`the_field_stays_centred_beside_the_tabs`, snapshots `doc_tabs_{dark,light}` with no, one and three
     documents).
+- ✅ **CHR-45 field-gives-way-first**: as the bar narrows, the command field gives up room before the menus or
+  the tabs fold. Beside tabs it narrows from its full width toward `field_width_min` and moves right of centre, so
+  the tabs keep their whole names. At 1100 points the menu row and two or three short tabs stand.
+  - Ladder order: the field to its mid width, then shrunk, the badge to the version, the tabs narrowed to their
+    least (`TabsNarrowed`), the field to a button, the menu row to a button, then the tabs fold.
+  - Code: `ve_theme/src/topbar/ladder.rs` (`Widths::tabs_want`, `Step::TabsNarrowed`), `ve_theme/src/topbar/mod.rs`
+    (`lay_out_centre`), `ve_theme/src/topbar/tabs.rs` (`measure`). Tests: `ladder.rs`
+    (`the_field_and_the_tabs_give_way_before_the_menu_row`), `ve_theme/tests/ui/topbar.rs`
+    (`the_ladder_folds_in_order`), `ve_shell/tests/it/doc_tabs.rs`
+    (`at_1100_points_the_menus_and_two_short_tabs_stand`, snapshot `doc_tabs_1100`).
 - ✅ **CHR-43 dock-meets-edges**: the body's dock fills the centre to its edges: its tab row starts right under
   the top bar, at the side panel's or rail's edge, and reaches the window's right edge and the bottom bar. The
   centre drew egui's 8-point margin around it.

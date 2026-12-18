@@ -863,7 +863,8 @@ fn every_part_is_reached_with_the_pointer() {
     assert_eq!(n, 105);
 }
 
-/// The ladder folds in its order as the window narrows: menu row, badge, field to a button.
+/// The ladder folds in its order as the window narrows: the field narrows first, then the badge keeps the
+/// version, the field turns into a button, and the menu row folds last of them (CHR-45).
 #[test]
 fn the_ladder_folds_in_order() {
     let (_, seen) = harness(
@@ -875,16 +876,20 @@ fn the_ladder_folds_in_order() {
     );
     let f = &seen.borrow().folded;
     assert_eq!(f[0], Folded::default(), "1600 shows everything");
-    assert!(!f[2].menu_row, "1100 keeps the menu row");
-    assert!(
-        f[3].menu_row && !f[3].badge,
-        "960: the menu row folds first"
+    assert_eq!(
+        f[3],
+        Folded::default(),
+        "960: the field narrows, nothing folds"
     );
     assert!(
-        f[6].badge && !f[6].field,
-        "600: the badge keeps the version"
+        f[4].badge && !f[4].field && !f[4].menu_row,
+        "840: the badge keeps the version"
     );
-    assert!(f[7].field, "480: the field is a search button");
+    assert!(
+        f[5].field && !f[5].menu_row,
+        "720: the field is a search button"
+    );
+    assert!(f[6].menu_row, "600: the menu row folds");
     for w in f.windows(2) {
         assert!(
             u8::from(w[1].menu_row) >= u8::from(w[0].menu_row)
@@ -999,7 +1004,7 @@ fn keyboard_reaches_the_actions_when_folded() {
             vec![Bar::default()],
             Theme::Dark,
             density,
-            vec2(700.0, 500.0),
+            vec2(560.0, 500.0),
             1.0,
         );
         assert!(seen.borrow().folded[0].menu_row);
@@ -1056,7 +1061,7 @@ fn keys_reach_the_app_unless_the_bar_has_focus() {
             "{width}: nothing opened"
         );
     }
-    let (mut h, seen) = one(Bar::default(), Theme::Dark, 700.0);
+    let (mut h, seen) = one(Bar::default(), Theme::Dark, 560.0);
     h.key_press(Key::F10);
     h.run();
     h.key_press(Key::ArrowDown);
@@ -1354,7 +1359,7 @@ fn hovered_below(h: &Harness<'_>, p: Pos2, above: &[egui::LayerId]) -> Vec<egui:
 /// nothing under them gets the hover, the seam between the menus included (CHR-31).
 #[test]
 fn folded_menus_keep_the_hover_to_themselves() {
-    for (width, ppp) in [(700.0, 1.0), (700.0, 1.5), (560.0, 1.25)] {
+    for (width, ppp) in [(600.0, 1.0), (600.0, 1.5), (560.0, 1.25)] {
         let (mut h, under) = over_body(width, ppp);
         open_menu_button(&mut h);
         let file = button(&h, "File").expect("File in the menu button's menu");

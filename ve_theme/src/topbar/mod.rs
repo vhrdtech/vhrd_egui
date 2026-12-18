@@ -432,10 +432,10 @@ impl<'a> TopBar<'a> {
         let style = self.settings.menu_style;
         let has_logo = !matches!(self.brand.logo, Logo::None);
         let has_field = style != MenuStyle::Classic && self.settings.field != FieldMode::None;
-        let (tabs_min, tabs_fold) = self
+        let (tabs_want, tabs_min, tabs_fold) = self
             .documents
             .as_ref()
-            .map_or((0.0, 0.0), |d| tabs::measure(ui, cx, d));
+            .map_or((0.0, 0.0, 0.0), |d| tabs::measure(ui, cx, d));
         let name_button = self.settings.menu_button == MenuButton::Name
             || (self.settings.menu_button == MenuButton::Mark && !has_logo);
         // The name carries a chevron only while it is the menu button; measured with it, so the ladder never
@@ -494,6 +494,7 @@ impl<'a> TopBar<'a> {
             field_full: if has_field { c.field_width } else { 0.0 },
             field_mid: if has_field { c.field_width_mid } else { 0.0 },
             field_min: if has_field { c.field_width_min } else { 0.0 },
+            tabs_want,
             tabs_min,
             tabs_fold,
             search_button: if has_field || style == MenuStyle::Classic {
@@ -734,10 +735,10 @@ impl<'a> TopBar<'a> {
     }
 
     /// The centre between `left_end` and `rx`: the document tabs, the field, or style A's title. The field is
-    /// centred on the window. The tabs stand between the left group and the field and fold what does not fit
-    /// there; the field moves right only when the tabs, all folded, have no room. Without tabs, the field moves
-    /// left when centred leaves no stretch of `drag` points free on either side. With tabs, that stretch stays
-    /// free on the field's right.
+    /// centred on the window. The tabs stand between the left group and the field in the room the plan keeps
+    /// for them, and fold what does not fit there: for that room the field narrows toward its minimum, still
+    /// centred, then moves right (CHR-45). Without tabs, the field moves left when centred leaves no stretch of
+    /// `drag` points free on either side. With tabs, that stretch stays free on the field's right.
     #[expect(
         clippy::too_many_arguments,
         reason = "the layout pass reads every input of the bar"
@@ -758,15 +759,16 @@ impl<'a> TopBar<'a> {
         // Where the tabs end: before the field, or before the drag stretch without one.
         let mut tabs_x1 = rx - w.gap - w.drag;
         if plan.field > 0.0 {
-            let (lo, hi) = if tabs {
-                (
-                    tabs_x0 + w.tabs_fold + w.gap,
-                    rx - w.gap - plan.field - w.drag,
-                )
+            let centre = cx.rect.center().x;
+            let (field, lo, hi) = if tabs {
+                let keep = tabs_x0 + plan.tabs + w.gap;
+                let field = plan.field.min(2.0 * (centre - keep)).max(w.field_min);
+                let hi = rx - w.gap - field - w.drag;
+                (field, keep.min(hi).max(tabs_x0 + w.tabs_fold + w.gap), hi)
             } else {
-                (tabs_x0, rx - w.gap - plan.field)
+                (plan.field, tabs_x0, rx - w.gap - plan.field)
             };
-            let mut fx = (cx.rect.center().x - plan.field / 2.0).clamp(lo, hi.max(lo));
+            let mut fx = (centre - field / 2.0).clamp(lo, hi.max(lo));
             let free = |fx: f32| (fx - lo).max(hi - fx);
             if !tabs && free(fx) < w.drag {
                 fx = lo;
@@ -779,7 +781,7 @@ impl<'a> TopBar<'a> {
             .flatten()
             .map(|d| (d.name, d.path, d.dirty));
             let keys = parts::palette_keys(ui.ctx(), self.actions.as_deref());
-            let r = cx.field(ui, fx, plan.field, doc, &keys);
+            let r = cx.field(ui, fx, field, doc, &keys);
             if r.clicked() {
                 self.palette(out);
             }

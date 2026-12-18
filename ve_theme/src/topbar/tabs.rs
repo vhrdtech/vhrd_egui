@@ -222,9 +222,9 @@ pub fn close_label(name: &str) -> String {
     format!("Close {name}")
 }
 
-/// The room the tabs take at their least ([`super::ladder::Widths::tabs_min`]) and with every tab folded
-/// (`tabs_fold`): then the fold's control is a square button.
-pub(crate) fn measure(ui: &Ui, cx: &Ctx, tabs: &DocTabs<'_>) -> (f32, f32) {
+/// The room the tabs take with every tab standing ([`super::ladder::Widths::tabs_want`]), at their least
+/// (`tabs_min`) and with every tab folded (`tabs_fold`): then the fold's control is a square button.
+pub(crate) fn measure(ui: &Ui, cx: &Ctx, tabs: &DocTabs<'_>) -> (f32, f32, f32) {
     let c = &cx.tokens.chrome;
     let gap = cx.tokens.space.xs;
     let new = if tabs.new_button.is_some() {
@@ -240,7 +240,13 @@ pub(crate) fn measure(ui: &Ui, cx: &Ctx, tabs: &DocTabs<'_>) -> (f32, f32) {
         _ => c.doc_tab_min + gap + fold,
     };
     let folded = if n == 0 { 0.0 } else { cx.square_width() };
-    (least + new, folded + new)
+    let whole = tabs
+        .tabs
+        .iter()
+        .map(|d| tab_width(ui, cx, d) + gap)
+        .sum::<f32>()
+        - gap;
+    (whole.max(least) + new, least + new, folded + new)
 }
 
 /// Which tabs stand in `room`: their indexes in order, each with its width; the rest fold. Every tab stands

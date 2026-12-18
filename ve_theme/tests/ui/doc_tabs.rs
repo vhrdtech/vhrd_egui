@@ -1,7 +1,7 @@
 //! The top bar's document tabs (CHR-38) driven through egui_kittest as a person would: pick, close by the
 //! close button and by a middle click, add, and the fold of the tabs that do not fit. The bar only reports;
 //! the harness plays the app and applies what it reports. The search field stays centred beside the tabs
-//! (CHR-42). Snapshots `doc_tabs_{dark,light}`: bars of 1600 points with no, one and three documents (one unsaved,
+//! (CHR-42) while it fits whole, then narrows and moves right before a tab folds (CHR-45). Snapshots `doc_tabs_{dark,light}`: bars of 1600 points with no, one and three documents (one unsaved,
 //! one tagged and coloured) over a narrow one with the fold's menu open. After an intended visual change:
 //! `UPDATE_SNAPSHOTS=1 cargo test -p ve_theme --test ui doc_tabs`.
 
@@ -280,8 +280,8 @@ fn a_tab_shows_its_path_state_and_tag_on_hover() {
     );
 }
 
-/// With no, one and three documents the search field stays a box centred on the bar, and the tabs end before
-/// it: one tab stands whole, of three the focused one stands with the fold beside it.
+/// With no and one document the search field stays a full box centred on the bar, and the tab ends before it.
+/// With three, the field narrows to its least and moves right so that every tab stands (CHR-45).
 #[test]
 fn the_field_stays_centred_beside_the_tabs() {
     let rows: Vec<Row> = [0, 1, 3]
@@ -294,27 +294,31 @@ fn the_field_stays_centred_beside_the_tabs() {
         .map(|n| n.rect())
         .collect();
     assert_eq!(fields.len(), 3, "a field in every bar");
-    for f in &fields {
+    let c = Tokens::dark().chrome;
+    for f in &fields[..2] {
         assert!(
             (f.center().x - WIDE / 2.0).abs() < 1.0,
             "the field is centred: {f:?}"
         );
+        assert!((f.width() - c.field_width).abs() < 1.0, "and whole: {f:?}");
     }
-    let folded: Vec<usize> = app.borrow().folded.iter().map(|f| f.tabs).collect();
-    assert_eq!(
-        folded,
-        [0, 0, 2],
-        "one tab stands whole; of three the focused one"
+    assert!(
+        (fields[2].width() - c.field_width_min).abs() < 1.0,
+        "beside three tabs the field narrows to its least: {:?}",
+        fields[2]
     );
-    for name in ["bench-18nov2026.wwt", "field-test.wwt"] {
-        let tab = h.query_by_label(name).expect("a tab").rect();
-        let field = fields
-            .iter()
-            .find(|f| (f.center().y - tab.center().y).abs() < 1.0)
-            .expect("the field of the tab's bar");
-        assert!(tab.right() < field.left(), "{name} ends before the field");
+    let folded: Vec<usize> = app.borrow().folded.iter().map(|f| f.tabs).collect();
+    assert_eq!(folded, [0, 0, 0], "every tab stands");
+    for name in ["bench-18nov2026.wwt", "rig.wwt", "field-test.wwt"] {
+        for tab in h.query_all_by_label(name) {
+            let tab = tab.rect();
+            let field = fields
+                .iter()
+                .find(|f| (f.center().y - tab.center().y).abs() < 1.0)
+                .expect("the field of the tab's bar");
+            assert!(tab.right() < field.left(), "{name} ends before the field");
+        }
     }
-    assert!(h.query_by_label("2 more projects").is_some());
 }
 
 /// Narrow, the focused tab stays and the rest fold under a control that says what it holds; its menu lists

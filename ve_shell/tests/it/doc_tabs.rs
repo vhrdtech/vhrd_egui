@@ -8,7 +8,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::NodeT;
 use egui_kittest::kittest::Queryable;
 use ve_shell::{DocMenuEntry, DocMenuPick, DocTab, DocTabs, DocTabsOutput, Shell, Slots};
-use ve_theme::topbar::close_label;
+use ve_theme::topbar::{FIELD_LABEL, close_label};
 
 use crate::review::options;
 
@@ -22,6 +22,8 @@ const RENAME: &str = "Rename";
 struct Docs {
     shell: Option<Shell>,
     out: Vec<DocTabsOutput>,
+    /// The documents have short names and no tag.
+    short: bool,
 }
 
 impl Docs {
@@ -36,11 +38,15 @@ impl Docs {
             .menu(DocMenuEntry::new("move", MOVE).tooltip(MOVE_TIP))
             .menu(DocMenuEntry::new("rename", RENAME).off("Projects are named by their folder"))
             .tab(
-                DocTab::new("a", "bench.wwt")
-                    .dirty(true)
+                DocTab::new("a", if self.short { "bench" } else { "bench.wwt" })
+                    .dirty(!self.short)
                     .menu_off("move", ALONE),
-            )
-            .tab(DocTab::new("b", "rig.wwt").tag("read-only", "Another app writes it"));
+            );
+        let tabs = if self.short {
+            tabs.tab(DocTab::new("b", "empty"))
+        } else {
+            tabs.tab(DocTab::new("b", "rig.wwt").tag("read-only", "Another app writes it"))
+        };
         let out = shell.show(ui, Slots::new().documents(tabs));
         if out.documents != DocTabsOutput::default() {
             self.out.push(out.documents);
@@ -49,10 +55,15 @@ impl Docs {
 }
 
 fn harness() -> Harness<'static, Docs> {
+    harness_at(1200.0, Docs::default())
+}
+
+/// [harness] in a window `width` points wide, over `docs`.
+fn harness_at(width: f32, docs: Docs) -> Harness<'static, Docs> {
     let mut h = Harness::builder()
-        .with_size(vec2(1200.0, 500.0))
+        .with_size(vec2(width, 500.0))
         .with_theme(Theme::Dark)
-        .build_ui_state(|ui, app: &mut Docs| app.frame(ui), Docs::default());
+        .build_ui_state(|ui, app: &mut Docs| app.frame(ui), docs);
     h.run();
     h
 }
@@ -120,4 +131,34 @@ fn a_tab_menu_entry_comes_back_with_its_document() {
     let p = h.get_by_label(MOVE).rect().center();
     crate::pclick(&mut h, p);
     assert_eq!(h.state().out.len(), 1, "a disabled entry does nothing");
+}
+
+/// At 1100 points the menu row and two short tabs stand beside the search field (CHR-45): the field narrows
+/// toward its least and moves right before anything folds. Snapshot `doc_tabs_1100`.
+#[test]
+fn at_1100_points_the_menus_and_two_short_tabs_stand() {
+    let short = Docs {
+        short: true,
+        ..Docs::default()
+    };
+    let mut h = harness_at(1100.0, short);
+    for menu in ["File", "View", "Windows", "Help"] {
+        assert!(
+            h.query_by_label(menu).is_some(),
+            "the menu {menu} stands in the row"
+        );
+    }
+    let field = h.get_by_label(FIELD_LABEL).rect();
+    for tab in ["bench", "empty"] {
+        let r = h.get_by_label(tab).rect();
+        assert!(
+            r.right() < field.left(),
+            "{tab} stands before the field: {r:?}, {field:?}"
+        );
+    }
+    assert!(
+        h.query_by_label_contains("projects").is_none(),
+        "nothing folds"
+    );
+    h.snapshot("doc_tabs_1100");
 }

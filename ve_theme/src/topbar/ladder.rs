@@ -1,9 +1,9 @@
 //! The collapse ladder (A2): what the bar shows at a given width. Pure: widths in, a plan out.
 //!
-//! As the bar narrows: the field shrinks to its middle width, the menu row becomes the menu button, the field
-//! shrinks to its minimum, the badge keeps only the version, the field becomes a search button, the document
-//! tabs fold behind a square button (until then they keep their least room and take what is left before the
-//! field), the app's slot items fold into the menu (left slot from its end, then the right slot from the centre
+//! As the bar narrows: the field shrinks to its middle width and then to its minimum, the badge keeps only the
+//! version, the document tabs fold from their whole room down to their least (CHR-45), the field becomes a search
+//! button, the menu row becomes the menu button, the tabs fold behind a square button, the app's slot items fold
+//! into the menu (left slot from its end, then the right slot from the centre
 //! outwards), the breadcrumb folds, the wordmark goes while a logo carries the menu, then the search button,
 //! the global actions, the badge and the document tabs move into the menu, the word menu button becomes an icon
 //! button. Last the name is cut to the room left. Nothing is dropped: each part moves behind the menu button. A
@@ -40,7 +40,8 @@ pub(crate) struct Widths {
     pub field_full: f32,
     pub field_mid: f32,
     pub field_min: f32,
-    /// The document tabs at their least and with every tab folded; 0 without tabs.
+    /// The document tabs with every tab standing, at their least and with every tab folded; 0 without tabs.
+    pub tabs_want: f32,
     pub tabs_min: f32,
     pub tabs_fold: f32,
     /// The search button the field collapses to (also a classic style's search).
@@ -68,7 +69,8 @@ pub(crate) struct Plan {
     pub menu_button_small: bool,
     /// The field's width; 0 for none (then `search_button` may show).
     pub field: f32,
-    /// The room kept for the document tabs; they take what the bar leaves beyond it. 0 without tabs.
+    /// The room kept for the document tabs, from `Widths::tabs_want` down; they take what the bar leaves beyond
+    /// it. 0 without tabs.
     pub tabs: f32,
     pub search_button: bool,
     pub badge_full: bool,
@@ -91,10 +93,11 @@ pub(crate) struct Plan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
     FieldMid,
-    MenuRowToButton,
     FieldShrunk,
     BadgeToVersion,
+    TabsNarrowed,
     FieldToButton,
+    MenuRowToButton,
     TabsFolded,
     LeftItemFolded,
     RightItemFolded,
@@ -170,7 +173,7 @@ pub(crate) fn plan(w: &Widths) -> Plan {
         menu_row: w.menu_row > 0.0,
         menu_button_small: false,
         field: w.field_full,
-        tabs: w.tabs_min,
+        tabs: w.tabs_want,
         search_button: w.field_full <= 0.0 && w.search_button > 0.0,
         badge_full: true,
         badge: true,
@@ -184,17 +187,11 @@ pub(crate) fn plan(w: &Widths) -> Plan {
     };
     let fits = |p: &Plan| p.need(w) <= w.bar;
     // Each step folds one thing; `true` when it changed the plan.
-    let steps: [&StepFn<'_>; 16] = [
+    let steps: [&StepFn<'_>; 17] = [
         &|p| {
             (p.field > w.field_mid && w.field_mid > 0.0).then(|| {
                 p.field = w.field_mid;
                 Step::FieldMid
-            })
-        },
-        &|p| {
-            p.menu_row.then(|| {
-                p.menu_row = false;
-                Step::MenuRowToButton
             })
         },
         &|p| {
@@ -211,10 +208,23 @@ pub(crate) fn plan(w: &Widths) -> Plan {
             })
         },
         &|p| {
+            (p.tabs > w.tabs_min).then(|| {
+                let over = p.need(w) - w.bar;
+                p.tabs = (p.tabs - over).max(w.tabs_min);
+                Step::TabsNarrowed
+            })
+        },
+        &|p| {
             (p.field > 0.0).then(|| {
                 p.field = 0.0;
                 p.search_button = true;
                 Step::FieldToButton
+            })
+        },
+        &|p| {
+            p.menu_row.then(|| {
+                p.menu_row = false;
+                Step::MenuRowToButton
             })
         },
         &|p| {
@@ -322,6 +332,7 @@ mod tests {
             field_full: 440.0,
             field_mid: 320.0,
             field_min: 200.0,
+            tabs_want: 0.0,
             tabs_min: 0.0,
             tabs_fold: 0.0,
             search_button: 32.0,
@@ -336,12 +347,13 @@ mod tests {
         }
     }
 
-    const ORDER: [Step; 16] = [
+    const ORDER: [Step; 17] = [
         Step::FieldMid,
-        Step::MenuRowToButton,
         Step::FieldShrunk,
         Step::BadgeToVersion,
+        Step::TabsNarrowed,
         Step::FieldToButton,
+        Step::MenuRowToButton,
         Step::TabsFolded,
         Step::LeftItemFolded,
         Step::RightItemFolded,
@@ -389,7 +401,7 @@ mod tests {
                 }
                 if tabs {
                     // The tabs stand beside the field.
-                    (w.tabs_min, w.tabs_fold) = (250.0, 64.0);
+                    (w.tabs_want, w.tabs_min, w.tabs_fold) = (420.0, 250.0, 64.0);
                 }
                 let p = plan(&w);
                 let rank = |s: &Step| ORDER.iter().position(|o| o == s).expect("known step");
@@ -409,7 +421,9 @@ mod tests {
                     assert!(p.field >= w.field_min);
                 }
                 if tabs {
-                    assert!([w.tabs_min, w.tabs_fold, 0.0].contains(&p.tabs), "{bar}");
+                    let narrowed = (w.tabs_min..=w.tabs_want).contains(&p.tabs);
+                    assert!(narrowed || [w.tabs_fold, 0.0].contains(&p.tabs), "{bar}");
+                    assert_eq!(p.tabs < w.tabs_want, p.steps.contains(&Step::TabsNarrowed));
                     assert_eq!(p.tabs < w.tabs_min, p.steps.contains(&Step::TabsFolded));
                     assert_eq!(p.tabs == 0.0, p.steps.contains(&Step::TabsToMenu));
                 }
@@ -433,6 +447,33 @@ mod tests {
         assert!(!p.badge && p.globals_shown == 0 && !p.search_button);
         w.bar = 400.0;
         assert!(!plan(&w).menu_button_small, "a roomy bar keeps the word");
+    }
+
+    /// The field narrows to its least and the tabs to theirs before the menu row folds (CHR-45).
+    #[test]
+    fn the_field_and_the_tabs_give_way_before_the_menu_row() {
+        let mut w = widths(4000.0);
+        (w.tabs_want, w.tabs_min, w.tabs_fold) = (420.0, 250.0, 64.0);
+        let full = plan(&w).need(&w);
+        w.bar = full - (w.field_full - w.field_min) - (w.tabs_want - w.tabs_min) - w.badge_full
+            + w.badge_version;
+        let p = plan(&w);
+        assert!(p.menu_row, "{:?}", p.steps);
+        assert_eq!(
+            (p.field, p.tabs),
+            (w.field_min, w.tabs_min),
+            "{:?}",
+            p.steps
+        );
+        w.bar -= 1.0;
+        let p = plan(&w);
+        assert!(
+            p.menu_row && p.search_button,
+            "then the field folds: {:?}",
+            p.steps
+        );
+        w.bar -= w.field_min;
+        assert!(!plan(&w).menu_row, "then the menu row");
     }
 
     #[test]
