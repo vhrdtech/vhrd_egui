@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.67.1] - 2026-12-18
+
 ### Fixed
 
 - `ve_theme`: the top bar narrows the search field before folding the menus or tabs; 1100 points keeps both (CHR-45).
