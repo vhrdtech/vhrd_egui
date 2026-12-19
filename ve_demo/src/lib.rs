@@ -155,6 +155,8 @@ pub struct App {
     bottom: Option<ve_dash::BarOutput>,
     rehearse: Option<Rehearse>,
     stall_log: Option<StallLog>,
+    /// The calls page's runtime; the shell's Debug window lists its calls.
+    _calls: Option<pages::calls::Session>,
 }
 
 impl App {
@@ -166,22 +168,31 @@ impl App {
     /// [`Self::new`] on the shell's `options`, such as [`options`] with a fixed build for a test.
     pub fn with_options(
         cc: &eframe::CreationContext<'_>,
-        options: ShellOptions,
+        mut options: ShellOptions,
         page: Option<Key>,
         socket: PathBuf,
     ) -> Self {
+        let calls = pages::calls::Session::start(&cc.egui_ctx);
+        let runtime = match &calls {
+            Ok(session) => {
+                options.shell.calls = Some(session.runtime().clone());
+                Ok(session.runtime().clone())
+            }
+            Err(e) => Err(e.to_string()),
+        };
         let cx = ve_widget::context::Context::new(Box::new(()));
         let mut shell = Shell::new(cc, cx, options);
         if let Some(page) = page {
             shell.chrome_mut().pick_place(page.key());
         }
-        let start = Start::new(cc, socket, shell.chrome());
+        let start = Start::new(cc, socket, shell.chrome(), runtime);
         Self {
             shell,
             demo: Demo::new(start),
             bottom: None,
             rehearse: None,
             stall_log: None,
+            _calls: calls.ok(),
         }
     }
 

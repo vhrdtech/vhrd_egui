@@ -23,3 +23,36 @@ i18n-quit = Quit { -app-name }?
 i18n-close = Close this { -widget }
 i18n-generation = Generation { $generation }
     .tooltip = Moves with every switch of the language or the unit symbols; caches of measured text measure again
+
+## The calls page (BAS-17).
+
+calls-intro = A simulated device behind promises: its calls run on a runtime, never in a frame, and each answer asks for a frame. Windows › Debug › Calls lists the calls in flight.
+calls-answer-after = Answer after
+    .tooltip = How long the device takes to answer each try of a call
+calls-busy-tries = Busy tries
+    .tooltip = How many tries of each call the device answers busy; reads and the download try again by themselves, commands do not
+calls-refuse = Refuse every call
+    .tooltip = The device refuses every call; another try fails the same, so only Retry runs it again
+calls-busy = the device is busy
+calls-refused = the device refused the call
+calls-reading = Reading
+    .tooltip = The temperature, read every 3 s and again after each command
+calls-reading-label = Reading the temperature
+calls-temperature = { $degrees } °C
+calls-no-reading = No reading yet
+calls-warm = Warm by 0.5 °C
+    .tooltip = Send a command that warms the device; its answer reads the temperature again at once
+    .full = Not sent: two commands wait for their answers already
+calls-warm-label = Warming
+calls-download = Download
+    .tooltip = A long call that tells its progress
+calls-download-label = Downloading the log
+calls-download-start = Download the log
+    .tooltip = Download the device's log, 48 MiB; it takes the answer time in all
+    .running = A download runs already: cancel it or wait for it
+calls-download-cancel = Cancel
+    .tooltip = Drop the download: the call stops on the runtime
+    .idle = No download runs
+calls-downloaded = Downloaded { $mib } MiB
+calls-warm-failed = Warming failed: { $reason }. Send it again with the button.
+calls-unavailable = No runtime for calls: { $reason }

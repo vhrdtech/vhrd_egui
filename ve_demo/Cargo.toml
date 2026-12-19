@@ -31,6 +31,9 @@ clap_complete.workspace = true
 ve_app = { path = "../ve_app", version = "0.71" }
 ve_backdrop = { path = "../ve_backdrop", version = "0.71" }
 ve_basics = { path = "../ve_basics", version = "0.71" }
+# the calls page's runtime (BAS-17): a tokio worker the simulated device's calls run on
+im_promise = { workspace = true, features = ["egui", "tokio"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
 ve_bits = { path = "../ve_bits", version = "0.71" }
 ve_dash = { path = "../ve_dash", version = "0.71" }
 ve_frame = { path = "../ve_frame", version = "0.71" }
@@ -53,6 +56,8 @@ egui_kittest = { workspace = true, features = ["snapshot", "wgpu", "eframe"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 # perf::ManualClock: the shell's frame readout on a clock that does not move, for the snapshots
 ve_basics = { path = "../ve_basics", features = ["test-support"] }
+# Runtime::manual: the calls page's device stepped by the test (BAS-17)
+im_promise = { workspace = true, features = ["egui", "tokio", "test-support"] }
 # resume::FakeProbe, Prefetcher::fake: no fault or swap of the test process starts a return (CHR-32)
 ve_os = { path = "../ve_os", features = ["fakes"] }
 

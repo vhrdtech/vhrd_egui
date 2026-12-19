@@ -28,6 +28,7 @@ fn own_text(key: Key) -> &'static str {
         Key::Backdrop => "Renderer",
         Key::View3d => "Measure",
         Key::Spacemouse => "Fired",
+        Key::Calls => "Busy tries",
         Key::Bits => "Bit size",
         Key::Graph => "Keep it moving",
         Key::I18n => "Unit symbols",

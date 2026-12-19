@@ -786,11 +786,12 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
     time; it asks for the frame of the next read. `read_within` brings the next read forward.
   - No runtime of its own: ve_basics takes im_promise without tokio, so it stays wasm-clean; the app makes the
     runtime.
-  - Code: `ve_basics/src/calls/`; rule code in `egui_app_skill/references/ui-guide.md` "Calls as promises".
+  - Code: `ve_basics/src/calls/`; rule code in `egui_app_skill/references/ui-guide.md` "Calls as promises"; the
+    demo page `ve_demo/src/pages/calls.rs`.
   - Tests: `ve_basics/src/calls/tests.rs` (the wake to the polling viewport, the timer, the feed's reads,
     commands, bound, order and a failed read retried), `ve_basics/tests/ui/calls.rs` (a panel in kittest frames:
     timer reads, a command's answer reads again, a full feed disables its button, a failure with Retry, the late
-    spinner).
+    spinner), `ve_demo/tests/it/calls.rs` (the demo page on a manual runtime).
   - Source: Scopewright `crates/ui/sw_panels/src/calls.rs`, `refresh.rs` and the timer half of `panel.rs`.
 
 - ✅ **BAS-18 countdown-text**: `countdown(now, until)` puts the time left as minutes and seconds, `"4:05"`, beside

@@ -4,6 +4,7 @@
 pub mod backdrop;
 pub mod bits;
 pub mod bottom_bar;
+pub mod calls;
 pub mod dash;
 pub mod frame;
 pub mod gallery;
@@ -15,6 +16,7 @@ pub mod tiles;
 pub mod view3d;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use eframe::egui_wgpu::RenderState;
 use egui::Ui;
@@ -35,15 +37,18 @@ pub struct Start {
     pub jobs: ve_dash::Jobs,
     /// The shell's messages, shown on its bottom bar.
     pub messages: ve_dash::Messages,
+    /// The runtime the calls page's calls run on, or why there is none.
+    pub calls: Result<ve_basics::calls::im_promise::Runtime, String>,
 }
 
 impl Start {
-    /// From eframe's creation context (its egui context, wgpu state and saved camera) and the shell's
-    /// `chrome` (its jobs and messages).
+    /// From eframe's creation context (its egui context, wgpu state and saved camera), the shell's `chrome`
+    /// (its jobs and messages) and the runtime for `calls`.
     pub fn new(
         cc: &eframe::CreationContext<'_>,
         socket: PathBuf,
         chrome: &ve_app::ve_shell::Shell,
+        calls: Result<ve_basics::calls::im_promise::Runtime, String>,
     ) -> Self {
         Self {
             ctx: cc.egui_ctx.clone(),
@@ -54,6 +59,7 @@ impl Start {
                 .and_then(|s| eframe::get_value(s, view3d::CAMERA_KEY)),
             jobs: chrome.jobs().clone(),
             messages: chrome.messages().clone(),
+            calls,
         }
     }
 }
@@ -121,6 +127,8 @@ pub enum Key {
     View3d,
     /// ve_spacemouse: the puck, the pie menu, calibration.
     Spacemouse,
+    /// ve_basics: calls to a simulated device through promises.
+    Calls,
     /// ve_bits: bytes and registers bit by bit.
     Bits,
     /// ve_graph: an agent graph on the force-directed layout.
@@ -241,6 +249,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::JOYSTICK,
     ),
     page(
+        "calls",
+        "ve_basics",
+        "Calls",
+        "Calls to a simulated device through promises: a reading on a timer, commands, a download with progress, retries and Retry",
+        ph::PLUGS_CONNECTED,
+    ),
+    page(
         "bits",
         "ve_bits",
         "Bit layouts",
@@ -281,7 +296,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -295,6 +310,7 @@ impl Key {
         Self::Backdrop,
         Self::View3d,
         Self::Spacemouse,
+        Self::Calls,
         Self::Bits,
         Self::Graph,
         Self::I18n,
@@ -331,6 +347,13 @@ impl Key {
             Self::Backdrop => Box::new(backdrop::Page::new(start)),
             Self::View3d => Box::new(view3d::Page::new(start)),
             Self::Spacemouse => Box::new(spacemouse::Page::new(start)),
+            Self::Calls => match &start.calls {
+                Ok(runtime) => Box::new(calls::Page::new(
+                    runtime.clone(),
+                    Duration::from_millis(800),
+                )),
+                Err(why) => Box::new(calls::Unavailable(why.clone())),
+            },
             Self::Bits => Box::new(bits::Demo::new()),
             Self::Graph => Box::new(graph::Page::new()),
             Self::I18n => Box::new(i18n::Page::default()),
