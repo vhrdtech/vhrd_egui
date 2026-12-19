@@ -15,6 +15,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_theme`: `DocTab::renamable` edits a tab's name in place on a double-click or F2; `DocTabsOutput::rename` reports it (CHR-59).
 - `ve_launch`: new std-only crate holding `state.toml`, `release.toml` and trials; ve_release re-exports them (CHR-50).
 - `ve_launch`: a start whose current release lost its program runs the good release and records why (CHR-50).
 - `ve_launch`: `Launcher` starts the current release: `exec` on Unix, a console hand-off on Windows (CHR-50).

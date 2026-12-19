@@ -2646,6 +2646,13 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `by_chord_in`, `bound_to`, `get`, `iter`.
   - Code: `ve_basics/src/actions/`. Tests: `ve_basics/src/actions/tests/` (`chords.rs`, `declare.rs`, `dispatch.rs`,
     `focus.rs`, `keymap.rs`, `lookup.rs`, `save.rs`).
+- ✅ **CHR-59 tab-rename**: a document tab's name is edited in place.
+  - `DocTab::renamable(max_chars)`: a double-click on the tab, or F2 on the focused one, turns the name into a text
+    field with the name selected; Enter or leaving the field keeps it, Escape drops it. `DocTab::rename_off(why)`
+    offers it off: the tab's tooltip says why.
+  - `DocTabsOutput::rename` holds a `DocRename { document, name }` for a kept, trimmed, non-empty, changed name; the app
+    renames.
+  - Code: `ve_theme/src/topbar/tabs.rs`. Tests: `ve_theme/tests/ui/doc_tabs.rs`, snapshot `doc_tabs_renaming`.
 - ✅ **CHR-54 dynamic-menu-entries**: a submenu whose entries the app gives at run time, such as File > Recent.
   - `Actions::set_dynamic(DynamicMenu)` each frame (`clear_dynamic`, `dynamic`): `DynamicMenu::new(id, "File/Recent")`
     with `order`, `when_empty(label, reason)` and `entries` (at most `DYNAMIC_ENTRIES_MAX`, shown as given);

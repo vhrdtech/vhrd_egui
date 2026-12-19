@@ -76,6 +76,7 @@ struct App {
     closes: Vec<String>,
     news: usize,
     folded: Vec<Folded>,
+    renames: Vec<(String, String)>,
 }
 
 fn three() -> Vec<Doc> {
@@ -105,6 +106,7 @@ fn harness(
         closes: Vec::new(),
         news: 0,
         folded: Vec::new(),
+        renames: Vec::new(),
     }));
     let state = app.clone();
     let rows = rows.to_vec();
@@ -153,6 +155,11 @@ fn harness(
                                             .tag("read-only", "Another Scopewright writes it")
                                             .color(Color32::from_rgb(0x3d, 0x9b, 0x6e));
                                     }
+                                    tab = if d.tag {
+                                        tab.rename_off("Another Scopewright writes it")
+                                    } else {
+                                        tab.renamable(12)
+                                    };
                                     tabs = tabs.tab(tab);
                                 }
                                 TopBar::new(&brand, &settings)
@@ -171,6 +178,12 @@ fn harness(
                                 app.closes.push(id.clone());
                                 app.docs.retain(|x| x.id != id);
                             }
+                            if let Some(r) = d.rename {
+                                app.renames.push((r.document.clone(), r.name.clone()));
+                                if let Some(x) = app.docs.iter_mut().find(|x| x.id == r.document) {
+                                    x.name = r.name;
+                                }
+                            }
                             if d.new {
                                 app.news += 1;
                                 let n = app.news;
@@ -185,6 +198,39 @@ fn harness(
     ve_theme::setup_with(&h.ctx, Tokens::dark(), Tokens::light());
     h.run();
     (h, app)
+}
+
+/// A double-click with the primary button at `p`.
+fn double_click(h: &mut Harness<'_>, p: Pos2) {
+    h.hover_at(p);
+    h.step();
+    for _ in 0..2 {
+        for pressed in [true, false] {
+            h.event(Event::PointerButton {
+                pos: p,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+            h.step();
+        }
+    }
+    h.run();
+}
+
+/// A press and release of `key`.
+fn key(h: &mut Harness<'_>, key: egui::Key) {
+    for pressed in [true, false] {
+        h.event(Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        });
+        h.step();
+    }
+    h.run();
 }
 
 /// A press and release of `button` at `p`.
@@ -235,6 +281,71 @@ fn a_click_on_a_tab_picks_it() {
     press(&mut h, p, PointerButton::Primary);
     assert_eq!(app.borrow().focused, "b");
     assert!(app.borrow().closes.is_empty());
+}
+
+/// A double-click opens the tab's name for editing with the name selected; typing replaces it and Enter keeps it.
+#[test]
+fn a_double_click_renames_a_tab_in_place_and_enter_keeps_it() {
+    let (mut h, app) = harness(three(), "a", &[all(ROOMY)], Theme::Dark);
+    let p = h
+        .query_by_label("rig.wwt")
+        .expect("the tab")
+        .rect()
+        .center();
+    double_click(&mut h, p);
+    h.event(Event::Text("bench".to_owned()));
+    h.run();
+    h.snapshot_options("doc_tabs_renaming", &exact());
+    key(&mut h, egui::Key::Enter);
+    assert_eq!(app.borrow().renames, [("b".to_owned(), "bench".to_owned())]);
+    assert!(
+        h.query_by_label("bench").is_some(),
+        "the tab shows the new name"
+    );
+}
+
+#[test]
+fn escape_drops_an_edit_and_an_unchanged_name_is_not_reported() {
+    let (mut h, app) = harness(three(), "a", &[all(ROOMY)], Theme::Dark);
+    let p = h
+        .query_by_label("rig.wwt")
+        .expect("the tab")
+        .rect()
+        .center();
+    double_click(&mut h, p);
+    h.event(Event::Text("bench".to_owned()));
+    h.run();
+    key(&mut h, egui::Key::Escape);
+    assert!(app.borrow().renames.is_empty(), "Escape drops the text");
+    assert!(h.query_by_label("rig.wwt").is_some(), "the old name stays");
+    double_click(&mut h, p);
+    key(&mut h, egui::Key::Enter);
+    assert!(
+        app.borrow().renames.is_empty(),
+        "the same name reports nothing"
+    );
+}
+
+#[test]
+fn a_tab_with_rename_off_does_not_edit_and_says_why() {
+    let (mut h, app) = harness(three(), "a", &[all(ROOMY)], Theme::Dark);
+    let p = h
+        .query_by_label("field-test.wwt")
+        .expect("the tab")
+        .rect()
+        .center();
+    double_click(&mut h, p);
+    h.event(Event::Text("x".to_owned()));
+    key(&mut h, egui::Key::Enter);
+    assert!(app.borrow().renames.is_empty());
+    h.hover_at(p);
+    for _ in 0..TOOLTIP_STEPS {
+        h.step();
+    }
+    assert!(
+        h.query_by_label_contains("Cannot rename: Another Scopewright writes it")
+            .is_some()
+    );
 }
 
 #[test]
