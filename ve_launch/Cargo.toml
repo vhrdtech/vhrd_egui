@@ -15,3 +15,7 @@ workspace = true
 # No dependencies: the launcher is a small binary that starts every time the app does, and ve_release reads the
 # same files through it.
 [dependencies]
+
+[dev-dependencies]
+# scratch install roots
+tempfile.workspace = true

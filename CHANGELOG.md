@@ -13,6 +13,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_release`: write-once release folders, atomic `state.toml` switch, trials falling back to the last good release, prune (CHR-48).
 - `ve_release`: Linux install and uninstall: launcher, desktop entry and icon in the home; settings and data kept (CHR-48).
 - `ve_launch`: new std-only crate holding `state.toml`, `release.toml` and trials; ve_release re-exports them (CHR-50).
+- `ve_launch`: a start whose current release lost its program runs the good release and records why (CHR-50).
 
 ## [0.68.0] - 2026-12-18
 

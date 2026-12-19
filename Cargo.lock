@@ -4502,6 +4502,9 @@ dependencies = [
 [[package]]
 name = "ve_launch"
 version = "0.68.0"
+dependencies = [
+ "tempfile",
+]
 
 [[package]]
 name = "ve_macro"

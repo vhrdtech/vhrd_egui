@@ -3232,7 +3232,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
 - 🚧 **CHR-50 release-launcher**: `ve_launch`, the launcher at an install's stable place (`~/.local/bin/APP`,
   `APP.exe` in the Windows install folder) that starts the current release. Plain `std`, no dependencies.
   - Done: `ve_launch` holds `state.toml`, `release.toml` and the trial, moved from ve_release, which re-exports
-    them at the same paths.
+    them at the same paths. A current release whose program is gone gives way to the good release at the next
+    start, recorded as a fall back like a failed trial.
   - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`).
 
 ## Bit layouts (`BITS`)
