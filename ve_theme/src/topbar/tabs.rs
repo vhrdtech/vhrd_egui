@@ -604,8 +604,19 @@ fn edit_name(
         .desired_width(rect.width());
     let output = ui.put(rect, edit);
     let field = output;
-    if started {
+    // A host may take the focus back in the frame the edit opened: ask again until the field has had it once.
+    let gained_id = id.with("gained");
+    let gained = ui
+        .data(|data| data.get_temp::<bool>(gained_id))
+        .unwrap_or(false);
+    let regained = field.has_focus() && !started && !gained;
+    if regained {
+        ui.data_mut(|data| data.insert_temp(gained_id, true));
+    }
+    if started || !gained {
         field.request_focus();
+    }
+    if started || regained {
         if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), field_id) {
             let end = egui::text::CCursor::new(text.chars().count());
             state
@@ -628,7 +639,10 @@ fn edit_name(
                 name: kept.to_owned(),
             });
         }
-        ui.data_mut(|data| data.remove::<String>(id));
+        ui.data_mut(|data| {
+            data.remove::<String>(id);
+            data.remove::<bool>(gained_id);
+        });
     } else {
         ui.data_mut(|data| data.insert_temp(id, text));
     }
