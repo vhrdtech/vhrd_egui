@@ -24,4 +24,4 @@ jobs:
       - run: cargo clippy --locked -p ve_launch -p ve_launch_fixture -p ve_release -p ve_update --all-targets -- -D warnings
       - run: cargo test --locked -p ve_launch -p ve_launch_fixture
       # The release folders the launcher starts from, as ve_release writes them.
-      - run: cargo test --locked -p ve_release --test it layout::
+      - run: "cargo test --locked -p ve_release --test it layout::"
