@@ -3210,7 +3210,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     depth; the tar stream itself is capped, so no header makes the reader hold more.
   - `layout`: release folders under `ROOT/releases/ID`, each staged under a hidden name and renamed once complete,
     never changed after; `release.toml` in each (version, commit, source, when added). `state.toml` (current,
-    good, trial, trial starts, failed, manifest serial, the last fall back) is a flat TOML subset read and written
+    good, trial, trial starts, failed, the last fall back) is a flat TOML subset read and written
     by `ve_launch`, shared with the launcher: a synced temporary file and rename under `state.lock`. Add from an archive,
     a folder or a local build (`VERSION-COMMIT-localN`), switch, and prune to `keep_releases` (default 3) beyond
     the current, good, trial and running releases, sweeping leftovers of an interrupted add or prune.

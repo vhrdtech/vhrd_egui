@@ -74,8 +74,6 @@ pub struct State {
     pub trial_starts: u32,
     /// Releases that failed their trial here, oldest first.
     pub failed: Vec<ReleaseId>,
-    /// The highest release manifest serial seen; a lower one is a replay.
-    pub serial: u64,
     /// The last fall back to the good release, until the app has shown it.
     pub fallback: Option<Fallback>,
 }
@@ -122,7 +120,6 @@ impl State {
             trial_starts: u32::try_from(flat.int("trial_starts")?.unwrap_or(0))
                 .map_err(|_| "too many trial starts")?,
             failed,
-            serial: flat.int("serial")?.unwrap_or(0),
             fallback,
         };
         if state.trial.is_some() && state.trial != state.current {
@@ -146,7 +143,6 @@ impl State {
             "failed",
             self.failed.iter().skip(skip).map(|f| f.0.clone()).collect(),
         );
-        flat.set_int("serial", self.serial);
         if let Some(f) = &self.fallback {
             flat.set_str("fallback_from", Some(f.from.as_str()));
             flat.set_str("fallback_to", Some(f.to.as_str()));
@@ -292,7 +288,6 @@ mod tests {
             trial: Some(id("b")),
             trial_starts: 1,
             failed: (0..20).map(|i| id(&format!("f{i}"))).collect(),
-            serial: 41,
             fallback: Some(Fallback {
                 from: id("c"),
                 to: id("a"),

@@ -1,7 +1,7 @@
 //! The launcher of an installed native app, and the install's state it reads. Plain `std`, no dependencies.
 //!
-//! - [`install`]: an install's root, its `state.toml` (current, good, trial, failed releases; the last manifest
-//!   serial) and each release's `release.toml`, read and changed under a lock by an atomic rename.
+//! - [`install`]: an install's root, its `state.toml` (current, good, trial and failed releases, the last fall
+//!   back) and each release's `release.toml`, read and changed under a lock by an atomic rename.
 //! - [`trial`]: a new release runs on trial until it marks itself good; after `trial_starts_max` starts without
 //!   that, a failed self-check or a missing program, the next start runs the last good release.
 //!

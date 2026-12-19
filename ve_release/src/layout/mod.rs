@@ -5,7 +5,7 @@
 //!   releases/0.27.0-ab12cd3/  one folder per release: the program, the launcher, the rest of the payload,
 //!                             and release.toml (version, commit, source, when added)
 //!   releases/0.28.0-ef34aa1/
-//!   state.toml                current, good, trial, failed, the last manifest serial
+//!   state.toml                current, good, trial, failed, the last fall back
 //!   state.lock                held while state.toml changes
 //! ```
 //!
@@ -307,18 +307,6 @@ impl Layout {
                 state.trial = Some(id.clone());
             }
             state.trial_starts = 0;
-            Ok(())
-        })
-    }
-
-    /// Records the serial of a manifest that passed its checks; a lower one than recorded is kept as is.
-    ///
-    /// # Errors
-    ///
-    /// The state could not be written.
-    pub fn record_serial(&self, serial: u64) -> Result<(), LayoutError> {
-        self.update(|state| {
-            state.serial = state.serial.max(serial);
             Ok(())
         })
     }

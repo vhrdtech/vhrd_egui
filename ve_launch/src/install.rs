@@ -5,7 +5,7 @@
 //!   releases/0.27.0-ab12cd3/  one folder per release: the program, the launcher, the rest of the payload,
 //!                             and release.toml (version, commit, source, when added)
 //!   releases/0.28.0-ef34aa1/
-//!   state.toml                current, good, trial, failed, the last manifest serial
+//!   state.toml                current, good, trial, failed, the last fall back
 //!   state.lock                held while state.toml changes
 //! ```
 //!
