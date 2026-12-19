@@ -8,6 +8,8 @@
 //!     program: if cfg!(windows) { "scopewright-app.exe" } else { "scopewright-app" },
 //!     cli: &["--version", "-V", "--help", "-h", "mcp"],
 //!     trial_starts_max: ve_launch::trial::TRIAL_STARTS_MAX_DEFAULT,
+//!     exit_codes: &[],
+//!     watch: ve_launch::Watch::DEFAULT,
 //! };
 //!
 //! fn main() -> std::process::ExitCode {
@@ -23,17 +25,36 @@
 //! - **Command-line start** (a first argument in `cli`): the current release runs without counting a start, since
 //!   `--version` or an MCP session says nothing about whether the window comes up. The good release runs when the
 //!   current one lacks its program; the state is left as it is.
-//! - **Unix:** the release replaces the launcher (`exec`): the same pid, parent and terminal, no process left.
-//! - **Windows:** the launcher is a console program. A command-line start runs the release on the launcher's
-//!   console or pipes and exits with its code. A graphical start hands the release off detached and exits; when
-//!   the launcher is alone on its console (started from the Start menu), it lets go of the console first, so the
-//!   console window closes at once.
+//! - **Graphical start: the launcher watches.** The release runs as the launcher's child, and the launcher waits:
+//!   - its stderr passes through the launcher, the last bytes kept;
+//!   - a stop asked of the launcher reaches it: on Unix `SIGHUP`, `SIGINT`, `SIGQUIT`, `SIGTERM` are sent on (the
+//!     release runs in its own process group, so a Ctrl+C reaches it once); on Windows Ctrl+C, Ctrl+Break, the
+//!     console closed, log-off and shut-down close its windows as `taskkill` does;
+//!   - an exit with [`RESTART_CODE`] starts the current release again, counted as a start like any other, so a
+//!     restart to update needs no `exec` in the app;
+//!   - an end that is no clean quit (a signal other than the three that ask to quit, a code that is neither 0 nor
+//!     in [`Launcher::exit_codes`]) writes a crash note ([`crate::crash`]) that the app shows at its next start;
+//!   - the launcher exits with the release's code, `128 + N` after signal `N`.
+//!
+//!   On Windows the launcher lets go of its console when it is alone on it (started from the Start menu), so no
+//!   console window shows while it waits.
+//! - **Command-line start:** on Unix the release replaces the launcher (`exec`): the same pid, parent and terminal.
+//!   On Windows it runs on the launcher's console or pipes, and the launcher exits with its code.
 //!
 //! The release gets the `VE_LAUNCH_*` variables [`Launched::from_env`](crate::Launched::from_env) reads: the root,
-//! the release, whether it runs on trial, and the launcher to start again for a restart.
+//! the release, whether it runs on trial, the launcher, and for a graphical start the watching launcher's pid.
 
+#[cfg(unix)]
+mod unix;
+mod watch;
 #[cfg(windows)]
 mod windows;
+
+#[cfg(unix)]
+use unix::{Stop, watched_command};
+pub use watch::{Verdict, Watch};
+#[cfg(windows)]
+use windows::{Stop, watched_command};
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -52,6 +73,15 @@ pub const ENV_RELEASE: &str = "VE_LAUNCH_RELEASE";
 pub const ENV_TRIAL: &str = "VE_LAUNCH_TRIAL";
 /// The variable naming the launcher, the program a restart starts.
 pub const ENV_LAUNCHER: &str = "VE_LAUNCH_LAUNCHER";
+/// The variable naming the pid of the launcher that watches the release; set on graphical starts only.
+pub const ENV_WATCHER: &str = "VE_LAUNCH_WATCHER";
+
+/// The exit code with which a watched release asks its launcher to start the current release again.
+pub const RESTART_CODE: u8 = 75;
+
+/// Tries at starting a program whose file is busy: still open for writing in some process (`ETXTBSY` on Unix, a
+/// sharing violation on Windows), as when a process forked while the updater wrote a release.
+const BUSY_TRIES_MAX: u32 = 6;
 
 /// The state file the root holds.
 const STATE: &str = "state.toml";
@@ -69,6 +99,10 @@ pub struct Launcher<'a> {
     pub cli: &'a [&'a str],
     /// Starts a release on trial gets to mark itself good.
     pub trial_starts_max: u32,
+    /// Exit codes the app ends a graphical run with on purpose, besides 0 and [`RESTART_CODE`]: no crash notes.
+    pub exit_codes: &'a [u8],
+    /// What the watching launcher keeps and allows.
+    pub watch: Watch,
 }
 
 /// How a start runs the release.
@@ -117,6 +151,8 @@ pub enum LaunchError {
         /// The program looked for.
         program: PathBuf,
     },
+    /// The stop requests could not be set up.
+    Watch(io::Error),
     /// The program could not be started or waited for.
     Start {
         /// The program.
@@ -130,6 +166,7 @@ impl fmt::Display for LaunchError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::OwnPath(e) => write!(f, "the launcher's own path is unknown: {e}"),
+            Self::Watch(e) => write!(f, "the launcher cannot pass stop requests on: {e}"),
             Self::NoInstall(tried) => {
                 f.write_str("no install found; no state.toml in")?;
                 for (i, path) in tried.iter().enumerate() {
@@ -156,7 +193,7 @@ impl fmt::Display for LaunchError {
 impl error::Error for LaunchError {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
-            Self::OwnPath(e) | Self::Start { source: e, .. } => Some(e),
+            Self::OwnPath(e) | Self::Watch(e) | Self::Start { source: e, .. } => Some(e),
             Self::State(e) => Some(e),
             Self::NoInstall(_) | Self::NoProgram { .. } => None,
         }
@@ -180,13 +217,11 @@ impl Launcher<'_> {
             .map_err(LaunchError::OwnPath)
             .and_then(|exe| self.plan(&exe, args))
             .and_then(|plan| {
-                if let Some(f) = &plan.fell_back {
-                    say(&format!(
-                        "{}: started {} instead of {}: {}",
-                        self.name, f.to, f.from, f.reason
-                    ));
+                self.say_fallback(&plan, &mut say);
+                match plan.mode {
+                    Mode::Graphical => self.watch(plan, &mut say),
+                    Mode::CommandLine => plan.run(),
                 }
-                plan.run()
             });
         run.unwrap_or_else(|e| {
             let text = format!("{}: {e}", self.name);
@@ -194,6 +229,16 @@ impl Launcher<'_> {
             alert(mode, self.name, &text);
             ExitCode::FAILURE
         })
+    }
+
+    /// Tells the person about the fall back `plan` made, if it made one.
+    fn say_fallback(&self, plan: &Plan, say: &mut dyn FnMut(&str)) {
+        if let Some(f) = &plan.fell_back {
+            say(&format!(
+                "{}: started {} instead of {}: {}",
+                self.name, f.to, f.from, f.reason
+            ));
+        }
     }
 
     /// How a start with `args` runs.
@@ -253,7 +298,8 @@ impl Launcher<'_> {
 }
 
 impl Plan {
-    /// The command that starts the release: its program, the arguments and the `VE_LAUNCH_*` variables.
+    /// The command that starts the release: its program, the arguments and the `VE_LAUNCH_*` variables; a
+    /// graphical start names this process as the watcher.
     pub fn command(&self) -> Command {
         let mut cmd = Command::new(&self.program);
         cmd.args(&self.args)
@@ -261,11 +307,15 @@ impl Plan {
             .env(ENV_RELEASE, self.release.as_str())
             .env(ENV_TRIAL, if self.on_trial { "1" } else { "0" })
             .env(ENV_LAUNCHER, &self.launcher);
+        match self.mode {
+            Mode::Graphical => cmd.env(ENV_WATCHER, std::process::id().to_string()),
+            Mode::CommandLine => cmd.env_remove(ENV_WATCHER),
+        };
         cmd
     }
 
-    /// Runs the release. On Unix it replaces this process, and this returns only when it could not start. On
-    /// Windows a command-line start returns the release's exit code, a graphical one success once it started.
+    /// Runs the release of a command-line start. On Unix it replaces this process, and this returns only when it
+    /// could not start. On Windows this returns the release's exit code.
     ///
     /// # Errors
     ///
@@ -279,21 +329,48 @@ impl Plan {
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt as _;
-            Err(failed(cmd.exec()))
-        }
-        #[cfg(not(unix))]
-        match self.mode {
-            Mode::CommandLine => cmd.status().map(exit_code).map_err(failed),
-            Mode::Graphical => {
-                #[cfg(windows)]
-                windows::detach(&mut cmd);
-                cmd.stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null());
-                cmd.spawn().map(|_| ExitCode::SUCCESS).map_err(failed)
+            let exec = || -> io::Result<std::convert::Infallible> { Err(cmd.exec()) };
+            match retry_busy(exec, pause_busy) {
+                Err(e) => Err(failed(e)),
             }
         }
+        #[cfg(not(unix))]
+        {
+            retry_busy(|| cmd.status(), pause_busy)
+                .map(exit_code)
+                .map_err(failed)
+        }
     }
+}
+
+/// True when `e` says the program file is busy being written.
+fn busy(e: &io::Error) -> bool {
+    /// `ETXTBSY` on Linux and macOS, `ERROR_SHARING_VIOLATION` on Windows.
+    const BUSY: i32 = if cfg!(windows) { 32 } else { 26 };
+    e.raw_os_error() == Some(BUSY)
+}
+
+/// Runs `start` until it does not fail with a busy program file, at most [`BUSY_TRIES_MAX`] times, calling `pause`
+/// with the number of tries so far between them.
+fn retry_busy<T>(
+    mut start: impl FnMut() -> io::Result<T>,
+    mut pause: impl FnMut(u32),
+) -> io::Result<T> {
+    let mut tried = 1;
+    loop {
+        match start() {
+            Err(e) if busy(&e) && tried < BUSY_TRIES_MAX => {
+                pause(tried);
+                tried += 1;
+            }
+            done => return done,
+        }
+    }
+}
+
+/// The pause after `tried` busy tries: 10 ms, doubling, about 0.3 s over all tries.
+fn pause_busy(tried: u32) {
+    std::thread::sleep(std::time::Duration::from_millis(5 << tried.min(8)));
 }
 
 /// The release's exit status as the launcher's: a code above 255 (a Windows exception code) becomes failure, as
@@ -372,6 +449,8 @@ mod tests {
         program: "app-bin",
         cli: &["--version", "mcp"],
         trial_starts_max: 2,
+        exit_codes: &[],
+        watch: Watch::DEFAULT,
     };
 
     fn args(list: &[&str]) -> Vec<OsString> {
@@ -410,6 +489,65 @@ mod tests {
             root_candidates(Path::new("app"), "app"),
             vec![PathBuf::new()]
         );
+    }
+
+    // Unix only: std opens files on Windows sharing writes, so a writer there does not make the program busy.
+    #[cfg(unix)]
+    #[test]
+    fn a_busy_program_is_started_once_its_writer_closes() {
+        let dir = tempfile::tempdir().expect("a scratch folder");
+        let program = dir.path().join(format!("busy{}", env::consts::EXE_SUFFIX));
+        fs::copy(env::current_exe().expect("this test"), &program).expect("a copy");
+        let mut writer = Some(
+            fs::OpenOptions::new()
+                .write(true)
+                .open(&program)
+                .expect("open for writing"),
+        );
+        let mut pauses = 0;
+        let status = retry_busy(
+            || {
+                Command::new(&program)
+                    .args(["--list", "--format", "terse"])
+                    .stdout(std::process::Stdio::null())
+                    .status()
+            },
+            |_| {
+                pauses += 1;
+                writer = None;
+            },
+        )
+        .expect("started after the writer closed");
+        assert!(status.success());
+        assert_eq!(pauses, 1, "the first try met the busy file");
+    }
+
+    #[test]
+    fn busy_tries_are_bounded() {
+        let mut tries = 0;
+        let got: io::Result<()> = retry_busy(
+            || {
+                tries += 1;
+                Err(io::Error::from_raw_os_error(if cfg!(windows) {
+                    32
+                } else {
+                    26
+                }))
+            },
+            |_| {},
+        );
+        assert!(got.is_err_and(|e| busy(&e)));
+        assert_eq!(tries, BUSY_TRIES_MAX);
+        let mut tries = 0;
+        let other: io::Result<()> = retry_busy(
+            || {
+                tries += 1;
+                Err(io::Error::from(io::ErrorKind::NotFound))
+            },
+            |_| {},
+        );
+        assert!(other.is_err());
+        assert_eq!(tries, 1, "other errors are not tried again");
     }
 
     #[test]

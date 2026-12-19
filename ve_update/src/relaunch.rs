@@ -8,10 +8,21 @@ use std::sync::{Arc, OnceLock};
 /// A restart asked for, done once the window has closed.
 ///
 /// Cloned into the app and the bar; the bar's Restart sets it once and closes the window. After
-/// `eframe::run_native` returns, the app calls [`Relaunch::exec`].
+/// `eframe::run_native` returns, `main` returns [`Relaunch::finish`]'s exit code.
 #[derive(Clone, Debug, Default)]
 pub struct Relaunch {
     planned: Arc<OnceLock<Planned>>,
+    watcher: Option<Watcher>,
+}
+
+/// The launcher watching this process (ve_launch's `Launched::watcher` and `restart_code`): a restart is an exit
+/// with `code`, and the launcher starts the current release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Watcher {
+    /// The launcher's pid; the placement waits under it.
+    pub pid: u32,
+    /// The exit code that asks it for a restart.
+    pub code: u8,
 }
 
 /// What a restart starts.
@@ -26,9 +37,17 @@ pub struct Planned {
 }
 
 impl Relaunch {
-    /// No restart asked for yet.
+    /// No restart asked for yet; a restart starts the program again itself.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// No restart asked for yet; a restart exits and leaves the start to the watching launcher.
+    pub fn watched(watcher: Watcher) -> Self {
+        Self {
+            planned: Arc::default(),
+            watcher: Some(watcher),
+        }
     }
 
     /// Plans a restart into `program` with this process's arguments and the window's placement, and closes the
@@ -52,16 +71,29 @@ impl Relaunch {
         self.planned.get()
     }
 
-    /// Starts the planned program, after the window closed; `Ok` with nothing planned.
+    /// Carries out the planned restart after the window closed, and gives the exit code for `main`: success with
+    /// nothing planned.
     ///
-    /// On Unix the program replaces this process (same pid, parent and environment) and this returns only when it
-    /// could not start; the placement waits in `store` under the pid for [`PlacementStore::take_own`]. Elsewhere
-    /// the program starts as a new process, without the placement, and this returns once it started; on Windows
-    /// without a console window, as the launcher is a console program.
-    pub fn exec(&self, store: &PlacementStore) -> std::io::Result<()> {
+    /// - Watched by a launcher: the placement waits in `store` under the launcher's pid, and the code is the one
+    ///   that asks the launcher for a restart. The launcher starts the current release, counting its trial.
+    /// - Otherwise on Unix the program replaces this process (same pid, parent and environment) and this returns
+    ///   only when it could not start; the placement waits in `store` under the pid. Elsewhere the program starts
+    ///   as a new process, without the placement, and this returns once it started; on Windows without a console
+    ///   window, as a launcher is a console program.
+    ///
+    /// The new process finds the placement with [`PlacementStore::take_restarted`].
+    ///
+    /// # Errors
+    ///
+    /// The placement could not be kept, or the program could not be started.
+    pub fn finish(&self, store: &PlacementStore) -> std::io::Result<std::process::ExitCode> {
         let Some(p) = self.planned.get() else {
-            return Ok(());
+            return Ok(std::process::ExitCode::SUCCESS);
         };
+        if let Some(w) = self.watcher {
+            store.save(w.pid, &p.placement)?;
+            return Ok(std::process::ExitCode::from(w.code));
+        }
         let mut cmd = std::process::Command::new(&p.program);
         cmd.args(&p.args);
         #[cfg(unix)]
@@ -81,8 +113,7 @@ impl Relaunch {
         }
         #[cfg(not(unix))]
         {
-            let _ = store;
-            cmd.spawn().map(drop)
+            cmd.spawn().map(|_| std::process::ExitCode::SUCCESS)
         }
     }
 }
@@ -227,6 +258,13 @@ impl PlacementStore {
     pub fn take_own(&self) -> Option<Placement> {
         self.take(std::process::id())
     }
+
+    /// What a restart left for this process: under its own pid (the program replaced the old process), else under
+    /// the pid of the launcher watching it (`watcher`, ve_launch's `Launched::watcher`).
+    pub fn take_restarted(&self, watcher: Option<u32>) -> Option<Placement> {
+        self.take_own()
+            .or_else(|| watcher.and_then(|pid| self.take(pid)))
+    }
 }
 
 fn read_bounded(file: &Path) -> Option<String> {
@@ -270,6 +308,34 @@ mod tests {
         ] {
             assert_eq!(Placement::parse(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn a_watched_restart_exits_with_the_watchers_code_and_leaves_the_placement() {
+        let dir = std::env::temp_dir().join(format!("ve_update-watched-{}", std::process::id()));
+        let store = PlacementStore::in_dir(&dir);
+        let relaunch = Relaunch::watched(Watcher {
+            pid: 4_000_001,
+            code: 75,
+        });
+        assert_eq!(
+            relaunch.finish(&store).expect("nothing planned"),
+            std::process::ExitCode::SUCCESS
+        );
+        let ctx = egui::Context::default();
+        assert!(relaunch.request(&ctx, PathBuf::from("/never/started")));
+        assert_eq!(
+            relaunch.finish(&store).expect("finished"),
+            std::process::ExitCode::from(75),
+            "no program is started"
+        );
+        assert_eq!(
+            store.take_restarted(Some(4_000_001)),
+            Some(Placement::default()),
+            "the restarted process finds it under its watcher"
+        );
+        assert_eq!(store.take_restarted(Some(4_000_001)), None);
+        std::fs::remove_dir_all(&dir).expect("cleaned up");
     }
 
     #[test]

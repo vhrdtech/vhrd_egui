@@ -5,15 +5,19 @@ The update bar of a native egui app (CHR-9): "New version installed: 0.4.2 (a1b2
 The app implements `Releases` over its installer and keeps a `Relaunch`:
 
 ```rust
-let relaunch = ve_update::Relaunch::new();
-let viewport = match ve_update::PlacementStore::runtime().take_own() {
+// `launched`: ve_launch::Launched::from_env(), when a launcher started the app
+let watcher = launched.as_ref().and_then(|l| Some(ve_update::Watcher { pid: l.watcher?, code: l.restart_code()? }));
+let relaunch = watcher.map_or_else(ve_update::Relaunch::new, ve_update::Relaunch::watched);
+let viewport = match ve_update::PlacementStore::runtime().take_restarted(watcher.map(|w| w.pid)) {
     Some(p) => p.apply(viewport),
     None => viewport,
 };
 // in the app's bar:
 ve_update::UpdateBar::new(&releases, &relaunch).busy(busy_reason).show(ui);
-// after eframe::run_native returns:
-relaunch.exec(&ve_update::PlacementStore::runtime())?;
+// after eframe::run_native returns, main returns:
+relaunch.finish(&ve_update::PlacementStore::runtime())
 ```
 
-On Unix the restart replaces the process, so its pid, parent and arguments stay.
+`CrashNotice::take(&launched.install(PROGRAM), "App")` at the start reads the launcher's note of a crash in the last run, once; `UpdateBar::crash(notice.as_ref())` shows it first in the bar, and `CrashNotice::reopen(hook)` lets Reopen open the app's saved workspace.
+
+Under a watching launcher the restart is an exit with the launcher's restart code, and the launcher starts the current release. Without one, on Unix the restart replaces the process, so its pid, parent and arguments stay.

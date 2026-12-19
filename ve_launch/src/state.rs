@@ -76,6 +76,8 @@ pub struct State {
     pub failed: Vec<ReleaseId>,
     /// The last fall back to the good release, until the app has shown it.
     pub fallback: Option<Fallback>,
+    /// The name of the last crash note, until the app has shown it (see [`crate::crash`]).
+    pub crash: Option<String>,
 }
 
 /// A start that went back to the good release, as the update bar says it once.
@@ -121,6 +123,14 @@ impl State {
                 .map_err(|_| "too many trial starts")?,
             failed,
             fallback,
+            crash: flat
+                .str("crash")?
+                .map(|s| {
+                    ReleaseId::new(s)
+                        .map(|n| n.0)
+                        .map_err(|_| "a malformed crash note name")
+                })
+                .transpose()?,
         };
         if state.trial.is_some() && state.trial != state.current {
             return Err("a release on trial that is not the current one");
@@ -148,6 +158,7 @@ impl State {
             flat.set_str("fallback_to", Some(f.to.as_str()));
             flat.set_str("fallback_reason", Some(&f.reason));
         }
+        flat.set_str("crash", self.crash.as_deref());
         flat
     }
 }
@@ -293,6 +304,7 @@ mod tests {
                 to: id("a"),
                 reason: "crashed \"twice\"".to_owned(),
             }),
+            crash: Some("000000000000001-b".to_owned()),
         };
         let back = State::from_flat(&Flat::parse(&state.to_flat().render("")).expect("parses"))
             .expect("a state");

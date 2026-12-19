@@ -2790,8 +2790,10 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     check a person asked for, "New version VERSION available" with `DOWNLOAD`, downloading with a progress bar,
     verifying, "Update failed: REASON". The menu starts with `CHECK`, off while a check runs or updates are off, the
     last check and newest release seen, and what a check sends.
-  - `Relaunch` plans the restart and closes the window; `Relaunch::exec` replaces the process on Unix. The window's
-    `Placement` waits in a `PlacementStore` (`$XDG_RUNTIME_DIR/ve_update`) for `Placement::apply` on the new window.
+  - `Relaunch` plans the restart and closes the window; `Relaunch::finish` gives `main`'s exit code. Under a
+    watching launcher (`Relaunch::watched`) that is the launcher's restart code; otherwise it replaces the process on
+    Unix. The window's `Placement` waits in a `PlacementStore` (`$XDG_RUNTIME_DIR/ve_update`) for
+    `PlacementStore::take_restarted` and `Placement::apply` on the new window.
   - Code: `ve_update/src/` (`bar.rs`, `relaunch.rs`), `ve_release/src/view.rs`; `ve_basics::ago` words the age.
   - Tests: unit tests in `view.rs`, `relaunch.rs`; `ve_update/tests/it/main.rs` (snapshots
     `update_bar_{current,newer,confirm,menu,available,downloading,failed,menu_check}`).
@@ -3243,14 +3245,25 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     them at the same paths. A current release whose program is gone gives way to the good release at the next
     start, recorded as a fall back like a failed trial.
   - Done: `Launcher::main` finds the install from its own path, counts a graphical start of a release on trial,
-    and starts the release: `exec` on Unix; on Windows a console hand-off (command-line starts such as `--version`
-    or `mcp` run on its console and pass the exit code, a graphical one runs detached). The release reads
-    `Launched::from_env` and calls `set_app_id` for its AppUserModelID; ve_update's `Relaunch` restarts through
-    the launcher without a console window.
-  - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `launch/`, `launched.rs`).
-  - Tests: `ve_launch_fixture/tests/it/starts.rs` starts copies of a launcher and fake releases (good, crashing,
-    failing their self-check, missing) in scratch installs, in both layouts. `.github/workflows/windows.yml` runs
-    them, ve_release's layout tests and clippy on windows-latest; not yet seen green there.
+    and starts the release. Command-line starts such as `--version` or `mcp` pass through: `exec` on Unix, the
+    launcher's console and exit code on Windows. The release reads `Launched::from_env` and calls `set_app_id`
+    for its AppUserModelID.
+  - Done: a graphical start runs the release as a child and waits (`launch/watch.rs`). SIGHUP, SIGINT and SIGTERM
+    reach the release once, from the launcher (`unix.rs`); on Windows Ctrl+C, Ctrl+Break, close, log-off and
+    shut-down post WM_CLOSE to its windows, and no console window stays (`windows.rs`). The launcher exits with
+    the release's code, 128 + N for signal N.
+  - Done: an exit with `RESTART_CODE` (75) starts the current release again, counting its trial; restarts in a
+    row are bounded (`Watch::restarts_max`). `Launched::watcher` and `restart_code` tell the release.
+  - Done: an exit that is no quit (a signal other than a stop request, an abort, a code not in `exit_codes`) writes
+    a crash note `ROOT/crashes/TIME-RELEASE.toml` (time, release, exit, stderr tail), named in `state.toml` until
+    `crash::take_unseen` reads it once. Notes are kept to `Watch::crash_notes_max` (8).
+  - Done: a start that meets a busy program file (`ETXTBSY`, a sharing violation) tries again, 6 times at most.
+  - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `crash.rs`, `launch/`, `launched.rs`).
+  - Tests: unit tests in `crash.rs`, `launch/`; `ve_launch_fixture/tests/it/starts.rs` starts copies of a launcher
+    and fake releases (good, crashing, failing their self-check, missing) in scratch installs, in both layouts;
+    `watch.rs` covers a clean quit, a panic, an abort, a kill, the note bound, restart codes and stop requests.
+    `.github/workflows/windows.yml` runs them, ve_release's layout tests and clippy on windows-latest; not yet seen
+    green there.
 - ✅ **CHR-51 background-updater**: `ve_self_update::SelfManaged`, the updater of an app that installs itself, and
   the source of `ve_update::UpdateBar` for it.
   - A thread of its own does every file and network step; the UI reads the last `View` and sends commands
@@ -3283,6 +3296,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Done: refuses what `Manifest::to_json` refuses, a missing file and a duplicate target, with a typed error; a
     round trip through `Manifest::parse` gives back the right sizes and digests.
   - Code: `ve_release_cli/src/main.rs`. Tests: unit tests in the same file.
+- ✅ **CHR-55 crash-notice**: `ve_update::CrashNotice`, the last run's crash as the launcher noted it (CHR-50), first in
+  the update bar at the next start: "APP closed unexpectedly AGE: EXIT.", the same on every OS.
+  - `CrashNotice::take` reads the unseen note once (`ve_launch::crash::take_unseen`); `UpdateBar::crash` shows it.
+  - `REOPEN` calls the hook the app fills with `CrashNotice::reopen` (its saved workspace), off with the reason
+    without one. `CRASH_NOTE` lists release, exit, file and stderr tail, with Copy and Open file. `DISMISS` hides it.
+  - Code: `ve_update/src/crash.rs`. Tests: `ve_update/tests/it/crash.rs` (snapshot `update_bar_crash`).
 
 ## Bit layouts (`BITS`)
 

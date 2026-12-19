@@ -15,6 +15,8 @@ use ve_update::{
     UpdateState, Updates, View,
 };
 
+mod crash;
+
 /// The clock every age here is counted to.
 const NOW: i64 = 1_800_000_000;
 const HOUR: i64 = 3600;

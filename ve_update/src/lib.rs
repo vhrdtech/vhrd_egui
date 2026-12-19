@@ -9,15 +9,21 @@
 //! - [`Releases`]: where the bar's data comes from. The app's installer implements it (which release runs, which is
 //!   installed, which are kept, how to switch); the crate knows no installer.
 //! - [`Relaunch`]: the restart itself. The bar asks for it and closes the window; after `eframe::run_native`
-//!   returns, the app calls [`Relaunch::exec`], which starts the installed program with the same arguments (on
-//!   Unix in the same process, so its pid and parent stay). [`Placement`] carries the window's size and position
-//!   over where the platform lets the app set them.
+//!   returns, `main` returns [`Relaunch::finish`]'s code. Under a watching launcher ([`Watcher`]) that code asks
+//!   the launcher for the restart; otherwise `finish` starts the installed program with the same arguments (on Unix
+//!   in the same process, so its pid and parent stay). [`Placement`] carries the window's size and position over
+//!   where the platform lets the app set them.
+//!
+//! - [`CrashNotice`]: the last run closed unexpectedly, as the launcher noted it: shown once, first in the bar, with
+//!   the note and a way to reopen what was open.
 //!
 //! Not a web crate: it starts processes and reads files.
 
 mod bar;
+mod crash;
 mod relaunch;
 
 pub use bar::{CHECK, DOWNLOAD, RESTART, SWITCH, UpdateBar};
-pub use relaunch::{Placement, PlacementStore, Planned, Relaunch};
+pub use crash::{CRASH_NOTE, CrashNotice, DISMISS, REOPEN};
+pub use relaunch::{Placement, PlacementStore, Planned, Relaunch, Watcher};
 pub use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};

@@ -2,7 +2,8 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::{PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use ve_launch::{Install, ReleaseId, State, trial};
@@ -12,10 +13,23 @@ use ve_release::layout::{Layout, ReleaseInfo, Source};
 const FIXTURE: &str = env!("CARGO_BIN_EXE_ve_launch_fixture");
 /// The release program's file name.
 pub const PROGRAM: &str = if cfg!(windows) { "app.exe" } else { "app" };
-/// How long a detached release gets to log its start.
-const LOG_WAIT_MAX: Duration = Duration::from_secs(30);
-/// How often the wait for a detached release looks at its log.
-const LOG_POLL: Duration = Duration::from_millis(5);
+/// How long a running release gets to reach the state a test waits for.
+const WAIT_MAX: Duration = Duration::from_secs(30);
+/// How often a wait looks again.
+const POLL: Duration = Duration::from_millis(5);
+
+/// Held for writing while a test writes program files, for reading while it starts a process.
+///
+/// A child forked while a program file is open for writing in another thread holds that descriptor until its exec,
+/// and the program then fails to start with `ETXTBSY`. `Command::spawn` returns once the child has exec'd, so no
+/// such descriptor outlives the read guard.
+static WRITING: RwLock<()> = RwLock::new(());
+
+/// Starts `cmd`, never while a test writes program files: every process a test starts goes through here.
+pub fn spawn(cmd: &mut Command) -> std::io::Result<Child> {
+    let _starting = WRITING.read().unwrap_or_else(PoisonError::into_inner);
+    cmd.spawn()
+}
 
 /// Where the launcher sits relative to the install root.
 #[derive(Clone, Copy, Debug)]
@@ -53,7 +67,10 @@ impl Scratch {
         };
         let bin = launcher.parent().expect("the launcher has a folder");
         fs::create_dir_all(bin).expect("the launcher's folder");
-        fs::copy(FIXTURE, &launcher).expect("the launcher");
+        {
+            let _writing = WRITING.write().unwrap_or_else(PoisonError::into_inner);
+            copy_closed(Path::new(FIXTURE), &launcher);
+        }
         Self {
             _dir: dir,
             layout: Layout::new(&root, PROGRAM),
@@ -66,7 +83,6 @@ impl Scratch {
     pub fn add(&self, version: &str, mode: &str) -> ReleaseId {
         let src = self.root.with_file_name(format!("src-{version}"));
         fs::create_dir_all(&src).expect("a release source");
-        fs::copy(FIXTURE, src.join(PROGRAM)).expect("the program");
         fs::write(src.join("mode"), mode).expect("the mode");
         let info = ReleaseInfo {
             version: version.to_owned(),
@@ -74,7 +90,12 @@ impl Scratch {
             source: Source::Local,
             installed: SystemTime::UNIX_EPOCH,
         };
-        let id = self.layout.add_dir(&src, &info).expect("the release added");
+        let id = {
+            // add_dir copies the program again.
+            let _writing = WRITING.write().unwrap_or_else(PoisonError::into_inner);
+            copy_closed(Path::new(FIXTURE), &src.join(PROGRAM));
+            self.layout.add_dir(&src, &info).expect("the release added")
+        };
         self.layout.switch(&id).expect("the release made current");
         id
     }
@@ -110,41 +131,63 @@ impl Scratch {
         }
     }
 
-    /// Runs the launcher with `args` to its end. A graphical start on Windows ends once the release is handed
-    /// off; this then waits until the release logged its start, so the state it changes is written.
+    /// Runs the launcher with `args` to its end: a graphical start ends when the release does.
     pub fn start(&self, args: &[&str]) -> Output {
         self.run(&self.launcher, args)
     }
 
     /// Runs `program` with `args` as [`Self::start`] runs the launcher.
     pub fn run(&self, program: &Path, args: &[&str]) -> Output {
-        let before = self.runs().len();
-        let out = clean(Command::new(program))
-            .args(args)
-            .output()
-            .expect("the launcher ran");
-        let handed_off = cfg!(windows)
-            && out.status.success()
-            && args
-                .first()
-                .is_none_or(|a| !["--version", "report"].contains(a));
-        if handed_off {
-            self.wait_for_runs(before + 1);
-        }
-        out
+        let mut cmd = clean(Command::new(program));
+        cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
+        spawn(&mut cmd)
+            .and_then(Child::wait_with_output)
+            .expect("the launcher ran")
     }
 
-    /// Waits until `count` starts are logged.
-    fn wait_for_runs(&self, count: usize) {
-        let deadline = Instant::now() + LOG_WAIT_MAX;
-        while self.runs().len() < count {
-            assert!(
-                Instant::now() < deadline,
-                "no release logged its start within {LOG_WAIT_MAX:?}"
-            );
-            std::thread::sleep(LOG_POLL);
+    /// The launcher's command with `args`, its output piped, for a test that acts while it runs; start it with
+    /// [`spawn`].
+    pub fn command(&self, args: &[&str]) -> Command {
+        let mut cmd = clean(Command::new(&self.launcher));
+        cmd.args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        cmd
+    }
+
+    /// Waits until the file `name` exists in the install root: a release in mode `wait` writes `ready`.
+    pub fn wait_for(&self, name: &str) {
+        let path = self.root.join(name);
+        let deadline = Instant::now() + WAIT_MAX;
+        while !path.exists() {
+            assert!(Instant::now() < deadline, "no {name} within {WAIT_MAX:?}");
+            std::thread::sleep(POLL);
         }
     }
+
+    /// The crash notes kept, oldest first.
+    pub fn crash_notes(&self) -> Vec<PathBuf> {
+        let dir = self.root.join(ve_launch::crash::CRASHES);
+        let mut notes: Vec<PathBuf> = match fs::read_dir(&dir) {
+            Ok(entries) => entries
+                .map(|e| e.expect("a readable entry").path())
+                .collect(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => panic!("{} unreadable: {e}", dir.display()),
+        };
+        notes.sort();
+        notes
+    }
+}
+
+/// Copies the program `from` to `to` through a temporary name, so no file a test starts is ever open for writing
+/// under its own name: another test thread forking meanwhile holds the writing descriptor until it execs.
+fn copy_closed(from: &Path, to: &Path) {
+    let mut tmp = to.as_os_str().to_owned();
+    tmp.push(".part");
+    fs::copy(from, &tmp).expect("the copy");
+    fs::rename(&tmp, to).expect("the copy in place");
 }
 
 /// `cmd` without the variables of cargo and of a launcher that started this test.

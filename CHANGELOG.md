@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- `ve_launch`: **Breaking:** `Launcher` gains `exit_codes` and `watch`; a graphical start no longer replaces the launcher (CHR-50).
+- `ve_update`: **Breaking:** `Relaunch::exec` is `finish`, giving `main`'s exit code; `Relaunch::watched` restarts through the launcher (CHR-9).
 - `ve_update`: **Breaking:** the `Releases` model moved to `ve_release::view` (re-exported); `View` gains `updates` (CHR-9).
 
 ### Added
@@ -16,6 +18,13 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_release`: feature `schemars`: a JSON schema for `Channel` (CHR-51).
 - `ve_self_update`: `Config::keys` is optional; a build without release keys never checks and says why (CHR-51).
 - `ve_release_cli`: new crate; `ve-release manifest` writes a release's unsigned manifest from its built packages (CHR-52).
+- `ve_update`: `CrashNotice`: the last run's crash, once, first in the bar, with the note and Reopen (CHR-55).
+- `ve_launch`: a graphical start waits on the release, forwards stop requests and restarts on `RESTART_CODE` (CHR-50).
+- `ve_launch`: an exit that is no quit leaves a crash note, read once with `crash::take_unseen`; bounded count (CHR-50).
+
+### Fixed
+
+- `ve_launch`: a start that meets a busy program file (`ETXTBSY`) tries again instead of failing (CHR-50).
 
 ## [0.69.0] - 2026-12-19
 
