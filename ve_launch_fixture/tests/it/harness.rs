@@ -2,7 +2,8 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::{PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use ve_launch::{Install, ReleaseId, State, trial};
@@ -16,6 +17,19 @@ pub const PROGRAM: &str = if cfg!(windows) { "app.exe" } else { "app" };
 const WAIT_MAX: Duration = Duration::from_secs(30);
 /// How often a wait looks again.
 const POLL: Duration = Duration::from_millis(5);
+
+/// Held for writing while a test writes program files, for reading while it starts a process.
+///
+/// A child forked while a program file is open for writing in another thread holds that descriptor until its exec,
+/// and the program then fails to start with `ETXTBSY`. `Command::spawn` returns once the child has exec'd, so no
+/// such descriptor outlives the read guard.
+static WRITING: RwLock<()> = RwLock::new(());
+
+/// Starts `cmd`, never while a test writes program files: every process a test starts goes through here.
+pub fn spawn(cmd: &mut Command) -> std::io::Result<Child> {
+    let _starting = WRITING.read().unwrap_or_else(PoisonError::into_inner);
+    cmd.spawn()
+}
 
 /// Where the launcher sits relative to the install root.
 #[derive(Clone, Copy, Debug)]
@@ -53,7 +67,10 @@ impl Scratch {
         };
         let bin = launcher.parent().expect("the launcher has a folder");
         fs::create_dir_all(bin).expect("the launcher's folder");
-        copy_closed(Path::new(FIXTURE), &launcher);
+        {
+            let _writing = WRITING.write().unwrap_or_else(PoisonError::into_inner);
+            copy_closed(Path::new(FIXTURE), &launcher);
+        }
         Self {
             _dir: dir,
             layout: Layout::new(&root, PROGRAM),
@@ -66,7 +83,6 @@ impl Scratch {
     pub fn add(&self, version: &str, mode: &str) -> ReleaseId {
         let src = self.root.with_file_name(format!("src-{version}"));
         fs::create_dir_all(&src).expect("a release source");
-        copy_closed(Path::new(FIXTURE), &src.join(PROGRAM));
         fs::write(src.join("mode"), mode).expect("the mode");
         let info = ReleaseInfo {
             version: version.to_owned(),
@@ -74,7 +90,12 @@ impl Scratch {
             source: Source::Local,
             installed: SystemTime::UNIX_EPOCH,
         };
-        let id = self.layout.add_dir(&src, &info).expect("the release added");
+        let id = {
+            // add_dir copies the program again.
+            let _writing = WRITING.write().unwrap_or_else(PoisonError::into_inner);
+            copy_closed(Path::new(FIXTURE), &src.join(PROGRAM));
+            self.layout.add_dir(&src, &info).expect("the release added")
+        };
         self.layout.switch(&id).expect("the release made current");
         id
     }
@@ -117,13 +138,15 @@ impl Scratch {
 
     /// Runs `program` with `args` as [`Self::start`] runs the launcher.
     pub fn run(&self, program: &Path, args: &[&str]) -> Output {
-        clean(Command::new(program))
-            .args(args)
-            .output()
+        let mut cmd = clean(Command::new(program));
+        cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
+        spawn(&mut cmd)
+            .and_then(Child::wait_with_output)
             .expect("the launcher ran")
     }
 
-    /// The launcher's command with `args`, its output piped, for a test that acts while it runs.
+    /// The launcher's command with `args`, its output piped, for a test that acts while it runs; start it with
+    /// [`spawn`].
     pub fn command(&self, args: &[&str]) -> Command {
         let mut cmd = clean(Command::new(&self.launcher));
         cmd.args(args)

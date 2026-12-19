@@ -194,10 +194,8 @@ fn arguments_pass_through() {
 fn unix_keeps_the_launchers_pid_on_a_command_line_start() {
     let s = Scratch::new(Place::InRoot);
     s.add_good("0.1.0");
-    let child = s
-        .command(&["--version"])
-        .spawn()
-        .expect("the launcher started");
+    let child =
+        crate::harness::spawn(&mut s.command(&["--version"])).expect("the launcher started");
     let pid = child.id();
     let out = child.wait_with_output().expect("the launcher ended");
     assert!(out.status.success());

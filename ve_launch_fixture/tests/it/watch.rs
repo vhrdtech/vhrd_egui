@@ -2,7 +2,7 @@
 
 use ve_launch::crash::{CrashNote, Ended, take_unseen};
 
-use crate::harness::{Place, Scratch, release_of, stderr, stdout};
+use crate::harness::{Place, Scratch, release_of, spawn, stderr, stdout};
 
 /// The one crash note of `s`, read.
 fn only_note(s: &Scratch) -> CrashNote {
@@ -202,9 +202,8 @@ mod unix {
 
     /// Sends `signal` to `pid` with kill(1).
     fn signal(pid: u32, signal: &str) {
-        let status = Command::new("kill")
-            .args([&format!("-{signal}"), &pid.to_string()])
-            .status()
+        let status = spawn(Command::new("kill").args([&format!("-{signal}"), &pid.to_string()]))
+            .and_then(|mut c| c.wait())
             .expect("kill ran");
         assert!(status.success(), "kill -{signal} {pid}");
     }
@@ -222,7 +221,7 @@ mod unix {
         let s = Scratch::new(Place::InRoot);
         s.add_good("0.1.0");
         s.add("0.2.0", "wait");
-        let launcher = s.command(&[]).spawn().expect("the launcher started");
+        let launcher = spawn(&mut s.command(&[])).expect("the launcher started");
         s.wait_for("ready");
         let release = pid_of(&s.runs()[0]);
         assert_ne!(release, launcher.id(), "the release is a child");
@@ -230,9 +229,8 @@ mod unix {
         let out = launcher.wait_with_output().expect("the launcher ended");
         assert_eq!(out.status.code(), Some(128 + number), "{}", stderr(&out));
         assert!(s.crash_notes().is_empty(), "a stop asked for is no crash");
-        let gone = Command::new("kill")
-            .args(["-0", &release.to_string()])
-            .status()
+        let gone = spawn(Command::new("kill").args(["-0", &release.to_string()]))
+            .and_then(|mut c| c.wait())
             .expect("kill ran");
         assert!(!gone.success(), "the release ended with the launcher");
     }
@@ -264,12 +262,13 @@ mod windows {
         let s = Scratch::new(Place::InRoot);
         s.add_good("0.1.0");
         s.add("0.2.0", "wait");
-        let out = s
-            .command(&[])
-            .env(CTRL_BREAK_ENV, s.root.join("ready"))
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .expect("the helper ran");
+        let out = spawn(
+            s.command(&[])
+                .env(CTRL_BREAK_ENV, s.root.join("ready"))
+                .creation_flags(CREATE_NO_WINDOW),
+        )
+        .and_then(std::process::Child::wait_with_output)
+        .expect("the helper ran");
         assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
         s.wait_for("closed.log");
         assert!(s.crash_notes().is_empty(), "a stop asked for is no crash");
