@@ -2790,8 +2790,10 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     check a person asked for, "New version VERSION available" with `DOWNLOAD`, downloading with a progress bar,
     verifying, "Update failed: REASON". The menu starts with `CHECK`, off while a check runs or updates are off, the
     last check and newest release seen, and what a check sends.
-  - `Relaunch` plans the restart and closes the window; `Relaunch::exec` replaces the process on Unix. The window's
-    `Placement` waits in a `PlacementStore` (`$XDG_RUNTIME_DIR/ve_update`) for `Placement::apply` on the new window.
+  - `Relaunch` plans the restart and closes the window; `Relaunch::finish` gives `main`'s exit code. Under a
+    watching launcher (`Relaunch::watched`) that is the launcher's restart code; otherwise it replaces the process on
+    Unix. The window's `Placement` waits in a `PlacementStore` (`$XDG_RUNTIME_DIR/ve_update`) for
+    `PlacementStore::take_restarted` and `Placement::apply` on the new window.
   - Code: `ve_update/src/` (`bar.rs`, `relaunch.rs`), `ve_release/src/view.rs`; `ve_basics::ago` words the age.
   - Tests: unit tests in `view.rs`, `relaunch.rs`; `ve_update/tests/it/main.rs` (snapshots
     `update_bar_{current,newer,confirm,menu,available,downloading,failed,menu_check}`).

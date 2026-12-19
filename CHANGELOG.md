@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Changed
 
 - `ve_launch`: **Breaking:** `Launcher` gains `exit_codes` and `watch`; a graphical start no longer replaces the launcher (CHR-50).
+- `ve_update`: **Breaking:** `Relaunch::exec` is `finish`, giving `main`'s exit code; `Relaunch::watched` restarts through the launcher (CHR-9).
 - `ve_update`: **Breaking:** the `Releases` model moved to `ve_release::view` (re-exported); `View` gains `updates` (CHR-9).
 
 ### Added
