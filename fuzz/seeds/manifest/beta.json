@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "app": "scopewright",
+  "channel": "beta",
+  "serial": 41,
+  "version": "0.29.0-beta.1",
+  "commit": "ef34aa0",
+  "published": "2026-12-20T10:00:00Z",
+  "notes_url": "https://example.org/notes/0.28.0",
+  "launcher": {
+    "version": 2
+  },
+  "targets": {
+    "x86_64-pc-windows-msvc": {
+      "url": "https://example.org/app-0.28.0-x86_64-pc-windows-msvc.zip",
+      "size": 31457280,
+      "sha256": "abababababababababababababababababababababababababababababababab"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "url": "https://example.org/app-0.28.0-x86_64-unknown-linux-gnu.tar.gz",
+      "size": 24,
+      "sha256": "929b76d05133748f5dbb32965a2b915253ba4cbb124eefd66aac5b3712042c56"
+    }
+  }
+}

@@ -49,6 +49,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_view3d` | 3D view of meshes, edges and marks: offscreen wgpu render with depth and 4x MSAA, orbit camera with preset views, CPU picking with a BVH, the SpaceMouse on six axes. |
 | `ve_settings` | Typed layered settings on the settings panel: the rows made from vc_settings entries, with value, origin, problem and Reset. |
 | `ve_update` | The update bar of a native app: a newer installed release and Restart, the kept releases to switch to. |
+| `ve_release` | Releases of a native app for its own updater: the signed release manifest and its check (CHR-47); no egui. |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
@@ -3185,6 +3186,21 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/lib.rs` (the centre panel), `ve_frame/src/dock.rs` (`show_viewports`). Test:
     `ve_app/tests/ui.rs` (`a_docked_panel_meets_the_side_panel_and_the_window_edges`, snapshots `shell`,
     `shell_tokyo_night`, `views_half_warm`).
+- ✅ **CHR-47 signed-release-manifest**: `ve_release::manifest`, the signed release manifest an app's own updater
+  trusts, and its check. The app embeds two minisign public keys, the release key and an offline backup.
+  - Schema 1: app, channel (`stable`, `beta`), serial, version, commit, optional published time, notes URL and
+    launcher version, and per target the payload's URL, size and SHA-256. Unknown fields are ignored; `to_json`
+    writes it.
+  - `check` refuses, in order: a manifest over 64 KiB or signature over 16 KiB, a signature by neither key (legacy
+    unhashed ones too), another schema, invalid values, another app or channel, a serial below the one seen, no
+    entry for the app's target, a payload over the app's limit. An equal serial passes, so a failed download is
+    retried. The app check matters when one key signs several apps.
+  - `Verified::is_newer_than` compares by semver precedence; `newest` gives the beta channel the newer of beta and
+    stable (`Channel::manifests`). `PayloadCheck` holds a download to the entry's size and SHA-256.
+  - Code: `ve_release/src/manifest/` (`mod.rs`, `keys.rs`, `payload.rs`). Tests: `ve_release/tests/it/manifest.rs`
+    with keys made per run (good, backup key, SLH-DSA, forged, replayed, other app or channel, oversized, snapshot
+    `snapshots/manifest-schema-1.json`); fuzz target `fuzz/src/manifest.rs` on `fuzz/props/manifest.rs`, its seeds
+    in `fuzz/seeds/manifest/` replayed by `tests/it/seeds.rs`, `just fuzz-smoke` in `just test`.
 
 ## Bit layouts (`BITS`)
 

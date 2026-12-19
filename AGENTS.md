@@ -118,6 +118,10 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_update/` — the update bar (`UpdateBar` in `bar.rs`): Restart into a newer installed release, the kept releases to
   switch to; its data from the `Releases` trait (`model.rs`), the restart in `relaunch.rs` (`Relaunch`, `Placement`).
   Not a web crate (processes, files).
+- `ve_release/` — the app's own updater, no egui: the signed release manifest and its check (`manifest/`: schema and
+  `check` in `mod.rs`, the two keys in `keys.rs`, `PayloadCheck` in `payload.rs`). The security core: the updater runs
+  downloaded code. Its fuzz targets sit in the root `fuzz/` (outside the workspace, `just fuzz TARGET`), their
+  properties in `fuzz/props/`, seeds in `fuzz/seeds/TARGET`, replayed by `tests/it/seeds.rs`.
 - `ve_settings/` — typed layered settings on the settings panel: `Layered` (`layered.rs`) makes a row per entry of
   vhrd_cli's `vc_settings` (value, origin, problem, Reset, why a later layer fixes it), the control per value in
   `row.rs`, the layers' sources in `sources.rs`. Rows are never written by hand per setting.

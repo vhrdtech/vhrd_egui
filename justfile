@@ -18,6 +18,28 @@ test *flags:
 
 test-all:
     cargo test --workspace
+    just fuzz-smoke
+
+# The pinned nightly of the fuzz recipes
+nightly := "nightly-2026-11-19"
+# cargo-fuzz builds for the host's own triple, not the one its binary was built for
+fuzz_host_triple := `rustc -vV | sed -n 's/^host: //p'`
+# libFuzzer's limits: 1 GiB of memory, no allocation over 128 MiB, 10 s an input; past one is a crash
+fuzz_limits := "-rss_limit_mb=1024 -malloc_limit_mb=128 -timeout=10"
+
+# ve_release's tests replay every seed; this runs each target past them, new inputs in fuzz/smoke.
+# Every fuzz target for 300 runs from its seeds: part of `just test`
+fuzz-smoke:
+    rm -rf fuzz/smoke
+    just fuzz manifest smoke -runs=300
+
+# New inputs grow in fuzz/DIR/TARGET (corpus by default), a crash lands in fuzz/artifacts, both out of git; a finding
+# goes to the seeds once fixed.
+# Fuzz one target of fuzz/ from fuzz/seeds/TARGET: `just fuzz manifest`
+[working-directory('fuzz')]
+fuzz TARGET DIR="corpus" *args:
+    mkdir -p {{ DIR }}/{{ TARGET }}
+    cargo +{{ nightly }} fuzz run -O --target {{ fuzz_host_triple }} {{ TARGET }} {{ DIR }}/{{ TARGET }} seeds/{{ TARGET }} -- -max_len=262144 {{ fuzz_limits }} {{ args }}
 
 # First step: the workspace resolves with its lock. A path dependency whose `version` the member's own version does not
 # meet (a release that left `ve_basics = { path = "../ve_basics", version = "0.37" }` at 0.38.0) fails here, named by

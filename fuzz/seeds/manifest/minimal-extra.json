@@ -1,0 +1,1 @@
+{"schema":1,"app":"scopewright","channel":"stable","serial":18446744073709551615,"version":"1.0.0+build.5","commit":"0123456789abcdef0123456789abcdef01234567","targets":{"aarch64-unknown-linux-gnu":{"url":"https://e/x","size":1,"sha256":"929b76d05133748f5dbb32965a2b915253ba4cbb124eefd66aac5b3712042c56"}},"extra":{"nested":[1,2,{"a":null}]}}

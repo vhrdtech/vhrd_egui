@@ -1,0 +1,27 @@
+[package]
+name = "ve_release_fuzz"
+version = "0.0.0"
+edition = "2024"
+description = "cargo-fuzz targets of ve_release: the manifest parser and check, archive unpacking"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Built by cargo-fuzz on a nightly toolchain with its own flags: not a member of the root workspace.
+# The seeds in seeds/TARGET are replayed by ve_release's tests in `just test`.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+# throwaway keys to sign what the fuzzer makes up
+minisign = { version = "0.11", default-features = false }
+ve_release = { path = "../ve_release" }
+
+[[bin]]
+name = "manifest"
+path = "src/manifest.rs"
+test = false
+doc = false
+bench = false
