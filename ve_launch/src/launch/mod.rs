@@ -79,6 +79,10 @@ pub const ENV_WATCHER: &str = "VE_LAUNCH_WATCHER";
 /// The exit code with which a watched release asks its launcher to start the current release again.
 pub const RESTART_CODE: u8 = 75;
 
+/// Tries at starting a program whose file is busy: still open for writing in some process (`ETXTBSY` on Unix, a
+/// sharing violation on Windows), as when a process forked while the updater wrote a release.
+const BUSY_TRIES_MAX: u32 = 6;
+
 /// The state file the root holds.
 const STATE: &str = "state.toml";
 /// The folder of release folders.
@@ -325,13 +329,48 @@ impl Plan {
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt as _;
-            Err(failed(cmd.exec()))
+            let exec = || -> io::Result<std::convert::Infallible> { Err(cmd.exec()) };
+            match retry_busy(exec, pause_busy) {
+                Err(e) => Err(failed(e)),
+            }
         }
         #[cfg(not(unix))]
         {
-            cmd.status().map(exit_code).map_err(failed)
+            retry_busy(|| cmd.status(), pause_busy)
+                .map(exit_code)
+                .map_err(failed)
         }
     }
+}
+
+/// True when `e` says the program file is busy being written.
+fn busy(e: &io::Error) -> bool {
+    /// `ETXTBSY` on Linux and macOS, `ERROR_SHARING_VIOLATION` on Windows.
+    const BUSY: i32 = if cfg!(windows) { 32 } else { 26 };
+    e.raw_os_error() == Some(BUSY)
+}
+
+/// Runs `start` until it does not fail with a busy program file, at most [`BUSY_TRIES_MAX`] times, calling `pause`
+/// with the number of tries so far between them.
+fn retry_busy<T>(
+    mut start: impl FnMut() -> io::Result<T>,
+    mut pause: impl FnMut(u32),
+) -> io::Result<T> {
+    let mut tried = 1;
+    loop {
+        match start() {
+            Err(e) if busy(&e) && tried < BUSY_TRIES_MAX => {
+                pause(tried);
+                tried += 1;
+            }
+            done => return done,
+        }
+    }
+}
+
+/// The pause after `tried` busy tries: 10 ms, doubling, about 0.3 s over all tries.
+fn pause_busy(tried: u32) {
+    std::thread::sleep(std::time::Duration::from_millis(5 << tried.min(8)));
 }
 
 /// The release's exit status as the launcher's: a code above 255 (a Windows exception code) becomes failure, as
@@ -450,6 +489,65 @@ mod tests {
             root_candidates(Path::new("app"), "app"),
             vec![PathBuf::new()]
         );
+    }
+
+    // Unix only: std opens files on Windows sharing writes, so a writer there does not make the program busy.
+    #[cfg(unix)]
+    #[test]
+    fn a_busy_program_is_started_once_its_writer_closes() {
+        let dir = tempfile::tempdir().expect("a scratch folder");
+        let program = dir.path().join(format!("busy{}", env::consts::EXE_SUFFIX));
+        fs::copy(env::current_exe().expect("this test"), &program).expect("a copy");
+        let mut writer = Some(
+            fs::OpenOptions::new()
+                .write(true)
+                .open(&program)
+                .expect("open for writing"),
+        );
+        let mut pauses = 0;
+        let status = retry_busy(
+            || {
+                Command::new(&program)
+                    .args(["--list", "--format", "terse"])
+                    .stdout(std::process::Stdio::null())
+                    .status()
+            },
+            |_| {
+                pauses += 1;
+                writer = None;
+            },
+        )
+        .expect("started after the writer closed");
+        assert!(status.success());
+        assert_eq!(pauses, 1, "the first try met the busy file");
+    }
+
+    #[test]
+    fn busy_tries_are_bounded() {
+        let mut tries = 0;
+        let got: io::Result<()> = retry_busy(
+            || {
+                tries += 1;
+                Err(io::Error::from_raw_os_error(if cfg!(windows) {
+                    32
+                } else {
+                    26
+                }))
+            },
+            |_| {},
+        );
+        assert!(got.is_err_and(|e| busy(&e)));
+        assert_eq!(tries, BUSY_TRIES_MAX);
+        let mut tries = 0;
+        let other: io::Result<()> = retry_busy(
+            || {
+                tries += 1;
+                Err(io::Error::from(io::ErrorKind::NotFound))
+            },
+            |_| {},
+        );
+        assert!(other.is_err());
+        assert_eq!(tries, 1, "other errors are not tried again");
     }
 
     #[test]

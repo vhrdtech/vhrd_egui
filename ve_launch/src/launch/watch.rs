@@ -141,9 +141,11 @@ impl Plan {
         let mut cmd = self.command();
         cmd.stdin(Stdio::null()).stderr(Stdio::piped());
         super::watched_command(&mut cmd).map_err(LaunchError::Watch)?;
-        let mut child = cmd.spawn().map_err(|source| LaunchError::Start {
-            program: self.program.clone(),
-            source,
+        let mut child = super::retry_busy(|| cmd.spawn(), super::pause_busy).map_err(|source| {
+            LaunchError::Start {
+                program: self.program.clone(),
+                source,
+            }
         })?;
         let tail = Tail::start(child.stderr.take(), tail_bytes);
         Ok((child, tail))

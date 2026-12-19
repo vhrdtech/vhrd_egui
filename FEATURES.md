@@ -3255,6 +3255,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Done: an exit that is no quit (a signal other than a stop request, an abort, a code not in `exit_codes`) writes
     a crash note `ROOT/crashes/TIME-RELEASE.toml` (time, release, exit, stderr tail), named in `state.toml` until
     `crash::take_unseen` reads it once. Notes are kept to `Watch::crash_notes_max` (8).
+  - Done: a start that meets a busy program file (`ETXTBSY`, a sharing violation) tries again, 6 times at most.
   - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `crash.rs`, `launch/`, `launched.rs`).
   - Tests: unit tests in `crash.rs`, `launch/`; `ve_launch_fixture/tests/it/starts.rs` starts copies of a launcher
     and fake releases (good, crashing, failing their self-check, missing) in scratch installs, in both layouts;

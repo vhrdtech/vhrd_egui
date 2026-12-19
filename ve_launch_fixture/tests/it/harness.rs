@@ -53,7 +53,7 @@ impl Scratch {
         };
         let bin = launcher.parent().expect("the launcher has a folder");
         fs::create_dir_all(bin).expect("the launcher's folder");
-        fs::copy(FIXTURE, &launcher).expect("the launcher");
+        copy_closed(Path::new(FIXTURE), &launcher);
         Self {
             _dir: dir,
             layout: Layout::new(&root, PROGRAM),
@@ -66,7 +66,7 @@ impl Scratch {
     pub fn add(&self, version: &str, mode: &str) -> ReleaseId {
         let src = self.root.with_file_name(format!("src-{version}"));
         fs::create_dir_all(&src).expect("a release source");
-        fs::copy(FIXTURE, src.join(PROGRAM)).expect("the program");
+        copy_closed(Path::new(FIXTURE), &src.join(PROGRAM));
         fs::write(src.join("mode"), mode).expect("the mode");
         let info = ReleaseInfo {
             version: version.to_owned(),
@@ -156,6 +156,15 @@ impl Scratch {
         notes.sort();
         notes
     }
+}
+
+/// Copies the program `from` to `to` through a temporary name, so no file a test starts is ever open for writing
+/// under its own name: another test thread forking meanwhile holds the writing descriptor until it execs.
+fn copy_closed(from: &Path, to: &Path) {
+    let mut tmp = to.as_os_str().to_owned();
+    tmp.push(".part");
+    fs::copy(from, &tmp).expect("the copy");
+    fs::rename(&tmp, to).expect("the copy in place");
 }
 
 /// `cmd` without the variables of cargo and of a launcher that started this test.

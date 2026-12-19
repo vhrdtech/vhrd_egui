@@ -19,6 +19,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_launch`: a graphical start waits on the release, forwards stop requests and restarts on `RESTART_CODE` (CHR-50).
 - `ve_launch`: an exit that is no quit leaves a crash note, read once with `crash::take_unseen`; bounded count (CHR-50).
 
+### Fixed
+
+- `ve_launch`: a start that meets a busy program file (`ETXTBSY`) tries again instead of failing (CHR-50).
+
 ## [0.69.0] - 2026-12-19
 
 ### Added
