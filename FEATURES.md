@@ -3240,6 +3240,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `Launched::from_env` and calls `set_app_id` for its AppUserModelID; ve_update's `Relaunch` restarts through
     the launcher without a console window.
   - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `launch/`, `launched.rs`).
+  - Tests: `ve_launch_fixture/tests/it/starts.rs` starts copies of a launcher and fake releases (good, crashing,
+    failing their self-check, missing) in scratch installs, in both layouts.
 
 ## Bit layouts (`BITS`)
 

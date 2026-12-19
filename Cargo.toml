@@ -35,6 +35,7 @@ members = [
     "ve_update",
     "ve_release",
     "ve_launch",
+    "ve_launch_fixture",
     "ve_settings",
     "ve_bits",
     "ve_graph",

@@ -1,0 +1,23 @@
+[package]
+name = "ve_launch_fixture"
+description = "Test-only: one binary that is both a ve_launch launcher and a fake release, for the launcher's integration tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version = "1.89"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# the launcher it is, and the release's side it plays
+ve_launch = { path = "../ve_launch" }
+
+[dev-dependencies]
+# installs set up by the real writer of release folders and state.toml
+ve_release = { path = "../ve_release" }
+# scratch install roots
+tempfile.workspace = true
