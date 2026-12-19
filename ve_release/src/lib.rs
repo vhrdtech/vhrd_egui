@@ -10,10 +10,14 @@
 //!   trial release and changes by an atomic rename; switch and prune (CHR-48).
 //! - [`trial`]: a new release runs on trial until it marks itself good; one that fails goes back to the last good
 //!   release (CHR-48).
+//! - [`install`] (Linux): the launcher, desktop entry and icon placed in a person's home, and their removal with
+//!   the releases; settings and data stay (CHR-48).
 //!
 //! A model crate: no egui, so a command line tool or a test uses it as the app does. Not a web crate: it reads and
 //! writes files.
 
+#[cfg(target_os = "linux")]
+pub mod install;
 pub mod layout;
 pub mod manifest;
 pub mod trial;

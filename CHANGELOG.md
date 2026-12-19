@@ -11,6 +11,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_release`: new crate; `manifest` checks a minisign-signed release manifest: keys, app, channel, serial, target, size (CHR-47).
 - `ve_release`: safe unpack of release archives (tar.gz, zip): no escapes, links or devices; capped entries and bytes (CHR-48).
 - `ve_release`: write-once release folders, atomic `state.toml` switch, trials falling back to the last good release, prune (CHR-48).
+- `ve_release`: Linux install and uninstall: launcher, desktop entry and icon in the home; settings and data kept (CHR-48).
 
 ## [0.68.0] - 2026-12-18
 

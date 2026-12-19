@@ -3216,12 +3216,19 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `trial`: a switch to a release that is not the good one starts a trial; `start` counts starts and goes back
     to the good release after `trial_starts_max` (default 2) starts without `mark_good`, or at once on `fail`;
     the reason is kept for one notice.
-  - Code: `ve_release/src/unpack.rs`, `ve_release/src/layout/`, `ve_release/src/trial.rs`. Tests: unit tests on
+  - `install` (Linux): `install` adds the unpacked release folder, makes it current and good, and places the
+    launcher in `~/.local/bin`, the desktop entry (absolute, spec-quoted `Exec=`) and a copy of the icon;
+    `install_local` does the same for a local build on trial (`just install`); a warning when `~/.local/bin` is not
+    on `PATH`; `refresh_caches` runs the desktop cache tools where installed. `uninstall` removes these and the
+    releases, only from a folder with `state.toml`, and keeps settings and data. Every path comes from `Home`.
+  - Code: `ve_release/src/unpack.rs`, `ve_release/src/layout/`, `ve_release/src/trial.rs`,
+    `ve_release/src/install.rs`. Tests: unit tests on
     names, ids and the flat format; `ve_release/tests/it/unpack.rs` (good archives, escapes, links and devices,
     clashes, caps, a gzip bomb, truncation, encrypted and bzip2 zips); `ve_release/tests/it/layout.rs` (install,
-    switch, a failed trial back to the good release, prune, a local build, a damaged state file), all in scratch
-    folders.
-  - Missing: Linux `self install` and `self uninstall`, the fuzz target.
+    switch, a failed trial back to the good release, prune, a local build, a damaged state file);
+    `ve_release/tests/it/install.rs` (install, a local build, uninstall keeping user data, refusals), all in
+    scratch folders and homes.
+  - Missing: the fuzz target.
 
 ## Bit layouts (`BITS`)
 
