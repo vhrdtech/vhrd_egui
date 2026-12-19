@@ -4,10 +4,13 @@
 
 use egui::Ui;
 
+/// A closure drawing into the bar or a menu.
+pub(crate) type Draw<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
+
 /// A part drawn beside the badge: its room in points and its closure.
 pub(crate) struct Beside<'a> {
     pub width: f32,
-    pub add: Box<dyn FnMut(&mut Ui) + 'a>,
+    pub add: Draw<'a>,
 }
 
 /// What the build badge shows besides the build, given with [`super::TopBar::badge_extra`].
@@ -31,7 +34,7 @@ pub struct BadgeExtra<'a> {
     pub(crate) tag: Option<String>,
     pub(crate) mark: Option<String>,
     pub(crate) beside: Option<Beside<'a>>,
-    pub(crate) menu: Option<Box<dyn FnMut(&mut Ui) + 'a>>,
+    pub(crate) menu: Option<Draw<'a>>,
 }
 
 impl<'a> BadgeExtra<'a> {

@@ -11,10 +11,11 @@ use egui::{Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_update::{
-    CHECK, DOWNLOAD, RESTART, Relaunch, Release, Releases, Running, SWITCH, Tone, UpdateBar,
-    UpdateState, Updates, View,
+    CHECK, Channel, DOWNLOAD, RESTART, Relaunch, Release, Releases, Running, SWITCH, Tone,
+    UpdateBar, UpdateState, Updates, View,
 };
 
+mod badge;
 mod crash;
 
 /// The clock every age here is counted to.
@@ -300,6 +301,7 @@ fn a_problem_shows_beside_the_version() {
 fn checking(state: UpdateState, checked_s: i64) -> View {
     View {
         updates: Some(Updates {
+            channel: Channel::Stable,
             state,
             last_checked_unix: Some(NOW - checked_s),
             newest_seen: Some("0.4.2".to_owned()),

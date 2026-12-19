@@ -8,7 +8,7 @@ use ve_theme::panel::{
     Count, Group, PanelBuilder, PanelForm, PanelResponse, PanelSettings, Row, SidePanel, ToolPick,
     View,
 };
-use ve_theme::topbar::{Brand, DocTabs, PanelToggle, TopBar, TopBarOutput};
+use ve_theme::topbar::{BadgeExtra, Brand, DocTabs, PanelToggle, TopBar, TopBarOutput};
 use ve_theme::{Chrome, Tokens, Tone};
 
 use crate::scope::Salt;
@@ -57,8 +57,8 @@ pub(crate) fn top_bar(
     ui: &mut Ui,
     body: &mut dyn Body,
     (document, documents): (Option<(&str, &str, bool)>, Option<DocTabs<'_>>),
-    left: Vec<TopItem<'_>>,
-    right: Vec<TopItem<'_>>,
+    (left, right): (Vec<TopItem<'_>>, Vec<TopItem<'_>>),
+    badge: Option<BadgeExtra<'_>>,
 ) -> TopBarOutput {
     let height = Tokens::of_ui(ui).chrome.top_bar;
     let [has_left, has_right] = shell.options.panels();
@@ -107,6 +107,9 @@ pub(crate) fn top_bar(
             }
             for it in right {
                 bar = bar.right(it.label, it.width, it.add);
+            }
+            if let Some(extra) = badge {
+                bar = bar.badge_extra(extra);
             }
             bar.show(ui)
         })

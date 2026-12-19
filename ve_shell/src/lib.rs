@@ -868,6 +868,7 @@ impl Shell {
             documents,
             top_left,
             top_right,
+            badge,
             bottom_left,
             bottom_right,
             bottom_contents,
@@ -888,7 +889,14 @@ impl Shell {
             self.messages
                 .push(Message::new(Tone::Neutral, refused.to_string()));
         }
-        let top = chrome::top_bar(self, ui, body, (document, documents), top_left, top_right);
+        let top = chrome::top_bar(
+            self,
+            ui,
+            body,
+            (document, documents),
+            (top_left, top_right),
+            badge,
+        );
         let bottom = chrome::bottom_bar(self, ui, bottom_left, bottom_right, bottom_contents);
         let nav = nav.filter(|n| !n.places.is_empty());
         let mut left_tabs = left_tabs.filter(|t| !t.tabs.is_empty());

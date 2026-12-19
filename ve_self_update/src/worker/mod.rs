@@ -282,6 +282,7 @@ impl Worker {
             working: self.working.clone(),
             problem,
             updates: Some(Updates {
+                channel: self.settings.channel,
                 state,
                 last_checked_unix: self.record.last_checked_unix,
                 newest_seen: self.record.newest_seen.clone(),

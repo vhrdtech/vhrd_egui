@@ -16,7 +16,7 @@ pub const CHECK: &str = "Check for updates";
 /// The button that downloads an available release.
 pub const DOWNLOAD: &str = "Download";
 /// How long "Up to date" stays in the bar after a check a person asked for, in seconds.
-const UP_TO_DATE_SHOWN: i64 = 10;
+pub(crate) const UP_TO_DATE_SHOWN: i64 = 10;
 /// The width of the download's progress bar, in points.
 const PROGRESS_WIDTH: f32 = 96.0;
 /// The confirm step's buttons: the safe one stands out.
@@ -36,13 +36,17 @@ const RESTART_ANYWAY: &str = "Restart anyway";
 ///     .show(ui);
 /// # }
 /// ```
+#[derive(Clone, Copy)]
 pub struct UpdateBar<'a> {
-    releases: &'a dyn Releases,
-    relaunch: &'a Relaunch,
-    crash: Option<&'a CrashNotice>,
-    busy: Option<&'a str>,
-    now_unix: Option<i64>,
-    id: Id,
+    pub(crate) releases: &'a dyn Releases,
+    pub(crate) relaunch: &'a Relaunch,
+    pub(crate) crash: Option<&'a CrashNotice>,
+    pub(crate) busy: Option<&'a str>,
+    pub(crate) now_unix: Option<i64>,
+    pub(crate) id: Id,
+    /// Drawn beside the top bar's badge ([`crate::UpdateBadge`]): the badge and its hover carry the version and
+    /// what is new, so the parts here are short.
+    pub(crate) compact: bool,
 }
 
 impl<'a> UpdateBar<'a> {
@@ -55,6 +59,7 @@ impl<'a> UpdateBar<'a> {
             busy: None,
             now_unix: None,
             id: Id::new("ve_update_bar"),
+            compact: false,
         }
     }
 
@@ -85,35 +90,45 @@ impl<'a> UpdateBar<'a> {
     /// Draws the bar.
     pub fn show(self, ui: &mut Ui) -> Response {
         let view = self.releases.view();
-        let now = self.now_unix.unwrap_or_else(now_unix);
-        ui.horizontal_wrapped(|ui| {
-            if ui.data(|d| d.get_temp::<bool>(self.id)).unwrap_or(false) {
-                if self.busy.is_some() {
-                    self.confirm(ui);
-                    return;
-                }
-                // what made Restart ask is over: no question left to answer
-                ui.data_mut(|d| d.remove::<bool>(self.id));
+        let now = self.now();
+        ui.horizontal_wrapped(|ui| self.parts(ui, &view, now))
+            .response
+    }
+
+    /// The time ages are counted to, in Unix seconds.
+    pub(crate) fn now(&self) -> i64 {
+        self.now_unix.unwrap_or_else(now_unix)
+    }
+
+    /// Every part of the bar; the compact bar leaves the version to the badge.
+    pub(crate) fn parts(&self, ui: &mut Ui, view: &View, now: i64) {
+        if ui.data(|d| d.get_temp::<bool>(self.id)).unwrap_or(false) {
+            if self.busy.is_some() {
+                self.confirm(ui);
+                return;
             }
-            if let Some(c) = self.crash {
-                c.show(ui, self.id.with("crash"), now);
-            }
-            self.versions(ui, &view, now);
-            if let Some(newer) = view.newer() {
-                self.newer(ui, &view, newer, now);
-            }
-            if let Some(updates) = &view.updates {
-                self.updates(ui, updates, now);
-            }
-            if let Some(w) = &view.working {
-                ui.spinner();
-                ui.label(RichText::new(w).weak());
-            }
-            if let Some(p) = &view.problem {
-                ui.colored_label(Tokens::of_ui(ui).colors.crit, p);
-            }
-        })
-        .response
+            // what made Restart ask is over: no question left to answer
+            ui.data_mut(|d| d.remove::<bool>(self.id));
+        }
+        if let Some(c) = self.crash {
+            c.show(ui, self.id.with("crash"), now);
+        }
+        if !self.compact {
+            self.versions(ui, view, now);
+        }
+        if let Some(newer) = view.newer() {
+            self.newer(ui, view, newer, now);
+        }
+        if let Some(updates) = &view.updates {
+            self.updates(ui, updates, now);
+        }
+        if let Some(w) = &view.working {
+            ui.spinner();
+            ui.label(RichText::new(w).weak());
+        }
+        if let Some(p) = &view.problem {
+            ui.colored_label(Tokens::of_ui(ui).colors.crit, p);
+        }
     }
 
     /// The running version as a menu button; the menu lists every kept release.
@@ -132,6 +147,10 @@ impl<'a> UpdateBar<'a> {
 
     /// The installed release that does not run yet, and Restart.
     fn newer(&self, ui: &mut Ui, view: &View, newer: &Release, now: i64) {
+        if self.compact {
+            self.restart_button(ui, view, newer);
+            return;
+        }
         let tokens = Tokens::of_ui(ui);
         let ramp = tokens.colors.status.info;
         let age = newer
@@ -152,28 +171,33 @@ impl<'a> UpdateBar<'a> {
                         RichText::new(format!("New version installed: {}{age}", newer.label()))
                             .color(ramp.solid),
                     );
-                    let blocked = match (&view.working, self.releases.program()) {
-                        (Some(w), _) => Some(format!("Not now: {w}.")),
-                        (None, Err(why)) => Some(format!("Can't restart: {why}")),
-                        (None, Ok(_)) => None,
-                    };
-                    let b = ui.add_enabled(blocked.is_none(), Button::new(RESTART));
-                    let b = match &blocked {
-                        Some(why) => b.on_disabled_hover_text(why),
-                        None => b.on_hover_text(format!(
-                            "Closes this window and starts {} with the same arguments.",
-                            newer.label()
-                        )),
-                    };
-                    if b.clicked() {
-                        if self.busy.is_some() {
-                            ui.data_mut(|d| d.insert_temp(self.id, true));
-                        } else {
-                            self.restart(ui);
-                        }
-                    }
+                    self.restart_button(ui, view, newer);
                 });
             });
+    }
+
+    /// [`RESTART`], off with the reason while a switch runs or no program is known; asks first while busy.
+    fn restart_button(&self, ui: &mut Ui, view: &View, newer: &Release) {
+        let blocked = match (&view.working, self.releases.program()) {
+            (Some(w), _) => Some(format!("Not now: {w}.")),
+            (None, Err(why)) => Some(format!("Can't restart: {why}")),
+            (None, Ok(_)) => None,
+        };
+        let b = ui.add_enabled(blocked.is_none(), Button::new(RESTART));
+        let b = match &blocked {
+            Some(why) => b.on_disabled_hover_text(why),
+            None => b.on_hover_text(format!(
+                "Closes this window and starts {} with the same arguments.",
+                newer.label()
+            )),
+        };
+        if b.clicked() {
+            if self.busy.is_some() {
+                ui.data_mut(|d| d.insert_temp(self.id, true));
+            } else {
+                self.restart(ui);
+            }
+        }
     }
 
     /// The update check's state: shown while it works, when it failed, when a release waits for its download, and
@@ -196,10 +220,12 @@ impl<'a> UpdateBar<'a> {
                 ui.label(RichText::new("Checking for updates").weak());
             }
             UpdateState::Available { version, size } => {
-                ui.label(
-                    RichText::new(format!("New version {version} available"))
-                        .color(tokens.colors.status.info.solid),
-                );
+                let text = if self.compact {
+                    format!("{version} available")
+                } else {
+                    format!("New version {version} available")
+                };
+                ui.label(RichText::new(text).color(tokens.colors.status.info.solid));
                 let b = ui.button(DOWNLOAD).on_hover_text(format!(
                     "Downloads {}, checks its signature, then offers {RESTART}.",
                     ve_basics::trim::bytes_text(*size)
@@ -248,9 +274,19 @@ impl<'a> UpdateBar<'a> {
                 ui.label(RichText::new(format!("Verifying {version}")).weak());
             }
             UpdateState::Failed { reason } => {
-                ui.colored_label(tokens.colors.crit, format!("Update failed: {reason}"))
+                let text = if self.compact {
+                    "Update failed".to_owned()
+                } else {
+                    format!("Update failed: {reason}")
+                };
+                ui.colored_label(tokens.colors.crit, text)
                     .on_hover_text(format!(
-                        "What runs and what is installed stay as they were. {}",
+                        "{}What runs and what is installed stay as they were. {}",
+                        if self.compact {
+                            format!("Update failed: {reason}. ")
+                        } else {
+                            String::new()
+                        },
                         checked_line(updates, now)
                     ));
             }
@@ -318,7 +354,7 @@ fn button_width(ui: &Ui, text: RichText) -> f32 {
 }
 
 /// The menu of kept releases, newest first: each with its label, age and note, and [`SWITCH`].
-fn menu(ui: &mut Ui, releases: &dyn Releases, view: &View, now: i64) {
+pub(crate) fn menu(ui: &mut Ui, releases: &dyn Releases, view: &View, now: i64) {
     let tokens = Tokens::of_ui(ui);
     ui.set_min_width(320.0);
     if let Some(updates) = &view.updates {

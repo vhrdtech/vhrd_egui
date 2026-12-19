@@ -6,6 +6,9 @@
 //! - [`UpdateBar`]: "New version installed: 0.4.2 (a1b2c3d, 2 h ago) · Restart" when the installed release is not
 //!   the running one, the running version otherwise; its menu lists every kept release with "Switch to this one",
 //!   disabled with the reason where the installer would refuse. Restart asks first while the app says it is busy.
+//! - [`UpdateBadge`]: the same in the top bar's build badge (`ve_theme::topbar::TopBar::badge_extra`, CHR-60): the
+//!   channel after the version, a mark once a newer release is installed, the progress and Restart beside the badge,
+//!   the kept releases and the check first in its menu.
 //! - [`Releases`]: where the bar's data comes from. The app's installer implements it (which release runs, which is
 //!   installed, which are kept, how to switch); the crate knows no installer.
 //! - [`Relaunch`]: the restart itself. The bar asks for it and closes the window; after `eframe::run_native`
@@ -19,11 +22,14 @@
 //!
 //! Not a web crate: it starts processes and reads files.
 
+mod badge;
 mod bar;
 mod crash;
 mod relaunch;
 
+pub use badge::{UPDATES, UpdateBadge};
 pub use bar::{CHECK, DOWNLOAD, RESTART, SWITCH, UpdateBar};
 pub use crash::{CRASH_NOTE, CrashNotice, DISMISS, REOPEN};
 pub use relaunch::{Placement, PlacementStore, Planned, Relaunch, Watcher};
+pub use ve_release::manifest::Channel;
 pub use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};

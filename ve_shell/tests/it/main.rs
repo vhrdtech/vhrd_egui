@@ -5,6 +5,7 @@
 //! (`tests/snapshots/shell_{1600,900}_{dark,light}.png`);
 //! after an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_shell --test it` and commit the PNGs.
 
+mod badge;
 mod body;
 mod chrome;
 mod doc_tabs;

@@ -3,6 +3,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::manifest::Channel;
+
 /// The installer behind an app: which release runs, which is installed, which are kept, and how to switch.
 ///
 /// Every method is called from the UI thread each frame, so none may block: [`Releases::view`] hands out the last
@@ -45,6 +47,8 @@ pub struct View {
 /// The installer's own update check: what it does now and what it saw last.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Updates {
+    /// The channel the check reads, shown after the version in the top bar's badge (CHR-60).
+    pub channel: Channel,
     /// What the check does now.
     pub state: UpdateState,
     /// When the last check ended, in Unix seconds.

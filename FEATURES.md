@@ -2653,8 +2653,15 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - The ladder counts the tag, the mark and the part with the badge. Folded, the part is an item of the menu
     button's menu under the extra's label, and the head stays first in the About submenu.
   - `ve_basics::AppMenu::status` and `attach_with` carry the hover line and the menu head.
-  - Code: `ve_theme/src/topbar/badge.rs`, `parts.rs`. Tests: `ve_theme/tests/ui/badge_extra.rs`, snapshots
-    `badge_extra_*`.
+  - `ve_shell::Slots::badge` passes it to the shell's top bar.
+  - `ve_update::UpdateBadge` fills it with the updates: the channel the check reads (`Updates::channel`) as the
+    tag; the mark and "New version VERSION installed" once a newer release is installed; beside the badge only
+    what asks for attention (`RESTART`, the download's progress, `DOWNLOAD`, "Update failed" with the reason on
+    hover, a switch at work, a problem, the crash notice, Restart's question while `busy`), its width that of the
+    last frame up to 480 points; the menu head is `CHECK`, the last check and the kept releases with `SWITCH`.
+  - Code: `ve_theme/src/topbar/badge.rs`, `parts.rs`; `ve_update/src/badge.rs`. Tests:
+    `ve_theme/tests/ui/badge_extra.rs` (snapshots `badge_extra_*`), `ve_update/tests/it/badge.rs` (snapshots
+    `update_badge_*`: current, newer, confirm, available, downloading, failed, menu), `ve_shell/tests/it/badge.rs`.
 - ✅ **CHR-59 tab-rename**: a document tab's name is edited in place.
   - `DocTab::renamable(max_chars)`: a double-click on the tab, or F2 on the focused one, turns the name into a text
     field with the name selected; Enter or leaving the field keeps it, Escape drops it. `DocTab::rename_off(why)`

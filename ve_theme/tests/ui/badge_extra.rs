@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use egui::{Theme, vec2};
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_basics::{BADGE_HOVER, BuildInfo};
 use ve_theme::topbar::{BadgeExtra, Brand, Desktop, TopBar, TopBarSettings};

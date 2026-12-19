@@ -179,6 +179,7 @@ pub struct Slots<'a> {
     pub(crate) documents: Option<DocTabs<'a>>,
     pub(crate) top_left: Vec<TopItem<'a>>,
     pub(crate) top_right: Vec<TopItem<'a>>,
+    pub(crate) badge: Option<ve_theme::topbar::BadgeExtra<'a>>,
     pub(crate) bottom_left: Vec<Item>,
     pub(crate) bottom_right: Vec<Item>,
     pub(crate) bottom_contents: Vec<(String, Draw<'a>)>,
@@ -242,6 +243,13 @@ impl<'a> Slots<'a> {
             width,
             add: Box::new(add),
         });
+        self
+    }
+
+    /// What the app adds to the top bar's build badge (`ve_theme::topbar::TopBar::badge_extra`, CHR-60), such as
+    /// `ve_update::UpdateBadge`'s updates.
+    pub fn badge(mut self, extra: ve_theme::topbar::BadgeExtra<'a>) -> Self {
+        self.badge = Some(extra);
         self
     }
 
