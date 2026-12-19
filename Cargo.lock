@@ -4501,14 +4501,14 @@ dependencies = [
 
 [[package]]
 name = "ve_launch"
-version = "0.68.0"
+version = "0.69.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "ve_launch_fixture"
-version = "0.68.0"
+version = "0.69.0"
 dependencies = [
  "tempfile",
  "ve_launch",
