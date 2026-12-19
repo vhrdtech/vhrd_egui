@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: `TopBar::badge_extra` adds a tag, a mark, a part and a menu head to the build badge (CHR-60).
+
 ### Fixed
 
 - `ve_self_update`: a channel with no manifest yet (404) has no release, not a failed check; beta falls back to stable (CHR-51).

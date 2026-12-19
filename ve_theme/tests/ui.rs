@@ -6,6 +6,9 @@
 
 #[path = "ui/action_button.rs"]
 mod action_button;
+#[cfg(feature = "icons")]
+#[path = "ui/badge_extra.rs"]
+mod badge_extra;
 #[path = "ui/checklist.rs"]
 mod checklist;
 #[cfg(feature = "icons")]

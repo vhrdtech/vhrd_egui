@@ -31,6 +31,7 @@
 //! tooltips. Escape and where focus returns after a menu are the keyboard regions' (K8), as are the entries'
 //! own mnemonics.
 
+mod badge;
 mod gallery;
 mod ladder;
 mod menus;
@@ -40,6 +41,7 @@ mod settings;
 mod tabs;
 mod text;
 
+pub use badge::BadgeExtra;
 pub use gallery::{TopBarGallery, settings_choices};
 pub(crate) use parts::{Ctx, chord_keys};
 pub(crate) use pixels::Pixels;
@@ -166,6 +168,7 @@ pub struct TopBar<'a> {
     left: Vec<SlotItem<'a>>,
     right: Vec<SlotItem<'a>>,
     toggles: [Option<PanelToggle<'a>>; 2],
+    extra: Option<BadgeExtra<'a>>,
 }
 
 /// A side panel's toggle in the top bar (CHR-17): its only control of the panel's state. A click runs
@@ -273,7 +276,15 @@ impl<'a> TopBar<'a> {
             left: Vec::new(),
             right: Vec::new(),
             toggles: [None, None],
+            extra: None,
         }
+    }
+
+    /// What another crate adds to the build badge ([`BadgeExtra`], CHR-60): a tag, a mark, a part beside it and
+    /// the app menu's head, such as an updater's.
+    pub fn badge_extra(mut self, extra: BadgeExtra<'a>) -> Self {
+        self.extra = Some(extra);
+        self
     }
 
     /// The desktop for [`WindowControls::Auto`]; [`Desktop::detect`], once per context, when not set.
@@ -465,6 +476,10 @@ impl<'a> TopBar<'a> {
             _ => menu_button,
         };
         let ctl = 3.0 * c.window_control;
+        let beside = self
+            .extra
+            .as_ref()
+            .map_or(0.0, |e| e.beside_width(t.space.m));
         Widths {
             bar: cx.rect.width(),
             // `Chrome::rail_width` follows it: a rail's icons stand under the panel switch
@@ -489,8 +504,8 @@ impl<'a> TopBar<'a> {
             } else {
                 0.0
             },
-            badge_full: cx.badge_width(ui, &self.brand.info.short(), self.brand.info.debug),
-            badge_version: cx.badge_width(ui, self.brand.info.version, self.brand.info.debug),
+            badge_full: cx.badge_width(ui, self.brand.info, true, self.extra.as_ref()) + beside,
+            badge_version: cx.badge_width(ui, self.brand.info, false, self.extra.as_ref()) + beside,
             field_full: if has_field { c.field_width } else { 0.0 },
             field_mid: if has_field { c.field_width_mid } else { 0.0 },
             field_min: if has_field { c.field_width_min } else { 0.0 },
@@ -561,6 +576,7 @@ impl<'a> TopBar<'a> {
                 right: &mut self.right[..shown_right],
                 globals: &self.globals[..shown_globals],
                 badge: (!plan.badge).then_some(self.brand),
+                extra: self.extra.as_mut().filter(|_| !plan.badge),
                 document: folded_doc,
                 tabs: self.documents.as_ref().filter(|_| plan.tabs <= 0.0),
             };
@@ -631,9 +647,9 @@ impl<'a> TopBar<'a> {
             x += plan.wordmark_width;
         }
         if self.settings.badge == BadgePlace::ByName && plan.badge {
-            let r = cx.badge(ui, x, self.brand.info, plan.badge_full);
-            x = r.rect.right() + w.gap;
-            out.app_menu = cx.app_menu(&r, self.brand);
+            let r = cx.badge(ui, x, self.brand.info, plan.badge_full, self.extra.as_ref());
+            x = self.beside(ui, cx, r.rect.right() + w.gap) + w.gap;
+            out.app_menu = cx.app_menu(&r, self.brand, self.extra.as_mut());
         }
         if collapsed && anchor.is_none() {
             let shown = if plan.menu_button_small {
@@ -700,8 +716,15 @@ impl<'a> TopBar<'a> {
                 w.badge_version
             };
             rx -= bw + w.gap;
-            let r = cx.badge(ui, rx, self.brand.info, plan.badge_full);
-            out.app_menu = cx.app_menu(&r, self.brand);
+            let r = cx.badge(
+                ui,
+                rx,
+                self.brand.info,
+                plan.badge_full,
+                self.extra.as_ref(),
+            );
+            self.beside(ui, cx, r.rect.right() + w.gap);
+            out.app_menu = cx.app_menu(&r, self.brand, self.extra.as_mut());
         }
         let shown_right = self.right.len() - plan.right_shown;
         for item in self.right[shown_right..].iter_mut().rev() {
@@ -719,6 +742,16 @@ impl<'a> TopBar<'a> {
             out.palette_from = Some((r, false));
         }
         rx
+    }
+
+    /// The extra's part beside the badge from `x`; returns where it ends, `x` less the gap without one.
+    fn beside(&mut self, ui: &mut Ui, cx: &Ctx, x: f32) -> f32 {
+        let Some(b) = self.extra.as_mut().and_then(|e| e.beside.as_mut()) else {
+            return x - cx.tokens.space.m;
+        };
+        let r = Rect::from_min_size(pos2(x, cx.rect.top()), vec2(b.width, cx.rect.height()));
+        slot(ui, r, Layout::left_to_right(Align::Center), &mut b.add);
+        r.right()
     }
 
     /// The panel toggle `which` (0 left, 1 right) at `x`.

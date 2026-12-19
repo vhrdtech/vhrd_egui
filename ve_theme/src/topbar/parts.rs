@@ -14,7 +14,8 @@ use ve_basics::{AppMenu, AppMenuAction, BuildInfo};
 use super::pixels::Pixels;
 use super::text::{fit_end, fit_middle};
 use super::{
-    Brand, FIELD_HINT, FIELD_LABEL, Logo, MENU_LABEL, MenuButton, PALETTE_ACTION, Problem,
+    BadgeExtra, Brand, FIELD_HINT, FIELD_LABEL, Logo, MENU_LABEL, MenuButton, PALETTE_ACTION,
+    Problem,
 };
 use crate::Tokens;
 use crate::icons::{Icon, IconImage, ph};
@@ -220,13 +221,30 @@ impl Ctx {
             + self.chevron_width()
     }
 
-    pub(crate) fn badge_width(&self, ui: &Ui, text: &str, debug: bool) -> f32 {
-        let pad = if debug {
+    /// The badge's width: the whole build when `full`, else the version; with the extra's tag and mark.
+    pub(crate) fn badge_width(
+        &self,
+        ui: &Ui,
+        info: &BuildInfo,
+        full: bool,
+        extra: Option<&BadgeExtra<'_>>,
+    ) -> f32 {
+        let pad = if info.debug {
             self.tokens.space.m
         } else {
             self.tokens.space.s
         };
-        self.text_width(ui, text, self.mono()) + 2.0 * pad
+        let text = badge_text(info, full, extra);
+        self.text_width(ui, &text, self.mono()) + 2.0 * pad + self.mark_width(extra)
+    }
+
+    /// The room the extra's mark takes in the badge, its gap included; 0 without one.
+    fn mark_width(&self, extra: Option<&BadgeExtra<'_>>) -> f32 {
+        if extra.is_some_and(|e| e.mark.is_some()) {
+            self.tokens.chrome.dirty_dot + self.tokens.space.s
+        } else {
+            0.0
+        }
     }
 
     /// A square bar button with its gap.
@@ -390,15 +408,18 @@ impl Ctx {
 
     /// The build badge at `x`: a debug build as an orange pill, a release one as quiet mono text. The whole
     /// build when `full`, else the version only; the details on hover.
-    pub(crate) fn badge(&self, ui: &mut Ui, x: f32, info: &BuildInfo, full: bool) -> Response {
+    pub(crate) fn badge(
+        &self,
+        ui: &mut Ui,
+        x: f32,
+        info: &BuildInfo,
+        full: bool,
+        extra: Option<&BadgeExtra<'_>>,
+    ) -> Response {
         let t = &self.tokens;
         let c = &t.colors;
-        let text = if full {
-            [info.version, info.git_sha, info.profile()].join(BADGE_SEPARATOR)
-        } else {
-            info.version.to_owned()
-        };
-        let w = self.badge_width(ui, &text, info.debug);
+        let text = badge_text(info, full, extra);
+        let w = self.badge_width(ui, info, full, extra);
         let h = t.type_scale.caption.line_height + t.space.s;
         let rect = self.pixels().snap(Rect::from_min_size(
             pos2(x, self.rect.center().y - h / 2.0),
@@ -428,15 +449,42 @@ impl Ctx {
         if r.has_focus() {
             p.outline(rect, radius, c.focus);
         }
+        let mark = self.mark_width(extra);
+        if mark > 0.0 {
+            let d = t.chrome.dirty_dot;
+            let at = pos2(
+                rect.left() + (w - mark - self.text_width(ui, &text, font.clone())) / 2.0,
+                rect.center().y,
+            );
+            let dot = Rect::from_min_size(pos2(at.x, at.y - d / 2.0), vec2(d, d));
+            p.rounded(dot, d / 2.0, c.status.info.solid);
+        }
         ui.painter().add(p.finish());
         let g = self.galley(ui, &text, font, color);
-        self.paint_galley(ui, rect.center().x - g.size().x / 2.0, rect.center().y, g);
+        let gx = rect.center().x + mark / 2.0 - g.size().x / 2.0;
+        self.paint_galley(ui, gx, rect.center().y, g);
         r
     }
 
     /// The app menu on the badge; the action confirmed this frame.
-    pub(crate) fn app_menu(&self, badge: &Response, brand: &Brand<'_>) -> Option<AppMenuAction> {
-        app_menu_of(brand).attach(badge)
+    pub(crate) fn app_menu(
+        &self,
+        badge: &Response,
+        brand: &Brand<'_>,
+        extra: Option<&mut BadgeExtra<'_>>,
+    ) -> Option<AppMenuAction> {
+        let (status, head) = match extra {
+            Some(e) => (e.mark.as_deref(), e.menu.as_mut()),
+            None => (None, None),
+        };
+        let menu = app_menu_of(brand).status(status);
+        match head {
+            Some(head) => menu.attach_with(badge, |ui| {
+                head(ui);
+                ui.separator();
+            }),
+            None => menu.attach(badge),
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -862,6 +910,17 @@ pub(crate) fn app_menu_of<'b>(brand: &'b Brand<'b>) -> AppMenu<'b> {
         .title(brand.name)
         .description(brand.description)
         .resets(brand.resets)
+}
+
+/// The badge's text: the version, the extra's tag, and the commit and profile when `full`.
+fn badge_text(info: &BuildInfo, full: bool, extra: Option<&BadgeExtra<'_>>) -> String {
+    let tag = extra.and_then(|e| e.tag.as_deref());
+    let mut parts = vec![info.version];
+    parts.extend(tag);
+    if full {
+        parts.extend([info.git_sha, info.profile()]);
+    }
+    parts.join(BADGE_SEPARATOR)
 }
 
 /// The palette action's keys, from the action registry; empty when it has none.

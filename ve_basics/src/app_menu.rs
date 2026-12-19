@@ -34,6 +34,7 @@ pub struct AppMenu<'a> {
     title: &'a str,
     description: &'a str,
     resets: &'a str,
+    status: Option<&'a str>,
 }
 
 /// What [`AppMenu::badge`] gives back.
@@ -60,7 +61,15 @@ impl<'a> AppMenu<'a> {
             title: info.name,
             description: "",
             resets: "",
+            status: None,
         }
+    }
+
+    /// A line on what the app's state asks for ("New version 0.29.0 installed: Restart starts it."), first in the
+    /// badge's hover.
+    pub fn status(mut self, line: Option<&'a str>) -> Self {
+        self.status = line;
+        self
     }
 
     /// The app's name as people know it ("Mesh Dash", not the crate name).
@@ -99,14 +108,25 @@ impl<'a> AppMenu<'a> {
     /// The menu on a badge the app drew itself (clickable): the badge's hover spells out the build, a click
     /// opens the menu below it, and the confirm dialog is drawn. Returns the action confirmed this frame.
     pub fn attach(&self, badge: &Response) -> Option<AppMenuAction> {
+        self.attach_with(badge, |_| {})
+    }
+
+    /// As [`Self::attach`], with `head` drawn first in the menu, above the app's name: entries another crate adds,
+    /// such as an updater's.
+    pub fn attach_with(
+        &self,
+        badge: &Response,
+        head: impl FnOnce(&mut Ui),
+    ) -> Option<AppMenuAction> {
         let badge = badge
             .clone()
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let open = Popup::is_id_open(&badge.ctx, Popup::default_response_id(&badge));
         if !open {
+            let status = self.status.map(|s| format!("{s}\n\n")).unwrap_or_default();
             badge
                 .clone()
-                .on_hover_text(format!("{}\n\n{BADGE_HOVER}", self.info.details()));
+                .on_hover_text(format!("{status}{}\n\n{BADGE_HOVER}", self.info.details()));
         }
         badge
             .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, BADGE_HOVER));
@@ -114,6 +134,7 @@ impl<'a> AppMenu<'a> {
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_min_width(240.0);
+                head(ui);
                 self.contents(ui);
             });
         self.dialog(&badge.ctx)

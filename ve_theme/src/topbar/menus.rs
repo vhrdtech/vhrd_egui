@@ -15,7 +15,7 @@ use egui::{
 use ve_basics::actions::{Actions, MenuItem, MenuNode, Source};
 
 use super::parts::{Ctx, Look, app_menu_of, palette_keys};
-use super::{Brand, PALETTE_ACTION, PALETTE_ENTRY, Problem, SlotItem, TopBarOutput};
+use super::{BadgeExtra, Brand, PALETTE_ACTION, PALETTE_ENTRY, Problem, SlotItem, TopBarOutput};
 use crate::icons::{Icon, ph};
 
 /// What the menu button's menu holds besides the menus.
@@ -26,6 +26,8 @@ pub(crate) struct Folded<'f, 's> {
     pub globals: &'f [&'f str],
     /// The badge folded: an entry with the app menu.
     pub badge: Option<&'f Brand<'f>>,
+    /// What another crate adds to the folded badge: its menu head in the app menu, its part as an item.
+    pub extra: Option<&'f mut BadgeExtra<'s>>,
     /// The breadcrumb folded: the document's name.
     pub document: Option<&'f str>,
     /// The document tabs folded: a submenu of every document and the new button's entry.
@@ -124,6 +126,7 @@ pub(crate) fn name_menu(
         right,
         globals,
         badge,
+        mut extra,
         document,
         tabs,
     } = folded;
@@ -177,7 +180,23 @@ pub(crate) fn name_menu(
                 separator(ui, cx);
                 let r = entry(ui, cx, popup, &Entry::submenu(&about(brand)));
                 SubMenu::new().show(ui, &r, |ui| {
-                    body(ui, cx, |ui| app_menu_of(brand).contents(ui));
+                    body(ui, cx, |ui| {
+                        if let Some(head) = extra.as_mut().and_then(|e| e.menu.as_mut()) {
+                            head(ui);
+                            ui.separator();
+                        }
+                        app_menu_of(brand).contents(ui);
+                    });
+                });
+            }
+            if let Some(e) = extra.as_mut()
+                && let Some(b) = e.beside.as_mut()
+            {
+                separator(ui, cx);
+                caption(ui, cx, e.label);
+                ui.horizontal(|ui| {
+                    ui.add_space(cx.tokens.space.m);
+                    (b.add)(ui);
                 });
             }
             for item in left.iter_mut().chain(right.iter_mut()) {

@@ -2646,6 +2646,15 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `by_chord_in`, `bound_to`, `get`, `iter`.
   - Code: `ve_basics/src/actions/`. Tests: `ve_basics/src/actions/tests/` (`chords.rs`, `declare.rs`, `dispatch.rs`,
     `focus.rs`, `keymap.rs`, `lookup.rs`, `save.rs`).
+- ✅ **CHR-60 badge-extra**: another crate adds to the top bar's build badge, such as an updater's state.
+  - `TopBar::badge_extra(BadgeExtra)`: `tag` follows the version in the badge ("0.28.1 · beta"); `mark` puts an
+    info dot before the version, its meaning first in the badge's hover; `beside(width, add)` draws a part right of
+    the badge; `menu(add)` comes first in the app menu the badge opens.
+  - The ladder counts the tag, the mark and the part with the badge. Folded, the part is an item of the menu
+    button's menu under the extra's label, and the head stays first in the About submenu.
+  - `ve_basics::AppMenu::status` and `attach_with` carry the hover line and the menu head.
+  - Code: `ve_theme/src/topbar/badge.rs`, `parts.rs`. Tests: `ve_theme/tests/ui/badge_extra.rs`, snapshots
+    `badge_extra_*`.
 - ✅ **CHR-59 tab-rename**: a document tab's name is edited in place.
   - `DocTab::renamable(max_chars)`: a double-click on the tab, or F2 on the focused one, turns the name into a text
     field with the name selected; Enter or leaving the field keeps it, Escape drops it. `DocTab::rename_off(why)`
