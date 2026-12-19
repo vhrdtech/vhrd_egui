@@ -524,11 +524,6 @@ fn abandoned(lock_path: &Path) -> bool {
     }
 }
 
-/// Writes `bytes` to `path` through a synced temporary file renamed over it.
-pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), LayoutError> {
-    ve_launch::install::write_atomic(path, bytes).map_err(LayoutError::from)
-}
-
 /// Copies the tree `src` into the empty folder `to`: regular files and folders, links refused.
 fn copy_tree(src: &Path, to: &Path) -> Result<(), LayoutError> {
     for entry in fs::read_dir(src).map_err(io_at(src))? {

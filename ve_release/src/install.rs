@@ -19,9 +19,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, error, fmt};
 
-use crate::layout::{
-    Layout, LayoutError, LocalBuild, ReleaseId, ReleaseInfo, StateError, write_atomic,
-};
+use ve_launch::install::write_atomic;
+
+use crate::layout::{Layout, LayoutError, LocalBuild, ReleaseId, ReleaseInfo, StateError};
 use crate::trial;
 
 /// Biggest `.desktop` file read from a release.
