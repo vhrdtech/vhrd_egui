@@ -35,8 +35,9 @@ pub struct Config {
     /// Where the manifests are: `URL/CHANNEL.json` and `URL/CHANNEL.json.minisig`. HTTPS, or plain HTTP to the
     /// own machine only.
     pub manifests_url: String,
-    /// The release key and the backup key.
-    pub keys: Keys,
+    /// The release key and the backup key; `None`: a build without them, which never checks for updates but
+    /// still lists, switches and ends trials of the kept releases.
+    pub keys: Option<Keys>,
     /// The app's target triple, usually [`TARGET`].
     pub target: String,
     /// What Restart starts: the launcher; `None`: the installed release's program.
@@ -90,7 +91,7 @@ impl Place {
 pub(crate) struct Source {
     pub(crate) app: String,
     pub(crate) manifests_url: String,
-    pub(crate) keys: Keys,
+    pub(crate) keys: Option<Keys>,
     pub(crate) target: String,
     pub(crate) unpack: Limits,
     #[cfg(target_os = "linux")]

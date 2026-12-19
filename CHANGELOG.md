@@ -14,6 +14,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_update`: the bar shows an update check: checking, available with Download, progress, verifying, failed; menu Check for updates (CHR-9).
 - `ve_self_update`: new crate; background checks, rustls downloads, verify, switch; `SelfManaged` feeds the update bar (CHR-51).
 - `ve_release`: feature `schemars`: a JSON schema for `Channel` (CHR-51).
+- `ve_self_update`: `Config::keys` is optional; a build without release keys never checks and says why (CHR-51).
 - `ve_release_cli`: new crate; `ve-release manifest` writes a release's unsigned manifest from its built packages (CHR-52).
 
 ## [0.69.0] - 2026-12-19

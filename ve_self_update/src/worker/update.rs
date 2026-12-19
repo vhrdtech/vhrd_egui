@@ -9,7 +9,7 @@ use std::{error, fmt};
 
 use ve_release::layout::{LayoutError, ReleaseId, ReleaseInfo, Source};
 use ve_release::manifest::{
-    self, Channel, Expect, MANIFEST_MAX, Refused, SIGNATURE_MAX, Verified, Version,
+    self, Channel, Expect, Keys, MANIFEST_MAX, Refused, SIGNATURE_MAX, Verified, Version,
 };
 use ve_release::unpack::Format;
 use ve_release::view::UpdateState;
@@ -68,9 +68,12 @@ impl Worker {
         if self.settings.mode == Mode::Off {
             return;
         }
+        let Some(keys) = self.source.keys.clone() else {
+            return;
+        };
         self.state = UpdateState::Checking { manual };
         self.publish();
-        self.state = match self.find() {
+        self.state = match self.find(&keys) {
             Ok(None) => UpdateState::UpToDate { manual },
             Ok(Some(verified)) if self.settings.mode == Mode::Download => {
                 self.install(&verified);
@@ -93,7 +96,7 @@ impl Worker {
     }
 
     /// The manifests of the channel, checked; the newest one when it should be installed.
-    fn find(&mut self) -> Result<Option<Verified>, UpdateError> {
+    fn find(&mut self, keys: &Keys) -> Result<Option<Verified>, UpdateError> {
         let root = self.layout.root().to_owned();
         let record = Record::read(&root).map_err(UpdateError::Record)?;
         let mut verified = Vec::new();
@@ -118,7 +121,7 @@ impl Worker {
                 target: &self.source.target,
                 download_max: self.settings.download_max.bytes(),
             };
-            let checked = manifest::check(&manifest, &signature, &self.source.keys, &expect)
+            let checked = manifest::check(&manifest, &signature, keys, &expect)
                 .map_err(|source| UpdateError::Refused { channel, source })?;
             verified.push(checked);
         }

@@ -17,6 +17,8 @@
 //! - **Never in the way:** every file and network step runs on the updater's thread, with connect, manifest and
 //!   stall timeouts. The UI reads the last [`View`](ve_release::view::View) and sends commands without waiting.
 //!   Nothing of a failed check or download changes what runs or what is installed.
+//! - **No keys, no checks:** an app built without its release keys ([`Config::keys`] `None`) never checks; the bar
+//!   says why, and the kept releases still switch.
 //! - **Who manages the install:** [`detect`] tells by the program's path. A development build or a distribution's
 //!   package ([`Config::packaged`]) gets a bar with its version only.
 //!
@@ -24,14 +26,14 @@
 //! machine, for tests and local mirrors.
 //!
 //! ```no_run
-//! # fn demo(keys: ve_release::manifest::Keys, settings: ve_self_update::Settings) -> std::io::Result<()> {
+//! # fn demo(keys: Option<ve_release::manifest::Keys>, settings: ve_self_update::Settings) -> std::io::Result<()> {
 //! use ve_self_update::{Config, SelfManaged, TARGET};
 //! let config = Config {
 //!     app: "scopewright".to_owned(),
 //!     program: "scopewright-app".to_owned(),
 //!     exe: std::env::current_exe()?,
 //!     manifests_url: "https://github.com/romixlab/scopewright/releases/download/manifest".to_owned(),
-//!     keys,
+//!     keys, // None: built without its release keys, so it never checks
 //!     target: TARGET.to_owned(),
 //!     launcher: None,
 //!     unpack: ve_release::unpack::Limits::default(),

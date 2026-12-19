@@ -3267,11 +3267,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     that runs; the part file goes. Releases in `failed`, kept already or not newer are not fetched.
   - `detect` tells a managed install by the program's path; a development build or a distribution's package
     (`Config::packaged`) gets a bar with its version only.
+  - `Config::keys` `None`, a build without its release keys: no scheduled check, Check and Download do nothing,
+    and the bar's check and about line say why. Kept releases, switch, `mark_good` and `fail` work as with keys.
   - Code: `ve_self_update/src/` (`managed.rs`, `worker/`, `fetch.rs`, `record.rs`, `schedule.rs`, `settings.rs`).
     Tests: unit tests per module; `ve_self_update/tests/it/` on a loopback HTTP fixture (`server.rs`): an update
     at the start, notify then Download, no network, a server that never answers, a stalled download, a bad
     signature, short, broken off, oversized and altered bodies, a release over `download_max`, a replay after a
-    restart, a failed trial release, beta against stable, switch and a failed self-check, a development build.
+    restart, a failed trial release, beta against stable, switch and a failed self-check, a build without keys
+    (no request, switch works), a development build.
 - ✅ **CHR-52 release-manifest-cli**: `ve_release_cli` (bin `ve-release`), the owner's and a release workflow's CLI
   on `ve_release::manifest`. `ve-release manifest --app --channel --version --commit --serial --base-url
   [--notes-url] [--published] [--launcher-version] [--out] TARGET=FILE...` measures and hashes each built package

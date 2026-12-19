@@ -21,6 +21,9 @@ use crate::record::{Record, RecordError};
 use crate::schedule::Schedule;
 use crate::settings::{Mode, Settings};
 
+/// Why a build without release keys never checks, as the bar's menu says.
+const NO_KEYS: &str = "This build carries no release keys, so it cannot check for updates.";
+
 /// What the UI asks of the updater.
 pub(crate) enum Command {
     /// Check for a newer release; `manual` when a person asked.
@@ -119,7 +122,7 @@ impl Worker {
             Instant::now(),
             settings.start_delay.duration(),
             settings.check_interval.duration(),
-            settings.mode != Mode::Off,
+            settings.mode != Mode::Off && source.keys.is_some(),
         );
         Self {
             layout,
@@ -223,7 +226,7 @@ impl Worker {
                 self.schedule.set(
                     Instant::now(),
                     settings.check_interval.duration(),
-                    settings.mode != Mode::Off,
+                    settings.mode != Mode::Off && self.source.keys.is_some(),
                 );
                 self.fetch = Fetch::new(&settings);
                 self.settings = *settings;
@@ -282,13 +285,17 @@ impl Worker {
                 state,
                 last_checked_unix: self.record.last_checked_unix,
                 newest_seen: self.record.newest_seen.clone(),
-                check: match self.settings.mode {
-                    Mode::Off => Err(
+                check: match (&self.source.keys, self.settings.mode) {
+                    (None, _) => Err(NO_KEYS.to_owned()),
+                    (Some(_), Mode::Off) => Err(
                         "Updates are off: set updates.mode in the settings to check.".to_owned(),
                     ),
-                    Mode::Download | Mode::Notify => Ok(()),
+                    (Some(_), Mode::Download | Mode::Notify) => Ok(()),
                 },
-                about: self.settings.about(),
+                about: match self.source.keys {
+                    None => NO_KEYS.to_owned(),
+                    Some(_) => self.settings.about(),
+                },
             }),
         }
     }

@@ -381,6 +381,38 @@ fn a_switch_mark_good_and_a_failed_self_check_go_through_the_updater() {
 }
 
 #[test]
+fn a_build_without_keys_never_checks_but_lists_and_switches() {
+    let f = Fixture::new();
+    f.publish_new();
+    let older = f.add_release("0.26.0", "aa11bb2");
+    let config = Config {
+        keys: None,
+        ..f.config()
+    };
+    let w = Watched::start(config, settings(Mode::Download, true));
+    let v = w.until("the updater to read the install", |v| v.updates.is_some());
+    assert!(
+        v.releases.iter().any(|r| r.id == older.as_str()),
+        "the kept releases are listed: {v:#?}"
+    );
+    let u = v.updates.as_ref().expect("an update check");
+    let words = "This build carries no release keys, so it cannot check for updates.";
+    assert_eq!(u.check, Err(words.to_owned()));
+    assert_eq!(u.about, words);
+    w.releases.check();
+    w.releases.download();
+    // commands run in order: once the switch shows, the check and the download before it were handled
+    w.releases.switch(older.as_str());
+    let v = w.until("the switch", |v| {
+        v.installed.as_deref() == Some(older.as_str())
+    });
+    assert_eq!(state(&v), Some(&UpdateState::Idle));
+    assert_eq!(f.server.hits("/stable.json"), 0, "no request at all");
+    assert_eq!(f.server.hits("/stable.json.minisig"), 0);
+    assert_eq!(f.server.hits(&payload_path("0.28.0")), 0);
+}
+
+#[test]
 fn a_development_build_shows_its_version_only() {
     let f = Fixture::new();
     let config = Config {

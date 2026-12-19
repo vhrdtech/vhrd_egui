@@ -130,25 +130,32 @@ impl Fixture {
     pub fn new() -> Self {
         let root = tempfile::tempdir().expect("a scratch root");
         let layout = Layout::new(root.path(), PROGRAM);
-        let build = root.path().join("build");
-        fs::create_dir_all(&build).expect("a build folder");
-        fs::write(build.join(PROGRAM), "#!/bin/sh\necho 0.27.0\n").expect("a program");
-        let info = ReleaseInfo {
-            version: "0.27.0".to_owned(),
-            commit: Some("ab12cd3".to_owned()),
-            source: Source::Installer,
-            installed: SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000),
-        };
-        let id = layout.add_dir(&build, &info).expect("the running release");
-        fs::remove_dir_all(&build).expect("the build folder gone");
-        layout.switch(&id).expect("installed");
-        trial::mark_good(&layout, &id).expect("proved itself");
-        Self {
+        let f = Self {
             root,
             layout,
             server: Server::start(),
             keys: TestKeys::new(),
-        }
+        };
+        let id = f.add_release("0.27.0", "ab12cd3");
+        f.layout.switch(&id).expect("installed");
+        trial::mark_good(&f.layout, &id).expect("proved itself");
+        f
+    }
+
+    /// Keeps release `version` of `commit`, as the installer adds it, without switching to it.
+    pub fn add_release(&self, version: &str, commit: &str) -> ReleaseId {
+        let build = self.root.path().join("build");
+        fs::create_dir_all(&build).expect("a build folder");
+        fs::write(build.join(PROGRAM), format!("#!/bin/sh\necho {version}\n")).expect("a program");
+        let info = ReleaseInfo {
+            version: version.to_owned(),
+            commit: Some(commit.to_owned()),
+            source: Source::Installer,
+            installed: SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000),
+        };
+        let id = self.layout.add_dir(&build, &info).expect("a kept release");
+        fs::remove_dir_all(&build).expect("the build folder gone");
+        id
     }
 
     /// Publishes `manifest` on its channel, signed by `key`, with `payload` at its URL.
@@ -187,7 +194,7 @@ impl Fixture {
             program: PROGRAM.to_owned(),
             exe: self.running_exe(),
             manifests_url: manifests_url.to_owned(),
-            keys: self.keys.keys(),
+            keys: Some(self.keys.keys()),
             target: TARGET.to_owned(),
             launcher: None,
             unpack: Limits::default(),
