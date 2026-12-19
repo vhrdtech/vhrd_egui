@@ -3207,10 +3207,21 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     relative, without `..`, Windows device names or case clashes; links, devices, sparse and encrypted entries are
     refused; `Limits` caps entries (folders made for a path included), total bytes as written, path length and
     depth; the tar stream itself is capped, so no header makes the reader hold more.
-  - Code: `ve_release/src/unpack.rs`. Tests: unit tests on names; `ve_release/tests/it/unpack.rs` (good archives,
-    escapes, links and devices, clashes, caps, a gzip bomb, truncation, encrypted and bzip2 zips).
-  - Missing: release folders, `state.toml` and the switch, trials, prune, a local build, Linux `self install`, the
-    fuzz target.
+  - `layout`: release folders under `ROOT/releases/ID`, each staged under a hidden name and renamed once complete,
+    never changed after; `release.toml` in each (version, commit, source, when added). `state.toml` (current,
+    good, trial, trial starts, failed, manifest serial, the last fall back) is a flat TOML subset the std-only
+    launcher can read, written by a synced temporary file and rename under `state.lock`. Add from an archive,
+    a folder or a local build (`VERSION-COMMIT-localN`), switch, and prune to `keep_releases` (default 3) beyond
+    the current, good, trial and running releases, sweeping leftovers of an interrupted add or prune.
+  - `trial`: a switch to a release that is not the good one starts a trial; `start` counts starts and goes back
+    to the good release after `trial_starts_max` (default 2) starts without `mark_good`, or at once on `fail`;
+    the reason is kept for one notice.
+  - Code: `ve_release/src/unpack.rs`, `ve_release/src/layout/`, `ve_release/src/trial.rs`. Tests: unit tests on
+    names, ids and the flat format; `ve_release/tests/it/unpack.rs` (good archives, escapes, links and devices,
+    clashes, caps, a gzip bomb, truncation, encrypted and bzip2 zips); `ve_release/tests/it/layout.rs` (install,
+    switch, a failed trial back to the good release, prune, a local build, a damaged state file), all in scratch
+    folders.
+  - Missing: Linux `self install` and `self uninstall`, the fuzz target.
 
 ## Bit layouts (`BITS`)
 

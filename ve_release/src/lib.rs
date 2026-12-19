@@ -6,9 +6,15 @@
 //!   one seen before, and with a payload no larger than the app allows.
 //! - [`unpack`]: the release archive (tar.gz, zip) into an empty folder, only regular files and folders below it,
 //!   within caps on entries and bytes (CHR-48).
+//! - [`layout`]: the kept release folders, each written once, and `state.toml`, which names the current, good and
+//!   trial release and changes by an atomic rename; switch and prune (CHR-48).
+//! - [`trial`]: a new release runs on trial until it marks itself good; one that fails goes back to the last good
+//!   release (CHR-48).
 //!
 //! A model crate: no egui, so a command line tool or a test uses it as the app does. Not a web crate: it reads and
 //! writes files.
 
+pub mod layout;
 pub mod manifest;
+pub mod trial;
 pub mod unpack;
