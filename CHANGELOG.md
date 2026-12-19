@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- `ve_update`: **Breaking:** the `Releases` model moved to `ve_release::view` (re-exported); `View` gains `updates` (CHR-9).
+
+### Added
+
+- `ve_update`: the bar shows an update check: checking, available with Download, progress, verifying, failed; menu Check for updates (CHR-9).
+
 ## [0.69.0] - 2026-12-19
 
 ### Added

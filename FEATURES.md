@@ -2782,12 +2782,17 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Once the installed release is not the running one: "New version installed: VERSION (commit, age)" and `RESTART`. The
     version's menu lists every kept release with `SWITCH`, off with the reason.
   - Restart is off with the reason while a switch runs or no program is known; with `busy(Some(why))` it asks first.
-  - Data from the `Releases` trait (`view`, `switch`, `program`): the crate knows no installer.
+  - Data from the `Releases` trait (`view`, `switch`, `program`, `check`, `download`) in `ve_release::view`, which
+    needs no egui: the crate knows no installer.
+  - An installer's own update check (`View::updates`) shows Zed's states: checking and "Up to date" only after a
+    check a person asked for, "New version VERSION available" with `DOWNLOAD`, downloading with a progress bar,
+    verifying, "Update failed: REASON". The menu starts with `CHECK`, off while a check runs or updates are off, the
+    last check and newest release seen, and what a check sends.
   - `Relaunch` plans the restart and closes the window; `Relaunch::exec` replaces the process on Unix. The window's
     `Placement` waits in a `PlacementStore` (`$XDG_RUNTIME_DIR/ve_update`) for `Placement::apply` on the new window.
-  - Code: `ve_update/src/` (`bar.rs`, `model.rs`, `relaunch.rs`); `ve_basics::ago` words the age.
-  - Tests: unit tests in `model.rs`, `relaunch.rs`; `ve_update/tests/it/main.rs` (snapshots
-    `update_bar_{current,newer,confirm,menu}`).
+  - Code: `ve_update/src/` (`bar.rs`, `relaunch.rs`), `ve_release/src/view.rs`; `ve_basics::ago` words the age.
+  - Tests: unit tests in `view.rs`, `relaunch.rs`; `ve_update/tests/it/main.rs` (snapshots
+    `update_bar_{current,newer,confirm,menu,available,downloading,failed,menu_check}`).
 - ✅ **CHR-10 settings-panel**: `ve_theme::settings::SettingsPanel`, settings in categories with search, reset and undo,
   wide or narrow.
   - `SettingsPanel::show(ui, &mut SettingsState, |s| ..)` runs the closure twice a frame (collect, then draw); the app

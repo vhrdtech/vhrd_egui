@@ -18,6 +18,6 @@
 mod bar;
 mod relaunch;
 
-pub use bar::{RESTART, SWITCH, UpdateBar};
+pub use bar::{CHECK, DOWNLOAD, RESTART, SWITCH, UpdateBar};
 pub use relaunch::{Placement, PlacementStore, Planned, Relaunch};
-pub use ve_release::view::{Release, Releases, Running, Tone, View};
+pub use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};
