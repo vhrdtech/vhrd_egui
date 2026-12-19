@@ -4698,6 +4698,7 @@ dependencies = [
  "egui",
  "egui_kittest",
  "ve_basics",
+ "ve_release",
  "ve_theme",
 ]
 

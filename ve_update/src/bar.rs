@@ -3,8 +3,8 @@
 use egui::{Button, Id, Response, RichText, Ui};
 use ve_theme::Tokens;
 
-use crate::model::{Release, Releases, Running, Tone, View};
 use crate::relaunch::Relaunch;
+use ve_release::view::{Release, Releases, Running, Tone, View};
 
 /// The Restart button's text.
 pub const RESTART: &str = "Restart";

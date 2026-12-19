@@ -16,9 +16,8 @@
 //! Not a web crate: it starts processes and reads files.
 
 mod bar;
-mod model;
 mod relaunch;
 
 pub use bar::{RESTART, SWITCH, UpdateBar};
-pub use model::{Release, Releases, Running, Tone, View};
 pub use relaunch::{Placement, PlacementStore, Planned, Relaunch};
+pub use ve_release::view::{Release, Releases, Running, Tone, View};

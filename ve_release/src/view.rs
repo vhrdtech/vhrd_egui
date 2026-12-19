@@ -1,4 +1,4 @@
-//! What the bar shows, as the app's installer tells it.
+//! What an update bar shows of an install, as its installer tells it.
 
 use std::path::PathBuf;
 use std::sync::Arc;
