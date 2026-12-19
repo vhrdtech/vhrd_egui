@@ -75,7 +75,7 @@ egui-phosphor = { version = "0.14", default-features = false, features = ["regul
 # ve_demo's command line: `--page`, `--socket`, `--version` and shell completion.
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 clap_complete = { version = "4", default-features = false, features = ["unstable-dynamic"] }
-# ve_os_cli's colour: off when not a terminal, with NO_COLOR or `--color never`.
+# ve_os_cli's and ve-release's colour: off when not a terminal, with NO_COLOR or `--color never`.
 anstream = { version = "1", default-features = false, features = ["auto"] }
 anstyle = { version = "1", default-features = false, features = ["std"] }
 # ve_basics' phase timing (BAS-14): egui's and eframe's profiling scopes as tracing spans, into the recorder.

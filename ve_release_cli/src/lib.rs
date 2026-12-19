@@ -11,7 +11,8 @@ mod sign;
 
 use std::process::ExitCode;
 
-use clap::{CommandFactory, Parser, Subcommand};
+use anstyle::{AnsiColor, Style};
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 
 use crate::manifest::ManifestArgs;
 use crate::sign::SignArgs;
@@ -26,6 +27,9 @@ const VERSION_TEXT: &str = concat!(
     ")"
 );
 
+const STEP: Style = AnsiColor::Cyan.on_default().bold();
+const ERROR: Style = AnsiColor::Red.on_default().bold();
+
 #[derive(Parser)]
 #[command(
     name = "ve-release",
@@ -34,8 +38,19 @@ const VERSION_TEXT: &str = concat!(
     after_help = "Completion: source <(COMPLETE=bash ve-release)"
 )]
 struct Args {
+    /// When to colour the output
+    #[arg(long, value_enum, default_value_t = Color::Auto, global = true)]
+    color: Color,
     #[command(subcommand)]
     command: Command,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Color {
+    /// When the output is a terminal and NO_COLOR is not set
+    Auto,
+    Always,
+    Never,
 }
 
 #[derive(Subcommand)]
@@ -60,16 +75,22 @@ enum Command {
 pub fn main() -> ExitCode {
     clap_complete::CompleteEnv::with_factory(Args::command).complete();
     let args = Args::parse();
+    match args.color {
+        Color::Auto => {}
+        Color::Always => anstream::ColorChoice::Always.write_global(),
+        Color::Never => anstream::ColorChoice::Never.write_global(),
+    }
     let result = match &args.command {
         Command::Manifest(a) => manifest::manifest(a).map_err(|e| e.to_string()),
-        Command::Sign(a) => {
-            sign::sign(a, &mut |step| eprintln!("{step}")).map_err(|e| e.to_string())
-        }
+        Command::Sign(a) => sign::sign(a, &mut |step| {
+            anstream::eprintln!("{STEP}sign:{STEP:#} {step}")
+        })
+        .map_err(|e| e.to_string()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("error: {e}");
+            anstream::eprintln!("{ERROR}error:{ERROR:#} {e}");
             ExitCode::FAILURE
         }
     }

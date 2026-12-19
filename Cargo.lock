@@ -4736,6 +4736,8 @@ dependencies = [
 name = "ve_release_cli"
 version = "0.69.0"
 dependencies = [
+ "anstream",
+ "anstyle",
  "clap",
  "clap_complete",
  "minisign",
