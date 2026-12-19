@@ -2,6 +2,7 @@
 //! manifest from its built packages, each named `TARGET=FILE`: a build's size and SHA-256, streamed rather than
 //! read whole, and its download URL, the base URL and the file's own name. `ve-release sign` joins later.
 
+mod hash;
 mod manifest;
 
 use std::process::ExitCode;

@@ -4,18 +4,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::fs::File;
-use std::io::{self, BufReader, Read};
-use std::path::{Path, PathBuf};
+use std::io;
+use std::path::PathBuf;
 
 use clap::ValueEnum;
-use sha2::{Digest, Sha256};
-use ve_release::manifest::{
-    Bytes, Channel, Invalid, Launcher, Manifest, Sha256Digest, Target, Version,
-};
+use ve_release::manifest::{Channel, Invalid, Launcher, Manifest, Target, Version};
 
-/// A file is read in chunks this large, so measuring and hashing a build never holds it whole in memory.
-const CHUNK_BYTES: usize = 64 << 10;
+use crate::hash::hash_file;
 
 #[derive(clap::Args)]
 pub(crate) struct ManifestArgs {
@@ -124,29 +119,6 @@ impl std::error::Error for Error {
     }
 }
 
-/// The size and SHA-256 of a file, read in fixed chunks so it is never held whole in memory.
-fn hash_file(path: &Path) -> Result<(Bytes, Sha256Digest), Error> {
-    let mut reader = BufReader::new(File::open(path).map_err(|source| Error::Read {
-        path: path.to_owned(),
-        source,
-    })?);
-    let mut hasher = Sha256::new();
-    let mut buf = [0u8; CHUNK_BYTES];
-    let mut size: u64 = 0;
-    loop {
-        let n = reader.read(&mut buf).map_err(|source| Error::Read {
-            path: path.to_owned(),
-            source,
-        })?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-        size = size.saturating_add(u64::try_from(n).unwrap_or(u64::MAX));
-    }
-    Ok((Bytes(size), Sha256Digest(hasher.finalize().into())))
-}
-
 /// Builds the manifest `args` describes: every `TARGET=FILE` measured and hashed, no target given twice.
 fn build(args: &ManifestArgs) -> Result<Manifest, Error> {
     let mut seen = BTreeSet::new();
@@ -157,7 +129,10 @@ fn build(args: &ManifestArgs) -> Result<Manifest, Error> {
                 target: name.clone(),
             });
         }
-        let (size, sha256) = hash_file(file)?;
+        let (size, sha256) = hash_file(file).map_err(|source| Error::Read {
+            path: file.clone(),
+            source,
+        })?;
         let file_name = file
             .file_name()
             .ok_or_else(|| Error::FileName { path: file.clone() })?
@@ -195,6 +170,10 @@ pub(crate) fn manifest(args: &ManifestArgs) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
+
+    use sha2::{Digest, Sha256};
+    use ve_release::manifest::{Bytes, Sha256Digest};
 
     fn args(targets: Vec<(&str, &Path)>, commit: &str) -> ManifestArgs {
         ManifestArgs {
