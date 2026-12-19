@@ -3293,6 +3293,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Done: refuses what `Manifest::to_json` refuses, a missing file and a duplicate target, with a typed error; a
     round trip through `Manifest::parse` gives back the right sizes and digests.
   - Code: `ve_release_cli/src/main.rs`. Tests: unit tests in the same file.
+- ✅ **CHR-55 crash-notice**: `ve_update::CrashNotice`, the last run's crash as the launcher noted it (CHR-50), first in
+  the update bar at the next start: "APP closed unexpectedly AGE: EXIT.", the same on every OS.
+  - `CrashNotice::take` reads the unseen note once (`ve_launch::crash::take_unseen`); `UpdateBar::crash` shows it.
+  - `REOPEN` calls the hook the app fills with `CrashNotice::reopen` (its saved workspace), off with the reason
+    without one. `CRASH_NOTE` lists release, exit, file and stderr tail, with Copy and Open file. `DISMISS` hides it.
+  - Code: `ve_update/src/crash.rs`. Tests: `ve_update/tests/it/crash.rs` (snapshot `update_bar_crash`).
 
 ## Bit layouts (`BITS`)
 

@@ -14,11 +14,16 @@
 //!   in the same process, so its pid and parent stay). [`Placement`] carries the window's size and position over
 //!   where the platform lets the app set them.
 //!
+//! - [`CrashNotice`]: the last run closed unexpectedly, as the launcher noted it: shown once, first in the bar, with
+//!   the note and a way to reopen what was open.
+//!
 //! Not a web crate: it starts processes and reads files.
 
 mod bar;
+mod crash;
 mod relaunch;
 
 pub use bar::{CHECK, DOWNLOAD, RESTART, SWITCH, UpdateBar};
+pub use crash::{CRASH_NOTE, CrashNotice, DISMISS, REOPEN};
 pub use relaunch::{Placement, PlacementStore, Planned, Relaunch, Watcher};
 pub use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};

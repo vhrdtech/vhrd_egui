@@ -18,4 +18,6 @@ ve_update::UpdateBar::new(&releases, &relaunch).busy(busy_reason).show(ui);
 relaunch.finish(&ve_update::PlacementStore::runtime())
 ```
 
+`CrashNotice::take(&launched.install(PROGRAM), "App")` at the start reads the launcher's note of a crash in the last run, once; `UpdateBar::crash(notice.as_ref())` shows it first in the bar, and `CrashNotice::reopen(hook)` lets Reopen open the app's saved workspace.
+
 Under a watching launcher the restart is an exit with the launcher's restart code, and the launcher starts the current release. Without one, on Unix the restart replaces the process, so its pid, parent and arguments stay.

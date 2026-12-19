@@ -116,8 +116,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   own display, read by a thread of its own (`wayland.rs`). Its one unsafe call shares that display; one of the
   crates with unsafe code.
 - `ve_update/` — the update bar (`UpdateBar` in `bar.rs`): Restart into a newer installed release, the kept releases to
-  switch to; its data from `ve_release::view::Releases`, the restart in `relaunch.rs` (`Relaunch`, `Placement`).
-  Not a web crate (processes, files).
+  switch to; its data from `ve_release::view::Releases`, the restart in `relaunch.rs` (`Relaunch`, `Placement`), the
+  crash notice in `crash.rs`. Not a web crate (processes, files).
 - `ve_release/` — the app's own updater, no egui: the signed release manifest and its check (`manifest/`: schema and
   `check` in `mod.rs`, the two keys in `keys.rs`, `PayloadCheck` in `payload.rs`), the archive unpack (`unpack.rs`),
   release folders (`layout/`, on ve_launch's state), the Linux install (`install.rs`). The security core: the updater

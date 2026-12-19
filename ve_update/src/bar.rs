@@ -4,6 +4,7 @@ use egui::{Button, Id, ProgressBar, Response, RichText, Ui};
 use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};
 use ve_theme::Tokens;
 
+use crate::crash::CrashNotice;
 use crate::relaunch::Relaunch;
 
 /// The Restart button's text.
@@ -38,6 +39,7 @@ const RESTART_ANYWAY: &str = "Restart anyway";
 pub struct UpdateBar<'a> {
     releases: &'a dyn Releases,
     relaunch: &'a Relaunch,
+    crash: Option<&'a CrashNotice>,
     busy: Option<&'a str>,
     now_unix: Option<i64>,
     id: Id,
@@ -49,6 +51,7 @@ impl<'a> UpdateBar<'a> {
         Self {
             releases,
             relaunch,
+            crash: None,
             busy: None,
             now_unix: None,
             id: Id::new("ve_update_bar"),
@@ -58,6 +61,12 @@ impl<'a> UpdateBar<'a> {
     /// Why a restart now would interrupt something: Restart then asks first, showing this.
     pub fn busy(mut self, why: Option<&'a str>) -> Self {
         self.busy = why;
+        self
+    }
+
+    /// The last run's crash: shown first, until dismissed (CHR-55).
+    pub fn crash(mut self, notice: Option<&'a CrashNotice>) -> Self {
+        self.crash = notice;
         self
     }
 
@@ -81,6 +90,9 @@ impl<'a> UpdateBar<'a> {
             if ui.data(|d| d.get_temp::<bool>(self.id)).unwrap_or(false) {
                 self.confirm(ui);
                 return;
+            }
+            if let Some(c) = self.crash {
+                c.show(ui, self.id.with("crash"), now);
             }
             self.versions(ui, &view, now);
             if let Some(newer) = view.newer() {

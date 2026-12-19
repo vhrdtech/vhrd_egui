@@ -17,6 +17,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_self_update`: new crate; background checks, rustls downloads, verify, switch; `SelfManaged` feeds the update bar (CHR-51).
 - `ve_release`: feature `schemars`: a JSON schema for `Channel` (CHR-51).
 - `ve_release_cli`: new crate; `ve-release manifest` writes a release's unsigned manifest from its built packages (CHR-52).
+- `ve_update`: `CrashNotice`: the last run's crash, once, first in the bar, with the note and Reopen (CHR-55).
 - `ve_launch`: a graphical start waits on the release, forwards stop requests and restarts on `RESTART_CODE` (CHR-50).
 - `ve_launch`: an exit that is no quit leaves a crash note, read once with `crash::take_unseen`; bounded count (CHR-50).
 
