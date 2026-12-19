@@ -1,5 +1,7 @@
-//! ve_release's integration tests.
+//! ve_release's integration tests, in scratch folders only.
 
+mod archives;
 mod manifest;
 mod seeds;
 mod support;
+mod unpack;

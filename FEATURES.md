@@ -3201,6 +3201,16 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     with keys made per run (good, backup key, SLH-DSA, forged, replayed, other app or channel, oversized, snapshot
     `snapshots/manifest-schema-1.json`); fuzz target `fuzz/src/manifest.rs` on `fuzz/props/manifest.rs`, its seeds
     in `fuzz/seeds/manifest/` replayed by `tests/it/seeds.rs`, `just fuzz-smoke` in `just test`.
+- 🚧 **CHR-48 release-folders**: `ve_release`'s per-user install of a native app: kept release folders, the
+  switch, trials, the safe unpack of a release archive, and `self install` on Linux.
+  - `unpack`: tar.gz and zip into an empty folder. Only regular files and folders; names are printable ASCII,
+    relative, without `..`, Windows device names or case clashes; links, devices, sparse and encrypted entries are
+    refused; `Limits` caps entries (folders made for a path included), total bytes as written, path length and
+    depth; the tar stream itself is capped, so no header makes the reader hold more.
+  - Code: `ve_release/src/unpack.rs`. Tests: unit tests on names; `ve_release/tests/it/unpack.rs` (good archives,
+    escapes, links and devices, clashes, caps, a gzip bomb, truncation, encrypted and bzip2 zips).
+  - Missing: release folders, `state.toml` and the switch, trials, prune, a local build, Linux `self install`, the
+    fuzz target.
 
 ## Bit layouts (`BITS`)
 

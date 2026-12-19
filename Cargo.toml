@@ -95,6 +95,10 @@ semver = { version = "1", default-features = false, features = ["std", "serde"] 
 sha2 = { version = "0.11", default-features = false }
 # ve_release's tests: keys and signatures made as `minisign -S` makes them.
 minisign = { version = "0.11", default-features = false }
+# ve_release's unpack (CHR-48): tar.gz and zip in pure Rust (miniz_oxide), no extended attributes, decompress only.
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

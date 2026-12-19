@@ -6,7 +6,8 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-rust-version.workspace = true
+# File::lock guards state.toml (CHR-48)
+rust-version = "1.89"
 
 [lints]
 workspace = true
@@ -18,10 +19,16 @@ semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+# safe unpack of the release archives (CHR-48): tar.gz on Linux, zip on Windows
+tar.workspace = true
+flate2.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 # test keys and signatures made in the tests, as `minisign -S` makes them
 minisign.workspace = true
+# scratch homes and release roots (CHR-48)
+tempfile.workspace = true
 
 [[test]]
 name = "it"
