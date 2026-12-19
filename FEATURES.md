@@ -3241,7 +3241,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     the launcher without a console window.
   - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `launch/`, `launched.rs`).
   - Tests: `ve_launch_fixture/tests/it/starts.rs` starts copies of a launcher and fake releases (good, crashing,
-    failing their self-check, missing) in scratch installs, in both layouts.
+    failing their self-check, missing) in scratch installs, in both layouts. `.github/workflows/windows.yml` runs
+    them and clippy on windows-latest; not yet seen green there.
 
 ## Bit layouts (`BITS`)
 
