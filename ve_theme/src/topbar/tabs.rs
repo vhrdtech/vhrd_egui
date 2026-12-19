@@ -24,6 +24,20 @@ pub struct DocTab<'a> {
     pub(crate) tag: Option<(&'a str, &'a str)>,
     /// Entries of the tab's menu that cannot be used on this document, by entry id, each with why.
     pub(crate) menu_off: Vec<(&'a str, &'a str)>,
+    /// Renaming in place: how many characters a name may have, or why it is off.
+    pub(crate) rename: Rename<'a>,
+}
+
+/// Whether a tab's name can be edited in place ([`DocTab::renamable`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Rename<'a> {
+    /// The app did not offer renaming: a double-click does nothing.
+    #[default]
+    Unoffered,
+    /// A double-click or F2 edits the name in place, up to this many characters.
+    On(usize),
+    /// Offered but off, with why.
+    Off(&'a str),
 }
 
 impl<'a> DocTab<'a> {
@@ -37,7 +51,23 @@ impl<'a> DocTab<'a> {
             color: None,
             tag: None,
             menu_off: Vec::new(),
+            rename: Rename::Unoffered,
         }
+    }
+
+    /// A double-click on the tab, or F2 on it when focused, edits its name in place: Enter keeps the text,
+    /// Escape drops it, leaving the field keeps it. The bar reports it in [`DocTabsOutput::rename`]; the app
+    /// renames. A name has at most `max_chars` characters.
+    pub fn renamable(mut self, max_chars: usize) -> Self {
+        self.rename = Rename::On(max_chars);
+        self
+    }
+
+    /// Renaming is offered but cannot be used on this document now; `why` says why and what enables it, in
+    /// the tab's tooltip.
+    pub fn rename_off(mut self, why: &'a str) -> Self {
+        self.rename = Rename::Off(why);
+        self
     }
 
     /// Its folder or full path, shown whole when the tab is hovered.
@@ -215,6 +245,18 @@ pub struct DocTabsOutput {
     pub new: bool,
     /// An entry of a tab's context menu was picked ([`DocTabs::menu`]).
     pub menu: Option<DocMenuPick>,
+    /// A name was edited in place ([`DocTab::renamable`]) and kept: the document and its new name. Never an
+    /// empty or an unchanged name.
+    pub rename: Option<DocRename>,
+}
+
+/// A kept in-place rename of a tab ([`DocTabsOutput::rename`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DocRename {
+    /// The document's id ([`DocTab::new`]).
+    pub document: String,
+    /// Its new name, trimmed.
+    pub name: String,
 }
 
 /// The accessible label of a tab's close button.
@@ -463,7 +505,21 @@ fn tab(
     };
     let tx = rect.left() + t.space.m;
     let room = close.left() - t.space.s - tx - tag_w - dot;
-    let name_rect = cx.document_name(ui, tx, cy, room, d.name, d.dirty);
+    let edit_id = cx.id.with(("doc_edit", d.id));
+    let started = renaming_starts(ui, &r, d, focused);
+    let name_rect = if started || ui.data(|data| data.get_temp::<String>(edit_id)).is_some() {
+        edit_name(
+            ui,
+            cx,
+            d,
+            edit_id,
+            started,
+            Rect::from_min_size(pos2(tx, cy - h / 2.0), vec2(room, h)),
+            out,
+        )
+    } else {
+        cx.document_name(ui, tx, cy, room, d.name, d.dirty)
+    };
     if let Some((g, tw)) = tag {
         let th = t.type_scale.caption.line_height + t.space.xs;
         let tr = cx.pixels().snap(Rect::from_min_size(
@@ -479,6 +535,11 @@ fn tab(
     let mut tip = document_whole(d.name, d.path, d.dirty);
     if let Some((text, why)) = d.tag {
         tip.push_str(&format!("\n{text}: {why}"));
+    }
+    match d.rename {
+        Rename::On(_) => tip.push_str("\nDouble-click or F2 to rename"),
+        Rename::Off(why) => tip.push_str(&format!("\nCannot rename: {why}")),
+        Rename::Unoffered => {}
     }
     let r = r
         .on_hover_text(tip)
@@ -505,6 +566,87 @@ fn tab(
     } else if r.clicked() && !focused {
         out.picked = Some(d.id.to_owned());
     }
+}
+
+/// Whether this frame starts editing `d`'s name: a double-click on its tab, or F2 on it when focused.
+fn renaming_starts(ui: &Ui, r: &egui::Response, d: &DocTab<'_>, focused: bool) -> bool {
+    matches!(d.rename, Rename::On(_))
+        && (r.double_clicked()
+            || (focused && r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::F2))))
+}
+
+/// The name of `d` as a text field in `rect`, holding the edit in the context's temporary memory under `id`;
+/// `started` opens it with the current name selected. Enter or leaving keeps a changed, non-empty name in
+/// `out.rename`, Escape drops it. Returns the field's rectangle.
+fn edit_name(
+    ui: &mut Ui,
+    cx: &Ctx,
+    d: &DocTab<'_>,
+    id: egui::Id,
+    started: bool,
+    rect: Rect,
+    out: &mut DocTabsOutput,
+) -> Rect {
+    let max = match d.rename {
+        Rename::On(max) => max,
+        _ => usize::MAX,
+    };
+    let mut text = ui
+        .data(|data| data.get_temp::<String>(id))
+        .unwrap_or_else(|| d.name.to_owned());
+    let field_id = id.with("field");
+    let edit = egui::TextEdit::singleline(&mut text)
+        .id(field_id)
+        .frame(egui::Frame::NONE)
+        .font(cx.font())
+        .vertical_align(egui::Align::Center)
+        .char_limit(max)
+        .desired_width(rect.width());
+    let output = ui.put(rect, edit);
+    let field = output;
+    // A host may take the focus back in the frame the edit opened: ask again until the field has had it once.
+    let gained_id = id.with("gained");
+    let gained = ui
+        .data(|data| data.get_temp::<bool>(gained_id))
+        .unwrap_or(false);
+    let regained = field.has_focus() && !started && !gained;
+    if regained {
+        ui.data_mut(|data| data.insert_temp(gained_id, true));
+    }
+    if started || !gained {
+        field.request_focus();
+    }
+    if started || regained {
+        if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), field_id) {
+            let end = egui::text::CCursor::new(text.chars().count());
+            state
+                .cursor
+                .set_char_range(Some(egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(0),
+                    end,
+                )));
+            state.store(ui.ctx(), field_id);
+        }
+    }
+    let escaped =
+        (field.has_focus() || field.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Escape));
+    let done = !started && (field.lost_focus() || escaped);
+    if done {
+        let kept = text.trim();
+        if !escaped && !kept.is_empty() && kept != d.name {
+            out.rename = Some(DocRename {
+                document: d.id.to_owned(),
+                name: kept.to_owned(),
+            });
+        }
+        ui.data_mut(|data| {
+            data.remove::<String>(id);
+            data.remove::<bool>(gained_id);
+        });
+    } else {
+        ui.data_mut(|data| data.insert_temp(id, text));
+    }
+    field.rect
 }
 
 /// The fold's control: its label and a chevron.
