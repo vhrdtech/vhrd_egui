@@ -2794,7 +2794,9 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   switch to a kept one.
   - Once the installed release is not the running one: "New version installed: VERSION (commit, age)" and `RESTART`. The
     version's menu lists every kept release with `SWITCH`, off with the reason.
-  - Restart is off with the reason while a switch runs or no program is known; with `busy(Some(why))` it asks first.
+  - Restart is off with the reason while a switch runs or no program is known; with `busy(Some(why))` it asks first,
+    in one row: the answers always show and the question takes the room left, whole on hover. The question clears
+    after an answer, or once `busy` is `None` again.
   - Data from the `Releases` trait (`view`, `switch`, `program`, `check`, `download`) in `ve_release::view`, which
     needs no egui: the crate knows no installer.
   - An installer's own update check (`View::updates`) shows Zed's states: checking and "Up to date" only after a

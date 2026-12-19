@@ -36,6 +36,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_release`: adding a release folder works on Windows, which refused to sync a file opened read-only (CHR-48).
 - `ve_launch`: a start that meets a busy program file (`ETXTBSY`) tries again instead of failing (CHR-50).
+- `ve_update`: Restart's question fits a one-row status bar: answers always show, the question is cut (CHR-9).
+- `ve_update`: Restart's question clears once nothing is busy any more, instead of waiting for an answer (CHR-9).
 
 ## [0.69.0] - 2026-12-19
 
