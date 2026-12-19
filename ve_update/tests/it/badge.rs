@@ -208,3 +208,25 @@ fn the_badge_menu_checks_and_switches_kept_releases() {
     h.run();
     assert_eq!(*f.switched.borrow(), ["b"]);
 }
+
+#[test]
+fn a_build_that_does_not_update_itself_says_so_in_the_menu() {
+    let what = "0.4.1, updated by the distribution's packages";
+    let f = fake(View {
+        running: Running::Other(what.to_owned()),
+        installed: None,
+        releases: Vec::new(),
+        working: None,
+        problem: None,
+        updates: None,
+    });
+    let mut h = harness(&f, &Relaunch::new(), &quiet());
+    assert!(
+        h.query_by_label(RESTART).is_none(),
+        "nothing beside the badge"
+    );
+    h.get_by_label(BADGE_HOVER).click();
+    h.run();
+    h.get_by_label(what);
+    h.get_by_label("No kept releases: this build was not installed.");
+}

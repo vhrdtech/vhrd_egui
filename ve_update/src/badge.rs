@@ -3,8 +3,8 @@
 
 use std::rc::Rc;
 
-use egui::{Context, Id, Rect, Ui, UiBuilder, vec2};
-use ve_release::view::{Releases, UpdateState, View};
+use egui::{Context, Id, Rect, RichText, Ui, UiBuilder, vec2};
+use ve_release::view::{Releases, Running, UpdateState, View};
 use ve_theme::topbar::BadgeExtra;
 
 use crate::bar::{UP_TO_DATE_SHOWN, UpdateBar, menu};
@@ -99,7 +99,13 @@ impl<'a> UpdateBadge<'a> {
             let shown = view.clone();
             extra = extra.beside(width, move |ui| beside(ui, &bar, &shown, now, width_id));
         }
-        extra.menu(move |ui| menu(ui, bar.releases, &view, now))
+        extra.menu(move |ui| {
+            // a build that does not update itself says what it is, as the bar's version button does
+            if let Running::Other(what) = &view.running {
+                ui.label(RichText::new(what).weak());
+            }
+            menu(ui, bar.releases, &view, now);
+        })
     }
 
     /// Whether anything asks for room beside the badge: the question, the crash, a newer release, a check's state
