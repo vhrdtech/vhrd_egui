@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-20
+
 ### Changed
 
 - `ve_basics`: **Breaking:** calls are `im_promise` promises run off the UI thread; `Calls` is removed (BAS-17).
