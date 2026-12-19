@@ -616,17 +616,17 @@ fn edit_name(
     if started || !gained {
         field.request_focus();
     }
-    if started || regained {
-        if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), field_id) {
-            let end = egui::text::CCursor::new(text.chars().count());
-            state
-                .cursor
-                .set_char_range(Some(egui::text::CCursorRange::two(
-                    egui::text::CCursor::new(0),
-                    end,
-                )));
-            state.store(ui.ctx(), field_id);
-        }
+    if (started || regained)
+        && let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), field_id)
+    {
+        let end = egui::text::CCursor::new(text.chars().count());
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::two(
+                egui::text::CCursor::new(0),
+                end,
+            )));
+        state.store(ui.ctx(), field_id);
     }
     let escaped =
         (field.has_focus() || field.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Escape));
