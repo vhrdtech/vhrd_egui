@@ -23,6 +23,8 @@ pub const SWAP_GAUGE: &str = "vm.swap";
 pub const STALLS_KEPT_MAX: usize = 1024;
 /// The most scopes [`ProcessSettings::stall_scopes`] may keep per stall.
 pub const STALL_SCOPES_MAX: usize = 32;
+/// The log target of a frame over [`ProcessSettings::slow_frame`].
+pub const SLOW_FRAME_TARGET: &str = "ui.frame.slow";
 
 /// What the shell watches of the process (CHR-28).
 #[derive(Clone, Debug, PartialEq)]
@@ -39,6 +41,9 @@ pub struct ProcessSettings {
     pub stalls_kept: usize,
     /// The largest scopes kept with each stall; at most [`STALL_SCOPES_MAX`].
     pub stall_scopes: usize,
+    /// A frame whose CPU time reaches this is logged as a warning on the target [`SLOW_FRAME_TARGET`], with its
+    /// largest scopes and the calls started in it that still run; `None` logs none. On in debug builds at 50 ms.
+    pub slow_frame: Option<Duration>,
 }
 
 impl Default for ProcessSettings {
@@ -49,6 +54,7 @@ impl Default for ProcessSettings {
             stall_after: Duration::from_millis(100),
             stalls_kept: 64,
             stall_scopes: 8,
+            slow_frame: cfg!(debug_assertions).then_some(Duration::from_millis(50)),
         }
     }
 }
@@ -116,6 +122,8 @@ pub(crate) struct Process {
     memory_error: Option<String>,
     stalls: VecDeque<Stall>,
     breakdown: Breakdown,
+    /// The app's calls, for the calls a slow frame started.
+    pub(crate) calls: Option<im_promise::Runtime>,
 }
 
 /// What the frame under way knows for its stall check at the next begin.
@@ -148,6 +156,7 @@ impl Process {
             memory_error: None,
             stalls: VecDeque::new(),
             breakdown: Breakdown::default(),
+            calls: None,
         }
     }
 
@@ -207,7 +216,9 @@ impl Process {
         cpu: Duration,
         faults: Faults,
     ) {
-        if cpu < self.settings.stall_after || self.settings.stalls_kept == 0 {
+        let kept = self.settings.stalls_kept > 0 && cpu >= self.settings.stall_after;
+        let slow = self.settings.slow_frame.is_some_and(|after| cpu >= after);
+        if !kept && !slow {
             return;
         }
         let span = Span {
@@ -222,17 +233,30 @@ impl Process {
             .take(self.settings.stall_scopes)
             .map(|s| (s.name.clone(), s.total))
             .collect();
-        if self.stalls.len() >= self.settings.stalls_kept {
-            self.stalls.pop_front();
-        }
-        self.stalls.push_back(Stall {
+        let stall = Stall {
             at_ns: frame.start_ns,
             cpu,
             faults,
             swap_before_bytes: frame.swap_before_bytes,
             after_pause: frame.after_pause,
             scopes,
-        });
+        };
+        if slow {
+            // Up to the next frame's begin: a call younger than that started in this frame or just after it.
+            let since_start = Duration::from_nanos(span.to_ns.saturating_sub(span.from_ns));
+            let started = self
+                .calls
+                .as_ref()
+                .map(|rt| started_in(&rt.in_flight(), since_start));
+            log::warn!(target: SLOW_FRAME_TARGET, "{}", slow_line(&stall, started.as_deref()));
+        }
+        if !kept {
+            return;
+        }
+        if self.stalls.len() >= self.settings.stalls_kept {
+            self.stalls.pop_front();
+        }
+        self.stalls.push_back(stall);
     }
 
     /// The stall log, oldest first.
@@ -315,6 +339,26 @@ impl Process {
                     }
                 });
         }
+    }
+}
+
+/// The names of the calls in `in_flight` that started within `since` from now, oldest first.
+pub(crate) fn started_in(in_flight: &[im_promise::InFlight], since: Duration) -> Vec<&'static str> {
+    let mut started: Vec<_> = in_flight.iter().filter(|call| call.age <= since).collect();
+    started.sort_by_key(|call| std::cmp::Reverse(call.age));
+    started.into_iter().map(|call| call.name).collect()
+}
+
+/// A slow frame as one log line: the stall's line, then the calls started in it that still run, when the shell
+/// knows the app's calls.
+pub(crate) fn slow_line(stall: &Stall, started: Option<&[&str]>) -> String {
+    match started {
+        None => stall.to_string(),
+        Some([]) => format!("{stall}; no call started in it runs"),
+        Some(names) => format!(
+            "{stall}; calls started in it, running: {}",
+            names.join(", ")
+        ),
     }
 }
 

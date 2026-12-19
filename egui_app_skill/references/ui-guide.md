@@ -427,7 +427,9 @@ for command in self.feed.commands_mut() {
 }
 ```
 
-- The app makes one `Runtime` at start: `Runtime::tokio(handle, Wake::egui(&ctx), Settings::default())`.
+- The app makes one `Runtime` at start (`Runtime::tokio(handle, Wake::egui(&ctx), Settings::default())`) and hands
+  it to `ShellOptions::calls`: the Debug window then lists every call in flight, and a slow frame's warning
+  (`ui.frame.slow`) names the calls started in it.
 - Disk and other blocking work run on the runtime's blocking threads (`spawn_blocking`), never in `ui()`.
 - `Feed::new(period)` reads in the first frame, then each period; `read_within(ctx, after)` brings the next read
   forward for something that ends at a known time. A failed read stays on `read_failure()` until Retry reads again.

@@ -7,6 +7,7 @@
 
 mod badge;
 mod body;
+mod calls;
 mod chrome;
 mod doc_tabs;
 mod nav;

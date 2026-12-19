@@ -3072,6 +3072,16 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/process.rs`, `ve_shell/src/perf.rs`, `ve_demo/src/main.rs` (`--stall-log`).
   - Tests: `ve_shell/src/perf.rs` (`process_tests`), `ve_shell/tests/it/body.rs`
     (`the_body_adds_debug_sections_and_runs_its_actions`), `ve_demo/tests/it/cli.rs`.
+- ✅ **CHR-61 shell-calls-watch**: the shell shows the app's calls in flight and warns of slow frames with the calls
+  started in them.
+  - `ShellOptions::calls` takes the app's `im_promise::Runtime`. The Debug window's *Calls* section lists
+    `Runtime::in_flight()`, oldest first: name, kind, age, try; without a runtime it says so.
+  - Slow frame: a frame whose CPU time reaches `ProcessSettings::slow_frame` (50 ms in debug builds, off in
+    release) logs a warning on target `ui.frame.slow` with its largest scopes and the calls started in it that
+    still run.
+  - Code: `ve_shell/src/calls.rs`, `ve_shell/src/process.rs` (`slow_line`, `started_in`).
+  - Tests: `ve_shell/tests/it/calls.rs`, `ve_shell/src/perf.rs`
+    (`a_slow_frame_line_names_the_calls_started_in_it`).
 - ✅ **CHR-29 shell-resume-wiring**: the shell keeps the presence (OS-5) and the pressure watcher (OS-6) and acts on
   them.
   - Surely hidden (minimized, occluded, Hyprland's workspace not shown) for `trim_after`: one trim at
@@ -3650,7 +3660,7 @@ Code that lives in an app today and belongs here. Port the app in the same piece
   - It is the crate im_promise (github.com/romixlab/im_promise): calls on a runtime (tokio natively, the browser's
     on wasm), retry per call, progress, a span per call, `Runtime::in_flight`; wire_weaver_client's `Promise` is
     built on it.
-  - Here: BAS-17 (`ve_basics::calls`: `Feed`, `status`).
+  - Here: BAS-17 (`ve_basics::calls`: `Feed`, `status`) and CHR-61 (the shell's list of calls, slow frames).
   - Sources: a sibling app's `promise.rs` and `wire_weaver_client/src/client/promise.rs`; another sibling GUI app's
     `src/promise.rs` with `UiRepainter` is older. `ve_shell::Repainter` replaces `UiRepainter`.
 - 💡 **EXT-5 byte-array-editor**: a view and editor of byte arrays (`byte_array_ui`) from a sibling app.

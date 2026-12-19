@@ -13,6 +13,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_basics`: `calls::status` draws a call: a late spinner with progress or retry, a failure with Retry (BAS-17).
+- `ve_shell`: `ShellOptions::calls`; the Debug window lists the calls in flight (CHR-61).
+- `ve_shell`: frames over `ProcessSettings::slow_frame` log `ui.frame.slow` with the calls started in them (CHR-61).
 
 ## [0.71.0] - 2026-12-20
 

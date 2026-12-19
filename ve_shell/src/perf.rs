@@ -450,4 +450,50 @@ mod process_tests {
             .collect();
         assert_eq!(kept, [300, 400]);
     }
+
+    /// A slow frame names the calls started in it that still run, oldest first; one under the stall threshold is
+    /// logged but not kept.
+    #[test]
+    fn a_slow_frame_line_names_the_calls_started_in_it() {
+        use im_promise::{InFlight, Kind};
+        let call = |name, ms| InFlight {
+            name,
+            kind: Kind::Read,
+            age: Duration::from_millis(ms),
+            attempt: 1,
+        };
+        let in_flight = [call("older", 900), call("open", 40), call("scan", 60)];
+        let started = crate::process::started_in(&in_flight, Duration::from_millis(70));
+        assert_eq!(started, ["scan", "open"]);
+        let stall = crate::process::Stall {
+            at_ns: 0,
+            cpu: Duration::from_millis(60),
+            faults: ve_os::Faults::default(),
+            swap_before_bytes: None,
+            after_pause: false,
+            scopes: vec![("ui".into(), Duration::from_millis(55))],
+        };
+        assert_eq!(
+            crate::process::slow_line(&stall, Some(&started)),
+            "60.0 ms, 0 major and 0 minor faults; ui 55.0 ms; calls started in it, running: scan, open"
+        );
+        assert_eq!(
+            crate::process::slow_line(&stall, Some(&[])),
+            "60.0 ms, 0 major and 0 minor faults; ui 55.0 ms; no call started in it runs"
+        );
+
+        let ctx = egui::Context::default();
+        let settings = ProcessSettings {
+            slow_frame: Some(Duration::from_millis(50)),
+            ..ProcessSettings::default()
+        };
+        let mut perf = Perf::new(None, Readout::default(), settings);
+        frame(&ctx, &mut perf, |_| {});
+        perf.host(Some(Duration::from_millis(60)), None);
+        frame(&ctx, &mut perf, |_| {});
+        assert!(
+            perf.process.stalls().is_empty(),
+            "60 ms is slow, not a stall"
+        );
+    }
 }

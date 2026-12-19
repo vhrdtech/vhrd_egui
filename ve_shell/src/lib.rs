@@ -61,6 +61,7 @@
 
 mod actions;
 mod appearance;
+mod calls;
 mod chrome;
 mod close_dialog;
 mod memory;
@@ -75,6 +76,8 @@ mod state;
 mod storage;
 mod view;
 mod windows;
+
+ve_i18n::locales!();
 
 pub use actions::{
     ABOUT, CENTER, DEBUG, LEFT_PANEL, QUIT, RESET_UI_MEMORY, RIGHT_PANEL, SETTINGS, THEME,
@@ -181,8 +184,12 @@ pub struct ShellOptions {
     /// The app's own memory it can rebuild (BAS-13): listed under [`Self::app_name`] in the Debug window's
     /// Memory section and trimmed with the rest ([`Shell::trim`]).
     pub trim: Option<Box<dyn Owned>>,
-    /// What the shell watches of the process beside the frames: UI-thread faults, memory, stalls (CHR-28).
+    /// What the shell watches of the process beside the frames: UI-thread faults, memory, stalls (CHR-28), slow
+    /// frames.
     pub process: ProcessSettings,
+    /// The runtime the app's calls run on (BAS-17): the Debug window lists its calls in flight, and a slow frame's
+    /// log line names the calls started in it.
+    pub calls: Option<im_promise::Runtime>,
     /// How the swap rehearsal runs (OS-3): how much it reclaims, how long it waits and holds, the frames it
     /// records and how long it waits for them.
     pub rehearsal: RehearsalSettings,
@@ -230,6 +237,7 @@ impl ShellOptions {
             frame_readout: true,
             trim: None,
             process: ProcessSettings::default(),
+            calls: None,
             rehearsal: RehearsalSettings::default(),
             resume: ResumeSettings::default(),
             resume_guard: None,
@@ -376,6 +384,12 @@ impl ShellOptions {
         self
     }
 
+    /// See [`Self::calls`].
+    pub fn calls(mut self, runtime: im_promise::Runtime) -> Self {
+        self.calls = Some(runtime);
+        self
+    }
+
     /// See [`Self::rehearsal`].
     pub fn rehearsal(mut self, settings: RehearsalSettings) -> Self {
         self.rehearsal = settings;
@@ -503,11 +517,12 @@ impl Shell {
     /// Set up theme and labels on `ctx` and restore the saved state from `storage` (if
     /// [`ShellOptions::persist`]).
     pub fn new(ctx: &egui::Context, storage: Option<&dyn Load>, mut options: ShellOptions) -> Self {
-        let perf = perf::Perf::new(
+        let mut perf = perf::Perf::new(
             options.recorder.take(),
             options.readout.clone(),
             options.process.clone(),
         );
+        perf.process.calls.clone_from(&options.calls);
         // A scoped shell beside another leaves the context's recorder to the first; it puts its own in only
         // while it draws.
         let first = options.scope.is_none() || ve_basics::perf::recorder(ctx).is_none();
