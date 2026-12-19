@@ -52,7 +52,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_release` | Releases of a native app for its own updater: the signed release manifest and its check (CHR-47), safe unpack, release folders, trials and the Linux install (CHR-48); no egui. |
 | `ve_launch` | The launcher of an installed native app (CHR-50) and the install's `state.toml`, `release.toml` and trial it reads; std only, no dependencies. |
 | `ve_self_update` | The background updater of a native app that installs itself (CHR-51): scheduled checks, rustls downloads, the update bar's source. |
-| `ve_release_cli` | The `ve-release` command: writes a release's unsigned manifest from its built packages (CHR-52). |
+| `ve_release_cli` | The `ve-release` command: writes a release's unsigned manifest (CHR-52), signs and publishes the release (CHR-56). |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
@@ -3292,16 +3292,45 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   on `ve_release::manifest`. `ve-release manifest --app --channel --version --commit --serial --base-url
   [--notes-url] [--published] [--launcher-version] [--out] TARGET=FILE...` measures and hashes each built package
   streamed (never read whole), sets its URL to the base URL and the file's own name, and writes the unsigned
-  manifest's JSON to `--out` or stdout. `ve-release sign` (W10) joins later.
+  manifest's JSON to `--out` or stdout. `ve-release sign` is CHR-56.
   - Done: refuses what `Manifest::to_json` refuses, a missing file and a duplicate target, with a typed error; a
     round trip through `Manifest::parse` gives back the right sizes and digests.
-  - Code: `ve_release_cli/src/main.rs`. Tests: unit tests in the same file.
+  - Code: `ve_release_cli/src/manifest.rs`. Tests: unit tests in the same file.
 - ✅ **CHR-55 crash-notice**: `ve_update::CrashNotice`, the last run's crash as the launcher noted it (CHR-50), first in
   the update bar at the next start: "APP closed unexpectedly AGE: EXIT.", the same on every OS.
   - `CrashNotice::take` reads the unseen note once (`ve_launch::crash::take_unseen`); `UpdateBar::crash` shows it.
   - `REOPEN` calls the hook the app fills with `CrashNotice::reopen` (its saved workspace), off with the reason
     without one. `CRASH_NOTE` lists release, exit, file and stderr tail, with Copy and Open file. `DISMISS` hides it.
   - Code: `ve_update/src/crash.rs`. Tests: `ve_update/tests/it/crash.rs` (snapshot `update_bar_crash`).
+- ✅ **CHR-56 release-signing**: `ve-release sign --app --repo --version --keys DIR --secret-key FILE
+  [--passphrase-stdin] [--workflow] [--wait] [--dry-run] [--gh]` signs a draft release on the owner's PC and
+  publishes it, through the `gh` command logged in as the owner.
+  - The key: a stock `minisign -G` secret key, encrypted; an unencrypted one is refused. The passphrase is typed
+    without echo or piped on stdin (`keepassxc-cli show -s -a Password`), held in zeroized memory, never an
+    argument, printed or written. The key must be `release.pub` or `backup.pub` of `--keys`, the files the app
+    embeds. It opens before any `gh` call.
+  - The draft: `vVERSION`; a `-beta.N` version is the beta channel and must be a pre-release, any other pre-release
+    part is refused. Every asset is downloaded (at most `ASSETS_MAX` 64, each `ASSET_MAX` 1 GiB, plain names only)
+    and its size checked. `gh attestation verify` checks each but the `.sha256` files: built by the release workflow
+    from the tag, on a hosted runner. Each `.sha256` must name and match its package; the manifest must name the
+    app, channel and version, and each target's URL must be the release's own download of an asset with the
+    manifest's size and SHA-256.
+  - The serial rises above the channel's published manifest, which is checked as the app checks it; a newer
+    published version is refused. The manifest is signed as `minisign -S` signs (pre-hashed, `timestamp` and
+    `file` in the trusted comment) and checked with `ve_release::manifest::check` for every target.
+  - Then the signature (and the manifest when its serial rose) goes on the draft, the draft is published (the
+    latest release only on stable), and `CHANNEL.json` with its `.minisig` goes on the fixed `manifest` release
+    (created when missing, never the latest). A run stopped after the publish resumes there; an older published
+    release never rolls the channel's manifest back. `--wait` waits for the tag's workflow run first; `--dry-run`
+    stops before the upload.
+  - Code: `ve_release_cli/src/sign/` (`mod.rs` the flow, `check.rs` the draft's files, `secret.rs` keys and
+    passphrase, `forge.rs` the host's port, `gh.rs` it on `gh`). Tests: unit tests per module;
+    `ve_release_cli_fixture/tests/it/` runs the binary against a fake `gh` with throwaway keys in scratch folders:
+    stable, beta, a raised serial, the backup key, a dry run, a resume, `--wait`; refused: a failed attestation,
+    a package against its checksum or the manifest, an older version, a rollback, a wrong passphrase, an
+    untrusted or unencrypted key, a stable version on a pre-release, a missing release. No passphrase or key reaches the
+    output, the host or the work folder. Signatures are checked with `check` always, with stock `minisign -Vm`
+    where it is on PATH; a drift test holds the flags passed to `gh` against the real `gh --help`.
 
 ## Bit layouts (`BITS`)
 

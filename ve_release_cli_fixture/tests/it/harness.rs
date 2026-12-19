@@ -1,0 +1,314 @@
+//! A scratch bench: throwaway encrypted keys, a fake release host, drafts as the release workflow leaves them.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+use minisign::{KeyAlgorithm, KeyPair};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tempfile::TempDir;
+pub use ve_release::manifest::Channel;
+use ve_release::manifest::{Bytes, Expect, Keys, Verified, check};
+
+pub const PASSPHRASE: &str = "correct horse battery staple";
+pub const STRANGER_PASSPHRASE: &str = "a stranger's passphrase";
+pub const APP: &str = "app";
+pub const REPO: &str = "owner/app";
+pub const TARGET: &str = "x86_64-unknown-linux-gnu";
+
+/// A scratch root with the trusted keys, the owner's secret keys and the release host.
+pub struct Bench {
+    pub root: TempDir,
+    /// The base64 lines of every secret key file, which must never show up anywhere else.
+    secret_lines: Vec<String>,
+}
+
+/// One signing run's result.
+pub struct Run {
+    pub ok: bool,
+    pub stderr: String,
+    pub stdout: String,
+}
+
+impl Bench {
+    pub fn new() -> Self {
+        let root = tempfile::tempdir().expect("a scratch root");
+        for dir in [
+            "keys",
+            "owner",
+            "host/releases",
+            "build",
+            "tmp",
+            "gh-config",
+        ] {
+            fs::create_dir_all(root.path().join(dir)).expect("a scratch folder");
+        }
+        let mut bench = Self {
+            root,
+            secret_lines: Vec::new(),
+        };
+        bench.key("release", PASSPHRASE, true);
+        bench.key("backup", PASSPHRASE, true);
+        bench.key("stranger", STRANGER_PASSPHRASE, false);
+        bench
+    }
+
+    /// Makes an encrypted key pair as `minisign -G` does; a trusted one's public key goes to the keys folder.
+    fn key(&mut self, name: &str, passphrase: &str, trusted: bool) {
+        let pair =
+            KeyPair::generate_encrypted_keypair(KeyAlgorithm::Ed25519, Some(passphrase.to_owned()))
+                .expect("a key pair");
+        let secret = pair
+            .sk
+            .to_box(None)
+            .expect("a secret key box")
+            .into_string();
+        self.secret_lines
+            .push(secret.lines().last().expect("a key line").to_owned());
+        fs::write(self.secret_key(name), secret).expect("a secret key file");
+        let public = pair.pk.to_box().expect("a public key box").into_string();
+        let dir = if trusted { "keys" } else { "owner" };
+        fs::write(self.path(dir).join(format!("{name}.pub")), public).expect("a public key file");
+    }
+
+    pub fn path(&self, rel: &str) -> PathBuf {
+        self.root.path().join(rel)
+    }
+
+    pub fn secret_key(&self, name: &str) -> PathBuf {
+        self.path("owner").join(format!("{name}.key"))
+    }
+
+    pub fn release_dir(&self, tag: &str) -> PathBuf {
+        self.path("host/releases").join(tag)
+    }
+
+    pub fn asset(&self, tag: &str, name: &str) -> PathBuf {
+        self.release_dir(tag).join("assets").join(name)
+    }
+
+    pub fn package_name(version: &str) -> String {
+        format!("{APP}-{version}-{TARGET}.tar.gz")
+    }
+
+    /// A draft of `version` as the release workflow leaves it: the package, its `.sha256`, the unsigned manifest
+    /// written by `ve-release manifest`.
+    pub fn draft(&self, version: &str, serial: u64) {
+        let tag = format!("v{version}");
+        let channel = if version.contains("-beta.") {
+            "beta"
+        } else {
+            "stable"
+        };
+        let assets = self.release_dir(&tag).join("assets");
+        fs::create_dir_all(&assets).expect("an assets folder");
+        let package = Self::package_name(version);
+        fs::write(
+            assets.join(&package),
+            format!("the {APP} {version} package"),
+        )
+        .expect("a package");
+        self.write_checksum(&tag, &package);
+        let out = Command::new(env!("CARGO_BIN_EXE_sign-under-test"))
+            .args([
+                "manifest",
+                "--app",
+                APP,
+                "--channel",
+                channel,
+                "--version",
+                version,
+            ])
+            .args(["--commit", "ef34aa0", "--serial", &serial.to_string()])
+            .arg("--base-url")
+            .arg(format!("https://github.com/{REPO}/releases/download/{tag}"))
+            .arg("--out")
+            .arg(assets.join(format!("{channel}.json")))
+            .arg(format!("{TARGET}={}", assets.join(&package).display()))
+            .output()
+            .expect("ve-release manifest runs");
+        assert!(
+            out.status.success(),
+            "manifest: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let state = json!({ "isDraft": true, "isPrerelease": channel == "beta", "latest": null });
+        fs::write(
+            self.release_dir(&tag).join("release.json"),
+            state.to_string(),
+        )
+        .expect("a release state");
+    }
+
+    /// Writes `NAME.sha256` for the asset `name` of `tag`, as `sha256sum` does.
+    pub fn write_checksum(&self, tag: &str, name: &str) {
+        let bytes = fs::read(self.asset(tag, name)).expect("the asset");
+        let hex: String = Sha256::digest(&bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        fs::write(
+            self.asset(tag, &format!("{name}.sha256")),
+            format!("{hex}  {name}\n"),
+        )
+        .expect("a checksum");
+    }
+
+    /// Runs `ve-release sign` for `version` with the owner key `key`, the passphrase piped on stdin.
+    pub fn sign(&self, version: &str, key: &str, passphrase: &str, extra: &[&str]) -> Run {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sign-under-test"))
+            .args([
+                "sign",
+                "--app",
+                APP,
+                "--repo",
+                REPO,
+                "--version",
+                version,
+                "--passphrase-stdin",
+            ])
+            .arg("--keys")
+            .arg(self.path("keys"))
+            .arg("--secret-key")
+            .arg(self.secret_key(key))
+            .arg("--gh")
+            .arg(env!("CARGO_BIN_EXE_fake-gh"))
+            .args(extra)
+            .env("FAKE_GH_DIR", self.path("host"))
+            .env("TMPDIR", self.path("tmp"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("ve-release sign starts");
+        let mut stdin = child.stdin.take().expect("its stdin");
+        writeln!(stdin, "{passphrase}").expect("the passphrase is written");
+        drop(stdin);
+        let out: Output = child.wait_with_output().expect("ve-release sign ends");
+        let run = Run {
+            ok: out.status.success(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        };
+        self.assert_no_secret(&format!("{}{}", run.stdout, run.stderr), "its output");
+        run
+    }
+
+    /// Asserts neither the passphrases nor a secret key shows up in `text`.
+    pub fn assert_no_secret(&self, text: &str, what: &str) {
+        for secret in [PASSPHRASE, STRANGER_PASSPHRASE] {
+            assert!(!text.contains(secret), "a passphrase in {what}");
+        }
+        for line in &self.secret_lines {
+            assert!(!text.contains(line.as_str()), "a secret key in {what}");
+        }
+    }
+
+    /// Asserts no secret is in the host's files, the gh calls or the scratch work folder.
+    pub fn assert_no_secret_left(&self) {
+        let mut files = vec![self.path("host")];
+        while let Some(path) = files.pop() {
+            if path.is_dir() {
+                files.extend(
+                    fs::read_dir(&path)
+                        .expect("a folder")
+                        .map(|e| e.expect("an entry").path()),
+                );
+            } else {
+                let text = String::from_utf8_lossy(&fs::read(&path).expect("a file")).into_owned();
+                self.assert_no_secret(&text, &path.display().to_string());
+            }
+        }
+        let left = fs::read_dir(self.path("tmp"))
+            .expect("the scratch tmp")
+            .count();
+        assert_eq!(left, 0, "the work folder is removed");
+    }
+
+    pub fn state(&self, tag: &str) -> Value {
+        let text = fs::read_to_string(self.release_dir(tag).join("release.json"))
+            .expect("a release state");
+        serde_json::from_str(&text).expect("a release state")
+    }
+
+    pub fn calls(&self) -> String {
+        fs::read_to_string(self.path("host/calls.log")).unwrap_or_default()
+    }
+
+    pub fn assets(&self, tag: &str) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(self.release_dir(tag).join("assets"))
+            .map(|dir| {
+                dir.map(|e| {
+                    e.expect("an entry")
+                        .file_name()
+                        .to_string_lossy()
+                        .into_owned()
+                })
+                .collect()
+            })
+            .unwrap_or_default();
+        names.sort();
+        names
+    }
+
+    /// The app's own check of `CHANNEL.json` and its signature on the release `tag`.
+    pub fn check(&self, tag: &str, channel: Channel, serial_seen: Option<u64>) -> Verified {
+        let name = format!("{}.json", channel.name());
+        let manifest = fs::read(self.asset(tag, &name)).expect("the manifest");
+        let signature =
+            fs::read(self.asset(tag, &format!("{name}.minisig"))).expect("its signature");
+        let read =
+            |name: &str| fs::read_to_string(self.path("keys").join(name)).expect("a public key");
+        let keys = Keys::new(&read("release.pub"), &read("backup.pub")).expect("the trusted keys");
+        let expect = Expect {
+            app: APP,
+            channel,
+            serial_seen,
+            target: TARGET,
+            download_max: Bytes(1 << 20),
+        };
+        check(&manifest, &signature, &keys, &expect).expect("the app accepts the signed manifest")
+    }
+
+    /// Stock `minisign -Vm` on `CHANNEL.json` of `tag`, where minisign is on PATH.
+    pub fn minisign_verifies(&self, tag: &str, channel: Channel) {
+        let name = format!("{}.json", channel.name());
+        let out = Command::new("minisign")
+            .arg("-Vm")
+            .arg(self.asset(tag, &name))
+            .arg("-x")
+            .arg(self.asset(tag, &format!("{name}.minisig")))
+            .arg("-p")
+            .arg(self.path("keys/release.pub"))
+            .output();
+        match out {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                println!("skipped: minisign missing, stock minisign -Vm not run");
+            }
+            Err(e) => panic!("minisign does not start: {e}"),
+            Ok(out) => {
+                let stdout = String::from_utf8_lossy(&out.stdout);
+                assert!(
+                    out.status.success(),
+                    "minisign -Vm refuses: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+                assert!(
+                    stdout.contains(&format!("file:{name}")),
+                    "trusted comment: {stdout}"
+                );
+            }
+        }
+    }
+}
+
+/// Whether the gh calls include one starting with `words`.
+pub fn called(calls: &str, words: &str) -> bool {
+    calls.lines().any(|l| l.starts_with(words))
+}
+
+pub fn file(path: &Path) -> Vec<u8> {
+    fs::read(path).expect("a file")
+}

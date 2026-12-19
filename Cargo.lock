@@ -4736,12 +4736,31 @@ dependencies = [
 name = "ve_release_cli"
 version = "0.69.0"
 dependencies = [
+ "anstream",
+ "anstyle",
  "clap",
  "clap_complete",
+ "minisign",
+ "rpassword",
  "semver",
+ "serde",
+ "serde_json",
  "sha2",
  "tempfile",
  "ve_release",
+ "zeroize",
+]
+
+[[package]]
+name = "ve_release_cli_fixture"
+version = "0.69.0"
+dependencies = [
+ "minisign",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ve_release",
+ "ve_release_cli",
 ]
 
 [[package]]

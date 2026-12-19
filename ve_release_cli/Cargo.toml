@@ -1,6 +1,6 @@
 [package]
 name = "ve_release_cli"
-description = "The ve-release command: writes and signs a release's manifest"
+description = "The ve-release command: writes a release's manifest, signs it and publishes the release"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,6 +8,9 @@ authors.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 publish = false
+
+[lib]
+path = "src/lib.rs"
 
 [[bin]]
 name = "ve-release"
@@ -17,11 +20,16 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+anstream.workspace = true
+anstyle.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
+minisign.workspace = true
+rpassword.workspace = true
 semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 sha2.workspace = true
-ve_release = { path = "../ve_release", version = "0.69" }
-
-[dev-dependencies]
 tempfile.workspace = true
+ve_release = { path = "../ve_release", version = "0.69" }
+zeroize.workspace = true
