@@ -16,7 +16,8 @@
 //! | `update` | makes the release named in its `next` file current and on trial, asks for a restart |
 //! | `wait` | writes `ROOT/ready` and waits to be stopped; on Windows in a window that `WM_CLOSE` closes, then logs to `ROOT/closed.log` |
 //!
-//! A command-line start (`--version`, `report`) changes no state; `report` exits 7.
+//! A command-line start (`--version`, `report`) changes no state; `report` exits 7. On Windows, with
+//! `VE_LAUNCH_FIXTURE_CTRL_BREAK` set it is a helper that sends Ctrl+Break to a launcher on its own console.
 
 mod os;
 
@@ -51,6 +52,13 @@ const CRASH_CODE: u8 = 3;
 const REPORT_CODE: u8 = 7;
 
 fn main() -> ExitCode {
+    #[cfg(windows)]
+    if let Some(ready) = std::env::var_os(os::CTRL_BREAK_ENV) {
+        return os::ctrl_break_helper(ready.into()).unwrap_or_else(|e| {
+            eprintln!("ctrl-break helper: {e}");
+            ExitCode::FAILURE
+        });
+    }
     match Launched::from_env() {
         Ok(None) => LAUNCHER.main(|line| eprintln!("{line}")),
         Ok(Some(launched)) => match release(&launched) {

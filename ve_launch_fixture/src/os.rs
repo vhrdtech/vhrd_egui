@@ -3,7 +3,9 @@
 #[cfg(unix)]
 pub use unix::{abort_without_core, kill_self, wait_until_closed};
 #[cfg(windows)]
-pub use windows::{abort_without_core, kill_self, wait_until_closed};
+pub use windows::{
+    CTRL_BREAK_ENV, abort_without_core, ctrl_break_helper, kill_self, wait_until_closed,
+};
 
 #[cfg(unix)]
 mod unix {
@@ -67,7 +69,51 @@ mod unix {
 mod windows {
     use std::ffi::c_void;
     use std::io;
-    use std::process::Command;
+    use std::os::windows::process::CommandExt as _;
+    use std::path::PathBuf;
+    use std::process::{Command, ExitCode};
+    use std::time::{Duration, Instant};
+
+    /// Set to a file's path, the binary is a helper that owns a console: it starts itself as the launcher on that
+    /// console, waits for the file, sends Ctrl+Break to the launcher's group and exits with the launcher's code.
+    /// A test starts it with a console of its own, as CI runs tests without one.
+    pub const CTRL_BREAK_ENV: &str = "VE_LAUNCH_FIXTURE_CTRL_BREAK";
+    /// How long the helper waits for the file.
+    const READY_WAIT_MAX: Duration = Duration::from_secs(60);
+    /// `CREATE_NEW_PROCESS_GROUP`: the launcher's group gets the Ctrl+Break, the helper does not.
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    /// `CTRL_BREAK_EVENT`.
+    const CTRL_BREAK_EVENT: u32 = 1;
+
+    // SAFETY: as declared in the Windows SDK.
+    #[expect(unsafe_code, reason = "Windows calls std does not wrap")]
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        safe fn GenerateConsoleCtrlEvent(event: u32, group: u32) -> i32;
+    }
+
+    /// The helper of [`CTRL_BREAK_ENV`], waiting for `ready`.
+    pub fn ctrl_break_helper(ready: PathBuf) -> io::Result<ExitCode> {
+        let mut launcher = Command::new(std::env::current_exe()?)
+            .args(std::env::args_os().skip(1))
+            .env_remove(CTRL_BREAK_ENV)
+            .creation_flags(CREATE_NEW_PROCESS_GROUP)
+            .spawn()?;
+        let start = Instant::now();
+        while !ready.exists() {
+            if start.elapsed() > READY_WAIT_MAX || launcher.try_wait()?.is_some() {
+                // The launcher stops with the helper's console, or has already ended.
+                let _ = launcher.kill();
+                return Err(io::Error::other(format!("no {}", ready.display())));
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, launcher.id()) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let code = launcher.wait()?.code().unwrap_or(1);
+        Ok(ExitCode::from(u8::try_from(code).unwrap_or(1)))
+    }
 
     const WM_DESTROY: u32 = 0x0002;
     const WM_CLOSE: u32 = 0x0010;

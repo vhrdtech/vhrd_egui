@@ -254,44 +254,22 @@ mod windows {
 
     use super::*;
 
-    /// `CREATE_NEW_PROCESS_GROUP`: the launcher's group gets the Ctrl+Break, this test does not.
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-    /// `CTRL_BREAK_EVENT`.
-    const CTRL_BREAK_EVENT: u32 = 1;
-
-    // SAFETY: as declared in the Windows SDK.
-    #[expect(unsafe_code, reason = "Windows calls std does not wrap")]
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        safe fn GetConsoleWindow() -> *mut std::ffi::c_void;
-        safe fn AllocConsole() -> i32;
-        safe fn GenerateConsoleCtrlEvent(event: u32, group: u32) -> i32;
-    }
+    /// `CREATE_NO_WINDOW`: a console of its own, without a window, for the helper and the launcher it starts.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    /// The fixture's helper mode: send Ctrl+Break once this file exists (`os::CTRL_BREAK_ENV` there).
+    const CTRL_BREAK_ENV: &str = "VE_LAUNCH_FIXTURE_CTRL_BREAK";
 
     #[test]
     fn ctrl_break_closes_the_releases_window() {
-        static CONSOLE: std::sync::Once = std::sync::Once::new();
-        // A console for the launcher to share: CI runs tests without one.
-        CONSOLE.call_once(|| {
-            if GetConsoleWindow().is_null() {
-                assert_ne!(AllocConsole(), 0, "a console for the test");
-            }
-        });
         let s = Scratch::new(Place::InRoot);
         s.add_good("0.1.0");
         s.add("0.2.0", "wait");
-        let launcher = s
+        let out = s
             .command(&[])
-            .creation_flags(CREATE_NEW_PROCESS_GROUP)
-            .spawn()
-            .expect("the launcher started");
-        s.wait_for("ready");
-        assert_ne!(
-            GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, launcher.id()),
-            0,
-            "Ctrl+Break sent"
-        );
-        let out = launcher.wait_with_output().expect("the launcher ended");
+            .env(CTRL_BREAK_ENV, s.root.join("ready"))
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .expect("the helper ran");
         assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
         s.wait_for("closed.log");
         assert!(s.crash_notes().is_empty(), "a stop asked for is no crash");
