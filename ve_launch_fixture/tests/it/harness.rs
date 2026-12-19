@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 
 use ve_launch::{Install, ReleaseId, State, trial};
@@ -12,10 +12,10 @@ use ve_release::layout::{Layout, ReleaseInfo, Source};
 const FIXTURE: &str = env!("CARGO_BIN_EXE_ve_launch_fixture");
 /// The release program's file name.
 pub const PROGRAM: &str = if cfg!(windows) { "app.exe" } else { "app" };
-/// How long a detached release gets to log its start.
-const LOG_WAIT_MAX: Duration = Duration::from_secs(30);
-/// How often the wait for a detached release looks at its log.
-const LOG_POLL: Duration = Duration::from_millis(5);
+/// How long a running release gets to reach the state a test waits for.
+const WAIT_MAX: Duration = Duration::from_secs(30);
+/// How often a wait looks again.
+const POLL: Duration = Duration::from_millis(5);
 
 /// Where the launcher sits relative to the install root.
 #[derive(Clone, Copy, Debug)]
@@ -110,40 +110,51 @@ impl Scratch {
         }
     }
 
-    /// Runs the launcher with `args` to its end. A graphical start on Windows ends once the release is handed
-    /// off; this then waits until the release logged its start, so the state it changes is written.
+    /// Runs the launcher with `args` to its end: a graphical start ends when the release does.
     pub fn start(&self, args: &[&str]) -> Output {
         self.run(&self.launcher, args)
     }
 
     /// Runs `program` with `args` as [`Self::start`] runs the launcher.
     pub fn run(&self, program: &Path, args: &[&str]) -> Output {
-        let before = self.runs().len();
-        let out = clean(Command::new(program))
+        clean(Command::new(program))
             .args(args)
             .output()
-            .expect("the launcher ran");
-        let handed_off = cfg!(windows)
-            && out.status.success()
-            && args
-                .first()
-                .is_none_or(|a| !["--version", "report"].contains(a));
-        if handed_off {
-            self.wait_for_runs(before + 1);
-        }
-        out
+            .expect("the launcher ran")
     }
 
-    /// Waits until `count` starts are logged.
-    fn wait_for_runs(&self, count: usize) {
-        let deadline = Instant::now() + LOG_WAIT_MAX;
-        while self.runs().len() < count {
-            assert!(
-                Instant::now() < deadline,
-                "no release logged its start within {LOG_WAIT_MAX:?}"
-            );
-            std::thread::sleep(LOG_POLL);
+    /// The launcher's command with `args`, its output piped, for a test that acts while it runs.
+    pub fn command(&self, args: &[&str]) -> Command {
+        let mut cmd = clean(Command::new(&self.launcher));
+        cmd.args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        cmd
+    }
+
+    /// Waits until the file `name` exists in the install root: a release in mode `wait` writes `ready`.
+    pub fn wait_for(&self, name: &str) {
+        let path = self.root.join(name);
+        let deadline = Instant::now() + WAIT_MAX;
+        while !path.exists() {
+            assert!(Instant::now() < deadline, "no {name} within {WAIT_MAX:?}");
+            std::thread::sleep(POLL);
         }
+    }
+
+    /// The crash notes kept, oldest first.
+    pub fn crash_notes(&self) -> Vec<PathBuf> {
+        let dir = self.root.join(ve_launch::crash::CRASHES);
+        let mut notes: Vec<PathBuf> = match fs::read_dir(&dir) {
+            Ok(entries) => entries
+                .map(|e| e.expect("a readable entry").path())
+                .collect(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => panic!("{} unreadable: {e}", dir.display()),
+        };
+        notes.sort();
+        notes
     }
 }
 

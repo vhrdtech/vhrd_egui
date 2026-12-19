@@ -4,9 +4,6 @@ use std::fs;
 
 use crate::harness::{Place, Scratch, release_of, stderr, stdout};
 
-/// On Unix the release replaces the launcher, so the launcher exits with the release's code.
-const EXEC: bool = cfg!(unix);
-
 #[test]
 fn a_good_release_starts_and_ends_its_trial_in_either_layout() {
     for place in [Place::InRoot, Place::BinAndLib] {
@@ -34,13 +31,11 @@ fn a_crashing_trial_falls_back_on_the_third_start() {
     let b = s.add("0.2.0", "crash");
     for n in 1..=2 {
         let out = s.start(&[]);
-        if EXEC {
-            assert_eq!(
-                out.status.code(),
-                Some(3),
-                "start {n}: the release's crash code"
-            );
-        }
+        assert_eq!(
+            out.status.code(),
+            Some(3),
+            "start {n}: the release's crash code"
+        );
         assert_eq!(s.state().trial_starts, n, "start {n}");
     }
     let out = s.start(&[]);
@@ -69,9 +64,7 @@ fn a_failed_self_check_falls_back_at_the_next_start() {
     let a = s.add_good("0.1.0");
     let b = s.add("0.2.0", "fail-check");
     let out = s.start(&[]);
-    if EXEC {
-        assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
-    }
+    assert_eq!(out.status.code(), Some(4), "{}", stderr(&out));
     let state = s.state();
     assert_eq!(state.current.as_ref(), Some(&a));
     assert_eq!(state.failed, [b]);
@@ -124,6 +117,7 @@ fn nothing_installed_is_an_error_naming_where_it_looked() {
         "names the places: {err}"
     );
     if cfg!(unix) {
+        // A graphical start on Windows would wait on a message box.
         let out = s.start(&[]);
         assert_eq!(out.status.code(), Some(1));
         assert!(
@@ -187,23 +181,21 @@ fn arguments_pass_through() {
         runs[0].ends_with(r#"args=["file one.sw", "--flag"]"#),
         "{runs:?}"
     );
-    if EXEC {
-        let printed = stdout(&out);
-        assert_eq!(
-            printed.trim(),
-            runs[0],
-            "the release printed on the launcher's stdout"
-        );
-    }
+    let printed = stdout(&out);
+    assert_eq!(
+        printed.trim(),
+        runs[0],
+        "the release printed on the launcher's stdout"
+    );
 }
 
 #[cfg(unix)]
 #[test]
-fn unix_keeps_the_launchers_pid() {
+fn unix_keeps_the_launchers_pid_on_a_command_line_start() {
     let s = Scratch::new(Place::InRoot);
     s.add_good("0.1.0");
-    let child = crate::harness::clean(std::process::Command::new(&s.launcher))
-        .stdout(std::process::Stdio::piped())
+    let child = s
+        .command(&["--version"])
         .spawn()
         .expect("the launcher started");
     let pid = child.id();

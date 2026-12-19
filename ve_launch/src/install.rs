@@ -188,7 +188,7 @@ impl Install {
 }
 
 /// Reads a flat file; `None` when it does not exist.
-fn read_flat(path: &Path) -> Result<Option<Flat>, StateError> {
+pub(crate) fn read_flat(path: &Path) -> Result<Option<Flat>, StateError> {
     let file = match File::open(path) {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),

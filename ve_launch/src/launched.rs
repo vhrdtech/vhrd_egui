@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::{env, error, fmt, fs, io};
 
 use crate::install::Install;
-use crate::launch::{ENV_LAUNCHER, ENV_RELEASE, ENV_ROOT, ENV_TRIAL};
+use crate::launch::{ENV_LAUNCHER, ENV_RELEASE, ENV_ROOT, ENV_TRIAL, ENV_WATCHER, RESTART_CODE};
 use crate::state::ReleaseId;
 
 /// What the launcher told the release it started.
@@ -22,6 +22,9 @@ pub struct Launched {
     pub on_trial: bool,
     /// The launcher: the program a restart starts, so the restart runs the current release and counts its trial.
     pub launcher: PathBuf,
+    /// The pid of the launcher watching this process (a graphical start): a restart exits with
+    /// [`RESTART_CODE`] and the launcher starts the current release. `None` for a command-line start.
+    pub watcher: Option<u32>,
 }
 
 /// Why the launcher's variables are unusable.
@@ -100,14 +103,31 @@ impl Launched {
             }
         };
         let launcher = PathBuf::from(var(ENV_LAUNCHER).ok_or(missing(ENV_LAUNCHER))?);
+        let watcher = var(ENV_WATCHER)
+            .map(|w| {
+                w.to_str()
+                    .and_then(|w| w.parse::<u32>().ok())
+                    .filter(|&pid| pid > 0)
+                    .ok_or(LaunchedError::Variable {
+                        name: ENV_WATCHER,
+                        problem: "no pid",
+                    })
+            })
+            .transpose()?;
         let launched = Self {
             root: PathBuf::from(root),
             release,
             on_trial,
             launcher,
+            watcher,
         };
         let release_dir = Install::new(&launched.root, "").release_dir(&launched.release);
         Ok(inside(exe, &release_dir).then_some(launched))
+    }
+
+    /// The exit code that asks the watching launcher for a restart; `None` without one.
+    pub fn restart_code(&self) -> Option<u8> {
+        self.watcher.map(|_| RESTART_CODE)
     }
 
     /// The install, whose releases hold the program file `program`.
@@ -175,6 +195,13 @@ mod tests {
         assert_eq!(launched.release.as_str(), "0.1.0");
         assert!(launched.on_trial);
         assert_eq!(launched.launcher, PathBuf::from("/bin/app"));
+        assert_eq!(launched.watcher, None, "a command-line start");
+        assert_eq!(launched.restart_code(), None);
+        let mut v = vars(&s, "0.1.0", "0");
+        v.insert(ENV_WATCHER, OsString::from("42"));
+        let watched = read(&v, &s.exe).expect("valid").expect("launched");
+        assert_eq!(watched.watcher, Some(42));
+        assert_eq!(watched.restart_code(), Some(RESTART_CODE));
         assert_eq!(launched.install("app").program(&launched.release), s.exe);
     }
 
@@ -204,6 +231,15 @@ mod tests {
                 "{got:?}"
             );
         }
+        let mut v = vars(&s, "0.1.0", "1");
+        v.insert(ENV_WATCHER, OsString::from("zero"));
+        assert!(matches!(
+            read(&v, &s.exe),
+            Err(LaunchedError::Variable {
+                name: ENV_WATCHER,
+                ..
+            })
+        ));
         let mut v = vars(&s, "0.1.0", "1");
         v.remove(ENV_LAUNCHER);
         assert!(matches!(

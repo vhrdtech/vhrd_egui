@@ -111,10 +111,10 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `ui()` (`snapshot.rs`), futures polled from frames with the panel's `Feed` (`calls/`), the frame recorder
   (`perf/`: the `FrameRecorder` trait, the ring behind it in `ring/`, its reads in `ring/read.rs`).
   `ve_basics_benchmarks/` measures what the recorder costs; `ve_alloc_count/` is the counting allocator, one of the
-  three crates with unsafe code (the workspace forbids it).
+  crates with unsafe code (the workspace forbids it).
 - `ve_pinch/` — a trackpad pinch on Wayland as egui's zoom (`Pinch`): the pointer gestures protocol bound on winit's
   own display, read by a thread of its own (`wayland.rs`). Its one unsafe call shares that display; one of the
-  three crates with unsafe code.
+  crates with unsafe code.
 - `ve_update/` — the update bar (`UpdateBar` in `bar.rs`): Restart into a newer installed release, the kept releases to
   switch to; its data from `ve_release::view::Releases`, the restart in `relaunch.rs` (`Relaunch`, `Placement`).
   Not a web crate (processes, files).
@@ -127,9 +127,10 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   later.
 - `ve_launch/` — the launcher's library, std only and without dependencies: the install's `state.toml` and
   `release.toml` (`install.rs`, `state.rs`, the flat TOML subset in `flat.rs`) and the trial (`trial.rs`), which
-  ve_release re-exports; the launcher (`launch/`: exec on Unix, the console hand-off and the Windows calls in
-  `windows.rs`, the third crate with unsafe code), the release's side (`launched.rs`). `ve_launch_fixture/` is its
-  test-only launcher and fake release with the integration tests, run on Windows by `.github/workflows/windows.yml`.
+  ve_release re-exports; the crash notes (`crash.rs`); the launcher (`launch/`: the watching parent in `watch.rs`, signals in `unix.rs`,
+  the console and Windows calls in `windows.rs`; a crate with unsafe code), the release's side (`launched.rs`).
+  `ve_launch_fixture/` is its test-only launcher and fake release with the integration tests (unsafe allowed, it
+  never ships), run on Windows by `.github/workflows/windows.yml`.
 - `ve_self_update/` — the background updater (`SelfManaged` in `managed.rs`, the update bar's source): the thread in
   `worker/` (check, download, switch in `update.rs`), HTTPS in `fetch.rs`, the serial per channel in `record.rs`,
   `schedule.rs`, `settings.rs`; `tests/it/` on a loopback HTTP fixture. Not a web crate. It builds C: ring, rustls'

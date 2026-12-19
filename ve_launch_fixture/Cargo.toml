@@ -9,8 +9,10 @@ repository.workspace = true
 rust-version = "1.89"
 publish = false
 
-[lints]
-workspace = true
+# Test-only, and a crate with unsafe code: the fake release kills and aborts itself without a core dump and, on
+# Windows, opens a window for the launcher to close, through system calls std does not wrap.
+[lints.rust]
+unsafe_code = "deny"
 
 [dependencies]
 # the launcher it is, and the release's side it plays
