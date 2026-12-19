@@ -1,0 +1,6 @@
+//! `ve-release sign` run as the owner runs it, against the fake `gh`, with throwaway keys in scratch folders.
+
+mod drift;
+mod harness;
+mod refuses;
+mod signs;

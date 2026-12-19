@@ -1,0 +1,28 @@
+[package]
+name = "ve_release_cli_fixture"
+description = "Test-only: a fake gh and the ve-release command, for ve-release sign's integration tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# the release host's state the fake gh keeps on disk
+serde_json.workspace = true
+# the command under test, built as a binary beside the fake
+ve_release_cli = { path = "../ve_release_cli" }
+
+[dev-dependencies]
+# throwaway keys and signatures, as `minisign -G` and `-S` make them
+minisign.workspace = true
+# drafts written by the real manifest writer, signatures checked by the app's own check
+ve_release = { path = "../ve_release" }
+sha2.workspace = true
+# scratch release hosts and key folders
+tempfile.workspace = true

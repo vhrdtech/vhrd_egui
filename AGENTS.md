@@ -123,8 +123,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   release folders (`layout/`, on ve_launch's state), the Linux install (`install.rs`). The security core: the updater
   runs downloaded code. Its fuzz targets sit in the root `fuzz/` (outside the workspace, `just fuzz TARGET`), their
   properties in `fuzz/props/`, seeds in `fuzz/seeds/TARGET`, replayed by `tests/it/seeds.rs`. `ve_release_cli/` is the
-  `ve-release` command on it: `manifest` writes a release's unsigned manifest from its built packages; `sign` joins
-  later.
+  `ve-release` command on it: `manifest` writes a release's unsigned manifest from its built packages; `sign` checks
+  a draft's attestations and checksums, signs its manifest and publishes it through `gh`. `ve_release_cli_fixture/`
+  is its test-only fake `gh` with the integration tests.
 - `ve_launch/` — the launcher's library, std only and without dependencies: the install's `state.toml` and
   `release.toml` (`install.rs`, `state.rs`, the flat TOML subset in `flat.rs`) and the trial (`trial.rs`), which
   ve_release re-exports; the crash notes (`crash.rs`); the launcher (`launch/`: the watching parent in `watch.rs`, signals in `unix.rs`,

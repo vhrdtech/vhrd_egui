@@ -21,6 +21,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_update`: `CrashNotice`: the last run's crash, once, first in the bar, with the note and Reopen (CHR-55).
 - `ve_launch`: a graphical start waits on the release, forwards stop requests and restarts on `RESTART_CODE` (CHR-50).
 - `ve_launch`: an exit that is no quit leaves a crash note, read once with `crash::take_unseen`; bounded count (CHR-50).
+- `ve_release_cli`: `ve-release sign` checks a draft's attestations and hashes, signs its manifest with minisign, publishes it (CHR-56).
 
 ### Fixed
 
