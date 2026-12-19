@@ -32,6 +32,7 @@ fuzz_limits := "-rss_limit_mb=1024 -malloc_limit_mb=128 -timeout=10"
 fuzz-smoke:
     rm -rf fuzz/smoke
     just fuzz manifest smoke -runs=300
+    just fuzz unpack smoke -runs=300
 
 # New inputs grow in fuzz/DIR/TARGET (corpus by default), a crash lands in fuzz/artifacts, both out of git; a finding
 # goes to the seeds once fixed.

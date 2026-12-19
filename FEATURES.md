@@ -49,7 +49,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_view3d` | 3D view of meshes, edges and marks: offscreen wgpu render with depth and 4x MSAA, orbit camera with preset views, CPU picking with a BVH, the SpaceMouse on six axes. |
 | `ve_settings` | Typed layered settings on the settings panel: the rows made from vc_settings entries, with value, origin, problem and Reset. |
 | `ve_update` | The update bar of a native app: a newer installed release and Restart, the kept releases to switch to. |
-| `ve_release` | Releases of a native app for its own updater: the signed release manifest and its check (CHR-47); no egui. |
+| `ve_release` | Releases of a native app for its own updater: the signed release manifest and its check (CHR-47), safe unpack, release folders, trials and the Linux install (CHR-48); no egui. |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
@@ -3201,7 +3201,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     with keys made per run (good, backup key, SLH-DSA, forged, replayed, other app or channel, oversized, snapshot
     `snapshots/manifest-schema-1.json`); fuzz target `fuzz/src/manifest.rs` on `fuzz/props/manifest.rs`, its seeds
     in `fuzz/seeds/manifest/` replayed by `tests/it/seeds.rs`, `just fuzz-smoke` in `just test`.
-- 🚧 **CHR-48 release-folders**: `ve_release`'s per-user install of a native app: kept release folders, the
+- ✅ **CHR-48 release-folders**: `ve_release`'s per-user install of a native app: kept release folders, the
   switch, trials, the safe unpack of a release archive, and `self install` on Linux.
   - `unpack`: tar.gz and zip into an empty folder. Only regular files and folders; names are printable ASCII,
     relative, without `..`, Windows device names or case clashes; links, devices, sparse and encrypted entries are
@@ -3222,13 +3222,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     on `PATH`; `refresh_caches` runs the desktop cache tools where installed. `uninstall` removes these and the
     releases, only from a folder with `state.toml`, and keeps settings and data. Every path comes from `Home`.
   - Code: `ve_release/src/unpack.rs`, `ve_release/src/layout/`, `ve_release/src/trial.rs`,
-    `ve_release/src/install.rs`. Tests: unit tests on
-    names, ids and the flat format; `ve_release/tests/it/unpack.rs` (good archives, escapes, links and devices,
+    `ve_release/src/install.rs`. Tests: unit tests on names, ids, the flat format and `Exec=` quoting; `ve_release/tests/it/unpack.rs` (good archives, escapes, links and devices,
     clashes, caps, a gzip bomb, truncation, encrypted and bzip2 zips); `ve_release/tests/it/layout.rs` (install,
     switch, a failed trial back to the good release, prune, a local build, a damaged state file);
     `ve_release/tests/it/install.rs` (install, a local build, uninstall keeping user data, refusals), all in
-    scratch folders and homes.
-  - Missing: the fuzz target.
+    scratch folders and homes; fuzz target `fuzz/src/unpack.rs` (tar, tar.gz, zip) on `fuzz/props/unpack.rs`, its
+    seeds in `fuzz/seeds/unpack/` written and replayed by `tests/it/seeds.rs`, `just fuzz-smoke` in `just test`.
 
 ## Bit layouts (`BITS`)
 
