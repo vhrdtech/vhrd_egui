@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-20
+
 ### Added
 
 - `ve_theme`: `TopBar::badge_extra` adds a tag, a mark, a part and a menu head to the build badge (CHR-60).

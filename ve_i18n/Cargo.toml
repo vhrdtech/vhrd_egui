@@ -16,12 +16,12 @@ fluent-bundle.workspace = true
 unic-langid.workspace = true
 # the system's language: LANG and the LC_ variables natively, the browser's on the web
 sys-locale = "0.3"
-ve_i18n_macros = { path = "../ve_i18n_macros", version = "0.70" }
+ve_i18n_macros = { path = "../ve_i18n_macros", version = "0.71" }
 
 # The locale check (`check`) runs in a crate's tests, natively.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 intl_pluralrules.workspace = true
-ve_i18n_ftl = { path = "../ve_i18n_ftl", version = "0.70" }
+ve_i18n_ftl = { path = "../ve_i18n_ftl", version = "0.71" }
 
 # The browser's language on the web.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
