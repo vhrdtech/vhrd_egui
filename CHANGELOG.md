@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- `ve_update`: **Breaking:** the `Releases` model moved to `ve_release::view` (re-exported); `View` gains `updates` (CHR-9).
+
+### Added
+
+- `ve_update`: the bar shows an update check: checking, available with Download, progress, verifying, failed; menu Check for updates (CHR-9).
+- `ve_self_update`: new crate; background checks, rustls downloads, verify, switch; `SelfManaged` feeds the update bar (CHR-51).
+- `ve_release`: feature `schemars`: a JSON schema for `Channel` (CHR-51).
+
 ## [0.69.0] - 2026-12-19
 
 ### Added

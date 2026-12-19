@@ -364,6 +364,25 @@ fn prune_keeps_current_good_running_and_the_newest() {
 }
 
 #[test]
+fn prune_remembers_a_failed_release_it_removes() {
+    let s = scratch();
+    let good = s.add("0.27.0", 1);
+    s.layout.switch(&good).expect("switched");
+    trial::mark_good(&s.layout, &good).expect("marked");
+    let bad = s.add("0.28.0", 2);
+    s.layout.switch(&bad).expect("switched");
+    trial::fail(&s.layout, &bad, "no GPU adapter").expect("failed");
+
+    let pruned = s.layout.prune(0, None).expect("pruned");
+    assert_eq!(pruned.removed, std::slice::from_ref(&bad));
+    assert_eq!(
+        s.layout.state().expect("a state").failed,
+        std::slice::from_ref(&bad),
+        "an updater must not fetch it again"
+    );
+}
+
+#[test]
 fn prune_spares_a_staging_folder_being_written() {
     let s = scratch();
     let first = s.add("0.1.0", 1);

@@ -1,0 +1,36 @@
+[package]
+name = "ve_self_update"
+description = "The background updater of a native app: signed manifest checks, downloads and the update bar's source"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+# File::lock guards updates.json and marks downloads in use
+rust-version = "1.89"
+
+[lints]
+workspace = true
+
+[dependencies]
+# the manifest check, the release folders, the trial and the bar's model
+ve_release = { path = "../ve_release", version = "0.69", features = ["schemars"] }
+serde.workspace = true
+serde_json.workspace = true
+schemars = { workspace = true, features = ["derive"] }
+ureq.workspace = true
+rustls.workspace = true
+
+[dev-dependencies]
+# test keys and signed manifests, made as `minisign -S` makes them
+minisign.workspace = true
+sha2.workspace = true
+# the release archives the fixture serves
+tar.workspace = true
+flate2.workspace = true
+# scratch install roots
+tempfile.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

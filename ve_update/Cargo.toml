@@ -16,6 +16,8 @@ egui.workspace = true
 ve_theme = { path = "../ve_theme", version = "0.69", default-features = false }
 # the age of a release, as the build label words it
 ve_basics = { path = "../ve_basics", version = "0.69" }
+# the model the bar draws: the Releases trait and its view
+ve_release = { path = "../ve_release", version = "0.69" }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)

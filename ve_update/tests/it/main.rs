@@ -10,7 +10,10 @@ use std::sync::Arc;
 use egui::{Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use ve_update::{RESTART, Relaunch, Release, Releases, Running, SWITCH, Tone, UpdateBar, View};
+use ve_update::{
+    CHECK, DOWNLOAD, RESTART, Relaunch, Release, Releases, Running, SWITCH, Tone, UpdateBar,
+    UpdateState, Updates, View,
+};
 
 /// The clock every age here is counted to.
 const NOW: i64 = 1_800_000_000;
@@ -22,6 +25,8 @@ struct Fake {
     view: RefCell<Arc<View>>,
     switched: RefCell<Vec<String>>,
     program: Result<PathBuf, String>,
+    checks: Cell<u32>,
+    downloads: Cell<u32>,
 }
 
 impl Releases for Fake {
@@ -35,6 +40,14 @@ impl Releases for Fake {
 
     fn program(&self) -> Result<PathBuf, String> {
         self.program.clone()
+    }
+
+    fn check(&self) {
+        self.checks.set(self.checks.get() + 1);
+    }
+
+    fn download(&self) {
+        self.downloads.set(self.downloads.get() + 1);
     }
 }
 
@@ -74,6 +87,7 @@ fn view(running: &str, installed: &str) -> View {
         releases: kept(),
         working: None,
         problem: None,
+        updates: None,
     }
 }
 
@@ -82,6 +96,8 @@ fn fake(v: View) -> Rc<Fake> {
         view: RefCell::new(Arc::new(v)),
         switched: RefCell::new(Vec::new()),
         program: Ok(PathBuf::from(PROGRAM)),
+        checks: Cell::new(0),
+        downloads: Cell::new(0),
     })
 }
 
@@ -220,4 +236,135 @@ fn a_problem_shows_beside_the_version() {
     let relaunch = Relaunch::new();
     let h = harness(&f, &relaunch, None, BAR);
     h.get_by_label("not switched: the history of the releases is damaged");
+}
+
+/// The running release `c` with an update check in `state`, last checked `checked_s` seconds ago.
+fn checking(state: UpdateState, checked_s: i64) -> View {
+    View {
+        updates: Some(Updates {
+            state,
+            last_checked_unix: Some(NOW - checked_s),
+            newest_seen: Some("0.4.2".to_owned()),
+            check: Ok(()),
+            about: "Checks the stable channel once a day; sends one request and nothing else."
+                .to_owned(),
+        }),
+        ..view("c", "c")
+    }
+}
+
+#[test]
+fn a_check_a_person_asked_for_shows_while_it_runs_and_its_answer_briefly() {
+    let f = fake(checking(UpdateState::Checking { manual: false }, 2 * HOUR));
+    let relaunch = Relaunch::new();
+    let mut h = harness(&f, &relaunch, None, BAR);
+    assert!(
+        h.query_by_label("Checking for updates").is_none(),
+        "a check of its own is quiet"
+    );
+    *f.view.borrow_mut() = Arc::new(checking(UpdateState::Checking { manual: true }, 2 * HOUR));
+    h.run_steps(2);
+    h.get_by_label("Checking for updates");
+    *f.view.borrow_mut() = Arc::new(checking(UpdateState::UpToDate { manual: true }, 3));
+    h.run_steps(2);
+    h.get_by_label("Up to date");
+    *f.view.borrow_mut() = Arc::new(checking(UpdateState::UpToDate { manual: true }, 60));
+    h.run_steps(2);
+    assert!(
+        h.query_by_label("Up to date").is_none(),
+        "gone after a few seconds"
+    );
+}
+
+#[test]
+fn an_available_release_downloads_on_click() {
+    let f = fake(checking(
+        UpdateState::Available {
+            version: "0.4.3".to_owned(),
+            size: 31 << 20,
+        },
+        60,
+    ));
+    let relaunch = Relaunch::new();
+    let mut h = harness(&f, &relaunch, None, BAR);
+    h.get_by_label("New version 0.4.3 available");
+    h.snapshot("update_bar_available");
+    h.get_by_label(DOWNLOAD).click();
+    h.run();
+    assert_eq!(f.downloads.get(), 1);
+}
+
+#[test]
+fn a_download_shows_its_progress_then_the_check() {
+    let f = fake(checking(
+        UpdateState::Downloading {
+            version: "0.4.3".to_owned(),
+            done: 12 << 20,
+            total: 31 << 20,
+        },
+        60,
+    ));
+    let relaunch = Relaunch::new();
+    let mut h = harness(&f, &relaunch, None, BAR);
+    h.get_by_label("Downloading 0.4.3");
+    h.get_by_label("38%");
+    h.snapshot("update_bar_downloading");
+    *f.view.borrow_mut() = Arc::new(checking(
+        UpdateState::Verifying {
+            version: "0.4.3".to_owned(),
+        },
+        60,
+    ));
+    h.run_steps(2);
+    h.get_by_label("Verifying 0.4.3");
+}
+
+#[test]
+fn a_failed_update_says_why() {
+    let f = fake(checking(
+        UpdateState::Failed {
+            reason: "the manifest's signature is not valid".to_owned(),
+        },
+        60,
+    ));
+    let relaunch = Relaunch::new();
+    let mut h = harness(&f, &relaunch, None, BAR);
+    h.get_by_label("Update failed: the manifest's signature is not valid");
+    h.snapshot("update_bar_failed");
+}
+
+#[test]
+fn the_menu_checks_for_updates_and_says_when_it_last_did() {
+    let f = fake(checking(UpdateState::Idle, 2 * HOUR));
+    let relaunch = Relaunch::new();
+    let mut h = harness(&f, &relaunch, None, vec2(560.0, 420.0));
+    h.get_by_label("0.4.2 (a1b2c3d)").click();
+    h.run();
+    h.get_by_label("Last checked 2 h ago, newest seen 0.4.2");
+    h.get_by_label("Checks the stable channel once a day; sends one request and nothing else.");
+    h.snapshot("update_bar_menu_check");
+    h.get_by_label(CHECK).click();
+    h.run();
+    assert_eq!(f.checks.get(), 1);
+
+    // while a download runs, and with updates off, the check is disabled and says why
+    *f.view.borrow_mut() = Arc::new(checking(
+        UpdateState::Downloading {
+            version: "0.4.3".to_owned(),
+            done: 0,
+            total: 1,
+        },
+        60,
+    ));
+    h.run_steps(2);
+    h.get_by_label("0.4.2 (a1b2c3d)").click();
+    h.run_steps(2);
+    assert!(h.get_by_label(CHECK).accesskit_node().is_disabled());
+    let mut off = checking(UpdateState::Idle, 60);
+    if let Some(u) = off.updates.as_mut() {
+        u.check = Err("Updates are off: turn them on in Settings, Updates.".to_owned());
+    }
+    *f.view.borrow_mut() = Arc::new(off);
+    h.run_steps(2);
+    assert!(h.get_by_label(CHECK).accesskit_node().is_disabled());
 }

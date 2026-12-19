@@ -26,6 +26,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{error, fmt};
 
+/// Writes a file through a synced temporary file renamed over it, for an updater's own files beside the state.
+pub use ve_launch::install::write_atomic;
 use ve_launch::install::{read_release_info, sync_dir};
 pub use ve_launch::{
     Fallback, FlatError, Install, RELEASE_TOML, ReleaseId, ReleaseInfo, SCHEMA, Source, State,
@@ -310,7 +312,7 @@ impl Layout {
     }
 
     /// Removes releases beyond the current, good, trial and `running` ones and the newest `keep_releases` others,
-    /// and what an interrupted add or prune left behind.
+    /// and what an interrupted add or prune left behind. [`State::failed`] keeps the removed ones it names.
     ///
     /// # Errors
     ///
@@ -342,7 +344,7 @@ impl Layout {
                         .push((self.release_dir(&kept.id), e.to_string())),
                 }
             }
-            state.failed.retain(|f| self.release_dir(f).is_dir());
+            // `failed` outlives the folders: an updater must not fetch a release that failed here again.
             self.sweep(&mut pruned)?;
             Ok(pruned)
         })

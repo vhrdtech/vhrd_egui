@@ -51,6 +51,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_update` | The update bar of a native app: a newer installed release and Restart, the kept releases to switch to. |
 | `ve_release` | Releases of a native app for its own updater: the signed release manifest and its check (CHR-47), safe unpack, release folders, trials and the Linux install (CHR-48); no egui. |
 | `ve_launch` | The launcher of an installed native app (CHR-50) and the install's `state.toml`, `release.toml` and trial it reads; std only, no dependencies. |
+| `ve_self_update` | The background updater of a native app that installs itself (CHR-51): scheduled checks, rustls downloads, the update bar's source. |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
@@ -2782,12 +2783,17 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Once the installed release is not the running one: "New version installed: VERSION (commit, age)" and `RESTART`. The
     version's menu lists every kept release with `SWITCH`, off with the reason.
   - Restart is off with the reason while a switch runs or no program is known; with `busy(Some(why))` it asks first.
-  - Data from the `Releases` trait (`view`, `switch`, `program`): the crate knows no installer.
+  - Data from the `Releases` trait (`view`, `switch`, `program`, `check`, `download`) in `ve_release::view`, which
+    needs no egui: the crate knows no installer.
+  - An installer's own update check (`View::updates`) shows Zed's states: checking and "Up to date" only after a
+    check a person asked for, "New version VERSION available" with `DOWNLOAD`, downloading with a progress bar,
+    verifying, "Update failed: REASON". The menu starts with `CHECK`, off while a check runs or updates are off, the
+    last check and newest release seen, and what a check sends.
   - `Relaunch` plans the restart and closes the window; `Relaunch::exec` replaces the process on Unix. The window's
     `Placement` waits in a `PlacementStore` (`$XDG_RUNTIME_DIR/ve_update`) for `Placement::apply` on the new window.
-  - Code: `ve_update/src/` (`bar.rs`, `model.rs`, `relaunch.rs`); `ve_basics::ago` words the age.
-  - Tests: unit tests in `model.rs`, `relaunch.rs`; `ve_update/tests/it/main.rs` (snapshots
-    `update_bar_{current,newer,confirm,menu}`).
+  - Code: `ve_update/src/` (`bar.rs`, `relaunch.rs`), `ve_release/src/view.rs`; `ve_basics::ago` words the age.
+  - Tests: unit tests in `view.rs`, `relaunch.rs`; `ve_update/tests/it/main.rs` (snapshots
+    `update_bar_{current,newer,confirm,menu,available,downloading,failed,menu_check}`).
 - ✅ **CHR-10 settings-panel**: `ve_theme::settings::SettingsPanel`, settings in categories with search, reset and undo,
   wide or narrow.
   - `SettingsPanel::show(ui, &mut SettingsState, |s| ..)` runs the closure twice a frame (collect, then draw); the app
@@ -3213,7 +3219,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     good, trial, trial starts, failed, the last fall back) is a flat TOML subset read and written
     by `ve_launch`, shared with the launcher: a synced temporary file and rename under `state.lock`. Add from an archive,
     a folder or a local build (`VERSION-COMMIT-localN`), switch, and prune to `keep_releases` (default 3) beyond
-    the current, good, trial and running releases, sweeping leftovers of an interrupted add or prune.
+    the current, good, trial and running releases, sweeping leftovers of an interrupted add or prune; `failed`
+    keeps the releases prune removes, so an updater never fetches one again.
   - `trial`: a switch to a release that is not the good one starts a trial; `start` counts starts and goes back
     to the good release after `trial_starts_max` (default 2) starts without `mark_good`, or at once on `fail`;
     the reason is kept for one notice.
@@ -3243,6 +3250,27 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Tests: `ve_launch_fixture/tests/it/starts.rs` starts copies of a launcher and fake releases (good, crashing,
     failing their self-check, missing) in scratch installs, in both layouts. `.github/workflows/windows.yml` runs
     them, ve_release's layout tests and clippy on windows-latest; not yet seen green there.
+- ✅ **CHR-51 background-updater**: `ve_self_update::SelfManaged`, the updater of an app that installs itself, and
+  the source of `ve_update::UpdateBar` for it.
+  - A thread of its own does every file and network step; the UI reads the last `View` and sends commands
+    through a bounded channel without waiting. Dropping it never joins, so a hanging request never holds a quit.
+  - Checks `start_delay` (30 s) after the start, then every `check_interval` (24 h), and on Check for updates.
+    One GET of `CHANNEL.json` and its `.minisig` per channel read; beta reads stable too.
+  - Settings (serde, JSON schema): `mode` (download, notify, off), `channel` (stable, beta), `check_interval`,
+    `keep_releases`, `download_max` (512 MiB), connect, manifest and stall timeouts.
+  - Replay: the serial per channel sits in `ROOT/updates.json`, written atomically under a lock; a lower one is
+    refused across restarts. A malformed file is an error, not a fresh start.
+  - Download over rustls (ring, WebPki roots; plain HTTP only to loopback, never redirected) into
+    `ROOT/downloads/`, through `PayloadCheck` chunk by chunk, with progress; then unpack into a new release
+    folder, switch (the new release starts on trial), prune and, on Linux, `place`. A failure changes nothing
+    that runs; the part file goes. Releases in `failed`, kept already or not newer are not fetched.
+  - `detect` tells a managed install by the program's path; a development build or a distribution's package
+    (`Config::packaged`) gets a bar with its version only.
+  - Code: `ve_self_update/src/` (`managed.rs`, `worker/`, `fetch.rs`, `record.rs`, `schedule.rs`, `settings.rs`).
+    Tests: unit tests per module; `ve_self_update/tests/it/` on a loopback HTTP fixture (`server.rs`): an update
+    at the start, notify then Download, no network, a server that never answers, a stalled download, a bad
+    signature, short, broken off, oversized and altered bodies, a release over `download_max`, a replay after a
+    restart, a failed trial release, beta against stable, switch and a failed self-check, a development build.
 
 ## Bit layouts (`BITS`)
 

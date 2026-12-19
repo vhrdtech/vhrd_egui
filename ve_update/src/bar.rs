@@ -1,15 +1,23 @@
 //! The bar: the running version and its menu of kept releases, or a newer installed release with Restart.
 
-use egui::{Button, Id, Response, RichText, Ui};
+use egui::{Button, Id, ProgressBar, Response, RichText, Ui};
+use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};
 use ve_theme::Tokens;
 
-use crate::model::{Release, Releases, Running, Tone, View};
 use crate::relaunch::Relaunch;
 
 /// The Restart button's text.
 pub const RESTART: &str = "Restart";
 /// A kept release's switch button.
 pub const SWITCH: &str = "Switch to this one";
+/// The menu's button that checks for a newer release now.
+pub const CHECK: &str = "Check for updates";
+/// The button that downloads an available release.
+pub const DOWNLOAD: &str = "Download";
+/// How long "Up to date" stays in the bar after a check a person asked for, in seconds.
+const UP_TO_DATE_SHOWN: i64 = 10;
+/// The width of the download's progress bar, in points.
+const PROGRESS_WIDTH: f32 = 96.0;
 /// The confirm step's buttons: the safe one stands out.
 const KEEP_RUNNING: &str = "Keep running";
 const RESTART_ANYWAY: &str = "Restart anyway";
@@ -77,6 +85,9 @@ impl<'a> UpdateBar<'a> {
             self.versions(ui, &view, now);
             if let Some(newer) = view.newer() {
                 self.newer(ui, &view, newer, now);
+            }
+            if let Some(updates) = &view.updates {
+                self.updates(ui, updates, now);
             }
             if let Some(w) = &view.working {
                 ui.spinner();
@@ -149,6 +160,87 @@ impl<'a> UpdateBar<'a> {
             });
     }
 
+    /// The update check's state: shown while it works, when it failed, when a release waits for its download, and
+    /// briefly after a check a person asked for.
+    fn updates(&self, ui: &mut Ui, updates: &Updates, now: i64) {
+        let tokens = Tokens::of_ui(ui);
+        match &updates.state {
+            UpdateState::Idle | UpdateState::Checking { manual: false } => {}
+            UpdateState::UpToDate { manual } => {
+                let recent = updates
+                    .last_checked_unix
+                    .is_some_and(|t| now - t < UP_TO_DATE_SHOWN);
+                if *manual && recent {
+                    ui.label(RichText::new("Up to date").weak())
+                        .on_hover_text(checked_line(updates, now));
+                }
+            }
+            UpdateState::Checking { manual: true } => {
+                ui.spinner();
+                ui.label(RichText::new("Checking for updates").weak());
+            }
+            UpdateState::Available { version, size } => {
+                ui.label(
+                    RichText::new(format!("New version {version} available"))
+                        .color(tokens.colors.status.info.solid),
+                );
+                let b = ui.button(DOWNLOAD).on_hover_text(format!(
+                    "Downloads {}, checks its signature, then offers {RESTART}.",
+                    ve_basics::trim::bytes_text(*size)
+                ));
+                if b.clicked() {
+                    self.releases.download();
+                }
+            }
+            UpdateState::Downloading {
+                version,
+                done,
+                total,
+            } => {
+                ui.label(RichText::new(format!("Downloading {version}")).weak());
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "a fraction for a progress bar; exact to far beyond any download"
+                )]
+                let fraction = if *total == 0 {
+                    0.0
+                } else {
+                    (*done as f32 / *total as f32).clamp(0.0, 1.0)
+                };
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "a fraction in 0..=1 times 100"
+                )]
+                let percent = (fraction * 100.0).floor() as u32;
+                let hover = format!(
+                    "{} of {}",
+                    ve_basics::trim::bytes_text(*done),
+                    ve_basics::trim::bytes_text(*total)
+                );
+                ui.add(
+                    ProgressBar::new(fraction)
+                        .desired_width(PROGRESS_WIDTH)
+                        .fill(tokens.colors.status.info.line),
+                )
+                .on_hover_text(&hover);
+                ui.label(RichText::new(format!("{percent}%")).weak())
+                    .on_hover_text(hover);
+            }
+            UpdateState::Verifying { version } => {
+                ui.spinner();
+                ui.label(RichText::new(format!("Verifying {version}")).weak());
+            }
+            UpdateState::Failed { reason } => {
+                ui.colored_label(tokens.colors.crit, format!("Update failed: {reason}"))
+                    .on_hover_text(format!(
+                        "What runs and what is installed stay as they were. {}",
+                        checked_line(updates, now)
+                    ));
+            }
+        }
+    }
+
     /// Restart while busy: what it interrupts, and the choice; keeping it running is the prominent one.
     fn confirm(&self, ui: &mut Ui) {
         let tokens = Tokens::of_ui(ui);
@@ -198,6 +290,10 @@ impl<'a> UpdateBar<'a> {
 fn menu(ui: &mut Ui, releases: &dyn Releases, view: &View, now: i64) {
     let tokens = Tokens::of_ui(ui);
     ui.set_min_width(320.0);
+    if let Some(updates) = &view.updates {
+        update_check(ui, releases, updates, now);
+        ui.separator();
+    }
     if view.releases.is_empty() {
         ui.label(RichText::new("No kept releases: this build was not installed.").weak());
     }
@@ -256,6 +352,46 @@ fn menu(ui: &mut Ui, releases: &dyn Releases, view: &View, now: i64) {
         }
         ui.separator();
     }
+}
+
+/// The menu's head: [`CHECK`], when the last check ran and what it saw, what a check sends.
+fn update_check(ui: &mut Ui, releases: &dyn Releases, updates: &Updates, now: i64) {
+    let why_not = match (&updates.check, updates.busy()) {
+        (Err(why), _) => Err(why.clone()),
+        (Ok(()), true) => Err("A check or download runs already.".to_owned()),
+        (Ok(()), false) => Ok(()),
+    };
+    let hover = match &why_not {
+        Err(why) => why.clone(),
+        Ok(()) => "Asks for the newest release now.".to_owned(),
+    };
+    let b = ui
+        .add_enabled(why_not.is_ok(), Button::new(CHECK))
+        .on_disabled_hover_text(&hover)
+        .on_hover_text(&hover);
+    if b.clicked() && why_not.is_ok() {
+        releases.check();
+    }
+    ui.label(RichText::new(checked_line(updates, now)).weak());
+    if let UpdateState::Failed { reason } = &updates.state {
+        ui.colored_label(
+            Tokens::of_ui(ui).colors.crit,
+            format!("Last check failed: {reason}"),
+        );
+    }
+    ui.add(egui::Label::new(RichText::new(&updates.about).weak()).wrap());
+}
+
+/// "Last checked 2 h ago, newest seen 0.28.0", or "Not checked yet".
+fn checked_line(updates: &Updates, now: i64) -> String {
+    let mut line = match updates.last_checked_unix {
+        Some(t) => format!("Last checked {}", ve_basics::ago(t, now)),
+        None => "Not checked yet".to_owned(),
+    };
+    if let Some(v) = &updates.newest_seen {
+        line.push_str(&format!(", newest seen {v}"));
+    }
+    line
 }
 
 fn now_unix() -> i64 {

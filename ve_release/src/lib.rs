@@ -11,6 +11,8 @@
 //!   ve_launch's, shared with the launcher.
 //! - [`trial`]: a new release runs on trial until it marks itself good; one that fails goes back to the last good
 //!   release (CHR-48). Re-exported from ve_launch, whose launcher counts the starts.
+//! - [`view`]: what an update bar shows of an install and how it acts on it, the [`view::Releases`] trait; any
+//!   installer implements it, the update bar (`ve_update`) draws it.
 //! - [`install`] (Linux): the launcher, desktop entry and icon placed in a person's home, and their removal with
 //!   the releases; settings and data stay (CHR-48).
 //!
@@ -22,5 +24,6 @@ pub mod install;
 pub mod layout;
 pub mod manifest;
 pub mod unpack;
+pub mod view;
 
 pub use ve_launch::trial;

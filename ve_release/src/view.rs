@@ -1,4 +1,4 @@
-//! What the bar shows, as the app's installer tells it.
+//! What an update bar shows of an install, as its installer tells it.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -16,6 +16,12 @@ pub trait Releases {
 
     /// The program Restart starts: the installed one, never the running file (which is the old release).
     fn program(&self) -> Result<PathBuf, String>;
+
+    /// Starts a check for a newer release now, where the installer has an update check ([`View::updates`]).
+    fn check(&self) {}
+
+    /// Starts the download of the release [`UpdateState::Available`] names.
+    fn download(&self) {}
 }
 
 /// The releases at one moment.
@@ -29,8 +35,83 @@ pub struct View {
     pub releases: Vec<Release>,
     /// Work under way, such as "switching to 0.4.1".
     pub working: Option<String>,
-    /// What went wrong last: a switch refused, the installer's state unreadable.
+    /// What went wrong last: a switch refused, the installer's state unreadable, a new release that failed its
+    /// trial.
     pub problem: Option<String>,
+    /// The installer's own update check; `None` where it has none.
+    pub updates: Option<Updates>,
+}
+
+/// The installer's own update check: what it does now and what it saw last.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Updates {
+    /// What the check does now.
+    pub state: UpdateState,
+    /// When the last check ended, in Unix seconds.
+    pub last_checked_unix: Option<i64>,
+    /// The newest release a check saw, such as `0.28.0`.
+    pub newest_seen: Option<String>,
+    /// `Ok`: "Check for updates" may be clicked; `Err`: why not, and what would allow it.
+    pub check: Result<(), String>,
+    /// What a check does and sends, for the menu: "Checks the stable channel once a day; sends one request and
+    /// nothing else."
+    pub about: String,
+}
+
+impl Updates {
+    /// Whether a check or download runs, so another may not start.
+    pub fn busy(&self) -> bool {
+        matches!(
+            self.state,
+            UpdateState::Checking { .. }
+                | UpdateState::Downloading { .. }
+                | UpdateState::Verifying { .. }
+        )
+    }
+}
+
+/// What an update check does now, as Zed's update states.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum UpdateState {
+    /// Nothing under way and nothing to say.
+    #[default]
+    Idle,
+    /// Asking for the newest release; `manual` when a person asked, the only time the bar shows it.
+    Checking {
+        /// A person asked for this check.
+        manual: bool,
+    },
+    /// The running or installed release is the newest; `manual` when a person asked.
+    UpToDate {
+        /// A person asked for this check.
+        manual: bool,
+    },
+    /// A newer release waits for a person to ask for its download.
+    Available {
+        /// Its version.
+        version: String,
+        /// Its download size in bytes.
+        size: u64,
+    },
+    /// Downloading a newer release.
+    Downloading {
+        /// Its version.
+        version: String,
+        /// Bytes received.
+        done: u64,
+        /// Bytes in all.
+        total: u64,
+    },
+    /// Checking and unpacking the downloaded release.
+    Verifying {
+        /// Its version.
+        version: String,
+    },
+    /// The last check or download failed; what runs and what is installed stay as they were.
+    Failed {
+        /// Why, in words.
+        reason: String,
+    },
 }
 
 impl View {
