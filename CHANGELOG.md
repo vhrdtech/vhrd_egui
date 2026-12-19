@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_release_cli`: new crate; `ve-release manifest` writes a release's unsigned manifest from its built packages (CHR-52).
+
 ## [0.69.0] - 2026-12-19
 
 ### Added

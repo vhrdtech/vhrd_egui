@@ -1,0 +1,27 @@
+[package]
+name = "ve_release_cli"
+description = "The ve-release command: writes and signs a release's manifest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "ve-release"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+clap_complete.workspace = true
+semver.workspace = true
+sha2.workspace = true
+ve_release = { path = "../ve_release", version = "0.69" }
+
+[dev-dependencies]
+tempfile.workspace = true
