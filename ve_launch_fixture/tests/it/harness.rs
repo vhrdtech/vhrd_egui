@@ -47,7 +47,7 @@ impl Scratch {
                 dir.path().join("fixture").join(&exe),
             ),
             Place::BinAndLib => (
-                dir.path().join("lib/fixture"),
+                dir.path().join("lib").join("fixture"),
                 dir.path().join("bin").join(&exe),
             ),
         };
