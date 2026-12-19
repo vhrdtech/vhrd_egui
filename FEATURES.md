@@ -3213,7 +3213,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     good, trial, trial starts, failed, the last fall back) is a flat TOML subset read and written
     by `ve_launch`, shared with the launcher: a synced temporary file and rename under `state.lock`. Add from an archive,
     a folder or a local build (`VERSION-COMMIT-localN`), switch, and prune to `keep_releases` (default 3) beyond
-    the current, good, trial and running releases, sweeping leftovers of an interrupted add or prune.
+    the current, good, trial and running releases, sweeping leftovers of an interrupted add or prune; `failed`
+    keeps the releases prune removes, so an updater never fetches one again.
   - `trial`: a switch to a release that is not the good one starts a trial; `start` counts starts and goes back
     to the good release after `trial_starts_max` (default 2) starts without `mark_good`, or at once on `fail`;
     the reason is kept for one notice.
