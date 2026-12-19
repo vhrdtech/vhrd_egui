@@ -211,6 +211,14 @@ fn loopback_http(url: &str) -> bool {
     LOOPBACK.contains(&host)
 }
 
+impl FetchError {
+    /// The request answered 404: nothing exists at the URL, which for a channel's manifest means the channel has
+    /// no release yet, not that the check failed.
+    pub(crate) fn is_not_found(&self) -> bool {
+        matches!(self, Self::Http { source, .. } if matches!(source, ureq::Error::StatusCode(404)))
+    }
+}
+
 impl fmt::Display for FetchError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

@@ -346,6 +346,26 @@ fn beta_offers_the_newer_of_beta_and_stable() {
 }
 
 #[test]
+fn a_channel_with_no_manifest_yet_has_no_release_not_a_failed_check() {
+    let f = Fixture::new();
+    f.publish_new();
+    let mut s = settings(Mode::Notify, false);
+    s.channel = Channel::Beta;
+    let w = Watched::start(f.config(), s);
+    let v = check_and_wait(&w);
+    assert!(
+        matches!(state(&v), Some(UpdateState::Available { version, .. }) if version == "0.28.0"),
+        "a missing beta.json offers the newest stable release instead of failing: {v:#?}"
+    );
+    assert_eq!(f.server.hits("/beta.json"), 1);
+    assert_eq!(
+        f.server.hits("/beta.json.minisig"),
+        0,
+        "no manifest, no signature fetched"
+    );
+}
+
+#[test]
 fn a_switch_mark_good_and_a_failed_self_check_go_through_the_updater() {
     let f = Fixture::new();
     f.publish_new();

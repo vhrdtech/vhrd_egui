@@ -3289,7 +3289,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - A thread of its own does every file and network step; the UI reads the last `View` and sends commands
     through a bounded channel without waiting. Dropping it never joins, so a hanging request never holds a quit.
   - Checks `start_delay` (30 s) after the start, then every `check_interval` (24 h), and on Check for updates.
-    One GET of `CHANNEL.json` and its `.minisig` per channel read; beta reads stable too.
+    One GET of `CHANNEL.json` and its `.minisig` per channel read; beta reads stable too. A 404 on a channel's
+    manifest means it has no release yet, not a failed check: beta then falls back to stable's.
   - Settings (serde, JSON schema): `mode` (download, notify, off), `channel` (stable, beta), `check_interval`,
     `keep_releases`, `download_max` (512 MiB), connect, manifest and stall timeouts.
   - Replay: the serial per channel sits in `ROOT/updates.json`, written atomically under a lock; a lower one is
@@ -3306,8 +3307,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     Tests: unit tests per module; `ve_self_update/tests/it/` on a loopback HTTP fixture (`server.rs`): an update
     at the start, notify then Download, no network, a server that never answers, a stalled download, a bad
     signature, short, broken off, oversized and altered bodies, a release over `download_max`, a replay after a
-    restart, a failed trial release, beta against stable, switch and a failed self-check, a build without keys
-    (no request, switch works), a development build.
+    restart, a failed trial release, beta against stable, a channel with no manifest yet, switch and a failed
+    self-check, a build without keys (no request, switch works), a development build.
 - ✅ **CHR-52 release-manifest-cli**: `ve_release_cli` (bin `ve-release`), the owner's and a release workflow's CLI
   on `ve_release::manifest`. `ve-release manifest --app --channel --version --commit --serial --base-url
   [--notes-url] [--published] [--launcher-version] [--out] TARGET=FILE...` measures and hashes each built package

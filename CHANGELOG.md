@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_self_update`: a channel with no manifest yet (404) has no release, not a failed check; beta falls back to stable (CHR-51).
+
 ## [0.70.0] - 2026-12-19
 
 ### Changed

@@ -106,10 +106,12 @@ impl Worker {
                 self.source.manifests_url.trim_end_matches('/'),
                 channel.name()
             );
-            let manifest = self
-                .fetch
-                .small(&url, MANIFEST_MAX)
-                .map_err(UpdateError::Fetch)?;
+            let manifest = match self.fetch.small(&url, MANIFEST_MAX) {
+                Ok(bytes) => bytes,
+                // no manifest yet on this channel, not a failed check (CHR-51)
+                Err(e) if e.is_not_found() => continue,
+                Err(e) => return Err(UpdateError::Fetch(e)),
+            };
             let signature = self
                 .fetch
                 .small(&format!("{url}.minisig"), SIGNATURE_MAX)
