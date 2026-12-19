@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `TopBar::badge_extra` adds a tag, a mark, a part and a menu head to the build badge (CHR-60).
 - `ve_update`: `UpdateBadge` shows the channel, a newer release, progress, Restart and the kept releases in the badge (CHR-60).
 - `ve_shell`: `Slots::badge` adds to the top bar's build badge (CHR-60).
+- `ve-release sign --secret-key -` reads the secret key from stdin, before it asks for the passphrase (CHR-56).
 
 ### Changed
 

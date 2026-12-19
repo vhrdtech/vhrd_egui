@@ -55,7 +55,8 @@ pub(crate) struct SignArgs {
     /// The folder with release.pub and backup.pub, the public keys the app embeds
     #[arg(long)]
     pub(crate) keys: PathBuf,
-    /// The minisign secret key file (minisign -G), encrypted with a passphrase
+    /// The minisign secret key file (minisign -G), encrypted with a passphrase; `-` reads it from stdin, such as a
+    /// pipe from `keepassxc-cli attachment-export --stdout`, before the passphrase is asked for
     #[arg(long = "secret-key")]
     pub(crate) secret_key: PathBuf,
     /// Read the passphrase from the first line of stdin instead of the terminal
@@ -158,8 +159,13 @@ pub(crate) fn sign(args: &SignArgs, report: &mut dyn FnMut(Step)) -> Result<(), 
     } else {
         PassphraseFrom::Terminal
     };
+    if args.passphrase_stdin && args.secret_key.as_os_str() == secret::STDIN {
+        return Err(SignError::Secret(secret::SecretError::BothStdin));
+    }
+    let text = secret::read_secret_key(&args.secret_key).map_err(SignError::Secret)?;
     let passphrase = secret::passphrase(from, &args.secret_key).map_err(SignError::Secret)?;
-    let secret = secret::open(&args.secret_key, &passphrase).map_err(SignError::Secret)?;
+    let secret = secret::open(&text, &passphrase).map_err(SignError::Secret)?;
+    drop(text);
     drop(passphrase);
     let signer = keys.signer_of(&secret).map_err(SignError::Secret)?;
     report(Step::Opened(signer));

@@ -60,6 +60,8 @@ pub(crate) enum SecretError {
     BadPassphrase(&'static str),
     /// The secret key does not open: a wrong passphrase, an unencrypted or a damaged key.
     Open(minisign::PError),
+    /// The secret key and the passphrase were both to come from stdin.
+    BothStdin,
     /// The secret key is neither the release key nor the backup key the app trusts.
     NotTrusted,
 }
@@ -100,7 +102,11 @@ pub(crate) fn passphrase(
     match from {
         PassphraseFrom::Stdin => passphrase_from(io::stdin().lock()),
         PassphraseFrom::Terminal => {
-            let prompt = format!("Passphrase of {}: ", key.display());
+            let prompt = if key.as_os_str() == STDIN {
+                "Passphrase of the secret key from stdin: ".to_owned()
+            } else {
+                format!("Passphrase of {}: ", key.display())
+            };
             let typed = Zeroizing::new(
                 rpassword::prompt_password(prompt).map_err(SecretError::Passphrase)?,
             );
@@ -142,10 +148,24 @@ fn checked(passphrase: Zeroizing<String>) -> Result<Zeroizing<String>, SecretErr
     Ok(passphrase)
 }
 
-/// Opens the encrypted minisign secret key at `path` with `passphrase`. An unencrypted key is refused.
-pub(crate) fn open(path: &Path, passphrase: &Zeroizing<String>) -> Result<SecretKey, SecretError> {
-    let text = read_key_file(path)?;
-    let secret_box = SecretKeyBox::from_string(&text).map_err(SecretError::Open)?;
+/// The `--secret-key` path that reads the secret key from stdin, such as a pipe from `keepassxc-cli`.
+pub(crate) const STDIN: &str = "-";
+
+/// The secret key file's text: from `path`, or from stdin when `path` is [`STDIN`]. Read before the passphrase is
+/// asked for, so a program that writes the key into a pipe has asked for its own password first.
+pub(crate) fn read_secret_key(path: &Path) -> Result<Zeroizing<String>, SecretError> {
+    if path.as_os_str() == STDIN {
+        return read_key_from(io::stdin().lock(), Path::new("stdin"));
+    }
+    read_key_file(path)
+}
+
+/// Opens the encrypted minisign secret key `text` with `passphrase`. An unencrypted key is refused.
+pub(crate) fn open(
+    text: &Zeroizing<String>,
+    passphrase: &Zeroizing<String>,
+) -> Result<SecretKey, SecretError> {
+    let secret_box = SecretKeyBox::from_string(text).map_err(SecretError::Open)?;
     // minisign takes its own copy and wipes it after use
     secret_box
         .into_secret_key(Some(String::clone(passphrase)))
@@ -158,9 +178,17 @@ fn read_key_file(path: &Path) -> Result<Zeroizing<String>, SecretError> {
         path: path.to_owned(),
         source,
     };
+    read_key_from(File::open(path).map_err(read)?, path)
+}
+
+/// A key file's text from `reader`, at most [`KEY_FILE_MAX`] bytes, wiped from memory when dropped; `path` names it.
+fn read_key_from(reader: impl Read, path: &Path) -> Result<Zeroizing<String>, SecretError> {
+    let read = |source| SecretError::Read {
+        path: path.to_owned(),
+        source,
+    };
     let mut bytes = Zeroizing::new(Vec::new());
-    File::open(path)
-        .map_err(read)?
+    reader
         .take(KEY_FILE_MAX + 1)
         .read_to_end(&mut bytes)
         .map_err(read)?;
@@ -200,6 +228,9 @@ impl fmt::Display for SecretError {
             Self::Passphrase(e) => write!(f, "the passphrase could not be read: {e}"),
             Self::BadPassphrase(why) => f.write_str(why),
             Self::Open(e) => write!(f, "the secret key does not open: {e}"),
+            Self::BothStdin => f.write_str(
+                "the secret key and the passphrase cannot both come from stdin: type the passphrase",
+            ),
             Self::NotTrusted => f.write_str(
                 "the secret key is neither the release key nor the backup key of the keys folder",
             ),
@@ -216,6 +247,7 @@ impl std::error::Error for SecretError {
             Self::TooLarge { .. }
             | Self::NotText { .. }
             | Self::BadPassphrase(_)
+            | Self::BothStdin
             | Self::NotTrusted => None,
         }
     }
@@ -227,6 +259,33 @@ mod tests {
 
     fn read(input: &[u8]) -> Result<String, SecretError> {
         passphrase_from(input).map(|p| String::clone(&p))
+    }
+
+    #[test]
+    fn a_secret_key_reads_from_a_pipe_and_opens() {
+        let pair = minisign::KeyPair::generate_encrypted_keypair(
+            minisign::KeyAlgorithm::Ed25519,
+            Some("pipe test".to_owned()),
+        )
+        .expect("a key pair");
+        let text = pair.sk.to_box(None).expect("a key box").to_string();
+        let read = read_key_from(text.as_bytes(), Path::new("stdin")).expect("the key text");
+        let opened = open(&read, &Zeroizing::new("pipe test".to_owned())).expect("the key opens");
+        assert_eq!(
+            PublicKey::from_secret_key(&opened)
+                .expect("its public key")
+                .to_base64(),
+            pair.pk.to_base64()
+        );
+    }
+
+    #[test]
+    fn a_key_larger_than_a_key_file_is_refused_from_a_pipe() {
+        let big = vec![b'a'; usize::try_from(KEY_FILE_MAX + 1).expect("fits")];
+        assert!(matches!(
+            read_key_from(big.as_slice(), Path::new("stdin")),
+            Err(SecretError::TooLarge { .. })
+        ));
     }
 
     #[test]

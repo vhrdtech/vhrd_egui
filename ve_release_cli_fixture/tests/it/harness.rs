@@ -199,6 +199,46 @@ impl Bench {
         run
     }
 
+    /// Runs `ve-release sign` for `version` with `input` piped on stdin as the secret key (`--secret-key -`) and
+    /// `extra` arguments.
+    pub fn sign_key_on_stdin(&self, version: &str, input: &[u8], extra: &[&str]) -> Run {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sign-under-test"))
+            .args([
+                "sign",
+                "--app",
+                APP,
+                "--repo",
+                REPO,
+                "--version",
+                version,
+                "--secret-key",
+                "-",
+            ])
+            .arg("--keys")
+            .arg(self.path("keys"))
+            .arg("--gh")
+            .arg(env!("CARGO_BIN_EXE_fake-gh"))
+            .args(extra)
+            .env("FAKE_GH_DIR", self.path("host"))
+            .env("TMPDIR", self.path("tmp"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("ve-release sign starts");
+        let mut stdin = child.stdin.take().expect("its stdin");
+        stdin.write_all(input).expect("the key is written");
+        drop(stdin);
+        let out: Output = child.wait_with_output().expect("ve-release sign ends");
+        let run = Run {
+            ok: out.status.success(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        };
+        self.assert_no_secret(&format!("{}{}", run.stdout, run.stderr), "its output");
+        run
+    }
+
     /// Asserts neither the passphrases nor a secret key shows up in `text`.
     pub fn assert_no_secret(&self, text: &str, what: &str) {
         for secret in [PASSPHRASE, STRANGER_PASSPHRASE] {

@@ -83,6 +83,26 @@ fn a_wrong_passphrase_is_refused_before_any_gh_call() {
 }
 
 #[test]
+fn a_key_and_a_passphrase_both_from_stdin_are_refused_before_any_gh_call() {
+    let bench = Bench::new();
+    bench.draft("0.28.0", 1);
+    let key = fs::read(bench.secret_key("release")).expect("the key file");
+    let run = bench.sign_key_on_stdin("0.28.0", &key, &["--passphrase-stdin"]);
+    refused(&bench, &run, "cannot both come from stdin", "v0.28.0");
+    assert_eq!(bench.calls(), "", "gh is not called");
+}
+
+#[test]
+fn a_key_from_stdin_is_read_before_the_passphrase_is_asked_for() {
+    let bench = Bench::new();
+    bench.draft("0.28.0", 1);
+    // bytes that are not text: read first, they are refused before any prompt (a test has no terminal for one)
+    let run = bench.sign_key_on_stdin("0.28.0", &[0xff, 0xfe, 0x00], &[]);
+    refused(&bench, &run, "stdin is not text", "v0.28.0");
+    assert_eq!(bench.calls(), "", "gh is not called");
+}
+
+#[test]
 fn a_key_the_app_does_not_trust_is_refused() {
     let bench = Bench::new();
     bench.draft("0.28.0", 1);
