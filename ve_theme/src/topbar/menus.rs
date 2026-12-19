@@ -394,6 +394,10 @@ struct Entry {
     destructive: bool,
     submenu: bool,
     help: String,
+    /// A badge at the row's end.
+    mark: Option<String>,
+    /// Tells apart entries with the same label (a dynamic menu's keys).
+    key: String,
 }
 
 impl Entry {
@@ -426,6 +430,21 @@ fn entries(
                     });
                 });
             }
+            MenuItem::Dynamic(id) => {
+                let Some(acts) = actions.as_deref_mut() else {
+                    continue;
+                };
+                for (key, e) in dynamic_entries(acts, id) {
+                    if entry(ui, cx, owner, &e).clicked() {
+                        if let Some(key) = key
+                            && let Err(refused) = acts.trigger_entry(id, &key, Source::Menu)
+                        {
+                            out.refused.push(refused);
+                        }
+                        ui.close();
+                    }
+                }
+            }
             MenuItem::Action(id) => {
                 let Some(acts) = actions.as_deref_mut() else {
                     continue;
@@ -440,6 +459,36 @@ fn entries(
             }
         }
     }
+}
+
+/// The rows of the dynamic menu `id` with the key each gives back; one disabled row when it has no entries.
+fn dynamic_entries(actions: &Actions, id: &str) -> Vec<(Option<String>, Entry)> {
+    let Some(menu) = actions.dynamic(id) else {
+        return Vec::new();
+    };
+    if menu.entry_list().is_empty() {
+        let (label, why) = menu.empty_text();
+        let e = Entry {
+            label: label.to_owned(),
+            disabled: Some(why.to_owned()),
+            ..Entry::default()
+        };
+        return vec![(None, e)];
+    }
+    menu.entry_list()
+        .iter()
+        .map(|d| {
+            let e = Entry {
+                label: d.label().to_owned(),
+                disabled: d.enabled().err().map(str::to_owned),
+                help: d.tooltip_text().to_owned(),
+                mark: d.mark_text().map(str::to_owned),
+                key: d.key().to_owned(),
+                ..Entry::default()
+            };
+            (Some(d.key().to_owned()), e)
+        })
+        .collect()
 }
 
 /// An action as a menu entry: title ("…" on a destructive one), its first key, its icon, why it is off. An
@@ -471,6 +520,8 @@ fn action_entry(ui: &Ui, actions: &Actions, id: &str, out: &mut TopBarOutput) ->
         destructive: a.is_destructive(),
         submenu: false,
         help: a.help_text().to_owned(),
+        mark: None,
+        key: String::new(),
     })
 }
 
@@ -488,10 +539,15 @@ fn entry(ui: &mut Ui, cx: &Ctx, owner: Id, e: &Entry) -> Response {
     } else {
         cx.chips(ui, 0.0, 0.0, &keys, false)
     };
+    let mark = e
+        .mark
+        .as_ref()
+        .map(|m| cx.galley(ui, m, mark_font(cx), c.text_muted));
+    let mark_w = mark.as_ref().map_or(0.0, |g| g.size().x + t.space.m);
     let tail = if e.submenu {
         t.chrome.icon_small
     } else {
-        chips
+        chips + mark_w
     };
     let want = t.space.m + icon_col + label_w + t.space.xxl + tail + t.space.m;
     let w = want.max(menu_width(ui));
@@ -502,7 +558,7 @@ fn entry(ui: &mut Ui, cx: &Ctx, owner: Id, e: &Entry) -> Response {
         Sense::hover()
     };
     let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-    let r = ui.interact(rect, ui.id().with(("entry", &e.label)), sense);
+    let r = ui.interact(rect, ui.id().with(("entry", &e.label, &e.key)), sense);
     r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &e.label));
     take_focus(ui, owner, &r, &e.label, enabled);
     if e.submenu && r.clicked() && !r.clicked_by(egui::PointerButton::Primary) {
@@ -540,6 +596,10 @@ fn entry(ui: &mut Ui, cx: &Ctx, owner: Id, e: &Entry) -> Response {
     if !keys.is_empty() {
         cx.chips(ui, rect.right() - t.space.m, cy, &keys, true);
     }
+    if let Some(g) = mark {
+        let x = rect.right() - t.space.m - g.size().x;
+        cx.paint_galley(ui, x, cy, g);
+    }
     if let Some(why) = &e.disabled {
         let font = egui::FontId::proportional(t.type_scale.caption.size);
         let g = ui.painter().layout(
@@ -563,6 +623,11 @@ fn entry(ui: &mut Ui, cx: &Ctx, owner: Id, e: &Entry) -> Response {
     } else {
         r.on_hover_text(&e.help)
     }
+}
+
+/// The font of an entry's badge.
+fn mark_font(cx: &Ctx) -> egui::FontId {
+    egui::FontId::proportional(cx.tokens.type_scale.caption.size)
 }
 
 /// Gives `r` the focus when its menu `owner` asked for this entry, or for its first one.

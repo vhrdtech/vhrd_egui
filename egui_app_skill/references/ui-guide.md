@@ -237,6 +237,29 @@ ve_basics::Checklist::new(format!("tracks: {}", picked.len())).ui(ui, |ui| {
 
 A menu of actions (one click does one thing) stays a `menu_button`.
 
+### Entries known only at run time (File > Recent)
+
+A submenu whose entries change while the app runs (CHR-54): give it a `DynamicMenu` each frame; newest first as listed.
+A pick comes back from `Actions::take_fired` as a `Fired` with the menu's id and the entry's `key`. An empty list
+shows one disabled entry with its reason; a disabled entry says why under its label and as its tooltip.
+
+```rust
+use ve_basics::actions::{DynamicEntry, DynamicMenu};
+
+actions.set_dynamic(
+    DynamicMenu::new("file.recent", "File/Recent")
+        .order(20)
+        .when_empty("No recent projects", "Open or save a project and it is listed here")
+        .entries(recent.iter().map(|p| {
+            DynamicEntry::new(&p.id, &p.name).mark(if p.autosave { "autosave" } else { "saved" })
+                .tooltip(&p.path)
+        })),
+);
+for fired in actions.take_fired() {
+    if fired.id == "file.recent" && let Some(key) = fired.key { open_project(&key); }
+}
+```
+
 ### Buttons, confirms and notices
 
 A button is a `ve_theme::ActionButton` (THM-49): its tooltip is an argument, `.primary()` makes it the prominent

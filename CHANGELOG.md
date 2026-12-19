@@ -7,10 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- `ve_basics`: **Breaking:** `Fired` has a new field `key`; `MenuItem` has a new variant `Dynamic` (CHR-54).
 - `ve_update`: **Breaking:** the `Releases` model moved to `ve_release::view` (re-exported); `View` gains `updates` (CHR-9).
 
 ### Added
 
+- `ve_basics`: `DynamicMenu` and `DynamicEntry` give a submenu (File > Recent) entries set each frame; a pick fires `Fired::key` (CHR-54).
+- `ve_theme`: the top bar's menus and the folded menu show dynamic entries with marks, tooltips and disabled reasons (CHR-54).
 - `ve_update`: the bar shows an update check: checking, available with Download, progress, verifying, failed; menu Check for updates (CHR-9).
 - `ve_self_update`: new crate; background checks, rustls downloads, verify, switch; `SelfManaged` feeds the update bar (CHR-51).
 - `ve_release`: feature `schemars`: a JSON schema for `Channel` (CHR-51).

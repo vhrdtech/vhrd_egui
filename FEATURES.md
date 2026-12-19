@@ -2645,6 +2645,17 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `by_chord_in`, `bound_to`, `get`, `iter`.
   - Code: `ve_basics/src/actions/`. Tests: `ve_basics/src/actions/tests/` (`chords.rs`, `declare.rs`, `dispatch.rs`,
     `focus.rs`, `keymap.rs`, `lookup.rs`, `save.rs`).
+- ✅ **CHR-54 dynamic-menu-entries**: a submenu whose entries the app gives at run time, such as File > Recent.
+  - `Actions::set_dynamic(DynamicMenu)` each frame (`clear_dynamic`, `dynamic`): `DynamicMenu::new(id, "File/Recent")`
+    with `order`, `when_empty(label, reason)` and `entries` (at most `DYNAMIC_ENTRIES_MAX`, shown as given);
+    `DynamicEntry::new(key, label)` with `mark` (badge), `tooltip`, `disabled_because`.
+  - A pick queues `Fired { id: menu id, key: Some(entry key), source: Menu }` for `take_fired`
+    (`Actions::trigger_entry`, refused when unknown or disabled). `MenuItem::Dynamic(id)` marks its place in `menu_tree`.
+  - The top bar draws it in the menu row and the folded menu button's menu, keyboard as any entry; an empty list is one
+    disabled entry with its reason.
+  - Not yet: the command palette lists no dynamic entries; an app adds its own `Group` there (`TODO(CHR-54)`).
+  - Code: `ve_basics/src/actions/dynamic.rs`, `ve_theme/src/topbar/menus.rs`. Tests: `ve_basics/src/actions/tests/dynamic.rs`;
+    `ve_theme/tests/ui/dynamic_menu.rs` (snapshots `dynamic_menu_{dark,light}`). Guide: `egui_app_skill/references/ui-guide.md`.
 - ✅ **CHR-2 perforated-light**: `ve_theme::PerforatedLight`, a status light drawn as a square of holes lit from behind,
   crisp at any scale.
   - `new(color)`, `tone(tone, tokens)`, `lit`, `holes` (1 to `HOLES_MAX`, 16; `HOLES_DEFAULT` 3; from 4 holes a disc).

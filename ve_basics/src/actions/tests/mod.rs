@@ -3,6 +3,7 @@
 mod chords;
 mod declare;
 mod dispatch;
+mod dynamic;
 mod focus;
 mod keymap;
 mod lookup;
