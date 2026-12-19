@@ -33,6 +33,7 @@ members = [
     "ve_gpu",
     "ve_gpu_benchmarks",
     "ve_update",
+    "ve_release",
     "ve_settings",
     "ve_bits",
     "ve_graph",
@@ -88,6 +89,12 @@ fluent-bundle = "0.16"
 fluent-syntax = "0.12"
 unic-langid = "0.9"
 intl_pluralrules = "7"
+# ve_release (CHR-47): the release manifest's minisign signature, its versions and the payload's SHA-256.
+minisign-verify = { version = "0.3.2", default-features = false }
+semver = { version = "1", default-features = false, features = ["std", "serde"] }
+sha2 = { version = "0.11", default-features = false }
+# ve_release's tests: keys and signatures made as `minisign -S` makes them.
+minisign = { version = "0.11", default-features = false }
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

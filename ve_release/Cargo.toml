@@ -1,0 +1,28 @@
+[package]
+name = "ve_release"
+description = "Releases of a native app: the signed release manifest, the kept release folders and the trial of a new one"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the manifest's signature (CHR-47): minisign Ed25519, no dependencies of its own
+minisign-verify.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+# test keys and signatures made in the tests, as `minisign -S` makes them
+minisign.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
