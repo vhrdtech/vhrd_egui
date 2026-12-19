@@ -4733,6 +4733,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_release_cli"
+version = "0.69.0"
+dependencies = [
+ "clap",
+ "clap_complete",
+ "semver",
+ "sha2",
+ "tempfile",
+ "ve_release",
+]
+
+[[package]]
 name = "ve_self_update"
 version = "0.69.0"
 dependencies = [

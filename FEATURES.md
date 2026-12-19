@@ -52,6 +52,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_release` | Releases of a native app for its own updater: the signed release manifest and its check (CHR-47), safe unpack, release folders, trials and the Linux install (CHR-48); no egui. |
 | `ve_launch` | The launcher of an installed native app (CHR-50) and the install's `state.toml`, `release.toml` and trial it reads; std only, no dependencies. |
 | `ve_self_update` | The background updater of a native app that installs itself (CHR-51): scheduled checks, rustls downloads, the update bar's source. |
+| `ve_release_cli` | The `ve-release` command: writes a release's unsigned manifest from its built packages (CHR-52). |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
@@ -3271,6 +3272,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     at the start, notify then Download, no network, a server that never answers, a stalled download, a bad
     signature, short, broken off, oversized and altered bodies, a release over `download_max`, a replay after a
     restart, a failed trial release, beta against stable, switch and a failed self-check, a development build.
+- ✅ **CHR-52 release-manifest-cli**: `ve_release_cli` (bin `ve-release`), the owner's and a release workflow's CLI
+  on `ve_release::manifest`. `ve-release manifest --app --channel --version --commit --serial --base-url
+  [--notes-url] [--published] [--launcher-version] [--out] TARGET=FILE...` measures and hashes each built package
+  streamed (never read whole), sets its URL to the base URL and the file's own name, and writes the unsigned
+  manifest's JSON to `--out` or stdout. `ve-release sign` (W10) joins later.
+  - Done: refuses what `Manifest::to_json` refuses, a missing file and a duplicate target, with a typed error; a
+    round trip through `Manifest::parse` gives back the right sizes and digests.
+  - Code: `ve_release_cli/src/main.rs`. Tests: unit tests in the same file.
 
 ## Bit layouts (`BITS`)
 

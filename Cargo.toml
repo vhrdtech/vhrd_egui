@@ -34,6 +34,7 @@ members = [
     "ve_gpu_benchmarks",
     "ve_update",
     "ve_release",
+    "ve_release_cli",
     "ve_launch",
     "ve_launch_fixture",
     "ve_self_update",
