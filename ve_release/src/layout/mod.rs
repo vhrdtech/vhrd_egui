@@ -267,9 +267,7 @@ impl Layout {
                 .ok_or_else(|| LayoutError::NoProgram(file.clone()))?;
             let to = staging.dir.join(name);
             fs::copy(file, &to).map_err(io_at(file))?;
-            File::open(&to)
-                .and_then(|f| f.sync_all())
-                .map_err(io_at(&to))?;
+            sync_file(&to).map_err(io_at(&to))?;
         }
         let info = ReleaseInfo {
             version: build.version.to_owned(),
@@ -524,6 +522,11 @@ fn abandoned(lock_path: &Path) -> bool {
     }
 }
 
+/// Syncs a written file to disk. Opened for writing, as Windows refuses to flush a file opened only for reading.
+fn sync_file(path: &Path) -> io::Result<()> {
+    OpenOptions::new().write(true).open(path)?.sync_all()
+}
+
 /// Copies the tree `src` into the empty folder `to`: regular files and folders, links refused.
 fn copy_tree(src: &Path, to: &Path) -> Result<(), LayoutError> {
     for entry in fs::read_dir(src).map_err(io_at(src))? {
@@ -536,9 +539,7 @@ fn copy_tree(src: &Path, to: &Path) -> Result<(), LayoutError> {
             copy_tree(&from, &dest)?;
         } else if kind.is_file() {
             fs::copy(&from, &dest).map_err(io_at(&from))?;
-            File::open(&dest)
-                .and_then(|f| f.sync_all())
-                .map_err(io_at(&dest))?;
+            sync_file(&dest).map_err(io_at(&dest))?;
         } else {
             return Err(LayoutError::Io {
                 path: from,

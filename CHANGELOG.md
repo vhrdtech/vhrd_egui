@@ -21,6 +21,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_update`: `Relaunch` on Windows starts the program without a console window, for the console launcher (CHR-50).
 
+### Fixed
+
+- `ve_release`: adding a release folder works on Windows, which refused to sync a file opened read-only (CHR-48).
+
 ## [0.68.0] - 2026-12-18
 
 ### Added
