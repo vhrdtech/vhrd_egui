@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-19
+
 ### Changed
 
 - `ve_update`: `Relaunch` on Windows starts the program without a console window, for the console launcher (CHR-50).
