@@ -3234,7 +3234,12 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Done: `ve_launch` holds `state.toml`, `release.toml` and the trial, moved from ve_release, which re-exports
     them at the same paths. A current release whose program is gone gives way to the good release at the next
     start, recorded as a fall back like a failed trial.
-  - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`).
+  - Done: `Launcher::main` finds the install from its own path, counts a graphical start of a release on trial,
+    and starts the release: `exec` on Unix; on Windows a console hand-off (command-line starts such as `--version`
+    or `mcp` run on its console and pass the exit code, a graphical one runs detached). The release reads
+    `Launched::from_env` and calls `set_app_id` for its AppUserModelID; ve_update's `Relaunch` restarts through
+    the launcher without a console window.
+  - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `launch/`, `launched.rs`).
 
 ## Bit layouts (`BITS`)
 

@@ -9,8 +9,10 @@ repository.workspace = true
 # File::lock guards state.toml
 rust-version = "1.89"
 
-[lints]
-workspace = true
+# The third crate here with unsafe code: on Windows the launcher calls four system functions (console, message box,
+# AppUserModelID) that std does not wrap. It cannot inherit the workspace's forbid.
+[lints.rust]
+unsafe_code = "deny"
 
 # No dependencies: the launcher is a small binary that starts every time the app does, and ve_release reads the
 # same files through it.
