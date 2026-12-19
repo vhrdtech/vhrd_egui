@@ -246,8 +246,9 @@ All 🔜: these come from the owner's own wish and GNOME HIG, and the egui layer
   - No blocking I/O or long computation inside `ui()`. Long work runs elsewhere, and the UI polls for its result per frame.
   - A crashed worker reports its error to the UI instead of vanishing.
   - Why: a frozen window looks like a crashed app.
+  - A call that takes a while shows it: after a short wait a spinner with its progress, while it retries the next try, when it fails why with Retry.
   - Example: a device scan runs on a thread and the panel shows "scanning USB… 3 found".
-  - Code: [ui-guide.md "Calls polled from frames"](../egui_app_skill/references/ui-guide.md#calls-polled-from-frames).
+  - Code: [ui-guide.md "Calls as promises"](../egui_app_skill/references/ui-guide.md#calls-as-promises).
 - **The app comes back fast.** [user 27 Oct 2026]
   - `ui()` reads a compact prepared view: what is on screen, already filtered, sorted and formatted. A worker builds it from the full data and publishes it.
   - Nothing big, cold or slow runs on the UI thread: no walk over a whole history or file to draw a few rows, no cache rebuilt there, no large buffer freed there.

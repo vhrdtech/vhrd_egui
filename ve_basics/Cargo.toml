@@ -14,6 +14,10 @@ workspace = true
 [dependencies]
 egui.workspace = true
 web-time.workspace = true
+# calls::Feed and calls::status hold im_promise promises; their answers wake egui (BAS-17)
+im_promise = { workspace = true, features = ["egui"] }
+# the texts of calls::status (BAS-17)
+ve_i18n = { path = "../ve_i18n", version = "0.71" }
 # pure-Rust PNG decode for load_icon (BAS-9), the same on native and the web
 image = { version = "0.25", default-features = false, features = ["png"] }
 # actions register themselves where they are declared (CHR-1)
@@ -40,6 +44,7 @@ test-support = []
 # the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)
 egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+im_promise = { workspace = true, features = ["egui", "test-support"] }
 
 # profiling is never called: phase-timing only turns on its profile-with-tracing feature for eframe's and egui's spans
 [package.metadata.cargo-machete]

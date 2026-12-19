@@ -1,177 +1,113 @@
-//! Calls polled from frames: futures that `ui()` runs a step each frame without blocking, with a waker that asks
-//! egui for a frame when one can go on (BAS-17).
+//! A panel's calls as promises: the work runs on a runtime, never in a frame; a frame only looks whether the
+//! answer is there, and the answer asks for a frame (BAS-17).
 //!
-//! An immediate-mode panel cannot `.await`. It keeps the futures of what it asked for in a [`Calls`], polls them
-//! once per frame and takes what the finished ones gave. A call that waits on something wakes the viewport that
-//! polled it, so the next frame polls it again; nothing repaints while nothing moves.
-//!
-//! The futures need no runtime: whatever the caller's call needs to make progress (a tokio task, a device's
-//! reader, a channel from a worker) wakes it through the [`waker`]. No thread starts here, so it also builds for the
-//! web; the futures are `Send`, as the widgets that hold them are.
+//! An immediate-mode panel cannot `.await`. It holds an [`im_promise::Promise`] for each call: the app's API client
+//! makes it on an [`im_promise::Runtime`] (tokio natively, the browser's event loop on the web), the runtime runs
+//! the call, retries it after a transient error when its spec says so, and wakes egui when the answer arrives
+//! ([`im_promise::Wake::egui`]). Dropping a promise cancels its call.
 //!
 //! [`Feed`] puts the two halves of a panel together: its reads, started by a [`Trigger`] ([`Refresh`], a timer on
-//! egui's clock, or the app's own), and the commands it sends, whose answers make the next read due.
+//! egui's clock, or the app's own), and the commands it sends, whose answers make the next read due. [`status`]
+//! draws one promise in the house style: a spinner once it takes long, its progress, its retries, a failure with
+//! Retry.
 //!
 //! ```
 //! use std::time::Duration;
-//! use ve_basics::calls::Feed;
+//! use ve_basics::calls::{Feed, status};
+//! use ve_basics::calls::im_promise::{self, Promise, Runtime, Spec};
 //!
 //! enum Done {
 //!     Read(Vec<String>),
-//!     Sent(Result<(), String>),
+//!     Sent,
 //! }
 //!
 //! struct DevicesPanel {
-//!     feed: Feed<Done>,
+//!     runtime: Runtime,
+//!     feed: Feed<Done, std::io::Error>,
 //!     devices: Vec<String>,
 //!     failed: Option<String>,
 //! }
 //!
 //! impl DevicesPanel {
 //!     fn ui(&mut self, ui: &mut egui::Ui) {
-//!         // In a real app, the reads and commands are the app's async API.
-//!         for done in self.feed.poll(ui.ctx(), || async { Done::Read(vec!["usb 1-2".to_owned()]) }) {
+//!         // An app's API client makes these promises.
+//!         let runtime = self.runtime.clone();
+//!         let read = move || {
+//!             Promise::call(&runtime, Spec::read("devices"), || async {
+//!                 Ok(Done::Read(vec!["usb 1-2".to_owned()]))
+//!             })
+//!         };
+//!         for done in self.feed.poll(ui.ctx(), read) {
 //!             match done {
-//!                 Done::Read(devices) => self.devices = devices,
-//!                 Done::Sent(result) => self.failed = result.err(),
+//!                 Ok(Done::Read(devices)) => self.devices = devices,
+//!                 Ok(Done::Sent) => self.failed = None,
+//!                 Err(failure) => self.failed = Some(failure.to_string()),
 //!             }
+//!         }
+//!         if let Some(reading) = self.feed.reading_mut() {
+//!             status(ui, reading, "Reading the devices");
 //!         }
 //!         for device in &self.devices {
 //!             ui.label(device);
 //!         }
-//!         if ui.button("Rescan").on_hover_text("Ask the hub to scan the USB bus again").clicked() {
-//!             if let Err(full) = self.feed.send(async { Done::Sent(Ok(())) }) {
+//!         let rescan = ui
+//!             .add_enabled(!self.feed.is_full(), egui::Button::new("Rescan"))
+//!             .on_hover_text("Ask the hub to scan the USB bus again")
+//!             .on_disabled_hover_text("A rescan waits for its answer already");
+//!         if rescan.clicked() {
+//!             let runtime = self.runtime.clone();
+//!             let sent = self.feed.send(move || {
+//!                 Promise::call(&runtime, Spec::command("rescan"), || async { Ok(Done::Sent) })
+//!             });
+//!             if let Err(full) = sent {
 //!                 self.failed = Some(format!("Rescan was not sent: {full}"));
 //!             }
 //!         }
 //!     }
 //! }
 //!
-//! let mut panel = DevicesPanel { feed: Feed::new(Duration::from_secs(1)), devices: Vec::new(), failed: None };
+//! # let (runtime, manual) = Runtime::manual(im_promise::Wake::None, im_promise::Settings::default());
+//! let mut panel = DevicesPanel { runtime, feed: Feed::new(Duration::from_secs(1)), devices: Vec::new(), failed: None };
+//! # egui::__run_test_ui(|ui| panel.ui(ui));
+//! # manual.settle();
 //! # egui::__run_test_ui(|ui| panel.ui(ui));
 //! # assert_eq!(panel.devices, ["usb 1-2"]);
 //! ```
 
 mod feed;
 mod refresh;
+mod status;
 
 use std::fmt;
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
-use std::task::{Context, Poll, Wake, Waker};
+use std::task::{Wake, Waker};
 
 pub use feed::{Feed, Trigger};
+pub use im_promise;
 pub use refresh::Refresh;
+pub use status::{StatusStyle, status, status_with};
 
-/// Most calls a [`Calls`] holds at once by default; one more is refused with [`Full`].
-pub const CALLS_MAX: usize = 16;
+/// Most commands a [`Feed`] holds at once by default; one more is refused with [`Full`].
+pub const COMMANDS_MAX: usize = 16;
 
-/// A call on its way, with what it gives once done.
-type Waiting<T> = Pin<Box<dyn Future<Output = T> + Send>>;
-
-/// A call was refused: `max` calls wait already.
+/// A command was refused: `max` commands wait already.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Full {
-    /// How many calls may wait at once.
+    /// How many commands may wait at once.
     pub max: usize,
 }
 
 impl fmt::Display for Full {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} calls wait for their answers already", self.max)
+        write!(f, "{} commands wait for their answers already", self.max)
     }
 }
 
 impl std::error::Error for Full {}
 
-/// The calls waiting for their answers, polled once per frame.
-pub struct Calls<T> {
-    waiting: Vec<Waiting<T>>,
-    max: usize,
-}
-
-impl<T> Default for Calls<T> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<T> fmt::Debug for Calls<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Calls")
-            .field("waiting", &self.waiting.len())
-            .field("max", &self.max)
-            .finish()
-    }
-}
-
-impl<T> Calls<T> {
-    /// No calls yet; at most [`CALLS_MAX`] wait at once.
-    pub fn new() -> Self {
-        Self::with_max(CALLS_MAX)
-    }
-
-    /// No calls yet; at most `max` wait at once.
-    pub fn with_max(max: usize) -> Self {
-        Self {
-            waiting: Vec::new(),
-            max,
-        }
-    }
-
-    /// Takes `call`; it runs as [`Self::poll`] polls it.
-    ///
-    /// # Errors
-    ///
-    /// [`Full`] when as many calls wait as may; `call` is dropped without being polled.
-    pub fn start(&mut self, call: impl Future<Output = T> + Send + 'static) -> Result<(), Full> {
-        if self.is_full() {
-            return Err(Full { max: self.max });
-        }
-        self.waiting.push(Box::pin(call));
-        Ok(())
-    }
-
-    /// Runs every waiting call as far as it goes now and returns what the finished ones gave, in the order they
-    /// were started. One that waits wakes the viewport of `ctx` that polled it when it can go on.
-    pub fn poll(&mut self, ctx: &egui::Context) -> Vec<T> {
-        if self.waiting.is_empty() {
-            return Vec::new();
-        }
-        let waker = waker(ctx);
-        let mut cx = Context::from_waker(&waker);
-        let mut done = Vec::new();
-        self.waiting
-            .retain_mut(|call| match call.as_mut().poll(&mut cx) {
-                Poll::Ready(value) => {
-                    done.push(value);
-                    false
-                }
-                Poll::Pending => true,
-            });
-        done
-    }
-
-    /// How many calls wait.
-    pub fn len(&self) -> usize {
-        self.waiting.len()
-    }
-
-    /// Whether no call waits.
-    pub fn is_empty(&self) -> bool {
-        self.waiting.is_empty()
-    }
-
-    /// Whether one more call would be refused; say why beside the control that would send it.
-    pub fn is_full(&self) -> bool {
-        self.waiting.len() >= self.max
-    }
-}
-
 /// A waker that asks `ctx` for a frame of the viewport current now: the one being drawn when called in a frame.
 ///
-/// For a future polled from frames, and for anything else that takes a [`Waker`] to tell the UI of a change.
+/// For anything that takes a [`Waker`] to tell the UI of a change, such as a channel a panel looks into each frame.
 pub fn waker(ctx: &egui::Context) -> Waker {
     Waker::from(Arc::new(Repaint {
         ctx: ctx.clone(),
@@ -179,7 +115,7 @@ pub fn waker(ctx: &egui::Context) -> Waker {
     }))
 }
 
-/// Wakes the UI: the next frame of `viewport` polls the calls again.
+/// Wakes the UI: asks for the next frame of `viewport`.
 struct Repaint {
     ctx: egui::Context,
     viewport: egui::ViewportId,

@@ -769,22 +769,28 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Code: `ve_basics/src/draft.rs`.
   - Tests: unit tests in `ve_basics/src/draft.rs` and its doc example.
 
-- ✅ **BAS-17 frame-polled-calls**: futures that `ui()` polls once per frame without blocking, with a waker that asks
-  egui for a frame; the frame-polled half of EXT-4 promise.
-  - `calls::Calls<T>`: `start` takes a `Send` future, bounded (`CALLS_MAX` 16, `with_max`; one more is `Full`);
-    `poll(ctx)` runs each one step and returns what the finished ones gave, in start order.
-  - `calls::waker(ctx)`: a `Waker` that repaints the viewport current when it was made, the one that polled; also
-    for any API that takes a waker to tell the UI of a change.
+- ✅ **BAS-17 frame-polled-calls**: a panel's calls as `im_promise` promises that run on the app's runtime, never in
+  a frame, and whose answer asks for a frame; the UI half of EXT-4 promise.
+  - Each call is an `im_promise::Promise` (re-exported as `calls::im_promise`): a `Spec` per call (a read retries
+    transient errors, a command runs once), dropping cancels, a logweaver span per call where the app turns it on.
+  - `calls::Feed<T, E, G = Refresh>`: a panel's reads, started by a `Trigger` (`Refresh` or the app's own, such as
+    a change feed), and its commands beside them, so waiting commands never hold a read back. `send` takes a maker,
+    not called when `commands_max` (`COMMANDS_MAX` 16) wait; a finished command tells the trigger and `Refresh`
+    reads again. A failed read stays on `read_failure()`; Retry runs it again and its answer is told.
+  - `calls::status`: one promise drawn: nothing for `StatusStyle::spinner_after` (200 ms), then a spinner with its
+    progress (count, bytes, step) or the time to its next try, then the failure in the error colour with Retry
+    (off with its reason when the call cannot run again). Texts through `t!`.
+  - `calls::waker(ctx)`: a `Waker` that repaints the viewport current when it was made, for any API that takes a
+    waker to tell the UI of a change.
   - `calls::Refresh`: a timer on egui's input time; the first frame reads, then one read each period, one at a
     time; it asks for the frame of the next read. `read_within` brings the next read forward.
-  - `calls::Feed<T, G = Refresh>`: a panel's reads, started by a `Trigger` (`Refresh` or the app's own, such as a
-    change feed), and its commands, apart from the reads, so waiting commands never hold a read back. A finished
-    command tells the trigger: `Refresh` reads again at once.
-  - Runtime-agnostic: nothing starts a thread or a task, so it is wasm-clean; what drives a call wakes it.
-  - Code: `ve_basics/src/calls/`; rule code in `egui_app_skill/references/ui-guide.md` "Calls polled from frames".
-  - Tests: `ve_basics/src/calls/tests.rs` (the bound, polling order, wake to the polling viewport, the timer on egui
-    time and the repaint it asks for, the feed's reads and commands), `ve_basics/tests/ui/calls.rs` (a panel in
-    kittest frames: timer reads, a command's answer reads again, a full feed disables its button).
+  - No runtime of its own: ve_basics takes im_promise without tokio, so it stays wasm-clean; the app makes the
+    runtime.
+  - Code: `ve_basics/src/calls/`; rule code in `egui_app_skill/references/ui-guide.md` "Calls as promises".
+  - Tests: `ve_basics/src/calls/tests.rs` (the wake to the polling viewport, the timer, the feed's reads,
+    commands, bound, order and a failed read retried), `ve_basics/tests/ui/calls.rs` (a panel in kittest frames:
+    timer reads, a command's answer reads again, a full feed disables its button, a failure with Retry, the late
+    spinner).
   - Source: Scopewright `crates/ui/sw_panels/src/calls.rs`, `refresh.rs` and the timer half of `panel.rs`.
 
 - ✅ **BAS-18 countdown-text**: `countdown(now, until)` puts the time left as minutes and seconds, `"4:05"`, beside
@@ -3640,15 +3646,13 @@ Code that lives in an app today and belongs here. Port the app in the same piece
 - 📋 **EXT-3 demo-overlay-player**: a scripted demo or tutorial over the app: cursor, arrows and fading text.
   - Source: a sibling app's `src/demo`, about 470 lines.
   - Missing: none of it is in this repo.
-- 🚧 **EXT-4 promise**: one promise type for UI code waiting on background work, from the two latest designs.
+- ✅ **EXT-4 promise**: one promise type for UI code waiting on background work, from the two latest designs.
+  - It is the crate im_promise (github.com/romixlab/im_promise): calls on a runtime (tokio natively, the browser's
+    on wasm), retry per call, progress, a span per call, `Runtime::in_flight`; wire_weaver_client's `Promise` is
+    built on it.
+  - Here: BAS-17 (`ve_basics::calls`: `Feed`, `status`).
   - Sources: a sibling app's `promise.rs` and `wire_weaver_client/src/client/promise.rs`; another sibling GUI app's
-    `src/promise.rs` with `UiRepainter` is older.
-  - The repaint side is here already: `ve_shell::Repainter` replaces `UiRepainter`.
-  - Settled: work that is a `Future` is polled from frames through `ve_basics::calls` (BAS-17); its waker
-    repaints, so nothing polls while nothing moves, and no runtime is tied in.
-  - Open: whether `wire_weaver_client`'s `Promise`, polled without a waker, becomes a future for `Calls` or stays
-    its own type; a type for work on a thread with a progress value; `!Send` futures on the web, which `Calls`
-    does not take.
+    `src/promise.rs` with `UiRepainter` is older. `ve_shell::Repainter` replaces `UiRepainter`.
 - 💡 **EXT-5 byte-array-editor**: a view and editor of byte arrays (`byte_array_ui`) from a sibling app.
   - Barely developed; it stays in the app until it grows.
 - 💡 **EXT-6 small-helpers**: small helpers from a sibling app's `util.rs`: `PersistentFileDialog`, `label_click_tooltip`

@@ -1,6 +1,9 @@
 use super::*;
-use std::future::{pending, ready};
+use im_promise::{Failure, Promise, Runtime, Settings, Spec, Transient};
+use std::fmt;
+use std::future::pending;
 use std::sync::Mutex;
+use std::task::Poll;
 use std::time::Duration;
 
 /// A call that waits until the test opens it, then gives the value it was opened with.
@@ -8,7 +11,7 @@ use std::time::Duration;
 struct Gate(Arc<Mutex<(Option<u32>, Option<Waker>)>>);
 
 impl Gate {
-    fn wait(&self) -> impl Future<Output = u32> + Send + 'static {
+    fn wait(&self) -> impl Future<Output = u32> + Send + use<> {
         let gate = self.clone();
         std::future::poll_fn(move |cx| {
             let mut slot = gate.0.lock().expect("no test panicked with it");
@@ -64,82 +67,22 @@ fn at(at: f64) -> egui::RawInput {
 }
 
 #[test]
-fn one_call_more_than_the_bound_is_refused() {
-    let mut calls = Calls::<u32>::new();
-    for _ in 0..CALLS_MAX {
-        calls.start(pending()).expect("room for it");
-    }
-    assert!(calls.is_full());
-    assert_eq!(calls.start(ready(1)), Err(Full { max: CALLS_MAX }));
-    assert_eq!(calls.len(), CALLS_MAX, "the refused call was not kept");
-
-    let mut two = Calls::<u32>::with_max(2);
-    two.start(ready(1)).expect("room for it");
-    two.start(ready(2)).expect("room for it");
-    assert_eq!(two.start(ready(3)), Err(Full { max: 2 }));
-    assert_eq!(two.poll(&egui::Context::default()), [1, 2]);
-    assert!(two.start(ready(3)).is_ok(), "finished calls make room");
-}
-
-#[test]
-fn a_poll_gives_the_finished_calls_in_order_and_keeps_the_rest() {
-    let ctx = egui::Context::default();
-    let gate = Gate::default();
-    let mut calls = Calls::new();
-    calls.start(ready(1)).expect("room");
-    calls.start(gate.wait()).expect("room");
-    calls.start(ready(3)).expect("room");
-    assert_eq!(calls.poll(&ctx), [1, 3]);
-    assert_eq!(calls.len(), 1, "the gated call waits");
-    assert!(calls.poll(&ctx).is_empty(), "still closed");
-    gate.open(2);
-    assert_eq!(calls.poll(&ctx), [2]);
-    assert!(calls.is_empty());
-}
-
-#[test]
-fn a_waiting_call_that_can_go_on_asks_for_a_frame() {
+fn the_waker_asks_for_a_frame_of_the_viewport_drawn() {
     let ctx = egui::Context::default();
     let seen = wakes(&ctx);
-    let gate = Gate::default();
-    let mut calls = Calls::new();
-    calls.start(gate.wait()).expect("room");
-    // Enough frames that egui has no repaint of its own pending.
-    for _ in 0..3 {
-        frame(&ctx, egui::RawInput::default(), |ctx| {
-            assert!(calls.poll(ctx).is_empty(), "closed");
-        });
-    }
-    seen.lock().expect("log").clear();
-    gate.open(7);
-    assert_eq!(*seen.lock().expect("log"), [egui::ViewportId::ROOT]);
-    let mut done = Vec::new();
-    frame(&ctx, egui::RawInput::default(), |ctx| {
-        done = calls.poll(ctx);
-    });
-    assert_eq!(done, [7]);
-}
-
-#[test]
-fn the_wake_goes_to_the_viewport_that_polled() {
-    let ctx = egui::Context::default();
-    let seen = wakes(&ctx);
-    let gate = Gate::default();
-    let mut calls = Calls::new();
-    calls.start(gate.wait()).expect("room");
     let child = egui::ViewportId::from_hash_of("child");
+    let mut held = None;
+    // Enough frames that egui has no repaint of its own pending.
     for _ in 0..3 {
         let mut input = egui::RawInput {
             viewport_id: child,
             ..Default::default()
         };
         input.viewports.insert(child, Default::default());
-        frame(&ctx, input, |ctx| {
-            calls.poll(ctx);
-        });
+        frame(&ctx, input, |ctx| held = Some(waker(ctx)));
     }
     seen.lock().expect("log").clear();
-    gate.open(1);
+    held.expect("the frame ran").wake();
     assert_eq!(*seen.lock().expect("log"), [child]);
 }
 
@@ -228,15 +171,60 @@ fn a_refresh_asks_for_the_frame_of_its_next_read() {
     );
 }
 
-/// What a frame of `feed` at `seconds` gives.
+/// An error a test call fails with; `transient` says whether another try may get past it.
+#[derive(Debug, Clone, Copy)]
+struct Oops {
+    transient: bool,
+}
+
+impl fmt::Display for Oops {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.transient { "busy" } else { "refused" })
+    }
+}
+
+impl Transient for Oops {
+    fn is_transient(&self) -> bool {
+        self.transient
+    }
+}
+
+/// A runtime the test runs by hand, waking `ctx`.
+fn runtime(ctx: &egui::Context) -> (Runtime, im_promise::Manual) {
+    Runtime::manual(im_promise::Wake::egui(ctx), Settings::default())
+}
+
+/// A read that answers `value` at once.
+fn read(runtime: &Runtime, value: &'static str) -> Promise<&'static str, Oops> {
+    Promise::call(
+        runtime,
+        Spec::read("read"),
+        move || async move { Ok(value) },
+    )
+}
+
+/// A command that answers `value` at once.
+fn command(runtime: &Runtime, value: &'static str) -> Promise<&'static str, Oops> {
+    Promise::call(runtime, Spec::command("command"), move || async move {
+        Ok(value)
+    })
+}
+
+/// What a frame of `feed` at `seconds` gives, a failure as "failed: REASON".
 fn feed_frame(
-    feed: &mut Feed<&'static str>,
+    feed: &mut Feed<&'static str, Oops>,
     ctx: &egui::Context,
     seconds: f64,
-) -> Vec<&'static str> {
+    make: impl FnOnce() -> Promise<&'static str, Oops>,
+) -> Vec<String> {
     let mut done = Vec::new();
+    let mut make = Some(make);
     frame(ctx, at(seconds), |ctx| {
-        done.extend(feed.poll(ctx, || ready("read")))
+        let make = make.take().expect("one poll per frame");
+        done.extend(feed.poll(ctx, make).into_iter().map(|answer| match answer {
+            Ok(value) => value.to_owned(),
+            Err(failure) => format!("failed: {failure}"),
+        }));
     });
     done
 }
@@ -244,51 +232,180 @@ fn feed_frame(
 #[test]
 fn a_finished_command_reads_again_before_the_period_is_over() {
     let ctx = egui::Context::default();
+    let (rt, manual) = runtime(&ctx);
     let mut feed = Feed::new(Duration::from_secs(1));
-    assert_eq!(feed_frame(&mut feed, &ctx, 0.0), ["read"]);
-    assert!(feed_frame(&mut feed, &ctx, 0.1).is_empty(), "not due yet");
-    feed.send(ready("answer")).expect("nothing waits");
-    assert_eq!(feed_frame(&mut feed, &ctx, 0.2), ["answer"]);
-    assert_eq!(feed_frame(&mut feed, &ctx, 0.3), ["read"]);
     assert!(
-        feed_frame(&mut feed, &ctx, 0.4).is_empty(),
+        feed_frame(&mut feed, &ctx, 0.0, || read(&rt, "read")).is_empty(),
+        "the read runs off the frame"
+    );
+    manual.settle();
+    assert_eq!(
+        feed_frame(&mut feed, &ctx, 0.05, || read(&rt, "read")),
+        ["read"]
+    );
+    assert!(
+        feed_frame(&mut feed, &ctx, 0.1, || read(&rt, "read")).is_empty(),
+        "not due yet"
+    );
+    feed.send(|| command(&rt, "answer")).expect("nothing waits");
+    manual.settle();
+    assert_eq!(
+        feed_frame(&mut feed, &ctx, 0.2, || read(&rt, "read")),
+        ["answer"]
+    );
+    assert!(
+        feed_frame(&mut feed, &ctx, 0.3, || read(&rt, "read")).is_empty(),
+        "the read after it started"
+    );
+    manual.settle();
+    assert_eq!(
+        feed_frame(&mut feed, &ctx, 0.35, || read(&rt, "read")),
+        ["read"]
+    );
+    assert!(
+        feed_frame(&mut feed, &ctx, 0.4, || read(&rt, "read")).is_empty(),
         "a period from that read"
     );
-    assert_eq!(feed_frame(&mut feed, &ctx, 1.3), ["read"]);
+    feed_frame(&mut feed, &ctx, 1.3, || read(&rt, "read"));
+    manual.settle();
+    assert_eq!(
+        feed_frame(&mut feed, &ctx, 1.35, || read(&rt, "read")),
+        ["read"]
+    );
 }
 
 #[test]
-fn commands_that_wait_never_keep_a_read_from_starting() {
+fn the_answer_asks_for_a_frame() {
     let ctx = egui::Context::default();
+    let seen = wakes(&ctx);
+    let (rt, manual) = runtime(&ctx);
+    let mut feed = Feed::new(Duration::from_secs(10));
+    // Enough frames that egui has no repaint of its own pending.
+    for seconds in [0.0, 0.1, 0.2] {
+        feed_frame(&mut feed, &ctx, seconds, || read(&rt, "read"));
+    }
+    seen.lock().expect("log").clear();
+    manual.settle();
+    assert_eq!(*seen.lock().expect("log"), [egui::ViewportId::ROOT]);
+}
+
+#[test]
+fn a_full_feed_refuses_a_command_without_making_it() {
+    let ctx = egui::Context::default();
+    let (rt, manual) = runtime(&ctx);
     let mut feed = Feed::new(Duration::from_secs(1)).with_commands_max(3);
     for _ in 0..3 {
-        feed.send(pending()).expect("room for it");
+        feed.send(|| Promise::call(&rt, Spec::command("hangs"), pending))
+            .expect("room for it");
     }
-    assert!(feed.commands().is_full());
-    assert_eq!(feed.send(ready("answer")), Err(Full { max: 3 }));
-    assert_eq!(feed_frame(&mut feed, &ctx, 0.0), ["read"]);
+    assert!(feed.is_full());
+    let mut made = false;
+    let refused = feed.send(|| {
+        made = true;
+        command(&rt, "answer")
+    });
+    assert_eq!(refused, Err(Full { max: 3 }));
+    assert!(!made, "nothing was sent");
+    assert_eq!(feed.commands_waiting(), 3);
+    feed_frame(&mut feed, &ctx, 0.0, || read(&rt, "read"));
+    manual.settle();
+    assert_eq!(
+        feed_frame(&mut feed, &ctx, 0.1, || read(&rt, "read")),
+        ["read"],
+        "commands that wait never keep a read from starting"
+    );
 }
 
 #[test]
 fn a_read_that_waits_holds_the_next_one_back() {
     let ctx = egui::Context::default();
+    let (rt, manual) = runtime(&ctx);
     let gate = Gate::default();
-    let mut feed: Feed<u32> = Feed::new(Duration::from_secs(1));
+    let mut feed = Feed::new(Duration::from_secs(1));
     let mut reads = 0;
-    let mut poll = |feed: &mut Feed<u32>, seconds: f64| {
-        let mut done = Vec::new();
-        frame(&ctx, at(seconds), |ctx| {
-            done = feed.poll(ctx, || {
-                reads += 1;
-                gate.wait()
-            });
-        });
-        done
+    let mut gated = |seconds: f64, feed: &mut Feed<&'static str, Oops>| {
+        feed_frame(feed, &ctx, seconds, || {
+            reads += 1;
+            let gate = gate.clone();
+            Promise::call(&rt, Spec::read("gated"), move || {
+                let wait = gate.wait();
+                async move { Ok(if wait.await == 9 { "nine" } else { "other" }) }
+            })
+        })
     };
-    assert!(poll(&mut feed, 0.0).is_empty(), "the read waits");
-    assert!(poll(&mut feed, 5.0).is_empty(), "overdue, but one runs");
+    assert!(gated(0.0, &mut feed).is_empty(), "the read waits");
+    manual.settle();
+    assert!(gated(5.0, &mut feed).is_empty(), "overdue, but one runs");
     gate.open(9);
-    assert_eq!(poll(&mut feed, 5.1), [9]);
-    drop(poll);
+    manual.settle();
+    assert_eq!(gated(5.1, &mut feed), ["nine"]);
+    drop(gated);
     assert_eq!(reads, 1, "one read started");
+}
+
+#[test]
+fn a_failed_read_stays_on_the_feed_until_retry_reads_again() {
+    let ctx = egui::Context::default();
+    let (rt, manual) = runtime(&ctx);
+    let mut feed = Feed::new(Duration::from_secs(10));
+    let fails = Arc::new(Mutex::new(true));
+    let flaky = {
+        let fails = Arc::clone(&fails);
+        let rt = rt.clone();
+        move || {
+            let fails = Arc::clone(&fails);
+            Promise::call(&rt, Spec::read("flaky"), move || {
+                let failing = *fails.lock().expect("no test panicked with it");
+                async move {
+                    if failing {
+                        Err(Oops { transient: false })
+                    } else {
+                        Ok("read")
+                    }
+                }
+            })
+        }
+    };
+    feed_frame(&mut feed, &ctx, 0.0, flaky.clone());
+    manual.settle();
+    assert!(
+        feed_frame(&mut feed, &ctx, 0.1, flaky.clone()).is_empty(),
+        "a failed read is not an answer"
+    );
+    assert!(matches!(
+        feed.read_failure(),
+        Some(Failure::Failed { attempts: 1, .. })
+    ));
+    *fails.lock().expect("no test panicked with it") = false;
+    assert!(feed.reading_mut().expect("the failed read").retry());
+    assert!(feed.read_failure().is_none(), "Retry runs it again");
+    manual.settle();
+    assert_eq!(
+        feed_frame(&mut feed, &ctx, 0.2, flaky),
+        ["read"],
+        "long before the period is over"
+    );
+}
+
+#[test]
+fn finished_commands_come_in_the_order_they_were_sent() {
+    let ctx = egui::Context::default();
+    let (rt, manual) = runtime(&ctx);
+    let mut feed = Feed::new(Duration::from_secs(10));
+    feed_frame(&mut feed, &ctx, 0.0, || read(&rt, "read"));
+    manual.settle();
+    feed_frame(&mut feed, &ctx, 0.1, || read(&rt, "read"));
+    feed.send(|| command(&rt, "first")).expect("room");
+    feed.send(|| {
+        Promise::call(&rt, Spec::command("refused"), || async {
+            Err(Oops { transient: false })
+        })
+    })
+    .expect("room");
+    feed.send(|| command(&rt, "third")).expect("room");
+    manual.settle();
+    assert_eq!(
+        feed_frame(&mut feed, &ctx, 0.2, || read(&rt, "read")),
+        ["first", "failed: refused", "third"]
+    );
 }

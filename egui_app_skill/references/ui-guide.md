@@ -380,48 +380,63 @@ let shown = if motion::blink_after(ui, arrived) { waiting } else { 0 }; // arriv
 - `ve_basics::StartupGuard` moves the saved state aside when the last start died (PLT-4); the template wires it
   in `main.rs`.
 
-### Calls polled from frames
+### Calls as promises
 
-A panel that calls an async API (a device, a session) keeps the futures in `ve_basics::calls` and polls them once
-per frame (BAS-17). The waker repaints the viewport that polled, so nothing polls while nothing moves; no runtime is
-needed. `Feed` runs a panel's reads on a timer and its commands apart from them; a finished command reads again.
+A panel that calls an async API (a device, a session, the disk) makes each call an `im_promise::Promise` and reads
+it once per frame (BAS-17). The call runs on the app's runtime, never in a frame; its answer asks for a frame, so
+nothing polls while nothing moves. Dropping the promise cancels the call. Each call has a `Spec`: a read retries
+transient errors by itself, a command runs once unless marked `idempotent()`. `Feed` runs a panel's reads on a
+timer and its commands beside them; a finished command reads again. `calls::status` draws one promise: nothing for
+the first 200 ms, then a spinner with its progress or its retry, then a failure with Retry.
 
 ```rust
-use ve_basics::calls::Feed;
+use ve_basics::calls::im_promise::{Promise, Runtime, Spec};
+use ve_basics::calls::{Feed, status};
 
 struct DevicesPanel {
     api: Api,
-    feed: Feed<Done>, // transient: #[serde(skip)], made in Widget::init
+    calls: Runtime,                      // transient: the app's runtime, handed in by Widget::init
+    feed: Feed<Done, ApiError>,          // transient: #[serde(skip)]
     devices: Option<Vec<Device>>,
-    failed: Option<String>,
+    failed: Option<String>,              // why the last rescan failed
 }
 
 // in ui(): take what finished, then draw
-let api = &self.api;
-for done in self.feed.poll(ui.ctx(), || read(api.clone())) {
+let (api, calls) = (self.api.clone(), self.calls.clone());
+for done in self.feed.poll(ui.ctx(), || {
+    let api = api.clone();
+    Promise::call(&calls, Spec::read("devices.list"), move || read(api.clone()))
+}) {
     match done {
-        Done::Read(devices) => self.devices = Some(devices),
-        Done::Sent(result) => self.failed = result.err(),
+        Ok(Done::Read(devices)) => self.devices = Some(devices),
+        Ok(Done::Sent) => {}
+        Err(failure) => self.failed = Some(t!("devices-rescan-failed", reason = failure.to_string())),
     }
 }
-let full = self.feed.commands().is_full();
-let rescan = ui
-    .add_enabled(!full, egui::Button::new("Rescan"))
-    .on_hover_text("Ask the hub to scan the USB bus again")
-    .on_disabled_hover_text("not sent: as many commands wait for their answers as may");
+if let Some(reading) = self.feed.reading_mut() {
+    status(ui, reading, &t!("devices-reading")); // spinner, retry line, or the failure with Retry
+}
+let why = self.feed.is_full().then(|| t!("devices-rescan.full"));
+let rescan = ui.add(ActionButton::new(t!("devices-rescan"), t!("devices-rescan.tooltip")).disabled_because(why));
 if rescan.clicked() {
-    if let Err(full) = self.feed.send(rescan_bus(self.api.clone())) {
-        self.failed = Some(format!("Rescan was not sent: {full}"));
-    }
+    let (api, calls) = (self.api.clone(), self.calls.clone());
+    let _sent = self.feed.send(move || Promise::call(&calls, Spec::command("devices.rescan"), move || rescan_bus(api.clone())));
+}
+for command in self.feed.commands_mut() {
+    status(ui, command, &t!("devices-rescanning"));
 }
 ```
 
+- The app makes one `Runtime` at start: `Runtime::tokio(handle, Wake::egui(&ctx), Settings::default())`.
+- Disk and other blocking work run on the runtime's blocking threads (`spawn_blocking`), never in `ui()`.
 - `Feed::new(period)` reads in the first frame, then each period; `read_within(ctx, after)` brings the next read
-  forward for something that ends at a known time.
+  forward for something that ends at a known time. A failed read stays on `read_failure()` until Retry reads again.
 - A read that follows something other than a timer (a change feed) is a `calls::Trigger` of the app's own:
   `Feed::with_trigger(trigger)`.
-- For a single kind of call without reads, use `calls::Calls` alone; `calls::waker(ctx)` serves any API that
-  takes a `Waker` to tell the UI of a change.
+- A single call without reads is a `Promise` field of its own, drawn with `status`; `calls::waker(ctx)` serves any
+  API that takes a `Waker` to tell the UI of a change.
+- Tests run the calls on `Runtime::manual` (feature `test-support`): `settle()` runs what is ready, `advance(d)`
+  moves its clock.
 
 ### Comes back fast
 

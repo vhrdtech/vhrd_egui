@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- `ve_basics`: **Breaking:** calls are `im_promise` promises run off the UI thread; `Calls` is removed (BAS-17).
+- `ve_basics`: **Breaking:** `Feed` takes the error type, `send` takes a maker, `poll` returns `Result`s (BAS-17).
+
+### Added
+
+- `ve_basics`: `calls::status` draws a call: a late spinner with progress or retry, a failure with Retry (BAS-17).
+
 ## [0.71.0] - 2026-12-20
 
 ### Added
