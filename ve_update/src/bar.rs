@@ -88,8 +88,12 @@ impl<'a> UpdateBar<'a> {
         let now = self.now_unix.unwrap_or_else(now_unix);
         ui.horizontal_wrapped(|ui| {
             if ui.data(|d| d.get_temp::<bool>(self.id)).unwrap_or(false) {
-                self.confirm(ui);
-                return;
+                if self.busy.is_some() {
+                    self.confirm(ui);
+                    return;
+                }
+                // what made Restart ask is over: no question left to answer
+                ui.data_mut(|d| d.remove::<bool>(self.id));
             }
             if let Some(c) = self.crash {
                 c.show(ui, self.id.with("crash"), now);
@@ -266,27 +270,31 @@ impl<'a> UpdateBar<'a> {
                 tokens.space.xs,
             )))
             .show(ui, |ui| {
-                // the question wraps above its answers, so a narrow window never cuts the buttons off
-                ui.vertical(|ui| {
+                // one row, as a status bar has: the answers always show, and the question takes the room left,
+                // cut short with its whole text on hover
+                ui.horizontal(|ui| {
                     let why = self.busy.unwrap_or("The app is busy.");
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(format!("{why} Restart anyway?")).color(ramp.solid),
-                        )
-                        .wrap(),
-                    );
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add(Button::new(RichText::new(KEEP_RUNNING).strong()))
-                            .clicked()
-                        {
-                            ui.data_mut(|d| d.remove::<bool>(self.id));
-                        }
-                        if ui.button(RESTART_ANYWAY).clicked() {
-                            ui.data_mut(|d| d.remove::<bool>(self.id));
-                            self.restart(ui);
-                        }
+                    let keep = RichText::new(KEEP_RUNNING).strong();
+                    let answers = button_width(ui, keep.clone())
+                        + button_width(ui, RichText::new(RESTART_ANYWAY))
+                        + 2.0 * ui.spacing().item_spacing.x;
+                    let room = (ui.available_width() - answers).max(ui.spacing().interact_size.x);
+                    ui.scope(|ui| {
+                        ui.set_max_width(room);
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(format!("{why} Restart anyway?")).color(ramp.solid),
+                            )
+                            .truncate(),
+                        );
                     });
+                    if ui.add(Button::new(keep)).clicked() {
+                        ui.data_mut(|d| d.remove::<bool>(self.id));
+                    }
+                    if ui.button(RESTART_ANYWAY).clicked() {
+                        ui.data_mut(|d| d.remove::<bool>(self.id));
+                        self.restart(ui);
+                    }
                 });
             });
     }
@@ -296,6 +304,17 @@ impl<'a> UpdateBar<'a> {
             self.relaunch.request(ui.ctx(), program);
         }
     }
+}
+
+/// The width of a button showing `text`, in points.
+fn button_width(ui: &Ui, text: RichText) -> f32 {
+    let galley = egui::WidgetText::from(text).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Button,
+    );
+    galley.size().x + 2.0 * ui.spacing().button_padding.x
 }
 
 /// The menu of kept releases, newest first: each with its label, age and note, and [`SWITCH`].

@@ -161,24 +161,35 @@ fn a_newer_install_offers_restart_into_the_installed_program() {
     );
 }
 
+/// Whether the node labelled `label` lies whole inside `h`'s window of `size`.
+fn in_view(h: &Harness<'_>, label: &str, size: egui::Vec2) -> bool {
+    egui::Rect::from_min_size(egui::Pos2::ZERO, size).contains_rect(h.get_by_label(label).rect())
+}
+
+const BUSY: &str = "A card waits for your answer: it comes back after the restart.";
+
 #[test]
-fn restart_while_busy_asks_first_and_keep_running_keeps_it() {
+fn restart_while_busy_asks_first_in_one_row_and_keep_running_keeps_it() {
     let f = fake(view("b", "c"));
     let relaunch = Relaunch::new();
-    let busy = "A card waits for your answer: it comes back after the restart.";
-    // narrow: the question wraps and its answers stay in the window
-    let mut h = harness(&f, &relaunch, Some(busy), vec2(360.0, 90.0));
+    // as high as a status bar: the question and its answers share the row
+    let mut h = harness(&f, &relaunch, Some(BUSY), BAR);
     h.get_by_label(RESTART).click();
     h.run();
-    h.get_by_label(&format!("{busy} Restart anyway?"));
+    h.get_by_label(&format!("{BUSY} Restart anyway?"));
     assert!(
         relaunch.planned().is_none(),
         "nothing restarts before the answer"
     );
+    assert!(in_view(&h, "Keep running", BAR) && in_view(&h, "Restart anyway", BAR));
     h.snapshot("update_bar_confirm");
     h.get_by_label("Keep running").click();
     h.run();
     assert!(relaunch.planned().is_none());
+    assert!(
+        h.query_by_label_contains("Restart anyway?").is_none(),
+        "the question clears after Keep running"
+    );
     h.get_by_label(RESTART).click();
     h.run();
     h.get_by_label("Restart anyway").click();
@@ -186,6 +197,51 @@ fn restart_while_busy_asks_first_and_keep_running_keeps_it() {
     assert!(
         relaunch.planned().is_some(),
         "restarted on the second answer"
+    );
+    assert!(
+        h.query_by_label_contains("Restart anyway?").is_none(),
+        "the question clears after Restart anyway"
+    );
+}
+
+#[test]
+fn a_narrow_bar_cuts_the_question_and_keeps_its_answers() {
+    let f = fake(view("b", "c"));
+    let relaunch = Relaunch::new();
+    // Restart wraps to a second row here; the question then takes one row, the first
+    let mut h = harness(&f, &relaunch, Some(BUSY), vec2(360.0, 72.0));
+    h.get_by_label(RESTART).click();
+    h.run();
+    h.get_by_label(&format!("{BUSY} Restart anyway?"));
+    let row = vec2(360.0, 40.0);
+    assert!(in_view(&h, "Keep running", row) && in_view(&h, "Restart anyway", row));
+    h.snapshot("update_bar_confirm_narrow");
+}
+
+#[test]
+fn the_question_clears_once_nothing_is_busy() {
+    let f = fake(view("b", "c"));
+    let relaunch = Relaunch::new();
+    let busy = Rc::new(Cell::new(Some(BUSY)));
+    let (bar, plan, why) = (f.clone(), relaunch.clone(), busy.clone());
+    let mut h = Harness::builder().with_size(BAR).build_ui(move |ui| {
+        UpdateBar::new(&*bar, &plan)
+            .busy(why.get())
+            .now_unix(NOW)
+            .show(ui);
+    });
+    h.run();
+    h.get_by_label(RESTART).click();
+    h.run();
+    h.get_by_label_contains("Restart anyway?");
+    busy.set(None);
+    h.run();
+    assert!(h.query_by_label_contains("Restart anyway?").is_none());
+    h.get_by_label(RESTART).click();
+    h.run();
+    assert!(
+        relaunch.planned().is_some(),
+        "Restart restarts at once once nothing is busy"
     );
 }
 
