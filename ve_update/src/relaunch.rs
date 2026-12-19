@@ -33,6 +33,9 @@ impl Relaunch {
 
     /// Plans a restart into `program` with this process's arguments and the window's placement, and closes the
     /// window. False when a restart was planned already (the first one stays).
+    ///
+    /// For an installed app `program` is the launcher (`ve_launch::Launched::launcher`), so the restart runs the
+    /// current release and counts its trial.
     pub fn request(&self, ctx: &egui::Context, program: PathBuf) -> bool {
         let planned = Planned {
             program,
@@ -53,7 +56,8 @@ impl Relaunch {
     ///
     /// On Unix the program replaces this process (same pid, parent and environment) and this returns only when it
     /// could not start; the placement waits in `store` under the pid for [`PlacementStore::take_own`]. Elsewhere
-    /// the program starts as a new process, without the placement, and this returns once it started.
+    /// the program starts as a new process, without the placement, and this returns once it started; on Windows
+    /// without a console window, as the launcher is a console program.
     pub fn exec(&self, store: &PlacementStore) -> std::io::Result<()> {
         let Some(p) = self.planned.get() else {
             return Ok(());
@@ -68,6 +72,12 @@ impl Relaunch {
             let failed = cmd.exec();
             store.take(pid);
             Err(failed)
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt as _;
+            // CREATE_NO_WINDOW: the console launcher starts without flashing a console window.
+            cmd.creation_flags(0x0800_0000);
         }
         #[cfg(not(unix))]
         {

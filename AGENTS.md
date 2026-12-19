@@ -111,19 +111,23 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `ui()` (`snapshot.rs`), futures polled from frames with the panel's `Feed` (`calls/`), the frame recorder
   (`perf/`: the `FrameRecorder` trait, the ring behind it in `ring/`, its reads in `ring/read.rs`).
   `ve_basics_benchmarks/` measures what the recorder costs; `ve_alloc_count/` is the counting allocator, one of the
-  two crates with unsafe code (the workspace forbids it).
+  three crates with unsafe code (the workspace forbids it).
 - `ve_pinch/` — a trackpad pinch on Wayland as egui's zoom (`Pinch`): the pointer gestures protocol bound on winit's
-  own display, read by a thread of its own (`wayland.rs`). Its one unsafe call shares that display; the other crate
-  with unsafe code.
+  own display, read by a thread of its own (`wayland.rs`). Its one unsafe call shares that display; one of the
+  three crates with unsafe code.
 - `ve_update/` — the update bar (`UpdateBar` in `bar.rs`): Restart into a newer installed release, the kept releases to
   switch to; its data from the `Releases` trait (`model.rs`), the restart in `relaunch.rs` (`Relaunch`, `Placement`).
   Not a web crate (processes, files).
 - `ve_release/` — the app's own updater, no egui: the signed release manifest and its check (`manifest/`: schema and
   `check` in `mod.rs`, the two keys in `keys.rs`, `PayloadCheck` in `payload.rs`), the archive unpack (`unpack.rs`),
-  release folders and `state.toml` (`layout/`, the std-only flat format in `flat.rs`), trials (`trial.rs`), the Linux
-  install (`install.rs`). The security core: the updater runs
-  downloaded code. Its fuzz targets sit in the root `fuzz/` (outside the workspace, `just fuzz TARGET`), their
+  release folders (`layout/`, on ve_launch's state), the Linux install (`install.rs`). The security core: the updater
+  runs downloaded code. Its fuzz targets sit in the root `fuzz/` (outside the workspace, `just fuzz TARGET`), their
   properties in `fuzz/props/`, seeds in `fuzz/seeds/TARGET`, replayed by `tests/it/seeds.rs`.
+- `ve_launch/` — the launcher's library, std only and without dependencies: the install's `state.toml` and
+  `release.toml` (`install.rs`, `state.rs`, the flat TOML subset in `flat.rs`) and the trial (`trial.rs`), which
+  ve_release re-exports; the launcher (`launch/`: exec on Unix, the console hand-off and the Windows calls in
+  `windows.rs`, the third crate with unsafe code), the release's side (`launched.rs`). `ve_launch_fixture/` is its
+  test-only launcher and fake release with the integration tests, run on Windows by `.github/workflows/windows.yml`.
 - `ve_settings/` — typed layered settings on the settings panel: `Layered` (`layered.rs`) makes a row per entry of
   vhrd_cli's `vc_settings` (value, origin, problem, Reset, why a later layer fixes it), the control per value in
   `row.rs`, the layers' sources in `sources.rs`. Rows are never written by hand per setting.

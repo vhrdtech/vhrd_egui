@@ -52,6 +52,11 @@ lint:
     just check-wasm
     just check-features
     just check-shell-deps
+    just check-launch-deps
+
+# ve_launch stays std only (CHR-50): the launcher starts on every app start and ve_release builds on it
+check-launch-deps:
+    ! cargo tree -p ve_launch -e normal --prefix none | rg -v '^ve_launch '
 
 # ve_shell stays eframe-free (CHR-14): apps that keep their shell in a crate without eframe or winit depend on it
 check-shell-deps:

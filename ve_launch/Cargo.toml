@@ -1,0 +1,23 @@
+[package]
+name = "ve_launch"
+description = "The launcher of an installed native app: the install's state.toml, the trial of a new release, the start of the current one; std only"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+# File::lock guards state.toml
+rust-version = "1.89"
+
+# The third crate here with unsafe code: on Windows the launcher calls four system functions (console, message box,
+# AppUserModelID) that std does not wrap. It cannot inherit the workspace's forbid.
+[lints.rust]
+unsafe_code = "deny"
+
+# No dependencies: the launcher is a small binary that starts every time the app does, and ve_release reads the
+# same files through it.
+[dependencies]
+
+[dev-dependencies]
+# scratch install roots
+tempfile.workspace = true

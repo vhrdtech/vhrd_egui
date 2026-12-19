@@ -14,6 +14,18 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_release`: safe unpack of release archives (tar.gz, zip): no escapes, links or devices; capped entries and bytes (CHR-48).
 - `ve_release`: write-once release folders, atomic `state.toml` switch, trials falling back to the last good release, prune (CHR-48).
 - `ve_release`: Linux install and uninstall: launcher, desktop entry and icon in the home; settings and data kept (CHR-48).
+- `ve_launch`: new std-only crate holding `state.toml`, `release.toml` and trials; ve_release re-exports them (CHR-50).
+- `ve_launch`: a start whose current release lost its program runs the good release and records why (CHR-50).
+- `ve_launch`: `Launcher` starts the current release: `exec` on Unix, a console hand-off on Windows (CHR-50).
+- `ve_launch`: `Launched::from_env` tells a release its install, trial and launcher; `set_app_id` sets the AppUserModelID (CHR-50).
+
+### Changed
+
+- `ve_update`: `Relaunch` on Windows starts the program without a console window, for the console launcher (CHR-50).
+
+### Fixed
+
+- `ve_release`: adding a release folder works on Windows, which refused to sync a file opened read-only (CHR-48).
 
 ## [0.68.0] - 2026-12-18
 

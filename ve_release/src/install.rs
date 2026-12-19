@@ -19,7 +19,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, error, fmt};
 
-use crate::layout::{Layout, LayoutError, LocalBuild, ReleaseId, ReleaseInfo, write_atomic};
+use ve_launch::install::write_atomic;
+
+use crate::layout::{Layout, LayoutError, LocalBuild, ReleaseId, ReleaseInfo, StateError};
 use crate::trial;
 
 /// Biggest `.desktop` file read from a release.
@@ -169,6 +171,12 @@ impl error::Error for InstallError {
 impl From<LayoutError> for InstallError {
     fn from(e: LayoutError) -> Self {
         Self::Layout(e)
+    }
+}
+
+impl From<StateError> for InstallError {
+    fn from(e: StateError) -> Self {
+        Self::Layout(e.into())
     }
 }
 

@@ -4500,6 +4500,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_launch"
+version = "0.68.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
+name = "ve_launch_fixture"
+version = "0.68.0"
+dependencies = [
+ "tempfile",
+ "ve_launch",
+ "ve_release",
+]
+
+[[package]]
 name = "ve_macro"
 version = "0.69.0"
 dependencies = [
@@ -4583,6 +4599,7 @@ dependencies = [
  "sha2",
  "tar",
  "tempfile",
+ "ve_launch",
  "zip",
 ]
 

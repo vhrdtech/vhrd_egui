@@ -7,9 +7,10 @@
 //! - [`unpack`]: the release archive (tar.gz, zip) into an empty folder, only regular files and folders below it,
 //!   within caps on entries and bytes (CHR-48).
 //! - [`layout`]: the kept release folders, each written once, and `state.toml`, which names the current, good and
-//!   trial release and changes by an atomic rename; switch and prune (CHR-48).
+//!   trial release and changes by an atomic rename; switch and prune (CHR-48). The state's reader and writer are
+//!   ve_launch's, shared with the launcher.
 //! - [`trial`]: a new release runs on trial until it marks itself good; one that fails goes back to the last good
-//!   release (CHR-48).
+//!   release (CHR-48). Re-exported from ve_launch, whose launcher counts the starts.
 //! - [`install`] (Linux): the launcher, desktop entry and icon placed in a person's home, and their removal with
 //!   the releases; settings and data stay (CHR-48).
 //!
@@ -20,5 +21,6 @@
 pub mod install;
 pub mod layout;
 pub mod manifest;
-pub mod trial;
 pub mod unpack;
+
+pub use ve_launch::trial;

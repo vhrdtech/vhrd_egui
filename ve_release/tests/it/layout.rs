@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use ve_release::layout::{
     KEEP_RELEASES_DEFAULT, Layout, LayoutError, LocalBuild, RELEASE_TOML, ReleaseId, ReleaseInfo,
-    Source,
+    Source, StateError,
 };
 use ve_release::trial::{self, TRIAL_STARTS_MAX_DEFAULT};
 use ve_release::unpack::{Format, Limits, UnpackError};
@@ -113,7 +113,7 @@ fn install_switch_and_mark_good() {
     let s = scratch();
     assert!(matches!(
         trial::start(&s.layout, TRIAL_STARTS_MAX_DEFAULT),
-        Err(LayoutError::NotInstalled)
+        Err(StateError::NotInstalled)
     ));
 
     let first = s.add("0.27.0", 1);
