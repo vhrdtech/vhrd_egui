@@ -7,12 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- `ve_update`: `Relaunch` on Windows starts the program without a console window, for the console launcher (CHR-50).
 - `ve_launch`: **Breaking:** `Launcher` gains `exit_codes` and `watch`; a graphical start no longer replaces the launcher (CHR-50).
 - `ve_update`: **Breaking:** `Relaunch::exec` is `finish`, giving `main`'s exit code; `Relaunch::watched` restarts through the launcher (CHR-9).
 - `ve_update`: **Breaking:** the `Releases` model moved to `ve_release::view` (re-exported); `View` gains `updates` (CHR-9).
 
 ### Added
 
+- `ve_launch`: new std-only crate holding `state.toml`, `release.toml` and trials; ve_release re-exports them (CHR-50).
+- `ve_launch`: a start whose current release lost its program runs the good release and records why (CHR-50).
+- `ve_launch`: `Launcher` starts the current release: `exec` on Unix, a console hand-off on Windows (CHR-50).
+- `ve_launch`: `Launched::from_env` tells a release its install, trial and launcher; `set_app_id` sets the AppUserModelID (CHR-50).
 - `ve_update`: the bar shows an update check: checking, available with Download, progress, verifying, failed; menu Check for updates (CHR-9).
 - `ve_self_update`: new crate; background checks, rustls downloads, verify, switch; `SelfManaged` feeds the update bar (CHR-51).
 - `ve_release`: feature `schemars`: a JSON schema for `Channel` (CHR-51).
@@ -24,6 +29,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_release`: adding a release folder works on Windows, which refused to sync a file opened read-only (CHR-48).
 - `ve_launch`: a start that meets a busy program file (`ETXTBSY`) tries again instead of failing (CHR-50).
 
 ## [0.69.0] - 2026-12-19
@@ -35,18 +41,6 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_release`: safe unpack of release archives (tar.gz, zip): no escapes, links or devices; capped entries and bytes (CHR-48).
 - `ve_release`: write-once release folders, atomic `state.toml` switch, trials falling back to the last good release, prune (CHR-48).
 - `ve_release`: Linux install and uninstall: launcher, desktop entry and icon in the home; settings and data kept (CHR-48).
-- `ve_launch`: new std-only crate holding `state.toml`, `release.toml` and trials; ve_release re-exports them (CHR-50).
-- `ve_launch`: a start whose current release lost its program runs the good release and records why (CHR-50).
-- `ve_launch`: `Launcher` starts the current release: `exec` on Unix, a console hand-off on Windows (CHR-50).
-- `ve_launch`: `Launched::from_env` tells a release its install, trial and launcher; `set_app_id` sets the AppUserModelID (CHR-50).
-
-### Changed
-
-- `ve_update`: `Relaunch` on Windows starts the program without a console window, for the console launcher (CHR-50).
-
-### Fixed
-
-- `ve_release`: adding a release folder works on Windows, which refused to sync a file opened read-only (CHR-48).
 
 ## [0.68.0] - 2026-12-18
 
