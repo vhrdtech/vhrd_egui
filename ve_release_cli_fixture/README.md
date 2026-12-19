@@ -9,5 +9,5 @@ Test-only crate for `ve-release sign`. It builds two binaries:
 
 `tests/it/` makes throwaway encrypted minisign keys in scratch folders, writes drafts as the release workflow does,
 and runs `sign-under-test --gh fake-gh` as the owner would, the passphrase piped on stdin. Each signature is
-checked with ve_release's own check, as the app checks it, and with stock `minisign -Vm` where it is on PATH. A
+checked with ve_release's own check, as the app checks it, and with stock `minisign -Vm` where it is on PATH. With `MINISIGN_REQUIRED` set, as `.github/workflows/release-sign.yml` sets it, a missing minisign fails them. A
 drift test holds every flag `ve-release sign` passes to `gh` against the real `gh --help` where `gh` is on PATH.

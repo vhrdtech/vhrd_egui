@@ -12,6 +12,9 @@ use tempfile::TempDir;
 pub use ve_release::manifest::Channel;
 use ve_release::manifest::{Bytes, Expect, Keys, Verified, check};
 
+/// Set (to anything) where stock minisign must run: a missing minisign fails the signature tests then.
+pub const MINISIGN_REQUIRED: &str = "MINISIGN_REQUIRED";
+
 pub const PASSPHRASE: &str = "correct horse battery staple";
 pub const STRANGER_PASSPHRASE: &str = "a stranger's passphrase";
 pub const APP: &str = "app";
@@ -272,7 +275,8 @@ impl Bench {
         check(&manifest, &signature, &keys, &expect).expect("the app accepts the signed manifest")
     }
 
-    /// Stock `minisign -Vm` on `CHANNEL.json` of `tag`, where minisign is on PATH.
+    /// Stock `minisign -Vm` on `CHANNEL.json` of `tag`, where minisign is on PATH. With [`MINISIGN_REQUIRED`] set,
+    /// as CI sets it, a missing minisign fails the test.
     pub fn minisign_verifies(&self, tag: &str, channel: Channel) {
         let name = format!("{}.json", channel.name());
         let out = Command::new("minisign")
@@ -285,6 +289,10 @@ impl Bench {
             .output();
         match out {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                assert!(
+                    std::env::var_os(MINISIGN_REQUIRED).is_none(),
+                    "{MINISIGN_REQUIRED} is set but minisign is not on PATH"
+                );
                 println!("skipped: minisign missing, stock minisign -Vm not run");
             }
             Err(e) => panic!("minisign does not start: {e}"),
