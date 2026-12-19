@@ -75,6 +75,7 @@ pub const URL_MAX: usize = 2048;
 
 /// A release channel. Each has its own manifest, `CHANNEL.json`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Channel {
     /// Releases cut for everyone.

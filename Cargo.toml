@@ -36,6 +36,7 @@ members = [
     "ve_release",
     "ve_launch",
     "ve_launch_fixture",
+    "ve_self_update",
     "ve_settings",
     "ve_bits",
     "ve_graph",
@@ -101,6 +102,10 @@ minisign = { version = "0.11", default-features = false }
 tar = { version = "0.4", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# ve_self_update (CHR-51): the manifest and release download over HTTPS, rustls with ring's crypto and the Mozilla
+# roots compiled in; no system TLS, no decompression.
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

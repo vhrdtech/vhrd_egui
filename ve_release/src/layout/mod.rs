@@ -26,9 +26,9 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{error, fmt};
 
-use ve_launch::install::{read_release_info, sync_dir};
 /// Writes a file through a synced temporary file renamed over it, for an updater's own files beside the state.
 pub use ve_launch::install::write_atomic;
+use ve_launch::install::{read_release_info, sync_dir};
 pub use ve_launch::{
     Fallback, FlatError, Install, RELEASE_TOML, ReleaseId, ReleaseInfo, SCHEMA, Source, State,
     StateError,

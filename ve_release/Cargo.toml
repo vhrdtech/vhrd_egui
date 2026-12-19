@@ -25,6 +25,11 @@ sha2.workspace = true
 tar.workspace = true
 flate2.workspace = true
 zip.workspace = true
+# a JSON schema for the types an app's settings hold (`Channel`), for the settings panel
+schemars = { workspace = true, optional = true, features = ["derive"] }
+
+[features]
+schemars = ["dep:schemars"]
 
 [dev-dependencies]
 # test keys and signatures made in the tests, as `minisign -S` makes them
