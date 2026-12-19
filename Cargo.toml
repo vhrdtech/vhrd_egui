@@ -34,6 +34,7 @@ members = [
     "ve_gpu_benchmarks",
     "ve_update",
     "ve_release",
+    "ve_launch",
     "ve_settings",
     "ve_bits",
     "ve_graph",
@@ -44,8 +45,8 @@ members = [
     "ve_i18n_macros_compile_fail",
 ]
 
-# Crates that opt in with `[lints] workspace = true`; ve_alloc_count and ve_pinch hold the only unsafe code, each with
-# its own table.
+# Crates that opt in with `[lints] workspace = true`; ve_alloc_count, ve_pinch and ve_launch hold the only unsafe
+# code, each with its own table.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

@@ -1,0 +1,17 @@
+[package]
+name = "ve_launch"
+description = "The launcher of an installed native app: the install's state.toml, the trial of a new release, the start of the current one; std only"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+# File::lock guards state.toml
+rust-version = "1.89"
+
+[lints]
+workspace = true
+
+# No dependencies: the launcher is a small binary that starts every time the app does, and ve_release reads the
+# same files through it.
+[dependencies]

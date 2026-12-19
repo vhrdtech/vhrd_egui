@@ -50,6 +50,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_settings` | Typed layered settings on the settings panel: the rows made from vc_settings entries, with value, origin, problem and Reset. |
 | `ve_update` | The update bar of a native app: a newer installed release and Restart, the kept releases to switch to. |
 | `ve_release` | Releases of a native app for its own updater: the signed release manifest and its check (CHR-47), safe unpack, release folders, trials and the Linux install (CHR-48); no egui. |
+| `ve_launch` | The launcher of an installed native app (CHR-50) and the install's `state.toml`, `release.toml` and trial it reads; std only, no dependencies. |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
@@ -3209,8 +3210,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     depth; the tar stream itself is capped, so no header makes the reader hold more.
   - `layout`: release folders under `ROOT/releases/ID`, each staged under a hidden name and renamed once complete,
     never changed after; `release.toml` in each (version, commit, source, when added). `state.toml` (current,
-    good, trial, trial starts, failed, manifest serial, the last fall back) is a flat TOML subset the std-only
-    launcher can read, written by a synced temporary file and rename under `state.lock`. Add from an archive,
+    good, trial, trial starts, failed, manifest serial, the last fall back) is a flat TOML subset read and written
+    by `ve_launch`, shared with the launcher: a synced temporary file and rename under `state.lock`. Add from an archive,
     a folder or a local build (`VERSION-COMMIT-localN`), switch, and prune to `keep_releases` (default 3) beyond
     the current, good, trial and running releases, sweeping leftovers of an interrupted add or prune.
   - `trial`: a switch to a release that is not the good one starts a trial; `start` counts starts and goes back
@@ -3221,13 +3222,18 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `install_local` does the same for a local build on trial (`just install`); a warning when `~/.local/bin` is not
     on `PATH`; `refresh_caches` runs the desktop cache tools where installed. `uninstall` removes these and the
     releases, only from a folder with `state.toml`, and keeps settings and data. Every path comes from `Home`.
-  - Code: `ve_release/src/unpack.rs`, `ve_release/src/layout/`, `ve_release/src/trial.rs`,
-    `ve_release/src/install.rs`. Tests: unit tests on names, ids, the flat format and `Exec=` quoting; `ve_release/tests/it/unpack.rs` (good archives, escapes, links and devices,
+  - Code: `ve_release/src/unpack.rs`, `ve_release/src/layout/`, `ve_release/src/install.rs`; the state, the flat
+    format and the trial in `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`). Tests: unit tests on names, ids, the flat format and `Exec=` quoting; `ve_release/tests/it/unpack.rs` (good archives, escapes, links and devices,
     clashes, caps, a gzip bomb, truncation, encrypted and bzip2 zips); `ve_release/tests/it/layout.rs` (install,
     switch, a failed trial back to the good release, prune, a local build, a damaged state file);
     `ve_release/tests/it/install.rs` (install, a local build, uninstall keeping user data, refusals), all in
     scratch folders and homes; fuzz target `fuzz/src/unpack.rs` (tar, tar.gz, zip) on `fuzz/props/unpack.rs`, its
     seeds in `fuzz/seeds/unpack/` written and replayed by `tests/it/seeds.rs`, `just fuzz-smoke` in `just test`.
+- 🚧 **CHR-50 release-launcher**: `ve_launch`, the launcher at an install's stable place (`~/.local/bin/APP`,
+  `APP.exe` in the Windows install folder) that starts the current release. Plain `std`, no dependencies.
+  - Done: `ve_launch` holds `state.toml`, `release.toml` and the trial, moved from ve_release, which re-exports
+    them at the same paths.
+  - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`).
 
 ## Bit layouts (`BITS`)
 

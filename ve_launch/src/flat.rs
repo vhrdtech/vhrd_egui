@@ -1,7 +1,7 @@
 //! The flat TOML subset of `state.toml` and `release.toml`: `key = value` lines, a value a string, an unsigned
 //! integer or a one-line array of strings; blank lines and `#` comments.
 //!
-//! Plain `std`, no parser crate: the launcher, a small std-only binary, reads the same files. Every file this
+//! Plain `std`, no parser crate: the launcher stays a small binary without dependencies. Every file this
 //! writes is valid TOML, so people and other tools read it too. Unknown keys are kept for the caller to ignore.
 
 use std::collections::BTreeMap;

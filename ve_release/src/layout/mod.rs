@@ -16,34 +16,27 @@
 //! - [`Layout::prune`] keeps the current, good and running releases and the newest `keep_releases` more; a removed
 //!   folder is renamed away first, so a half-removed one never looks like a release.
 //!
-//! The state file is a flat TOML subset read with plain `std`, so the launcher reads it too.
-
-mod flat;
-mod state;
+//! The state file and `release.toml` are read and written by ve_launch, plain `std`, so the launcher reads them
+//! through the same code.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{error, fmt};
 
-pub use flat::FlatError;
-pub use state::{Fallback, ReleaseId, ReleaseInfo, SCHEMA, Source, State};
+use ve_launch::install::{read_release_info, sync_dir};
+pub use ve_launch::{
+    Fallback, FlatError, Install, RELEASE_TOML, ReleaseId, ReleaseInfo, SCHEMA, Source, State,
+    StateError,
+};
 
 use crate::unpack::{self, Format, Limits, UnpackError};
-use flat::{FLAT_BYTES_MAX, Flat};
 
 /// How many releases [`Layout::prune`] keeps beyond the current, good and running ones, by default.
 pub const KEEP_RELEASES_DEFAULT: usize = 3;
 
-/// The folder of kept releases.
-const RELEASES: &str = "releases";
-/// The state file.
-const STATE: &str = "state.toml";
-/// The file locked while the state changes.
-const LOCK: &str = "state.lock";
-/// A release folder's own description.
-pub const RELEASE_TOML: &str = "release.toml";
 /// Prefix of a release folder being written.
 const STAGING: &str = ".staging-";
 /// Prefix of a release folder being removed.
@@ -53,18 +46,19 @@ const HIDDEN_TRIES_MAX: u32 = 1000;
 /// Most local builds of one version and commit.
 const LOCAL_MAX: u32 = 1000;
 
-/// The header of `state.toml`.
-const STATE_HEADER: &str = "The install's state, written by ve_release and read by the launcher.\n\
-                            Edit only while the app is closed.";
-/// The header of `release.toml`.
-const RELEASE_HEADER: &str =
-    "This release, as ve_release added it. The folder is never changed after.";
-
-/// An install's root folder and the name of the program in each release.
+/// An install's release folders: the [`Install`] it derefs to, which reads and changes the state, and the steps
+/// that add, switch and prune releases.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layout {
-    root: PathBuf,
-    program: String,
+    install: Install,
+}
+
+impl Deref for Layout {
+    type Target = Install;
+
+    fn deref(&self) -> &Install {
+        &self.install
+    }
 }
 
 /// Why a layout step failed.
@@ -125,6 +119,16 @@ impl error::Error for LayoutError {
     }
 }
 
+impl From<StateError> for LayoutError {
+    fn from(e: StateError) -> Self {
+        match e {
+            StateError::Io { path, source } => Self::Io { path, source },
+            StateError::Malformed { path, problem } => Self::Malformed { path, problem },
+            StateError::NotInstalled => Self::NotInstalled,
+        }
+    }
+}
+
 fn io_at(path: &Path) -> impl Fn(io::Error) -> LayoutError + '_ {
     move |source| LayoutError::Io {
         path: path.to_owned(),
@@ -168,77 +172,8 @@ impl Layout {
     /// The install at `root`, whose releases each hold the program file `program` (with `.exe` on Windows).
     pub fn new(root: impl Into<PathBuf>, program: &str) -> Self {
         Self {
-            root: root.into(),
-            program: program.to_owned(),
+            install: Install::new(root, program),
         }
-    }
-
-    /// The root folder.
-    pub fn root(&self) -> &Path {
-        &self.root
-    }
-
-    /// The folder of release `id`.
-    pub fn release_dir(&self, id: &ReleaseId) -> PathBuf {
-        self.root.join(RELEASES).join(id.as_str())
-    }
-
-    /// The program of release `id`.
-    pub fn program(&self, id: &ReleaseId) -> PathBuf {
-        self.release_dir(id).join(&self.program)
-    }
-
-    /// The path of `state.toml`.
-    pub fn state_path(&self) -> PathBuf {
-        self.root.join(STATE)
-    }
-
-    /// The state; the default state when nothing is installed yet.
-    ///
-    /// # Errors
-    ///
-    /// The state file is unreadable or malformed.
-    pub fn state(&self) -> Result<State, LayoutError> {
-        let path = self.state_path();
-        match read_flat(&path)? {
-            None => Ok(State::default()),
-            Some(flat) => State::from_flat(&flat).map_err(|p| LayoutError::Malformed {
-                path,
-                problem: p.to_owned(),
-            }),
-        }
-    }
-
-    /// Changes the state under the lock: reads it, lets `change` edit it, writes it back when `change` returns
-    /// `Ok`. Returns what `change` returned.
-    ///
-    /// # Errors
-    ///
-    /// The lock, the read or the write failed, or `change` refused.
-    pub fn update<T>(
-        &self,
-        change: impl FnOnce(&mut State) -> Result<T, LayoutError>,
-    ) -> Result<T, LayoutError> {
-        fs::create_dir_all(&self.root).map_err(io_at(&self.root))?;
-        let lock_path = self.root.join(LOCK);
-        let lock = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&lock_path)
-            .map_err(io_at(&lock_path))?;
-        lock.lock().map_err(io_at(&lock_path))?;
-        let mut state = self.state()?;
-        let before = state.clone();
-        let out = change(&mut state)?;
-        if state != before {
-            write_atomic(
-                &self.state_path(),
-                state.to_flat().render(STATE_HEADER).as_bytes(),
-            )?;
-        }
-        drop(lock);
-        Ok(out)
     }
 
     /// Every kept release, newest first.
@@ -247,7 +182,7 @@ impl Layout {
     ///
     /// The releases folder is unreadable.
     pub fn releases(&self) -> Result<Vec<Kept>, LayoutError> {
-        let dir = self.root.join(RELEASES);
+        let dir = self.releases_dir();
         let entries = match fs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -435,7 +370,7 @@ impl Layout {
 
     /// Removes leftover trash folders and staging folders whose writer is gone.
     fn sweep(&self, pruned: &mut Pruned) -> Result<(), LayoutError> {
-        let dir = self.root.join(RELEASES);
+        let dir = self.releases_dir();
         for entry in fs::read_dir(&dir).map_err(io_at(&dir))? {
             let entry = entry.map_err(io_at(&dir))?;
             let name = entry.file_name();
@@ -471,7 +406,7 @@ impl Layout {
 
     /// A new staging folder under `releases/`, locked while it is written.
     fn stage(&self) -> Result<Staging, LayoutError> {
-        let releases = self.root.join(RELEASES);
+        let releases = self.releases_dir();
         fs::create_dir_all(&releases).map_err(io_at(&releases))?;
         let mut lock = None;
         let dir = self.hidden(STAGING, |path| {
@@ -500,7 +435,7 @@ impl Layout {
         prefix: &str,
         mut make: impl FnMut(&Path) -> io::Result<()>,
     ) -> Result<PathBuf, LayoutError> {
-        let releases = self.root.join(RELEASES);
+        let releases = self.releases_dir();
         for n in 0..HIDDEN_TRIES_MAX {
             let path = releases.join(format!("{prefix}{n}"));
             match make(&path) {
@@ -523,8 +458,8 @@ impl Layout {
         id: &ReleaseId,
         info: &ReleaseInfo,
     ) -> Result<Result<(), Staging>, LayoutError> {
-        if !staging.dir.join(&self.program).is_file() {
-            return Err(LayoutError::NoProgram(PathBuf::from(&self.program)));
+        if !staging.dir.join(self.program_name()).is_file() {
+            return Err(LayoutError::NoProgram(PathBuf::from(self.program_name())));
         }
         let toml = staging.dir.join(RELEASE_TOML);
         let mut file = OpenOptions::new()
@@ -532,7 +467,7 @@ impl Layout {
             .create_new(true)
             .open(&toml)
             .map_err(io_at(&toml))?;
-        file.write_all(info.to_flat().render(RELEASE_HEADER).as_bytes())
+        file.write_all(info.to_toml().as_bytes())
             .and_then(|()| file.sync_all())
             .map_err(io_at(&toml))?;
         drop(file);
@@ -544,7 +479,7 @@ impl Layout {
             return Ok(Err(staging));
         }
         fs::rename(&staging.dir, &to).map_err(io_at(&to))?;
-        let releases = self.root.join(RELEASES);
+        let releases = self.releases_dir();
         sync_dir(&releases).map_err(io_at(&releases))?;
         staging.done();
         Ok(Ok(()))
@@ -601,65 +536,9 @@ fn abandoned(lock_path: &Path) -> bool {
     }
 }
 
-/// Reads a flat file; `None` when it does not exist.
-fn read_flat(path: &Path) -> Result<Option<Flat>, LayoutError> {
-    let file = match File::open(path) {
-        Ok(file) => file,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(io_at(path)(e)),
-    };
-    let mut text = String::new();
-    file.take(FLAT_BYTES_MAX as u64 + 1)
-        .read_to_string(&mut text)
-        .map_err(io_at(path))?;
-    Flat::parse(&text)
-        .map(Some)
-        .map_err(|e| LayoutError::Malformed {
-            path: path.to_owned(),
-            problem: e.to_string(),
-        })
-}
-
-fn read_release_info(dir: &Path) -> Result<ReleaseInfo, LayoutError> {
-    let path = dir.join(RELEASE_TOML);
-    let flat = read_flat(&path)?.ok_or_else(|| LayoutError::Malformed {
-        path: path.clone(),
-        problem: "missing".to_owned(),
-    })?;
-    ReleaseInfo::from_flat(&flat).map_err(|p| LayoutError::Malformed {
-        path,
-        problem: p.to_owned(),
-    })
-}
-
 /// Writes `bytes` to `path` through a synced temporary file renamed over it.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), LayoutError> {
-    let mut tmp_name = path.file_name().unwrap_or_default().to_owned();
-    tmp_name.push(".tmp");
-    let tmp = path.with_file_name(tmp_name);
-    let mut file = File::create(&tmp).map_err(io_at(&tmp))?;
-    file.write_all(bytes)
-        .and_then(|()| file.sync_all())
-        .map_err(io_at(&tmp))?;
-    drop(file);
-    fs::rename(&tmp, path).map_err(io_at(path))?;
-    if let Some(parent) = path.parent() {
-        sync_dir(parent).map_err(io_at(parent))?;
-    }
-    Ok(())
-}
-
-/// Syncs a folder's entries to disk, where the system allows it.
-fn sync_dir(dir: &Path) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        File::open(dir)?.sync_all()
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = dir;
-        Ok(())
-    }
+    ve_launch::install::write_atomic(path, bytes).map_err(LayoutError::from)
 }
 
 /// Copies the tree `src` into the empty folder `to`: regular files and folders, links refused.

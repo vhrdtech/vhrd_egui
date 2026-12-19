@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
-use super::flat::Flat;
+use crate::flat::Flat;
 
 /// The schema of `state.toml` and `release.toml` this crate writes and reads.
 pub const SCHEMA: u64 = 1;
@@ -170,6 +170,10 @@ pub enum Source {
     Installer,
 }
 
+/// The header of `release.toml`.
+const RELEASE_HEADER: &str =
+    "This release, as ve_release added it. The folder is never changed after.";
+
 /// What a release folder's `release.toml` says about it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReleaseInfo {
@@ -203,6 +207,11 @@ impl ReleaseInfo {
             installed: SystemTime::UNIX_EPOCH
                 + Duration::from_secs(flat.int("installed")?.unwrap_or(0)),
         })
+    }
+
+    /// The text of a `release.toml` that says this.
+    pub fn to_toml(&self) -> String {
+        self.to_flat().render(RELEASE_HEADER)
     }
 
     pub(crate) fn to_flat(&self) -> Flat {

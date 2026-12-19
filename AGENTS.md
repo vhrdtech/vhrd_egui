@@ -120,10 +120,12 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   Not a web crate (processes, files).
 - `ve_release/` — the app's own updater, no egui: the signed release manifest and its check (`manifest/`: schema and
   `check` in `mod.rs`, the two keys in `keys.rs`, `PayloadCheck` in `payload.rs`), the archive unpack (`unpack.rs`),
-  release folders and `state.toml` (`layout/`, the std-only flat format in `flat.rs`), trials (`trial.rs`), the Linux
-  install (`install.rs`). The security core: the updater runs
-  downloaded code. Its fuzz targets sit in the root `fuzz/` (outside the workspace, `just fuzz TARGET`), their
+  release folders (`layout/`, on ve_launch's state), the Linux install (`install.rs`). The security core: the updater
+  runs downloaded code. Its fuzz targets sit in the root `fuzz/` (outside the workspace, `just fuzz TARGET`), their
   properties in `fuzz/props/`, seeds in `fuzz/seeds/TARGET`, replayed by `tests/it/seeds.rs`.
+- `ve_launch/` — the launcher's library, std only and without dependencies: the install's `state.toml` and
+  `release.toml` (`install.rs`, `state.rs`, the flat TOML subset in `flat.rs`) and the trial (`trial.rs`), which
+  ve_release re-exports.
 - `ve_settings/` — typed layered settings on the settings panel: `Layered` (`layered.rs`) makes a row per entry of
   vhrd_cli's `vc_settings` (value, origin, problem, Reset, why a later layer fixes it), the control per value in
   `row.rs`, the layers' sources in `sources.rs`. Rows are never written by hand per setting.
