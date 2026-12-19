@@ -3331,6 +3331,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     untrusted or unencrypted key, a stable version on a pre-release, a missing release. No passphrase or key reaches the
     output, the host or the work folder. Signatures are checked with `check` always, with stock `minisign -Vm`
     where it is on PATH; a drift test holds the flags passed to `gh` against the real `gh --help`.
+    `.github/workflows/release-sign.yml` runs them on Ubuntu with minisign installed and `MINISIGN_REQUIRED` set,
+    so there a missing minisign fails instead of skipping.
 
 ## Bit layouts (`BITS`)
 

@@ -1,0 +1,29 @@
+# `ve-release sign` (CHR-56) against the fake gh, with stock minisign installed: each signature it writes must pass
+# `minisign -Vm`, and MINISIGN_REQUIRED fails the tests where minisign is missing instead of skipping that check.
+# The drift test holds the gh flags against the runner's own gh.
+name: release-sign
+
+on:
+  push:
+    branches: [main, next, "s/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_TERM_COLOR: always
+      MINISIGN_REQUIRED: "1"
+    steps:
+      # actions/checkout v6.1.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
+      - run: minisign -v
+      # The toolchain comes from rust-toolchain.toml.
+      - run: cargo clippy --locked -p ve_release_cli -p ve_release_cli_fixture --all-targets -- -D warnings
+      - run: cargo test --locked -p ve_release_cli -p ve_release_cli_fixture
