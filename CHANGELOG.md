@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_update`: `Relaunch` on Windows starts the program without a console window, for the console launcher (CHR-50).
 - `ve_launch`: **Breaking:** `Launcher` gains `exit_codes` and `watch`; a graphical start no longer replaces the launcher (CHR-50).
 - `ve_update`: **Breaking:** `Relaunch::exec` is `finish`, giving `main`'s exit code; `Relaunch::watched` restarts through the launcher (CHR-9).
+- `ve_basics`: **Breaking:** `Fired` has a new field `key`; `MenuItem` has a new variant `Dynamic` (CHR-54).
 - `ve_update`: **Breaking:** the `Releases` model moved to `ve_release::view` (re-exported); `View` gains `updates` (CHR-9).
 
 ### Added
@@ -18,6 +19,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_launch`: a start whose current release lost its program runs the good release and records why (CHR-50).
 - `ve_launch`: `Launcher` starts the current release: `exec` on Unix, a console hand-off on Windows (CHR-50).
 - `ve_launch`: `Launched::from_env` tells a release its install, trial and launcher; `set_app_id` sets the AppUserModelID (CHR-50).
+- `ve_basics`: `DynamicMenu` and `DynamicEntry` give a submenu (File > Recent) entries set each frame; a pick fires `Fired::key` (CHR-54).
+- `ve_theme`: the top bar's menus and the folded menu show dynamic entries with marks, tooltips and disabled reasons (CHR-54).
 - `ve_update`: the bar shows an update check: checking, available with Download, progress, verifying, failed; menu Check for updates (CHR-9).
 - `ve_self_update`: new crate; background checks, rustls downloads, verify, switch; `SelfManaged` feeds the update bar (CHR-51).
 - `ve_release`: feature `schemars`: a JSON schema for `Channel` (CHR-51).

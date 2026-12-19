@@ -18,6 +18,9 @@ mod dialog;
 #[cfg(feature = "icons")]
 #[path = "ui/doc_tabs.rs"]
 mod doc_tabs;
+#[cfg(feature = "icons")]
+#[path = "ui/dynamic_menu.rs"]
+mod dynamic_menu;
 #[path = "ui/gradient_button.rs"]
 mod gradient_button;
 #[cfg(feature = "phosphor")]

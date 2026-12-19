@@ -148,7 +148,8 @@ fn copy_and_paste_events_fire_their_actions_outside_text_edits() {
             Fired {
                 id: "edit.paste",
                 source: Source::Key,
-                pasted: Some("clip".into())
+                pasted: Some("clip".into()),
+                key: None
             },
         ]
     );

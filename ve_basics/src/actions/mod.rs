@@ -17,7 +17,8 @@
 //! ([`Actions::set_enabled`]), which toggles are on ([`Actions::set_checked`]) and which keyboard scopes are
 //! active ([`Actions::set_scopes`]), dispatches key presses ([`Actions::handle_input`]) and carries out what
 //! fired ([`Actions::take_fired`], or a handler set with [`Actions::on`]). Menus read [`Actions::menu_tree`],
-//! the palette [`Actions::find`].
+//! the palette [`Actions::find`]. Entries only known at run time (File > Recent) go through
+//! [`Actions::set_dynamic`] with a [`DynamicMenu`]; a pick comes back as a [`Fired`] with its `key`.
 //!
 //! Who gets a key press:
 //! - A focused text edit keeps typing chords ([`Chord::is_typing`]), its editing chords
@@ -35,6 +36,7 @@
 mod bind;
 mod chord;
 mod doc;
+mod dynamic;
 mod find;
 mod input;
 mod keymap;
@@ -47,6 +49,7 @@ pub use inventory;
 
 pub use chord::{CHORD_CHARS_MAX, Chord, ChordError, Platform};
 pub use doc::KeymapSaveError;
+pub use dynamic::{DYNAMIC_ENTRIES_MAX, DynamicEntry, DynamicMenu};
 pub use find::{Found, MenuItem, MenuNode, QUERY_CHARS_MAX, match_query};
 pub use input::{Focus, PASTED_BYTES_MAX};
 pub use keymap::{
@@ -257,6 +260,8 @@ pub struct Fired {
     pub source: Source,
     /// The clipboard text when the platform's Paste fired it.
     pub pasted: Option<String>,
+    /// The entry's key when a [`DynamicMenu`] entry fired it; `id` is then the menu's id.
+    pub key: Option<String>,
 }
 
 impl Fired {
@@ -266,6 +271,7 @@ impl Fired {
             id,
             source,
             pasted: None,
+            key: None,
         }
     }
 }

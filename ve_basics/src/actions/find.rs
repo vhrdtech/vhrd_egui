@@ -18,6 +18,8 @@ pub struct Found {
 pub enum MenuItem {
     /// The action with this id.
     Action(&'static str),
+    /// The entries of the dynamic menu with this id ([`Actions::set_dynamic`]), at this place.
+    Dynamic(&'static str),
     /// A submenu.
     Menu(MenuNode),
 }
@@ -106,6 +108,26 @@ impl Actions {
             }
             node.actions.push((a.destructive, a.order, a.title, a.id));
         }
+        for m in &self.dynamic {
+            let Some(path) = m.path() else {
+                continue;
+            };
+            let mut node = &mut root;
+            for part in &path {
+                let at = match node.children.iter().position(|c| &c.name == part) {
+                    Some(at) => at,
+                    None => {
+                        node.children.push(Building {
+                            name: part.clone(),
+                            ..Building::default()
+                        });
+                        node.children.len() - 1
+                    }
+                };
+                node = &mut node.children[at];
+            }
+            node.dynamic.push((m.order_value(), m.id()));
+        }
         let mut menus: Vec<(MenuNode, i32)> =
             root.children.into_iter().map(Building::finish).collect();
         menus.sort_by(|(a, _), (b, _)| {
@@ -122,6 +144,7 @@ impl Actions {
             for item in items {
                 match item {
                     MenuItem::Action(id) => out.push(id),
+                    MenuItem::Dynamic(_) => {}
                     MenuItem::Menu(menu) => walk(&menu.items, out),
                 }
             }
@@ -153,6 +176,7 @@ impl Actions {
 struct Building {
     name: String,
     actions: Vec<(bool, i32, &'static str, &'static str)>,
+    dynamic: Vec<(i32, &'static str)>,
     children: Vec<Building>,
 }
 
@@ -166,6 +190,9 @@ impl Building {
                 (destructive, order, title.to_owned(), MenuItem::Action(id))
             })
             .collect();
+        for (order, id) in self.dynamic {
+            items.push((false, order, id.to_owned(), MenuItem::Dynamic(id)));
+        }
         for child in self.children {
             let (menu, order) = child.finish();
             items.push((false, order, menu.name.clone(), MenuItem::Menu(menu)));

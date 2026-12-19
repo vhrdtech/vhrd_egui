@@ -1,6 +1,7 @@
 //! The registry: declarations checked once, their state each frame, firing.
 
 use super::doc::KeymapDoc;
+use super::dynamic::DynamicMenu;
 use super::keymap::{Origin, Problem, ProblemKind};
 use super::{Action, ActionState, Chord, Fired, Refused, Source};
 use std::borrow::Cow;
@@ -61,6 +62,7 @@ pub struct Actions {
     fired: VecDeque<Fired>,
     fired_dropped: usize,
     pub(super) menu_order: Vec<String>,
+    pub(super) dynamic: Vec<DynamicMenu>,
 }
 
 impl fmt::Debug for Actions {
@@ -161,6 +163,7 @@ impl Actions {
             fired: VecDeque::new(),
             fired_dropped: 0,
             menu_order: DEFAULT_MENU_ORDER.iter().map(|&s| s.to_owned()).collect(),
+            dynamic: Vec::new(),
         };
         actions.bind();
         actions
@@ -324,17 +327,23 @@ impl Actions {
             id: entry.action.id,
             source,
             pasted,
+            key: None,
         };
         if let Some(handler) = &mut entry.handler {
             handler(&fired);
             return Ok(());
         }
+        self.queue(fired);
+        Ok(())
+    }
+
+    /// Keeps a fired action for [`Actions::take_fired`], dropping the oldest past [`FIRED_MAX`].
+    pub(super) fn queue(&mut self, fired: Fired) {
         if self.fired.len() == FIRED_MAX {
             self.fired.pop_front();
             self.fired_dropped += 1;
         }
         self.fired.push_back(fired);
-        Ok(())
     }
 }
 
@@ -350,7 +359,7 @@ impl Entry {
     }
 }
 
-fn valid_id(id: &str) -> bool {
+pub(super) fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= ID_CHARS_MAX
         && id.bytes().all(|b| {
