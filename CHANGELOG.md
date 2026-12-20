@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `just demo` opens ve_demo; arguments pass through, e.g. `just demo --page view3d`.
+
 ### Changed
 
 - `ve_spacemouse`: `Nav::turn_flat`: a flat page turns with the twist; the demo canvas no longer turns on a rock (SPM-10).

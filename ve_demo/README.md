@@ -4,9 +4,9 @@ Every vhrd_egui crate's demo in one window, on the `ve_app` shell: the crates' p
 left panel, the shell's own parts first.
 
 ```sh
-cargo run -p ve_demo                       # the page last shown
-cargo run -p ve_demo -- --page bits        # start at one page; --help lists them
-cargo run -p ve_demo -- --socket PATH      # another spacenavd socket for the SpaceMouse and 3D view pages
+just demo                                  # the page last shown (cargo run -p ve_demo from the root)
+just demo --page bits                      # start at one page; --help lists them
+just demo --socket PATH                    # another spacenavd socket for the SpaceMouse and 3D view pages
 ```
 
 | Page | Group | Shows |

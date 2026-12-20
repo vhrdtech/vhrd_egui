@@ -167,7 +167,7 @@ cargo build --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo test --workspace
-cargo run -p ve_demo  # every crate's demo; `-- --page bits` starts at one
+just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
 just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_graph, ve_settings, ve_i18n: wasm-clean (PLT-7, PLT-9)
 ```

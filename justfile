@@ -91,6 +91,10 @@ install:
     # With tpm on PATH: tpm install (kept-releases stack, one copy on PATH); otherwise: cargo install
     if command -v tpm >/dev/null; then tpm install target/deploy/ve_template; else cargo install --locked --path ve_template; fi
 
+# Open the demo of every crate: just demo [--page NAME] [--socket PATH] (`just demo --help` lists the pages)
+demo *args:
+    cargo run -p ve_demo -- {{args}}
+
 # Generate an app from the template: just new NAME [DIR]
 new NAME DIR=".":
     cargo run -q -p ve_template -- new {{NAME}} --out {{DIR}}
