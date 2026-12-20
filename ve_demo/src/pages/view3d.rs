@@ -147,6 +147,22 @@ fn describe(p: &Pick) -> String {
     )
 }
 
+/// The distance, its offsets per axis and what the two faces say.
+fn measurement_ui(ui: &mut egui::Ui, m: &Measurement) {
+    ui.label(RichText::new(format!("{:.3} mm", m.distance)).strong());
+    egui::Grid::new("delta").show(ui, |ui| {
+        for (axis, v) in [("dX", m.delta.x), ("dY", m.delta.y), ("dZ", m.delta.z)] {
+            ui.label(axis);
+            ui.label(RichText::new(format!("{v:+.3} mm")).monospace())
+                .on_hover_text("Second point minus first, in the model's axes");
+            ui.end_row();
+        }
+    });
+    if let Some(r) = m.relation_line("mm") {
+        ui.label(RichText::new(r).strong());
+    }
+}
+
 impl super::Page for Page {
     fn take_link(&mut self) -> Option<super::Key> {
         std::mem::take(&mut self.to_settings).then_some(super::Key::Spacemouse)
@@ -203,18 +219,7 @@ impl super::Page for Page {
                 ui.heading("Measure");
                 ui.weak("Click two points; the third click starts again.");
                 if let Some(m) = &measured {
-                    ui.label(RichText::new(format!("{:.3} mm", m.distance)).strong());
-                    egui::Grid::new("delta").show(ui, |ui| {
-                        for (axis, v) in [("dX", m.delta.x), ("dY", m.delta.y), ("dZ", m.delta.z)] {
-                            ui.label(axis);
-                            ui.label(RichText::new(format!("{v:+.3} mm")).monospace())
-                                .on_hover_text("Second point minus first, in the model's axes");
-                            ui.end_row();
-                        }
-                    });
-                    if let Some(r) = m.relation_line("mm") {
-                        ui.label(RichText::new(r).strong());
-                    }
+                    measurement_ui(ui, m);
                 }
 
                 ui.separator();
