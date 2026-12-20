@@ -2474,6 +2474,12 @@ A digital-phosphor scope view made to show what an HDR screen adds (`ve_phosphor
   - Code: `mapping.rs`, `calibrate.rs`, `ve_view3d/src/camera.rs`.
   - Tests: `ve_view3d/tests/puck_calibration.rs` (a real device's calibration through the fake socket into the camera,
     each motion turning the cube as its prompt said); `tests/convention.rs`.
+- ✅ **SPM-10 flat-page-turns-with-twist**: flat content turns with the twist and ignores rock and tilt.
+  - `Nav::turn_flat` is the turn of a page lying on the desk under the puck, clockwise on the screen; 3D views keep
+    all of `Nav::rotate` (SPM-9).
+  - The demo's canvas takes it.
+  - Code: `mapping.rs`, `ve_demo/src/pages/spacemouse/mod.rs`.
+  - Tests: `tests/convention.rs`.
 
 ## 3D view (`V3D`)
 

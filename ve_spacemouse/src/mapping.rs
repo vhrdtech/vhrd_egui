@@ -296,6 +296,14 @@ impl Nav {
     pub fn pan_screen(&self) -> egui::Vec2 {
         egui::vec2(self.pan.x, -self.pan.y)
     }
+
+    /// The turn of flat content in radians per second, clockwise on the screen: `angle += nav.turn_flat() * dt`.
+    ///
+    /// A flat page lies on the desk under the puck, so a twist turns it and a rock or a tilt does nothing to it.
+    /// A 3D view takes all of [`Nav::rotate`] instead.
+    pub fn turn_flat(&self) -> f32 {
+        self.rotate[1]
+    }
 }
 
 impl Mapping {

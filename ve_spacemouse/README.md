@@ -44,7 +44,7 @@ let nav = mapping.apply(&mouse.axes());           // per second
 let dt = ui.input(|i| i.stable_dt);
 offset += nav.pan_screen() * dt;                  // what the content does, convention included
 scale *= (nav.zoom * dt).exp();
-angle += nav.rotate[2] * dt;                      // clockwise on screen
+angle += nav.turn_flat() * dt;                    // a flat page: the twist, clockwise on screen
 ```
 
 `with_repaint` asks egui for a frame on every event, so the app needs no timer. The app keeps the `SpaceMouse` as transient state: it is rebuilt at start and never saved.
@@ -64,7 +64,9 @@ The mapping speaks of what the *content* does, not the camera. With `Convention:
 | rock right | turns clockwise on the screen, its right side going down |
 | twist clockwise | spins clockwise seen from above, its right side coming towards you |
 
-The puck is read in the screen's frame: up on the desk is up on the screen, towards you is towards the viewer. The three turns are about the screen's axes: tilt about the horizontal, twist about the vertical, rock about the axis towards you. So in a 3D view, rocking the puck rolls the model on the screen and twisting it spins the model like a turntable; a 2D page that turns on the screen turns with a rock.
+The puck is read in the screen's frame: up on the desk is up on the screen, towards you is towards the viewer. The three turns are about the screen's axes: tilt about the horizontal, twist about the vertical, rock about the axis towards you. So in a 3D view, rocking the puck rolls the model on the screen and twisting it spins the model like a turntable.
+
+A flat page is different: it lies on the desk under the puck, so it turns with the twist and ignores rock and tilt. `Nav::turn_flat` is that turn, clockwise on the screen; a 2D app takes it and leaves `Nav::rotate` to 3D views.
 
 `Convention::Camera` turns every output around, for people who think of the puck as the camera: slide right and the view moves right, so the page moves left. `Mapping::apply` applies the convention, so the `Nav` it returns is always what the content does: an app moves its content by it and never thinks about the convention.
 

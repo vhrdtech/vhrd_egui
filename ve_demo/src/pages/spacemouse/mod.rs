@@ -42,7 +42,7 @@ pub struct Page {
 }
 
 impl Page {
-    /// The canvas with the puck on `start`'s socket; all six motions, so a rock turns the canvas.
+    /// The canvas with the puck on `start`'s socket; all six motions, so a twist turns the canvas.
     pub fn new(start: &super::Start) -> Self {
         let settings = SettingsPanel::load(CalibrateSteps::Full);
         let mouse = SpaceMouse::start(Options {
@@ -267,7 +267,7 @@ impl super::Page for Page {
                 let scale = (self.scale * k).clamp(0.05, 40.0);
                 self.offset *= scale / self.scale;
                 self.scale = scale;
-                let turn = nav.rotate[2] * dt;
+                let turn = nav.turn_flat() * dt;
                 self.offset = Rot2::from_angle(turn) * self.offset;
                 self.angle += turn;
                 ui.ctx().request_repaint_after(Duration::from_millis(16));
