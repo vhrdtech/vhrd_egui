@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- `ve_spacemouse`: `Nav::turn_flat`: a flat page turns with the twist; the demo canvas no longer turns on a rock (SPM-10).
+
 ## [0.72.0] - 2026-12-20
 
 ### Changed

@@ -155,6 +155,22 @@ fn the_content_follows_the_hand() {
         "rock right: the page turns clockwise on the screen, {rock:?}"
     );
 
+    // A flat page turns with the twist alone.
+    assert!(
+        twist.turn_flat() > 0.0,
+        "twist clockwise: a flat page turns clockwise, {twist:?}"
+    );
+    assert_eq!(
+        rock.turn_flat(),
+        0.0,
+        "rock right: a flat page stays, {rock:?}"
+    );
+    assert_eq!(
+        response(&m, Motion::TiltForward).turn_flat(),
+        0.0,
+        "tilt forward: a flat page stays"
+    );
+
     // Each motion moves only its own output.
     assert_eq!(twist.pan, egui::Vec2::ZERO);
     assert_eq!(twist.zoom, 0.0);
