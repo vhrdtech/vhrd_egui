@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-20
+
 ### Added
 
 - `just demo` opens ve_demo; arguments pass through, e.g. `just demo --page view3d`.
