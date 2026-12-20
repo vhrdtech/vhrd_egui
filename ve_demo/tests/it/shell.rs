@@ -37,7 +37,7 @@ fn own_text(key: Key) -> &'static str {
 
 /// The app's options made the same on every machine and run: a fixed build, the brand colours whatever the
 /// desktop theme, no window controls, the frame readout on a clock that does not move.
-fn fixed() -> ve_app::ShellOptions {
+pub(crate) fn fixed() -> ve_app::ShellOptions {
     let mut options = ve_demo::options();
     options.shell.build_info = ve_basics::BuildInfo {
         name: "ve_demo",

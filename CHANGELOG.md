@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Changed
 
 - `ve_spacemouse`: `Nav::turn_flat`: a flat page turns with the twist; the demo canvas no longer turns on a rock (SPM-10).
+- `ve_demo`: the SpaceMouse and 3D view pages share one puck and mapping; the settings are on the SpaceMouse page (SPM-12).
 
 ## [0.72.0] - 2026-12-20
 

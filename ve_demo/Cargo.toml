@@ -23,7 +23,13 @@ phase-timing = ["ve_app/phase-timing"]
 
 [dependencies]
 egui.workspace = true
-eframe = { workspace = true, features = ["default_fonts", "persistence", "wayland", "wgpu", "x11"] }
+eframe = { workspace = true, features = [
+  "default_fonts",
+  "persistence",
+  "wayland",
+  "wgpu",
+  "x11",
+] }
 serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true
@@ -52,6 +58,8 @@ ve_view3d = { path = "../ve_view3d", version = "0.72" }
 ve_widget = { path = "../ve_widget", version = "0.72" }
 
 [dev-dependencies]
+# the SpaceMouse tests: a socket and spacemouse.toml files of their own (SPM-12)
+tempfile.workspace = true
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu", "eframe"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 # perf::ManualClock: the shell's frame readout on a clock that does not move, for the snapshots

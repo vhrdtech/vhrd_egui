@@ -22,7 +22,7 @@ cargo run -p ve_demo -- --socket PATH      # another spacenavd socket for the Sp
 | `frames` | ve_frame | every option of the widget frame, rectangles and hexagons, docking and moving |
 | `settle` | ve_settle | real frames settling on the physics layout, every parameter a slider |
 | `backdrop` | ve_backdrop | the animated grid behind frames, every setting a slider |
-| `view3d` | ve_view3d | meshes, preset views, picking, measuring, the SpaceMouse |
+| `view3d` | ve_view3d | meshes, preset views, picking, measuring, the SpaceMouse with the `spacemouse` page's mapping |
 | `spacemouse` | ve_spacemouse | a canvas the puck moves, pie menus, the mapping and calibration |
 | `bits` | ve_bits | bytes and registers bit by bit, field table, editing |
 

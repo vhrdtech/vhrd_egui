@@ -7,7 +7,8 @@
 //! ```
 //!
 //! The mapping is the shared one in `spacemouse.toml` (`~/.config`, or a project's `.config` above the current
-//! folder): a calibration here applies to every app on ve_spacemouse.
+//! folder): a calibration here applies to every app on ve_spacemouse. The 3D view page shares the puck and this panel
+//! ([`super::puck`]), so it follows the changes not saved yet too.
 
 pub mod menu;
 
@@ -16,16 +17,15 @@ use std::time::Duration;
 use egui::emath::Rot2;
 use egui::{Pos2, Sense, Ui, Vec2, pos2, vec2};
 use menu::{Action, Can};
-use ve_spacemouse::{
-    CalibrateSteps, Options, PieState, SettingsPanel, SpaceMouse, Status, buttons,
-};
+use ve_spacemouse::{PieState, Status, buttons};
 use ve_theme::UiExt;
 
 /// The canvas, the puck, its pie menu and settings.
 pub struct Page {
-    mouse: SpaceMouse,
-    settings: SettingsPanel,
+    puck: super::puck::Shared,
     pie: PieState,
+    /// The egui pass this page was last drawn in.
+    drawn_pass: u64,
     /// Canvas: points in canvas units; where the canvas origin sits from the centre, its scale and its turn
     /// (clockwise on screen, radians).
     dots: Vec<Pos2>,
@@ -42,18 +42,8 @@ pub struct Page {
 }
 
 impl Page {
-    /// The canvas with the puck on `start`'s socket; all six motions, so a twist turns the canvas.
+    /// The canvas with the puck `start` shares; all six motions, so a twist turns the canvas.
     pub fn new(start: &super::Start) -> Self {
-        let settings = SettingsPanel::load(CalibrateSteps::Full);
-        let mouse = SpaceMouse::start(Options {
-            socket: start.socket.clone(),
-            ..Default::default()
-        })
-        .with_repaint(&start.ctx);
-        Self::with(mouse, settings)
-    }
-
-    fn with(mouse: SpaceMouse, settings: SettingsPanel) -> Self {
         let dots = (0..12)
             .map(|i| {
                 let a = i as f32 * 0.52;
@@ -64,9 +54,9 @@ impl Page {
             })
             .collect();
         Self {
-            mouse,
-            settings,
+            puck: start.puck(),
             pie: PieState::default(),
+            drawn_pass: 0,
             dots,
             offset: Vec2::ZERO,
             scale: 1.0,
@@ -161,18 +151,19 @@ impl Page {
 
     fn side_panel(&mut self, ui: &mut Ui) {
         let t = ui.tokens();
-        let status = self.mouse.status();
+        let mut puck = self.puck.borrow_mut();
+        let status = puck.mouse.status();
         let color = match status {
             Status::Connected => t.colors.good,
             Status::Connecting => t.colors.text_muted,
             Status::Down(_) => t.colors.warn,
         };
         ui.colored_label(color, status.line())
-            .on_hover_text(format!("Socket {}", self.mouse.socket().display()));
+            .on_hover_text(format!("Socket {}", puck.mouse.socket().display()));
         ui.add_space(t.space.m);
         ui.heading("Settings");
-        let live = self.mouse.axes();
-        self.settings.ui(ui, Some(&live));
+        let live = puck.mouse.axes();
+        puck.settings.ui(ui, Some(&live));
         ui.add_space(t.space.m);
         ui.heading("Fired");
         egui::ScrollArea::vertical()
@@ -228,7 +219,7 @@ impl Page {
                 "zoom {:.2}×  ·  turn {:.0}°  ·  {}  ·  tap a button for its centre slot, hold it for the ring",
                 self.scale,
                 self.angle.to_degrees(),
-                self.settings.mapping().convention.name()
+                self.puck.borrow().settings.mapping().convention.name()
             ),
             egui::FontId::proportional(13.0),
             t.colors.text_muted,
@@ -238,10 +229,13 @@ impl Page {
 
 impl super::Page for Page {
     fn ui(&mut self, ui: &mut Ui) {
-        let events = self.mouse.poll();
         let dt = ui.input(|i| i.stable_dt).min(0.1);
-
-        self.settings.feed(&events, ui.input(|i| i.time));
+        let pass = ui.ctx().cumulative_pass_nr();
+        if pass > self.drawn_pass + 1 {
+            // Another page was shown: a button let go there was not seen here.
+            self.pie = PieState::default();
+        }
+        self.drawn_pass = pass;
 
         egui::Panel::right("side")
             .min_size(320.0)
@@ -252,14 +246,16 @@ impl super::Page for Page {
             self.canvas(ui);
         });
 
-        if self.settings.calibration_window(ui.ctx()) {
-            self.log
-                .push(format!("calibrated: {:?}", self.settings.mapping()));
+        let (calibrated, nav, pressed) = {
+            let mut puck = self.puck.borrow_mut();
+            let pressed = buttons(puck.events(), puck.settings.mapping());
+            (puck.take_calibrated(), puck.nav(), pressed)
+        };
+        if let Some(mapping) = calibrated {
+            self.log.push(format!("calibrated: {mapping:?}"));
         }
-        self.settings.leave_guard(ui.ctx());
-        if !self.settings.calibrating() {
-            // Navigation and menu only while not calibrating: the motions there are measurements.
-            let nav = self.settings.mapping().apply(&self.mouse.axes());
+        // Navigation and menu only while not calibrating.
+        if let Some(nav) = nav {
             if !nav.is_zero() {
                 // Nav is what the content does: move, grow and turn it about the view's centre.
                 self.offset += nav.pan_screen() * dt;
@@ -279,11 +275,7 @@ impl super::Page for Page {
                 redo: !self.redo.is_empty(),
             };
             let menu = menu::menu(can);
-            for fired in menu.show(
-                ui.ctx(),
-                &mut self.pie,
-                &buttons(&events, self.settings.mapping()),
-            ) {
+            for fired in menu.show(ui.ctx(), &mut self.pie, &pressed) {
                 let at = self.to_canvas(canvas_center, fired.at);
                 let label = menu
                     .slot(fired.ring, fired.slot)
