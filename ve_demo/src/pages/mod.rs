@@ -10,16 +10,19 @@ pub mod frame;
 pub mod gallery;
 pub mod graph;
 pub mod i18n;
+pub mod puck;
 pub mod settle;
 pub mod spacemouse;
 pub mod tiles;
 pub mod view3d;
 
+use std::cell::OnceCell;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use eframe::egui_wgpu::RenderState;
 use egui::Ui;
+use ve_spacemouse::{CalibrateSteps, SettingsPanel};
 use ve_theme::icons::ph;
 
 /// What a page is made from when it first shows.
@@ -39,6 +42,8 @@ pub struct Start {
     pub messages: ve_dash::Messages,
     /// The runtime the calls page's calls run on, or why there is none.
     pub calls: Result<ve_basics::calls::im_promise::Runtime, String>,
+    /// The one SpaceMouse, made when the first page that uses it is ([`Start::puck`]).
+    pub(crate) puck: OnceCell<puck::Shared>,
 }
 
 impl Start {
@@ -60,7 +65,19 @@ impl Start {
             jobs: chrome.jobs().clone(),
             messages: chrome.messages().clone(),
             calls,
+            puck: OnceCell::new(),
         }
+    }
+
+    /// The SpaceMouse every page shares: the client on [`Start::socket`] and the settings panel over the
+    /// `spacemouse.toml` files, started at the first call.
+    pub fn puck(&self) -> puck::Shared {
+        self.puck
+            .get_or_init(|| {
+                let settings = SettingsPanel::load(CalibrateSteps::Full);
+                puck::Puck::start(self.socket.clone(), &self.ctx, settings)
+            })
+            .clone()
     }
 }
 
@@ -68,6 +85,11 @@ impl Start {
 pub trait Page {
     /// Draw the page into the shell's centre.
     fn ui(&mut self, ui: &mut Ui);
+
+    /// The page to show instead, when this one's last [`Page::ui`] asked for it (a link to another page).
+    fn take_link(&mut self) -> Option<Key> {
+        None
+    }
 
     /// Keep what the page wants back next run.
     fn save(&self, storage: &mut dyn eframe::Storage) {

@@ -23,9 +23,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use egui::Ui;
+use pages::puck::Puck;
 use pages::{Bottom, Key, PAGES, Page, Start};
 use ve_app::ve_shell::{PaletteItem, RehearsalOutcome, Stall, Tab};
 use ve_app::{Shell, ShellOptions, Slots};
+use ve_spacemouse::{CalibrateSteps, Config, SettingsPanel};
 use ve_theme::Tone;
 
 /// The navigation list's title, in the left panel's header and menus.
@@ -93,6 +95,25 @@ impl Demo {
     fn page(&mut self, key: Key) -> &mut Box<dyn Page> {
         let Self { start, open } = self;
         open.entry(key).or_insert_with(|| key.start(start))
+    }
+
+    /// The page that `key`'s page links to, when its link was clicked.
+    fn take_link(&mut self, key: &str) -> Option<Key> {
+        self.open.get_mut(&Key::of(key)?)?.take_link()
+    }
+
+    /// The SpaceMouse's events of this frame, before the pages.
+    fn begin_frame(&self, ctx: &egui::Context) {
+        if let Some(puck) = self.start.puck.get() {
+            puck.borrow_mut().begin_frame(ctx);
+        }
+    }
+
+    /// The SpaceMouse's windows after the pages, whichever page shows.
+    fn end_frame(&self, ctx: &egui::Context) {
+        if let Some(puck) = self.start.puck.get() {
+            puck.borrow_mut().end_frame(ctx);
+        }
     }
 
     /// Save what the open pages keep between runs.
@@ -196,6 +217,16 @@ impl App {
         }
     }
 
+    /// Read and save the SpaceMouse's mapping in `config`'s files instead of the current folder's and the user's,
+    /// such as a test's own folder.
+    #[must_use]
+    pub fn spacemouse_files(mut self, config: Config) -> Self {
+        let start = &mut self.demo.start;
+        let settings = SettingsPanel::new(config, CalibrateSteps::Full);
+        start.puck = Puck::start(start.socket.clone(), &start.ctx, settings).into();
+        self
+    }
+
     /// Run a swap rehearsal (OS-3) from the first frame, hand its outcome to `report` and close the window.
     pub fn rehearse_swap(mut self, report: Report) -> Self {
         self.rehearse = Some(Rehearse {
@@ -280,6 +311,7 @@ impl eframe::App for App {
             self.demo
                 .top(key, self.shell.chrome_mut().top_bar_settings_mut());
         }
+        self.demo.begin_frame(ui.ctx());
         let places = places(|k| self.demo.is_made(k));
         let demo = &mut self.demo;
         let mut slots = Slots::new()
@@ -298,6 +330,11 @@ impl eframe::App for App {
         {
             self.shell.chrome_mut().pick_place(pick.id);
             // This frame's centre still shows the page left.
+            ui.ctx().request_repaint();
+        }
+        self.demo.end_frame(ui.ctx());
+        if let Some(to) = picked.as_deref().and_then(|key| self.demo.take_link(key)) {
+            self.shell.chrome_mut().pick_place(to.key());
             ui.ctx().request_repaint();
         }
         self.bottom = Some(out.bottom);

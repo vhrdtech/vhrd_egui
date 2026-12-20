@@ -6,11 +6,11 @@
 //! cargo run -p ve_demo -- --page view3d --socket /tmp/spnav.sock      # another one, e.g. a fake
 //! ```
 //!
-//! The camera is saved with the app's state (eframe persistence); the puck's mapping is the shared one in
-//! `spacemouse.toml` (ve_spacemouse's settings panel), so a calibration here applies to every app.
+//! The camera is saved with the app's state (eframe persistence). The puck and its mapping are the SpaceMouse page's
+//! ([`super::puck`]), unsaved changes included.
 
 use egui::{Color32, RichText};
-use ve_spacemouse::{CalibrateSteps, Options, SettingsPanel, SpaceMouse, Status};
+use ve_spacemouse::Status;
 use ve_theme::UiExt;
 use ve_view3d::glam::Vec3;
 use ve_view3d::{Mark, Measurement, Mesh, Pick, Scene, View3d, ViewPreset, shapes};
@@ -21,8 +21,9 @@ pub const CAMERA_KEY: &str = "ve_view3d_camera";
 /// The view, the puck and what is measured.
 pub struct Page {
     view: View3d,
-    mouse: SpaceMouse,
-    settings: SettingsPanel,
+    puck: super::puck::Shared,
+    /// The SpaceMouse page was asked for.
+    to_settings: bool,
     /// The 176,000-triangle ball instead of the small one (the largest model seen).
     big: bool,
     /// Up to two picks; with two, the measurement between them is shown.
@@ -30,7 +31,7 @@ pub struct Page {
 }
 
 impl Page {
-    /// The scene on `start`'s wgpu state, the camera as the last run left it, the puck on `start`'s socket.
+    /// The scene on `start`'s wgpu state, the camera as the last run left it, the puck `start` shares.
     pub fn new(start: &super::Start) -> Self {
         let mut view = match &start.gpu {
             Some(rs) => View3d::new(rs),
@@ -41,16 +42,10 @@ impl Page {
             Some(camera) => view.camera = *camera,
             None => view.view(ViewPreset::Iso),
         }
-        let settings = SettingsPanel::load(CalibrateSteps::Full);
-        let mouse = SpaceMouse::start(Options {
-            socket: start.socket.clone(),
-            ..Default::default()
-        })
-        .with_repaint(&start.ctx);
         Self {
             view,
-            mouse,
-            settings,
+            puck: start.puck(),
+            to_settings: false,
             big: false,
             measure: Vec::new(),
         }
@@ -152,17 +147,34 @@ fn describe(p: &Pick) -> String {
     )
 }
 
+/// The distance, its offsets per axis and what the two faces say.
+fn measurement_ui(ui: &mut egui::Ui, m: &Measurement) {
+    ui.label(RichText::new(format!("{:.3} mm", m.distance)).strong());
+    egui::Grid::new("delta").show(ui, |ui| {
+        for (axis, v) in [("dX", m.delta.x), ("dY", m.delta.y), ("dZ", m.delta.z)] {
+            ui.label(axis);
+            ui.label(RichText::new(format!("{v:+.3} mm")).monospace())
+                .on_hover_text("Second point minus first, in the model's axes");
+            ui.end_row();
+        }
+    });
+    if let Some(r) = m.relation_line("mm") {
+        ui.label(RichText::new(r).strong());
+    }
+}
+
 impl super::Page for Page {
+    fn take_link(&mut self) -> Option<super::Key> {
+        std::mem::take(&mut self.to_settings).then_some(super::Key::Spacemouse)
+    }
+
     fn save(&self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, CAMERA_KEY, &self.view.camera);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
-        let events = self.mouse.poll();
-        self.settings.feed(&events, ui.input(|i| i.time));
-        if !self.settings.calibrating() {
-            self.view
-                .navigate(self.settings.mapping().apply(&self.mouse.axes()));
+        if let Some(nav) = self.puck.borrow().nav() {
+            self.view.navigate(nav);
         }
         let measured = match self.measure.as_slice() {
             [a, b] => Some(Measurement::between(a, b, self.view.scene())),
@@ -207,34 +219,24 @@ impl super::Page for Page {
                 ui.heading("Measure");
                 ui.weak("Click two points; the third click starts again.");
                 if let Some(m) = &measured {
-                    ui.label(RichText::new(format!("{:.3} mm", m.distance)).strong());
-                    egui::Grid::new("delta").show(ui, |ui| {
-                        for (axis, v) in [("dX", m.delta.x), ("dY", m.delta.y), ("dZ", m.delta.z)] {
-                            ui.label(axis);
-                            ui.label(RichText::new(format!("{v:+.3} mm")).monospace())
-                                .on_hover_text("Second point minus first, in the model's axes");
-                            ui.end_row();
-                        }
-                    });
-                    if let Some(r) = m.relation_line("mm") {
-                        ui.label(RichText::new(r).strong());
-                    }
+                    measurement_ui(ui, m);
                 }
 
                 ui.separator();
                 ui.heading("SpaceMouse");
-                let status = self.mouse.status();
+                let status = self.puck.borrow().mouse.status();
                 let color = match status {
                     Status::Connected => ui.visuals().text_color(),
                     _ => ui.visuals().warn_fg_color,
                 };
                 ui.colored_label(color, status.line());
-                egui::CollapsingHeader::new("Settings").show(ui, |ui| {
-                    self.settings.ui(ui, Some(&self.mouse.axes()));
-                });
+                self.to_settings |= ui
+                    .link("Settings are on the SpaceMouse page")
+                    .on_hover_text(
+                        "Show it: the mapping there, saved or not, is the one in use here",
+                    )
+                    .clicked();
             });
-        self.settings.calibration_window(ui.ctx());
-        self.settings.leave_guard(ui.ctx());
 
         egui::CentralPanel::default().show(ui, |ui| {
             let r = self.view.show(ui);

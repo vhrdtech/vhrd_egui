@@ -2428,7 +2428,7 @@ A digital-phosphor scope view made to show what an HDR screen adds (`ve_phosphor
   - `SettingsPanel` (`panel.rs`): Calibrate… (`CalibrateSteps::TwoD` / `Full`), the mapping with a *From* column (user,
     the project's folder, default, changed), the two saves of SPM-6, Reload, and the files found with their keys plus
     the places looked at under a fold.
-  - Users: ve_demo's SpaceMouse and 3D view pages, better_erc_app's footprint review.
+  - Users: ve_demo (one panel for its pages, SPM-12), better_erc_app's footprint review.
   - Limits: no pie slot editor, since no app has one.
   - Tests: unit tests on temp folder trees in `config.rs`; `tests/panel.rs` (kittest).
 - ✅ **SPM-6 save-and-leave-guard**: the panel saves to ~/.config or locally, shows what is unsaved, and asks before a
@@ -2480,6 +2480,13 @@ A digital-phosphor scope view made to show what an HDR screen adds (`ve_phosphor
   - The demo's canvas takes it.
   - Code: `mapping.rs`, `ve_demo/src/pages/spacemouse/mod.rs`.
   - Tests: `tests/convention.rs`.
+- ✅ **SPM-12 one-settings-widget**: ve_demo has one SpaceMouse client and one settings panel, shared by its pages.
+  - The SpaceMouse page shows the panel; the 3D view page shows the status and a link to that page. Both navigate with
+    the mapping in use, unsaved changes included.
+  - The app runs the calibration window and the question on closing once per frame, whichever page shows.
+  - Started when the first of the two pages is made.
+  - Code: `ve_demo/src/pages/puck.rs` (`Puck`), `Start::puck`, `Page::take_link`.
+  - Tests: `ve_demo/tests/it/spacemouse.rs` (the app against a fake spacenavd).
 
 ## 3D view (`V3D`)
 
