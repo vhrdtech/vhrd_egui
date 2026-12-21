@@ -75,6 +75,8 @@ pub struct View {
     list: bool,
     /// Its status light on the rail ([`Self::light`]).
     light: Option<Tone>,
+    /// A tool the host opens by a control of its own, without a toggle on the rail ([`Self::off_rail`]).
+    off_rail: bool,
 }
 
 impl View {
@@ -88,12 +90,20 @@ impl View {
             off: None,
             list: false,
             light: None,
+            off_rail: false,
         }
     }
 
     /// A status light in its rail icon's top corner, in the panel's light style; an unread count wins.
     pub fn light(mut self, tone: Tone) -> Self {
         self.light = Some(tone);
+        self
+    }
+
+    /// As a tool ([`SidePanel::tools`]): it has no toggle at the rail's foot, since the host opens and closes it
+    /// by a control of its own. The rail stays, also with no other tool on it.
+    pub fn off_rail(mut self) -> Self {
+        self.off_rail = true;
         self
     }
 
@@ -361,6 +371,14 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
     pub fn empty(mut self, empty: bool) -> Self {
         self.empty = empty;
         self
+    }
+
+    /// What the hide button of the open tool says: where the tool opens again.
+    pub(crate) fn hide_tip(&self) -> &'static str {
+        match self.tool.and_then(|i| self.tools.get(i)) {
+            Some(v) if v.off_rail => "Hide this tool; the control that opened it shows it again",
+            _ => "Hide this tool; its toggle at the rail's foot shows it again",
+        }
     }
 
     /// The open tool's index and name, while there is a part to draw it.
@@ -642,17 +660,18 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         foot: bool,
         open: bool,
     ) -> Option<ToolPick> {
-        if self.tools.is_empty() {
+        let on_rail: Vec<usize> = (0..self.tools.len())
+            .filter(|&i| !self.tools[i].off_rail)
+            .collect();
+        if on_rail.is_empty() {
             return None;
         }
         let lights = self.settings.lights.unwrap_or(t.chrome.lights);
-        let items: Vec<RailItem<'_>> = self
-            .tools
+        let items: Vec<RailItem<'_>> = on_rail
             .iter()
-            .enumerate()
-            .map(|(i, v)| RailItem {
+            .map(|&i| RailItem {
                 pressed: self.tool == Some(i),
-                ..v.rail_item(false)
+                ..self.tools[i].rail_item(false)
             })
             .collect();
         let foot_room = if foot {
@@ -669,6 +688,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
             &items,
             foot_room,
         )?;
+        let i = *on_rail.get(i)?;
         if self.tool == Some(i) && open {
             return Some(ToolPick::Close);
         }

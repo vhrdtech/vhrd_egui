@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell`, `ve_theme`: `Tab::off_rail` and `View::off_rail`, a docked tool without a toggle on the rail (CHR-37).
+
 ## [0.77.1] - 2026-12-21
 
 ### Fixed

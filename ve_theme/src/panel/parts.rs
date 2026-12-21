@@ -251,7 +251,7 @@ pub(crate) fn header<K: RowKey>(
     let own_left = buttons.right() - (own * size + (own - 1.0) * gap).max(0.0);
     if let Some(name) = tool {
         let room = Rect::from_min_max(buttons.min, pos2(own_left - gap, buttons.bottom()));
-        hide_tool = super::tool::hide_button(ui, t, room, name);
+        hide_tool = super::tool::hide_button(ui, t, room, name, panel.hide_tip());
     }
     if controlled {
         return hide_tool;

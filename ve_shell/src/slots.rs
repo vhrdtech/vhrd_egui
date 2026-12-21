@@ -77,6 +77,8 @@ pub struct Tab {
     pub(crate) body: bool,
     /// The title of the place's own left panel ([`Self::panel`]).
     pub(crate) panel: Option<String>,
+    /// A tool without a toggle on the rail ([`Self::off_rail`]).
+    pub(crate) off_rail: bool,
 }
 
 impl Tab {
@@ -94,6 +96,7 @@ impl Tab {
             group: None,
             body: false,
             panel: None,
+            off_rail: false,
         }
     }
 
@@ -101,6 +104,13 @@ impl Tab {
     /// still picks it, so its content can say what would turn it on.
     pub fn off(mut self, why: impl Into<String>) -> Self {
         self.off = Some(why.into());
+        self
+    }
+
+    /// A tool ([`Slots::tools`]) without a toggle at the rail's foot: a control of the app opens and closes it
+    /// ([`crate::Shell::open_tool`], [`crate::Shell::close_tool`]). It docks, splits and is saved as any other.
+    pub fn off_rail(mut self) -> Self {
+        self.off_rail = true;
         self
     }
 

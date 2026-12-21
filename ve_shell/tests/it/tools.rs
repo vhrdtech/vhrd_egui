@@ -19,6 +19,8 @@ struct Tooled {
     saved_tool: Option<&'static str>,
     /// [`ve_shell::ShellOptions::first_tool`].
     first_tool: Option<&'static str>,
+    /// Both tools without a toggle on the rail ([`Tab::off_rail`]).
+    off_rail: bool,
 }
 
 impl Tooled {
@@ -40,10 +42,13 @@ impl Tooled {
             }
             shell
         });
-        let tools = vec![
+        let mut tools = vec![
             Tab::new("sources", "S", "Sources").summary("Devices and captures"),
             Tab::new("agents", "A", "Agents").count(2),
         ];
+        if self.off_rail {
+            tools = tools.into_iter().map(Tab::off_rail).collect();
+        }
         let mut slots = Slots::new().tools(tools, |ui, id| {
             ui.label(format!("tool {id}"));
         });
@@ -129,6 +134,35 @@ fn a_tool_opens_at_the_rails_foot_and_fills_a_page_without_a_panel() {
     assert!(!shows(&h, "tool agents"), "a second press closes it");
     assert!(!on(&h, "Agents"));
     assert_eq!(shell(&h).tool(), None);
+}
+
+#[test]
+fn a_tool_off_the_rail_docks_as_any_other_and_leaves_the_rail_as_it_is() {
+    let mut on_rail = harness(Tooled::default());
+    let mut h = harness(Tooled {
+        off_rail: true,
+        ..Tooled::default()
+    });
+    assert!(!shows(&h, "Sources") && !shows(&h, "Agents"), "no toggles");
+    let page = rail_item(&h, "Timeline").rect();
+    assert_eq!(page, rail_item(&on_rail, "Timeline").rect(), "the rail");
+
+    crate::click(&mut on_rail, "Sources");
+    h.state_mut()
+        .shell
+        .as_mut()
+        .expect("made in the first frame")
+        .open_tool("sources");
+    h.run();
+    assert_eq!(
+        h.get_by_label("tool sources").rect(),
+        on_rail.get_by_label("tool sources").rect(),
+        "in the same place as from the rail"
+    );
+    crate::click(&mut h, "Hide Sources");
+    assert!(!shows(&h, "tool sources"), "its hide button closes it");
+    assert_eq!(shell(&h).tool(), None);
+    assert_eq!(page, rail_item(&h, "Timeline").rect(), "the rail stays");
 }
 
 #[test]

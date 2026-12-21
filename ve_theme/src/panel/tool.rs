@@ -42,6 +42,7 @@ pub(crate) fn body<K: RowKey>(
     };
     let ToolPart { split, add } = part;
     let id = panel.id.with(("tool", i));
+    let tip = panel.hide_tip();
     if panel.empty {
         let head = Rect::from_min_size(rect.min, vec2(rect.width(), t.chrome.panel_header));
         if parts::header(panel, ui, t, state, head, float_bounds, Some(&name)) {
@@ -67,7 +68,7 @@ pub(crate) fn body<K: RowKey>(
             |ui| {
                 let r = ui.max_rect();
                 let head = Rect::from_min_size(r.min, vec2(r.width(), t.chrome.panel_header));
-                hide = head_bar(ui, t, id, head, &name);
+                hide = head_bar(ui, t, id, head, &name, tip);
                 let below = Rect::from_min_max(pos2(r.left(), head.bottom()), r.max);
                 content(ui, t, below, id, |ui| add(ui, i));
             },
@@ -79,7 +80,7 @@ pub(crate) fn body<K: RowKey>(
 
 /// The tool's head in the split: its name as the panel's title is drawn, and its hide button. Returns whether
 /// the button was pressed.
-fn head_bar(ui: &mut Ui, t: &Tokens, id: Id, rect: Rect, name: &str) -> bool {
+fn head_bar(ui: &mut Ui, t: &Tokens, id: Id, rect: Rect, name: &str, tip: &str) -> bool {
     let size = t.chrome.bar_button;
     let buttons = rect.shrink2(vec2(t.space.s, 0.0));
     let p = ui.painter();
@@ -99,11 +100,11 @@ fn head_bar(ui: &mut Ui, t: &Tokens, id: Id, rect: Rect, name: &str) -> bool {
     );
     let title = ui.interact(title_rect, id.with("title"), Sense::hover());
     title.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, name));
-    hide_button(ui, t, buttons, name)
+    hide_button(ui, t, buttons, name, tip)
 }
 
-/// The hide button at the right end of `buttons`; returns whether it was pressed.
-pub(crate) fn hide_button(ui: &mut Ui, t: &Tokens, buttons: Rect, name: &str) -> bool {
+/// The hide button at the right end of `buttons`, with `tip` on hover; returns whether it was pressed.
+pub(crate) fn hide_button(ui: &mut Ui, t: &Tokens, buttons: Rect, name: &str, tip: &str) -> bool {
     let size = t.chrome.bar_button;
     let mut bar = ui.new_child(
         UiBuilder::new()
@@ -113,14 +114,7 @@ pub(crate) fn hide_button(ui: &mut Ui, t: &Tokens, buttons: Rect, name: &str) ->
             ))
             .layout(Layout::left_to_right(Align::Center)),
     );
-    bar_button(
-        &mut bar,
-        t,
-        "\u{2212}",
-        &format!("Hide {name}"),
-        "Hide this tool; its toggle at the rail's foot shows it again",
-    )
-    .clicked()
+    bar_button(&mut bar, t, "\u{2212}", &format!("Hide {name}"), tip).clicked()
 }
 
 /// Free content in `rect`: scrolled, framed in the panel's ground so the scroll fade blends toward it, each

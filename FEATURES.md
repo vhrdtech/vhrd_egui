@@ -3235,6 +3235,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - The open tool (`Shell::tool`, `open_tool`, `close_tool`) and the split's ratio are saved with the layout. A
     press on a collapsed rail opens the panel; a saved tool that is gone leaves none open. A fresh layout
     opens `ShellOptions::first_tool`.
+  - A tool without a toggle on the rail (`Tab::off_rail`, `View::off_rail`): a control of the app opens and closes
+    it; it docks, splits and is saved as any other.
   - `ve_theme::panel`: `SidePanel::tools`, `tool_ui`, `empty`, `PanelResponse::tool_pick` (`ToolPick`).
   - Code: `ve_shell/src/chrome.rs` (`rail_panel`), `ve_shell/src/slots.rs` (`Slots::tools`, `place_panel`),
     `ve_theme/src/panel/tool.rs`, `ve_theme/src/panel/rail.rs` (`foot_items`, `pressed_plate`). Tests:

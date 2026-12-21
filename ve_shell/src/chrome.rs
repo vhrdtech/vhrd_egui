@@ -527,6 +527,9 @@ fn rail_view(t: &Tab) -> View {
     if let Some(tone) = t.light {
         view = view.light(tone);
     }
+    if t.off_rail {
+        view = view.off_rail();
+    }
     view
 }
 
