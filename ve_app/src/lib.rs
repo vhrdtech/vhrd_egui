@@ -622,7 +622,8 @@ impl Shell {
     /// The open widgets are not touched: the same instances with their state, slots and OS windows. The added
     /// widgets get fresh slots and OS window numbers, so two arrangements made with the same numbers don't
     /// collide, and only they are initialised. An app view open on the page already is not added again. A page's
-    /// root that is a split becomes the first tab of a tabs container, and the first added tab is the active one.
+    /// root that is a split becomes the first tab of a tabs container. The added tab active in `arrangement` is the
+    /// active one, the first added when that one is not added.
     /// A page never shown gets its fresh layout first, as showing it would. A failed arrangement changes nothing.
     pub fn arrange_beside(
         &mut self,

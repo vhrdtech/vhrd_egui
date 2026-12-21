@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_app`: `Shell::arrange_beside` brings the arrangement's active tab to the front, not the first added (CHR-66).
+
 ## [0.76.0] - 2026-12-21
 
 ### Added

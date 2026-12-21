@@ -2706,8 +2706,9 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `Shell::arrange_beside(value)`: adds the tabs and extra OS windows of an arrangement to those open, page by
     page. Open widgets stay the same instances with their state, slots and OS windows; added ones get fresh slot
     and OS window numbers and are the only ones initialised. A root split becomes the first tab of a tabs
-    container; the first added tab is active. An app view open on the page already is not added again (views are
-    one of each). A page never shown gets its fresh layout first. An error changes nothing.
+    container; the added tab active in the arrangement is active, else the first added. An app view open on the
+    page already is not added again (views are one of each). A page never shown gets its fresh layout first. An
+    error changes nothing.
   - `Shell::retain(keep)`: closes the widgets not kept, without asking (a busy widget too, unless kept).
   - Code: `ve_app/src/arrange.rs`, `ve_app/src/lib.rs`. Tests: `ve_app/src/arrange.rs`,
     `ve_app/tests/ui/arrange.rs`.

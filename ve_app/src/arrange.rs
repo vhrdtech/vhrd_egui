@@ -26,6 +26,15 @@ fn tab_roots(tree: &Tree) -> Vec<TileId> {
     }
 }
 
+/// The active tab of the root of `tree`: the active child of a tabs container, else the root alone.
+fn active_tab(tree: &Tree) -> Option<TileId> {
+    let root = tree.root()?;
+    match tree.tiles.get(root) {
+        Some(Tile::Container(Container::Tabs(tabs))) => tabs.active,
+        _ => Some(root),
+    }
+}
+
 /// The widgets of the panes under `id`, in the order of the tiles.
 fn panes_under(tiles: &Tiles<SlotId>, id: TileId, out: &mut Vec<SlotId>) {
     match tiles.get(id) {
@@ -135,7 +144,7 @@ fn cut_tree(tree: &mut Tree, kept: &BTreeSet<SlotId>) {
 /// Adds the widgets, tabs and extra OS windows of `from` to `desk` of `page` in the shell scoped `scope`, leaving
 /// those open as they are. The widgets get fresh slots, the OS windows fresh numbers; an app view open on `desk`
 /// already is not added again. Each added widget goes through `init` first. The main window's root becomes a tabs
-/// container when it is none, and the first added tab is the active one.
+/// container when it is none, and the added tab active in `from` is the active one, else the first added.
 pub(crate) fn add_beside(
     desk: &mut Desk,
     mut from: Desk,
@@ -186,11 +195,19 @@ pub(crate) fn add_beside(
         slots.insert(id, desk.widgets.add_with(slot.widget, slot.frame));
     }
 
-    let added: Vec<TileId> = tab_roots(&from.tree)
-        .into_iter()
-        .filter_map(|tab| copy_tile(&from.tree.tiles, tab, &mut desk.tree.tiles, &slots))
-        .collect();
-    add_tabs(&mut desk.tree, &added);
+    let front = active_tab(&from.tree);
+    let mut added = Vec::new();
+    let mut active = None;
+    for tab in tab_roots(&from.tree) {
+        let Some(copy) = copy_tile(&from.tree.tiles, tab, &mut desk.tree.tiles, &slots) else {
+            continue;
+        };
+        if front == Some(tab) {
+            active = Some(copy);
+        }
+        added.push(copy);
+    }
+    add_tabs(&mut desk.tree, &added, active);
 
     for (n, mut tree) in from.extra {
         let Some(m) = viewports.get(&n) else {
@@ -257,10 +274,10 @@ fn copy_tile(
     }
 }
 
-/// Adds the tiles `added` (already in `tree`'s tiles) as tabs of `tree`'s root, the first of them active; a root
-/// that is no tabs container becomes the first tab of a new one.
-fn add_tabs(tree: &mut Tree, added: &[TileId]) {
-    let Some(first) = added.first() else {
+/// Adds the tiles `added` (already in `tree`'s tiles) as tabs of `tree`'s root, `active` the active one, else the
+/// first of them; a root that is no tabs container becomes the first tab of a new one.
+fn add_tabs(tree: &mut Tree, added: &[TileId], active: Option<TileId>) {
+    let Some(active) = active.or_else(|| added.first().copied()) else {
         return;
     };
     let root = match tree.root() {
@@ -278,7 +295,7 @@ fn add_tabs(tree: &mut Tree, added: &[TileId]) {
     tree.root = Some(root);
     if let Some(Tile::Container(Container::Tabs(tabs))) = tree.tiles.get_mut(root) {
         tabs.children.extend_from_slice(added);
-        tabs.set_active(*first);
+        tabs.set_active(active);
     }
 }
 
@@ -447,6 +464,47 @@ mod tests {
             panic!("the root is tabs");
         };
         assert_eq!(root.active, Some(roots[1]), "the first added tab is active");
+    }
+
+    /// Makes the root tab holding the view `key` the active one.
+    fn bring_to_front(desk: &mut Desk, key: &str) {
+        let tab = tab_roots(&desk.tree)
+            .into_iter()
+            .find(|t| panes(desk, &desk.tree, *t) == [key])
+            .expect("a tab of its own");
+        let root = desk.tree.root().expect("root");
+        let Some(Tile::Container(Container::Tabs(tabs))) = desk.tree.tiles.get_mut(root) else {
+            panic!("the root is tabs");
+        };
+        tabs.set_active(tab);
+    }
+
+    /// The view keys of the active root tab of `desk`.
+    fn front(desk: &Desk) -> Vec<String> {
+        let tab = super::active_tab(&desk.tree).expect("an active tab");
+        panes(desk, &desk.tree, tab)
+    }
+
+    #[test]
+    fn the_tab_active_in_the_arrangement_stays_active() {
+        let mut open = desk(Layout::Tabs(vec![Layout::View("a")]));
+        let mut from = desk(Layout::Tabs(vec![Layout::View("b"), Layout::View("c")]));
+        bring_to_front(&mut from, "c");
+        add_beside(&mut open, from, None, "p", |_| {});
+        assert_eq!(front(&open), ["c"]);
+    }
+
+    #[test]
+    fn the_first_added_tab_is_active_when_the_active_one_is_gone() {
+        let mut open = desk(Layout::Tabs(vec![Layout::View("a")]));
+        let mut from = desk(Layout::Tabs(vec![
+            Layout::View("b"),
+            Layout::View("c"),
+            Layout::View("a"),
+        ]));
+        bring_to_front(&mut from, "a");
+        add_beside(&mut open, from, None, "p", |_| {});
+        assert_eq!(front(&open), ["b"], "a is open already, so not added");
     }
 
     #[test]
