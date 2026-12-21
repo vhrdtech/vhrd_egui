@@ -37,6 +37,10 @@ mod views;
 #[path = "ui/owners.rs"]
 mod owners;
 
+/// The LED on a tile's tab (WID-14).
+#[path = "ui/led.rs"]
+mod led;
+
 /// An arrangement taken from one shell and applied to another.
 #[path = "ui/arrange.rs"]
 mod arrange;

@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_app`: a tab's LED shows its text and the help cursor under the pointer, its × only "Close" (WID-14).
+- `ve_frame`: `header_led` shows the help cursor (WID-14).
+
 ## [0.77.0] - 2026-12-21
 
 ### Changed
