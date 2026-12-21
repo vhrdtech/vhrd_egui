@@ -17,7 +17,7 @@ egui.workspace = true
 vc_settings.workspace = true
 # Layered::set takes any value the setting's type serializes
 serde.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.74", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.75", default-features = false }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
@@ -27,7 +27,7 @@ egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 schemars = { workspace = true, features = ["derive"] }
 # a scratch home for the user's file
 tempfile.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.74" }
+ve_theme = { path = "../ve_theme", version = "0.75" }
 
 [[test]]
 name = "it"

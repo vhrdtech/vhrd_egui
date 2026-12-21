@@ -14,7 +14,7 @@ workspace = true
 
 [dependencies]
 # state.toml, release.toml and the trial, shared with the launcher
-ve_launch = { path = "../ve_launch", version = "0.74" }
+ve_launch = { path = "../ve_launch", version = "0.75" }
 # the manifest's signature (CHR-47): minisign Ed25519, no dependencies of its own
 minisign-verify.workspace = true
 semver.workspace = true

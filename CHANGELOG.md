@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-21
+
 ### Added
 
 - `ve_app`: a band in the owner's colour on each tile's tab or header while several owners have tiles open (CHR-64).
