@@ -171,7 +171,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     `egui_kittest::wgpu::create_render_state`) jumps to a null pointer in libvulkan, with Mesa and the NVIDIA
     ICD.
   - `ve_dash`'s `ui` binary segfaults in 7 to 10 runs of 20 under `cargo test`, after every test reported ok;
-    nextest (a process per test) does not race.
+    nextest (a process per test) does not race. `ve_demo`'s `it` binary crashes the same way in 2 runs of 5
+    (main at 0.74.0), which fails `just test`.
   - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
     crate.
 - ✅ **PLT-16 snapshots-alone-and-workspace**: a crate's kittest snapshots come out the same tested alone
