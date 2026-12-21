@@ -88,11 +88,17 @@ impl State {
     pub(crate) fn new(options: &ShellOptions) -> Self {
         Self {
             version: (SHELL_VERSION, options.layout_version),
-            side_panel: ve_theme::panel::SidePanelState::docked(ve_theme::panel::Side::Left),
+            side_panel: ve_theme::panel::SidePanelState {
+                shown: options.panels_shown[0],
+                ..ve_theme::panel::SidePanelState::docked(ve_theme::panel::Side::Left)
+            },
             left_tab: None,
             place: None,
             tool: options.first_tool.clone(),
-            right_panel: right_panel_state(),
+            right_panel: ve_theme::panel::SidePanelState {
+                shown: options.panels_shown[1],
+                ..right_panel_state()
+            },
             splits: BTreeMap::new(),
             top_bar: top_bar_settings(),
             bottom_bar: ve_dash::BarSettings::default(),

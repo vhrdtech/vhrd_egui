@@ -5,6 +5,7 @@ use egui::{Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_shell::{Load, MemoryStorage, Save};
+use ve_theme::panel::Shown;
 
 use crate::review::options;
 use crate::{App, harness, harness_with};
@@ -84,4 +85,40 @@ fn unknown_fields_are_skipped_and_an_unreadable_save_starts_fresh() {
         right_panel_shown(&restored(broken, options())),
         "fresh after an unreadable save"
     );
+}
+
+fn panels_shown(h: &Harness<'_, App>) -> (Shown, Shown) {
+    let shell = &h.state().review().shell;
+    (
+        shell.left_panel_state().shown,
+        shell.right_panel_state().shown,
+    )
+}
+
+/// A fresh layout takes the panels' state from `ShellOptions::panels_shown` (CHR-62).
+#[test]
+fn a_fresh_layout_shows_the_panels_as_the_options_say() {
+    let h = harness_with(
+        options().panels_shown(Shown::Rail, Shown::Hidden),
+        None,
+        vec2(1600.0, 900.0),
+        Theme::Dark,
+    );
+    assert_eq!(panels_shown(&h), (Shown::Rail, Shown::Hidden));
+    assert!(!right_panel_shown(&h), "the right panel is hidden");
+    assert_eq!(
+        panels_shown(&harness()),
+        (Shown::Open, Shown::Open),
+        "both open by default"
+    );
+}
+
+/// A saved layout keeps its own panels whatever `ShellOptions::panels_shown` says (CHR-62).
+#[test]
+fn a_saved_layout_keeps_its_panels_over_the_options() {
+    let h = restored(
+        saved_with_the_right_panel_hidden(),
+        options().panels_shown(Shown::Hidden, Shown::Hidden),
+    );
+    assert_eq!(panels_shown(&h), (Shown::Open, Shown::Rail));
 }

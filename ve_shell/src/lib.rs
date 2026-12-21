@@ -151,6 +151,9 @@ pub struct ShellOptions {
     pub side_panel_title: String,
     /// The id of the tool ([`Slots::tools`]) a fresh layout opens; a saved layout keeps its own.
     pub first_tool: Option<String>,
+    /// How much of the left and the right side panel a fresh layout shows (CHR-62); a saved layout keeps its own.
+    /// Both open by default.
+    pub panels_shown: [ve_theme::panel::Shown; 2],
     /// Contents of the right side panel; [`Slots::right`] gives it per frame instead.
     pub right_panel: Option<UiFn>,
     /// The right side panel's title.
@@ -224,6 +227,7 @@ impl ShellOptions {
             side_panel: None,
             side_panel_title: String::new(),
             first_tool: None,
+            panels_shown: [ve_theme::panel::Shown::Open; 2],
             right_panel: None,
             right_panel_title: String::new(),
             slot_panels: [false; 2],
@@ -311,6 +315,17 @@ impl ShellOptions {
     /// See [`Self::first_tool`].
     pub fn first_tool(mut self, id: impl Into<String>) -> Self {
         self.first_tool = Some(id.into());
+        self
+    }
+
+    /// See [`Self::panels_shown`]: such as `(Shown::Rail, Shown::Hidden)` for the left panel as its rail and the
+    /// right one hidden.
+    pub fn panels_shown(
+        mut self,
+        left: ve_theme::panel::Shown,
+        right: ve_theme::panel::Shown,
+    ) -> Self {
+        self.panels_shown = [left, right];
         self
     }
 

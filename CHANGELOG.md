@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell`, `ve_app`: `ShellOptions::panels_shown`, how much of each side panel a fresh layout shows (CHR-62).
+
 ## [0.73.0] - 2026-12-20
 
 ### Added

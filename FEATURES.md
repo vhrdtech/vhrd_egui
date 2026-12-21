@@ -2666,6 +2666,11 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `by_chord_in`, `bound_to`, `get`, `iter`.
   - Code: `ve_basics/src/actions/`. Tests: `ve_basics/src/actions/tests/` (`chords.rs`, `declare.rs`, `dispatch.rs`,
     `focus.rs`, `keymap.rs`, `lookup.rs`, `save.rs`).
+- ✅ **CHR-62 panels-shown**: the app picks how much of each side panel a fresh layout shows: open, rail or hidden.
+  - `ShellOptions::panels_shown(left, right)` (also on `ve_app::ShellOptions`), both open by default. A saved layout
+    keeps its own panels.
+  - Code: `ve_shell/src/state.rs` (`State::new`). Tests: `ve_shell/tests/it/storage.rs`
+    (`a_fresh_layout_shows_the_panels_as_the_options_say`, `a_saved_layout_keeps_its_panels_over_the_options`).
 - ✅ **CHR-60 badge-extra**: another crate adds to the top bar's build badge, such as an updater's state.
   - `TopBar::badge_extra(BadgeExtra)`: `tag` follows the version in the badge ("0.28.1 · beta"); `mark` puts an
     info dot before the version, its meaning first in the badge's hover; `beside(width, add)` draws a part right of

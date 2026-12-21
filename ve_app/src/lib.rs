@@ -192,6 +192,7 @@ impl ShellOptions {
         layout_version(version: u32);
         slot_panels(left: bool, right: bool);
         first_tool(id: impl Into<String>);
+        panels_shown(left: ve_theme::panel::Shown, right: ve_theme::panel::Shown);
         recorder(recorder: Recorder);
         readout(readout: Readout);
         frame_readout(on: bool);
