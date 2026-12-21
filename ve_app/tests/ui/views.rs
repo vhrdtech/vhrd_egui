@@ -13,7 +13,9 @@ use std::collections::BTreeMap;
 use ve_app::prelude::Owner;
 use ve_app::{Layout, Shell, ShellOptions, Slots, ViewInfo, Views};
 use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
+use ve_widget::FrameSpec;
 use ve_widget::context::Context;
+use ve_widget::ve_frame::Status;
 
 use crate::{click, fixed, hover};
 
@@ -66,6 +68,8 @@ pub(crate) struct Board {
     cost: Option<(ManualClock, Duration)>,
     /// The owner of each view (CHR-64), by key.
     pub(crate) owners: BTreeMap<&'static str, Owner>,
+    /// The LED of each view, by key.
+    pub(crate) leds: BTreeMap<&'static str, (Status, String)>,
 }
 
 impl Views for Board {
@@ -88,6 +92,13 @@ impl Views for Board {
 
     fn owner(&self, key: &str) -> Option<Owner> {
         self.owners.get(key).cloned()
+    }
+
+    fn frame_spec(&self, key: &str) -> FrameSpec {
+        FrameSpec {
+            led: self.leds.get(key).cloned(),
+            ..FrameSpec::default()
+        }
     }
 }
 

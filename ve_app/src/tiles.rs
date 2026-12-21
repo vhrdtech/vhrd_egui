@@ -239,6 +239,9 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         if drawn.close && self.on_tab_close(tiles, tile_id) {
             tiles.remove(tile_id);
         }
+        if drawn.on_part {
+            return drawn.response;
+        }
         let why = band.map(|(_, why)| why);
         self.tab_hover(tiles, tile_id, drawn.response, why.as_deref())
     }

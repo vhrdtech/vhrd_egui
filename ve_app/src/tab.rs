@@ -57,6 +57,8 @@ pub(crate) struct Tab<'a> {
 pub(crate) struct Drawn {
     pub(crate) response: Response,
     pub(crate) close: bool,
+    /// The pointer is on the tab's LED or ×, which has a tooltip of its own: the tab shows none beside it.
+    pub(crate) on_part: bool,
 }
 
 /// Draw `tab` at the cursor of the bar's tab strip, as tall as the bar.
@@ -83,9 +85,13 @@ pub(crate) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Drawn {
     response.widget_info(|| {
         WidgetInfo::selected(WidgetType::Button, ui.is_enabled(), tab.active, &title)
     });
-    let mut close = false;
+    let (mut close, mut on_part) = (false, false);
     if !ui.is_rect_visible(rect) || tab.dragged {
-        return Drawn { response, close };
+        return Drawn {
+            response,
+            close,
+            on_part,
+        };
     }
     let lit = tab.active || response.hovered();
     if response.hovered() && !tab.active {
@@ -106,7 +112,7 @@ pub(crate) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Drawn {
                 .max_rect(led)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        header_led(&mut child, &theme, status, why);
+        on_part = header_led(&mut child, &theme, status, why).hovered();
         x += LED_W;
     }
     let ink = if lit { theme.text } else { theme.text_muted };
@@ -136,9 +142,14 @@ pub(crate) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Drawn {
             .line_segment([x.left_top(), x.right_bottom()], stroke);
         ui.painter()
             .line_segment([x.right_top(), x.left_bottom()], stroke);
+        on_part |= r.hovered();
         close = r.clicked() || response.clicked_by(egui::PointerButton::Middle);
     }
-    Drawn { response, close }
+    Drawn {
+        response,
+        close,
+        on_part,
+    }
 }
 
 /// What follows the pointer while a tab is dragged: its title on a raised card.

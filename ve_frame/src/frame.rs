@@ -1978,7 +1978,7 @@ pub fn title_font() -> FontId {
 }
 
 /// The header's LED, for a place that shows it in place of the header (a tab): its dot, `why` as its tooltip
-/// and its accessible name.
+/// and its accessible name, and the help cursor over it.
 pub fn header_led(ui: &mut Ui, theme: &Theme, status: Status, why: &str) -> Response {
     let r = ui.add(
         StatusLight::dot_only(status)
@@ -1987,7 +1987,7 @@ pub fn header_led(ui: &mut Ui, theme: &Theme, status: Status, why: &str) -> Resp
     );
     let label = format!("status: {why}");
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label.clone()));
-    r.on_hover_text(why)
+    r.on_hover_cursor(egui::CursorIcon::Help).on_hover_text(why)
 }
 
 /// The frame's own width around a body `body_width` wide (padding and border, no sides): what a layout adds to

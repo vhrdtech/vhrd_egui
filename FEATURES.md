@@ -365,10 +365,12 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     when it can close, and a `focus` bar under the active one when the bar holds several.
   - Right of the tabs: the active widget's header items, ⓘ, size switches, overflow warning and ☰
     (`WidgetFrame::show_controls`), then the ➕ open-widget menu in the header's button look.
+  - Under the pointer the LED shows its text and the help cursor, the × its "Close"; the tab's own tooltip and grab
+    cursor show on the rest of the tab only.
   - In a tile the frame leaves its header out (`WidgetFrame::header_shown`); floating, it keeps it.
   - Code: `ve_app/src/tab.rs`, `ve_app/src/tiles.rs` (`Spec`, `Pass::tab_ui`, `top_bar_right_ui`).
-  - Tests: `ve_app/tests/ui.rs` (`a_tiled_widget_has_one_row_of_chrome`), snapshots `shell`,
-    `shell_tokyo_night`.
+  - Tests: `ve_app/tests/ui.rs` (`a_tiled_widget_has_one_row_of_chrome`), `ve_app/tests/ui/led.rs`, snapshots
+    `shell`, `shell_tokyo_night`.
 - ✅ **WID-15 tiles-per-page**: each page (a place of `Slots::nav`) has a desk of its own: widgets, the main
   window's tiles, its floating windows and its other OS windows.
   - The desk of a page is made from `ShellOptions::page_layout(place, layout)`, else `default_layout`, the first
