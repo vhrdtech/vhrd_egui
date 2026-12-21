@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-21
+
 ### Changed
 
 - `ve_self_update`: **Breaking:** `Config::launcher_file`; a release marked good replaces the launcher in the install's root (CHR-51).

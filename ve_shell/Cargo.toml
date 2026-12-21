@@ -22,14 +22,14 @@ serde_json.workspace = true
 web-time.workspace = true
 # the Debug window's calls in flight and the calls a slow frame started (CHR-61)
 im_promise.workspace = true
-ve_basics = { path = "../ve_basics", version = "0.76" }
-ve_dash = { path = "../ve_dash", version = "0.76", features = ["serde"] }
-ve_theme = { path = "../ve_theme", version = "0.76", features = ["serde"] }
-ve_os = { path = "../ve_os", version = "0.76", features = ["egui"] }
+ve_basics = { path = "../ve_basics", version = "0.77" }
+ve_dash = { path = "../ve_dash", version = "0.77", features = ["serde"] }
+ve_theme = { path = "../ve_theme", version = "0.77", features = ["serde"] }
+ve_os = { path = "../ve_os", version = "0.77", features = ["egui"] }
 # the texts of the Debug window's calls section (CHR-61)
-ve_i18n = { path = "../ve_i18n", version = "0.76" }
+ve_i18n = { path = "../ve_i18n", version = "0.77" }
 # only the session detection; without its features it pulls no eframe (CHR-14)
-ve_native = { path = "../ve_native", version = "0.76", default-features = false }
+ve_native = { path = "../ve_native", version = "0.77", default-features = false }
 
 [dev-dependencies]
 # the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)
