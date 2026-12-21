@@ -8,6 +8,9 @@ use egui_kittest::kittest::Queryable;
 use std::time::Duration;
 use ve_app::ve_shell::{Load, MemoryStorage};
 
+use std::collections::BTreeMap;
+
+use ve_app::prelude::Owner;
 use ve_app::{Layout, Shell, ShellOptions, Slots, ViewInfo, Views};
 use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_widget::context::Context;
@@ -36,7 +39,7 @@ const VIEWS: &[ViewInfo] = &[
 ];
 
 /// Alpha and Beta side by side, Gamma across the whole width under them.
-fn options() -> ShellOptions {
+pub(crate) fn options() -> ShellOptions {
     fixed(
         ShellOptions::new("Views", ve_basics::build_info!())
             .views(VIEWS)
@@ -57,10 +60,12 @@ fn options() -> ShellOptions {
 
 /// The app's state: not `Send` (an `Rc`), as a UI-thread state is.
 #[derive(Default)]
-struct Board {
+pub(crate) struct Board {
     count: std::rc::Rc<std::cell::Cell<u32>>,
     /// Drawing a view moves this clock on so long (CHR-32).
     cost: Option<(ManualClock, Duration)>,
+    /// The owner of each view (CHR-64), by key.
+    pub(crate) owners: BTreeMap<&'static str, Owner>,
 }
 
 impl Views for Board {
@@ -80,16 +85,20 @@ impl Views for Board {
             }
         };
     }
+
+    fn owner(&self, key: &str) -> Option<Owner> {
+        self.owners.get(key).cloned()
+    }
 }
 
-struct Host {
+pub(crate) struct Host {
     shell: Option<Shell>,
-    board: Board,
+    pub(crate) board: Board,
     load: Option<MemoryStorage>,
 }
 
 impl Host {
-    fn shell(&self) -> &Shell {
+    pub(crate) fn shell(&self) -> &Shell {
         self.shell.as_ref().expect("built in the first frame")
     }
 }
@@ -98,7 +107,7 @@ fn harness(load: Option<MemoryStorage>) -> Harness<'static, Host> {
     harness_with(options(), Board::default(), load)
 }
 
-fn harness_with(
+pub(crate) fn harness_with(
     options: ShellOptions,
     board: Board,
     load: Option<MemoryStorage>,

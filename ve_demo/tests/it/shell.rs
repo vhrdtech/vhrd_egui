@@ -210,6 +210,34 @@ fn the_tiles_page_shows_the_shells_tiles() {
     assert!(!drawn(&h, Key::Bits), "and nothing of the page left");
 }
 
+/// The tiles page opens widgets of two projects: their tabs carry owner bands, named in the tab's tooltip
+/// (CHR-64). Moved into one project, the bands go.
+#[test]
+fn the_tiles_page_bands_the_tabs_of_two_projects() {
+    let mut h = app(Some(Key::Tiles));
+    // The Beta wave sits alone at the right: its tab and its picker are the rightmost of their names.
+    let rightmost =
+        |h: &Harness<'_, ve_demo::App>, label: &str, act: fn(&egui_kittest::Node<'_>)| {
+            let node = h
+                .query_all_by_label_contains(label)
+                .max_by(|a, b| a.rect().center().x.total_cmp(&b.rect().center().x))
+                .unwrap_or_else(|| panic!("no {label}"));
+            act(&node);
+        };
+    rightmost(&h, "Wave", |n| n.hover());
+    h.run_steps(4);
+    h.get_by_label_contains("Belongs to project Beta");
+
+    rightmost(&h, "Alpha", |n| n.click());
+    h.run_steps(4);
+    rightmost(&h, "Wave", |n| n.hover());
+    h.run_steps(4);
+    assert!(
+        h.query_by_label_contains("Belongs to").is_none(),
+        "one project left: no band"
+    );
+}
+
 /// The top bar page changes the window's own bar, and follows a change made elsewhere (the Settings window).
 #[test]
 fn the_top_bar_page_drives_the_shells_own_bar() {

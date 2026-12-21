@@ -9,6 +9,7 @@ pub use ve_macro::svt;
 use egui::{Id, Ui, WidgetText};
 use erased_serde::{Deserializer, Serialize};
 
+pub use ve_frame::Owner;
 use ve_frame::{Height, Size, SizeHints, Status};
 
 use crate::context::Context;
@@ -66,6 +67,13 @@ pub trait Widget {
     /// default.
     fn frame_spec(&self) -> FrameSpec {
         FrameSpec::default()
+    }
+
+    /// What the widget belongs to, such as the project it shows. While widgets of more than one owner are open,
+    /// the host draws a band in the owner's colour on the widget's tab or header (CHR-64). Asked every frame;
+    /// `None`, the default, for a widget of no owner.
+    fn owner(&self) -> Option<Owner> {
+        None
     }
 
     /// Return whether tile or window containing this widget is currently closeable.

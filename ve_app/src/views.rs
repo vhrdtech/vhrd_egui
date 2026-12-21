@@ -8,7 +8,7 @@
 use egui::{Ui, WidgetText};
 use serde::{Deserialize, Serialize};
 use ve_widget::context::Context;
-use ve_widget::{FrameSpec, Widget};
+use ve_widget::{FrameSpec, Owner, Widget};
 
 /// One of the app's views, named in [`crate::ShellOptions::views`].
 #[derive(Debug)]
@@ -32,6 +32,12 @@ pub trait Views {
     fn frame_spec(&self, key: &str) -> FrameSpec {
         let _ = key;
         FrameSpec::default()
+    }
+
+    /// What the view `key` belongs to, as [`Widget::owner`] says it for a widget (CHR-64); `None` by default.
+    fn owner(&self, key: &str) -> Option<Owner> {
+        let _ = key;
+        None
     }
 }
 

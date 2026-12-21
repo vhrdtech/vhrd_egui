@@ -33,6 +33,10 @@ mod chrome;
 #[path = "ui/views.rs"]
 mod views;
 
+/// The owner bands on the views' tabs (CHR-64).
+#[path = "ui/owners.rs"]
+mod owners;
+
 /// Pages with tiles of their own (WID-15).
 #[path = "ui/pages.rs"]
 mod pages;

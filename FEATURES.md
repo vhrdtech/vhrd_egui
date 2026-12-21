@@ -2677,6 +2677,18 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `by_chord_in`, `bound_to`, `get`, `iter`.
   - Code: `ve_basics/src/actions/`. Tests: `ve_basics/src/actions/tests/` (`chords.rs`, `declare.rs`, `dispatch.rs`,
     `focus.rs`, `keymap.rs`, `lookup.rs`, `save.rs`).
+- ✅ **CHR-64 owner-band**: each tile's tab or header carries a band in its owner's colour while tiles of more than one
+  owner (project, session) are open; with one owner, none.
+  - A widget names its owner with `Widget::owner` (per instance, so two projects' widgets of one type differ), an
+    app view with `Views::owner(key)`: `ve_frame::Owner` (key, name, optional colour). Asked every frame.
+  - Colour: the owner's own, else `ve_theme::Palette::owner(turn)`, the categorical colours in turn. An owner keeps
+    its turn while it has tiles open; a freed turn goes to the next new owner.
+  - The band runs along the tab's top edge (a floating or alone frame's header: `WidgetFrame::band`); the tab's
+    tooltip names the owner. `Shell::owner_band` gives the colour for the app's own lists.
+  - The ve_demo tiles page: each widget picks project Alpha or Beta.
+  - Code: `ve_app/src/owners.rs`, `ve_app/src/tab.rs`, `ve_frame/src/band.rs`. Tests: `ve_app/src/owners.rs`,
+    `ve_app/tests/ui/owners.rs` (rendered band pixels), `ve_demo/tests/it/shell.rs`
+    (`the_tiles_page_bands_the_tabs_of_two_projects`).
 - ✅ **CHR-62 panels-shown**: the app picks how much of each side panel a fresh layout shows: open, rail or hidden.
   - `ShellOptions::panels_shown(left, right)` (also on `ve_app::ShellOptions`), both open by default. A saved layout
     keeps its own panels.

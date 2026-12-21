@@ -145,6 +145,7 @@ pub struct WidgetFrame<'a> {
     title: String,
     id_salt: Option<Id>,
     led: Option<(Status, String)>,
+    band: Option<(Color32, String)>,
     about: String,
     info: Option<UiFn<'a>>,
     sizes: Option<SizeHints>,
@@ -188,6 +189,7 @@ impl<'a> WidgetFrame<'a> {
             title: title.into(),
             id_salt: None,
             led: None,
+            band: None,
             about: String::new(),
             info: None,
             sizes: None,
@@ -232,6 +234,13 @@ impl<'a> WidgetFrame<'a> {
     /// carries it.
     pub fn led(mut self, status: Status, why: impl Into<String>) -> Self {
         self.led = Some((status, why.into()));
+        self
+    }
+
+    /// A thin band in `color` along the top of the header, `why` its tooltip: the owner the widget belongs to
+    /// (CHR-64, [`crate::Owner`]). Not drawn without a header ([`Self::header_shown`]).
+    pub fn band(mut self, color: Color32, why: impl Into<String>) -> Self {
+        self.band = Some((color, why.into()));
         self
     }
 
@@ -1316,6 +1325,9 @@ impl<'a> WidgetFrame<'a> {
         }
         if let Some((status, why)) = self.led {
             header_led(&mut h, theme, status, &why);
+        }
+        if let Some((color, why)) = &self.band {
+            crate::paint_band(ui, ui.id(), rect, *color, why);
         }
         let title = self.title;
         let title_shown = self.title_shown;

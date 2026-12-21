@@ -1,6 +1,7 @@
 //! The tiles page (WID-14): the `ve_app` shell's own tiles of widgets in the centre, each tile with the frame
 //! header as its tab bar. Two small widgets fill them: a load meter (`ve_dash::Meter`) and a wave
-//! (`ve_dash::Sparkline`), each with an LED, an ⓘ and three sizes.
+//! (`ve_dash::Sparkline`), each with an LED, an ⓘ and three sizes. Each belongs to a project, picked in its
+//! body: while widgets of both projects are open, each tab carries a band in its project's colour (CHR-64).
 //!
 //! Run: `cargo run -p ve_demo -- --page tiles`
 
@@ -14,17 +15,58 @@ impl super::Page for Page {
     fn ui(&mut self, _ui: &mut egui::Ui) {}
 }
 
-/// The tiles a fresh start shows: two widgets as tabs of one tile, a third alone beside them, so both forms of
-/// the tab bar show.
+/// The tiles a fresh start shows: two widgets of project Alpha as tabs of one tile, a third of project Beta alone
+/// beside them, so both forms of the tab bar and both owner bands show.
 pub fn default_layout() -> ve_app::Layout {
     use ve_app::Layout;
+    let beta = Wave {
+        project: Project::Beta,
+        ..Wave::default()
+    };
     Layout::Horizontal(vec![
         (
             1.0,
             Layout::tabs_of(vec![Box::new(Load::default()), Box::new(Wave::default())]),
         ),
-        (1.0, Layout::Widget(Box::new(Wave::default()))),
+        (1.0, Layout::Widget(Box::new(beta))),
     ])
+}
+
+/// The project a demo widget belongs to: its owner band (CHR-64).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Project {
+    #[default]
+    Alpha,
+    Beta,
+}
+
+impl Project {
+    const ALL: [Self; 2] = [Self::Alpha, Self::Beta];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Alpha => "Alpha",
+            Self::Beta => "Beta",
+        }
+    }
+
+    fn owner(self) -> Owner {
+        Owner::new(self.name(), format!("project {}", self.name()))
+    }
+
+    /// The picker in the widget's body.
+    fn ui(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.weak("Project");
+            for p in Self::ALL {
+                ui.selectable_value(self, p, p.name())
+                    .on_hover_text(format!(
+                        "Move this widget to project {}: its tab takes that project's band",
+                        p.name()
+                    ));
+            }
+        });
+    }
 }
 
 const LOAD_INFO: WidgetInfo = WidgetInfo {
@@ -42,11 +84,16 @@ const LOAD_WARN: f32 = 0.8;
 #[derive(Serialize, Deserialize)]
 pub struct Load {
     load: f32,
+    #[serde(default)]
+    project: Project,
 }
 
 impl Default for Load {
     fn default() -> Self {
-        Self { load: 0.42 }
+        Self {
+            load: 0.42,
+            project: Project::default(),
+        }
     }
 }
 
@@ -84,6 +131,13 @@ impl Widget for Load {
                 });
             }
         }
+        if size != Size::Min {
+            self.project.ui(ui);
+        }
+    }
+
+    fn owner(&self) -> Option<Owner> {
+        Some(self.project.owner())
     }
 
     fn frame_spec(&self) -> FrameSpec {
@@ -117,11 +171,16 @@ const WAVE_SAMPLES: usize = 64;
 #[derive(Serialize, Deserialize)]
 pub struct Wave {
     hz: f32,
+    #[serde(default)]
+    project: Project,
 }
 
 impl Default for Wave {
     fn default() -> Self {
-        Self { hz: 0.5 }
+        Self {
+            hz: 0.5,
+            project: Project::default(),
+        }
     }
 }
 
@@ -154,8 +213,13 @@ impl Widget for Wave {
         if size != Size::Min {
             ui.add(egui::Slider::new(&mut self.hz, 0.1..=2.0).suffix(" Hz"))
                 .on_hover_text("The wave's frequency");
+            self.project.ui(ui);
         }
         ui.ctx().request_repaint();
+    }
+
+    fn owner(&self) -> Option<Owner> {
+        Some(self.project.owner())
     }
 
     fn frame_spec(&self) -> FrameSpec {

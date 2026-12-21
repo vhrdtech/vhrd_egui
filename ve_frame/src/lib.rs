@@ -21,6 +21,8 @@
 //!
 //! - The edge ([`WidgetFrame::edge`], [`Edge`]): the plain border, or one lit by a glow that follows the
 //!   pointer, runs round or stays at a corner ([`GlowMode`]).
+//! - The owner band ([`WidgetFrame::band`], [`Owner`]): a thin strip in the colour of what the widget belongs
+//!   to, along the top of the header.
 //! - The app's own UI ([`WidgetFrame::header_item`], [`WidgetFrame::menu`], footer and sides): the frame
 //!   gives it room and knows nothing of what it is (README "The app's own UI in the frame").
 //!
@@ -50,6 +52,7 @@
 //!
 //! Try everything: `cargo run -p ve_demo -- --page frames`.
 
+mod band;
 mod dock;
 mod edge;
 mod frame;
@@ -62,6 +65,7 @@ mod size;
 mod state;
 mod switch;
 
+pub use band::{BAND_H, Owner, paint_band};
 pub use dock::{Applied, Dock, Slot, SlotId};
 pub use edge::{Edge, GLOW_W, GlowMode};
 pub use frame::{

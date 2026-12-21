@@ -4,10 +4,11 @@ use egui::{Color32, Id, Response, Sense, Stroke, Ui, UiKind, WidgetText, vec2};
 use egui_tiles::{SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse};
 use ve_basics::perf::Recorder;
 use ve_frame::{FrameAction, Moves, Slot, SlotId, ViewportSlot, WidgetFrame};
-use ve_theme::UiExt;
+use ve_theme::{Tokens, UiExt};
 use ve_widget::context::Context;
 use ve_widget::{FrameSpec, Widget, WidgetInfo};
 
+use crate::owners::{self, Owners};
 use crate::tab;
 
 use crate::state::{Tree, Widgets};
@@ -29,6 +30,8 @@ pub(crate) struct Behavior {
     pub(crate) open_request: Option<(Pick, Option<TileId>, ViewportSlot)>,
     /// The shell's scope (CHR-39), keeping its widgets' ids apart from another shell's.
     pub(crate) scope: Option<String>,
+    /// The owners of the open widgets and their bands (CHR-64), updated at the start of each frame.
+    pub(crate) owners: Owners,
 }
 
 impl Behavior {
@@ -56,6 +59,7 @@ impl Behavior {
             views,
             open_request: None,
             scope,
+            owners: Owners::default(),
         }
     }
 
@@ -112,6 +116,30 @@ pub(crate) struct Pass<'a> {
 }
 
 impl Pass<'_> {
+    /// The owner band of `widget` in `ui`'s theme, with its tooltip (CHR-64).
+    fn band(&self, ui: &Ui, widget: &dyn Widget) -> Option<(Color32, String)> {
+        band(&self.behavior.owners, &*self.views, ui, widget)
+    }
+
+    /// The tab's tooltip: what dragging does, whether it can close, and the owner it belongs to.
+    fn tab_hover(
+        &self,
+        tiles: &Tiles<SlotId>,
+        tile_id: TileId,
+        response: Response,
+        owner: Option<&str>,
+    ) -> Response {
+        let text = if self.busy(tiles, tile_id) {
+            "Drag to move or split. Busy: can't be closed right now."
+        } else {
+            "Drag to move it or onto an edge to split the view"
+        };
+        match owner {
+            Some(owner) => response.on_hover_text(format!("{owner}. {text}")),
+            None => response.on_hover_text(text),
+        }
+    }
+
     fn busy(&self, tiles: &Tiles<SlotId>, tile_id: TileId) -> bool {
         match tiles.get(tile_id) {
             Some(Tile::Pane(id)) => self
@@ -136,6 +164,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
                     views: &mut *self.views,
                     table: self.behavior.views,
                     scope: self.behavior.scope.as_deref(),
+                    owners: &self.behavior.owners,
                 },
                 Seat::Tile,
             );
@@ -157,12 +186,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         tile_id: TileId,
         response: Response,
     ) -> Response {
-        let text = if self.busy(tiles, tile_id) {
-            "Drag to move or split. Busy: can't be closed right now."
-        } else {
-            "Drag to move it or onto an edge to split the view"
-        };
-        response.on_hover_text(text)
+        self.tab_hover(tiles, tile_id, response, None)
     }
 
     fn is_tab_closable(&self, tiles: &Tiles<SlotId>, tile_id: TileId) -> bool {
@@ -188,20 +212,23 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         tile_id: TileId,
         state: &TabState,
     ) -> Response {
-        let led = match tiles.get(tile_id) {
-            Some(Tile::Pane(slot)) => self.widgets.get(*slot).and_then(|s| {
-                let spec = match s.widget.app_view() {
-                    Some(key) => self.views.frame_spec(key),
-                    None => s.widget.frame_spec(),
-                };
-                spec.led
-            }),
+        let widget = match tiles.get(tile_id) {
+            Some(Tile::Pane(slot)) => self.widgets.get(*slot).map(|s| s.widget.as_ref()),
             _ => None,
         };
+        let led = widget.and_then(|w| {
+            let spec = match w.app_view() {
+                Some(key) => self.views.frame_spec(key),
+                None => w.frame_spec(),
+            };
+            spec.led
+        });
+        let band = widget.and_then(|w| self.band(ui, w));
         let title = self.tab_title_for_tile(tiles, tile_id).text().to_owned();
         let look = tab::Tab {
             title: &title,
             led: led.as_ref().map(|(s, why)| (*s, why.as_str())),
+            band: band.as_ref().map(|(c, why)| (*c, why.as_str())),
             active: state.active,
             alone: self.bar_tabs <= 1,
             closable: state.closable,
@@ -212,7 +239,8 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         if drawn.close && self.on_tab_close(tiles, tile_id) {
             tiles.remove(tile_id);
         }
-        self.on_tab_button(tiles, tile_id, drawn.response)
+        let why = band.map(|(_, why)| why);
+        self.tab_hover(tiles, tile_id, drawn.response, why.as_deref())
     }
 
     fn drag_ui(&mut self, tiles: &Tiles<SlotId>, ui: &mut Ui, tile_id: TileId) {
@@ -280,6 +308,18 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
     }
 }
 
+/// The owner band of `widget` (CHR-64) in `ui`'s theme, with its tooltip; `None` while the bands don't show.
+fn band(
+    owners: &Owners,
+    views: &dyn Views,
+    ui: &Ui,
+    widget: &dyn Widget,
+) -> Option<(Color32, String)> {
+    let owner = owners::owner_of(widget, views)?;
+    let color = owners.band(&owner, &Tokens::of_ui(ui).colors)?;
+    Some((color, owners::why(&owner)))
+}
+
 /// What a frame needs to draw the widget or view in it, this frame.
 pub(crate) struct Drawn<'a> {
     pub(crate) cx: &'a Context,
@@ -289,6 +329,8 @@ pub(crate) struct Drawn<'a> {
     pub(crate) table: ViewTable,
     /// The shell's scope ([`Behavior::scope`]).
     pub(crate) scope: Option<&'a str>,
+    /// The owners of this frame's widgets ([`Behavior::owners`]).
+    pub(crate) owners: &'a Owners,
 }
 
 /// Everything a widget's or view's frame shows around its body this frame: what [`Widget::frame_spec`] (or the
@@ -400,17 +442,22 @@ pub(crate) fn framed(
         views,
         table,
         scope,
+        owners,
     } = drawn;
     let spec = Spec::of(slot.widget.as_ref(), &*views, table, moves);
+    let band = band(owners, &*views, ui, slot.widget.as_ref());
     let Slot { id, widget, frame } = slot;
     let instance = id.0;
     let widget_id = ve_shell::scoped_id(Id::new("ve_app_widget").with(id.0), scope);
     let placed = seat != Seat::Floating;
-    let f = spec
+    let mut f = spec
         .frame(*id, scope)
         .fill(placed)
         .bare(placed)
         .header_shown(seat != Seat::Tile);
+    if let Some((color, why)) = band {
+        f = f.band(color, why);
+    }
     f.show_area(ui, frame, |ui, area| {
         // A part of a return's warming (CHR-32): the frame stays, the body may wait for a frame with room.
         ve_shell::resume::part(ui, widget_id, |ui| {

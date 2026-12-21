@@ -43,6 +43,8 @@ pub(crate) struct Tab<'a> {
     pub(crate) title: &'a str,
     /// The widget's LED and its state in words.
     pub(crate) led: Option<(Status, &'a str)>,
+    /// The owner band's colour and tooltip (CHR-64).
+    pub(crate) band: Option<(Color32, &'a str)>,
     pub(crate) active: bool,
     /// The only tab of its bar: drawn as a frame's header, without the active tab's bar.
     pub(crate) alone: bool,
@@ -88,6 +90,9 @@ pub(crate) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Drawn {
     let lit = tab.active || response.hovered();
     if response.hovered() && !tab.active {
         ui.painter().rect_filled(rect, 0.0, t.colors.hover);
+    }
+    if let Some((color, why)) = tab.band {
+        ve_frame::paint_band(ui, id, rect, color, why);
     }
     if tab.active && !tab.alone {
         let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - ACTIVE_BAR), rect.max);

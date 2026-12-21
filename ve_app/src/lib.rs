@@ -83,6 +83,7 @@ mod body;
 mod debug;
 pub mod host;
 mod layout;
+mod owners;
 pub mod prelude;
 mod state;
 mod tab;
@@ -478,6 +479,17 @@ impl Shell {
             .desks
             .values()
             .flat_map(|d| d.widgets.iter().map(|s| s.widget.as_ref()))
+    }
+
+    /// The band colour of `owner` in `ctx`'s theme (CHR-64), as its tiles show it this frame: for the app's own
+    /// list of owners. `None` while widgets of fewer than two owners are open, or `owner` has none open.
+    pub fn owner_band(
+        &self,
+        ctx: &egui::Context,
+        owner: &ve_widget::Owner,
+    ) -> Option<egui::Color32> {
+        let tokens = ve_theme::Tokens::of(ctx, ctx.theme());
+        self.behavior.owners.band(owner, &tokens.colors)
     }
 
     /// Where each open widget sits and what its size switch is set to, in the order of [`Self::widgets`].

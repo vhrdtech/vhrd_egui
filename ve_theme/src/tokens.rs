@@ -171,6 +171,14 @@ pub struct Palette {
     pub figure: Figure,
 }
 
+impl Palette {
+    /// The colour of the `index`-th owner (a project, a session) whose tiles share a view: the categorical
+    /// colours in turn, from the first again after the last (CHR-64).
+    pub fn owner(&self, index: usize) -> Color32 {
+        self.cat[index % self.cat.len()]
+    }
+}
+
 /// A figure colour: ink for text and marks, and the soft fill it sits on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pair {

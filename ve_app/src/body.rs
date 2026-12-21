@@ -14,6 +14,7 @@ use ve_shell::Body;
 use ve_theme::Tone;
 use ve_widget::context::Context;
 
+use crate::owners::owner_of;
 use crate::state::{Desk, Layouts, State, Tree};
 use crate::tiles::{self, Behavior, Drawn, Pass, Seat};
 use crate::views::{View, Views};
@@ -131,6 +132,15 @@ impl Body for Tiles<'_> {
 
     fn begin(&mut self, rec: Option<&Recorder>) {
         self.behavior.recorder = rec.cloned();
+        let views = &*self.views;
+        let seen: Vec<_> = self
+            .state
+            .desks
+            .values()
+            .flat_map(|d| d.widgets.iter())
+            .filter_map(|s| owner_of(s.widget.as_ref(), views))
+            .collect();
+        self.behavior.owners.update(&seen);
     }
 
     fn place(&mut self, place: Option<(&str, &str)>) {
@@ -178,6 +188,7 @@ impl Body for Tiles<'_> {
                     views: &mut *views,
                     table,
                     scope: self.behavior.scope.as_deref(),
+                    owners: &self.behavior.owners,
                 };
                 tiles::framed(ui, slot, drawn, Seat::Floating)
             });
@@ -337,6 +348,7 @@ fn os_windows(
                     views: &mut *shared.views,
                     table: shared.behavior.views,
                     scope,
+                    owners: &shared.behavior.owners,
                 };
                 picked.extend(tiles::framed(ui, slot, drawn, Seat::Alone).map(|a| (id, a)));
             }
@@ -376,6 +388,7 @@ fn os_windows(
                 views: &mut *shared.views,
                 table,
                 scope,
+                owners: &shared.behavior.owners,
             };
             tiles::framed(ui, slot, drawn, Seat::Floating)
         });
