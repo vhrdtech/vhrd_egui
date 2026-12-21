@@ -579,11 +579,11 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "ve_launch"
-version = "0.75.0"
+version = "0.76.0"
 
 [[package]]
 name = "ve_release"
-version = "0.75.0"
+version = "0.76.0"
 dependencies = [
  "flate2",
  "minisign-verify",

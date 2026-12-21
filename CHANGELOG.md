@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-21
+
 ### Added
 
 - `ve_app`: `Shell::arrangement_of`, `Shell::arrange_beside`, `Shell::retain`: one owner's tabs cut out, added beside the open ones (CHR-66).
