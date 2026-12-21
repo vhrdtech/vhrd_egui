@@ -2689,6 +2689,13 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_app/src/owners.rs`, `ve_app/src/tab.rs`, `ve_frame/src/band.rs`. Tests: `ve_app/src/owners.rs`,
     `ve_app/tests/ui/owners.rs` (rendered band pixels), `ve_demo/tests/it/shell.rs`
     (`the_tiles_page_bands_the_tabs_of_two_projects`).
+- ✅ **CHR-65 shell-arrangement**: an app takes the shell's arrangement and applies one in place, such as a project's
+  own layout.
+  - `Shell::arrangement()`: every page's widgets with seeds and frame state and their tile trees, as JSON, without
+    the chrome (theme, panels, bars) and without a scope. `Shell::arrange(value)` replaces the widgets and tiles,
+    reseated to its own scope and initialised; the chrome, messages and jobs stay.
+  - Refused, changing nothing: another layout version or an unreadable shape (`ArrangementError`).
+  - Code: `ve_app/src/lib.rs`, `ve_app/src/state.rs`. Tests: `ve_app/tests/ui/arrange.rs`.
 - ✅ **CHR-62 panels-shown**: the app picks how much of each side panel a fresh layout shows: open, rail or hidden.
   - `ShellOptions::panels_shown(left, right)` (also on `ve_app::ShellOptions`), both open by default. A saved layout
     keeps its own panels.

@@ -92,7 +92,7 @@ impl Views for Board {
 }
 
 pub(crate) struct Host {
-    shell: Option<Shell>,
+    pub(crate) shell: Option<Shell>,
     pub(crate) board: Board,
     load: Option<MemoryStorage>,
 }
@@ -140,7 +140,7 @@ fn centre(h: &Harness<'_, Host>, label: &str) -> egui::Pos2 {
 }
 
 /// Open the ☰ menu of the lowest frame (Gamma's) and pick `entry`.
-fn lowest_menu(h: &mut Harness<'_, Host>, entry: &str) {
+pub(crate) fn lowest_menu(h: &mut Harness<'_, Host>, entry: &str) {
     let menu = h
         .query_all_by_label("☰")
         .max_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))

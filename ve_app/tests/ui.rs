@@ -37,6 +37,10 @@ mod views;
 #[path = "ui/owners.rs"]
 mod owners;
 
+/// An arrangement taken from one shell and applied to another.
+#[path = "ui/arrange.rs"]
+mod arrange;
+
 /// Pages with tiles of their own (WID-15).
 #[path = "ui/pages.rs"]
 mod pages;

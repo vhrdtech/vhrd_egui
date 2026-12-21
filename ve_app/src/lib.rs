@@ -93,6 +93,7 @@ mod widget_menu;
 
 pub use actions::RESET_LAYOUT;
 pub use layout::Layout;
+pub use state::ArrangementError;
 pub use ve_shell;
 pub use ve_shell::{
     ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, QUIT, RESET_UI_MEMORY,
@@ -570,6 +571,23 @@ impl Shell {
             &mut self.page,
         );
         self.chrome.trim_with(ctx, level, &mut body)
+    }
+
+    /// The shell's arrangement: every page's widgets with their seeds and frame state, and their tile trees in
+    /// the main and the other OS windows. Not the chrome (theme, panels, bars). It carries no scope: any shell of
+    /// the app takes it with [`Self::arrange`].
+    pub fn arrangement(&self) -> Result<serde_json::Value, ArrangementError> {
+        Ok(serde_json::to_value(&self.state)?)
+    }
+
+    /// Replace the widgets and tiles with `arrangement` (from [`Self::arrangement`]) in place: the chrome, its
+    /// messages and jobs stay. The new widgets are initialised; the old ones are dropped. A failed arrangement
+    /// changes nothing.
+    pub fn arrange(&mut self, arrangement: serde_json::Value) -> Result<(), ArrangementError> {
+        let layout_version = self.chrome.options().layout_version;
+        self.state = State::from_arrangement(arrangement, layout_version, self.chrome.scope())?;
+        self.init_widgets();
+        Ok(())
     }
 
     /// Write the chrome's state and, with [`ShellOptions::persist`] on, the layout and widgets to `storage`.

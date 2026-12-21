@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: a band in the owner's colour on each tile's tab or header while several owners have tiles open (CHR-64).
 - `ve_widget`: `Widget::owner`; `ve_app`: `Views::owner`, `Shell::owner_band`; `ve_frame`: `Owner`, `WidgetFrame::band` (CHR-64).
 - `ve_theme`: `Palette::owner`, the owner colours by turn from the categorical palette (CHR-64).
+- `ve_app`: `Shell::arrangement` and `Shell::arrange`: take a shell's widgets and tiles, apply them in place (CHR-65).
 
 ## [0.74.1] - 2026-12-21
 

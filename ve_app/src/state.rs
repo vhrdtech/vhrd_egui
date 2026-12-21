@@ -115,6 +115,49 @@ impl Desk {
     }
 }
 
+/// Why an arrangement ([`crate::Shell::arrange`]) or a saved layout was not taken.
+#[derive(Debug)]
+pub enum ArrangementError {
+    /// Not the shape of one: a widget type renamed or removed, a seed that no longer reads.
+    Json(serde_json::Error),
+    /// Made by a build with another layout: `(shell format, app's layout_version)` found and expected.
+    Version {
+        /// The versions the layout was made with.
+        found: (u32, u32),
+        /// The versions of this build.
+        expected: (u32, u32),
+    },
+}
+
+impl std::fmt::Display for ArrangementError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Json(e) => write!(f, "layout unreadable: {e}"),
+            Self::Version { found, expected } => {
+                write!(
+                    f,
+                    "layout is version {found:?}, this build uses {expected:?}"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for ArrangementError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Json(e) => Some(e),
+            Self::Version { .. } => None,
+        }
+    }
+}
+
+impl From<serde_json::Error> for ArrangementError {
+    fn from(e: serde_json::Error) -> Self {
+        Self::Json(e)
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub(crate) struct State {
     /// `SHELL_VERSION` and the app's `layout_version` this was saved with.
@@ -148,24 +191,41 @@ impl State {
                 }
                 state
             }
-            Err(reason) => {
-                log::info!("ve_app: starting with the default layout, {reason}");
+            Err(e) => {
+                log::info!("ve_app: starting with the default layout, saved {e}");
                 Self::new(layout_version)
             }
         }
     }
 
-    fn from_json(json: &str, layout_version: u32) -> Result<Self, String> {
-        let state: Self =
-            serde_json::from_str(json).map_err(|e| format!("saved layout unreadable: {e}"))?;
-        let expected = (SHELL_VERSION, layout_version);
-        if state.version != expected {
-            return Err(format!(
-                "saved layout is version {:?}, this build uses {expected:?}",
-                state.version
-            ));
+    fn from_json(json: &str, layout_version: u32) -> Result<Self, ArrangementError> {
+        serde_json::from_str::<Self>(json)?.checked(layout_version)
+    }
+
+    /// The state an arrangement ([`crate::Shell::arrangement`]) holds, its desks given the ids of the shell
+    /// scoped `scope`.
+    pub(crate) fn from_arrangement(
+        arrangement: serde_json::Value,
+        layout_version: u32,
+        scope: Option<&str>,
+    ) -> Result<Self, ArrangementError> {
+        let mut state = serde_json::from_value::<Self>(arrangement)?.checked(layout_version)?;
+        for (page, desk) in &mut state.desks {
+            desk.reseat(scope, page);
         }
         Ok(state)
+    }
+
+    /// The state when it was made by this build with `layout_version`.
+    fn checked(self, layout_version: u32) -> Result<Self, ArrangementError> {
+        let expected = (SHELL_VERSION, layout_version);
+        if self.version != expected {
+            return Err(ArrangementError::Version {
+                found: self.version,
+                expected,
+            });
+        }
+        Ok(self)
     }
 
     /// Writes the layout under the key of the shell scoped `scope`.
