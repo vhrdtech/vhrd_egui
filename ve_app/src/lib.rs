@@ -79,6 +79,7 @@
 //! or when [`ShellOptions::layout_version`] changed.
 
 mod actions;
+mod arrange;
 mod body;
 mod debug;
 pub mod host;
@@ -588,6 +589,69 @@ impl Shell {
         self.state = State::from_arrangement(arrangement, layout_version, self.chrome.scope())?;
         self.init_widgets();
         Ok(())
+    }
+
+    /// [`Self::arrangement`] cut to the widgets `keep` keeps (CHR-66), such as one project's part of the shell.
+    ///
+    /// A tab is a child of the root tabs container of a page's grid or of an extra OS window's grid; a root that
+    /// is no tabs container is one tab; a floating widget, or one alone in its OS window, is a tab of its own.
+    /// `keep(widget, tab)` gets the widget and all widgets of its tab, itself among them. Splits keep their
+    /// shares, emptied containers and tabs go, extra OS windows keep only what is left, a page left without
+    /// widgets is not in it. The shell is not changed.
+    pub fn arrangement_of(
+        &self,
+        keep: impl Fn(&dyn Widget, &[&dyn Widget]) -> bool,
+    ) -> Result<serde_json::Value, ArrangementError> {
+        let mut copy: State = serde_json::from_value(serde_json::to_value(&self.state)?)?;
+        copy.desks.retain(|page, desk| {
+            let kept = self
+                .state
+                .desks
+                .get(page)
+                .map(|open| arrange::kept(open, &keep))
+                .unwrap_or_default();
+            arrange::cut(desk, &kept);
+            !desk.widgets.is_empty()
+        });
+        Ok(serde_json::to_value(&copy)?)
+    }
+
+    /// Add the tabs and extra OS windows of `arrangement` (from [`Self::arrangement_of`] or
+    /// [`Self::arrangement`]) to those open, page by page (CHR-66), such as a project's part beside another's.
+    ///
+    /// The open widgets are not touched: the same instances with their state, slots and OS windows. The added
+    /// widgets get fresh slots and OS window numbers, so two arrangements made with the same numbers don't
+    /// collide, and only they are initialised. An app view open on the page already is not added again. A page's
+    /// root that is a split becomes the first tab of a tabs container, and the first added tab is the active one.
+    /// A page never shown gets its fresh layout first, as showing it would. A failed arrangement changes nothing.
+    pub fn arrange_beside(
+        &mut self,
+        arrangement: serde_json::Value,
+    ) -> Result<(), ArrangementError> {
+        let layout_version = self.chrome.options().layout_version;
+        let from = State::from_arrangement(arrangement, layout_version, self.chrome.scope())?;
+        for (id, added) in from.desks {
+            let page = Page {
+                id,
+                title: added.title.clone(),
+            };
+            let desk = body::desk(&mut self.state.desks, &self.layouts, &self.cx, &page);
+            let cx = &self.cx;
+            arrange::add_beside(desk, added, self.layouts.scope.as_deref(), &page.id, |w| {
+                w.init(cx);
+            });
+        }
+        Ok(())
+    }
+
+    /// Close the widgets `keep` does not keep, on every page and in every OS window (CHR-66): `keep` as for
+    /// [`Self::arrangement_of`]. Closing does not ask: a widget that is busy ([`Widget::is_closeable`]) is closed
+    /// too unless `keep` keeps it. Emptied containers and tabs go; a page left empty stays empty.
+    pub fn retain(&mut self, keep: impl Fn(&dyn Widget, &[&dyn Widget]) -> bool) {
+        for desk in self.state.desks.values_mut() {
+            let kept = arrange::kept(desk, &keep);
+            arrange::cut(desk, &kept);
+        }
     }
 
     /// Write the chrome's state and, with [`ShellOptions::persist`] on, the layout and widgets to `storage`.

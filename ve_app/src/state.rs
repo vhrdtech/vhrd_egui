@@ -45,7 +45,7 @@ impl Layouts {
 pub(crate) type Tree = egui_tiles::Tree<SlotId>;
 
 /// `tree` with the id `id`, its tiles kept.
-fn reseat_tree(tree: &mut Tree, id: egui::Id) {
+pub(crate) fn reseat_tree(tree: &mut Tree, id: egui::Id) {
     if tree.id() == id {
         return;
     }

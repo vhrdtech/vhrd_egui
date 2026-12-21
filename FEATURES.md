@@ -2696,6 +2696,21 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     reseated to its own scope and initialised; the chrome, messages and jobs stay.
   - Refused, changing nothing: another layout version or an unreadable shape (`ArrangementError`).
   - Code: `ve_app/src/lib.rs`, `ve_app/src/state.rs`. Tests: `ve_app/tests/ui/arrange.rs`.
+- ✅ **CHR-66 arrange-beside**: an app keeps one owner's part of the arrangement and adds it beside the open
+  widgets, such as a project that restores its own tabs and windows beside other projects'.
+  - A tab is a child of the root tabs container of a page's grid or of an extra OS window's grid; a root that is
+    no tabs container is one tab; a floating widget, or one alone in its OS window, is a tab of its own.
+    `keep(widget, tab)` gets the widget and all widgets of its tab.
+  - `Shell::arrangement_of(keep)`: `arrangement()` cut to the widgets kept. Splits keep their shares, emptied
+    containers and tabs go, extra OS windows keep only what is left, pages left empty are not in it. Reads only.
+  - `Shell::arrange_beside(value)`: adds the tabs and extra OS windows of an arrangement to those open, page by
+    page. Open widgets stay the same instances with their state, slots and OS windows; added ones get fresh slot
+    and OS window numbers and are the only ones initialised. A root split becomes the first tab of a tabs
+    container; the first added tab is active. An app view open on the page already is not added again (views are
+    one of each). A page never shown gets its fresh layout first. An error changes nothing.
+  - `Shell::retain(keep)`: closes the widgets not kept, without asking (a busy widget too, unless kept).
+  - Code: `ve_app/src/arrange.rs`, `ve_app/src/lib.rs`. Tests: `ve_app/src/arrange.rs`,
+    `ve_app/tests/ui/arrange.rs`.
 - ✅ **CHR-62 panels-shown**: the app picks how much of each side panel a fresh layout shows: open, rail or hidden.
   - `ShellOptions::panels_shown(left, right)` (also on `ve_app::ShellOptions`), both open by default. A saved layout
     keeps its own panels.
