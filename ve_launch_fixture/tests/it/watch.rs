@@ -256,6 +256,35 @@ mod windows {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     /// The fixture's helper mode: send Ctrl+Break once this file exists (`os::CTRL_BREAK_ENV` there).
     const CTRL_BREAK_ENV: &str = "VE_LAUNCH_FIXTURE_CTRL_BREAK";
+    /// The fixture's helper mode: start a launcher on these standard handles (`os::STDIO_ENV` there).
+    const STDIO_ENV: &str = "VE_LAUNCH_FIXTURE_STDIO";
+
+    /// Runs the launcher of `s` with `args` on the standard handles `stdio` names, and expects exit code 0.
+    fn start_on(s: &Scratch, stdio: &str, args: &[&str]) {
+        let out = spawn(s.command(args).env(STDIO_ENV, stdio))
+            .and_then(std::process::Child::wait_with_output)
+            .expect("the helper ran");
+        assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    }
+
+    #[test]
+    fn a_restart_starts_the_release_after_the_console_is_gone() {
+        let s = Scratch::new(Place::InRoot);
+        s.add_good("0.1.0");
+        s.add("0.2.0", "restart");
+        start_on(&s, "console", &[]);
+        assert_eq!(s.runs().len(), 2, "{:?}", s.runs());
+        assert!(s.crash_notes().is_empty());
+    }
+
+    #[test]
+    fn dead_standard_handles_do_not_stop_a_start() {
+        let s = Scratch::new(Place::InRoot);
+        s.add_good("0.1.0");
+        start_on(&s, "dead", &[]);
+        start_on(&s, "dead", &["--version"]);
+        assert_eq!(s.runs().len(), 2, "{:?}", s.runs());
+    }
 
     #[test]
     fn ctrl_break_closes_the_releases_window() {

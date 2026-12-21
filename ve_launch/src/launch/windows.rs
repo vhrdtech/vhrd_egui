@@ -1,9 +1,11 @@
 //! The Windows calls std does not wrap: the console and its stop events, closing the release's windows, a message
-//! box, the AppUserModelID.
+//! box, the AppUserModelID. And the launcher's standard handles, which the release inherits.
 
 use std::ffi::{OsStr, c_void};
+use std::fs::OpenOptions;
 use std::io;
 use std::os::windows::ffi::OsStrExt as _;
+use std::os::windows::io::{BorrowedHandle, IntoRawHandle as _};
 use std::os::windows::process::CommandExt as _;
 use std::process::{Child, Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -14,6 +16,8 @@ const DETACHED_PROCESS: u32 = 0x0000_0008;
 const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 /// Console processes asked for: two tell "alone" from "shared".
 const PIDS_ASKED: u32 = 2;
+/// `STD_INPUT_HANDLE`, `STD_OUTPUT_HANDLE`, `STD_ERROR_HANDLE`: -10, -11, -12.
+const STD_HANDLES: [u32; 3] = [0xFFFF_FFF6, 0xFFFF_FFF5, 0xFFFF_FFF4];
 /// `MB_OK | MB_ICONERROR`.
 const MB_ICON_ERROR: u32 = 0x0000_0010;
 
@@ -23,6 +27,9 @@ const MB_ICON_ERROR: u32 = 0x0000_0010;
 unsafe extern "system" {
     fn GetConsoleProcessList(list: *mut u32, count: u32) -> u32;
     safe fn FreeConsole() -> i32;
+    safe fn GetStdHandle(which: u32) -> *mut c_void;
+    fn SetStdHandle(which: u32, handle: *mut c_void) -> i32;
+    fn GetConsoleMode(handle: *mut c_void, mode: *mut u32) -> i32;
 }
 
 // SAFETY: as declared in the Windows SDK.
@@ -52,6 +59,65 @@ fn alone_on_console() -> bool {
     // SAFETY: `pids` holds `len` u32s, and the call writes at most `len` of them.
     let count = unsafe { GetConsoleProcessList(pids.as_mut_ptr(), len) };
     count == 1
+}
+
+/// True when `handle` names something a child can inherit: a parent may pass numbers that name nothing here.
+fn is_open(handle: *mut c_void) -> bool {
+    // INVALID_HANDLE_VALUE is also the pseudo handle of this process, which would duplicate.
+    if handle.is_null() || handle.addr() == usize::MAX {
+        return false;
+    }
+    #[expect(unsafe_code, reason = "a standard handle as std borrows it")]
+    // SAFETY: neither null nor INVALID_HANDLE_VALUE; the borrow only asks Windows to duplicate it, which refuses a
+    // number that names no handle.
+    let handle = unsafe { BorrowedHandle::borrow_raw(handle) };
+    handle.try_clone_to_owned().is_ok()
+}
+
+/// True when `handle` is a console's input or output.
+fn is_console(handle: *mut c_void) -> bool {
+    let mut mode = 0u32;
+    #[expect(unsafe_code, reason = "a Windows call std does not wrap")]
+    // SAFETY: `mode` is writable; the call refuses a handle that is no console's.
+    let answered = unsafe { GetConsoleMode(handle, &raw mut mode) };
+    answered != 0
+}
+
+/// Opens `NUL` in place of the standard handle `which`, for the rest of the process.
+fn to_nul(which: u32) {
+    let nul = OpenOptions::new().read(true).write(true).open(r"\\.\NUL");
+    // Without NUL the handle is null, which a child inherits as "none".
+    let handle = nul.map_or(std::ptr::null_mut(), |file| file.into_raw_handle());
+    #[expect(unsafe_code, reason = "a Windows call std does not wrap")]
+    // SAFETY: `handle` is null or an open file nothing else owns or closes.
+    unsafe {
+        SetStdHandle(which, handle);
+    }
+}
+
+/// Puts `NUL` in place of each standard handle that is missing or names nothing, as std does on Unix for closed
+/// descriptors: a child inheriting such a handle does not start (`ERROR_INVALID_HANDLE`).
+///
+/// The launcher calls it first thing, before a file it opens gets the number of a dead handle.
+pub(super) fn repair_std_handles() {
+    for which in STD_HANDLES {
+        if !is_open(GetStdHandle(which)) {
+            to_nul(which);
+        }
+    }
+}
+
+/// Lets go of the console. Windows closes its standard handles with it but leaves their numbers in place, so `NUL`
+/// takes their place: the release a restart starts would inherit them and not start.
+fn free_console() {
+    let of_console = STD_HANDLES.map(|which| is_console(GetStdHandle(which)));
+    // Fails only without a console, which is what it asks for.
+    FreeConsole();
+    for (which, of_console) in STD_HANDLES.into_iter().zip(of_console) {
+        if of_console {
+            to_nul(which);
+        }
+    }
 }
 
 /// Shows `text` in an error message box titled `title`, and waits until the person closes it.
@@ -193,13 +259,12 @@ impl Stop {
 }
 
 /// Sets up the release's command for a graphical start: detached from the launcher's console, which the launcher
-/// lets go of when it is alone on it (started from the Start menu), so no console window shows while it waits.
+/// lets go of when it is alone on it (started from the Start menu), so no console window shows while it waits. Each
+/// restart comes here again, when the console may be gone already.
 pub(crate) fn watched_command(cmd: &mut Command) -> io::Result<()> {
     cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     if alone_on_console() {
-        // Fails only without a console, which is what it asks for.
-        FreeConsole();
-        cmd.stdout(std::process::Stdio::null());
+        free_console();
     }
     Ok(())
 }

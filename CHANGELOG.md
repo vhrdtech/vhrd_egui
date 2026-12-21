@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_launch`: on Windows a restart into an update starts the release; it failed with `os error 6` (CHR-50).
+- `ve_launch`: on Windows a start works when the parent passed closed or missing standard handles (CHR-50).
+
 ## [0.76.1] - 2026-12-21
 
 ### Fixed

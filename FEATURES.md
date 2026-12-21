@@ -3375,10 +3375,13 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     a crash note `ROOT/crashes/TIME-RELEASE.toml` (time, release, exit, stderr tail), named in `state.toml` until
     `crash::take_unseen` reads it once. Notes are kept to `Watch::crash_notes_max` (8).
   - Done: a start that meets a busy program file (`ETXTBSY`, a sharing violation) tries again, 6 times at most.
+  - Done: on Windows `NUL` takes the place of standard handles that name nothing, as inherited or once the console is
+    let go of (`windows.rs`), so the release starts whatever the launcher inherited.
   - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `crash.rs`, `launch/`, `launched.rs`).
   - Tests: unit tests in `crash.rs`, `launch/`; `ve_launch_fixture/tests/it/starts.rs` starts copies of a launcher
     and fake releases (good, crashing, failing their self-check, missing) in scratch installs, in both layouts;
-    `watch.rs` covers a clean quit, a panic, an abort, a kill, the note bound, restart codes and stop requests.
+    `watch.rs` covers a clean quit, a panic, an abort, a kill, the note bound, restart codes and stop requests, and on
+    Windows a restart after the console is gone and a start on dead standard handles.
     `.github/workflows/windows.yml` runs them, ve_release's layout tests and clippy on windows-latest; not yet seen
     green there.
 - ✅ **CHR-51 background-updater**: `ve_self_update::SelfManaged`, the updater of an app that installs itself, and

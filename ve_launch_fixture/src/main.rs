@@ -17,7 +17,8 @@
 //! | `wait` | writes `ROOT/ready` and waits to be stopped; on Windows in a window that `WM_CLOSE` closes, then logs to `ROOT/closed.log` |
 //!
 //! A command-line start (`--version`, `report`) changes no state; `report` exits 7. On Windows, with
-//! `VE_LAUNCH_FIXTURE_CTRL_BREAK` set it is a helper that sends Ctrl+Break to a launcher on its own console.
+//! `VE_LAUNCH_FIXTURE_CTRL_BREAK` set it is a helper that sends Ctrl+Break to a launcher on its own console, and with
+//! `VE_LAUNCH_FIXTURE_STDIO` one that starts a launcher on a console's standard handles or on dead ones.
 
 mod os;
 
@@ -48,6 +49,9 @@ const LAUNCHER: Launcher<'static> = Launcher {
 
 /// The exit code of a crashing release.
 const CRASH_CODE: u8 = 3;
+/// The exit code of a helper that could not start its launcher or had to end it.
+#[cfg(windows)]
+const HELPER_FAILED_CODE: u8 = 99;
 /// The exit code of `report`.
 const REPORT_CODE: u8 = 7;
 
@@ -60,7 +64,20 @@ fn main() -> ExitCode {
         });
     }
     match Launched::from_env() {
-        Ok(None) => LAUNCHER.main(|line| eprintln!("{line}")),
+        Ok(None) => {
+            #[cfg(windows)]
+            if let Ok(case) = std::env::var(os::STDIO_ENV) {
+                match os::stdio_helper(&case) {
+                    Ok(None) => {}
+                    Ok(Some(code)) => return code,
+                    Err(e) => {
+                        eprintln!("stdio helper: {e}");
+                        return ExitCode::from(HELPER_FAILED_CODE);
+                    }
+                }
+            }
+            LAUNCHER.main(|line| eprintln!("{line}"))
+        }
         Ok(Some(launched)) => match release(&launched) {
             Ok(code) => code,
             Err(e) => {

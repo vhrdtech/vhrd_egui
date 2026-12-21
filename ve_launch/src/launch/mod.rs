@@ -37,7 +37,7 @@
 //!   - the launcher exits with the release's code, `128 + N` after signal `N`.
 //!
 //!   On Windows the launcher lets go of its console when it is alone on it (started from the Start menu), so no
-//!   console window shows while it waits.
+//!   console window shows while it waits, and its standard handles on that console become `NUL`.
 //! - **Command-line start:** on Unix the release replaces the launcher (`exec`): the same pid, parent and terminal.
 //!   On Windows it runs on the launcher's console or pipes, and the launcher exits with its code.
 //!
@@ -210,7 +210,12 @@ impl Launcher<'_> {
     /// The launcher's whole run: plans the start from this process's path and arguments and runs it. `say` gets
     /// each line for the person (a fall back, an error), for the binary to print; on Windows a graphical start
     /// that fails also shows its error in a message box.
+    ///
+    /// On Windows it first puts `NUL` in place of each standard handle the parent passed that names nothing, so the
+    /// release starts whatever the launcher inherited.
     pub fn main(&self, mut say: impl FnMut(&str)) -> ExitCode {
+        #[cfg(windows)]
+        windows::repair_std_handles();
         let args: Vec<OsString> = env::args_os().skip(1).collect();
         let mode = self.mode(&args);
         let run = env::current_exe()

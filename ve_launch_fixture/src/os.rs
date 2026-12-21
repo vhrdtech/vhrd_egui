@@ -4,7 +4,8 @@
 pub use unix::{abort_without_core, kill_self, wait_until_closed};
 #[cfg(windows)]
 pub use windows::{
-    CTRL_BREAK_ENV, abort_without_core, ctrl_break_helper, kill_self, wait_until_closed,
+    CTRL_BREAK_ENV, STDIO_ENV, abort_without_core, ctrl_break_helper, kill_self, stdio_helper,
+    wait_until_closed,
 };
 
 #[cfg(unix)]
@@ -68,7 +69,7 @@ mod unix {
 #[cfg(windows)]
 mod windows {
     use std::ffi::c_void;
-    use std::io;
+    use std::io::{self, IsTerminal as _};
     use std::os::windows::process::CommandExt as _;
     use std::path::PathBuf;
     use std::process::{Command, ExitCode};
@@ -80,6 +81,19 @@ mod windows {
     pub const CTRL_BREAK_ENV: &str = "VE_LAUNCH_FIXTURE_CTRL_BREAK";
     /// How long the helper waits for the file.
     const READY_WAIT_MAX: Duration = Duration::from_secs(60);
+    /// The standard handles a launcher is started with, which a test's `Command` cannot give it. A test sets
+    /// `console` or `dead`: the binary is then a helper that starts itself as such a launcher (`in-console`,
+    /// `in-dead`) and exits with its code, or ends it after [`LAUNCHER_WAIT_MAX`], as a launcher whose release did
+    /// not start waits in a message box.
+    pub const STDIO_ENV: &str = "VE_LAUNCH_FIXTURE_STDIO";
+    /// How long the helper of [`STDIO_ENV`] lets the launcher run.
+    const LAUNCHER_WAIT_MAX: Duration = Duration::from_secs(30);
+    /// `CREATE_NO_WINDOW`: a console of its own, without a window.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    /// `STD_INPUT_HANDLE`, `STD_OUTPUT_HANDLE`, `STD_ERROR_HANDLE`.
+    const STD_HANDLES: [u32; 3] = [0xFFFF_FFF6, 0xFFFF_FFF5, 0xFFFF_FFF4];
+    /// A handle's number far above those a small process gets: it names nothing.
+    const DEAD_HANDLE: usize = 0x7FFF_FFFC;
     /// `CREATE_NEW_PROCESS_GROUP`: the launcher's group gets the Ctrl+Break, the helper does not.
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     /// `CTRL_BREAK_EVENT`.
@@ -90,6 +104,58 @@ mod windows {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         safe fn GenerateConsoleCtrlEvent(event: u32, group: u32) -> i32;
+        safe fn GetStdHandle(which: u32) -> *mut c_void;
+        safe fn SetStdHandle(which: u32, handle: *mut c_void) -> i32;
+    }
+
+    /// The step `case` of [`STDIO_ENV`]: the helper's exit code, or `None` in the launcher, its handles set up.
+    pub fn stdio_helper(case: &str) -> io::Result<Option<ExitCode>> {
+        match case {
+            // As from the Start menu: Windows opens a console for the launcher alone, and its handles on it.
+            "console" => run_launcher("in-console", CREATE_NO_WINDOW).map(Some),
+            // The console, if any, is shared with the helper: the launcher keeps it, and its handles.
+            "dead" => run_launcher("in-dead", 0).map(Some),
+            "in-console" if io::stdout().is_terminal() => Ok(None),
+            "in-console" => Err(io::Error::other("the launcher's stdout is no console")),
+            "in-dead" => {
+                for which in STD_HANDLES {
+                    SetStdHandle(which, std::ptr::without_provenance_mut(DEAD_HANDLE));
+                }
+                Ok(None)
+            }
+            other => Err(io::Error::other(format!("unknown {STDIO_ENV} {other:?}"))),
+        }
+    }
+
+    /// Starts this binary as the launcher `case` with this process's arguments, `flags` and no standard handles
+    /// passed, and waits for it to end.
+    fn run_launcher(case: &str, flags: u32) -> io::Result<ExitCode> {
+        let own = STD_HANDLES.map(|which| GetStdHandle(which));
+        // std passes on the handles this process has: with none, Windows gives the launcher those of its console.
+        for which in STD_HANDLES {
+            SetStdHandle(which, std::ptr::null_mut());
+        }
+        let launcher = Command::new(std::env::current_exe()?)
+            .args(std::env::args_os().skip(1))
+            .env(STDIO_ENV, case)
+            .creation_flags(flags)
+            .spawn();
+        for (which, handle) in STD_HANDLES.into_iter().zip(own) {
+            SetStdHandle(which, handle);
+        }
+        let mut launcher = launcher?;
+        let start = Instant::now();
+        loop {
+            if let Some(status) = launcher.try_wait()? {
+                let code = status.code().and_then(|c| u8::try_from(c).ok());
+                return Ok(ExitCode::from(code.unwrap_or(1)));
+            }
+            if start.elapsed() > LAUNCHER_WAIT_MAX {
+                launcher.kill()?;
+                return Err(io::Error::other("the launcher did not end"));
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     /// The helper of [`CTRL_BREAK_ENV`], waiting for `ready`.
