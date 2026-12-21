@@ -4705,6 +4705,7 @@ dependencies = [
  "egui",
  "rustix 1.1.4",
  "serde_json",
+ "web-time",
 ]
 
 [[package]]
@@ -4860,6 +4861,7 @@ dependencies = [
  "ve_native",
  "ve_os",
  "ve_theme",
+ "web-time",
 ]
 
 [[package]]

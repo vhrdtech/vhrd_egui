@@ -12,7 +12,7 @@ mod guard;
 mod page;
 mod warm;
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use egui::{Grid, Ui};
 use ve_basics::trim::TrimLevel;
@@ -21,6 +21,7 @@ use ve_os::presence::{Presence, PresenceSettings};
 use ve_os::psi::{Snapshot, Watch, Watcher, WatcherSettings};
 use ve_os::resume::Rules;
 use ve_theme::UiExt;
+use web_time::Instant;
 
 pub use guard::{OverBudget, ResumeGuard};
 pub(crate) use page::{ComingBack, coming_back_settings};
@@ -118,6 +119,8 @@ impl Resume {
         settings: ResumeSettings,
         fresh_input: bool,
     ) -> [Option<TrimLevel>; 2] {
+        // web_time's Instant: std's on native, so clippy's disallowed-methods (PLT-9) flags it there.
+        #[allow(clippy::disallowed_methods)]
         let now = Instant::now();
         if let (Some(p), false) = (settings.pressure, self.pressure_tried) {
             self.pressure_tried = true;

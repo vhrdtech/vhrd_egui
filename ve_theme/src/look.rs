@@ -3,22 +3,33 @@
 //! [`Look::setup`] replaces [`crate::setup`] in an app that follows the desktop: it installs the fonts and the
 //! styles, and while the source is [`ColorSource::Desktop`] a thread reads omarchy's `colors.toml` once a
 //! second and re-applies the styles when it changed, so a theme switch shows at once. The thread ends with the
-//! last clone of the `Look`. Native only (a thread and the file system).
+//! last clone of the `Look`. The web has no desktop theme: there the file is never read and no thread starts,
+//! so [`ColorSource::Desktop`] gives the brand colours.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Duration;
 
 use egui::{Color32, Theme};
 
 use crate::{ColorSource, DesktopColors, Tokens};
 
 /// How often the desktop theme's file is read.
-const POLL: Duration = Duration::from_secs(1);
+#[cfg(not(target_arch = "wasm32"))]
+const POLL: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Why there is no desktop theme when no file is named.
+const NO_FILE: &str = if cfg!(target_arch = "wasm32") {
+    "the web has no desktop theme"
+} else {
+    "no home folder to look in"
+};
 
 /// The omarchy theme's colours: `~/.local/state/omarchy/current/theme/colors.toml` (`$XDG_STATE_HOME` when
-/// set). `None` without a home folder.
+/// set). `None` without a home folder, and always on the web.
 pub fn omarchy_colors_path() -> Option<PathBuf> {
+    if cfg!(target_arch = "wasm32") {
+        return None;
+    }
     let state = std::env::var_os("XDG_STATE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
@@ -179,7 +190,7 @@ impl Look {
     fn take(&self, text: Option<Result<String, String>>) -> bool {
         let mut inner = self.lock();
         let (desktop, missing, last) = match text {
-            None => (None, Some("no home folder to look in".into()), None),
+            None => (None, Some(NO_FILE.into()), None),
             Some(Err(why)) => (None, Some(why), None),
             Some(Ok(text)) => {
                 let mut d = DesktopColors::parse(&text);
@@ -218,39 +229,59 @@ impl Look {
             }
             inner.watching = true;
         }
-        let weak: Weak<Mutex<Inner>> = Arc::downgrade(&self.inner);
-        let ctx = ctx.clone();
-        // Native only: this module is not built for the web.
-        #[allow(clippy::disallowed_methods)]
-        let spawned = std::thread::Builder::new()
-            .name("ve_theme desktop".into())
-            .spawn(move || {
-                loop {
-                    #[allow(clippy::disallowed_methods)]
-                    std::thread::sleep(POLL);
-                    let Some(inner) = weak.upgrade() else {
-                        return;
-                    };
-                    let look = Look { inner };
-                    {
-                        let mut i = look.lock();
-                        if i.source != ColorSource::Desktop {
-                            i.watching = false;
-                            return;
-                        }
-                    }
-                    look.reload(&ctx);
-                }
-            });
-        if let Err(e) = spawned {
+        if let Err(e) = follow(Arc::downgrade(&self.inner), ctx.clone()) {
             log::warn!("ve_theme: can't follow the desktop theme: {e}");
             self.lock().watching = false;
         }
     }
 }
 
+/// The thread that reads the file once a [`POLL`] while the `Look` lives and its source is the desktop's.
+#[cfg(not(target_arch = "wasm32"))]
+fn follow(weak: Weak<Mutex<Inner>>, ctx: egui::Context) -> std::io::Result<()> {
+    // Not built for the web.
+    #[allow(clippy::disallowed_methods)]
+    std::thread::Builder::new()
+        .name("ve_theme desktop".into())
+        .spawn(move || {
+            loop {
+                #[allow(clippy::disallowed_methods)]
+                std::thread::sleep(POLL);
+                let Some(inner) = weak.upgrade() else {
+                    return;
+                };
+                let look = Look { inner };
+                {
+                    let mut i = look.lock();
+                    if i.source != ColorSource::Desktop {
+                        i.watching = false;
+                        return;
+                    }
+                }
+                look.reload(&ctx);
+            }
+        })
+        .map(drop)
+}
+
+/// The web has no threads to follow a file with.
+#[cfg(target_arch = "wasm32")]
+fn follow(_weak: Weak<Mutex<Inner>>, _ctx: egui::Context) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        NO_FILE,
+    ))
+}
+
+/// The web has no files to read.
+#[cfg(target_arch = "wasm32")]
+fn read(_path: &Path) -> Result<String, String> {
+    Err(NO_FILE.to_owned())
+}
+
 /// The file's text, or why there is none.
-// Native only: this module is not built for the web.
+#[cfg(not(target_arch = "wasm32"))]
+// Not built for the web.
 #[allow(clippy::disallowed_methods)]
 fn read(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| match e.kind() {
@@ -260,6 +291,8 @@ fn read(path: &Path) -> Result<String, String> {
 }
 
 /// omarchy's `theme.name` beside the theme folder (`.../current/theme.name` for `.../current/theme/colors.toml`).
+#[cfg(not(target_arch = "wasm32"))]
+// Not built for the web.
 #[allow(clippy::disallowed_methods)]
 fn theme_name(colors: &Path) -> Option<String> {
     let current = colors.parent()?.parent()?;
@@ -268,10 +301,18 @@ fn theme_name(colors: &Path) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
+/// The web has no theme folder.
+#[cfg(target_arch = "wasm32")]
+fn theme_name(_colors: &Path) -> Option<String> {
+    None
+}
+
 #[cfg(test)]
 // Native-only tests on a temp folder; never reach a wasm build.
 #[allow(clippy::disallowed_methods)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     const TOKYO: &str = "mode = \"dark\"\naccent = \"#7aa2f7\"\nbackground = \"#1a1b26\"\nforeground = \"#a9b1d6\"\n";

@@ -11,8 +11,9 @@
 //! Shown or Background by focus and input; else the idle rule's guess. Time comes in as an argument, so the
 //! rules are tested with a fake clock.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use web_time::Instant;
 /// What the person sees of the app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {

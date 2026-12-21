@@ -22,8 +22,8 @@
 //! - [`EmptyState`]: a view with nothing to show: a title, what will appear, the actions that fill it (THM-47).
 //! - [`ColorSource`]: where the colours come from, a setting: the desktop theme (omarchy's `colors.toml`,
 //!   [`DesktopColors`], [`Tokens::with_desktop`]), the brand, or a fixed accent ([`Tokens::with_accent`]);
-//!   every text colour stays legible ([`Tokens::contrast_problems`]). [`Look::setup`] (native) installs it in
-//!   place of [`setup`] and follows a desktop theme switch live (THM-18).
+//!   every text colour stays legible ([`Tokens::contrast_problems`]). [`Look::setup`] installs it in place of
+//!   [`setup`] and follows a desktop theme switch live on native; the web has no desktop theme (THM-18).
 //! - [`hue`]: OKLab distance and the red / orange hue range reserved for error and warning, to test that
 //!   categorical colours (labels, chips, series, hosts, models) stay out of it and apart from each other (THM-10).
 //! - [`motion`]: [`Motion`] tokens (durations, easing) and the helpers every animation shares: `fade`,
@@ -78,7 +78,6 @@ pub mod hue;
 #[cfg(feature = "phosphor")]
 pub mod icons;
 pub mod loading;
-#[cfg(not(target_arch = "wasm32"))]
 mod look;
 pub mod motion;
 pub mod paint;
@@ -113,7 +112,6 @@ pub use hatch::{
     HATCH_CLEAR_PAD, HATCH_PITCH, HATCH_UNDER_LABEL, HatchLine, hatch_color, hatch_segments,
     paint_disabled_hatch,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub use look::{Look, omarchy_colors_path};
 pub use motion::Motion;
 pub use perforation::{HOLES_DEFAULT, HOLES_MAX, LightStyle, PerforatedLight};

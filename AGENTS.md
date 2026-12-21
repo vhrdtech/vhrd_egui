@@ -169,7 +169,7 @@ cargo fmt --all
 cargo test --workspace
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_graph, ve_settings, ve_i18n: wasm-clean (PLT-7, PLT-9)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_graph, ve_settings, ve_i18n, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -182,6 +182,8 @@ A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls 
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
 `ve_settings` is one too: a web build shows its settings with every row off, since `vc_settings` writes the user's
 file only where one exists, and there is none on wasm32. So is `ve_i18n`: every app's texts go through it.
+So are `ve_shell` and `ve_app`, for a web app on the shell (PLT-23): checked with `eframe/wgpu`, the renderer the
+app picks; `ve_theme::Look` reads no desktop theme there.
 `just check-wasm` clippies these for `wasm32-unknown-unknown` (`ve_backdrop` twice: `--no-default-features`, the CPU
 painter of a WebGL2 bundle, and `--features wgpu`, the shader of a WebGPU bundle), and each carries its own
 `clippy.toml` with a `disallowed-methods` list (`std::time::Instant::now`, `std::time::SystemTime::now`,
@@ -194,8 +196,8 @@ lookup, which is cfg'd off on wasm32) carry a local `#[allow(clippy::disallowed_
 with a short reason; a new one needs the same conscious annotation, not a blanket allow.
 
 Not web crates, and why: `ve_widget` (tokio, `typetag` and `inventory`, which need
-`ctor` support on wasm), `ve_shell` (`ve_theme::Look` is native-only), `ve_app` (egui_tiles, eframe
-persistence), `ve_spacemouse` (a Unix socket and a thread), `ve_view3d` (on `ve_spacemouse`; not checked on wasm
+`ctor` support on wasm; it builds there under `ve_app` but has no lint list), `ve_os` (procfs; it builds under
+`ve_shell`, and what the shell calls per frame takes `web_time`), `ve_spacemouse` (a Unix socket and a thread), `ve_view3d` (on `ve_spacemouse`; not checked on wasm
 yet), `ve_gpu` (its shaders keep WebGL2's limits and `headless` is cfg'd off on wasm32, but the crate is not
 checked on wasm yet).
 

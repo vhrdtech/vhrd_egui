@@ -4,6 +4,10 @@
 //! rehearsal (`rehearse.rs`). The whole window is pixel-compared at 1600 and 900 px in both themes
 //! (`tests/snapshots/shell_{1600,900}_{dark,light}.png`);
 //! after an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_shell --test it` and commit the PNGs.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "native-only tests: temp folders and the real clock; the lib is a web crate"
+)]
 
 mod badge;
 mod body;

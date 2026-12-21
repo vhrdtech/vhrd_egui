@@ -18,6 +18,8 @@ egui.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Instant on the web: the browser's clock, std's on native
+web-time.workspace = true
 # the Debug window's calls in flight and the calls a slow frame started (CHR-61)
 im_promise.workspace = true
 ve_basics = { path = "../ve_basics", version = "0.74" }

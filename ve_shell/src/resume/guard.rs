@@ -2,7 +2,7 @@
 //! shell keeps one, an app without the shell keeps its own.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use egui::{Event, Grid, Ui, ViewportId};
 use ve_basics::perf::{Clock, SystemClock};
@@ -10,6 +10,7 @@ use ve_basics::trim::{self, TrimLevel};
 use ve_os::presence::{Certainty, Facts, Presence, Tracker, ViewportFacts};
 use ve_os::resume::{End, Input, Machine, Prefetcher, Probe, SelfProbe, Stage};
 use ve_theme::UiExt;
+use web_time::Instant;
 
 use super::ResumeSettings;
 use super::warm::Warm;
@@ -287,7 +288,10 @@ impl ResumeGuard {
     pub(crate) fn frame_with(&mut self, ctx: &egui::Context, fresh_input: bool) -> Stage {
         self.warm.install(ctx);
         self.presence_frame(ctx, fresh_input);
-        self.hidden_trim_check(ctx, Instant::now());
+        // web_time's Instant: std's on native, so clippy's disallowed-methods (PLT-9) flags it there.
+        #[allow(clippy::disallowed_methods)]
+        let now = Instant::now();
+        self.hidden_trim_check(ctx, now);
         let now_ns = self.warm.now_ns();
         if let Some(held) = self.warm.take_held_back() {
             self.held_back = held;
@@ -331,6 +335,8 @@ impl ResumeGuard {
 
     /// The presence: the window system's facts, Hyprland's, the idle rule.
     fn presence_frame(&mut self, ctx: &egui::Context, fresh_input: bool) {
+        // web_time's Instant: std's on native, so clippy's disallowed-methods (PLT-9) flags it there.
+        #[allow(clippy::disallowed_methods)]
         let now = Instant::now();
         let settings = self.settings;
         #[cfg(unix)]

@@ -20,6 +20,8 @@ fakes = []
 
 [dependencies]
 egui = { workspace = true, optional = true }
+# Instant in the types ve_shell keeps per frame: std on native, the browser's clock on the web
+web-time.workspace = true
 
 # Unix only: procfs, PSI triggers and Hyprland are Linux's
 [target.'cfg(unix)'.dependencies]

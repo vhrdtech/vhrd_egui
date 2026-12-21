@@ -2,11 +2,12 @@
 //! memory, sampled at an interval. The engine of the `ve_os watch` command; it needs no change in the app.
 
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::error::{ReadError, read_text};
 use crate::stat::{Faults, TaskStat, clock_ticks_per_second, read_stat};
 use crate::status::{Status, read_status};
+use web_time::Instant;
 
 /// `/proc/PID/comm` holds at most 16 bytes; more is not read.
 const COMM_BYTES_MAX: u64 = 64;

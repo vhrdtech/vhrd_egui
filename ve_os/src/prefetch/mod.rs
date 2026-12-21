@@ -23,12 +23,13 @@ mod worker;
 use std::fs::File;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub use pages::{
     HOT_SPANS_MAX, HotSet, MAPS, PAGEMAP, PageFlags, SCAN_BYTES_MAX, Span, span_of, swapped_bytes,
 };
 pub use plan::{Bound, CHUNK_BYTES, Plan};
+use web_time::Instant;
 pub use worker::{MEM, READ_BYTES};
 
 use crate::error::ReadError;

@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_shell`, `ve_app`: build for `wasm32-unknown-unknown`; `ve_theme::Look` gives the brand colours there (PLT-23).
+
 ## [0.74.0] - 2026-12-21
 
 ### Added

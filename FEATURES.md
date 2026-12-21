@@ -232,6 +232,16 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     `wayland.rs` the reader binds on a display shared with the test's own connection, on the session's compositor
     (skipped off Wayland).
   - Left: X11 (XInput 2.4 gestures) feeds nothing. No test drives a real pinch.
+- ✅ **PLT-23 wasm-shell-app**: `ve_shell` and `ve_app` build for `wasm32-unknown-unknown`, so a web app runs on the
+  shell.
+  - Cause: `ve_theme::Look` (THM-18) and `omarchy_colors_path` were cfg'd off on wasm32, and `ve_shell` keeps a
+    `Look`. Now `Look` builds everywhere; on the web it reads no file and starts no thread, so the desktop source gives
+    the brand colours.
+  - The shell's presence and trims take the time per frame from `web_time::Instant` (in `ve_os::presence`,
+    `prefetch`, `watch` too): std's clock panics in the browser.
+  - `just check-wasm` clippies both with `eframe/wgpu`, the renderer an app picks; both have the web crates'
+    `clippy.toml`.
+  - Left: no test runs the shell in a browser; `ve_os` reads procfs there and gets errors, not panics.
 
 ## Widgets (`WID`)
 

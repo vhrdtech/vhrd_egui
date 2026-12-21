@@ -280,6 +280,8 @@ impl Rehearsing {
 }
 
 #[cfg(test)]
+// Native-only tests that wait on the real clock; never reach a wasm build.
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use ve_basics::perf::Readout;
     use ve_os::{Faults, Reclaimed, Status};
