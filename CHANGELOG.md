@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-21
+
 ### Fixed
 
 - `ve_app`: a tab's LED shows its text and the help cursor under the pointer, its × only "Close" (WID-14).
