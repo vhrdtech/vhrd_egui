@@ -155,15 +155,7 @@ impl Install {
         &self,
         change: impl FnOnce(&mut State) -> Result<T, E>,
     ) -> Result<T, E> {
-        fs::create_dir_all(&self.root).map_err(io_at(&self.root))?;
-        let lock_path = self.root.join(LOCK);
-        let lock = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&lock_path)
-            .map_err(io_at(&lock_path))?;
-        lock.lock().map_err(io_at(&lock_path))?;
+        let lock = self.lock()?;
         let mut state = self.state()?;
         let before = state.clone();
         let out = change(&mut state)?;
@@ -175,6 +167,20 @@ impl Install {
         }
         drop(lock);
         Ok(out)
+    }
+
+    /// Waits for the lock every change of the install is made under, held until the file is dropped.
+    pub(crate) fn lock(&self) -> Result<File, StateError> {
+        fs::create_dir_all(&self.root).map_err(io_at(&self.root))?;
+        let lock_path = self.root.join(LOCK);
+        let lock = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&lock_path)
+            .map_err(io_at(&lock_path))?;
+        lock.lock().map_err(io_at(&lock_path))?;
+        Ok(lock)
     }
 
     /// The `release.toml` of release `id`.

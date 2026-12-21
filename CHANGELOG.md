@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Changed
+
+- `ve_self_update`: **Breaking:** `Config::launcher_file`; a release marked good replaces the launcher in the install's root (CHR-51).
+
+### Added
+
+- `ve_launch`: `Install::place_launcher` replaces a running launcher with the one a release carries (CHR-50).
+
 ### Fixed
 
 - `ve_launch`: on Windows a restart into an update starts the release; it failed with `os error 6` (CHR-50).

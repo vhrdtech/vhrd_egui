@@ -202,8 +202,11 @@ impl Worker {
             }
             Command::Switch(id) => self.switch(&id),
             Command::MarkGood => {
-                if let Err(e) = trial::mark_good(&self.layout, &self.running) {
-                    self.problem = Some(format!("This release could not be marked good: {e}"));
+                match trial::mark_good(&self.layout, &self.running) {
+                    Ok(()) => self.place_launcher(),
+                    Err(e) => {
+                        self.problem = Some(format!("This release could not be marked good: {e}"));
+                    }
                 }
                 self.reload();
             }
@@ -231,6 +234,23 @@ impl Worker {
                 self.fetch = Fetch::new(&settings);
                 self.settings = *settings;
             }
+        }
+    }
+
+    /// Puts the running release's launcher in place, once that release is the good one: a launcher in the install's
+    /// root (Windows) has no other way to a new version but the installer.
+    fn place_launcher(&mut self) {
+        let Some((launcher, file)) = &self.source.launcher else {
+            return;
+        };
+        let placed = self.layout.state().and_then(|state| {
+            if state.good.as_ref() != Some(&self.running) {
+                return Ok(false);
+            }
+            self.layout.place_launcher(&self.running, file, launcher)
+        });
+        if let Err(e) = placed {
+            self.problem = Some(format!("The launcher could not be updated: {e}"));
         }
     }
 

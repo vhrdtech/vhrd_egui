@@ -3377,13 +3377,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Done: a start that meets a busy program file (`ETXTBSY`, a sharing violation) tries again, 6 times at most.
   - Done: on Windows `NUL` takes the place of standard handles that name nothing, as inherited or once the console is
     let go of (`windows.rs`), so the release starts whatever the launcher inherited.
-  - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `crash.rs`, `launch/`, `launched.rs`).
+  - Done: `Install::place_launcher` (`place.rs`) puts a release's launcher in place of the running one in the root; on
+    Windows the running one is renamed to `NAME.oldN.tmp` first, and removed once nothing runs it.
+  - Code: `ve_launch/src/` (`install.rs`, `state.rs`, `flat.rs`, `trial.rs`, `crash.rs`, `place.rs`, `launch/`, `launched.rs`).
   - Tests: unit tests in `crash.rs`, `launch/`; `ve_launch_fixture/tests/it/starts.rs` starts copies of a launcher
     and fake releases (good, crashing, failing their self-check, missing) in scratch installs, in both layouts;
     `watch.rs` covers a clean quit, a panic, an abort, a kill, the note bound, restart codes and stop requests, and on
     Windows a restart after the console is gone and a start on dead standard handles.
-    `.github/workflows/windows.yml` runs them, ve_release's layout tests and clippy on windows-latest; not yet seen
-    green there.
+    `.github/workflows/windows.yml` runs them, ve_release's layout tests and clippy on windows-latest.
 - ✅ **CHR-51 background-updater**: `ve_self_update::SelfManaged`, the updater of an app that installs itself, and
   the source of `ve_update::UpdateBar` for it.
   - A thread of its own does every file and network step; the UI reads the last `View` and sends commands
@@ -3399,6 +3400,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `ROOT/downloads/`, through `PayloadCheck` chunk by chunk, with progress; then unpack into a new release
     folder, switch (the new release starts on trial), prune and, on Linux, `place`. A failure changes nothing
     that runs; the part file goes. Releases in `failed`, kept already or not newer are not fetched.
+  - `mark_good` of the good release puts its launcher (`Config::launcher_file`) in place of the one in the install's
+    root, so on Windows a fix of the launcher arrives with an update. A release on trial leaves it.
   - `detect` tells a managed install by the program's path; a development build or a distribution's package
     (`Config::packaged`) gets a bar with its version only.
   - `Config::keys` `None`, a build without its release keys: no scheduled check, Check and Download do nothing,

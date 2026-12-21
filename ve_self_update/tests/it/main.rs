@@ -401,6 +401,38 @@ fn a_switch_mark_good_and_a_failed_self_check_go_through_the_updater() {
 }
 
 #[test]
+fn a_release_that_proved_itself_puts_its_launcher_in_place() {
+    const FILE: &str = "app-launch";
+    let f = Fixture::new();
+    let new = f.add_release("0.28.0", "ef34aa0");
+    fs::write(f.layout.release_dir(&new).join(FILE), "new").expect("the release's launcher");
+    let launcher = f.root.path().join("App.exe");
+    fs::write(&launcher, "old").expect("the launcher installed");
+    f.layout.switch(&new).expect("on trial");
+    let config = Config {
+        exe: f.layout.program(&new),
+        launcher: Some(launcher.clone()),
+        launcher_file: Some(FILE.to_owned()),
+        ..f.config()
+    };
+    let there = || fs::read_to_string(&launcher).expect("a launcher");
+    let w = Watched::start(config, settings(Mode::Off, false));
+    w.until("the updater to read the install", |v| v.updates.is_some());
+    assert_eq!(there(), "old", "a release on trial leaves the launcher");
+    w.releases.mark_good();
+    w.until("the trial ended", |v| {
+        v.releases
+            .iter()
+            .any(|r| r.id == new.as_str() && r.note.as_deref() == Some("proved itself here"))
+    });
+    assert_eq!(
+        there(),
+        "new",
+        "the release's launcher runs from the next start"
+    );
+}
+
+#[test]
 fn a_build_without_keys_never_checks_but_lists_and_switches() {
     let f = Fixture::new();
     f.publish_new();

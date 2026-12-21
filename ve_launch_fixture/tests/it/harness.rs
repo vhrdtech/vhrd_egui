@@ -107,6 +107,18 @@ impl Scratch {
         id
     }
 
+    /// Gives release `id` a launcher of its own, `launcher` in its folder: the fixture with bytes added at its end.
+    /// Returns those bytes.
+    pub fn add_launcher(&self, id: &ReleaseId) -> Vec<u8> {
+        let mut program = fs::read(FIXTURE).expect("the fixture binary");
+        program.extend_from_slice(b"a newer launcher");
+        let to = self.install().release_dir(id).join("launcher");
+        let _writing = WRITING.write().unwrap_or_else(PoisonError::into_inner);
+        copy_closed(Path::new(FIXTURE), &to);
+        fs::write(&to, &program).expect("the newer launcher");
+        program
+    }
+
     /// The install as ve_launch reads it.
     pub fn install(&self) -> Install {
         Install::new(&self.root, PROGRAM)

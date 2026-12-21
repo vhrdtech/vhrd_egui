@@ -128,8 +128,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   is its test-only fake `gh` with the integration tests, run with stock minisign by
   `.github/workflows/release-sign.yml`.
 - `ve_launch/` — the launcher's library, std only and without dependencies: the install's `state.toml` and
-  `release.toml` (`install.rs`, `state.rs`, the flat TOML subset in `flat.rs`) and the trial (`trial.rs`), which
-  ve_release re-exports; the crash notes (`crash.rs`); the launcher (`launch/`: the watching parent in `watch.rs`, signals in `unix.rs`,
+  `release.toml` (`install.rs`, `state.rs`, the flat TOML subset in `flat.rs`), the launcher's own update
+  (`place.rs`) and the trial (`trial.rs`), which ve_release re-exports; the crash notes (`crash.rs`); the launcher (`launch/`: the watching parent in `watch.rs`, signals in `unix.rs`,
   the console and Windows calls in `windows.rs`; a crate with unsafe code), the release's side (`launched.rs`).
   `ve_launch_fixture/` is its test-only launcher and fake release with the integration tests (unsafe allowed, it
   never ships), run on Windows by `.github/workflows/windows.yml`.

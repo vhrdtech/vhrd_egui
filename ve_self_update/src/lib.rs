@@ -36,6 +36,7 @@
 //!     keys, // None: built without its release keys, so it never checks
 //!     target: TARGET.to_owned(),
 //!     launcher: None,
+//!     launcher_file: None,
 //!     unpack: ve_release::unpack::Limits::default(),
 //!     packaged: option_env!("SW_UPDATE_EXPLANATION").map(str::to_owned),
 //!     #[cfg(target_os = "linux")]

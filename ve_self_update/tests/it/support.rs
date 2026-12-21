@@ -197,6 +197,7 @@ impl Fixture {
             keys: Some(self.keys.keys()),
             target: TARGET.to_owned(),
             launcher: None,
+            launcher_file: None,
             unpack: Limits::default(),
             packaged: None,
             #[cfg(target_os = "linux")]

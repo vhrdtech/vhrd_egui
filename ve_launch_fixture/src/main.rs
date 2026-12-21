@@ -14,6 +14,7 @@
 //! | `killed` | kills itself: `SIGKILL` on Unix, `taskkill /F` on Windows |
 //! | `restart` | asks its launcher for a restart once (marker `ROOT/restarted`), then acts as `good` |
 //! | `update` | makes the release named in its `next` file current and on trial, asks for a restart |
+//! | `new-launcher` | puts the `launcher` file of its release folder in place of its launcher and asks for a restart once, then acts as `good` |
 //! | `wait` | writes `ROOT/ready` and waits to be stopped; on Windows in a window that `WM_CLOSE` closes, then logs to `ROOT/closed.log` |
 //!
 //! A command-line start (`--version`, `report`) changes no state; `report` exits 7. On Windows, with
@@ -133,7 +134,14 @@ fn release(launched: &Launched) -> Result<ExitCode, Box<dyn std::error::Error>> 
             fs::write(&marker, "")?;
             restart()?
         }
-        "good" | "restart" => {
+        "new-launcher" if !marker.exists() => {
+            fs::write(&marker, "")?;
+            if !install.place_launcher(&launched.release, "launcher", &launched.launcher)? {
+                return Err("the launcher was not replaced".into());
+            }
+            restart()?
+        }
+        "good" | "restart" | "new-launcher" => {
             trial::mark_good(&install, &launched.release)?;
             ExitCode::SUCCESS
         }

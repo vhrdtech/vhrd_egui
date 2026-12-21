@@ -42,6 +42,9 @@ pub struct Config {
     pub target: String,
     /// What Restart starts: the launcher; `None`: the installed release's program.
     pub launcher: Option<PathBuf>,
+    /// The launcher's file in each release folder. A release that proved itself puts it in place of
+    /// [`launcher`](Self::launcher) where that lies in the install's root (Windows); `None`: never.
+    pub launcher_file: Option<String>,
     /// The limits of a release archive's unpack.
     pub unpack: Limits,
     /// Set when a distribution's package installed the app: updates come from its package manager, in these
@@ -94,6 +97,8 @@ pub(crate) struct Source {
     pub(crate) keys: Option<Keys>,
     pub(crate) target: String,
     pub(crate) unpack: Limits,
+    /// The launcher that runs and its file in each release.
+    pub(crate) launcher: Option<(PathBuf, String)>,
     #[cfg(target_os = "linux")]
     pub(crate) place: Option<Place>,
 }
@@ -202,6 +207,7 @@ impl SelfManaged {
             keys: config.keys,
             target: config.target,
             unpack: config.unpack,
+            launcher: config.launcher.clone().zip(config.launcher_file),
             #[cfg(target_os = "linux")]
             place: config.place,
         };

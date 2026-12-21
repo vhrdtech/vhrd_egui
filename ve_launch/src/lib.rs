@@ -7,6 +7,7 @@
 //! - [`Launched`]: the release's side, what the launcher told it (root, release, trial, the launcher to restart).
 //! - [`install`]: an install's root, its `state.toml` (current, good, trial and failed releases, the last fall
 //!   back) and each release's `release.toml`, read and changed under a lock by an atomic rename.
+//! - [`Install::place_launcher`]: a release's launcher put in place of the running one in the install's root.
 //! - [`trial`]: a new release runs on trial until it marks itself good; after `trial_starts_max` starts without
 //!   that, a failed self-check or a missing program, the next start runs the last good release.
 //!
@@ -20,6 +21,7 @@ pub mod trial;
 
 mod flat;
 mod launched;
+mod place;
 mod state;
 
 pub use flat::FlatError;

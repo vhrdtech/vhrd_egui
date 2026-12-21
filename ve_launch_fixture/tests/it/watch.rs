@@ -174,6 +174,22 @@ fn a_restart_to_update_starts_the_new_release_on_trial() {
 }
 
 #[test]
+fn a_running_launcher_is_replaced_and_still_restarts_the_release() {
+    let s = Scratch::new(Place::InRoot);
+    s.add_good("0.1.0");
+    let b = s.add("0.2.0", "new-launcher");
+    let newer = s.add_launcher(&b);
+    let out = s.start(&[]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(s.runs().len(), 2, "{:?}", s.runs());
+    let there = std::fs::read(&s.launcher).expect("a launcher");
+    assert!(there == newer, "the release's launcher is in place");
+    let out = s.start(&[]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(s.runs().len(), 3, "the new launcher starts the release");
+}
+
+#[test]
 fn restarts_in_a_row_are_bounded() {
     let s = Scratch::new(Place::InRoot);
     let b = s.add("0.2.0", "good");
