@@ -14,6 +14,8 @@ use crate::motion::{self, Glide};
 
 /// The underline's height under what is on.
 pub(crate) const UNDERLINE: f32 = 2.0;
+/// How far a toggle's underline keeps from its ends.
+const TOGGLE_GAP: f32 = 1.5;
 /// The keyboard focus's ring.
 const FOCUS: f32 = 1.5;
 /// How far a picture shrinks while pressed.
@@ -69,6 +71,26 @@ pub(crate) fn paint_mark(
     }
     painter.rect_filled(rect, radius, tint.gamma_multiply(strength));
     let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - UNDERLINE), rect.max);
+    painter.rect_filled(foot, 0.0, line.gamma_multiply(strength));
+}
+
+/// [`paint_mark`] for a toggle: its underline ends short of the neighbours', so each reads as its own.
+fn paint_toggle_mark(
+    painter: &Painter,
+    rect: Rect,
+    radius: CornerRadius,
+    (tint, line): (Color32, Color32),
+    strength: f32,
+) {
+    paint_mark(
+        painter,
+        rect,
+        radius,
+        (tint, Color32::TRANSPARENT),
+        strength,
+    );
+    let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - UNDERLINE), rect.max);
+    let foot = foot.shrink2(vec2(TOGGLE_GAP, 0.0));
     painter.rect_filled(foot, 0.0, line.gamma_multiply(strength));
 }
 
@@ -247,7 +269,7 @@ impl<K: Clone + PartialEq> Segments<K> {
         if kind == Kind::Toggle {
             let on = motion::fade(pen.ui, id.with("on"), item.on);
             let colors = (pen.look.wash, pen.look.accent);
-            paint_mark(pen.painter, rect, corners, colors, on);
+            paint_toggle_mark(pen.painter, rect, corners, colors, on);
         }
         let look = pen.look;
         let ink = match kind {

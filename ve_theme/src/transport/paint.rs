@@ -222,8 +222,10 @@ impl Transport<'_> {
             color: red,
             on: 0.0,
         };
-        let (r, ink, scale) = pen.key(rect, ("record", info), &key.text, dark, key.open);
         let going = key.light == RecordLight::Recording;
+        // While recording the stronger red ground says that it is open.
+        let pressed = key.open && !going;
+        let (r, ink, scale) = pen.key(rect, ("record", info), &key.text, dark, pressed);
         let going = motion::fade(pen.ui, pen.id.with("recording"), going);
         let ground = if key.open {
             RECORD_GROUND.1
