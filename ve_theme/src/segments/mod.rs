@@ -68,6 +68,7 @@ pub struct Segment {
     off: Option<String>,
     holds: Vec<String>,
     open: bool,
+    held_back: bool,
 }
 
 impl Segment {
@@ -81,6 +82,7 @@ impl Segment {
             off: None,
             holds: Vec::new(),
             open: false,
+            held_back: false,
         }
     }
 
@@ -126,6 +128,13 @@ impl Segment {
     #[must_use]
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
+        self
+    }
+
+    /// Its content in the accent colour while it is set but something else holds it back; the hover says what.
+    #[must_use]
+    pub fn held_back(mut self, held_back: bool) -> Self {
+        self.held_back = held_back;
         self
     }
 
