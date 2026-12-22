@@ -2,10 +2,12 @@
 //!
 //! A panel is made of these. The first column can be tried; the others hold still.
 
+mod board;
 mod cards;
 mod power;
 mod small;
 
+pub use board::{BOARD_SIZE, board};
 pub use cards::{CARDS_SIZE, cards};
 pub use power::{POWER_SIZE, power};
 pub use small::{LINES_SIZE, STRIPS_SIZE, lines, strips};

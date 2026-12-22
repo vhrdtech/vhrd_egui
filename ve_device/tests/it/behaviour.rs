@@ -5,8 +5,9 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Ui, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_device::{
-    Choice, ContactBox, Dip, Kind, LimitBar, Number, PanelButton, PanelCard, PanelLine, Section,
-    State, Strip, StripSwitch, TextEntry, Tick, Value, WireSwitch, WordSwitch, sign,
+    Board, BoardPart, BoardPicture, Choice, ContactBox, Dip, Kind, LimitBar, Number, PanelButton,
+    PanelCard, PanelLine, PlugContact, PlugFront, Section, State, Strip, StripSwitch, TextEntry,
+    Tick, Value, WireSwitch, WordSwitch, sign,
 };
 
 /// What a control asked for over the frames of a test.
@@ -410,4 +411,35 @@ fn a_strip_opens_its_panel_and_its_switch_asks() {
         h.run_steps(3);
     }
     assert_eq!(h.state().asked, ["off", "open"]);
+}
+
+#[test]
+fn a_pin_of_a_board_has_a_name_and_a_tooltip() {
+    let board = Board::new("M0 0H40V20H0Z")
+        .expect("a path")
+        .part(BoardPart::header("J3", [5.0, 3.0], 2.54, 4));
+    let mut h = harness::<()>(State::Ready, move |ui, _| {
+        let shown = BoardPicture::new("Board", "From above.", &board).show(ui);
+        shown.contact(ui, ("J3", "2"), "H1", "The UART sends here.");
+        assert!(shown.contact(ui, ("J3", "9"), "none", "").is_none());
+        None
+    });
+    h.get_by_label("H1").hover();
+    h.run_steps(60);
+    assert!(h.query_by_label("The UART sends here.").is_some());
+}
+
+#[test]
+fn a_turned_plug_has_its_contacts_on_the_other_side() {
+    let place = |turned| {
+        let h = harness::<()>(State::Ready, move |ui, _| {
+            let row = [PlugContact::new("CC", "Finds the device."); 12];
+            PlugFront::new("Plug", "", row, row).turned(turned).show(ui);
+            None
+        });
+        h.get_by_label("A5, CC").rect().center()
+    };
+    let (normal, turned) = (place(false), place(true));
+    assert!(normal.y < turned.y, "A is the lower row once turned");
+    assert!(normal.x < turned.x, "and runs from right to left");
 }

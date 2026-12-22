@@ -18,6 +18,8 @@ ve_dash = { path = "../ve_dash", version = "0.79" }
 ve_basics = { path = "../ve_basics", version = "0.79" }
 # a number's digits, SI prefix and unit
 exact_units = { workspace = true, features = ["electrical", "time"] }
+# the outlines of a board, given as SVG paths
+svgtypes.workspace = true
 ve_i18n = { path = "../ve_i18n", version = "0.79" }
 
 [dev-dependencies]

@@ -14,6 +14,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_device`: `Tick`, `ContactBox` and a whole Power panel as the example to copy (DEV-2).
 - `ve_theme`: `Kinds`, one colour per kind of measured value, and `wash`, the neutral ground of a pick (THM-60).
 - `ve_theme`: `TextField::height`, `fill` and `without_tooltip`; `Piece::Arc` in line pictures (DEV-2).
+- `ve_device`: `BoardPicture` of a `Board` in millimetres, and `PlugFront`, a USB-C plug's contacts (DEV-3).
 - `ve_demo`: the *Device panel* page, every control in every state (DEV-2).
 - Style book: a page per topic with pictures drawn by the parts and their code; `just book` builds it (BOOK-1).
 

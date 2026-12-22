@@ -103,7 +103,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`.
 - `ve_device/` — the controls of a device panel, a file each: `WireSwitch` with `Wire` and `PlugEnd`, `Value` of a
   `Number`, `LimitBar`, `WordSwitch`, `PanelButton`, `Choice`, `Tile`, `Dip`, `Pin`, `Lane`, `Steps`, `TextEntry`,
-  `Tick`, `ContactBox`; the panel as a card (`panel.rs`), a line (`line.rs`) and a strip (`strip.rs`). All take one
+  `Tick`, `ContactBox`; a circuit board from data (`board/`: `Board`, `BoardPicture`) and a USB-C plug from its front
+  (`PlugFront`); the panel as a card (`panel.rs`), a line (`line.rs`) and a strip (`strip.rs`). All take one
   `State` (`state.rs`) and only ask (`asked.rs`); colours and marks in `look.rs`, tooltip, focus and names in
   `base.rs`; `gallery/` draws all of them in every state, `gallery/power.rs` is the panel to copy.
 - `ve_graph/` — the graph canvas: `Graph` of nodes, edges, hyperedges and clusters (`model.rs`), the

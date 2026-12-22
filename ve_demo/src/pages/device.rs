@@ -18,6 +18,7 @@ impl super::Page for Page {
             gallery::power(ui);
             gallery::lines(ui);
             gallery::strips(ui);
+            gallery::board(ui);
         });
     }
 }

@@ -76,6 +76,8 @@ exact_units = { git = "https://github.com/romixlab/exact_units", default-feature
 toml = { version = "1", default-features = false }
 # ve_theme icons (CHR-7): SVG to coverage masks, no text, no system fonts, no raster images.
 resvg = { version = "0.45", default-features = false }
+# the paths of an SVG; the version resvg takes
+svgtypes = "0.15"
 egui-phosphor = { version = "0.14", default-features = false, features = ["regular"] }
 # ve_demo's command line: `--page`, `--socket`, `--version` and shell completion.
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }

@@ -13,6 +13,8 @@
 //! | One of a few | [`Choice`]; with a picture each, [`Tile`] |
 //! | A time | [`Dip`] |
 //! | A pin or a contact | [`Pin`] |
+//! | The board with what its pins and copper carry | [`BoardPicture`] of a [`Board`] |
+//! | The contacts of a USB-C plug | [`PlugFront`] |
 //! | The last seconds | [`Lane`] |
 //! | How far something got | [`Steps`] |
 //! | A text the device keeps | [`TextEntry`] |
@@ -47,6 +49,7 @@
 
 mod asked;
 mod base;
+mod board;
 mod button;
 mod choice;
 mod dip;
@@ -59,6 +62,7 @@ mod look;
 mod number;
 mod panel;
 mod pin;
+mod plug_front;
 mod row;
 pub mod sign;
 mod state;
@@ -73,6 +77,7 @@ mod wire;
 
 pub use asked::Asked;
 pub use base::{Shown, show_as};
+pub use board::{Board, BoardPart, BoardPicture, BoardShown, Copper, PathError};
 pub use button::PanelButton;
 pub use choice::Choice;
 pub use dip::Dip;
@@ -83,6 +88,7 @@ pub use line::{LineShown, PanelLine};
 pub use number::Number;
 pub use panel::{PanelCard, PanelShown, Section, block};
 pub use pin::Pin;
+pub use plug_front::{PlugContact, PlugFront};
 pub use row::{NAME_WIDTH, row, row_with};
 pub use state::State;
 pub use steps::Steps;

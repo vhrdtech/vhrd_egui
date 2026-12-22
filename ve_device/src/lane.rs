@@ -17,7 +17,7 @@ const AREA: f32 = 0.14;
 /// The ground of a band: this much of its colour.
 const BAND: f32 = 0.18;
 
-/// What a [`Band`] says, which sets its colour.
+/// What a [`Band`], a contact or a piece of copper says, which sets its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BandTone {
     /// On, live.
@@ -30,6 +30,20 @@ pub enum BandTone {
     Trouble,
     /// In use by something of this kind.
     Kind(Kind),
+}
+
+impl BandTone {
+    /// Its colour; nothing that is off has one.
+    pub(crate) fn color(self, look: &Look) -> Option<Color32> {
+        let c = &look.t.colors;
+        match self {
+            Self::On => Some(c.good),
+            Self::Busy => Some(c.status.info.solid),
+            Self::Trouble => Some(c.crit),
+            Self::Kind(kind) => Some(kind.color(&look.t)),
+            Self::Off => None,
+        }
+    }
 }
 
 /// A stretch of a lane with one state and its word.
@@ -139,18 +153,11 @@ impl<'a> Lane<'a> {
     }
 
     fn paint_band(&self, ui: &Ui, look: &Look, rect: Rect, band: &Band<'_>) {
-        let c = &look.t.colors;
         let is_live = !matches!(self.base.state, State::Gone(_));
         let x = |share: f32| egui::lerp(rect.x_range(), share.clamp(0.0, 1.0));
         let span =
             Rect::from_x_y_ranges(x(*band.span.start())..=x(*band.span.end()), rect.y_range());
-        let tone = match band.tone {
-            BandTone::On => Some(c.good),
-            BandTone::Busy => Some(c.status.info.solid),
-            BandTone::Trouble => Some(c.crit),
-            BandTone::Kind(kind) => Some(kind.color(&look.t)),
-            BandTone::Off => None,
-        };
+        let tone = band.tone.color(look);
         let line = tone.filter(|_| is_live).unwrap_or(look.dim());
         let is_marked = tone.is_some();
         if is_marked {

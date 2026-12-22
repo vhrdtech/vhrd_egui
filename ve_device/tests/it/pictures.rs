@@ -53,3 +53,8 @@ fn a_device_as_a_strip() {
 fn every_control_in_every_state() {
     picture("states", gallery::STATES_SIZE, gallery::states);
 }
+
+#[test]
+fn a_board_and_its_plug() {
+    picture("board", gallery::BOARD_SIZE, gallery::board);
+}

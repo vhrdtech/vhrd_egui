@@ -3617,6 +3617,17 @@ draws what the app passes and hands back what the person asked for; none talks t
   - Code: `ve_device/src/`, a file per control; `gallery.rs` is the demo page `device`. Tests: `tests/it/behaviour.rs`,
     snapshots `states`, `cards`, `power`, `lines` and `strips`.
 
+- ✅ **DEV-3 board-picture**: a circuit board as it lies on the bench, and the contacts of a USB-C plug where they sit,
+  in the colour of what they carry (`BandTone`).
+  - `Board`: the outline, parts, contacts and holes in millimetres, the outline and the line work as SVG paths; a path
+    that cannot be read is a `PathError`. Built once, outside the frame.
+  - `BoardPicture` colours contacts, copper and chips, and names the pins of a header. `BoardShown` puts names and
+    tooltips on parts and contacts and says where a millimetre is on the screen, so a control can sit there.
+  - `PlugFront`: 24 `PlugContact`s, each with a tooltip; `turned` shows the plug the other way round.
+  - Unread and gone take every colour away, as on all parts.
+  - Code: `ve_device/src/board/`, `plug_front.rs`; the example is `gallery/board.rs`. Tests: `board/` units,
+    `tests/it/behaviour.rs`, snapshots `board_*`.
+
 ## Style book (`BOOK`)
 
 How our panels look: a page per topic with a picture in dark and light, when to use a part, when not, and its code
