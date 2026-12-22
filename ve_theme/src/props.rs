@@ -1466,8 +1466,9 @@ struct Segment<T> {
     disabled_because: Option<String>,
 }
 
-/// One choice out of a few as joined buttons on a dark track; the chosen one filled. Each segment has its
-/// tooltip, and one that can't be chosen now stays, greyed, with the reason on hover.
+/// One choice out of a few, a [`Segments`](crate::segments::Segments) control of one section that writes the pick
+/// itself. Each segment has its tooltip, and one that can't be chosen now stays, hatched, with the reason on
+/// hover.
 ///
 /// ```ignore
 /// Segmented::new(&mut mode)
@@ -1527,112 +1528,28 @@ impl<'a, T: PartialEq + Clone> Segmented<'a, T> {
         self
     }
 
-    /// Draw it; the response is the track's, `changed()` when a segment was picked.
+    /// Draw it; the response is the control's, `changed()` when a segment was picked.
     pub fn show(self, ui: &mut Ui) -> Response {
-        let t = Tokens::of_ui(ui);
-        let theme = theme_of(ui);
-        let h = field_height(ui, &t);
-        let pad = t.space.m;
-        let inset = t.space.xs;
-        let font = t.type_scale.body.font_id();
-        let galleys: Vec<_> = self
-            .items
-            .iter()
-            .map(|s| {
-                // The placeholder colour lets the paint below choose the ink: muted when off.
-                ui.painter()
-                    .layout_no_wrap(s.label.clone(), font.clone(), Color32::PLACEHOLDER)
-            })
-            .collect();
-        let natural: f32 =
-            galleys.iter().map(|g| g.size().x + 2.0 * pad).sum::<f32>() + 2.0 * inset;
-        let w = if self.fill_width {
-            ui.available_width().max(natural)
-        } else {
-            natural
-        };
-        let (auto_id, rect) = ui.allocate_space(vec2(w, h));
-        let id = self.id_salt.map_or(auto_id, |s| ui.id().with(s));
-        let mut response = ui.interact(rect, id, Sense::hover());
-        ui.painter().rect(
-            rect,
-            CornerRadius::same(t.radius.m),
-            input_fill(&t, theme),
-            Stroke::new(t.stroke.thin, t.colors.line),
-            StrokeKind::Inside,
-        );
-        let extra = if self.fill_width && !galleys.is_empty() {
-            (w - natural) / galleys.len() as f32
-        } else {
-            0.0
-        };
-        let mut x = rect.left() + inset;
-        let mut picked = None;
-        let enabled_ui = ui.is_enabled();
-        for (i, (seg, g)) in self.items.iter().zip(galleys).enumerate() {
-            let sw = g.size().x + 2.0 * pad + extra;
-            let srect = Rect::from_min_max(
-                pos2(x, rect.top() + inset),
-                pos2(x + sw, rect.bottom() - inset),
-            );
-            x += sw;
-            let enabled = enabled_ui && seg.disabled_because.is_none();
-            let mut child = ui.new_child(UiBuilder::new().max_rect(srect));
-            if !enabled {
-                child.disable();
-            }
-            let r = child.interact(srect, id.with(i), Sense::click());
-            let selected = *self.value == seg.value;
-            let fill = if selected {
-                t.colors.selection
-            } else if r.hovered() && enabled {
-                t.colors.hover
-            } else {
-                Color32::TRANSPARENT
-            };
-            let radius = CornerRadius::same(t.radius.s);
-            if selected {
-                ui.painter().rect(
-                    srect,
-                    radius,
-                    fill,
-                    Stroke::new(t.stroke.thin, t.colors.focus),
-                    StrokeKind::Inside,
-                );
-            } else {
-                ui.painter().rect_filled(srect, radius, fill);
-            }
-            let text_rect = Rect::from_center_size(srect.center(), g.size());
-            if !enabled {
-                crate::paint_disabled_hatch(ui.painter(), &t, srect, radius, &[text_rect]);
-            }
-            let color = if !enabled {
-                t.colors.text_muted.gamma_multiply(0.7)
-            } else if selected {
-                t.legible(t.colors.text, t.colors.selection)
-            } else {
-                t.colors.text
-            };
-            ui.painter().galley(text_rect.min, g, color);
-            let label = seg.label.clone();
-            r.widget_info(|| {
-                WidgetInfo::selected(WidgetType::SelectableLabel, enabled, selected, &label)
-            });
-            let r = match &seg.disabled_because {
-                Some(why) => r
-                    .on_disabled_hover_text(why.clone())
-                    .on_hover_text(why.clone()),
-                None => r.on_hover_text(seg.tooltip.clone()),
-            };
-            if r.clicked() && enabled && !selected {
-                picked = Some(i);
-            }
+        let height = field_height(ui, &Tokens::of_ui(ui));
+        let picked = self.items.iter().position(|s| s.value == *self.value);
+        let segments = self.items.iter().enumerate().map(|(i, s)| {
+            let segment = crate::segments::Segment::text(&s.label, &s.tooltip);
+            (Some(i), segment.off_because(s.disabled_because.as_ref()))
+        });
+        let mut control = crate::segments::Segments::new("segmented")
+            .keyed(self.id_salt)
+            .size(crate::segments::SegmentSize::Large)
+            .height(height)
+            .choice(&picked, segments);
+        if self.fill_width {
+            control = control.fill_width();
         }
-        if let Some(i) = picked {
+        let mut out = control.show(ui);
+        if let Some(i) = out.picked.flatten() {
             *self.value = self.items[i].value.clone();
-            response.mark_changed();
+            out.response.mark_changed();
         }
-        response
+        out.response
     }
 }
 
