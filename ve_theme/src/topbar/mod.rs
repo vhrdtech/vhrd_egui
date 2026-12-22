@@ -165,6 +165,7 @@ pub struct TopBar<'a> {
     document: Option<Document<'a>>,
     documents: Option<DocTabs<'a>>,
     globals: &'a [&'a str],
+    unmarked: &'a [&'a str],
     left: Vec<SlotItem<'a>>,
     right: Vec<SlotItem<'a>>,
     toggles: [Option<PanelToggle<'a>>; 2],
@@ -273,6 +274,7 @@ impl<'a> TopBar<'a> {
             document: None,
             documents: None,
             globals: &[],
+            unmarked: &[],
             left: Vec::new(),
             right: Vec::new(),
             toggles: [None, None],
@@ -330,6 +332,13 @@ impl<'a> TopBar<'a> {
     /// with the action's icon (`crate::icons::Icon::named`); one without a known icon is a [`Problem`].
     pub fn globals(mut self, ids: &'a [&'a str]) -> Self {
         self.globals = ids;
+        self
+    }
+
+    /// The global actions among [`Self::globals`] drawn without the mark of a toggle that is on: those whose state
+    /// the whole window shows anyway, such as the dark theme.
+    pub fn unmarked(mut self, ids: &'a [&'a str]) -> Self {
+        self.unmarked = ids;
         self
     }
 
@@ -710,7 +719,13 @@ impl<'a> TopBar<'a> {
         for (n, &gid) in shown.iter().enumerate().rev() {
             rx -= cx.square_width();
             match self.actions.as_deref_mut() {
-                Some(actions) => cx.global(ui, (rx, n == 0), gid, actions, out),
+                Some(actions) => cx.global(
+                    ui,
+                    (rx, n == 0),
+                    (gid, !self.unmarked.contains(&gid)),
+                    actions,
+                    out,
+                ),
                 None => out.problems.push(Problem::UnknownAction(gid.to_owned())),
             }
         }

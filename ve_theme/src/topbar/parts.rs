@@ -786,13 +786,13 @@ impl Ctx {
         .on_hover_text(palette_tip(&keys))
     }
 
-    /// A global action's segment at `x`, with its icon, the `first` of them or not; a missing or unknown icon is a
+    /// A global action's segment at `x`, with its icon, the `first` of them or not, `marked` while it is on; a missing or unknown icon is a
     /// [`Problem`].
     pub(crate) fn global(
         &self,
         ui: &mut Ui,
         (x, first): (f32, bool),
-        id: &str,
+        (id, marked): (&str, bool),
         actions: &mut Actions,
         out: &mut super::TopBarOutput,
     ) {
@@ -817,7 +817,7 @@ impl Ctx {
         }
         let pressable = if !enabled {
             Pressable::Disabled
-        } else if state.checked == Some(true) {
+        } else if marked && state.checked == Some(true) {
             Pressable::On
         } else {
             Pressable::Ready
@@ -831,7 +831,7 @@ impl Ctx {
         }
         let at = (x, self.square_width());
         let wid = self.id.with(("global", id));
-        let state = (pressable, state.checked.is_some());
+        let state = (pressable, marked && state.checked.is_some());
         let (r, ink) = self.segment(ui, at, wid, state, first, title);
         match icon {
             Some(icon) => self.icon(ui, icon, r.rect, self.tokens.chrome.icon, ink),

@@ -163,17 +163,20 @@ pub(crate) fn drag_preview(ui: &mut Ui, title: &str) {
 }
 
 /// The ➕ at the bar's right end: a menu of the widgets and views to open as a new tab here.
-pub(crate) fn add_button(ui: &mut Ui, menu: impl FnOnce(&mut Ui)) {
+/// `alone` where no widget's controls stand left of it: it draws the line there itself.
+pub(crate) fn add_button(ui: &mut Ui, alone: bool, menu: impl FnOnce(&mut Ui)) {
     let add = Segment::picture(
         picture::PLUS,
         "Open a widget here",
         "Open a widget as a new tab here",
     );
-    let shown = Segments::new("add")
+    let mut control = Segments::new("add")
         .menus([((), add)])
-        .in_bar(ui.available_height())
-        .left_line()
-        .show(ui);
+        .in_bar(ui.available_height());
+    if alone {
+        control = control.left_line();
+    }
+    let shown = control.show(ui);
     if let Some(r) = shown.segment(&()) {
         egui::Popup::menu(r).show(menu);
     }

@@ -2,7 +2,7 @@
 //! takes ve_theme without its icons draws them too.
 
 use egui::epaint::CubicBezierShape;
-use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
+use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2, vec2};
 
 /// The grid's side: every coordinate of a [`Picture`] is within `0.0..=GRID`.
 const GRID: f32 = 16.0;
@@ -94,9 +94,15 @@ fn half_disc(centre: Pos2, radius: f32) -> Vec<Pos2> {
 
 /// The caret of a menu segment in an 8 by 8 square centred on `centre`, pointing to where the list opens.
 pub(crate) fn caret(painter: &Painter, centre: Pos2, ink: Color32) {
-    let p = |x: f32, y: f32| centre + vec2(x, y);
+    // Lists open towards the window's far side.
+    let below = centre.y < painter.ctx().content_rect().center().y;
+    let tip = if below { 1.25 } else { -1.25 };
     painter.add(Shape::line(
-        vec![p(-2.5, 1.25), pos2(centre.x, centre.y - 1.25), p(2.5, 1.25)],
+        vec![
+            centre + vec2(-2.5, -tip),
+            centre + vec2(0.0, tip),
+            centre + vec2(2.5, -tip),
+        ],
         Stroke::new(1.2, ink),
     ));
 }

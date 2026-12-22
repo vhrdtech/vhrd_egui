@@ -92,6 +92,7 @@ pub(crate) fn top_bar(
             let mut bar = TopBar::new(&brand, top_bar)
                 .menus(actions)
                 .globals(actions::GLOBALS)
+                .unmarked(&[actions::THEME])
                 .panel_toggles(left_toggle, right_toggle);
             if let Some(d) = options.desktop {
                 bar = bar.desktop(d);

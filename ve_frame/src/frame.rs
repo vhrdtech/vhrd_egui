@@ -2064,7 +2064,7 @@ const LED: f32 = LED_DOT * 1.9;
 /// The ☰'s tooltip.
 const MENU_TIP: &str = "Widget menu: pop it out as a window, send it to another window or machine";
 /// The width of a segment of [`WidgetFrame::show_controls`], with its line.
-const BAR_PART: f32 = 25.0;
+const BAR_PART: f32 = 34.0;
 /// Room kept for the ☰ button.
 const MENU_W: f32 = 24.0;
 
