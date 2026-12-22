@@ -30,6 +30,11 @@ fn picture(name: &str, size: Vec2, add: fn(&mut Ui)) {
 }
 
 #[test]
+fn a_card_in_every_state_of_its_connection() {
+    picture("cards", gallery::CARDS_SIZE, gallery::cards);
+}
+
+#[test]
 fn every_control_in_every_state() {
     picture("states", gallery::STATES_SIZE, gallery::states);
 }

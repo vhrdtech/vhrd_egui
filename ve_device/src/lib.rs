@@ -17,6 +17,7 @@
 //! | How far something got | [`Steps`] |
 //! | A text the device keeps | [`TextEntry`] |
 //! | A name beside any of them | [`row`] |
+//! | The panel around them | [`PanelCard`] with [`Section`]s and a [`block`] |
 //!
 //! ```no_run
 //! # fn ui(ui: &mut egui::Ui, on: Option<bool>, waits_for: Option<bool>) {
@@ -51,6 +52,7 @@ mod lane;
 mod limit;
 mod look;
 mod number;
+mod panel;
 mod pin;
 mod row;
 pub mod sign;
@@ -71,6 +73,7 @@ pub use kind::Kind;
 pub use lane::{Band, BandTone, Lane};
 pub use limit::{LimitBar, Live};
 pub use number::Number;
+pub use panel::{PanelCard, PanelShown, Section, block};
 pub use pin::Pin;
 pub use row::{NAME_WIDTH, row};
 pub use state::State;

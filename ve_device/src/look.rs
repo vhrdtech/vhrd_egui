@@ -33,6 +33,8 @@ pub(crate) enum Font {
     Tick,
     /// A control's label, a part's name.
     Label,
+    /// The name of a device.
+    Title,
     /// A quiet note.
     Note,
     /// A live number.
@@ -112,6 +114,7 @@ impl Look {
         match font {
             Font::Word => FontId::monospace(11.0),
             Font::Tick => FontId::monospace(10.0),
+            Font::Title => FontId::monospace(12.0),
             Font::Label => FontId::proportional(12.0),
             Font::Note => FontId::proportional(11.0),
             Font::Number => number_font(ui.ctx(), 13.0),

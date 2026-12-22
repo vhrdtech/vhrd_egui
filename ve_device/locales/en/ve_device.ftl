@@ -25,6 +25,12 @@ lane-not-recorded = not recorded
 steps-done = done
 steps-at = { $step }, { $done } of { $all } done
 
+panel-live = live
+panel-gone = gone
+panel-unread = reading
+panel-not-now = off
+panel-not-here = Not here: { $what }
+
 kind-voltage = voltage
 kind-current = current
 kind-power = power

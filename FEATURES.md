@@ -3597,13 +3597,15 @@ draws what the app passes and hands back what the person asked for; none talks t
   - `WireSwitch`, `Wire`, `PlugEnd` (a switched path in a `wire_row`, or laid out by the panel), `Value` of a `Number`
     (on exact_units), `LimitBar`, `WordSwitch`, `PanelButton`, `Choice`, `Tile`, `Dip`, `Pin`, `Lane`, `Steps`,
     `TextEntry`, `row`.
+  - `PanelCard`: who the device is, how it stands, `Section`s and `block`s, and a foot line that also says what the
+    device never offers. The foot is always there, so a line that comes moves nothing.
   - One `State` for all: ready, busy with a share, not read, not now, gone, warning, trouble. `Asked` gives back what
     the person wants; the value changes when the device answers.
   - `Kind`: one colour (THM-60), one sign and one name per kind of value. `link` lights up everything about one value.
   - Tab, Enter and the arrow keys work every control; names, values and reasons reach a screen reader.
-  - Left: the panel card with its section heads and foot line, the one-line row, the 64 point strip.
+  - Left: the one-line row, the 64 point strip.
   - Code: `ve_device/src/`, a file per control; `gallery.rs` is the demo page `device`. Tests: `tests/it/behaviour.rs`,
-    snapshot `states`.
+    snapshots `states` and `cards`.
 
 ## Style book (`BOOK`)
 

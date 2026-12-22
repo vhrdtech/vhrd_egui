@@ -5,8 +5,8 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Ui, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_device::{
-    Choice, Dip, Kind, LimitBar, Number, PanelButton, State, TextEntry, Value, WireSwitch,
-    WordSwitch,
+    Choice, Dip, Kind, LimitBar, Number, PanelButton, PanelCard, Section, State, TextEntry, Value,
+    WireSwitch, WordSwitch,
 };
 
 /// What a control asked for over the frames of a test.
@@ -283,4 +283,62 @@ fn a_value_keeps_its_unit_while_it_is_unknown_and_its_width_always() {
         widths.push(value.rect().width());
     }
     assert!(widths.iter().all(|w| *w == widths[0]), "{widths:?}");
+}
+
+/// A card whose own number is the button of its head that was clicked.
+fn card(state: State) -> Harness<'static, Asks<usize>> {
+    harness(state, |ui, state| {
+        PanelCard::new("board", "Portwright rev B")
+            .state(state.clone())
+            .action(ve_device::sign::FIND, "Find it", "Both lights blink")
+            .action(ve_device::sign::GEAR, "Device", "Opens the Device panel")
+            .not_here("SBU as USB", "Only the Plus hub has a port wired to SBU")
+            .show(ui, |ui| {
+                Section::new(ve_device::sign::PINS, "Header").show(ui, |_| ());
+            })
+            .action
+    })
+}
+
+#[test]
+fn a_card_says_which_button_of_its_head_was_clicked() {
+    let mut h = card(State::Ready);
+    h.get_by_label("Device").click();
+    h.run_steps(3);
+    assert_eq!(h.state().asked, [1]);
+    h.get_by_label("Find it").click();
+    h.run_steps(3);
+    assert_eq!(h.state().asked, [1, 0]);
+}
+
+#[test]
+fn a_card_names_its_connection_and_its_sections() {
+    let h = card(State::trouble("gone 8 s", "The dongle left USB"));
+    let link = h.get_by_label("board");
+    assert_eq!(link.value().as_deref(), Some("gone 8 s"));
+    assert_eq!(
+        h.get_by_label("Header").accesskit_node().role(),
+        Role::Heading
+    );
+}
+
+#[test]
+fn what_a_device_never_offers_gives_its_reason_on_hover() {
+    let mut h = card(State::Ready);
+    h.get_by_label("Not here: SBU as USB").hover();
+    h.run_steps(40);
+    let why = "SBU as USB: Only the Plus hub has a port wired to SBU";
+    assert!(h.query_by_label(why).is_some());
+}
+
+#[test]
+fn a_foot_line_that_comes_moves_nothing() {
+    let height = |note: &'static str| {
+        let h = harness(State::Ready, move |ui, _| {
+            let card = PanelCard::new("board", "Portwright rev B").note(note);
+            Some(card.show(ui, |_| ()).response.rect.height())
+        });
+        h.state().asked[0]
+    };
+    assert!((height("") - height("Reads the state of every part.")).abs() < 0.01);
 }

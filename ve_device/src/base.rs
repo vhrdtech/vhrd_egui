@@ -82,12 +82,28 @@ impl<'a> Base<'a> {
         let linked = self
             .link
             .is_some_and(|key| hover_link_outline(ui, key, &response, Stroke::NONE, 0));
-        ground(ui, &response, linked);
+        ground(ui, response.rect.expand2(REACH), &response, linked);
+        self.tooltip(ui, response, said)
+    }
+
+    /// As [`Self::finish`] for a part whose target is its own size: the ground does not reach past it.
+    pub fn finish_in(&self, ui: &Ui, response: Response, said: Said) -> Response {
+        let linked = self
+            .link
+            .is_some_and(|key| hover_link_outline(ui, key, &response, Stroke::NONE, 0));
+        ground(ui, response.rect, &response, linked);
         self.tooltip(ui, response, said)
     }
 
     /// The tooltip and the name for a screen reader alone, for a piece of a part.
     pub fn tooltip(&self, ui: &Ui, response: Response, said: Said) -> Response {
+        self.name_only(ui, &response, &said);
+        let does = said.does.as_deref().filter(|_| self.is_usable(ui));
+        response.on_hover_ui(|ui| tip(ui, (self.name, &said.value), &self.lines(), does))
+    }
+
+    /// The name for a screen reader alone, where the text on screen says everything.
+    pub fn name_only(&self, ui: &Ui, response: &Response, said: &Said) {
         let usable = self.is_usable(ui);
         // egui gives only what takes a click its place in the tree; a part that is off has one too
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, usable, self.name));
@@ -107,8 +123,6 @@ impl<'a> Base<'a> {
                 node.set_disabled();
             }
         });
-        let does = said.does.as_deref().filter(|_| usable);
-        response.on_hover_ui(|ui| tip(ui, (self.name, &said.value), &self.lines(), does))
     }
 
     /// The tooltip's middle: why it is so, else what it is about; both where the part still works.
@@ -168,9 +182,8 @@ impl Said {
 }
 
 /// The pale ground where the pointer or a linked value is, the thin red outline where the keyboard is.
-pub(crate) fn ground(ui: &Ui, response: &Response, linked: bool) {
+pub(crate) fn ground(ui: &Ui, rect: Rect, response: &Response, linked: bool) {
     let look = Look::of(ui);
-    let rect = response.rect.expand2(REACH);
     let shown = shown(ui);
     if response.hovered() || linked || shown == Shown::Pointed {
         let fill = look.ink().gamma_multiply(GROUND);
