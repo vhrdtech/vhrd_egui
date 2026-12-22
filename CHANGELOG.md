@@ -13,6 +13,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `menu::SideTabs`, tabs down a panel's side, one size for every content (THM-57).
 - `ve_theme`: `Segmented::picture_item`, `in_menu` and `digits`: pictures, a menu row's size, the number font (THM-17).
 - `ve_demo`: the *Menus* page (THM-55).
+- `ve_dash`: `StatusLight::share`, a pie for something under way, and `StatusLight::paint_at` (DASH-5).
+- `ve_theme`: `paint::pie`, a share of a disc filled clockwise, and `paint::turning_pie` for an unknown share (THM-24).
+- `ve_theme`, `ve_dash`: `StateMark` and `StatusLight` turn a sector while the share done is not known; `UNKNOWN_SHARE` is gone (DASH-5).
 - `ve_theme`: `segments::Segments`, one control for choices, toggles, actions, menus and values in a group (THM-58).
 - `ve_theme`: `segments::strip`, a run of controls that is a piece of its bar (THM-58).
 - `ve_theme`: `transport::Transport`, record, play, stop, rewind, loop, speed and the playhead in one piece (THM-59).
