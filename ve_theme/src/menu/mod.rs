@@ -10,7 +10,7 @@
 //! - [`Header`]: the thing's name, a line about it, its colour, and [`IconButton`]s; [`footer`] with
 //!   [`LinkButton`]s; [`NotFor`]: one greyed line naming what never applies here, each name saying why.
 //! - [`Row`]: a label and its control. The control is any widget; these are made for it:
-//!   [`Segmented`](crate::props::Segmented) in its `edge` look, [`StopSlider`], [`ColorRow`], [`ColorMapRow`] with
+//!   [`Segmented`](crate::props::Segmented) made to fit a row (`in_menu`), [`StopSlider`], [`ColorRow`], [`ColorMapRow`] with
 //!   [`LevelBar`], [`SplitBar`], [`DigitsPicker`], [`CountField`].
 //! - [`Tiles`]: a grid of things to start, each a picture over its name.
 //! - [`StateMark`]: what a computed thing is doing, as a mark: the pie that fills while it computes, a tick after.
@@ -53,7 +53,6 @@ pub use color_map::{ColorMap, ColorMapRow, Level, LevelBar};
 pub use color_row::{ColorPick, ColorRow, Swatch};
 pub use digits::{DigitsPicker, SIGNIFICANT_DIGITS_MAX};
 pub use flyout::{FLYOUT_WIDTH, FlyoutMenu, FlyoutRow, FlyoutRows, MENU_WIDTH};
-pub(crate) use look::{Look, OFF_OPACITY};
 pub use not_for::NotFor;
 pub use panel::{Group, Header, PANEL_WIDTH, Row, footer, menu_panel};
 pub use picture::Picture;

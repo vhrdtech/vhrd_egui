@@ -20,6 +20,8 @@ use super::{
 use crate::Tokens;
 use crate::icons::{Icon, IconImage, ph};
 use crate::motion::Glide;
+use crate::segments::SegmentLook;
+use crate::segments::paint::{Touch, paint_focus, paint_line, paint_mark};
 
 /// The separator between the badge's parts.
 const BADGE_SEPARATOR: &str = " · ";
@@ -710,6 +712,66 @@ impl Ctx {
         r
     }
 
+    /// A part as high as the bar at `x`, `width` wide (THM-58): its ground, the mark of a toggle that is on, its
+    /// lines to the neighbours; its response and the ink for what it shows. `full_line` draws the line at its left
+    /// over the whole height, the start of another subject.
+    fn segment(
+        &self,
+        ui: &Ui,
+        (x, width): (f32, f32),
+        id: Id,
+        (state, toggle): (Pressable, bool),
+        full_line: bool,
+        label: &str,
+    ) -> (Response, Color32) {
+        let look = SegmentLook::of_ui(ui);
+        let enabled = state != Pressable::Disabled;
+        // The bar's own line stays free under it.
+        let foot = self.rect.bottom() - self.pixels().px();
+        let rect = Rect::from_min_max(pos2(x, self.rect.top()), pos2(x + width, foot));
+        let sense = if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let r = ui.interact(rect, id, sense);
+        let on = state == Pressable::On;
+        r.widget_info(|| {
+            if toggle {
+                WidgetInfo::selected(WidgetType::Button, enabled, on, label)
+            } else {
+                WidgetInfo::labeled(WidgetType::Button, enabled, label)
+            }
+        });
+        let touch = Touch::of(ui, &r, false, enabled);
+        let p = ui.painter();
+        p.rect_filled(rect, 0.0, touch.ground(&look));
+        let strength = crate::motion::fade(ui, id.with("on"), on);
+        let square = egui::CornerRadius::ZERO;
+        paint_mark(p, rect, square, (look.wash, look.accent), strength);
+        let inset = if full_line { 0.0 } else { self.tokens.space.m };
+        let ends = (rect.top() + inset, rect.bottom() - inset);
+        paint_line(p, rect.left(), ends, look.line);
+        if r.has_focus() {
+            paint_focus(p, rect, square, look.accent);
+        }
+        let ink = if !enabled {
+            look.ink_off
+        } else if on {
+            look.ink
+        } else {
+            touch.ink(&look, look.ink_act)
+        };
+        (r, ink)
+    }
+
+    /// The line that ends a group of bar-high parts at `x`.
+    pub(crate) fn end_line(&self, ui: &Ui, x: f32) {
+        let foot = self.rect.bottom() - self.pixels().px();
+        let color = SegmentLook::of_ui(ui).line;
+        paint_line(ui.painter(), x - 1.0, (self.rect.top(), foot), color);
+    }
+
     /// The search button the field collapses into.
     pub(crate) fn search_button(&self, ui: &mut Ui, x: f32, keys: &[String]) -> Response {
         let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
@@ -724,12 +786,13 @@ impl Ctx {
         .on_hover_text(palette_tip(&keys))
     }
 
-    /// A global action's button at `x`, with its icon; a missing or unknown icon is a [`Problem`].
+    /// A global action's segment at `x`, with its icon, the `first` of them or not, `marked` while it is on; a missing or unknown icon is a
+    /// [`Problem`].
     pub(crate) fn global(
         &self,
         ui: &mut Ui,
-        x: f32,
-        id: &str,
+        (x, first): (f32, bool),
+        (id, marked): (&str, bool),
         actions: &mut Actions,
         out: &mut super::TopBarOutput,
     ) {
@@ -754,7 +817,7 @@ impl Ctx {
         }
         let pressable = if !enabled {
             Pressable::Disabled
-        } else if state.checked == Some(true) {
+        } else if marked && state.checked == Some(true) {
             Pressable::On
         } else {
             Pressable::Ready
@@ -766,9 +829,15 @@ impl Ctx {
                 icon: a.icon_name(),
             });
         }
-        let r = self
-            .icon_button(ui, x, self.id.with(("global", id)), icon, pressable, title)
-            .on_hover_text(tip);
+        let at = (x, self.square_width());
+        let wid = self.id.with(("global", id));
+        let state = (pressable, marked && state.checked.is_some());
+        let (r, ink) = self.segment(ui, at, wid, state, first, title);
+        match icon {
+            Some(icon) => self.icon(ui, icon, r.rect, self.tokens.chrome.icon, ink),
+            None => self.missing_icon(ui, r.rect),
+        }
+        let r = r.on_hover_text(tip);
         if r.clicked()
             && let Err(e) = actions.trigger(id, Source::Toolbar)
         {
@@ -802,24 +871,16 @@ impl Ctx {
             tip.push_str(action.action.help_text());
         }
         tip.push_str("\nRight-click: open, rail or hidden, dock, float, width");
-        let rect = self.button_rect(x, t.chrome.bar_button);
-        let r = ui.interact(rect, self.id.with(("panel toggle", id)), Sense::click());
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &title));
-        let look = Look::of(&r, false);
-        self.plate(ui, &r, rect, look);
-        let ink = if look == Look::Rest {
-            self.tokens.colors.text_muted
+        let shown = if toggle.state.shown == crate::panel::Shown::Hidden {
+            Pressable::Ready
         } else {
-            self.tokens.colors.text
+            Pressable::On
         };
-        panel_glyph(
-            ui,
-            t,
-            self.id.with(("panel glyph", id)),
-            rect,
-            toggle.state,
-            ink,
-        );
+        let at = (x, t.chrome.rail_width);
+        let wid = self.id.with(("panel toggle", id));
+        let (r, ink) = self.segment(ui, at, wid, (shown, true), true, &title);
+        let glyph = self.id.with(("panel glyph", id));
+        panel_glyph(ui, t, glyph, r.rect, toggle.state, ink);
         let r = r.on_hover_text(tip);
         if r.clicked()
             && let Err(e) = actions.trigger(id, Source::Toolbar)

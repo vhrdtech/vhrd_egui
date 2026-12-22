@@ -35,9 +35,13 @@ mod loading;
 mod motion;
 #[path = "ui/paint.rs"]
 mod paint;
+#[path = "ui/segments.rs"]
+mod segments;
 #[cfg(feature = "icons")]
 #[path = "ui/topbar.rs"]
 mod topbar;
+#[path = "ui/transport.rs"]
+mod transport;
 
 use egui::{Theme, vec2};
 use egui_kittest::Harness;

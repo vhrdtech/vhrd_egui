@@ -4,6 +4,7 @@
 
 use egui::{CentralPanel, Frame, Id, Order, Panel, RichText, ScrollArea, Ui};
 use ve_theme::UiExt as _;
+use ve_theme::segments::{Segment, Segments};
 
 use crate::{Backdrop, Lit, Renderer};
 
@@ -68,17 +69,23 @@ impl Playground {
         ui.horizontal(|ui| {
             ui.label("Renderer")
                 .on_hover_text("what draws the backdrop; both show the same picture");
-            let mut renderer = self.backdrop.renderer();
-            ui.add_enabled_ui(self.backdrop.has_shader(), |ui| {
-                ui.selectable_value(&mut renderer, Renderer::Shader, "Shader")
-                    .on_hover_text("the wgpu shader: one paint callback, the grid is computed per pixel")
-                    .on_disabled_hover_text("not available: this window does not render through wgpu");
-            });
-            ui.selectable_value(&mut renderer, Renderer::Painter, "CPU painter")
-                .on_hover_text(
-                    "plain egui shapes, one per mark: the fallback for backends without wgpu (glow, wasm)",
-                );
-            self.backdrop.set_renderer(renderer);
+            let no_shader = (!self.backdrop.has_shader())
+                .then_some("not available: this window does not render through wgpu");
+            let shader = Segment::text(
+                "Shader",
+                "the wgpu shader: one paint callback, the grid is computed per pixel",
+            )
+            .off_because(no_shader);
+            let painter = Segment::text(
+                "CPU painter",
+                "plain egui shapes, one per mark: the fallback for backends without wgpu (glow, wasm)",
+            );
+            let items = [(Renderer::Shader, shader), (Renderer::Painter, painter)];
+            let control =
+                Segments::new("backdrop-renderer").choice(&self.backdrop.renderer(), items);
+            if let Some(renderer) = control.show(ui).picked {
+                self.backdrop.set_renderer(renderer);
+            }
         });
         ui.horizontal(|ui| {
             ui.label("Theme")

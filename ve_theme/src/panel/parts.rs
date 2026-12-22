@@ -18,6 +18,7 @@ use super::paint::{
 use super::state::{Shown, Side, SidePanelState};
 use super::{PanelResponse, SidePanel};
 use crate::Tokens;
+use crate::segments::{Segment, SegmentSize, Segments, picture};
 
 /// The narrowest and widest a docked panel may be in `bounds`: the token minimum, and
 /// `Chrome::side_panel_max_share` of the room (half of it).
@@ -357,6 +358,60 @@ fn menu<K>(ui: &mut Ui, t: &Tokens, panel: &SidePanel<'_, K>, state: &mut SidePa
     state_menu(ui, t, &panel.title, state, &keys, false);
 }
 
+/// Where a panel sits.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PanelPlace {
+    Left,
+    Right,
+    Float,
+}
+
+/// Dock left, dock right or float, as one control; a pick keeps the menu open and shows the panel there.
+fn place_choice(ui: &mut Ui, state: &mut SidePanelState) {
+    let now = match (state.floating, state.side) {
+        (true, _) => PanelPlace::Float,
+        (false, Side::Left) => PanelPlace::Left,
+        (false, Side::Right) => PanelPlace::Right,
+    };
+    let items = [
+        (
+            PanelPlace::Left,
+            picture::DOCK_LEFT,
+            "Dock left",
+            "At the window's left edge",
+        ),
+        (
+            PanelPlace::Right,
+            picture::DOCK_RIGHT,
+            "Dock right",
+            "At the window's right edge",
+        ),
+        (
+            PanelPlace::Float,
+            picture::FLOAT,
+            "Float",
+            "Over the content, where you drag it",
+        ),
+    ];
+    let picked = Segments::new("panel place")
+        .choice(
+            &now,
+            items.map(|(k, p, name, tip)| (k, Segment::picture(p, name, tip))),
+        )
+        .size(SegmentSize::Large)
+        .fill_width()
+        .show(ui)
+        .picked;
+    match picked {
+        Some(PanelPlace::Left) => state.side = Side::Left,
+        Some(PanelPlace::Right) => state.side = Side::Right,
+        Some(PanelPlace::Float) | None => {}
+    }
+    if let Some(place) = picked {
+        state.floating = place == PanelPlace::Float;
+    }
+}
+
 /// The panel's state as a menu, for its ⋯ and for a host's control of it: dock left, dock right, float; with
 /// `shown`, open, rail and hidden as a choice, else collapse to rail and hide; reset width. `keys` are the
 /// collapse and hide shortcuts' text.
@@ -387,22 +442,7 @@ pub(crate) fn state_menu(
         }
         ui.separator();
     }
-    let left = !state.floating && state.side == Side::Left;
-    let right = !state.floating && state.side == Side::Right;
-    if ui.add(Button::selectable(left, "Dock left")).clicked() {
-        state.side = Side::Left;
-        state.floating = false;
-    }
-    if ui.add(Button::selectable(right, "Dock right")).clicked() {
-        state.side = Side::Right;
-        state.floating = false;
-    }
-    if ui
-        .add(Button::selectable(state.floating, "Float"))
-        .clicked()
-    {
-        state.floating = true;
-    }
+    place_choice(ui, state);
     if !shown {
         if ui
             .add(Button::new("Collapse to rail").shortcut_text(keys[0].as_str()))

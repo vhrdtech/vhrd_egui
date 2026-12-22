@@ -180,6 +180,7 @@ An editor's side panel (a selected thing's properties, a review's controls) is b
 `SubPane` sections that fold and keep a summary on their header (so a folded one still says what is inside),
 `Group`s of related properties, `PropertyRow` (label above the input) and `Facts` for read-only pairs. Numbers are
 `ScalarField` / `VecField` with their unit, one-of-few choices `Segmented`, on/off `ToggleChip`, lists `ListView`.
+Buttons that belong together outside a panel are one `ve_theme::segments::Segments` (THM-58), `in_bar` inside a bar.
 
 ```rust
 use ve_theme::props::*;

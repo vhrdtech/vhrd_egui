@@ -3,12 +3,14 @@
 //! (CHR-10) and the top bar (CHR-8). The tool for tuning tokens (THM-5). The side panel (CHR-6) is the window's own
 //! two panels.
 //!
-//! Run: `cargo run -p ve_demo -- --page widgets` (or `props`, `icons`, `settings`, `top-bar`)
+//! Run: `cargo run -p ve_demo -- --page widgets` (or `props`, `segments`, `transport`, `icons`, `settings`, `top-bar`)
 
 use ve_theme::UiExt as _;
 use ve_theme::gallery::{Gallery, PropsGallery, SettingsGallery};
 use ve_theme::icons::gallery::IconsGallery;
+use ve_theme::segments::gallery::SegmentsGallery;
 use ve_theme::topbar::{TopBarSettings, settings_choices};
+use ve_theme::transport::gallery::TransportGallery;
 
 /// Every egui widget and `UiExt` helper.
 #[derive(Default)]
@@ -25,6 +27,26 @@ impl super::Page for Widgets {
 pub struct Props(PropsGallery);
 
 impl super::Page for Props {
+    fn ui(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| self.0.ui(ui));
+    }
+}
+
+/// The segmented control: every kind of section, the sizes, a bar, too little room.
+#[derive(Default)]
+pub struct Segments(SegmentsGallery);
+
+impl super::Page for Segments {
+    fn ui(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| self.0.ui(ui));
+    }
+}
+
+/// The transport on a simulated session, then every state.
+#[derive(Default)]
+pub struct Transport(TransportGallery);
+
+impl super::Page for Transport {
     fn ui(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| self.0.ui(ui));
     }

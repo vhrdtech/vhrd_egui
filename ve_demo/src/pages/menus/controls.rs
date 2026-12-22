@@ -40,7 +40,7 @@ type Choice = (Option<fn() -> Picture>, &'static str, &'static str);
 
 /// `pick` out of `choices`, each a picture, a label and a tooltip.
 fn choose(ui: &mut Ui, pick: &mut usize, choices: &[Choice]) {
-    let mut segmented = Segmented::new(pick).edge();
+    let mut segmented = Segmented::new(pick).in_menu();
     for (i, (picture, label, tooltip)) in choices.iter().enumerate() {
         segmented = match picture {
             Some(picture) => segmented.picture_item(i, picture(), *label, *tooltip),
@@ -130,7 +130,7 @@ pub(super) fn look_rows(ui: &mut Ui, lane: &mut Lane, items: &[Item], width: Opt
             Item::Flip => {
                 row.show(ui, |ui| {
                     Segmented::new(&mut lane.flip)
-                        .edge()
+                        .in_menu()
                         .picture_item(false, pictures::up(), "Bottom", "As a spectrogram")
                         .picture_item(true, pictures::down(), "Top", "As a list")
                         .show(ui);
@@ -173,7 +173,8 @@ pub(super) fn number_rows(ui: &mut Ui, lane: &mut Lane, items: &[Item], width: O
             Item::From => {
                 row.show(ui, |ui| {
                     Segmented::new(&mut lane.from)
-                        .edge_mono()
+                        .in_menu()
+                        .digits()
                         .item(0, "span 1000.100", "Over the range's span")
                         .item(1, "bound 1000", "At the range's larger bound only")
                         .show(ui);
@@ -182,7 +183,8 @@ pub(super) fn number_rows(ui: &mut Ui, lane: &mut Lane, items: &[Item], width: O
             Item::Width => {
                 row.show(ui, |ui| {
                     Segmented::new(&mut lane.width)
-                        .edge_mono()
+                        .in_menu()
+                        .digits()
                         .item(0, "7.5", "As wide as each value needs")
                         .item(1, "␣␣7.5", "Fixed, unused digits as spaces")
                         .item(2, "007.5", "Fixed, unused digits as zeros")

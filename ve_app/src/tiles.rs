@@ -268,16 +268,18 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         // Called before the bar's tabs are drawn: they read it.
         self.bar_tabs = tabs.children.len();
         let (filter, views) = (self.behavior.widget_filter, self.behavior.views);
-        tab::add_button(ui, |ui| {
+        let active = tabs.active.and_then(|id| tiles.get(id));
+        let alone = !matches!(active, Some(Tile::Pane(_)));
+        // The controls and the ➕ are segments of one bar.
+        let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 0.0);
+        tab::add_button(ui, alone, |ui| {
             if let Some(pick) = crate::widget_menu::ui(ui, filter, views) {
                 self.behavior.open_request = Some((pick, Some(tile_id), self.viewport));
                 ui.close_kind(UiKind::Menu);
             }
         });
-        let Some(active) = tabs.active else {
-            return;
-        };
-        let Some(Tile::Pane(slot_id)) = tiles.get(active) else {
+        ui.spacing_mut().item_spacing.x = gap;
+        let Some(Tile::Pane(slot_id)) = active else {
             return;
         };
         let Some(slot) = self.widgets.get_mut(*slot_id) else {

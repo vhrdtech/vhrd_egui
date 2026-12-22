@@ -19,6 +19,7 @@ use ve_backdrop::{Backdrop, Lit};
 use ve_frame::{Applied, FloatLook, FrameAction, LandMode, Shape, Slot, SlotId};
 use ve_settle::frames::{Frames, LandAt, LayOut, Seat, View};
 use ve_settle::{Axis, BodyId, Params, Poly, Rect, Settling, Side, Vec2, World};
+use ve_theme::segments::{Segment, Segments, picture};
 use ve_theme::{Tokens, UiExt as _};
 
 fn to_pos(v: Vec2) -> Pos2 {
@@ -711,29 +712,43 @@ impl Sandbox {
         self.selected = None;
     }
 
+    /// Pause or resume, and a single step while paused.
+    fn run_buttons(&mut self, ui: &mut Ui) {
+        let (name, icon) = if self.paused {
+            ("Resume", picture::PLAY)
+        } else {
+            ("Pause", picture::PAUSE)
+        };
+        let pause = Segment::text(
+            name,
+            "Stop or continue stepping the world. While paused, Step runs one fixed step at a time.",
+        );
+        let running = (!self.paused).then_some("Pause first: a running world steps by itself");
+        let step = Segment::text("Step", "Run exactly one fixed step.").off_because(running);
+        let picked = Segments::new("settle-run")
+            .actions([
+                ("run", pause.with_picture(icon).holding("Resume")),
+                ("step", step.with_picture(picture::STEP)),
+            ])
+            .show(ui)
+            .picked;
+        match picked {
+            Some("run") => self.paused = !self.paused,
+            Some(_) => {
+                self.world.wake();
+                self.world.step();
+            }
+            None => {}
+        }
+    }
+
     fn controls(&mut self, ui: &mut Ui) {
         ui.section_header(
             "Simulation",
             "Run, stop and single-step the solver, and change the set of widgets.",
         );
         ui.horizontal_wrapped(|ui| {
-            let pause = if self.paused { "Resume" } else { "Pause" };
-            if ui
-                .button(pause)
-                .on_hover_text("Stop or continue stepping the world. While paused, Step runs one fixed step at a time.")
-                .clicked()
-            {
-                self.paused = !self.paused;
-            }
-            if ui
-                .add_enabled(self.paused, Button::new("Step"))
-                .on_hover_text("Run exactly one fixed step.")
-                .on_disabled_hover_text("Not available: the world is running. Pause first, then step.")
-                .clicked()
-            {
-                self.world.wake();
-                self.world.step();
-            }
+            self.run_buttons(ui);
             if ui
                 .button("Add widget")
                 .on_hover_text("Add the scene's next demo widget at a spot inside the arena; it lands lifted and the others make room. Double-clicking empty arena adds one there.")

@@ -11,14 +11,23 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `menu::StateMark`, one mark for live, computing, done, stale, unsaved and failed (THM-55).
 - `ve_theme`: `menu::FlyoutMenu`, short rows that open a panel of controls beside them (THM-56).
 - `ve_theme`: `menu::SideTabs`, tabs down a panel's side, one size for every content (THM-57).
-- `ve_theme`: `Segmented::picture_item` and `Segmented::edge`, pictures and a bar along the bottom edge (THM-17).
+- `ve_theme`: `Segmented::picture_item`, `in_menu` and `digits`: pictures, a menu row's size, the number font (THM-17).
 - `ve_demo`: the *Menus* page (THM-55).
 - `ve_dash`: `StatusLight::share`, a pie for something under way, and `StatusLight::paint_at` (DASH-5).
 - `ve_theme`: `paint::pie`, a share of a disc filled clockwise, and `paint::turning_pie` for an unknown share (THM-24).
 - `ve_theme`, `ve_dash`: `StateMark` and `StatusLight` turn a sector while the share done is not known; `UNKNOWN_SHARE` is gone (DASH-5).
+- `ve_theme`: `segments::Segments`, one control for choices, toggles, actions, menus and values in a group (THM-58).
+- `ve_theme`: `segments::strip`, a run of controls that is a piece of its bar (THM-58).
+- `ve_theme`: `transport::Transport`, record, play, stop, rewind, loop, speed and the playhead in one piece (THM-59).
+- `ve_theme`: `TopBar::unmarked`, global buttons drawn without a mark for on (THM-58).
+- `ve_dash`: a bar slot can fill its whole cell (THM-58).
+- `ve_demo`: the *Segmented control* and *Transport* pages (THM-58, THM-59).
 
 ### Changed
 
+- `ve_theme`: `Segmented` draws as the segmented control: a tint and an underline on the pick (THM-58).
+- `ve_app`, `ve_frame`, `ve_shell`: button groups in tab strips, frames and bars are one piece each (THM-58).
+- `ve_backdrop`, `ve_spacemouse`: settings choices use the segmented control (THM-58).
 - **Breaking:** `im_promise` follows its default branch; apps naming it drop `branch = "next"` (BAS-17).
 
 ### Fixed

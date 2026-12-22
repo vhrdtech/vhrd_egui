@@ -241,7 +241,7 @@ fn an_off_row_says_why_by_pointer_and_by_keyboard() {
             .disabled_because(Some("One value per sample"))
             .show(ui, |ui| {
                 Segmented::new(on)
-                    .edge()
+                    .in_menu()
                     .item(false, "Auto", "")
                     .item(true, "Stacked", "")
                     .show(ui);
@@ -311,7 +311,7 @@ fn rows(ui: &mut Ui, menu: &mut Menu) {
     FlyoutMenu::new("menu").show(ui, |rows| {
         rows.row(FlyoutRow::new(picture(), "Axis").value("auto"), |ui| {
             Segmented::new(&mut menu.axis)
-                .edge()
+                .in_menu()
                 .item(0, "Auto", "")
                 .item(1, "Fixed", "")
                 .show(ui);

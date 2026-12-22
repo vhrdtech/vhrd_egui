@@ -1,0 +1,158 @@
+//! The transport (THM-59) driven through egui_kittest as a person would, and every state in both themes.
+
+use egui::accesskit::{Role, Toggled};
+use egui::{Theme, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use ve_theme::transport::{
+    KeyText, Playhead, RecordKey, RecordLight, Transport, TransportAsk, TransportState,
+    gallery::TransportGallery,
+};
+
+const NO_SELECTION: &str = "Needs a selection: drag over the time axis";
+
+fn stopped() -> TransportState {
+    TransportState {
+        record: Some(RecordKey {
+            light: RecordLight::Idle,
+            open: false,
+            text: KeyText::new("Open the sources"),
+        }),
+        playing: false,
+        play: KeyText::new("Play from here"),
+        stop: KeyText::new("Stop"),
+        rewind: KeyText::new("Go to the start"),
+        looping: false,
+        loop_key: KeyText::new("Loop").off_because(Some(NO_SELECTION)),
+        speed: 1,
+        speeds: vec![1, 2, -1],
+        speed_key: KeyText::new("How fast it plays"),
+        playhead: Some(Playhead {
+            at_s: 3.2,
+            length_s: 62.25,
+            live: false,
+            loop_range_s: None,
+        }),
+        display_tip: "Where the playhead is".to_owned(),
+    }
+}
+
+struct Bar {
+    state: TransportState,
+    room: f32,
+    asked: Vec<TransportAsk>,
+    width: f32,
+}
+
+fn bar(state: TransportState, room: f32) -> Harness<'static, Bar> {
+    let mut h = Harness::builder()
+        .with_size(vec2(600.0, 300.0))
+        .with_theme(Theme::Dark)
+        .build_ui_state(
+            |ui, b: &mut Bar| {
+                let out = Transport::new("bar", &b.state).room(b.room).show(ui);
+                b.asked.extend(out.ask);
+                b.width = out.response.rect.width();
+            },
+            Bar {
+                state,
+                room,
+                asked: Vec::new(),
+                width: 0.0,
+            },
+        );
+    ve_theme::setup(&h.ctx);
+    h.run_steps(4);
+    h
+}
+
+/// Each key asks for its own thing.
+#[test]
+fn each_key_asks_for_its_thing() {
+    let mut h = bar(stopped(), f32::INFINITY);
+    for (name, ask) in [
+        ("Record", TransportAsk::Record),
+        ("Play", TransportAsk::PlayPause),
+        ("Stop", TransportAsk::Stop),
+        ("Rewind to start", TransportAsk::Rewind),
+    ] {
+        h.get_by_role_and_label(Role::Button, name).click();
+        h.run_steps(4);
+        assert_eq!(h.state_mut().asked.split_off(0), [ask], "{name}");
+    }
+    h.state_mut().state.playing = true;
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Button, "Pause");
+}
+
+/// Loop without a selection is off and says why; with one it is a toggle that shows its state.
+#[test]
+fn loop_is_a_toggle_that_says_why_it_is_off() {
+    let mut h = bar(stopped(), f32::INFINITY);
+    let key = h.get_by_role_and_label(Role::CheckBox, "Loop the selection");
+    assert!(key.accesskit_node().is_disabled());
+    key.hover();
+    h.run_steps(60);
+    h.get_by_label_contains(NO_SELECTION);
+
+    let state = &mut h.state_mut().state;
+    state.loop_key = KeyText::new("Loop");
+    state.looping = true;
+    h.run_steps(4);
+    let key = h.get_by_role_and_label(Role::CheckBox, "Loop the selection");
+    assert_eq!(key.accesskit_node().toggled(), Some(Toggled::True));
+    key.click();
+    h.run_steps(4);
+    assert_eq!(h.state().asked, [TransportAsk::Loop]);
+}
+
+/// The speed key lists the speeds, backward too.
+#[test]
+fn the_speed_list_picks_a_speed() {
+    let mut h = bar(stopped(), f32::INFINITY);
+    h.get_by_label_contains("play speed").click();
+    h.run_steps(8);
+    h.get_by_label_contains("\u{2212}1\u{d7}").click();
+    h.run_steps(4);
+    assert_eq!(h.state().asked, [TransportAsk::Speed(-1)]);
+}
+
+/// In little room the display goes, never a key.
+#[test]
+fn little_room_drops_the_display_and_keeps_the_keys() {
+    let wide = bar(stopped(), f32::INFINITY).state().width;
+    let h = bar(stopped(), wide - 1.0);
+    let mid = h.state().width;
+    assert!(mid < wide, "the length stays in {mid} of {wide} points");
+    let h = bar(stopped(), mid - 1.0);
+    assert!(h.state().width < mid, "the display stays");
+    for name in ["Record", "Play", "Stop", "Rewind to start"] {
+        h.get_by_role_and_label(Role::Button, name);
+    }
+}
+
+fn page(theme: Theme, name: &str) {
+    let mut gallery = TransportGallery::default();
+    let mut h = Harness::builder()
+        .with_size(vec2(520.0, 756.0))
+        .with_theme(theme)
+        .build_ui(move |ui| {
+            let bg = ve_theme::Tokens::of(ui.ctx(), theme).colors.bg;
+            ui.painter().rect_filled(ui.ctx().viewport_rect(), 0.0, bg);
+            gallery.ui(ui);
+        });
+    ve_theme::setup(&h.ctx);
+    // A fixed number of steps: the recording light breathes, so the page never comes to rest.
+    h.run_steps(8);
+    h.snapshot(name);
+}
+
+#[test]
+fn transport_page_dark_snapshot() {
+    page(Theme::Dark, "transport_page_dark");
+}
+
+#[test]
+fn transport_page_light_snapshot() {
+    page(Theme::Light, "transport_page_light");
+}
