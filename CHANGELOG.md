@@ -14,6 +14,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `Segmented::picture_item` and `Segmented::edge`, pictures and a bar along the bottom edge (THM-17).
 - `ve_demo`: the *Menus* page (THM-55).
 
+### Fixed
+
+- `ve_app`: tab bars hold widgets only; a split dropped, added or saved in one takes its place (WID-18).
+
 ## [0.78.0] - 2026-12-22
 
 ### Added

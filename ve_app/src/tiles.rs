@@ -8,6 +8,7 @@ use ve_theme::{Tokens, UiExt};
 use ve_widget::context::Context;
 use ve_widget::{FrameSpec, Widget, WidgetInfo};
 
+use crate::nest;
 use crate::owners::{self, Owners};
 use crate::tab;
 
@@ -48,7 +49,7 @@ impl Behavior {
                 prune_empty_tabs: true,
                 prune_empty_containers: true,
                 prune_single_child_tabs: false,
-                prune_single_child_containers: false,
+                prune_single_child_containers: true,
                 all_panes_must_have_tabs: true,
                 join_nested_linear_containers: false,
                 ..Default::default()
@@ -472,6 +473,18 @@ pub(crate) fn framed(
         });
     })
     .action
+}
+
+/// Draws `tree` in `ui`, its splits kept out of its tabs: those it came with before, one a drop made after.
+pub(crate) fn show(tree: &mut Tree, pass: &mut Pass<'_>, ui: &mut Ui) {
+    nest::flatten(tree, None);
+    let dragged = tree.dragged_id(ui.ctx());
+    let pointer = ui.input(|i| i.pointer.interact_pos());
+    tree.ui(pass, ui);
+    let drop = dragged
+        .zip(pointer)
+        .map(|(tile, at)| nest::Drop { tile, at });
+    nest::flatten(tree, drop);
 }
 
 /// Make `tree` show exactly the widgets docked in `viewport`: tiles of widgets that left (popped out, sent

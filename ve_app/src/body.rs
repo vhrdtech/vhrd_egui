@@ -173,7 +173,7 @@ impl Body for Tiles<'_> {
                     bar: crate::tab::BarLook::of(ui),
                     bar_tabs: 0,
                 };
-                desk.tree.ui(&mut pass, ui);
+                tiles::show(&mut desk.tree, &mut pass, ui);
             }
         }
         let views = &mut *self.views;
@@ -369,7 +369,7 @@ fn os_windows(
                 bar: crate::tab::BarLook::of(ui),
                 bar_tabs: 0,
             };
-            tree.ui(&mut pass, ui);
+            tiles::show(tree, &mut pass, ui);
         }
         if let Some((pick, parent, viewport)) = shared.behavior.open_request.take() {
             opened.push(Opened {

@@ -22,7 +22,8 @@ pub enum Layout {
     Widget(Box<dyn Widget>),
     /// One of the app's views, by its key ([`crate::ViewInfo::key`]).
     View(&'static str),
-    /// Tabs, the first one active.
+    /// Tabs of widgets and views, the first one active. A split among them takes the place of the tabs when it is
+    /// shown, the others becoming tabs of its first tile.
     Tabs(Vec<Layout>),
     /// Side by side, left to right, each with its share of the width.
     Horizontal(Vec<(f32, Layout)>),
