@@ -1,219 +1,286 @@
-//! What each part asks for and when it holds still.
+//! The parts used as a person uses them: by pointer, by keyboard and by a screen reader's names.
 
-use egui::accesskit::Role;
-use egui::vec2;
+use egui::accesskit::{Role, Toggled};
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, Ui, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_device::{
-    ChannelTable, Column, Fold, HardwareState, HardwareSwitch, Notice, NoticeAction, Reading,
-    SetBy, SettingRow, TableRow,
+    Choice, Dip, Kind, LimitBar, Number, PanelButton, State, TextEntry, Value, WireSwitch,
+    WordSwitch,
 };
-use ve_theme::Tone;
 
-fn harness<S: 'static>(
-    state: S,
-    mut add: impl FnMut(&mut egui::Ui, &mut S) + 'static,
-) -> Harness<'static, S> {
+/// What a control asked for over the frames of a test.
+struct Asks<T> {
+    state: State,
+    asked: Vec<T>,
+}
+
+fn harness<T: 'static>(
+    state: State,
+    mut add: impl FnMut(&mut Ui, &State) -> Option<T> + 'static,
+) -> Harness<'static, Asks<T>> {
+    let start = Asks {
+        state,
+        asked: Vec::new(),
+    };
     let mut h = Harness::builder()
-        .with_size(vec2(420.0, 200.0))
-        .build_ui_state(move |ui, state: &mut S| add(ui, state), state);
+        .with_size(vec2(400.0, 160.0))
+        .build_ui_state(
+            move |ui, asks: &mut Asks<T>| asks.asked.extend(add(ui, &asks.state)),
+            start,
+        );
     ve_theme::setup(&h.ctx);
-    h.run();
+    h.run_steps(3);
     h
 }
 
-/// A switch in a state, and what the person asked of it.
-struct Asked {
-    state: HardwareState,
-    wanted: Vec<bool>,
+fn wire(closed: Option<bool>, state: State) -> Harness<'static, Asks<bool>> {
+    harness(state, move |ui, state| {
+        WireSwitch::new("Plug VBUS", "Power to the device", closed)
+            .state(state.clone())
+            .show(ui)
+            .wanted
+    })
 }
 
-fn switch(state: HardwareState) -> Harness<'static, Asked> {
-    let asked = Asked {
-        state,
-        wanted: Vec::new(),
+fn press<T>(h: &mut Harness<'_, Asks<T>>, key: Key) {
+    h.key_press(key);
+    h.run_steps(2);
+}
+
+/// Presses at `from`, moves to `to` and lets go there.
+fn drag<T>(h: &mut Harness<'_, Asks<T>>, from: Pos2, to: Pos2) {
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
     };
-    harness(asked, |ui, s: &mut Asked| {
-        let switch = HardwareSwitch::new("Phantom power", "48 V on the input", &s.state);
-        s.wanted.extend(switch.show(ui).wanted);
+    for event in [
+        Event::PointerMoved(from),
+        button(from, true),
+        Event::PointerMoved(from + (to - from) / 2.0),
+        Event::PointerMoved(to),
+        button(to, false),
+    ] {
+        h.event(event);
+        h.step();
+    }
+    h.run_steps(2);
+}
+
+#[test]
+fn a_click_on_a_switch_asks_and_changes_nothing() {
+    let mut h = wire(Some(false), State::Ready);
+    h.get_by_label("Plug VBUS").click();
+    h.run_steps(3);
+    assert_eq!(h.state().asked, [true]);
+    let switch = h.get_by_label("Plug VBUS");
+    assert_eq!(switch.accesskit_node().role(), Role::Switch);
+    assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::False));
+    assert_eq!(switch.value().as_deref(), Some("off"));
+}
+
+#[test]
+fn a_switch_takes_no_request_while_it_cannot_be_used() {
+    for state in [
+        State::switching(true),
+        State::unread("Not read yet"),
+        State::not_now("The PD source drives it"),
+        State::gone("Not on USB"),
+    ] {
+        let mut h = wire(Some(false), state.clone());
+        h.get_by_label("Plug VBUS").click();
+        h.run_steps(3);
+        assert_eq!(h.state().asked, [], "{state:?}");
+        assert!(h.get_by_label("Plug VBUS").accesskit_node().is_disabled());
+    }
+}
+
+#[test]
+fn a_tripped_switch_can_be_tried_again() {
+    let mut h = wire(Some(false), State::trouble("tripped", "Over-current"));
+    h.get_by_label("Plug VBUS").click();
+    h.run_steps(3);
+    assert_eq!(h.state().asked, [true]);
+}
+
+#[test]
+fn a_switch_that_reports_nothing_offers_both() {
+    let mut h = harness(State::Ready, |ui, _| {
+        WordSwitch::new("Relay", "The load", None).show(ui).wanted
+    });
+    h.get_by_label("Relay").click();
+    h.run_steps(3);
+    assert_eq!(h.state().asked, []);
+    h.get_by_label("Switch off").click();
+    h.run_steps(3);
+    assert_eq!(h.state().asked, [false]);
+}
+
+#[test]
+fn the_reason_shows_on_hover() {
+    let mut h = wire(Some(true), State::not_now("The PD source drives it"));
+    h.get_by_label("Plug VBUS").hover();
+    h.run_steps(80);
+    assert!(h.query_by_label("The PD source drives it").is_some());
+    assert!(h.query_by_label("A click switches it off.").is_none());
+}
+
+#[test]
+fn tab_and_enter_work_a_switch() {
+    let mut h = wire(Some(true), State::Ready);
+    press(&mut h, Key::Tab);
+    press(&mut h, Key::Enter);
+    assert_eq!(h.state().asked, [false]);
+}
+
+fn limit_bar(limit: Option<f64>) -> Harness<'static, Asks<f64>> {
+    harness(State::Ready, move |ui, state| {
+        LimitBar::new("Limit", "Cuts above it", Kind::Current, 0.0..=2.0)
+            .limit(limit)
+            .width(200.0)
+            .written(|a| Number::amps(Some(a)))
+            .state(state.clone())
+            .show(ui)
+            .wanted
     })
 }
 
 #[test]
-fn a_hardware_switch_asks_and_stays_where_the_device_is() {
-    let mut h = switch(HardwareState::Known(false));
-    h.get_by_label("Phantom power").click();
-    h.run();
-    assert_eq!(h.state().wanted, [true]);
-    h.get_by_label("Phantom power").click();
-    h.run();
-    assert_eq!(
-        h.state().wanted,
-        [true, true],
-        "the device still reports off, so a click asks for on again"
-    );
+fn a_limit_is_dragged_and_asked_for_once() {
+    let mut h = limit_bar(None);
+    assert_eq!(h.get_by_label("Limit").value().as_deref(), Some("no limit"));
+    let rect = h.get_by_label("Limit").rect();
+    drag(&mut h, rect.right_center(), rect.center());
+    let [amps] = h.state().asked[..] else {
+        panic!("one request, not {:?}", h.state().asked);
+    };
+    assert!((amps - 1.0).abs() < 0.02, "{amps}");
 }
 
 #[test]
-fn a_waiting_switch_takes_no_second_request() {
-    let mut h = switch(HardwareState::Waiting {
-        now: Some(false),
-        wanted: true,
+fn the_arrow_keys_move_a_limit_by_two_percent() {
+    let mut h = limit_bar(Some(1.0));
+    press(&mut h, Key::Tab);
+    press(&mut h, Key::ArrowRight);
+    press(&mut h, Key::ArrowDown);
+    let asked: Vec<_> = h
+        .state()
+        .asked
+        .iter()
+        .map(|a| (a * 100.0).round())
+        .collect();
+    assert_eq!(asked, [104.0, 96.0]);
+}
+
+#[test]
+fn a_dip_moves_on_a_logarithmic_scale() {
+    let mut h = harness(State::Ready, |ui, _| {
+        Dip::new("Off time", "How long", 0.1, 0.01..=100.0)
+            .width(200.0)
+            .show(ui)
+            .wanted
     });
-    h.get_by_label("Phantom power").click();
+    assert_eq!(
+        h.get_by_label("Off time").value().as_deref(),
+        Some("100 ms")
+    );
+    let rect = h.get_by_label("Off time").rect();
+    // the scale runs from 10 points after the left end to 6 before the right one
+    let middle = Pos2::new(rect.left() + 10.0 + 92.0, rect.center().y);
+    drag(&mut h, rect.left_center(), middle);
+    assert!(
+        (h.state().asked[0] - 1.0).abs() < 0.05,
+        "{:?}",
+        h.state().asked
+    );
+}
+
+fn choice(picked: Option<usize>) -> Harness<'static, Asks<usize>> {
+    harness(State::Ready, move |ui, state| {
+        Choice::new("At power-on", "What the plug does", picked)
+            .item("off", "No power")
+            .item_off("on", "Set a limit first")
+            .item("auto", "As before")
+            .state(state.clone())
+            .show(ui)
+            .wanted
+    })
+}
+
+#[test]
+fn a_choice_asks_for_what_can_be_picked() {
+    let mut h = choice(Some(0));
+    for label in ["on", "off", "auto"] {
+        h.get_by_label(label).click();
+        h.run_steps(3);
+    }
+    assert_eq!(h.state().asked, [2]);
+}
+
+#[test]
+fn a_choice_is_one_tab_stop_and_the_arrows_skip_what_is_off() {
+    let mut h = choice(Some(0));
+    press(&mut h, Key::Tab);
+    assert!(h.get_by_label("At power-on").is_focused());
+    press(&mut h, Key::ArrowRight);
+    press(&mut h, Key::ArrowLeft);
+    assert_eq!(h.state().asked, [2]);
+}
+
+#[test]
+fn a_text_is_asked_for_on_enter_and_taken_back_on_escape() {
+    let mut h = harness(State::Ready, |ui, state| {
+        TextEntry::new("Name", "Kept in the dongle", "board")
+            .state(state.clone())
+            .show(ui)
+            .wanted
+    });
+    for (key, asked) in [
+        (Key::Escape, vec![]),
+        (Key::Enter, vec!["board2".to_owned()]),
+    ] {
+        h.get_by_label("Name").focus();
+        h.run_steps(2);
+        press(&mut h, Key::End);
+        h.get_by_label("Name").type_text("2");
+        h.run_steps(2);
+        press(&mut h, key);
+        h.run_steps(2);
+        assert_eq!(h.state().asked, asked);
+    }
+}
+
+#[test]
+fn a_busy_button_says_how_far_and_takes_no_click() {
+    let mut h = harness(State::busy("42 %").at(0.42), |ui, state| {
+        ui.add(PanelButton::new("Update", "Writes the firmware").state(state.clone()))
+            .clicked()
+            .then_some(())
+    });
+    h.get_by_label("Update").click();
     h.run_steps(3);
-    assert!(h.state().wanted.is_empty());
-    assert!(h.query_all_by_label("switching on").next().is_some());
+    assert_eq!(h.state().asked, []);
+    assert_eq!(h.get_by_label("Update").value().as_deref(), Some("42 %"));
 }
 
 #[test]
-fn an_unknown_switch_offers_both_positions() {
-    let mut h = switch(HardwareState::Unknown {
-        why: "The card does not report it".to_owned(),
-    });
-    h.get_by_label("Off").click();
-    h.run();
-    h.get_by_label("On").click();
-    h.run();
-    assert_eq!(h.state().wanted, [false, true]);
-}
-
-#[test]
-fn a_refused_switch_says_why_and_can_be_asked_again() {
-    let mut h = switch(HardwareState::Refused {
-        now: Some(true),
-        why: "the card is busy".to_owned(),
-    });
-    h.get_by_label("Refused: the card is busy");
-    h.get_by_label("Phantom power").click();
-    h.run();
-    assert_eq!(h.state().wanted, [false]);
-}
-
-#[test]
-fn a_fold_held_closed_opens_again_as_it_was_left() {
-    let mut h = harness(None::<&str>, |ui, why| {
-        Fold::new("clock", "Clock", "The card's clock")
-            .summary("48 kHz")
-            .closed_because(*why)
-            .show(ui, |ui| ui.label("body"));
-    });
-    h.get_by_label("body");
-    *h.state_mut() = Some("Closed while the card records");
-    h.run();
-    assert!(h.query_by_label("body").is_none());
-    h.get_by_label("48 kHz");
-    h.get_by_label("Clock").click();
-    h.run();
-    assert!(
-        h.query_by_label("body").is_none(),
-        "a click does not open it"
-    );
-    *h.state_mut() = None;
-    h.run();
-    h.get_by_label("body");
-    h.get_by_label("Clock").click();
-    h.run();
-    assert!(
-        h.query_by_label("body").is_none(),
-        "a click on the title closes it"
-    );
-}
-
-#[test]
-fn what_follows_a_reading_does_not_move() {
-    let mut h = harness(Some("-120.0"), |ui, value| {
-        ui.horizontal(|ui| {
-            ui.add(Reading::new("peak", *value, "dBFS"));
-            ui.label("after");
+fn a_value_keeps_its_unit_while_it_is_unknown_and_its_width_always() {
+    let mut widths = Vec::new();
+    for (amps, state, said) in [
+        (Some(0.069), State::Ready, "69.0 mA"),
+        (Some(1.39), State::Ready, "1.390 A"),
+        (Some(0.069), State::unread("Not read yet"), "– mA"),
+        (Some(9.04), State::trouble("high", "Too much"), "9.040 A"),
+    ] {
+        let h = harness(state, move |ui, state| {
+            ui.add(Value::new("Current", "To the device", Number::amps(amps)).state(state.clone()));
+            None::<()>
         });
-    });
-    let before = h.get_by_label("after").rect();
-    h.get_by_label("−120.0 dBFS");
-    for value in [Some("-6.0"), Some("0.0"), None] {
-        *h.state_mut() = value;
-        h.run();
-        assert_eq!(h.get_by_label("after").rect(), before, "{value:?}");
+        let value = h.get_by_label("Current");
+        assert_eq!(value.value().as_deref(), Some(said));
+        widths.push(value.rect().width());
     }
-    h.get_by_label("no value");
-}
-
-#[test]
-fn a_notice_reports_its_button() {
-    let mut h = harness((None::<&str>, 0), |ui, (why, clicks)| {
-        let action = NoticeAction::new("Set to 0 dB", "Sets the gain").disabled_because(*why);
-        let notice = Notice::new(Tone::Warn, "The gain is up")
-            .tag("gain")
-            .action(action);
-        *clicks += usize::from(notice.show(ui).clicked);
-    });
-    h.get_by_label("Set to 0 dB").click();
-    h.run();
-    assert_eq!(h.state().1, 1);
-    h.state_mut().0 = Some("The card records");
-    h.run();
-    h.get_by_label("Set to 0 dB").click();
-    h.run();
-    assert_eq!(h.state().1, 1);
-}
-
-#[test]
-fn only_a_changed_setting_can_be_reset() {
-    let mut h = harness((SetBy::Default, 0), |ui, (set_by, resets)| {
-        let row = SettingRow::new("Buffer", "How much is kept", *set_by);
-        *resets += usize::from(row.show(ui, |ui| ui.label("20 ms")).reset);
-    });
-    assert!(h.query_by_label("Reset").is_none());
-    h.state_mut().0 = SetBy::Other {
-        who: "this project",
-        default: "10 ms",
-    };
-    h.run();
-    h.get_by_label("set by this project");
-    h.get_by_label("Reset").click();
-    h.run();
-    assert_eq!(h.state().1, 1);
-}
-
-#[test]
-fn a_click_on_a_row_picks_it_and_a_control_keeps_its_own() {
-    let mut h = harness((Vec::<&str>::new(), 0), |ui, (picked, tests)| {
-        let columns = [Column::new("Pin", "The pin"), Column::new("Use", "Its use")];
-        ChannelTable::new("pins", &columns).show(ui, |rows| {
-            for (name, why) in [("PA5", None), ("PA6", Some("Used by the clock"))] {
-                let row = TableRow::new(name)
-                    .pick("Use this pin")
-                    .disabled_because(why);
-                let row = rows.row(row, |cells| {
-                    cells.add(|ui| {
-                        *tests += usize::from(ui.button(format!("Test {name}")).clicked())
-                    });
-                });
-                if row.clicked() {
-                    picked.push(name);
-                }
-            }
-        });
-    });
-    h.get_by_role_and_label(Role::Button, "Test PA5").click();
-    h.run();
-    assert_eq!(h.state(), &(vec![], 1));
-    let name = |h: &Harness<'_, (Vec<&str>, usize)>, pin: &str| {
-        let cell = h
-            .query_all_by_label(pin)
-            .find(|node| node.accesskit_node().role() == Role::Label);
-        cell.expect("the row's name").rect().center()
-    };
-    for pin in ["PA6", "PA5"] {
-        let at = name(&h, pin);
-        h.hover_at(at);
-        h.drag_at(at);
-        h.drop_at(at);
-        h.run();
-    }
-    assert_eq!(
-        h.state().0,
-        ["PA5"],
-        "the row in use elsewhere takes no click"
-    );
+    assert!(widths.iter().all(|w| *w == widths[0]), "{widths:?}");
 }

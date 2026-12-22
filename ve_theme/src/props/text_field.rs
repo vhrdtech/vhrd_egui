@@ -5,7 +5,7 @@
 //! text being typed is a draft in egui memory under the field's id, so a new read of the value underneath (a
 //! device polled, a settings file loaded again) does not overwrite it.
 
-use egui::{Align, Context, Id, Key, Margin, Response, TextEdit, Ui, WidgetText, vec2};
+use egui::{Align, Color32, Context, Id, Key, Margin, Response, TextEdit, Ui, WidgetText, vec2};
 
 use super::{field_height, input_fill, theme_of};
 use crate::Tokens;
@@ -46,6 +46,9 @@ pub struct TextField<'a> {
     id_salt: Option<Id>,
     char_limit: usize,
     trim: bool,
+    height: Option<f32>,
+    fill: Option<Color32>,
+    has_tooltip: bool,
 }
 
 /// What a [`TextField`] did this frame.
@@ -98,6 +101,9 @@ impl<'a> TextField<'a> {
             id_salt: None,
             char_limit: TEXT_CHARS_MAX,
             trim: false,
+            height: None,
+            fill: None,
+            has_tooltip: true,
         }
     }
 
@@ -149,6 +155,24 @@ impl<'a> TextField<'a> {
         self
     }
 
+    /// The height; default: a property row's.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = Some(height);
+        self
+    }
+
+    /// The ground; default: an input's.
+    pub fn fill(mut self, fill: Color32) -> Self {
+        self.fill = Some(fill);
+        self
+    }
+
+    /// No hover text at all, for a part that brings its own.
+    pub fn without_tooltip(mut self) -> Self {
+        self.has_tooltip = false;
+        self
+    }
+
     /// Draws the field and gives what was committed.
     pub fn show(self, ui: &mut Ui) -> TextFieldResponse {
         let t = Tokens::of_ui(ui);
@@ -170,11 +194,11 @@ impl<'a> TextField<'a> {
             .id(id)
             .hint_text(hint)
             .char_limit(self.char_limit)
-            .background_color(input_fill(&t, theme_of(ui)))
+            .background_color(self.fill.unwrap_or_else(|| input_fill(&t, theme_of(ui))))
             .margin(Margin::symmetric(t.space.m as i8, t.space.xs as i8))
             .vertical_align(Align::Center);
         let w = self.width.unwrap_or_else(|| ui.available_width());
-        let size = vec2(w, field_height(ui, &t));
+        let size = vec2(w, self.height.unwrap_or_else(|| field_height(ui, &t)));
         let response = ui
             .add_enabled_ui(enabled, |ui| ui.add_sized(size, edit))
             .inner;
@@ -220,6 +244,9 @@ impl<'a> TextField<'a> {
 
     /// The hover text: why it is off, else the tooltip and how to set it.
     fn finish(self, mut out: TextFieldResponse) -> TextFieldResponse {
+        if !self.has_tooltip {
+            return out;
+        }
         let r = out.response.clone();
         out.response = match (self.disabled_because, self.tooltip) {
             (Some(why), _) => r.on_disabled_hover_text(why.clone()).on_hover_text(why),

@@ -89,9 +89,15 @@ fn the_type() {
 fn the_numbers() {
     picture("numbers", WIDTH, |ui| {
         // --8<-- [start:numbers]
-        for (name, value) in [("Lowest", "-120.0"), ("Now", "-9.0"), ("Highest", "0.0")] {
-            ve_device::row(ui, name, "Of this recording", |ui| {
-                ui.add(ve_device::Reading::new(name, Some(value), "dBFS").widest("−120.0"));
+        use ve_device::{Number, Value, row};
+        for (name, number) in [
+            ("To the device", Number::amps(Some(0.069))),
+            ("With a load", Number::amps(Some(1.39))),
+            ("Back", Number::amps(Some(-0.2463))),
+            ("Not known", Number::volts(None)),
+        ] {
+            row(ui, name, |ui| {
+                ui.add(Value::new(name, "Measured at the plug", number))
             });
         }
         // --8<-- [end:numbers]

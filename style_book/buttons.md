@@ -25,6 +25,22 @@ where it is, hatched, and says why on hover.
 - Use the same word for the same action in every panel.
 - The hover adds what the word cannot say, such as what is lost or what the action leaves alone.
 
+## Actions that throw something away
+
+The first click asks, and the second one does it. The question takes the place of the button, so no dialog opens.
+
+<div class="shots" markdown>
+
+![A button that asks before it erases, dark](pictures/confirm_dark.png) ![A button that asks before it erases, light](pictures/confirm_light.png)
+
+</div>
+
+```rust
+--8<-- "ve_demo/tests/it/style_book/device.rs:confirm"
+```
+
+Use a [`ConfirmButton`] when the loss cannot be undone. An action that can be undone needs no question.
+
 ## Buttons that belong together
 
 Choices for one thing form one control, with the picked one tinted and underlined.

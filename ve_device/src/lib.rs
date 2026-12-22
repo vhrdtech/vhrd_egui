@@ -1,72 +1,84 @@
-//! The parts a device panel is made of (DEV-1): the panel of a sound card, a bus, a port or a probe.
+//! The parts a device panel is made of (DEV-2): the panel of a power switch, a debug probe, a sound card, a bus.
+//!
+//! A control shows the thing it changes: a limit is a mark on the live value, an off time is the dip it makes, a
+//! switch is a gap in the wire. Every part takes the same [`State`], and a state looks the same on all of them.
 //!
 //! | Need | Part |
 //! |---|---|
-//! | The line at the top: role, state, name | [`PanelHeader`] |
-//! | A section that closes | [`Fold`] |
-//! | A name and its value | [`row`] |
-//! | A live number with its unit | [`Reading`] |
-//! | A level with peak, held mark and limit | [`LevelBar`] |
-//! | On and off in the device itself | [`HardwareSwitch`] |
-//! | Something to know or to do | [`Notice`] |
-//! | A setting, who set it, back to the default | [`SettingRow`] |
-//! | Pins, channels, formats | [`ChannelTable`] |
-//! | Nothing here yet, waiting, gone, not offered | [`PartState`] |
-//! | Values of a device that is away | [`kept`] |
-//!
-//! Three parts come from `ve_theme`: the state badge with its reason is [`ve_theme::UiExt::badge`], the action that
-//! asks first is [`ve_theme::ConfirmButton`], the button that says why it is off is [`ve_theme::ActionButton`].
-//! A whole empty view is [`ve_theme::EmptyState`].
+//! | On and off of something with a wire | [`WireSwitch`] in a [`wire_row`] with [`Wire`] and [`PlugEnd`] |
+//! | On and off of anything else | [`WordSwitch`] |
+//! | A live number with its unit | [`Value`] of a [`Number`] |
+//! | A limit | [`LimitBar`] |
+//! | Something done once, and how far it is | [`PanelButton`] |
+//! | One of a few | [`Choice`]; with a picture each, [`Tile`] |
+//! | A time | [`Dip`] |
+//! | A pin or a contact | [`Pin`] |
+//! | The last seconds | [`Lane`] |
+//! | How far something got | [`Steps`] |
+//! | A text the device keeps | [`TextEntry`] |
+//! | A name beside any of them | [`row`] |
 //!
 //! ```no_run
-//! # fn ui(ui: &mut egui::Ui, level_db: Option<&str>) {
-//! use ve_device::{Fold, Reading, row};
-//! Fold::new("recording", "Recording", "What the card records")
-//!     .summary("48 kHz, 2 channels")
-//!     .show(ui, |ui| {
-//!         row(ui, "Peak", "The loudest sample of the last second", |ui| {
-//!             ui.add(Reading::new("peak", level_db, "dBFS").widest("−120.0"));
-//!         });
-//!     });
+//! # fn ui(ui: &mut egui::Ui, on: Option<bool>, waits_for: Option<bool>) {
+//! use ve_device::{State, WireSwitch};
+//! let state = match (on, waits_for) {
+//!     (_, Some(wanted)) => State::switching(wanted),
+//!     (None, _) => State::unread("Not read from the dongle yet."),
+//!     _ => State::Ready,
+//! };
+//! let asked = WireSwitch::new("Plug VBUS", "Power to the device", on).state(state).show(ui);
+//! if let Some(on) = asked.wanted {
+//!     // ask the device; `on` changes when it answered
+//! }
 //! # }
 //! ```
 //!
-//! Every part draws what the caller passes and hands back what the person asked for: none talks to a device. No
-//! clock, threads or files: a web crate.
+//! Colours: green is live or on, blue is work under way, amber and the red of trouble always come with a word or a
+//! sign. The brand red is a thin mark of what is picked or where the keyboard is, never a state. A [`Kind`] of value
+//! has one colour and one [`sign`] everywhere.
+//!
+//! Every part draws what the caller passes and hands back what the person asked for ([`Asked`]): none talks to a
+//! device. No clock, threads or files: a web crate.
 
-mod fold;
-mod header;
-mod level;
-mod notice;
-mod reading;
+mod asked;
+mod base;
+mod button;
+mod choice;
+mod dip;
+pub mod gallery;
+mod kind;
+mod lane;
+mod limit;
+mod look;
+mod number;
+mod pin;
 mod row;
-mod setting;
+pub mod sign;
 mod state;
+mod steps;
 mod switch;
-mod table;
+mod text;
+mod tile;
+mod value;
+mod wire;
 
-pub use fold::{Fold, FoldResponse};
-pub use header::PanelHeader;
-pub use level::{LEVEL_HEIGHT, Level, LevelBar};
-pub use notice::{Notice, NoticeAction, NoticeResponse};
-pub use reading::Reading;
+pub use asked::Asked;
+pub use base::{Shown, show_as};
+pub use button::PanelButton;
+pub use choice::Choice;
+pub use dip::Dip;
+pub use kind::Kind;
+pub use lane::{Band, BandTone, Lane};
+pub use limit::{LimitBar, Live};
+pub use number::Number;
+pub use pin::Pin;
 pub use row::{NAME_WIDTH, row};
-pub use setting::{SetBy, SettingRow, SettingRowResponse};
-pub use state::{KEPT_OPACITY, PartState, kept};
-pub use switch::{HardwareState, HardwareSwitch, HardwareSwitchResponse};
-pub use table::{Cells, ChannelTable, Column, Rows, TableRow};
-
-use egui::{Response, RichText, Ui};
-use ve_theme::{Tokens, Tone};
+pub use state::State;
+pub use steps::Steps;
+pub use switch::WordSwitch;
+pub use text::TextEntry;
+pub use tile::{Tile, Traces};
+pub use value::Value;
+pub use wire::{Flow, PlugEnd, Wire, WireSwitch, wire_row};
 
 ve_i18n::locales!();
-
-/// What a builder keeps to draw later.
-type AddUi<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
-
-/// A label of `text` in `tone`'s ink, kept legible on the panel.
-fn toned(ui: &mut Ui, tone: Tone, text: impl Into<RichText>) -> Response {
-    let t = Tokens::of_ui(ui);
-    let ink = t.legible(tone.ink(&t), ui.visuals().panel_fill);
-    ui.label(text.into().color(ink))
-}

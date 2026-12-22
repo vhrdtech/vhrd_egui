@@ -27,7 +27,7 @@ A number that changes must not move anything, neither its own digits nor what st
 
 <div class="shots" markdown>
 
-![Three readings aligned on the decimal point, dark](pictures/numbers_dark.png) ![Three readings aligned on the decimal point, light](pictures/numbers_light.png)
+![Four readings with their units, dark](pictures/numbers_dark.png) ![Four readings with their units, light](pictures/numbers_light.png)
 
 </div>
 
@@ -35,9 +35,13 @@ A number that changes must not move anything, neither its own digits nor what st
 --8<-- "ve_demo/tests/it/style_book/design.rs:numbers"
 ```
 
-- Digits have equal widths, and the numbers of a column line up at the decimal point.
+- Digits have equal widths, and a value always shows the same number of decimals. The numbers of a column end at the
+  same place.
 - The unit has a place of its own, with a space before it.
 - A negative number has a real minus sign (−), not a hyphen.
 - A value that is missing is a dash, and its unit stays. Never show 0 for a value that was not measured.
+
+Use a [`ve_device::Value`] with a [`ve_device::Number`]: the number picks the prefix, such as mA or A, and the value keeps
+its width.
 
 The full rules are in [Lists, numbers and layout](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#6-lists-numbers-and-layout).

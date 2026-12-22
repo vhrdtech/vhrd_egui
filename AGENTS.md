@@ -101,8 +101,10 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   checks that a warm frame allocates nothing.
 - `ve_bits/` — bit layouts: `Layout` of fields over a buffer (`layout/`: value read, write and parse), `BitStrip`,
   `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`.
-- `ve_device/` — the parts of a device panel, a file each: `PanelHeader`, `Fold`, `row`, `Reading`, `LevelBar`,
-  `HardwareSwitch` (asks, never flips by itself), `Notice`, `SettingRow`, `ChannelTable`, `PartState`, `kept`.
+- `ve_device/` — the controls of a device panel, a file each: `WireSwitch` with `Wire` and `PlugEnd`, `Value` of a
+  `Number`, `LimitBar`, `WordSwitch`, `PanelButton`, `Choice`, `Tile`, `Dip`, `Pin`, `Lane`, `Steps`, `TextEntry`. All
+  take one `State` (`state.rs`) and only ask (`asked.rs`); colours and marks in `look.rs`, tooltip, focus and names in
+  `base.rs`; `gallery.rs` draws every control in every state.
 - `ve_graph/` — the graph canvas: `Graph` of nodes, edges, hyperedges and clusters (`model.rs`), the
   force-directed `Layout` in own code (`layout/`), `GraphView` with pan, zoom, hover and selection (`view/`).
 - `ve_demo/` — every crate's demo in one app on the `ve_app` shell (`ve_demo --page NAME`): the crates' pages in

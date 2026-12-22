@@ -1,19 +1,35 @@
 ## The words the parts of a device panel bring themselves.
 
-switch-on = On
-    .tooltip = Ask the device to switch { $name } on
-switch-off = Off
-    .tooltip = Ask the device to switch { $name } off
+switching-on = turning on
+switching-off = turning off
+refused = refused
+
+switch-is-on = on
+switch-is-off = off
 switch-unknown = unknown
-switch-waiting-on = switching on
-switch-waiting-off = switching off
-switch-waiting = A request waits for its answer
-switch-refused = Refused: { $why }
-set-by-default = default
-    .tooltip = Nobody changed this setting: it has its default value
-set-by = set by { $who }
-    .tooltip = The value comes from { $who }; the default is { $default }
-reset = Reset
-    .tooltip = Go back to the default, { $default }
-level = { $name }: { $value } { $unit }
-no-value = no value
+switch-on = Switch on
+switch-off = Switch off
+switch-does-on = A click switches it on.
+switch-does-off = A click switches it off.
+switch-does-ask = The device does not say how it stands. A click offers on and off.
+
+choice-does = A click picks it.
+no-limit = no limit
+limit-drag = Drag the mark to set the limit; the arrow keys move it too.
+dip-drag = Drag the end of the dip; the arrow keys move it too.
+text-does = A click edits it. Enter keeps it, Escape takes it back.
+
+pin-free = free
+lane-unread = no data yet
+lane-not-recorded = not recorded
+steps-done = done
+steps-at = { $step }, { $done } of { $all } done
+
+kind-voltage = voltage
+kind-current = current
+kind-power = power
+kind-data = USB data
+kind-sideband = plug SBU
+kind-contract = PD
+kind-header = header
+kind-level = VIO

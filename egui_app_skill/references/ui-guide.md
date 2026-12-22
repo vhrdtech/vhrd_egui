@@ -353,25 +353,25 @@ if undo.clicked() {
 
 ### Device panels
 
-The panel of a device (a sound card, a bus, a port) is built from `ve_device` (DEV-1): `PanelHeader`, a `Fold` per
-section, `row` for a name and its value, `Reading` for a live number, `LevelBar`, `Notice`, `SettingRow`,
-`ChannelTable`. What is not there says so with a `PartState`: empty, waiting, gone or unsupported. The last values
-of a device that is away stay, faded by `kept`. The demo page `device` shows them all.
+The panel of a device (a power switch, a probe, a sound card) is built from `ve_device` (DEV-2). A control shows the
+thing it changes: `WireSwitch` is a gap in the wire, `LimitBar` a mark on the live value, `Dip` the time as the dip it
+makes. The others: `WordSwitch`, `Value` of a `Number`, `PanelButton`, `Choice`, `Tile`, `Pin`, `Lane`, `Steps`,
+`TextEntry`. Each takes one `State`, looks the same in it as every other, and only asks. The demo page `device` shows
+them all; the style book (`just book`) says when to use which.
 
 ```rust
-use ve_device::{Fold, HardwareState, HardwareSwitch, Reading, row};
+use ve_device::{State, WireSwitch};
 
-Fold::new("input", "Input", "The card's input").summary("48 kHz, 2 channels").show(ui, |ui| {
-    row(ui, "Peak", "The loudest sample of the last second", |ui| {
-        ui.add(Reading::new("peak", peak_db.as_deref(), "dBFS").widest("−120.0"));
-    });
-    // The switch only asks: it moves when the device's answer changes `self.power`.
-    let power = HardwareSwitch::new("Phantom power", "48 V on the input", &self.power).show(ui);
-    if let Some(on) = power.wanted {
-        self.power = HardwareState::Waiting { now: self.reported, wanted: on };
-        self.card.set_power(on);
-    }
-});
+let state = match self.asked {
+    Some(on) => State::switching(on),
+    None => State::Ready,
+};
+// The switch only asks: it moves when the device's answer changes `self.reported`.
+let vbus = WireSwitch::new("Plug VBUS", "Power to the device", self.reported).state(state).show(ui);
+if let Some(on) = vbus.wanted {
+    self.asked = Some(on);
+    self.dongle.set_vbus(on);
+}
 ```
 
 ### Settings forms come from the settings schema

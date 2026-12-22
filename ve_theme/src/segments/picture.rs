@@ -25,6 +25,9 @@ pub enum Piece {
     Fill(&'static [At]),
     /// A circle's line: its centre and radius.
     Ring(At, f32),
+    /// An arc of a circle's line: its centre, its radius and where it starts and ends in turns, clockwise from the
+    /// top.
+    Arc(At, f32, (f32, f32)),
     /// A cubic curve: start, two control points, end.
     Curve([At; 4]),
     /// The right half of a disc in the ink: its centre and radius.
@@ -60,6 +63,9 @@ impl Picture {
                 }
                 Piece::Ring(c, r) => {
                     painter.circle_stroke(at(c), r * k, stroke);
+                }
+                Piece::Arc(c, r, turns) => {
+                    painter.add(Shape::line(arc(at(c), r * k, turns), stroke));
                 }
                 Piece::Curve(p) => {
                     painter.add(CubicBezierShape::from_points_stroke(
@@ -124,6 +130,17 @@ impl SegmentPicture {
             Self::Drawn(p) => p.paint(painter, tokens, rect, ink),
         }
     }
+}
+
+/// The points of an arc around `centre` from one turn to another, clockwise from the top.
+fn arc(centre: Pos2, radius: f32, (from, to): (f32, f32)) -> Vec<Pos2> {
+    const STEPS: u8 = 24;
+    (0..=STEPS)
+        .map(|i| {
+            let turn = egui::lerp(from..=to, f32::from(i) / f32::from(STEPS)) - 0.25;
+            centre + Vec2::angled(turn * std::f32::consts::TAU) * radius
+        })
+        .collect()
 }
 
 /// The outline of the right half of a disc at `centre`.

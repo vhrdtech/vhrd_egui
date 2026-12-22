@@ -11,25 +11,15 @@ docs_dir = "style_book"
 use_directory_urls = false
 
 nav = [
-    { "Start" = ["index.md", "panel.md"] },
-    { "Parts of a panel" = [
-        "header_and_folds.md",
-        "rows_and_readings.md",
-        "hardware_switch.md",
-        "notices.md",
-        "settings.md",
-        "tables.md",
-    ] },
+    { "Start" = ["index.md", "states.md"] },
     { "Shared rules" = [
         "colours.md",
         "type_and_numbers.md",
-        "states.md",
         "buttons.md",
         "menus.md",
         "tooltips.md",
         "timeline_heads.md",
     ] },
-    { "Open choices" = ["open_choices.md"] },
 ]
 
 # book.css: the pictures at half their pixels; the vz files are written by `vz prep` and are not in git

@@ -1,6 +1,6 @@
 [package]
 name = "ve_device"
-description = "The parts of a device panel for egui: folds, rows, steady readings, level bars, hardware switches, notices, settings rows, tables and part states"
+description = "The parts of a device panel for egui: a switch in its wire, values, limits, choices, times as dips, pins, lanes and steps, each in every state"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,9 +11,13 @@ publish = false
 
 [dependencies]
 egui.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.79", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.79", default-features = false, features = ["fonts"] }
 # widths that hold still under live numbers
 ve_dash = { path = "../ve_dash", version = "0.79" }
+# what lights up together: the same value in a lane and on a panel
+ve_basics = { path = "../ve_basics", version = "0.79" }
+# a number's digits, SI prefix and unit
+exact_units = { workspace = true, features = ["electrical", "time"] }
 ve_i18n = { path = "../ve_i18n", version = "0.79" }
 
 [dev-dependencies]

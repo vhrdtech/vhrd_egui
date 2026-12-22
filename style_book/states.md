@@ -4,43 +4,47 @@ level: basic
 
 # States
 
-A part of a panel without live values says why, in the place where the values would be. An empty space looks like a
-fault in the app.
+A device panel is made of the controls on this page. Each row is one kind of control, and each column is one state it
+can be in. A state looks the same on every control, so you learn it once.
 
-<div class="shots" markdown>
+![Twelve kinds of control in ten states, dark](pictures/states_dark.png)
 
-![The states empty, waiting, gone, and unsupported, dark](pictures/states_dark.png) ![The states empty, waiting, gone, and unsupported, light](pictures/states_light.png)
+![Twelve kinds of control in ten states, light](pictures/states_light.png)
 
-</div>
+To try the first column with a mouse and a keyboard, run `cargo run -p ve_demo -- --page device`.
 
-```rust
---8<-- "ve_demo/tests/it/style_book/device.rs:states"
-```
+## What each state means
 
-| State | It means | Its text says |
+Every control takes a [`ve_device::State`]. The state says how far the value can be believed, and whether a click does
+something.
+
+| State | How it looks | When to use it |
 |---|---|---|
-| Empty | Nothing is there yet | What will show here, and when |
-| Waiting | The first answer is on its way | Whose answer it is |
-| Gone | The device is away | What is missing, and what brings it back |
-| Unsupported | The device does not offer this | What it does not offer |
+| `Ready` | Green when it is on or live | The control can be used now |
+| `Busy` | Blue, with a word and the share that is done | The device works on a request. The control takes no second one |
+| `Unread` | A dash, and the unit stays | The device has not reported the value yet |
+| `NotNow` | Hatched | The control cannot be used now. The tooltip gives the reason |
+| `Gone` | Gray, with the last value | The device is away |
+| `Warning` | Amber, with a word or a sign | It works, but somebody must look at it |
+| `Trouble` | The red of trouble, with a word or a sign | It does not work. A click may try again |
 
-Use a [`PartState`] inside a section. For a
-whole view that is empty, use an [`EmptyState`], which has room for a picture and a button. The look of "unsupported"
-is not decided: see [open choices](open_choices.md).
+A pale ground shows what the pointer is on, and a thin red outline shows where the keyboard is.
 
-## Last values
+## A control asks, and the device answers
 
-When a device goes away, its last values stay, faded, and the panel says that they are old.
+A control shows what the device reported. A click changes nothing by itself: it returns what the person wants. Send
+that to the device, show `Busy`, and change the value when the device has answered.
 
 <div class="shots" markdown>
 
-![A faded last value above a value that is missing, dark](pictures/kept_dark.png) ![A faded last value above a value that is missing, light](pictures/kept_light.png)
+![A switch that waits for the device, dark](pictures/switch_dark.png) ![A switch that waits for the device, light](pictures/switch_light.png)
 
 </div>
 
 ```rust
---8<-- "ve_demo/tests/it/style_book/device.rs:kept"
+--8<-- "ve_demo/tests/it/style_book/device.rs:switch"
 ```
 
-Do not fade a value that is only slow, because a faded value says that no new one will come. The rules are in
+If the device refuses, pass `State::refused` with the reason. Do not hide a control that cannot be used, because a
+person then looks for it in vain. The rules are in
 [Speed, state and errors](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#9-speed-state-and-errors).

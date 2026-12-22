@@ -62,9 +62,12 @@ pub(crate) fn disabled_hatch(
         .collect()
 }
 
+/// How strong the hatch lines are, as a fraction of the strong line colour: a muted label beside them stays legible.
+const HATCH_STRENGTH: f32 = 0.6;
+
 /// The colour of the hatch lines: the strong line colour, quiet enough to sit beside a muted label.
 pub fn hatch_color(t: &Tokens) -> egui::Color32 {
-    t.colors.line_strong
+    t.colors.line_strong.gamma_multiply(HATCH_STRENGTH)
 }
 
 /// One straight piece of a hatch line.

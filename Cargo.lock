@@ -1354,6 +1354,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "exact_units"
+version = "0.1.2"
+source = "git+https://github.com/romixlab/exact_units#bb65ac723350a3cba6555158508cd179705c98d1"
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4587,6 +4592,8 @@ version = "0.79.0"
 dependencies = [
  "egui",
  "egui_kittest",
+ "exact_units",
+ "ve_basics",
  "ve_dash",
  "ve_i18n",
  "ve_theme",

@@ -7,13 +7,5 @@ title = "Start"
 level = "basic"
 
 [[part]]
-title = "Parts of a panel"
-level = "basic"
-
-[[part]]
 title = "Shared rules"
-level = "basic"
-
-[[part]]
-title = "Open choices"
 level = "basic"

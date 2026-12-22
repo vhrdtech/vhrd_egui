@@ -7,12 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
-- `ve_device`: the parts of a device panel: header, fold, row, reading, level bar, notice, table and states (DEV-1).
-- `ve_device`: `HardwareSwitch`, a switch that asks the device and shows waiting, refused and unknown (DEV-1).
-- `ve_device`: `SettingRow`, a setting with who set it and a reset to the default (DEV-1).
-- `ve_demo`: the *Device panel* page (DEV-1).
+- `ve_device`: the controls of a device panel, twelve kinds, each drawn in ten states (DEV-2).
+- `ve_device`: `Number`, values with fixed decimals, a real minus and the unit apart, on exact_units (DEV-2).
+- `ve_theme`: `Kinds`, one colour per kind of measured value, and `wash`, the neutral ground of a pick (THM-60).
+- `ve_theme`: `TextField::height`, `fill` and `without_tooltip`; `Piece::Arc` in line pictures (DEV-2).
+- `ve_demo`: the *Device panel* page, every control in every state (DEV-2).
 - Style book: a page per topic with pictures drawn by the parts and their code; `just book` builds it (BOOK-1).
-- Style book: *Open choices*, variants side by side for the looks nobody has decided yet (BOOK-2).
+
+### Changed
+
+- `ve_theme`: the hatch of things that are off is quieter, so labels on it read better (THM-41).
 
 ## [0.79.0] - 2026-12-22
 

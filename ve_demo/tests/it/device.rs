@@ -1,32 +1,34 @@
-//! The device panel page (DEV-1): the made-up card's switch from asked to answered.
+//! The device panel page (DEV-2): its first column can be tried.
 
+use egui::accesskit::{Role, Toggled};
 use egui::vec2;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_demo::pages::{Page as _, device};
 
-/// Seconds a frame of the harness lasts.
-const STEP_S: f32 = 0.1;
+/// Whether the first switch on the page is on, as a screen reader hears it.
+fn first_switch(h: &Harness<'_>) -> Option<Toggled> {
+    let mut switches = h.get_all_by_role(Role::Switch);
+    switches
+        .next()
+        .and_then(|switch| switch.accesskit_node().toggled())
+}
 
 #[test]
-fn the_card_answers_and_refuses_the_third_request() {
-    let mut page = device::Page::default();
+fn a_click_on_the_first_switch_turns_it() {
+    let mut page = device::Page;
     let mut h = Harness::builder()
-        .with_size(vec2(700.0, 800.0))
-        .with_step_dt(STEP_S)
+        .with_size(vec2(1300.0, 560.0))
         .build_ui(move |ui| page.ui(ui));
     ve_theme::setup(&h.ctx);
-    h.run_steps(2);
-    h.get_by_label("On").click();
     h.run_steps(3);
-    h.get_by_label("switching on");
-    h.run_steps(15);
-    assert!(h.query_by_label("switching on").is_none());
-
-    for refused in [false, true] {
-        h.get_by_label("Phantom power").click();
-        h.run_steps(20);
-        let said = h.query_by_label("Refused: the card is busy, ask again");
-        assert_eq!(said.is_some(), refused);
-    }
+    let before = first_switch(&h);
+    h.get_all_by_role(Role::Switch)
+        .next()
+        .expect("the page has switches")
+        .click();
+    h.run_steps(3);
+    let after = first_switch(&h);
+    assert!(before.is_some() && after.is_some());
+    assert_ne!(before, after);
 }

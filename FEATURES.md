@@ -55,7 +55,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_release_cli` | The `ve-release` command: writes a release's unsigned manifest (CHR-52), signs and publishes the release (CHR-56). |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
-| `ve_device` | The parts of a device panel: fold, row, steady reading, level bar, hardware switch, notice, setting row, table, states. |
+| `ve_device` | The controls of a device panel, each in every state: switch in a wire, value, limit, choice, dip, pin, lane, steps. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_demo` | Every crate's demo in one app on the `ve_app` shell, one tab per crate; the kittests built on the demos. |
 | `ve_alloc_count` | A counting global allocator, process-wide; unsafe code, as in `ve_pinch` only. |
@@ -1366,6 +1366,9 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     `TransportWords`.
   - Code: `ve_theme/src/transport/`; demo page *Transport*. Tests: `ve_theme/tests/ui/transport.rs`, snapshots
     `transport_page_*`. Refs: P2605#22dec-1056b.
+- ✅ **THM-60 kind-colours**: `Palette::kinds` (`Kinds`): one colour per kind of measured value (voltage, current,
+  power, data, side band, contract, header, level), in dark and light; `Palette::wash`: the neutral ground of a pick.
+  - Code: `ve_theme/src/tokens.rs`. Used by `ve_device::Kind` (DEV-2).
 
 ## Widget frame (`FRM`)
 
@@ -3590,33 +3593,27 @@ goes"). A web crate: no clock, threads or files.
 What the panel of a device (a sound card, a bus, a port, a probe) is made of (`ve_device`, README there). Every part
 draws what the app passes and hands back what the person asked for; none talks to a device. A web crate.
 
-- ✅ **DEV-1 device-panel-parts**: the parts a device panel is built from.
-  - `PanelHeader` (role badge, the app's own, a muted word at the right) and `Fold` (title, state badge, summary,
-    actions; `closed_because` holds it closed, then it returns to how the person left it).
-  - `row` (a name of 92 pt and its value), `Reading` (a formatted number and its unit that hold still, on DASH's
-    steady widths; a dash for no value), `LevelBar` (level, peak, highest peak, limit, scale).
-  - `HardwareSwitch` shows the reported state and only asks. `HardwareState`: known, unknown (On and Off both
-    offered), waiting, refused with the reason.
-  - `Notice` (tag, text, advice, button), `SettingRow` (who set it, reset, problem, reason when off),
-    `ChannelTable` (rows picked by a click, off rows keep their place), `PartState` (empty, waiting, gone,
-    unsupported), `kept` (last values faded).
-  - Three parts stay in `ve_theme`: the state badge `UiExt::badge`, `ConfirmButton` (THM-51) and `ActionButton`
-    (THM-49).
-  - Code: `ve_device/src/`, a file per part; demo page `device`. Tests: `ve_device/tests/it/behaviour.rs`,
-    snapshots of a whole panel, the form, the switch and the states in both themes (`pictures.rs`).
+- 🚧 **DEV-2 controls-in-every-state**: twelve kinds of control, each drawn in ten states. Supersedes DEV-1.
+  - `WireSwitch`, `Wire`, `PlugEnd` (a switched path in a `wire_row`, or laid out by the panel), `Value` of a `Number`
+    (on exact_units), `LimitBar`, `WordSwitch`, `PanelButton`, `Choice`, `Tile`, `Dip`, `Pin`, `Lane`, `Steps`,
+    `TextEntry`, `row`.
+  - One `State` for all: ready, busy with a share, not read, not now, gone, warning, trouble. `Asked` gives back what
+    the person wants; the value changes when the device answers.
+  - `Kind`: one colour (THM-60), one sign and one name per kind of value. `link` lights up everything about one value.
+  - Tab, Enter and the arrow keys work every control; names, values and reasons reach a screen reader.
+  - Left: the panel card with its section heads and foot line, the one-line row, the 64 point strip.
+  - Code: `ve_device/src/`, a file per control; `gallery.rs` is the demo page `device`. Tests: `tests/it/behaviour.rs`,
+    snapshot `states`.
 
 ## Style book (`BOOK`)
 
 How our panels look: a page per topic with a picture in dark and light, when to use a part, when not, and its code
 (`style_book/`, `just book` into `site/`, opened from the folder). The rules stay in docs/ux-guide.md, linked.
 
-- ✅ **BOOK-1 style-book-pages**: the whole panel taken apart, its parts, colours, type and numbers, states, buttons,
-  menus, tooltips and timeline heads. The pictures and the code shown come from the tests in
-  `ve_demo/tests/it/style_book/`; `just book-pictures` draws them again. Track heads, the lane menu and the item card
-  are eventfull's: the book links to their drawings.
-- 🚧 **BOOK-2 open-looks**: the page *Open choices*: variants side by side for a switch that is on, waits, was refused
-  or is unknown, for who set a value and for something unsupported, each with how far it reaches; and where accepted
-  designs disagree. Left: the owner's picks, then the picked looks go into `ve_device` or `ve_theme`.
+- 🚧 **BOOK-1 style-book-pages**: the states of every control, colours, type and numbers, buttons, menus, tooltips and
+  timeline heads. The pictures and the code shown come from the tests in `ve_demo/tests/it/style_book/`;
+  `just book-pictures` draws them again. Track heads, the lane menu and the item card are eventfull's: the book links
+  to their drawings. Left: how to compose a panel.
 
 ## Graph canvas (`GRAPH`)
 

@@ -161,7 +161,7 @@ pub enum Key {
     Calls,
     /// ve_bits: bytes and registers bit by bit.
     Bits,
-    /// ve_device: the panel of a made-up sound card.
+    /// ve_device: every control of a device panel in every state.
     Device,
     /// ve_graph: an agent graph on the force-directed layout.
     Graph,
@@ -319,7 +319,7 @@ pub const PAGES: &[PageInfo] = &[
         "device",
         "ve_device",
         "Device panel",
-        "The parts of a device panel on a made-up sound card: unplug it, record, switch its power",
+        "Every control of a device panel in every state; the first column can be tried",
         ph::MICROPHONE,
     ),
     page(
@@ -422,7 +422,7 @@ impl Key {
                 Err(why) => Box::new(calls::Unavailable(why.clone())),
             },
             Self::Bits => Box::new(bits::Demo::new()),
-            Self::Device => Box::new(device::Page::default()),
+            Self::Device => Box::new(device::Page),
             Self::Graph => Box::new(graph::Page::new()),
             Self::I18n => Box::new(i18n::Page::default()),
         }

@@ -34,7 +34,7 @@ fn own_text(key: Key) -> &'static str {
         Key::Calls => "Busy tries",
         Key::Bits => "Bit size",
         Key::Graph => "Keep it moving",
-        Key::Device => "Phantom power",
+        Key::Device => "Plug VBUS",
         Key::I18n => "Unit symbols",
     }
 }

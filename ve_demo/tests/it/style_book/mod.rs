@@ -11,7 +11,6 @@ use ve_theme::{Tokens, typography};
 mod design;
 mod device;
 mod tooltip;
-mod variants;
 
 /// Where the pictures go, from this crate's folder.
 const PICTURES: &str = "../style_book/pictures";

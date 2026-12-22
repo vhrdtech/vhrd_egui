@@ -157,6 +157,11 @@ pub struct Palette {
     pub selection: Color32,
     /// Fill of a hovered widget.
     pub hover: Color32,
+    /// Ground of the picked one of a few: neutral, the thin brand red edge says which it is. Laid over the
+    /// control's own fill.
+    pub wash: Color32,
+    /// One colour per kind of measured value, the same wherever the value shows (THM-60).
+    pub kinds: Kinds,
     /// Keyboard focus, hovered widget outline, text cursor, links.
     pub focus: Color32,
     /// Identifier text: an agent session's slug (`sajiv`). Distinct from every series, status and model color.
@@ -178,6 +183,48 @@ impl Palette {
         self.cat[index % self.cat.len()]
     }
 }
+
+/// One colour per kind of value a device has: its number, its lane, its pin and its wire share it (THM-60). None is
+/// a state's colour, and none carries the meaning alone: the value's name stands beside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kinds {
+    pub voltage: Color32,
+    pub current: Color32,
+    /// Voltage times current.
+    pub power: Color32,
+    /// USB data.
+    pub data: Color32,
+    /// The side channel of a plug (SBU): debug, UART, I2C.
+    pub sideband: Color32,
+    /// USB Power Delivery: CC and the contract.
+    pub contract: Color32,
+    /// The pins of a header.
+    pub header: Color32,
+    /// The level of the signals (VIO).
+    pub level: Color32,
+}
+
+const KINDS_DARK: Kinds = Kinds {
+    voltage: rgb(0xd5ec6e),
+    current: rgb(0xfdb12c),
+    power: rgb(0xb94dfb),
+    data: rgb(0x3499ba),
+    sideband: rgb(0x9983e9),
+    contract: rgb(0x78f1f8),
+    header: rgb(0xa3876e),
+    level: rgb(0xd266a1),
+};
+
+const KINDS_LIGHT: Kinds = Kinds {
+    voltage: rgb(0x6f7122),
+    current: rgb(0xbf8115),
+    power: rgb(0x6d45a1),
+    data: rgb(0x0b98de),
+    sideband: rgb(0x763df3),
+    contract: rgb(0x076b6f),
+    header: rgb(0x6b4b3c),
+    level: rgb(0xe832bd),
+};
 
 /// A figure colour: ink for text and marks, and the soft fill it sits on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -523,6 +570,8 @@ impl Tokens {
                 red: vhrd::dark::RED,
                 selection: rgb(0x5c1a1d), // brand red, deep
                 hover: rgb(0x2c2c2e),
+                wash: Color32::from_rgba_premultiplied(20, 20, 20, 20), // white, 8 %
+                kinds: KINDS_DARK,
                 focus: vhrd::dark::RED,
                 slug: rgb(0xa6e3c4),                   // pale mint
                 task: rgb(0xe8c44e),                   // gold
@@ -578,6 +627,8 @@ impl Tokens {
                 red: vhrd::brand::RED,
                 selection: rgb(0xf6d2d0), // brand red, pale
                 hover: vhrd::grey::S200,
+                wash: Color32::from_rgba_premultiplied(0, 0, 0, 18), // black, 7 %
+                kinds: KINDS_LIGHT,
                 focus: vhrd::brand::RED,
                 slug: rgb(0x1f8a54),                  // deep mint
                 task: rgb(0xa48200),                  // deep gold
