@@ -437,7 +437,8 @@ status colours always come with a text label.
     sector once in 1.5 s (`paint::turning_pie`), still under reduced motion.
   - `StatusLight::paint_at` paints it through a painter, for eventfull's lane heads.
   - Code: `ve_dash/src/status.rs`.
-  - Tests: `ve_dash/tests/ui.rs` (`status_light_label_is_accessible`).
+  - Tests: `ve_dash/tests/ui.rs` (`status_light_label_is_accessible`, `an_unknown_share_turns_while_it_shows`,
+    `an_unknown_share_stands_still_under_reduced_motion`).
 - ✅ **DASH-6 stat-tile**: `StatTile`, a small label over a big monospace value with a unit.
   - Code: `ve_dash/src/stat.rs`.
 - 💡 **DASH-8 more-blocks**: more blocks as demand appears.
