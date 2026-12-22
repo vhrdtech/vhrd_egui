@@ -135,6 +135,10 @@ pub enum Key {
     Widgets,
     /// ve_theme: the property-panel widgets.
     Props,
+    /// ve_theme: the segmented control.
+    Segments,
+    /// ve_theme: the transport.
+    Transport,
     /// ve_theme: the icons.
     Icons,
     /// ve_dash: the btop-style dashboard and day charts.
@@ -220,6 +224,20 @@ pub const PAGES: &[PageInfo] = &[
         "Property panel",
         "Pane, sub-pane, group, property rows, number and axis fields, list",
         ph::SLIDERS_HORIZONTAL,
+    ),
+    page(
+        "segments",
+        "ve_theme",
+        "Segmented control",
+        "Choices, toggles, actions, menus and values about one subject in one piece, on its own and in a bar",
+        ph::COLUMNS,
+    ),
+    page(
+        "transport",
+        "ve_theme",
+        "Transport",
+        "Record, play, stop, rewind, loop and speed on a simulated session, then every state",
+        ph::PLAY_PAUSE,
     ),
     page(
         "icons",
@@ -318,13 +336,15 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
         Self::Tiles,
         Self::Widgets,
         Self::Props,
+        Self::Segments,
+        Self::Transport,
         Self::Icons,
         Self::Dash,
         Self::Frames,
@@ -362,6 +382,8 @@ impl Key {
             Self::Tiles => Box::new(tiles::Page),
             Self::Widgets => Box::new(gallery::Widgets::default()),
             Self::Props => Box::new(gallery::Props::default()),
+            Self::Segments => Box::new(gallery::Segments::default()),
+            Self::Transport => Box::new(gallery::Transport::default()),
             Self::Icons => Box::new(gallery::Icons::default()),
             Self::Dash => Box::new(dash::Page::new(start)),
             Self::Frames => Box::new(frame::Page::new(start)),

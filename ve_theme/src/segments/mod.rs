@@ -31,6 +31,7 @@
 //! }
 //! ```
 
+pub mod gallery;
 mod layout;
 mod look;
 pub(crate) mod paint;

@@ -15,6 +15,7 @@
 //! }
 //! ```
 
+pub mod gallery;
 mod icons;
 mod motion;
 mod paint;
