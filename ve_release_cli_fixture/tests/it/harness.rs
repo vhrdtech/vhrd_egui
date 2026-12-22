@@ -1,7 +1,7 @@
 //! A scratch bench: throwaway encrypted keys, a fake release host, drafts as the release workflow leaves them.
 
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -227,7 +227,10 @@ impl Bench {
             .spawn()
             .expect("ve-release sign starts");
         let mut stdin = child.stdin.take().expect("its stdin");
-        stdin.write_all(input).expect("the key is written");
+        // a run refused before it reads the key closes its end first
+        if let Err(e) = stdin.write_all(input) {
+            assert_eq!(e.kind(), ErrorKind::BrokenPipe, "the key is written: {e}");
+        }
         drop(stdin);
         let out: Output = child.wait_with_output().expect("ve-release sign ends");
         let run = Run {
