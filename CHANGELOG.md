@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve_app`: tab bars hold widgets only; a split dropped, added or saved in one takes its place (WID-18).
+
 ## [0.78.0] - 2026-12-22
 
 ### Added

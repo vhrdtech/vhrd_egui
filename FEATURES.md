@@ -386,6 +386,14 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_app/src/body.rs`, `ve_app/src/state.rs` (`Desk`, `Layouts`), `ve_app/src/lib.rs`,
     `ve_shell/src/lib.rs` (`Body::place`).
   - Tests: `ve_app/tests/ui/pages.rs`.
+- ✅ **WID-18 splits-out-of-tabs**: a tab bar holds widgets only, splits sit directly in splits.
+  - A tab dropped on a half of a tile splits that tile; the tile's other tabs stay with the pane that was split.
+  - A saved layout, an arrangement or a `Layout::Tabs` with a split in a tab bar is repaired when it is drawn: the
+    split takes the bar's place and share, the other tabs join its first tile. No widget closes.
+  - Of several splits in one tab bar the open one stays, the widgets of the others become tabs of its first tile.
+  - Splits left with one child go (`prune_single_child_containers`).
+  - Code: `ve_app/src/nest.rs` (`flatten`), `ve_app/src/tiles.rs` (`show`). Tests: `ve_app/src/nest.rs`,
+    `ve_app/tests/ui/nest.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -2708,7 +2716,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `Shell::arrange_beside(value)`: adds the tabs and extra OS windows of an arrangement to those open, page by
     page. Open widgets stay the same instances with their state, slots and OS windows; added ones get fresh slot
     and OS window numbers and are the only ones initialised. A root split becomes the first tab of a tabs
-    container; the added tab active in the arrangement is active, else the first added. An app view open on the
+    container until the page is drawn (WID-18); the added tab active in the arrangement is active, else the first
+    added. An app view open on the
     page already is not added again (views are one of each). A page never shown gets its fresh layout first. An
     error changes nothing.
   - `Shell::retain(keep)`: closes the widgets not kept, without asking (a busy widget too, unless kept).
