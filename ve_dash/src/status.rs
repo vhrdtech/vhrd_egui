@@ -4,11 +4,11 @@
 //! text label by default. Use [`StatusLight::dot_only`] only where the label
 //! sits right next to it anyway.
 //!
-//! Something under way draws its share done as a pie in the light's place ([`StatusLight::share`]).
+//! Something under way draws its share done as a pie in the light's place, or a turning sector while that is not known
+//! ([`StatusLight::share`]).
 
 use egui::{Color32, Painter, Pos2, Response, Sense, Stroke, Ui, Vec2, Widget};
-use ve_theme::menu::UNKNOWN_SHARE;
-use ve_theme::paint::pie;
+use ve_theme::paint::{pie, turning_pie};
 
 use crate::theme::{DARK, Theme};
 
@@ -42,14 +42,23 @@ impl Status {
     }
 }
 
+/// What the light is drawn as.
+#[derive(Clone, Copy)]
+enum Form {
+    Dot,
+    /// Under way, this share done.
+    Pie(f32),
+    /// Under way, how far is not known.
+    Turning,
+}
+
 /// A small glowing dot plus a label: `StatusLight::new(Status::Good, "direct").ui(ui)`.
 #[must_use = "pass to ui.add() or call .ui(ui)"]
 pub struct StatusLight {
     status: Status,
     label: Option<String>,
     diameter: f32,
-    /// The share done of something under way; none for a plain dot.
-    share: Option<f32>,
+    form: Form,
     theme: Theme,
 }
 
@@ -59,7 +68,7 @@ impl StatusLight {
             status,
             label: Some(label.into()),
             diameter: 8.0,
-            share: None,
+            form: Form::Dot,
             theme: DARK.clone(),
         }
     }
@@ -70,7 +79,7 @@ impl StatusLight {
             status,
             label: None,
             diameter: 8.0,
-            share: None,
+            form: Form::Dot,
             theme: DARK.clone(),
         }
     }
@@ -85,10 +94,10 @@ impl StatusLight {
         self
     }
 
-    /// Draws a pie filling clockwise in place of the dot: `share` done, 0 to 1, or a quarter while that is not
-    /// known, to say it is busy.
+    /// Draws a pie filling clockwise in place of the dot: `share` done, 0 to 1, or a sector that turns
+    /// ([`turning_pie`]) while that is not known. The turning one repaints while it shows.
     pub fn share(mut self, share: Option<f32>) -> Self {
-        self.share = Some(share.unwrap_or(UNKNOWN_SHARE));
+        self.form = share.map_or(Form::Turning, Form::Pie);
         self
     }
 
@@ -102,18 +111,24 @@ impl StatusLight {
                 painter.circle_filled(centre, radius, color.gamma_multiply(opacity));
             }
         }
-        match self.share {
-            None => {
-                painter.circle_filled(centre, d * 0.5, color);
+        if matches!(self.form, Form::Dot) {
+            painter.circle_filled(centre, d * 0.5, color);
+            return;
+        }
+        let radius = d * PIE_RADIUS;
+        painter.circle(
+            centre,
+            radius,
+            self.theme.panel_bg,
+            Stroke::new(PIE_RING, color),
+        );
+        let inner = radius - PIE_RING / 2.0;
+        match self.form {
+            Form::Turning => turning_pie(painter, centre, inner, color),
+            Form::Pie(share) if share > 0.0 => {
+                painter.add(pie(centre, inner, share, color));
             }
-            Some(share) => {
-                let radius = d * PIE_RADIUS;
-                let ring = Stroke::new(PIE_RING, color);
-                painter.circle(centre, radius, self.theme.panel_bg, ring);
-                if share > 0.0 {
-                    painter.add(pie(centre, radius - PIE_RING / 2.0, share, color));
-                }
-            }
+            Form::Pie(_) | Form::Dot => {}
         }
     }
 

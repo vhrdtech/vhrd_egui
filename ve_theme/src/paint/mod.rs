@@ -6,7 +6,7 @@
 //! - [`fill`]: a rounded rectangle, cut into columns and rows at most [`STEP_PT_MAX`] apart with exact corners.
 //! - [`ring`]: a band along any closed outline ([`rounded_rect_outline`], a hexagon's corners).
 //! - [`arc`]: a band along part of a circle; with [`Spot::along`] a conic colour.
-//! - [`pie`]: a share of a disc in one colour, for progress.
+//! - [`pie`]: a share of a disc in one colour, for progress; [`turning_pie`] where the share is not known.
 //! - [`strip`]: a band along any polyline, open or closed.
 //!
 //! The colour closures come from a [`ColorRamp`] (a [`Gradient`] of n stops, an OKLCH [`HueRamp`] or any
@@ -31,9 +31,12 @@ mod demo;
 mod mesh;
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::time::Duration;
 
 use egui::epaint::{CornerRadiusF32, PathShape};
-use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke};
+use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2};
+
+use crate::motion;
 
 pub use color::{
     ColorRamp, Gradient, HueRamp, Mix, Oklab, Oklch, Stop, additive, conic, linear, radial,
@@ -109,12 +112,46 @@ pub fn arc(
 
 /// The `share` of the disc of `radius` around `centre`, 0 to 1, filled clockwise from the top; the whole disc from 1 on.
 pub fn pie(centre: Pos2, radius: f32, share: f32, fill: Color32) -> Shape {
+    pie_from(centre, radius, (0.0, share), fill)
+}
+
+/// The share a [`turning_pie`] fills: a quarter.
+pub const TURNING_SHARE: f32 = 0.25;
+/// One turn of a [`turning_pie`], seconds.
+pub const TURN_SECS: f32 = 1.5;
+/// How often a [`turning_pie`] moves, seconds: smooth on a mark of its size, half the frames of a 60 Hz screen.
+const TURN_STEP_SECS: f32 = 1.0 / 30.0;
+
+/// Paints [`TURNING_SHARE`] of the disc of `radius` around `centre`, turning clockwise once in [`TURN_SECS`]: under way,
+/// how far is not known.
+///
+/// All of them turn in step, slowed with the other motion ([`motion::slow_factor`]). It asks for its next frame only
+/// where `painter`'s clip shows it; under reduced motion it stands still, from the top.
+pub fn turning_pie(painter: &Painter, centre: Pos2, radius: f32, fill: Color32) {
+    let ctx = painter.ctx();
+    let shown = Rect::from_center_size(centre, Vec2::splat(2.0 * radius));
+    if !painter.is_visible() || !painter.clip_rect().intersects(shown) {
+        return;
+    }
+    let start = if motion::reduced_in(ctx) {
+        0.0
+    } else {
+        let slow = motion::slow_factor(ctx);
+        ctx.request_repaint_after(Duration::from_secs_f32(TURN_STEP_SECS));
+        (ctx.input(|i| i.time) / f64::from(TURN_SECS * slow)).fract() as f32
+    };
+    painter.add(pie_from(centre, radius, (start, TURNING_SHARE), fill));
+}
+
+/// The `share` of a disc, clockwise from `start` turns past the top.
+fn pie_from(centre: Pos2, radius: f32, (start, share): (f32, f32), fill: Color32) -> Shape {
     if share >= 1.0 {
         return Shape::circle_filled(centre, radius, fill);
     }
     let sweep = share.max(0.0) * TAU;
+    let top = start * TAU - FRAC_PI_2;
     let slice = |from: f32, to: f32| {
-        let arc = arc_points(centre, radius, from - FRAC_PI_2, to - FRAC_PI_2);
+        let arc = arc_points(centre, radius, top + from, top + to);
         let points = std::iter::once(centre).chain(arc).collect();
         Shape::Path(PathShape::convex_polygon(points, fill, Stroke::NONE))
     };

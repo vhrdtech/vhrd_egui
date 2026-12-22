@@ -59,7 +59,7 @@ pub use panel::{Group, Header, PANEL_WIDTH, Row, footer, menu_panel};
 pub use picture::Picture;
 pub use side_tabs::{SideTab, SideTabs, TABBED_WIDTH};
 pub use split_bar::SplitBar;
-pub use state_mark::{MARK_SIZE, StateMark, UNKNOWN_SHARE};
+pub use state_mark::{MARK_SIZE, StateMark};
 pub use steps::CountField;
 pub use stop_slider::StopSlider;
 pub use tiles::{Tile, Tiles};

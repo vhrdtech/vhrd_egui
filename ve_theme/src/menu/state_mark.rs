@@ -1,6 +1,7 @@
 //! [`StateMark`]: what a computed thing is doing, as a small mark.
 //!
-//! The marks read apart without colour: a filled dot for live, a ring filling clockwise for computing, a cross for
+//! The marks read apart without colour: a filled dot for live, a ring filling clockwise for computing
+//! (a sector turning in it while the share done is not known), a cross for
 //! failed, an open ring for stale, a dashed ring for unsaved and a tick for done.
 
 use std::f32::consts::TAU;
@@ -10,7 +11,7 @@ use egui::{
 };
 
 use crate::Tokens;
-use crate::paint::{arc_points, pie};
+use crate::paint::{arc_points, pie, turning_pie};
 
 /// The mark's box, points.
 pub const MARK_SIZE: f32 = 10.0;
@@ -18,8 +19,6 @@ pub const MARK_SIZE: f32 = 10.0;
 const RING: f32 = 1.5;
 /// The dashes of an unsaved mark's ring.
 const DASHES: usize = 6;
-/// The share a computing mark draws while how far it has come is not known: a quarter, to say it is busy.
-pub const UNKNOWN_SHARE: f32 = 0.25;
 
 /// The state of something computed, recorded or saved.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,9 +63,12 @@ impl StateMark {
             }
             Self::Computing(share) => {
                 painter.circle_stroke(centre, radius, ring(c.line_strong));
-                let share = share.unwrap_or(UNKNOWN_SHARE);
-                if share > 0.0 {
-                    painter.add(pie(centre, disc, share, c.primary));
+                match share {
+                    None => turning_pie(painter, centre, disc, c.primary),
+                    Some(share) if share > 0.0 => {
+                        painter.add(pie(centre, disc, share, c.primary));
+                    }
+                    Some(_) => {}
                 }
             }
             Self::Live => {
