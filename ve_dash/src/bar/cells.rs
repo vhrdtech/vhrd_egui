@@ -184,7 +184,9 @@ impl Metrics {
         if cell.flush { 0.0 } else { self.pad() }
     }
     pub(super) fn cell_width(&self, cell: &Cell) -> f32 {
-        self.ceil(2.0 * self.cell_pad(cell) + cell.segs.iter().map(|s| self.seg_width(s)).sum::<f32>())
+        self.ceil(
+            2.0 * self.cell_pad(cell) + cell.segs.iter().map(|s| self.seg_width(s)).sum::<f32>(),
+        )
     }
 }
 

@@ -531,12 +531,12 @@ impl<'a> TopBar<'a> {
                 0.0
             },
             toggle_left: if self.toggles[0].is_some() {
-                cx.square_width() + t.space.s
+                c.rail_width - t.space.l + t.space.m
             } else {
                 0.0
             },
             toggle_right: if self.toggles[1].is_some() {
-                cx.square_width() + t.space.s
+                c.rail_width - t.space.l + t.space.m
             } else {
                 0.0
             },
@@ -619,7 +619,9 @@ impl<'a> TopBar<'a> {
         }
         x += w.edge;
         if self.toggles[0].is_some() {
-            self.toggle(ui, cx, x, 0, out);
+            let start = x - w.edge;
+            self.toggle(ui, cx, start, 0, out);
+            cx.end_line(ui, start + t.chrome.rail_width);
             x += w.toggle_left;
         }
         let has_logo = !matches!(self.brand.logo, Logo::None);
@@ -695,17 +697,20 @@ impl<'a> TopBar<'a> {
         if controls == ControlsAt::Right {
             rx = cx.window_controls(ui, rx, false);
         }
-        rx -= w.edge - t.space.s;
+        // The panel's switch and the global actions are as high as the bar and end at its edge.
+        let flush = self.toggles[1].is_some() || plan.globals_shown > 0;
+        if !flush {
+            rx -= w.edge - t.space.s;
+        }
         if self.toggles[1].is_some() {
-            rx -= cx.square_width();
+            rx -= t.chrome.rail_width;
             self.toggle(ui, cx, rx, 1, out);
-            rx -= t.space.s;
         }
         let shown = &self.globals[self.globals.len() - plan.globals_shown..];
-        for &gid in shown.iter().rev() {
+        for (n, &gid) in shown.iter().enumerate().rev() {
             rx -= cx.square_width();
             match self.actions.as_deref_mut() {
-                Some(actions) => cx.global(ui, rx, gid, actions, out),
+                Some(actions) => cx.global(ui, (rx, n == 0), gid, actions, out),
                 None => out.problems.push(Problem::UnknownAction(gid.to_owned())),
             }
         }

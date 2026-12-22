@@ -11,7 +11,7 @@
 
 use crate::event::{AXIS_NAMES, Axes, Event};
 use crate::mapping::{AxisMap, Convention, Mapping, Output, Side};
-use crate::settings_ui::axes_bars;
+use crate::settings_ui::{axes_bars, convention_choice};
 use ve_theme::UiExt;
 
 /// A hold shorter than this, in seconds, is asked again: a flick does not show which axis was meant.
@@ -511,16 +511,13 @@ pub fn calibration_ui(ui: &mut egui::Ui, cal: &mut Calibration) -> CalibrationAc
     ui.horizontal(|ui| {
         ui.label("The puck moves")
             .on_hover_text("Whose motion the puck is; the table below and the mapping follow");
-        ui.radio_value(&mut convention, Convention::Content, "the content")
-            .on_hover_text(
-                "The content follows the hand: slide right and the page moves right, push away and it gets smaller, \
+        let tips = [
+            "The content follows the hand: slide right and the page moves right, push away and it gets smaller, \
                  rock right and it turns clockwise on the screen (KiCad with reverse pan, FreeCAD's object mode)",
-            );
-        ui.radio_value(&mut convention, Convention::Camera, "the camera")
-            .on_hover_text(
-                "The puck is the camera: slide right and the view moves right, so the page moves left; push away \
+            "The puck is the camera: slide right and the view moves right, so the page moves left; push away \
                  and the camera goes in, so the page gets bigger",
-            );
+        ];
+        convention_choice(ui, &mut convention, tips);
     });
     cal.set_convention(convention);
     ui.add_space(t.space.s);
