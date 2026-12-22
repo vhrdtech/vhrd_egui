@@ -98,10 +98,13 @@ impl<'a> Lane<'a> {
         self
     }
 
-    fn paint(&self, ui: &Ui, look: &Look, rect: Rect) {
+    pub(crate) fn paint(&self, ui: &Ui, look: &Look, rect: Rect) {
         let is_gone = matches!(self.base.state, State::Gone(_));
         if let State::Unread(_) | State::NotNow(_) = self.base.state {
             baseline(ui, rect, look.t.colors.line_strong);
+            if self.base.name.is_empty() {
+                return; // a lane in a line or a strip: what is missing stands beside it
+            }
             let word = if matches!(self.base.state, State::Unread(_)) {
                 t!("lane-unread")
             } else {

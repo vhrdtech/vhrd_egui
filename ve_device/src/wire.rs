@@ -13,11 +13,13 @@ use crate::switch::{switch_does, switch_word};
 use crate::{Kind, Number, State};
 
 /// The height of a [`wire_row`]: a caption, a number or an open contact over the wire, a light and a word under it.
-const ROW_HEIGHT: f32 = 66.0;
+const ROW_HEIGHT: f32 = 72.0;
 /// The height of a switch that stands alone.
 const SWITCH_HEIGHT: f32 = 52.0;
 /// The wire's place, from the bottom of a part.
 const UNDER_WIRE: f32 = 28.0;
+/// The room of the number a wire starts from.
+const FROM: f32 = 54.0;
 /// The room of the contact in a switch.
 const CONTACT: f32 = 44.0;
 /// A contact's end.
@@ -83,6 +85,8 @@ pub struct Wire<'a> {
     has_junction: bool,
     caption: &'a str,
     number: Option<&'a Number>,
+    from: Option<&'a Number>,
+    state: Option<&'a State>,
 }
 
 impl<'a> Wire<'a> {
@@ -96,6 +100,8 @@ impl<'a> Wire<'a> {
             has_junction: false,
             caption: "",
             number: None,
+            from: None,
+            state: None,
         }
     }
 
@@ -135,6 +141,19 @@ impl<'a> Wire<'a> {
         self
     }
 
+    /// The number the wire starts from, left of it: the voltage that comes in. It takes 54 points of the length, and
+    /// the caption stands over it.
+    pub fn from(mut self, number: &'a Number) -> Self {
+        self.from = Some(number);
+        self
+    }
+
+    /// The state of its numbers: grey once the device is away, red where the voltage is wrong.
+    pub fn state(mut self, state: &'a State) -> Self {
+        self.state = Some(state);
+        self
+    }
+
     /// Draws the wire through `points`.
     pub fn line(&self, ui: &Ui, points: &[Pos2]) {
         let stroke = Stroke::new(self.width, self.flow.color(&Look::of(ui)));
@@ -160,14 +179,48 @@ impl Widget for Wire<'_> {
         let (rect, response, y) = piece(ui, self.length, Sense::hover());
         if ui.is_rect_visible(rect) {
             let look = Look::of(ui);
-            self.line(ui, &[pos2(rect.left(), y), pos2(rect.right(), y)]);
+            let ink = match self.state {
+                Some(state) if state.is_dim() => look.quiet(),
+                Some(state) => look.tone(state).unwrap_or(look.ink()),
+                None => look.ink(),
+            };
+            let mut start = rect.left();
+            if let Some(number) = self.from {
+                let at = pos2(start, y);
+                let digits = look.text(
+                    ui,
+                    at,
+                    Align2::LEFT_CENTER,
+                    number.digits(),
+                    (Font::Number, ink),
+                );
+                let unit = pos2(digits.right() + 3.0, y);
+                look.text(
+                    ui,
+                    unit,
+                    Align2::LEFT_CENTER,
+                    number.unit(),
+                    (Font::Word, look.quiet()),
+                );
+                let over = pos2(start, rect.top() + 7.0);
+                look.text(
+                    ui,
+                    over,
+                    Align2::LEFT_CENTER,
+                    self.caption,
+                    (Font::Note, look.quiet()),
+                );
+                start += FROM;
+            } else {
+                caption(ui, &look, rect, self.caption);
+            }
+            self.line(ui, &[pos2(start, y), pos2(rect.right(), y)]);
             if self.has_junction {
                 self.junction(ui, pos2(rect.center().x, y));
             }
             if self.has_arrow && self.flow != Flow::Idle {
                 self.arrow_at(ui, pos2(rect.right() - 24.0, y));
             }
-            caption(ui, &look, rect, self.caption);
             if let Some(number) = self.number {
                 let end = pos2(rect.right() - 74.0, y - 18.0);
                 look.text(
@@ -175,7 +228,7 @@ impl Widget for Wire<'_> {
                     end,
                     Align2::RIGHT_CENTER,
                     number.digits(),
-                    (Font::Big, look.ink()),
+                    (Font::Big, ink),
                 );
                 let unit = end + vec2(6.0, 4.0);
                 look.text(
@@ -326,7 +379,15 @@ impl<'a> WireSwitch<'a> {
                 .map_or_else(|| switch_word(self.closed, self.words), str::to_owned),
         };
         if ui.is_rect_visible(rect) {
-            self.paint(ui, &look, rect, y);
+            let contact = Contact {
+                state,
+                closed: self.closed,
+                kind: self.kind,
+                is_fed: true,
+                gap: CONTACT,
+                wire: 3.0,
+            };
+            contact.paint(&look, ui.painter(), rect, pos2(rect.center().x, y));
             let is_closed = self.closed == Some(true);
             // the light keeps its place under the contact, so on and off do not move it; a long word starts earlier
             let is_long = look.width(ui, &word, Font::Word) > CONTACT;
@@ -354,10 +415,26 @@ impl<'a> WireSwitch<'a> {
             response,
         }
     }
+}
 
-    fn paint(&self, ui: &Ui, look: &Look, rect: Rect, y: f32) {
-        let painter = ui.painter();
-        let state = &self.base.state;
+/// A contact and the wire on both sides of it.
+struct Contact<'a> {
+    state: &'a State,
+    closed: Option<bool>,
+    kind: Option<Kind>,
+    /// The wire before it is live also while it is open.
+    is_fed: bool,
+    /// Between the two ends.
+    gap: f32,
+    /// The wire's width.
+    wire: f32,
+}
+
+impl Contact<'_> {
+    /// Draws it from `rect`'s left edge to its right one at the height `y`, the contact around `center`.
+    fn paint(&self, look: &Look, painter: &egui::Painter, rect: Rect, center: Pos2) {
+        let state = self.state;
+        let y = center.y;
         let live = match self.kind {
             _ if state.is_dim() => look.quiet(),
             Some(kind) => kind.color(&look.t),
@@ -366,7 +443,8 @@ impl<'a> WireSwitch<'a> {
         let idle = look.t.colors.line_strong;
         let is_known = !matches!(state, State::Unread(_));
         let is_closed = is_known && self.closed == Some(true);
-        let feed = if matches!(state, State::Unread(_) | State::Gone(_)) {
+        let is_away = matches!(state, State::Unread(_) | State::Gone(_));
+        let feed = if is_away || !(self.is_fed || is_closed) {
             idle
         } else {
             live
@@ -377,11 +455,11 @@ impl<'a> WireSwitch<'a> {
             idle
         };
         let (a, b) = (
-            pos2(rect.center().x - CONTACT / 2.0, y),
-            pos2(rect.center().x + CONTACT / 2.0, y),
+            pos2(center.x - self.gap / 2.0, y),
+            pos2(center.x + self.gap / 2.0, y),
         );
         let wire = |from: f32, to: f32, color| {
-            painter.line_segment([pos2(from, y), pos2(to, y)], Stroke::new(3.0, color));
+            painter.line_segment([pos2(from, y), pos2(to, y)], Stroke::new(self.wire, color));
         };
         wire(rect.left(), a.x - 3.0, feed);
         wire(b.x + 3.0, rect.right(), tail);
@@ -392,7 +470,7 @@ impl<'a> WireSwitch<'a> {
         if is_closed {
             wire(a.x + 3.0, b.x - 3.0, live);
         } else if is_known && self.closed.is_some() {
-            let lever = [a + vec2(3.0, -1.0), b + vec2(-5.0, -0.42 * CONTACT)];
+            let lever = [a + vec2(3.0, -1.0), b + vec2(-5.0, -0.42 * self.gap)];
             painter.line_segment(lever, Stroke::new(2.2, look.soft()));
             for end in lever {
                 painter.circle_filled(end, 1.1, look.soft());
@@ -401,6 +479,151 @@ impl<'a> WireSwitch<'a> {
             let gap = [a + vec2(5.0, 0.0), b - vec2(5.0, 0.0)];
             let dots = Shape::dashed_line(&gap, Stroke::new(2.0, look.dim()), 2.0, 5.0);
             painter.extend(dots);
+        }
+    }
+}
+
+/// A contact of its own in a well: a relay, the power pin of a header. It names itself, so it needs no [`row`](crate::row).
+///
+/// It shows what the device reported; a click only asks ([`Asked`]).
+pub struct ContactBox<'a> {
+    base: Base<'a>,
+    closed: Option<bool>,
+    words: Option<(&'a str, &'a str)>,
+    place: &'a str,
+    rating: &'a str,
+    width: f32,
+}
+
+/// The size of a contact box: two of them and the space between fill a panel of 400 points.
+const BOX: egui::Vec2 = vec2(182.0, 54.0);
+
+impl<'a> ContactBox<'a> {
+    /// The contact `name`, `closed` or open as the device last said, `None` where it does not say. `about` says what
+    /// it switches and how much it stands.
+    pub fn new(name: &'a str, about: &'a str, closed: Option<bool>) -> Self {
+        Self {
+            base: Base::new(name, about),
+            closed,
+            words: None,
+            place: "",
+            rating: "",
+            width: BOX.x,
+        }
+    }
+
+    shared_builders!();
+
+    /// The words beside it while it is closed and open; `on` and `off` by default.
+    pub fn words(mut self, closed: &'a str, open: &'a str) -> Self {
+        self.words = Some((closed, open));
+        self
+    }
+
+    /// Where it is on the device: `pins 11 and 12`.
+    pub fn place(mut self, place: &'a str) -> Self {
+        self.place = place;
+        self
+    }
+
+    /// The most it takes: `60 V`.
+    pub fn rating(mut self, rating: &'a str) -> Self {
+        self.rating = rating;
+        self
+    }
+
+    /// The width; 182 points by default.
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Draws it; the answer's `wanted` is the position asked for.
+    pub fn show(self, ui: &mut Ui) -> Asked<bool> {
+        let look = Look::of(ui);
+        let state = &self.base.state;
+        let sense = self.base.sense(ui, Sense::click());
+        let (rect, response) = ui.allocate_exact_size(vec2(self.width, BOX.y), sense);
+        let word = match state {
+            State::Unread(_) => NOTHING.to_owned(),
+            _ => state
+                .word()
+                .map_or_else(|| switch_word(self.closed, self.words), str::to_owned),
+        };
+        if ui.is_rect_visible(rect) {
+            let painter = ui.painter();
+            look.plate(
+                painter,
+                rect,
+                look.well(),
+                look.tone(state).unwrap_or(look.t.colors.line),
+            );
+            let (upper, y) = (rect.top() + 12.0, rect.top() + 38.0);
+            let inner = Rect::from_min_max(
+                pos2(rect.left() + 10.0, rect.top()),
+                rect.max - vec2(10.0, 0.0),
+            );
+            let quiet = look.quiet();
+            if matches!(state, State::NotNow(_)) {
+                let words = Rect::from_min_max(
+                    inner.left_top() + vec2(-2.0, 4.0),
+                    pos2(inner.right() + 2.0, upper + 7.0),
+                );
+                let lower = Rect::from_min_max(
+                    pos2(inner.left() + 74.0, y - 8.0),
+                    pos2(inner.right() + 2.0, y + 8.0),
+                );
+                look.hatch(painter, rect, &[words, lower]);
+            }
+            let at = pos2(inner.left(), upper);
+            look.text(
+                ui,
+                at,
+                Align2::LEFT_CENTER,
+                self.base.name,
+                (Font::Label, look.soft()),
+            );
+            let at = pos2(inner.right(), upper);
+            look.text(
+                ui,
+                at,
+                Align2::RIGHT_CENTER,
+                self.place,
+                (Font::Tick, quiet),
+            );
+            let contact = Contact {
+                state,
+                closed: self.closed,
+                kind: None,
+                is_fed: false,
+                gap: 34.0,
+                wire: 2.4,
+            };
+            let wire = Rect::from_x_y_ranges(inner.left()..=inner.left() + 68.0, rect.y_range());
+            contact.paint(&look, painter, wire, pos2(inner.left() + 33.0, y));
+            let rating = look.text(
+                ui,
+                pos2(inner.right(), y),
+                Align2::RIGHT_CENTER,
+                self.rating,
+                (Font::Word, quiet),
+            );
+            let text = Rect::from_min_max(
+                pos2(inner.left() + 78.0, y - 8.0),
+                pos2(rating.left() - 4.0, y + 8.0),
+            );
+            let ink = look.light_ink(self.closed == Some(true), state);
+            look.text_within(ui, text, Align2::LEFT_CENTER, &word, (Font::Word, ink));
+        }
+        let wanted = asked_switch(ui, &response, self.closed);
+        let said = Said::new(Role::Switch, word)
+            .does(switch_does(self.closed))
+            .toggled(self.closed);
+        let response = self.base.finish_in(ui, response, said);
+        Asked {
+            wanted,
+            held: None,
+            response,
         }
     }
 }

@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_device`: the controls of a device panel, twelve kinds, each drawn in ten states (DEV-2).
 - `ve_device`: `Number`, values with fixed decimals, a real minus and the unit apart, on exact_units (DEV-2).
 - `ve_device`: `PanelCard`, `Section` and `block`, the card of a panel with its foot line (DEV-2).
+- `ve_device`: `PanelLine` and `Strip`, a panel in one line and a device in 64 points (DEV-2).
+- `ve_device`: `Tick`, `ContactBox` and a whole Power panel as the example to copy (DEV-2).
 - `ve_theme`: `Kinds`, one colour per kind of measured value, and `wash`, the neutral ground of a pick (THM-60).
 - `ve_theme`: `TextField::height`, `fill` and `without_tooltip`; `Piece::Arc` in line pictures (DEV-2).
 - `ve_demo`: the *Device panel* page, every control in every state (DEV-2).

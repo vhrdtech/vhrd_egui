@@ -17,7 +17,11 @@
 //! | How far something got | [`Steps`] |
 //! | A text the device keeps | [`TextEntry`] |
 //! | A name beside any of them | [`row`] |
+//! | One of several lines that an action takes along | [`Tick`] |
+//! | A contact of its own: a relay | [`ContactBox`] |
 //! | The panel around them | [`PanelCard`] with [`Section`]s and a [`block`] |
+//! | The same panel in a line of 28 points | [`PanelLine`] |
+//! | The same device at an edge, 64 points wide | [`Strip`] with [`StripValue`], [`StripSwitch`], [`StripButton`], [`StripTag`] |
 //!
 //! ```no_run
 //! # fn ui(ui: &mut egui::Ui, on: Option<bool>, waits_for: Option<bool>) {
@@ -50,6 +54,7 @@ pub mod gallery;
 mod kind;
 mod lane;
 mod limit;
+mod line;
 mod look;
 mod number;
 mod panel;
@@ -58,8 +63,10 @@ mod row;
 pub mod sign;
 mod state;
 mod steps;
+mod strip;
 mod switch;
 mod text;
+mod tick;
 mod tile;
 mod value;
 mod wire;
@@ -72,16 +79,19 @@ pub use dip::Dip;
 pub use kind::Kind;
 pub use lane::{Band, BandTone, Lane};
 pub use limit::{LimitBar, Live};
+pub use line::{LineShown, PanelLine};
 pub use number::Number;
 pub use panel::{PanelCard, PanelShown, Section, block};
 pub use pin::Pin;
-pub use row::{NAME_WIDTH, row};
+pub use row::{NAME_WIDTH, row, row_with};
 pub use state::State;
 pub use steps::Steps;
+pub use strip::{Strip, StripButton, StripSwitch, StripTag, StripValue};
 pub use switch::WordSwitch;
 pub use text::TextEntry;
+pub use tick::Tick;
 pub use tile::{Tile, Traces};
 pub use value::Value;
-pub use wire::{Flow, PlugEnd, Wire, WireSwitch, wire_row};
+pub use wire::{ContactBox, Flow, PlugEnd, Wire, WireSwitch, wire_row};
 
 ve_i18n::locales!();

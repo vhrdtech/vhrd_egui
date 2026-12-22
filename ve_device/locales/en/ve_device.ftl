@@ -19,6 +19,11 @@ limit-drag = Drag the mark to set the limit; the arrow keys move it too.
 dip-drag = Drag the end of the dip; the arrow keys move it too.
 text-does = A click edits it. Enter keeps it, Escape takes it back.
 
+tick-on = yes
+tick-off = no
+tick-does = A click changes it.
+line-does = A click opens the panel.
+
 pin-free = free
 lane-unread = no data yet
 lane-not-recorded = not recorded

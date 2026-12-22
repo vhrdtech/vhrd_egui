@@ -14,6 +14,8 @@ use crate::{Kind, Number, State};
 
 /// The room above the box, where the end's mark stands.
 const ABOVE: f32 = 6.0;
+/// The room of the names before the lines, as wide as a tick and a little air.
+const BEFORE: f32 = 62.0;
 /// Where the scale starts in the box: the line falls there.
 const LEAD: f32 = 10.0;
 /// The room after the scale's end.
@@ -83,6 +85,28 @@ impl<'a> Dip<'a> {
         self
     }
 
+    /// Draws it with a name or a [`Tick`](crate::Tick) before each line, 24 points high each; `before` adds them from
+    /// the top.
+    pub fn show_with(self, ui: &mut Ui, before: impl FnOnce(&mut Ui)) -> Asked<f64> {
+        let top = ui.cursor().top() + ABOVE;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let left = ui.cursor().left();
+            let room = vec2(BEFORE, CONTROL_HEIGHT * self.lines.len().max(1) as f32);
+            let names = Rect::from_min_size(pos2(left, top), room);
+            let mut child = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(names)
+                    .layout(egui::Layout::top_down(egui::Align::Min)),
+            );
+            child.spacing_mut().item_spacing.y = 0.0;
+            before(&mut child);
+            ui.add_space(BEFORE);
+            self.show(ui)
+        })
+        .inner
+    }
+
     /// Draws it; the answer's `wanted` is the time asked for in seconds, once the end is let go.
     pub fn show(mut self, ui: &mut Ui) -> Asked<f64> {
         if self.lines.is_empty() {
@@ -124,7 +148,8 @@ impl<'a> Dip<'a> {
                     (Font::Tick, look.quiet()),
                 );
             }
-            self.paint(ui, &look, plot, x(slide.shown.unwrap_or(0.0)));
+            let grid: Vec<f32> = self.ticks.iter().map(|(at, _)| x(share(*at))).collect();
+            self.paint(ui, &look, plot, (&grid, x(slide.shown.unwrap_or(0.0))));
         }
         let shown = slide.held.map_or(self.secs, secs);
         let said = match self.base.state {
@@ -140,7 +165,8 @@ impl<'a> Dip<'a> {
         }
     }
 
-    fn paint(&self, ui: &Ui, look: &Look, plot: Rect, end: f32) {
+    /// `grid` are the places of the ticks, `end` is where the dip ends.
+    fn paint(&self, ui: &Ui, look: &Look, plot: Rect, (grid, end): (&[f32], f32)) {
         let painter = ui.painter();
         let c = &look.t.colors;
         let state = &self.base.state;
@@ -160,6 +186,10 @@ impl<'a> Dip<'a> {
             return;
         }
         let start = plot.left() + LEAD;
+        for at in grid {
+            let line = Stroke::new(look.t.stroke.thin, c.line.gamma_multiply(0.6));
+            painter.vline(*at, plot.shrink(1.0).y_range(), line);
+        }
         if let State::Busy {
             share: Some(share), ..
         } = state
@@ -168,7 +198,9 @@ impl<'a> Dip<'a> {
                 pos2(start, plot.top() + 1.0),
                 pos2(egui::lerp(start..=end, *share), plot.bottom() - 1.0),
             );
-            painter.rect_filled(done, 0.0, c.status.info.solid.gamma_multiply(0.35));
+            painter.rect_filled(done, 0.0, c.status.info.solid.gamma_multiply(0.2));
+            let edge = Stroke::new(1.4, c.status.info.solid);
+            painter.vline(done.right(), done.y_range(), edge);
         }
         for (index, (kind, falls)) in self.lines.iter().enumerate() {
             let ink = match kind {
@@ -220,5 +252,5 @@ fn paint_line(
         vec![pos2(left, y), pos2(right, y)]
     };
     let ink = if falls { ink } else { ink.gamma_multiply(0.5) };
-    ui.painter().add(Shape::line(points, Stroke::new(1.4, ink)));
+    ui.painter().add(Shape::line(points, Stroke::new(1.6, ink)));
 }

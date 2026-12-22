@@ -142,6 +142,7 @@ fn takes_input(role: Role) -> bool {
     matches!(
         role,
         Role::Button
+            | Role::CheckBox
             | Role::RadioButton
             | Role::RadioGroup
             | Role::Slider

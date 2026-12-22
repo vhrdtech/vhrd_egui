@@ -3593,19 +3593,22 @@ goes"). A web crate: no clock, threads or files.
 What the panel of a device (a sound card, a bus, a port, a probe) is made of (`ve_device`, README there). Every part
 draws what the app passes and hands back what the person asked for; none talks to a device. A web crate.
 
-- 🚧 **DEV-2 controls-in-every-state**: twelve kinds of control, each drawn in ten states. Supersedes DEV-1.
+- ✅ **DEV-2 controls-in-every-state**: twelve kinds of control in ten states each, and a panel around them. Supersedes DEV-1.
   - `WireSwitch`, `Wire`, `PlugEnd` (a switched path in a `wire_row`, or laid out by the panel), `Value` of a `Number`
     (on exact_units), `LimitBar`, `WordSwitch`, `PanelButton`, `Choice`, `Tile`, `Dip`, `Pin`, `Lane`, `Steps`,
-    `TextEntry`, `row`.
+    `TextEntry`, `Tick` (one of several that go together), `ContactBox` (a switch in a box of its own), `row`.
   - `PanelCard`: who the device is, how it stands, `Section`s and `block`s, and a foot line that also says what the
     device never offers. The foot is always there, so a line that comes moves nothing.
   - One `State` for all: ready, busy with a share, not read, not now, gone, warning, trouble. `Asked` gives back what
     the person wants; the value changes when the device answers.
   - `Kind`: one colour (THM-60), one sign and one name per kind of value. `link` lights up everything about one value.
   - Tab, Enter and the arrow keys work every control; names, values and reasons reach a screen reader.
-  - Left: the one-line row, the 64 point strip.
+  - Smaller forms of a panel: `PanelLine`, 28 points with the one control used most (when the room gets short the second
+    fact goes, then the lane, then the name), and `Strip`, 64 points for a narrow edge.
+  - The example to copy: `gallery/power.rs`, a whole panel on plain data that gives back what was asked for;
+    `gallery/small.rs` has the same device as lines and as a strip.
   - Code: `ve_device/src/`, a file per control; `gallery.rs` is the demo page `device`. Tests: `tests/it/behaviour.rs`,
-    snapshots `states` and `cards`.
+    snapshots `states`, `cards`, `power`, `lines` and `strips`.
 
 ## Style book (`BOOK`)
 

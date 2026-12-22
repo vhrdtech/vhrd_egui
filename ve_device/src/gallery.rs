@@ -3,8 +3,12 @@
 //! A panel is made of these. The first column can be tried; the others hold still.
 
 mod cards;
+mod power;
+mod small;
 
 pub use cards::{CARDS_SIZE, cards};
+pub use power::{POWER_SIZE, power};
+pub use small::{LINES_SIZE, STRIPS_SIZE, lines, strips};
 
 use egui::{Align2, Id, Pos2, Rect, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
 

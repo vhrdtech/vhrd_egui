@@ -26,6 +26,7 @@ pub struct Value<'a> {
     base: Base<'a>,
     number: Number,
     is_big: bool,
+    is_quiet: bool,
     digits_width: f32,
 }
 
@@ -36,6 +37,7 @@ impl<'a> Value<'a> {
             base: Base::new(name, about),
             number,
             is_big: false,
+            is_quiet: false,
             digits_width: DIGITS_WIDTH,
         }
     }
@@ -46,6 +48,12 @@ impl<'a> Value<'a> {
     pub fn big(mut self) -> Self {
         self.is_big = true;
         self.digits_width = self.digits_width.max(DIGITS_WIDTH * 1.7);
+        self
+    }
+
+    /// Grey: a number that is only there to compare with, or `none`.
+    pub fn quiet(mut self) -> Self {
+        self.is_quiet = true;
         self
     }
 
@@ -63,7 +71,9 @@ impl Widget for Value<'_> {
             State::Unread(_) => self.number.unknown(),
             _ => self.number,
         };
-        let (digits_font, unit_font) = if self.is_big {
+        let (digits_font, unit_font) = if self.is_quiet {
+            (Font::Word, Font::Word)
+        } else if self.is_big {
             (Font::Big, Font::Number)
         } else {
             (Font::Number, Font::Word)
@@ -88,6 +98,7 @@ impl Widget for Value<'_> {
                 .filter(|_| !matches!(self.base.state, State::Busy { .. }));
             let digits_ink = ink.unwrap_or(match self.base.state {
                 State::Gone(_) => look.quiet(),
+                _ if self.is_quiet => look.quiet(),
                 _ => look.ink(),
             });
             let end = pos2(rect.left() + digits_width, rect.center().y);

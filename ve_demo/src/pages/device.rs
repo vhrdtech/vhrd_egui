@@ -1,5 +1,5 @@
-//! ve_device (DEV-2): every control of a device panel in every state, and a card in every state of its connection; the first
-//! column can be tried.
+//! ve_device (DEV-2): every control of a device panel in every state, and a device's panel as a card, as lines and as
+//! a strip; the first of each can be tried.
 //!
 //! Run: `cargo run -p ve_demo -- --page device`
 
@@ -15,6 +15,9 @@ impl super::Page for Page {
         ScrollArea::both().show(ui, |ui| {
             gallery::states(ui);
             gallery::cards(ui);
+            gallery::power(ui);
+            gallery::lines(ui);
+            gallery::strips(ui);
         });
     }
 }

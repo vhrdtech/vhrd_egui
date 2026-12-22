@@ -412,6 +412,7 @@ pub struct Section<'a> {
     base: Base<'a>,
     sign: Picture,
     fact: &'a str,
+    columns: &'a [(f32, Align, &'a str)],
 }
 
 impl<'a> Section<'a> {
@@ -421,6 +422,7 @@ impl<'a> Section<'a> {
             base: Base::new(name, ""),
             sign,
             fact: "",
+            columns: &[],
         }
     }
 
@@ -429,6 +431,13 @@ impl<'a> Section<'a> {
     /// A quiet fact after the name: `kept in the dongle`.
     pub fn fact(mut self, fact: &'a str) -> Self {
         self.fact = fact;
+        self
+    }
+
+    /// Quiet names over the columns of its rows: how far from the left end of the rows, which side of the name is there,
+    /// and the name.
+    pub fn columns(mut self, columns: &'a [(f32, Align, &'a str)]) -> Self {
+        self.columns = columns;
         self
     }
 
@@ -483,6 +492,11 @@ impl<'a> Section<'a> {
             self.fact,
             fact,
         );
+        for (x, side, column) in self.columns {
+            let at = pos2(rect.left() + PAD + x, y);
+            let side = Align2([*side, Align::Center]);
+            look.text(ui, at, side, column, fact);
+        }
         let title = Rect::from_min_max(
             pos2(rect.left(), rect.top() + 2.0),
             pos2(drawn.right(), rect.bottom()),

@@ -5,8 +5,8 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Ui, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_device::{
-    Choice, Dip, Kind, LimitBar, Number, PanelButton, PanelCard, Section, State, TextEntry, Value,
-    WireSwitch, WordSwitch,
+    Choice, ContactBox, Dip, Kind, LimitBar, Number, PanelButton, PanelCard, PanelLine, Section,
+    State, Strip, StripSwitch, TextEntry, Tick, Value, WireSwitch, WordSwitch, sign,
 };
 
 /// What a control asked for over the frames of a test.
@@ -341,4 +341,73 @@ fn a_foot_line_that_comes_moves_nothing() {
         h.state().asked[0]
     };
     assert!((height("") - height("Reads the state of every part.")).abs() < 0.01);
+}
+
+#[test]
+fn a_tick_and_a_contact_box_ask_for_the_other_position() {
+    let mut h = harness(State::Ready, |ui, state| {
+        let tick = Tick::new("SBU", "Cut with VBUS", false).state(state.clone());
+        let contact = ContactBox::new("Relay", "Pins 11 and 12", Some(true));
+        let tick = tick.show(ui).wanted.map(|on| ("tick", on));
+        tick.or(contact
+            .state(state.clone())
+            .show(ui)
+            .wanted
+            .map(|on| ("contact", on)))
+    });
+    let tick = h.get_by_label("SBU");
+    assert_eq!(tick.accesskit_node().role(), Role::CheckBox);
+    tick.click();
+    h.run_steps(3);
+    h.get_by_label("Relay").click();
+    h.run_steps(3);
+    assert_eq!(h.state().asked, [("tick", true), ("contact", false)]);
+}
+
+/// A line whose own click is 0 and its control's 1.
+fn line(width: f32) -> Harness<'static, Asks<usize>> {
+    harness(State::Ready, move |ui, _| {
+        ui.set_max_width(width);
+        let line = PanelLine::new(sign::POWER, "Power", "VBUS in", Number::volts(Some(5.08)));
+        let shown = line.fact("no limit").show(ui, |ui| {
+            let room = ui.available_width();
+            let switch = WordSwitch::new("Plug VBUS", "", Some(false)).width(room);
+            switch.show(ui).wanted.map(|_| 1)
+        });
+        shown.inner.or(shown.response.clicked().then_some(0))
+    })
+}
+
+#[test]
+fn a_line_opens_its_panel_and_its_control_stays_its_own() {
+    for width in [380.0, 236.0] {
+        let mut h = line(width);
+        let own = h.get_by_label("Power");
+        assert_eq!(own.value().as_deref(), Some("5.080 V"), "{width}");
+        own.click();
+        h.run_steps(3);
+        h.get_by_label("Plug VBUS").click();
+        h.run_steps(3);
+        assert_eq!(h.state().asked, [0, 1], "{width}");
+    }
+}
+
+#[test]
+fn a_strip_opens_its_panel_and_its_switch_asks() {
+    let mut h = harness(State::Ready, |ui, state| {
+        let shown = Strip::new("board", "Portwright rev B").show(ui, |ui| {
+            let switch = StripSwitch::new("VBUS", "Power to the device", Some(true));
+            switch.state(state.clone()).show(ui).wanted
+        });
+        let opened = shown.response.clicked().then_some("open");
+        shown
+            .inner
+            .map(|on| if on { "on" } else { "off" })
+            .or(opened)
+    });
+    for label in ["VBUS", "board"] {
+        h.get_by_label(label).click();
+        h.run_steps(3);
+    }
+    assert_eq!(h.state().asked, ["off", "open"]);
 }

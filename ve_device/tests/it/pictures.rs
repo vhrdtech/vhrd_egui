@@ -35,6 +35,21 @@ fn a_card_in_every_state_of_its_connection() {
 }
 
 #[test]
+fn a_whole_panel() {
+    picture("power", gallery::POWER_SIZE, gallery::power);
+}
+
+#[test]
+fn a_device_in_lines() {
+    picture("lines", gallery::LINES_SIZE, gallery::lines);
+}
+
+#[test]
+fn a_device_as_a_strip() {
+    picture("strips", gallery::STRIPS_SIZE, gallery::strips);
+}
+
+#[test]
 fn every_control_in_every_state() {
     picture("states", gallery::STATES_SIZE, gallery::states);
 }
