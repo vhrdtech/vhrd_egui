@@ -349,6 +349,7 @@ fn fold_switch(ui: &Ui, look: &Look, line: Rect, text: &str, open: &mut bool) {
 /// Dims what follows in `ui` and takes it out of reach.
 fn turn_off(ui: &mut Ui) {
     ui.visuals_mut().disabled_alpha = OFF_OPACITY;
+    // spirit-level: allow(ui-disabled-without-reason) the row or group that calls this shows its reason over all of it
     ui.disable();
 }
 

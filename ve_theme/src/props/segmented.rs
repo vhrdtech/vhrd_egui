@@ -206,6 +206,7 @@ impl<'a, T: PartialEq + Clone> Segmented<'a, T> {
             let enabled = ui.is_enabled() && cell.segment.disabled_because.is_none();
             let mut child = ui.new_child(UiBuilder::new().max_rect(cell.rect));
             if !enabled {
+                // spirit-level: allow(ui-disabled-without-reason) `explain` shows the segment's reason on hover
                 child.disable();
             }
             let r = child.interact(cell.rect, cell.id, Sense::click());

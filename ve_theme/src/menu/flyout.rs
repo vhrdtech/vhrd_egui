@@ -246,7 +246,32 @@ impl FlyoutRows<'_> {
     fn choose(&mut self, part: &Placed) {
         let id = part.r.id;
         let target = part.on.then_some(id);
-        if part.r.hovered() {
+        self.follow_pointer(&part.r, target);
+        // Up and Down take an open flyout along.
+        if !part.r.has_focus() {
+            if self.state.focused == Some(id) {
+                self.state.focused = None;
+            }
+        } else if self.state.focused.replace(id) != Some(id) && self.state.open.is_some() {
+            self.open(target);
+        }
+        if !part.on {
+            return;
+        }
+        if part.r.clicked() {
+            self.open(target);
+            self.state.enter = !self.ui.input(|i| i.pointer.any_click());
+        }
+        if arrow_steps(self.ui, &part.r) > 0 {
+            self.open(target);
+            self.state.enter = true;
+        }
+    }
+
+    /// Opens `target` when the pointer came to rest on the row `r` or moves over it, not on its way to the flyout.
+    fn follow_pointer(&mut self, r: &Response, target: Option<Id>) {
+        let id = r.id;
+        if r.hovered() {
             // Only a moving pointer chooses: one that rests must not take the menu from the keyboard.
             let (moved, still, toward) = self.ui.input(|i| {
                 let p = &i.pointer;
@@ -270,25 +295,6 @@ impl FlyoutRows<'_> {
             }
         } else if self.state.passing == Some(id) {
             self.state.passing = None;
-        }
-        // Up and Down take an open flyout along.
-        if !part.r.has_focus() {
-            if self.state.focused == Some(id) {
-                self.state.focused = None;
-            }
-        } else if self.state.focused.replace(id) != Some(id) && self.state.open.is_some() {
-            self.open(target);
-        }
-        if !part.on {
-            return;
-        }
-        if part.r.clicked() {
-            self.open(target);
-            self.state.enter = !self.ui.input(|i| i.pointer.any_click());
-        }
-        if arrow_steps(self.ui, &part.r) > 0 {
-            self.open(target);
-            self.state.enter = true;
         }
     }
 
