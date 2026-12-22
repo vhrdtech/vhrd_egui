@@ -99,6 +99,8 @@ pub(super) struct Cell {
     pub line: (String, String),
     /// Why the cell (a button or a choice) cannot be used now.
     pub disabled: Option<String>,
+    /// No room beside the content: a slot whose content reaches the dividers.
+    pub flush: bool,
 }
 
 impl Cell {
@@ -177,8 +179,12 @@ impl Metrics {
         }
     }
     /// A cell's width, whole pixels.
+    /// The room on each side of `cell`'s content.
+    pub(super) fn cell_pad(&self, cell: &Cell) -> f32 {
+        if cell.flush { 0.0 } else { self.pad() }
+    }
     pub(super) fn cell_width(&self, cell: &Cell) -> f32 {
-        self.ceil(2.0 * self.pad() + cell.segs.iter().map(|s| self.seg_width(s)).sum::<f32>())
+        self.ceil(2.0 * self.cell_pad(cell) + cell.segs.iter().map(|s| self.seg_width(s)).sum::<f32>())
     }
 }
 
@@ -250,6 +256,7 @@ fn cell(id: &str, label: String, tooltip: String, segs: Vec<Seg>, popover: Popov
         popover,
         readout: false,
         disabled: None,
+        flush: false,
     }
 }
 
@@ -327,13 +334,12 @@ fn control(ui: &Ui, m: &Metrics, key: Id, it: &Item) -> Option<Cell> {
             cl.line = (label.clone(), value);
             cl
         }
-        ItemKind::Slot { name, width } => cell(
-            &it.id,
-            name.clone(),
-            tooltip,
-            vec![Seg::Room(width.max(0.0))],
-            Popover::Slot,
-        ),
+        ItemKind::Slot { name, width, flush } => {
+            let room = vec![Seg::Room(width.max(0.0))];
+            let mut cl = cell(&it.id, name.clone(), tooltip, room, Popover::Slot);
+            cl.flush = *flush;
+            cl
+        }
         _ => return None,
     };
     cl.disabled.clone_from(&it.disabled);

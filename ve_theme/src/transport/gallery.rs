@@ -331,7 +331,7 @@ fn states() -> Vec<(&'static str, Deck)> {
 
 /// A bottom bar with `deck`'s transport at its left end.
 fn bar(ui: &mut Ui, id: &'static str, deck: &Deck) -> Option<TransportAsk> {
-    let palette = Tokens::of_ui(ui).colors.clone();
+    let palette = Tokens::of_ui(ui).colors;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), BAR), Sense::hover());
     let painter = ui.painter().clone();
     painter.rect_filled(rect, 0.0, palette.surface);
