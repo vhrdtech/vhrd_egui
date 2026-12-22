@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_theme`: `menu`, the parts of a settings menu: header, group, tiles, sliders, colour rows, digits, footer (THM-55).
+- `ve_theme`: `menu::StateMark`, one mark for live, computing, done, stale, unsaved and failed (THM-55).
+- `ve_theme`: `menu::FlyoutMenu`, short rows that open a panel of controls beside them (THM-56).
+- `ve_theme`: `menu::SideTabs`, tabs down a panel's side, one size for every content (THM-57).
+- `ve_theme`: `Segmented::picture_item` and `Segmented::edge`, pictures and a bar along the bottom edge (THM-17).
+- `ve_demo`: the *Menus* page (THM-55).
+
 ## [0.78.0] - 2026-12-22
 
 ### Added

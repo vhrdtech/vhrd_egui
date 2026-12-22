@@ -21,6 +21,7 @@ fn own_text(key: Key) -> &'static str {
         Key::Tiles => "Load",
         Key::Widgets => "labels and running text",
         Key::Props => "Scalar property",
+        Key::Menus => "Lane menu",
         Key::Icons => "One colour",
         Key::Dash => "ve_dash",
         Key::Frames => "meter blocks",

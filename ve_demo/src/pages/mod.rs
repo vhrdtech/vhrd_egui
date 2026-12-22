@@ -10,6 +10,7 @@ pub mod frame;
 pub mod gallery;
 pub mod graph;
 pub mod i18n;
+pub mod menus;
 pub mod puck;
 pub mod settle;
 pub mod spacemouse;
@@ -135,6 +136,8 @@ pub enum Key {
     Widgets,
     /// ve_theme: the property-panel widgets.
     Props,
+    /// ve_theme: the menu parts, a sample lane's menu in three arrangements.
+    Menus,
     /// ve_theme: the icons.
     Icons,
     /// ve_dash: the btop-style dashboard and day charts.
@@ -220,6 +223,13 @@ pub const PAGES: &[PageInfo] = &[
         "Property panel",
         "Pane, sub-pane, group, property rows, number and axis fields, list",
         ph::SLIDERS_HORIZONTAL,
+    ),
+    page(
+        "menus",
+        "ve_theme",
+        "Menus",
+        "A lane's settings menu as one panel, as a short menu with flyouts and as tabs, on the same parts",
+        ph::LIST,
     ),
     page(
         "icons",
@@ -318,13 +328,14 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
         Self::Tiles,
         Self::Widgets,
         Self::Props,
+        Self::Menus,
         Self::Icons,
         Self::Dash,
         Self::Frames,
@@ -362,6 +373,7 @@ impl Key {
             Self::Tiles => Box::new(tiles::Page),
             Self::Widgets => Box::new(gallery::Widgets::default()),
             Self::Props => Box::new(gallery::Props::default()),
+            Self::Menus => Box::new(menus::Page::default()),
             Self::Icons => Box::new(gallery::Icons::default()),
             Self::Dash => Box::new(dash::Page::new(start)),
             Self::Frames => Box::new(frame::Page::new(start)),
