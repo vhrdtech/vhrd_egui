@@ -17,10 +17,12 @@ switches at the top right give slow motion, reduced motion and light or dark.
 
 Today a picked button has five looks, depending on the place. The control has one.
 
-- One outline holds everything about one subject. A short line parts segments of the same kind, a full line parts kinds.
+- **In a bar it has no edge of its own.** Its segments are the bar's: as high as the bar, no outline, no corners, only lines between them. The underline lies on the bar's lower edge. This holds for the bottom bar, the top bar, the tab strip and every toolbar.
+- On its own, in a panel or a menu, it has one outline.
+- One control holds everything about one subject. A short line parts segments of the same kind, a full line parts kinds.
 - Five kinds of segment: choice, toggle, action, menu (with a caret) and value (dragged or typed).
 - Off is hatched and says why, as everywhere (THM-41).
-- Three sizes: 16 px inside the timeline, 20 px in toolbars, 24 px in settings and the top bar.
+- Outside a bar it has three sizes: 16 px in the ruler's head, 20 px in panels and menus, 24 px in settings.
 - With too little room, segments lose their text first, then the choice becomes one menu segment.
 
 | Mark of the picked segment | |
@@ -35,11 +37,11 @@ Dialog answers, long lists and single switches stay as they are.
 
 | Design | Width | |
 |---|---|---|
-| A · Strip | 387 px | The segmented control with a display. The plainest. |
-| **B · Ring** | 405 px | Recommended. Record stands apart, since recording and playback are independent. The ring around Play is the place in the session. |
-| C · Tape | 465 px | Two reels turn with playback and backward on rewind. The most graphic, the widest, and it moves all the time. |
+| A · Strip | 390 px | The segmented control with a display. The plainest. |
+| **B · Ring** | 396 px | Recommended. Rewind, Play and Stop in the order of a player. The ring around Play is the place in the session. |
+| C · Tape | 468 px | Two reels turn with playback and backward on rewind. The most graphic, the widest, and it moves all the time. |
 
-Today's transport is 174 px wide without a time.
+The transport is part of the bottom bar: it starts at the window's corner and has no edge of its own. Today's is 174 px wide without a time.
 
 - **Record** is grey, or red with the LED's outer glow. It opens Sources and looks pressed while Sources is open. While recording it shows the time recorded, in the same width, so no key moves. A hollow red ring means that another project records.
 - **Playback is green.** In the transport, red then only means recording. The page has a switch to compare with white and red.

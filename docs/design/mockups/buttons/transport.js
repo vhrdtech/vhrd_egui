@@ -97,13 +97,13 @@ function transport(host, d, design) {
   const k = (n, inner, cls = "") => `<div class="k ${n} ${cls}" data-k="${n}" tabindex="0">${inner}</div>`;
   const rec = k("rec", svg(16, 18, LED, "-8 -9 16 18") + '<span class="t"></span>');
   const flat = k("play", svg(10, 12, playIcon(0)));
-  const ring = k("play", svg(28, 28, '<circle cx="14" cy="14" r="13.5" fill="var(--surface)"/><circle class="tr" cx="14" cy="14" r="12" fill="var(--well)" stroke="var(--line2)" stroke-width="2.2"/><path class="lp" fill="none" stroke="var(--blue)" stroke-width="2.2" opacity=".6"/><path class="ps" fill="none" stroke="var(--play)" stroke-width="2.2" stroke-linecap="round"/><g transform="translate(9.5 8)">' + playIcon(0) + "</g>"));
+  const ring = k("play", svg(28, 28, '<circle class="tr" cx="14" cy="14" r="12" fill="var(--well)" stroke="var(--line2)" stroke-width="2.2"/><path class="lp" fill="none" stroke="var(--blue)" stroke-width="2.2" opacity=".6"/><path class="ps" fill="none" stroke="var(--play)" stroke-width="2.2" stroke-linecap="round"/><g transform="translate(9.5 8)">' + playIcon(0) + "</g>"));
   const stop = k("stop", svg(10, 10, '<rect class="sq" width="10" height="10" rx="1" fill="currentColor"/>')), rw = k("rewind", svg(11, 12, REWIND)), lp = k("loop", svg(14, 14, LOOP)), sp = k("speed", `<span class="v"></span>${CARET}`);
   const disp = `<div class="disp"><span class="tx"></span><div class="ln"><i class="sofar"></i><i class="loop"></i><i class="done"></i><i class="live"></i></div></div>`;
   const spokes = '<circle r="2.2" fill="var(--bg)"/><path d="M0-2.200V-4.600M1.9 1.1 4 2.300M-1.9 1.1-4 2.3" stroke="var(--bg)" stroke-width="1.5"/>';
   const reels = `<div class="win">${svg(78, 22, `<path class="tape" fill="none" stroke="var(--ink3)" stroke-width="1"/><circle class="r1" cx="16" cy="11" fill="var(--line2)"/><circle class="r2" cx="62" cy="11" fill="var(--line2)"/><g class="s1"><circle r="5" fill="var(--ink3)"/>${spokes}</g><g class="s2"><circle r="5" fill="var(--ink3)"/>${spokes}</g><rect class="hd" x="36.5" y="15" width="5" height="4" rx="1"/>`)}</div>`;
   host.innerHTML = { A: `<div class="tp tpA"><div class="box">${rec}${flat}${stop}${rw}${lp}${sp}${disp}</div></div>`,
-    B: `<div class="tp tpB">${rec}<div class="box">${rw}${ring}${stop}${lp}${sp}${disp}</div></div>`,
+    B: `<div class="tp tpB"><div class="box">${rec}${rw}${ring}${stop}${lp}${sp}${disp}</div></div>`,
     C: `<div class="tp tpC"><div class="box">${rec}${reels}${rw}${flat}${stop}${lp}${sp}${disp}</div></div>` }[design];
   const q = (s) => host.querySelector(s), keys = [...host.querySelectorAll(".k")];
   host.onclick = (e) => { const b = e.target.closest(".k"); if (b) { d.press(b.dataset.k); d.changed?.(); } };

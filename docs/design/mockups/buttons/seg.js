@@ -79,7 +79,7 @@ const GROUPS = [
     ["Idle time", "view settings", no("Two radio buttons"), seg([ch({ t: "Folded", on: 1, tip: "Idle time folded" }, { t: "True time", tip: "Idle time at its length" })]), ""],
   ]],
   ["The shell and its crates", [
-    ["Theme, settings, panel", "top bar", img("topbar"), seg([ac({ i: "theme", tip: "Dark, light or system" }), mn({ i: "gear", tip: "Settings" }), tg({ i: "panel", tip: "Right panel", on: 1 })], 24), "24 px size."],
+    ["Theme, settings, panel", "top bar", img("topbar"), seg([ac({ i: "theme", tip: "Dark, light or system" }), mn({ i: "gear", tip: "Settings" }), tg({ i: "panel", tip: "Right panel", on: 1 })], 24), "As high as the bar."],
     ["Tab tools", "tab strip", img("tab"), seg([mn({ i: "info", tip: "About this view" }, { i: "list", tip: "View menu" }), ac({ i: "plus", tip: "Add a view" })]), ""],
     ["Panel place", "panel menu", no("Three menu entries"), seg([ch({ i: "left", tip: "Dock left", on: 1 }, { i: "right", tip: "Dock right" }, { i: "float", tip: "Float" })]), ""],
     ["Backdrop renderer, mark", "settings", img("renderer") + img("mark"), seg([ch({ t: "Shader", on: 1, tip: "Drawn on the GPU" }, { t: "CPU painter", tip: "Drawn by egui" })]) + seg([ch({ t: "Dots", on: 1, tip: "A grid of dots" }, { t: "Squares", tip: "A grid of squares" })]), ""],

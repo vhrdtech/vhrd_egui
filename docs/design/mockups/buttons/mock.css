@@ -67,13 +67,24 @@ td img { display: block; }
 .cap { font-size: 11.5px; color: var(--ink3); margin-right: 6px; }
 
 /* ---- the bar and the transport ---- */
-.bar { position: relative; display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px; background: var(--surface); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2); }
-.bar .gap { flex: 1; }
+.bar { position: relative; display: flex; align-items: center; height: 28px; background: var(--surface); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2); }
+.bar > span { padding: 0 10px; }
+.bar > .gap { flex: 1; }
+.bar > .cap { margin: 0; padding: 0 2px 0 10px; }
+/* A control in a bar has no edge of its own: its segments fill the bar's height and only lines part them. */
+.bar .seg { --h: 24px; height: 100%; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; }
+.bar > .seg:not(:first-child) { border-left: 1px solid var(--line); }
+.bar > .seg + .seg { border-left: 0; }
+.bar .seg .sec + .sec { border-color: var(--line); }
+.bar .seg .s + .s::after { top: 8px; bottom: 8px; }
+.bar.slice { display: inline-flex; border-bottom: 1px solid var(--line); height: 29px; padding-right: 26px; max-width: 100%; }
+.bar.slice.tall { height: 36px; }
 .bar .num { font: 11.5px/1 "Mono", monospace; color: var(--ink); }
-.tp { position: relative; display: inline-flex; align-items: center; height: 24px; user-select: none; flex: none; font: 11.5px/1 "Mono", monospace; }
-.tp .box { display: flex; height: 100%; border: 1px solid var(--line2); border-radius: 4px; background: var(--well); }
+.tp { position: relative; display: inline-flex; align-items: center; height: 100%; user-select: none; flex: none; font: 11.5px/1 "Mono", monospace; }
+.bar > .host { padding: 0; height: 100%; }
+.tp .box { display: flex; height: 100%; border-right: 1px solid var(--line); }
 .k { position: relative; display: flex; align-items: center; justify-content: center; min-width: 26px; height: 100%; color: var(--ink2); cursor: pointer; transition: background .12s, color .12s; }
-.k + .k::after { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 1px; background: var(--line); }
+.k + .k::after { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
 .k:hover, .k.hover { background: var(--hover); color: var(--ink); }
 .k:active, .k.down { background: var(--line2); }
 .k svg { display: block; overflow: visible; }
@@ -81,7 +92,8 @@ td img { display: block; }
 :root.light .k.off { color: var(--ink4); }
 .k.lit { color: var(--play); background: color-mix(in srgb, var(--play) 15%, transparent); box-shadow: inset 0 -2px var(--play); }
 .k.speed { gap: 3px; padding: 0 6px; min-width: 46px; }
-.k.rec { gap: 5px; padding: 0 7px 0 4px; color: var(--ink2); border-radius: 3px 0 0 3px; }
+.k.rec { gap: 5px; padding: 0 9px 0 6px; color: var(--ink2); border-right: 1px solid var(--line); }
+.k.rec + .k::after { display: none; }
 /* "Record" and the time take the same room, so starting a recording moves nothing. */
 .k.rec .t { width: 46px; text-align: right; white-space: nowrap; }
 .k.rec:not(.going) .t { font: 12px/1 "Plex", sans-serif; text-align: center; }
@@ -90,31 +102,24 @@ td img { display: block; }
 .k.rec.going { background: color-mix(in srgb, var(--rec) 13%, transparent); }
 .k.rec.going.open { background: color-mix(in srgb, var(--rec) 30%, transparent); }
 .still * { transition: none !important; }
-.disp { position: relative; display: flex; align-items: center; justify-content: flex-end; min-width: 156px; padding: 0 9px 2px; color: var(--ink3); white-space: pre; border-left: 1px solid var(--line2); }
+.disp { position: relative; display: flex; align-items: center; justify-content: flex-end; min-width: 156px; padding: 0 9px 2px; color: var(--ink3); white-space: pre; border-left: 1px solid var(--line); }
 .disp b { font-weight: 400; color: var(--ink); }
-.disp .ln { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; border-radius: 0 0 3px 0; }
+.disp .ln { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; }
 .disp .ln i { position: absolute; top: 0; bottom: 0; }
 .disp .ln .sofar { left: 0; background: var(--line2); }
 .disp .ln .done { left: 0; background: var(--play); }
 .disp .ln .loop { background: var(--blue); opacity: .55; }
 .disp .ln .live { width: 3px; right: 0; background: var(--rec); }
 .tp .off-text { color: var(--ink4); }
-/* A: one strip */
-.tpA .rec { border-right: 1px solid var(--line2); }
-/* B: the record key apart, the play key a ring */
-.tpB { gap: 8px; }
-.tpB .rec { height: 24px; border: 1px solid var(--line2); border-radius: 12px; background: var(--well); padding: 0 9px 0 5px; }
-.tpB .rec.going { border-color: color-mix(in srgb, var(--rec) 60%, transparent); background: color-mix(in srgb, var(--rec) 13%, var(--well)); }
-.tpB .rec.open { background: var(--line2); }
+/* B: the play key a ring */
 .tpB .play { min-width: 32px; }
 .tpB .play::after, .tpB .play + .k::after { display: none; }
 .tpB .play svg { z-index: 2; }
 .tpB .play, .tpB .play:hover, .tpB .play:active { background: none; box-shadow: none; }
 .tpB .play.off::before { display: none; }
 /* C: a tape deck */
-.tpC .rec { border-right: 1px solid var(--line2); }
-.tpC .win { width: 78px; height: 100%; border-right: 1px solid var(--line2); background: var(--bg); }
-.tpC .win svg { display: block; }
+.tpC .win { width: 78px; height: 100%; border-right: 1px solid var(--line); }
+.tpC .win { display: flex; align-items: center; }
 
 .states { display: grid; grid-template-columns: 176px repeat(3, max-content); gap: 9px 18px; align-items: center; margin-top: 12px; }
 .states > .h { color: var(--ink3); font-size: 12px; }
@@ -132,7 +137,7 @@ td img { display: block; }
 /* the app window */
 .win { flex: none; }
 .app { width: 1100px; border: 1px solid var(--line2); margin-top: 10px; background: var(--bg); position: relative; }
-.app .head { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; background: var(--surface); border-bottom: 1px solid var(--line); font-weight: 600; }
+.app .head { display: flex; align-items: center; height: 30px; font-weight: 600; border-top: 0; border-bottom: 1px solid var(--line); }
 .app .body { display: flex; height: 270px; }
 .app .src { width: 0; overflow: hidden; transition: width .18s cubic-bezier(.33,1,.68,1); background: var(--surface); }
 .app .src.open { width: 230px; border-right: 1px solid var(--line); }
