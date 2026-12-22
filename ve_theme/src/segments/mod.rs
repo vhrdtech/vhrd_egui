@@ -15,8 +15,8 @@
 //! On its own the control has one outline. [`Segments::in_bar`] makes it a piece of a bar: no edge, no corners,
 //! as high as the bar, parted from its neighbours by the bar's own lines.
 //!
-//! With too little room the segments that have a picture drop their text first, then a choice becomes one
-//! menu naming its pick.
+//! With too little room the segments first stand closer, then those that have a picture drop their text, then a
+//! choice becomes one menu naming its pick.
 //!
 //! ```ignore
 //! let out = Segments::new("head")
@@ -47,7 +47,7 @@ use egui::{
 
 pub use look::SegmentLook;
 pub(crate) use look::wash;
-pub use picture::Picture;
+pub use picture::{Picture, SegmentPicture};
 
 /// How high a control is, with the fonts, pictures and room inside that fit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -65,7 +65,7 @@ pub enum SegmentSize {
 #[derive(Clone, Debug)]
 pub struct Segment {
     text: String,
-    picture: Option<Picture>,
+    picture: Option<SegmentPicture>,
     name: Option<String>,
     tip: String,
     off: Option<String>,
@@ -90,9 +90,13 @@ impl Segment {
     }
 
     /// A segment showing `picture` alone, named `name` for assistive technology and tests.
-    pub fn picture(picture: Picture, name: impl Into<String>, tip: impl Into<String>) -> Self {
+    pub fn picture(
+        picture: impl Into<SegmentPicture>,
+        name: impl Into<String>,
+        tip: impl Into<String>,
+    ) -> Self {
         Self {
-            picture: Some(picture),
+            picture: Some(picture.into()),
             name: Some(name.into()),
             ..Self::text("", tip)
         }
@@ -100,8 +104,8 @@ impl Segment {
 
     /// `picture` before the text; with too little room the text goes and the picture stays.
     #[must_use]
-    pub fn with_picture(mut self, picture: Picture) -> Self {
-        self.picture = Some(picture);
+    pub fn with_picture(mut self, picture: impl Into<SegmentPicture>) -> Self {
+        self.picture = Some(picture.into());
         self
     }
 
@@ -258,6 +262,7 @@ pub struct Segments<K> {
     place: Place,
     look: Option<SegmentLook>,
     fill_width: bool,
+    digits: bool,
     room: Option<f32>,
     sections: Vec<Section<K>>,
 }
@@ -272,6 +277,7 @@ impl<K: Clone + PartialEq> Segments<K> {
             place: Place::Own,
             look: None,
             fill_width: false,
+            digits: false,
             room: None,
             sections: Vec::new(),
         }
@@ -374,6 +380,12 @@ impl<K: Clone + PartialEq> Segments<K> {
     /// These colours and fonts instead of the tokens'.
     pub fn look(mut self, look: SegmentLook) -> Self {
         self.look = Some(look);
+        self
+    }
+
+    /// Texts in the number font, for segments that show a number's form.
+    pub fn digits(mut self) -> Self {
+        self.digits = true;
         self
     }
 

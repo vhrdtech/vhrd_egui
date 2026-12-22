@@ -67,6 +67,8 @@ pub(crate) use card_picker::gallery as card_picker_gallery;
 pub use card_picker::{CARD_HEIGHT, CARD_WIDTH_MIN, CARDS_MAX, CardPicker};
 mod path_field;
 pub use path_field::{PATH_CHARS_MAX, PathField, PathFieldResponse};
+mod segmented;
+pub use segmented::Segmented;
 mod switch;
 pub(crate) use switch::gallery as switch_gallery;
 pub use switch::{CHECKBOX_BOX, Checkbox, SWITCH_KNOB, SWITCH_TRACK, Switch, trace};
@@ -381,7 +383,7 @@ impl<'a> SubPane<'a> {
                 if self.foldable {
                     let size = t.type_scale.caption.size * 0.8;
                     let c = pos2(x + size * 0.5, rect.center().y);
-                    chevron(ui, c, size, openness, t.colors.text_muted);
+                    chevron(ui.painter(), c, size, openness, t.colors.text_muted);
                     x += size + t.space.s + t.space.xs;
                 }
                 let title = ui.painter().layout_no_wrap(
@@ -459,11 +461,17 @@ impl<'a> SubPane<'a> {
 }
 
 /// The fold chevron: ▸ folded, ▾ open, turned by `openness`.
-fn chevron(ui: &Ui, center: egui::Pos2, size: f32, openness: f32, color: Color32) {
+pub(crate) fn chevron(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    size: f32,
+    openness: f32,
+    color: Color32,
+) {
     let rot = egui::emath::Rot2::from_angle(std::f32::consts::FRAC_PI_2 * openness);
     let s = size * 0.5;
     let pts = [vec2(-s * 0.6, -s), vec2(s * 0.8, 0.0), vec2(-s * 0.6, s)].map(|p| center + rot * p);
-    ui.painter().add(egui::Shape::convex_polygon(
+    painter.add(egui::Shape::convex_polygon(
         pts.to_vec(),
         color,
         Stroke::NONE,
@@ -1458,100 +1466,6 @@ impl<const N: usize> Widget for VecField<'_, N> {
 
 // ---------------------------------------------------------------------------------------------------------
 // Choices
-
-struct Segment<T> {
-    value: T,
-    label: String,
-    tooltip: String,
-    disabled_because: Option<String>,
-}
-
-/// One choice out of a few, a [`Segments`](crate::segments::Segments) control of one section that writes the pick
-/// itself. Each segment has its tooltip, and one that can't be chosen now stays, hatched, with the reason on
-/// hover.
-///
-/// ```ignore
-/// Segmented::new(&mut mode)
-///     .item(Blend::Normal, "Normal", "The footprint over the page")
-///     .item_if(Blend::Multiply, "Multiply", "Dark where both are", gpu.then_some(()).map_or(Some("needs wgpu"), |_| None))
-///     .show(ui);
-/// ```
-pub struct Segmented<'a, T> {
-    value: &'a mut T,
-    items: Vec<Segment<T>>,
-    fill_width: bool,
-    id_salt: Option<Id>,
-}
-
-impl<'a, T: PartialEq + Clone> Segmented<'a, T> {
-    /// A choice on `value`.
-    pub fn new(value: &'a mut T) -> Self {
-        Self {
-            value,
-            items: Vec::new(),
-            fill_width: false,
-            id_salt: None,
-        }
-    }
-
-    /// A segment choosing `value`.
-    pub fn item(self, value: T, label: impl Into<String>, tooltip: impl Into<String>) -> Self {
-        self.item_if(value, label, tooltip, None::<String>)
-    }
-
-    /// A segment that is off when `disabled_because` is `Some`, saying why on hover.
-    pub fn item_if(
-        mut self,
-        value: T,
-        label: impl Into<String>,
-        tooltip: impl Into<String>,
-        disabled_because: Option<impl Into<String>>,
-    ) -> Self {
-        self.items.push(Segment {
-            value,
-            label: label.into(),
-            tooltip: tooltip.into(),
-            disabled_because: disabled_because.map(Into::into),
-        });
-        self
-    }
-
-    /// Stretch the segments evenly over the width on offer.
-    pub fn fill_width(mut self) -> Self {
-        self.fill_width = true;
-        self
-    }
-
-    /// Key the segments' ids by this.
-    pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
-        self
-    }
-
-    /// Draw it; the response is the control's, `changed()` when a segment was picked.
-    pub fn show(self, ui: &mut Ui) -> Response {
-        let height = field_height(ui, &Tokens::of_ui(ui));
-        let picked = self.items.iter().position(|s| s.value == *self.value);
-        let segments = self.items.iter().enumerate().map(|(i, s)| {
-            let segment = crate::segments::Segment::text(&s.label, &s.tooltip);
-            (Some(i), segment.off_because(s.disabled_because.as_ref()))
-        });
-        let mut control = crate::segments::Segments::new("segmented")
-            .keyed(self.id_salt)
-            .size(crate::segments::SegmentSize::Large)
-            .height(height)
-            .choice(&picked, segments);
-        if self.fill_width {
-            control = control.fill_width();
-        }
-        let mut out = control.show(ui);
-        if let Some(i) = out.picked.flatten() {
-            *self.value = self.items[i].value.clone();
-            out.response.mark_changed();
-        }
-        out.response
-    }
-}
 
 /// An on/off pill: a small box (filled when on) and the label. For things shown or not (layers), modes that
 /// add to each other (blink, invert). The box carries the state, not the colour alone.

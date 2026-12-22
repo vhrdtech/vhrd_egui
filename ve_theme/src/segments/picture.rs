@@ -81,6 +81,51 @@ impl Picture {
     }
 }
 
+/// What a segment shows before its text.
+#[derive(Clone, Debug)]
+pub enum SegmentPicture {
+    /// A line picture, as large as the control's size sets.
+    Lines(Picture),
+    /// A menu's picture, an icon or anything painted, in the size of its own.
+    Drawn(crate::menu::Picture),
+}
+
+impl From<Picture> for SegmentPicture {
+    fn from(picture: Picture) -> Self {
+        Self::Lines(picture)
+    }
+}
+
+impl From<crate::menu::Picture> for SegmentPicture {
+    fn from(picture: crate::menu::Picture) -> Self {
+        Self::Drawn(picture)
+    }
+}
+
+impl SegmentPicture {
+    /// The width it takes where a line picture is `side` large.
+    pub(super) fn width(&self, side: f32) -> f32 {
+        match self {
+            Self::Lines(_) => side,
+            Self::Drawn(p) => p.size().x,
+        }
+    }
+
+    /// Paint it in the middle of `rect` in `ink`; a line picture fills `rect`.
+    pub(super) fn paint(
+        &self,
+        painter: &Painter,
+        tokens: &crate::Tokens,
+        rect: Rect,
+        ink: Color32,
+    ) {
+        match self {
+            Self::Lines(p) => p.paint(painter, rect, ink),
+            Self::Drawn(p) => p.paint(painter, tokens, rect, ink),
+        }
+    }
+}
+
 /// The outline of the right half of a disc at `centre`.
 fn half_disc(centre: Pos2, radius: f32) -> Vec<Pos2> {
     const STEPS: u8 = 16;

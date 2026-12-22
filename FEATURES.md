@@ -1322,6 +1322,24 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - `ve_shell/src/close_dialog.rs` (quit while busy), `ve_basics/src/app_menu.rs` (the reset confirm),
     `ve_spacemouse/src/panel.rs` (leave the calibration), Scopewright's close ask
     (`sw_session_ui/src/keep/ask.rs`, which keeps the ask open while its Save runs).
+- ✅ **THM-55 menu-blocks**: `ve_theme::menu`, the parts a settings menu is built from.
+  - `menu_panel` is the frame. `Header` carries a name, a picture, a `StateMark` and `IconButton`s. `Group` has a
+    title, a note and an optional fold. `Row` puts a label beside its control. `footer` has a left and a right side.
+  - Inputs: `Tiles`, `StopSlider`, `SplitBar`, `CountField`, `DigitsPicker`, `ColorRow` (with a colour of its own),
+    `ColorMapRow`, `LevelBar`.
+  - `NotFor` names what does not apply in one greyed line, each name with its reason on hover.
+  - Every part takes a tooltip and a `disabled_because` reason, and works from the keyboard. An off part is dimmed.
+  - `Segmented` (THM-17) takes pictures; `in_menu` gives it a row's height and width.
+  - Code: `ve_theme/src/menu/`, `ve_theme/src/props/segmented.rs`; demo `ve_demo/src/pages/menus/`.
+  - Tests: `ve_demo/tests/it/menus.rs`, snapshots `menus_*`; unit tests in `ve_theme/src/menu/digits.rs`.
+  - Refs: P2605#22dec-1009. `StateMark` comes from eventfull's `widget/status.rs`.
+- ✅ **THM-56 flyout-menu**: `menu::FlyoutMenu`: short rows, each a picture, a name and the current value. A row
+  opens its controls beside it, by a resting pointer, a click, Right or Enter; Escape closes them first.
+  - An off row keeps its place and says why. The flyout turns to the other side at the window's edge.
+  - Code: `ve_theme/src/menu/flyout.rs`. Tests: `ve_demo/tests/it/menus.rs`. Refs: P2605#22dec-1009b.
+- ✅ **THM-57 side-tabs**: `menu::SideTabs`: tabs down the side of a panel that keeps one size for every content; a
+  longer one scrolls. An off tab says why.
+  - Code: `ve_theme/src/menu/side_tabs.rs`. Tests: `ve_demo/tests/it/menus.rs`. Refs: P2605#22dec-1009b.
 
 ## Widget frame (`FRM`)
 

@@ -14,6 +14,7 @@ mod frame_motion;
 mod glow;
 mod graph;
 mod i18n;
+mod menus;
 mod motion;
 mod pie;
 mod settle;

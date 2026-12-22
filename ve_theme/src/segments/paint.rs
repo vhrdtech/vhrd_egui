@@ -202,7 +202,12 @@ impl<K: Clone + PartialEq> Segments<K> {
                 .within(pen.rect.min)
                 .rect(pen.ui, target);
             let look = pen.look;
-            let colors = (look.wash, look.accent);
+            // All of it off: the pick stays marked, without the colour of something to act on.
+            let colors = if pen.ui.is_enabled() {
+                (look.wash, look.accent)
+            } else {
+                (look.hover, look.edge)
+            };
             paint_mark(pen.painter, mark, pen.corners(mark), colors, 1.0);
         }
     }
@@ -326,10 +331,11 @@ fn paint_content<K>(
     (ink, scale): (Color32, f32),
     enabled: bool,
 ) {
-    let picture = item.segment.picture;
+    let picture = item.segment.picture.as_ref();
     let side = pen.measures.picture;
+    let tokens = crate::Tokens::of_ui(pen.ui);
     let widths = [
-        picture.map(|_| side),
+        picture.map(|p| p.width(side)),
         cell.text.as_ref().map(|g| g.size().x),
         cell.caret.then_some(CARET),
     ];
@@ -339,17 +345,18 @@ fn paint_content<K>(
     let mid = rect.center().y;
     if !enabled {
         let label = Rect::from_center_size(rect.center(), vec2(total, pen.measures.font));
-        let tokens = crate::Tokens::of_ui(pen.ui);
         crate::paint_disabled_hatch(pen.painter, &tokens, rect, pen.corners(rect), &[label]);
     }
     if let Some(p) = picture {
-        let at = pos2(x + side * 0.5, mid);
+        let width = p.width(side);
+        let at = pos2(x + width * 0.5, mid);
         p.paint(
             pen.painter,
+            &tokens,
             Rect::from_center_size(at, Vec2::splat(side * scale)),
             ink,
         );
-        x += side + GAP;
+        x += width + GAP;
     }
     if let Some(g) = &cell.text {
         let at = pos2(x, mid - g.size().y * 0.5).round_to_pixels(pen.painter.pixels_per_point());

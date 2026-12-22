@@ -67,6 +67,8 @@ impl SegmentSize {
 enum Fit {
     /// Everything shows.
     Whole,
+    /// Texts stand closer to the lines.
+    Close,
     /// Segments with a picture show no text.
     Pictures,
     /// And each choice is one menu naming its pick.
@@ -115,7 +117,7 @@ impl<K> Segments<K> {
     /// The control within `room`, giving up only what it must.
     pub(super) fn lay_out(&self, painter: &Painter, look: &SegmentLook, room: f32) -> Layout {
         let mut out = self.lay_out_at(painter, look, Fit::Whole);
-        for fit in [Fit::Pictures, Fit::Lists] {
+        for fit in [Fit::Close, Fit::Pictures, Fit::Lists] {
             if out.size.x <= room {
                 break;
             }
@@ -134,6 +136,9 @@ impl<K> Segments<K> {
             }
         };
         measures.height = height;
+        if fit >= Fit::Close {
+            measures.pad_text *= 0.5;
+        }
         let edge = if self.place == Place::Own { LINE } else { 0.0 };
         let mut x = start;
         let mut cells = Vec::new();
@@ -145,11 +150,17 @@ impl<K> Segments<K> {
             let widths = s
                 .items
                 .iter()
-                .map(|i| content(painter, look, &measures, (s.kind, fit), i));
+                .map(|i| content(painter, look, &measures, (s.kind, fit, self.digits), i));
             if list {
                 let item = s.items.iter().position(|i| i.on).unwrap_or(0);
                 let widest = widths.map(|c| c.width).fold(0.0, f32::max);
-                let shown = content(painter, look, &measures, (s.kind, fit), &s.items[item]);
+                let shown = content(
+                    painter,
+                    look,
+                    &measures,
+                    (s.kind, fit, self.digits),
+                    &s.items[item],
+                );
                 let width = widest + GAP + CARET;
                 cells.push(Cell {
                     section,
@@ -199,11 +210,11 @@ fn content<K>(
     painter: &Painter,
     look: &SegmentLook,
     m: &Measures,
-    (kind, fit): (Kind, Fit),
+    (kind, fit, digits): (Kind, Fit, bool),
     item: &Item<K>,
 ) -> Content {
     let seg = &item.segment;
-    let font = if kind == Kind::Value {
+    let font = if digits || kind == Kind::Value {
         look.digit_font(m.font)
     } else {
         look.text_font(m.font)
@@ -225,7 +236,7 @@ fn content<K>(
         held.fold(g.size().x, f32::max)
     });
     let parts = [
-        seg.picture.map(|_| m.picture),
+        seg.picture.as_ref().map(|p| p.width(m.picture)),
         text_width,
         (kind == Kind::Menu).then_some(CARET),
     ];

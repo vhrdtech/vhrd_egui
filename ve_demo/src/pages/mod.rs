@@ -10,6 +10,7 @@ pub mod frame;
 pub mod gallery;
 pub mod graph;
 pub mod i18n;
+pub mod menus;
 pub mod puck;
 pub mod settle;
 pub mod spacemouse;
@@ -139,6 +140,8 @@ pub enum Key {
     Segments,
     /// ve_theme: the transport.
     Transport,
+    /// ve_theme: the menu parts, a sample lane's menu in three arrangements.
+    Menus,
     /// ve_theme: the icons.
     Icons,
     /// ve_dash: the btop-style dashboard and day charts.
@@ -240,6 +243,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::PLAY_PAUSE,
     ),
     page(
+        "menus",
+        "ve_theme",
+        "Menus",
+        "A lane's settings menu as one panel, as a short menu with flyouts and as tabs, on the same parts",
+        ph::LIST,
+    ),
+    page(
         "icons",
         "ve_theme",
         "Icons",
@@ -336,7 +346,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -345,6 +355,7 @@ impl Key {
         Self::Props,
         Self::Segments,
         Self::Transport,
+        Self::Menus,
         Self::Icons,
         Self::Dash,
         Self::Frames,
@@ -384,6 +395,7 @@ impl Key {
             Self::Props => Box::new(gallery::Props::default()),
             Self::Segments => Box::new(gallery::Segments::default()),
             Self::Transport => Box::new(gallery::Transport::default()),
+            Self::Menus => Box::new(menus::Page::default()),
             Self::Icons => Box::new(gallery::Icons::default()),
             Self::Dash => Box::new(dash::Page::new(start)),
             Self::Frames => Box::new(frame::Page::new(start)),
