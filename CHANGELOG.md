@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-22
+
 ### Added
 
 - `ve_theme`: `menu`, the parts of a settings menu: header, group, tiles, sliders, colour rows, digits, footer (THM-55).
