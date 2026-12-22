@@ -1976,7 +1976,7 @@ dependencies = [
 [[package]]
 name = "im_promise"
 version = "0.1.0"
-source = "git+https://github.com/romixlab/im_promise?branch=next#048431976dae33f415a0b71a8e4f885e01626fb3"
+source = "git+https://github.com/romixlab/im_promise#cca8f8cd0a8449e268887b438c915ccce6af5bf2"
 dependencies = [
  "egui",
  "futures-core",

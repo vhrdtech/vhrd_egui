@@ -17,6 +17,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `paint::pie`, a share of a disc filled clockwise, and `paint::turning_pie` for an unknown share (THM-24).
 - `ve_theme`, `ve_dash`: `StateMark` and `StatusLight` turn a sector while the share done is not known; `UNKNOWN_SHARE` is gone (DASH-5).
 
+### Changed
+
+- **Breaking:** `im_promise` follows its default branch; apps naming it drop `branch = "next"` (BAS-17).
+
 ### Fixed
 
 - `ve_app`: tab bars hold widgets only; a split dropped, added or saved in one takes its place (WID-18).
