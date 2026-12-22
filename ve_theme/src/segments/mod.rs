@@ -40,7 +40,10 @@ pub mod picture;
 use std::hash::Hash;
 use std::ops::RangeInclusive;
 
-use egui::{Id, Painter, Pos2, Rect, Response, Sense, Ui, Vec2};
+use egui::{
+    Align, Color32, Id, InnerResponse, Layout, Painter, Pos2, Rect, Response, Sense, Shape, Stroke,
+    Ui, UiBuilder, Vec2, pos2, vec2,
+};
 
 pub use look::SegmentLook;
 pub(crate) use look::wash;
@@ -217,6 +220,32 @@ enum Place {
     Own,
     /// A piece of a bar this high.
     Bar { height: f32, left_line: bool },
+}
+
+/// A toolbar of pieces placed [in a bar](Segments::in_bar), each `height` points high: its ground `fill` over the
+/// whole width, a `line` at its foot, the pieces edge to edge and wrapped to the width.
+pub fn strip<R>(
+    ui: &mut Ui,
+    height: f32,
+    (fill, line): (Color32, Stroke),
+    add: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
+    let ground = ui.painter().add(Shape::Noop);
+    let whole = ui.available_rect_before_wrap();
+    let row = Rect::from_min_size(whole.min, vec2(whole.width(), height));
+    let layout = Layout::left_to_right(Align::Min).with_main_wrap(true);
+    let mut child = ui.new_child(UiBuilder::new().max_rect(whole).layout(layout));
+    child.spacing_mut().item_spacing = Vec2::ZERO;
+    let inner = add(&mut child);
+    let rect = Rect::from_min_max(
+        row.min,
+        pos2(row.right(), child.min_rect().bottom().max(row.bottom())),
+    );
+    ui.painter()
+        .set(ground, Shape::rect_filled(rect, 0.0, fill));
+    ui.painter()
+        .line_segment([rect.left_bottom(), rect.right_bottom()], line);
+    InnerResponse::new(inner, ui.allocate_rect(rect, Sense::hover()))
 }
 
 /// The segmented control: one piece for one subject, in sections of one kind each. `K` names its segments, what
