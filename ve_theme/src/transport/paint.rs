@@ -51,7 +51,14 @@ pub(super) struct Plan {
     record: Option<(f32, f32)>,
     keys: [(f32, f32); 4],
     speed: (f32, f32),
-    display: (f32, f32),
+    display: Option<Display>,
+}
+
+/// The display's place, and whether it shows the time alone.
+#[derive(Clone, Copy)]
+struct Display {
+    place: (f32, f32),
+    short: bool,
 }
 
 impl Plan {
@@ -77,7 +84,19 @@ impl Plan {
             || measure(t.words.empty.clone()),
             |p| measure(format!("{0} / {0}", player_clock(p.length_s.max(p.at_s)))),
         );
-        let display = take((text + 2.0 * DISPLAY_PAD).max(DISPLAY_MIN).ceil() + LINE);
+        let padded = |text: f32| (text + 2.0 * DISPLAY_PAD).ceil() + LINE;
+        let full = padded(text).max(DISPLAY_MIN + LINE);
+        let time = t.state.playhead.map_or(full, |p| {
+            padded(measure(player_clock(p.length_s.max(p.at_s))))
+        });
+        let room = t.room - speed.1;
+        let display = [(full, false), (time, true)]
+            .into_iter()
+            .find(|(width, _)| *width <= room)
+            .map(|(width, short)| Display {
+                place: take(width),
+                short,
+            });
         Self {
             width: x,
             record,
@@ -192,8 +211,10 @@ impl Transport<'_> {
         let mut ask = None;
         self.record_key(&pen, plan, &moves, &mut ask);
         self.play_keys(&pen, plan, &moves, &mut ask);
-        self.speed_key(&pen, pen.place(plan.speed), &mut ask);
-        self.display(&pen, pen.place(plan.display), &moves);
+        self.speed_key(&pen, plan, &mut ask);
+        if let Some(display) = plan.display {
+            self.display(&pen, display, &moves);
+        }
         lines(&pen, plan);
         let now = ui.input(|i| i.time);
         match ask {
@@ -295,7 +316,8 @@ impl Transport<'_> {
         }
     }
 
-    fn speed_key(&self, pen: &Pen<'_>, rect: Rect, ask: &mut Option<TransportAsk>) {
+    fn speed_key(&self, pen: &Pen<'_>, plan: &Plan, ask: &mut Option<TransportAsk>) {
+        let rect = pen.place(plan.speed);
         let state = self.state;
         let text = speed_text(state.speed);
         let name = format!("{} {text}", self.words.speed);
@@ -316,6 +338,14 @@ impl Transport<'_> {
             pos2(caret_x, rect.center().y),
             ink.gamma_multiply(0.75),
         );
+        let r = match (plan.display, state.playhead) {
+            // No room for the display: its text stays readable here.
+            (None, Some(p)) => {
+                let (time, rest) = self.display_text(p.at_s);
+                r.on_hover_text(format!("{} {time}{rest}", self.words.playhead))
+            }
+            _ => r,
+        };
         let picked = Popup::menu(&r)
             .show(|ui| {
                 let mut picked = None;
@@ -339,18 +369,25 @@ impl Transport<'_> {
     }
 
     /// The playhead's place in digits, over a line that shows it as a share of the whole.
-    fn display(&self, pen: &Pen<'_>, rect: Rect, moves: &Moves) {
-        let look = pen.look;
+    /// The display's text for a playhead at `at_s`: the time, then what goes first in a narrow bar.
+    fn display_text(&self, at_s: f64) -> (String, String) {
         let words = &self.words;
-        let playhead = self.state.playhead;
-        let (strong, faint) = match playhead {
+        match self.state.playhead {
             None => (String::new(), words.empty.clone()),
             Some(p) if p.live => (player_clock(p.length_s), format!(" \u{b7} {}", words.live)),
             Some(p) => (
-                player_clock(moves.at_s),
+                player_clock(at_s),
                 format!(" / {}", player_clock(p.length_s)),
             ),
-        };
+        }
+    }
+
+    fn display(&self, pen: &Pen<'_>, Display { place, short }: Display, moves: &Moves) {
+        let rect = pen.place(place);
+        let look = pen.look;
+        let words = &self.words;
+        let playhead = self.state.playhead;
+        let (strong, faint) = self.display_text(moves.at_s);
         let r = pen
             .ui
             .interact(rect, pen.id.with("display"), Sense::hover());
@@ -364,7 +401,9 @@ impl Transport<'_> {
         let format = |color| TextFormat::simple(look.digit_font(FONT), color);
         let mut job = LayoutJob::default();
         job.append(&strong, 0.0, format(look.ink));
-        job.append(&faint, 0.0, format(rest));
+        if !short || playhead.is_none() {
+            job.append(&faint, 0.0, format(rest));
+        }
         let galley = pen.painter.layout_job(job);
         let at = pos2(
             rect.right() - LINE - DISPLAY_PAD - galley.size().x,
@@ -393,8 +432,11 @@ impl Transport<'_> {
                 pen.painter.rect_filled(end, 0.0, pen.colors.record);
             }
         }
-        if !self.state.display_tip.is_empty() {
-            r.on_hover_text(&self.state.display_tip);
+        let tip = &self.state.display_tip;
+        if short {
+            r.on_hover_text(format!("{name}\n{tip}"));
+        } else if !tip.is_empty() {
+            r.on_hover_text(tip);
         }
     }
 }
@@ -418,6 +460,8 @@ fn lines(pen: &Pen<'_>, plan: &Plan) {
         line(*from, short);
     }
     line(plan.speed.0, short);
-    line(plan.display.0, (top, bottom));
+    if let Some(display) = plan.display {
+        line(display.place.0, (top, bottom));
+    }
     line(plan.width - LINE, (top, bottom));
 }

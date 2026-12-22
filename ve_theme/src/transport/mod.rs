@@ -220,6 +220,7 @@ pub struct Transport<'a> {
     id_salt: Id,
     state: &'a TransportState,
     height: f32,
+    room: f32,
     look: Option<SegmentLook>,
     colors: Option<TransportColors>,
     words: TransportWords,
@@ -232,6 +233,7 @@ impl<'a> Transport<'a> {
             id_salt: Id::new(id_salt),
             state,
             height: HEIGHT,
+            room: f32::INFINITY,
             look: None,
             colors: None,
             words: TransportWords::default(),
@@ -241,6 +243,12 @@ impl<'a> Transport<'a> {
     /// As high as its bar.
     pub fn height(mut self, height: f32) -> Self {
         self.height = height;
+        self
+    }
+
+    /// At most this wide, points: the length goes from the display first, then the display; the tooltips keep them.
+    pub fn room(mut self, room: f32) -> Self {
+        self.room = room;
         self
     }
 
