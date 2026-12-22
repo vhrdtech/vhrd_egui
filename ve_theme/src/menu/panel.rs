@@ -312,6 +312,10 @@ impl<'a> Group<'a> {
 }
 
 /// Bold where the brand fonts are there to give it.
+#[cfg_attr(
+    not(feature = "fonts"),
+    expect(unused_variables, reason = "only the brand font asks the context")
+)]
 fn title_font(ui: &Ui, look: &Look) -> FontId {
     #[cfg(feature = "fonts")]
     return crate::brand_font(ui.ctx(), look.caption_font().size);
