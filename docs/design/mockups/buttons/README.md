@@ -57,12 +57,21 @@ The transport is part of the bottom bar: it starts at the window's corner and ha
 
 All ease out as the theme's other motion does (THM-23). With reduced motion the LED glows steadily and the rest changes at once.
 
-## Questions
+## Choices
 
-- **Q254** Which mark for the picked segment: 1 (recommended), 2 or 3?
-- **Q255** Which transport: A, B (recommended) or C?
-- **Q256** Should playback be green (recommended), white, or red as today?
-- **Q257** Should the ruler's A B C become small pictures of the rulers (recommended), or stay letters?
+| Question | Chosen |
+|---|---|
+| **Q254** Mark for the picked segment | 1 · Tint and underline |
+| **Q255** Transport | A · Strip, without the word Record: just the button |
+| **Q256** Playback | green |
+| **Q257** The ruler's A B C | small pictures of the rulers |
+
+Two more:
+
+- A button group in a bar draws no outer edge.
+- The record circle is a bit bigger than drawn here.
+
+The pages and pictures keep the options as they were shown: "Recommended" marks the proposal, and Record still has its word and the smaller circle.
 
 ## Not drawn
 
