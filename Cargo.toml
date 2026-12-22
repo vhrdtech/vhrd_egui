@@ -3,7 +3,7 @@ authors = ["Roman Isaikin <romix.lab@gmail.com>"]
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/vhrdtech/vhrd_egui"
-version = "0.78.0"
+version = "0.79.0"
 rust-version = "1.88"
 
 [workspace]
@@ -69,7 +69,7 @@ inventory = "0.3"
 tokio = { version = "1", features = ["sync"] }
 web-time = "1"
 # calls for immediate mode UIs: the work on a runtime, the answer wakes a frame (BAS-17)
-im_promise = { git = "https://github.com/romixlab/im_promise", branch = "next", default-features = false }
+im_promise = { git = "https://github.com/romixlab/im_promise", default-features = false }
 toml = { version = "1", default-features = false }
 # ve_theme icons (CHR-7): SVG to coverage masks, no text, no system fonts, no raster images.
 resvg = { version = "0.45", default-features = false }

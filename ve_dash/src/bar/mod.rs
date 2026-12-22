@@ -309,12 +309,12 @@ impl<'a> BottomBar<'a> {
     }
 }
 
-/// Draws the app's content of the slot `cell` into `rect`, inside the cell's padding.
+/// Draws the app's content of the slot `cell` into `rect`, inside the cell's padding if it keeps any.
 fn draw_slot(ui: &mut Ui, m: &Metrics, cell: &Cell, rect: Rect, contents: &mut Contents<'_>) {
     let Some((_, add)) = contents.iter_mut().find(|(id, _)| *id == cell.id) else {
         return;
     };
-    let inner = rect.shrink2(vec2(m.pad(), 0.0));
+    let inner = rect.shrink2(vec2(m.cell_pad(cell), 0.0));
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .id_salt(("ve_dash::slot", &cell.id))

@@ -180,6 +180,7 @@ An editor's side panel (a selected thing's properties, a review's controls) is b
 `SubPane` sections that fold and keep a summary on their header (so a folded one still says what is inside),
 `Group`s of related properties, `PropertyRow` (label above the input) and `Facts` for read-only pairs. Numbers are
 `ScalarField` / `VecField` with their unit, one-of-few choices `Segmented`, on/off `ToggleChip`, lists `ListView`.
+Buttons that belong together outside a panel are one `ve_theme::segments::Segments` (THM-58), `in_bar` inside a bar.
 
 ```rust
 use ve_theme::props::*;
@@ -218,6 +219,15 @@ Group::untitled().raised().edge(lit.then_some(Tone::Warn)).show(ui, |ui| approva
 ```
 
 An app that keeps egui's own style elsewhere calls `ve_theme::props::style_ui(ui)` at the top of the panel.
+
+A thing's settings menu is built from `ve_theme::menu` (THM-55): one `menu_panel` with a `Header` and `Group`s, a
+`FlyoutMenu` of short rows (THM-56), or `SideTabs` (THM-57). What does not apply stays named, with its reason:
+
+```rust
+use ve_theme::menu::*;
+Row::new("Channels").disabled_because(mono.then_some("One value per sample")).show(ui, |ui| channels(ui));
+NotFor::new("Not for a series:").item("Levels", "Only a heat map has levels").show(ui);
+```
 
 ## Controls, menus and dialogs ([guide §7](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#7-controls-menus-and-dialogs))
 

@@ -2,6 +2,7 @@
 
 use egui::{Sense, Ui, vec2};
 use ve_theme::UiExt;
+use ve_theme::segments::{Segment, Segments};
 
 use crate::event::{AXIS_NAMES, Axes};
 use crate::mapping::{AxisMap, Convention, Mapping, Output, Speed};
@@ -59,6 +60,19 @@ fn from_cell(ui: &mut Ui, from: Option<From>, key: &str) {
     }
 }
 
+/// Whose motion the puck is, the content's or the camera's, each with its tooltip.
+pub(crate) fn convention_choice(ui: &mut Ui, convention: &mut Convention, tips: [&str; 2]) {
+    let [content, camera] = tips;
+    let items = [
+        (Convention::Content, Segment::text("the content", content)),
+        (Convention::Camera, Segment::text("the camera", camera)),
+    ];
+    let control = Segments::new("puck-moves").choice(convention, items);
+    if let Some(picked) = control.show(ui).picked {
+        *convention = picked;
+    }
+}
+
 /// [`mapping_ui`] with a "From" column: which file each value comes from.
 pub(crate) fn mapping_ui_from(
     ui: &mut Ui,
@@ -71,12 +85,11 @@ pub(crate) fn mapping_ui_from(
     ui.horizontal(|ui| {
         ui.label("The puck moves")
             .on_hover_text("Whose motion the puck is: the content's (the default) or the camera's");
-        ui.radio_value(&mut mapping.convention, Convention::Content, "the content")
-            .on_hover_text(Convention::Content.name());
-        ui.radio_value(&mut mapping.convention, Convention::Camera, "the camera")
-            .on_hover_text(
-                "Every output turned around: slide right and the view moves right, so the page moves left",
-            );
+        let tips = [
+            Convention::Content.name(),
+            "Every output turned around: slide right and the view moves right, so the page moves left",
+        ];
+        convention_choice(ui, &mut mapping.convention, tips);
         from_cell(ui, from, "convention");
     });
     egui::Grid::new(ui.id().with("ve_spacemouse_mapping"))

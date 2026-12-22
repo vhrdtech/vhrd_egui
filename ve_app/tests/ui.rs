@@ -45,6 +45,10 @@ mod led;
 #[path = "ui/arrange.rs"]
 mod arrange;
 
+/// Tab bars that hold widgets only (WID-18).
+#[path = "ui/nest.rs"]
+mod nest;
+
 /// Pages with tiles of their own (WID-15).
 #[path = "ui/pages.rs"]
 mod pages;

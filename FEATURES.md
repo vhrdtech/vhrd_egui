@@ -172,7 +172,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     ICD.
   - `ve_dash`'s `ui` binary segfaults in 7 to 10 runs of 20 under `cargo test`, after every test reported ok;
     nextest (a process per test) does not race. `ve_demo`'s `it` binary crashes the same way in 2 runs of 5
-    (main at 0.74.0), which fails `just test`.
+    (main at 0.74.0).
+  - `just test` runs nextest, so it does not race; a plain `cargo test` still can.
   - Fix: one wgpu instance per test process, shared by the harnesses (`WgpuSetup::Existing`), through a test-only
     crate.
 - ✅ **PLT-16 snapshots-alone-and-workspace**: a crate's kittest snapshots come out the same tested alone
@@ -386,6 +387,14 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_app/src/body.rs`, `ve_app/src/state.rs` (`Desk`, `Layouts`), `ve_app/src/lib.rs`,
     `ve_shell/src/lib.rs` (`Body::place`).
   - Tests: `ve_app/tests/ui/pages.rs`.
+- ✅ **WID-18 splits-out-of-tabs**: a tab bar holds widgets only, splits sit directly in splits.
+  - A tab dropped on a half of a tile splits that tile; the tile's other tabs stay with the pane that was split.
+  - A saved layout, an arrangement or a `Layout::Tabs` with a split in a tab bar is repaired when it is drawn: the
+    split takes the bar's place and share, the other tabs join its first tile. No widget closes.
+  - Of several splits in one tab bar the open one stays, the widgets of the others become tabs of its first tile.
+  - Splits left with one child go (`prune_single_child_containers`).
+  - Code: `ve_app/src/nest.rs` (`flatten`), `ve_app/src/tiles.rs` (`show`). Tests: `ve_app/src/nest.rs`,
+    `ve_app/tests/ui/nest.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -424,8 +433,12 @@ status colours always come with a text label.
 - ✅ **DASH-5 status-light**: `StatusLight`, a glowing dot with a label, for a `Status` (good, warn, crit, info,
   off).
   - The LED of a widget frame is this dot (FRM-1); `StatusLight::dot_only` only where the label sits next to it.
+  - `StatusLight::share` draws the share done as a pie in place of the dot (`ve_theme::paint::pie`, also `menu::StateMark`'s); an unknown share turns a
+    sector once in 1.5 s (`paint::turning_pie`), still under reduced motion.
+  - `StatusLight::paint_at` paints it through a painter, for eventfull's lane heads.
   - Code: `ve_dash/src/status.rs`.
-  - Tests: `ve_dash/tests/ui.rs` (`status_light_label_is_accessible`).
+  - Tests: `ve_dash/tests/ui.rs` (`status_light_label_is_accessible`, `an_unknown_share_turns_while_it_shows`,
+    `an_unknown_share_stands_still_under_reduced_motion`).
 - ✅ **DASH-6 stat-tile**: `StatTile`, a small label over a big monospace value with a unit.
   - Code: `ve_dash/src/stat.rs`.
 - 💡 **DASH-8 more-blocks**: more blocks as demand appears.
@@ -1314,6 +1327,44 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - `ve_shell/src/close_dialog.rs` (quit while busy), `ve_basics/src/app_menu.rs` (the reset confirm),
     `ve_spacemouse/src/panel.rs` (leave the calibration), Scopewright's close ask
     (`sw_session_ui/src/keep/ask.rs`, which keeps the ask open while its Save runs).
+- ✅ **THM-55 menu-blocks**: `ve_theme::menu`, the parts a settings menu is built from.
+  - `menu_panel` is the frame. `Header` carries a name, a picture, a `StateMark` and `IconButton`s. `Group` has a
+    title, a note and an optional fold. `Row` puts a label beside its control. `footer` has a left and a right side.
+  - Inputs: `Tiles`, `StopSlider`, `SplitBar`, `CountField`, `DigitsPicker`, `ColorRow` (with a colour of its own),
+    `ColorMapRow`, `LevelBar`.
+  - `NotFor` names what does not apply in one greyed line, each name with its reason on hover.
+  - Every part takes a tooltip and a `disabled_because` reason, and works from the keyboard. An off part is dimmed.
+  - `Segmented` (THM-17) takes pictures; `in_menu` gives it a row's height and width.
+  - Code: `ve_theme/src/menu/`, `ve_theme/src/props/segmented.rs`; demo `ve_demo/src/pages/menus/`.
+  - Tests: `ve_demo/tests/it/menus.rs`, snapshots `menus_*`; unit tests in `ve_theme/src/menu/digits.rs`.
+  - Refs: P2605#22dec-1009. `StateMark` comes from eventfull's `widget/status.rs`.
+- ✅ **THM-56 flyout-menu**: `menu::FlyoutMenu`: short rows, each a picture, a name and the current value. A row
+  opens its controls beside it, by a resting pointer, a click, Right or Enter; Escape closes them first.
+  - An off row keeps its place and says why. The flyout turns to the other side at the window's edge.
+  - Code: `ve_theme/src/menu/flyout.rs`. Tests: `ve_demo/tests/it/menus.rs`. Refs: P2605#22dec-1009b.
+- ✅ **THM-57 side-tabs**: `menu::SideTabs`: tabs down the side of a panel that keeps one size for every content; a
+  longer one scrolls. An off tab says why.
+  - Code: `ve_theme/src/menu/side_tabs.rs`. Tests: `ve_demo/tests/it/menus.rs`. Refs: P2605#22dec-1009b.
+- ✅ **THM-58 segmented-control**: `ve_theme::segments::Segments`, the one control for a group of buttons: one
+  piece per subject, a full-height line between sections that do different things.
+  - Sections: a choice (one of), toggles, actions, menus, a value to drag or type, a label. A pick or an on toggle
+    has a tint and an underline. Each kind has its own accessibility role.
+  - Segments hold text, a picture or both. An off one is hatched, keeps its place and says why.
+  - `in_bar` and `strip` draw it as a piece of a bar, without an outer edge. Three sizes; `height` for others.
+  - In little `room` segments stand closer, then texts give way to pictures, then a choice becomes a menu.
+  - On it: `Segmented` (THM-17), the top bar's controls, tab strips, the frame's switches, the panels' tools, the
+    settings of the backdrop and the 3D mouse.
+  - Code: `ve_theme/src/segments/`; demo page *Segmented control*. Tests: `ve_theme/tests/ui/segments.rs`,
+    snapshots `segments_page_*`. Refs: P2605#22dec-1056.
+- ✅ **THM-59 transport**: `ve_theme::transport::Transport`: record, play, stop, rewind, loop, speed and a playhead
+  display, one piece of a bar.
+  - The host gives a `TransportState` and gets a `TransportAsk`; the widget keeps only its motion.
+  - The record light is grey, breathes red while recording, and is a hollow ring while another place records.
+  - Play turns into pause; playback is green. Under the display runs the playhead's place and the looped range.
+  - With little `room` the display gives way, never a key; tooltips keep what it said. Names come from
+    `TransportWords`.
+  - Code: `ve_theme/src/transport/`; demo page *Transport*. Tests: `ve_theme/tests/ui/transport.rs`, snapshots
+    `transport_page_*`. Refs: P2605#22dec-1056b.
 
 ## Widget frame (`FRM`)
 
@@ -2708,7 +2759,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `Shell::arrange_beside(value)`: adds the tabs and extra OS windows of an arrangement to those open, page by
     page. Open widgets stay the same instances with their state, slots and OS windows; added ones get fresh slot
     and OS window numbers and are the only ones initialised. A root split becomes the first tab of a tabs
-    container; the added tab active in the arrangement is active, else the first added. An app view open on the
+    container until the page is drawn (WID-18); the added tab active in the arrangement is active, else the first
+    added. An app view open on the
     page already is not added again (views are one of each). A page never shown gets its fresh layout first. An
     error changes nothing.
   - `Shell::retain(keep)`: closes the widgets not kept, without asking (a busy widget too, unless kept).

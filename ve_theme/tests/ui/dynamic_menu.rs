@@ -11,7 +11,7 @@ use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_basics::BuildInfo;
 use ve_basics::actions::{Action, Actions, DynamicEntry, DynamicMenu, Fired, Source};
 use ve_theme::Tokens;
-use ve_theme::topbar::{Brand, Logo, TopBar, TopBarSettings};
+use ve_theme::topbar::{Brand, Desktop, Logo, TopBar, TopBarSettings};
 
 const INFO: BuildInfo = BuildInfo {
     name: "scopewright",
@@ -78,7 +78,10 @@ fn fixture(theme: Theme, width: f32) -> Fixture {
             let mut acts = a.borrow_mut();
             let brand = Brand::new("scopewright", &INFO).logo(Logo::None);
             let settings = TopBarSettings::default();
-            TopBar::new(&brand, &settings).menus(&mut acts).show(ui);
+            TopBar::new(&brand, &settings)
+                .desktop(Desktop::Stacking)
+                .menus(&mut acts)
+                .show(ui);
             f.borrow_mut().extend(acts.take_fired());
         });
     ve_theme::setup_with(&h.ctx, Tokens::dark(), Tokens::light());

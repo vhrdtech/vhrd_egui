@@ -6,9 +6,9 @@ use egui::{
     WidgetInfo, WidgetType, pos2, vec2,
 };
 use ve_dash::{Status, Theme};
-use ve_frame::{header_button_look, header_fill, header_led, title_font};
+use ve_frame::{header_fill, header_led, title_font};
 use ve_theme::Tokens;
-use ve_theme::icons::ph;
+use ve_theme::segments::{Segment, Segments, picture};
 
 /// Room at each end of a tab.
 const PAD: f32 = 8.0;
@@ -163,15 +163,21 @@ pub(crate) fn drag_preview(ui: &mut Ui, title: &str) {
 }
 
 /// The ➕ at the bar's right end: a menu of the widgets and views to open as a new tab here.
-pub(crate) fn add_button(ui: &mut Ui, menu: impl FnOnce(&mut Ui)) {
-    ui.add_space(4.0);
-    let r = ui
-        .scope(|ui| {
-            header_button_look(ui);
-            ui.menu_button(egui::RichText::new(ph::PLUS).size(14.0), menu)
-        })
-        .inner;
-    r.response
-        .on_hover_text("Open a widget as a new tab here")
-        .widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Open a widget here"));
+/// `alone` where no widget's controls stand left of it: it draws the line there itself.
+pub(crate) fn add_button(ui: &mut Ui, alone: bool, menu: impl FnOnce(&mut Ui)) {
+    let add = Segment::picture(
+        picture::PLUS,
+        "Open a widget here",
+        "Open a widget as a new tab here",
+    );
+    let mut control = Segments::new("add")
+        .menus([((), add)])
+        .in_bar(ui.available_height());
+    if alone {
+        control = control.left_line();
+    }
+    let shown = control.show(ui);
+    if let Some(r) = shown.segment(&()) {
+        egui::Popup::menu(r).show(menu);
+    }
 }

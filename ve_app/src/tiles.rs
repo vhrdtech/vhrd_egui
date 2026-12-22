@@ -8,6 +8,7 @@ use ve_theme::{Tokens, UiExt};
 use ve_widget::context::Context;
 use ve_widget::{FrameSpec, Widget, WidgetInfo};
 
+use crate::nest;
 use crate::owners::{self, Owners};
 use crate::tab;
 
@@ -48,7 +49,7 @@ impl Behavior {
                 prune_empty_tabs: true,
                 prune_empty_containers: true,
                 prune_single_child_tabs: false,
-                prune_single_child_containers: false,
+                prune_single_child_containers: true,
                 all_panes_must_have_tabs: true,
                 join_nested_linear_containers: false,
                 ..Default::default()
@@ -267,16 +268,18 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         // Called before the bar's tabs are drawn: they read it.
         self.bar_tabs = tabs.children.len();
         let (filter, views) = (self.behavior.widget_filter, self.behavior.views);
-        tab::add_button(ui, |ui| {
+        let active = tabs.active.and_then(|id| tiles.get(id));
+        let alone = !matches!(active, Some(Tile::Pane(_)));
+        // The controls and the ➕ are segments of one bar.
+        let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 0.0);
+        tab::add_button(ui, alone, |ui| {
             if let Some(pick) = crate::widget_menu::ui(ui, filter, views) {
                 self.behavior.open_request = Some((pick, Some(tile_id), self.viewport));
                 ui.close_kind(UiKind::Menu);
             }
         });
-        let Some(active) = tabs.active else {
-            return;
-        };
-        let Some(Tile::Pane(slot_id)) = tiles.get(active) else {
+        ui.spacing_mut().item_spacing.x = gap;
+        let Some(Tile::Pane(slot_id)) = active else {
             return;
         };
         let Some(slot) = self.widgets.get_mut(*slot_id) else {
@@ -472,6 +475,18 @@ pub(crate) fn framed(
         });
     })
     .action
+}
+
+/// Draws `tree` in `ui`, its splits kept out of its tabs: those it came with before, one a drop made after.
+pub(crate) fn show(tree: &mut Tree, pass: &mut Pass<'_>, ui: &mut Ui) {
+    nest::flatten(tree, None);
+    let dragged = tree.dragged_id(ui.ctx());
+    let pointer = ui.input(|i| i.pointer.interact_pos());
+    tree.ui(pass, ui);
+    let drop = dragged
+        .zip(pointer)
+        .map(|(tile, at)| nest::Drop { tile, at });
+    nest::flatten(tree, drop);
 }
 
 /// Make `tree` show exactly the widgets docked in `viewport`: tiles of widgets that left (popped out, sent

@@ -4,6 +4,7 @@ use std::ops::RangeInclusive;
 
 use egui::{Slider, Ui};
 use ve_theme::UiExt as _;
+use ve_theme::segments::{Segment, Segments};
 
 /// What a grid cell draws.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -249,10 +250,14 @@ impl Settings {
         ui.section_header("Grid", "the marks at rest");
         ui.horizontal(|ui| {
             ui.label("Mark").on_hover_text("what every grid cell draws");
-            ui.selectable_value(&mut self.mark, Mark::Dots, "Dots")
-                .on_hover_text("round dots");
-            ui.selectable_value(&mut self.mark, Mark::Squares, "Squares")
-                .on_hover_text("small squares");
+            let marks = [
+                (Mark::Dots, Segment::text("Dots", "round dots")),
+                (Mark::Squares, Segment::text("Squares", "small squares")),
+            ];
+            let control = Segments::new("backdrop-mark").choice(&self.mark, marks);
+            if let Some(mark) = control.show(ui).picked {
+                self.mark = mark;
+            }
         });
         slider(
             ui,

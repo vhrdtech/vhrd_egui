@@ -44,6 +44,8 @@ pub(super) enum ItemKind {
     Slot {
         name: String,
         width: f32,
+        /// The content takes the whole cell, up to its dividers.
+        flush: bool,
     },
 }
 
@@ -196,8 +198,22 @@ impl Item {
             id: id.into(),
             tooltip: String::new(),
             disabled: None,
-            kind: ItemKind::Slot { name, width },
+            kind: ItemKind::Slot {
+                name,
+                width,
+                flush: false,
+            },
         }
+    }
+
+    /// The slot's content takes the whole cell, `width` points between the dividers and as high as the bar, without
+    /// the room other items keep at their sides: for buttons that are one piece with the bar
+    /// ([`Segments::in_bar`](ve_theme::segments::Segments::in_bar)). Ignored on other items.
+    pub fn flush(mut self) -> Self {
+        if let ItemKind::Slot { flush, .. } = &mut self.kind {
+            *flush = true;
+        }
+        self
     }
 
     /// The button, toggle, choice or popover item cannot be used now, and `reason` says why and what would enable it ("Open a

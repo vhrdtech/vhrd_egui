@@ -53,8 +53,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   panel title bar, toolbar, muted label, badge), icons (`icons/`: the Phosphor font, SVG icons from
   `ve_theme/icons/` with colour slots, rasterised by resvg into cached masks; `ve_theme_benchmarks/` times the
   raster), the property-panel widgets (`props.rs`: pane, sub-pane, group, property row, scalar and vec fields,
-  segmented, toggle chip, list view), the top bar (`topbar/`: `TopBar`, the collapse ladder in `ladder.rs`, the
-  pixel-grid painter in `pixels.rs`).
+  toggle chip, list view), the segmented control behind every group of buttons (`segments/`), the transport
+  (`transport/`), the parts of settings menus, the flyout menu and side tabs (`menu/`), the top bar (`topbar/`:
+  `TopBar`, the collapse ladder in `ladder.rs`, the pixel-grid painter in `pixels.rs`).
 - `ve_dash/` — btop-style dashboard blocks (theme from `ve_theme` tokens, sparkline, meter with a fixed or
   auto block count, tiles) and day charts (`Day`, burndown, Gantt; every tunable in a `*Style` struct).
 - `ve_phosphor/` — the HDR digital-phosphor scope: `Phosphor` (GPU state: compute sweeps into atomic hit counts,
@@ -166,7 +167,7 @@ task for it) so the copies don't drift.
 cargo build --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
-cargo test --workspace
+just test        # nextest, the doctests, a short run of the fuzz targets; a plain `cargo test` can crash (PLT-13)
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
 just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_graph, ve_settings, ve_i18n, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)

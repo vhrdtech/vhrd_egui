@@ -3,10 +3,21 @@
 //! Color never carries the state alone: [`StatusLight`] pairs the dot with a
 //! text label by default. Use [`StatusLight::dot_only`] only where the label
 //! sits right next to it anyway.
+//!
+//! Something under way draws its share done as a pie in the light's place, or a turning sector while that is not known
+//! ([`StatusLight::share`]).
 
-use egui::{Color32, Response, Sense, Ui, Vec2, Widget};
+use egui::{Color32, Painter, Pos2, Response, Sense, Stroke, Ui, Vec2, Widget};
+use ve_theme::paint::{pie, turning_pie};
 
 use crate::theme::{DARK, Theme};
+
+/// The glow around the dot, as a share of its diameter.
+const GLOW: f32 = 0.9;
+/// The radius of a pie, as a share of the dot's diameter: a little wider than the dot, its ring included.
+const PIE_RADIUS: f32 = 0.56;
+/// The width of a pie's ring, points.
+const PIE_RING: f32 = 1.2;
 
 /// Node / link / service state, mapped onto the theme's status colors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,12 +42,23 @@ impl Status {
     }
 }
 
+/// What the light is drawn as.
+#[derive(Clone, Copy)]
+enum Form {
+    Dot,
+    /// Under way, this share done.
+    Pie(f32),
+    /// Under way, how far is not known.
+    Turning,
+}
+
 /// A small glowing dot plus a label: `StatusLight::new(Status::Good, "direct").ui(ui)`.
 #[must_use = "pass to ui.add() or call .ui(ui)"]
 pub struct StatusLight {
     status: Status,
     label: Option<String>,
     diameter: f32,
+    form: Form,
     theme: Theme,
 }
 
@@ -46,6 +68,7 @@ impl StatusLight {
             status,
             label: Some(label.into()),
             diameter: 8.0,
+            form: Form::Dot,
             theme: DARK.clone(),
         }
     }
@@ -56,6 +79,7 @@ impl StatusLight {
             status,
             label: None,
             diameter: 8.0,
+            form: Form::Dot,
             theme: DARK.clone(),
         }
     }
@@ -70,27 +94,49 @@ impl StatusLight {
         self
     }
 
-    fn paint_dot(&self, ui: &mut Ui) -> Response {
-        let glow = self.diameter * 0.9;
-        let (rect, response) =
-            ui.allocate_exact_size(Vec2::splat(self.diameter + glow), Sense::hover());
-        if ui.is_rect_visible(rect) {
-            let color = self.status.color(&self.theme);
-            let painter = ui.painter();
-            let c = rect.center();
-            if self.status != Status::Off {
-                painter.circle_filled(
-                    c,
-                    self.diameter * 0.5 + glow * 0.5,
-                    color.gamma_multiply(0.12),
-                );
-                painter.circle_filled(
-                    c,
-                    self.diameter * 0.5 + glow * 0.25,
-                    color.gamma_multiply(0.25),
-                );
+    /// Draws a pie filling clockwise in place of the dot: `share` done, 0 to 1, or a sector that turns
+    /// ([`turning_pie`]) while that is not known. The turning one repaints while it shows.
+    pub fn share(mut self, share: Option<f32>) -> Self {
+        self.form = share.map_or(Form::Turning, Form::Pie);
+        self
+    }
+
+    /// Paints the light alone, without its label, around `centre`: for a view that places its own marks. It allocates
+    /// no room and its glow reaches 0.95 of the diameter from the centre.
+    pub fn paint_at(&self, painter: &Painter, centre: Pos2) {
+        let (color, d) = (self.status.color(&self.theme), self.diameter);
+        if self.status != Status::Off {
+            for (reach, opacity) in [(0.5, 0.12), (0.25, 0.25)] {
+                let radius = d * (0.5 + GLOW * reach);
+                painter.circle_filled(centre, radius, color.gamma_multiply(opacity));
             }
-            painter.circle_filled(c, self.diameter * 0.5, color);
+        }
+        if matches!(self.form, Form::Dot) {
+            painter.circle_filled(centre, d * 0.5, color);
+            return;
+        }
+        let radius = d * PIE_RADIUS;
+        painter.circle(
+            centre,
+            radius,
+            self.theme.panel_bg,
+            Stroke::new(PIE_RING, color),
+        );
+        let inner = radius - PIE_RING / 2.0;
+        match self.form {
+            Form::Turning => turning_pie(painter, centre, inner, color),
+            Form::Pie(share) if share > 0.0 => {
+                painter.add(pie(centre, inner, share, color));
+            }
+            Form::Pie(_) | Form::Dot => {}
+        }
+    }
+
+    fn paint_dot(&self, ui: &mut Ui) -> Response {
+        let side = Vec2::splat(self.diameter * (1.0 + GLOW));
+        let (rect, response) = ui.allocate_exact_size(side, Sense::hover());
+        if ui.is_rect_visible(rect) {
+            self.paint_at(ui.painter(), rect.center());
         }
         response
     }

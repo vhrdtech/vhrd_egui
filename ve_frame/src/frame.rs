@@ -9,12 +9,13 @@ use ve_dash::{
 };
 use ve_theme::Tokens;
 use ve_theme::motion::{self, Motion};
+use ve_theme::segments::{Segment, Segments, picture};
 
 use crate::edge::Edge;
 use crate::hex::{self, HexFace, SideItem, Wing};
 use crate::menu::{self, Moves};
 use crate::size::{Height, HeightMode, Size, SizeHints, SizeMode, auto_height};
-use crate::state::{AWAY_SECS, FrameAction, FrameState, GLOW_SECS, LandMode, Landing};
+use crate::state::{AWAY_SECS, FrameAction, FrameState, GLOW_SECS, LandMode, Landing, Placement};
 use crate::switch::{self, Axis};
 
 /// Height of the header row.
@@ -1225,22 +1226,84 @@ impl<'a> WidgetFrame<'a> {
     ) -> Option<FrameAction> {
         let theme = Theme::from_tokens(&Tokens::of_ui(ui));
         self.led = None;
-        self.title_shown = false;
-        self.foldable = false;
         let fallback = if self.scroll_fallback {
             state.overflow_scroll
         } else {
             Vec2b::FALSE
         };
         self.warned = (fallback.x && !self.scroll.x) || (fallback.y && !self.scroll.y);
-        self.header(ui, &theme, state, rect)
+        self.controls(ui, &theme, state, rect)
+    }
+
+    /// [`Self::show_controls`]'s row: the ⓘ and the ☰ are segments as high as the bar at its right end.
+    fn controls(
+        self,
+        ui: &mut Ui,
+        theme: &Theme,
+        state: &mut FrameState,
+        rect: Rect,
+    ) -> Option<FrameAction> {
+        let mut h = ui.new_child(
+            UiBuilder::new()
+                .max_rect(rect)
+                .layout(Layout::right_to_left(Align::Center)),
+        );
+        h.shrink_clip_rect(rect);
+        h.spacing_mut().item_spacing.x = GAP;
+        let info = self
+            .has_info()
+            .then(|| (Bar::Info, Segment::picture(picture::INFO, "info", "")));
+        let list = self.has_menu().then(|| {
+            let list = Segment::picture(picture::LIST, "☰", MENU_TIP);
+            (Bar::Menu, list)
+        });
+        let parts = Segments::new("controls")
+            .menus(info.into_iter().chain(list))
+            .in_bar(rect.height())
+            .left_line()
+            .show(&mut h);
+        let mut action = None;
+        if let Some(r) = parts.segment(&Bar::Menu) {
+            let (moves, placement) = (self.moves, state.placement);
+            let content = MenuContent {
+                layout: self.layout_menu,
+                moves,
+                extra: self.menu,
+            };
+            let push = &mut state.push;
+            let shown = egui::Popup::menu(r).show(|ui| content.show(ui, push, placement));
+            state.menu_open = shown.is_some();
+            state.menu_at = Some(r.rect);
+            action = shown.and_then(|s| s.inner);
+        }
+        if let Some(r) = parts.segment(&Bar::Info) {
+            let (title, about, info) = (self.title, self.about, self.info);
+            // A click keeps it open; the pointer alone shows it as a tooltip.
+            let pinned = egui::Popup::is_id_open(&h, egui::Popup::default_response_id(r));
+            let popup = egui::Popup::menu(r);
+            if pinned || r.clicked() {
+                popup.show(|ui| info_tip(ui, theme, &title, &about, info));
+            } else {
+                r.clone()
+                    .on_hover_ui(|ui| info_tip(ui, theme, &title, &about, info));
+            }
+        }
+        if self.warned {
+            overflow_warning(&mut h, theme, state.overflow);
+        }
+        if let Some(hints) = self.sizes {
+            size_switches(&mut h, theme, state, &hints);
+        }
+        add_items(&mut h, self.header_items);
+        action
     }
 
     /// The width [`Self::show_controls`] takes for a frame in `state` (whose overflow adds the warning).
     pub fn controls_width(&self, state: &FrameState) -> f32 {
         let mut width = PAD;
-        if self.has_info() {
-            width += INFO + GAP;
+        let parts = usize::from(self.has_info()) + usize::from(self.has_menu());
+        if parts > 0 {
+            width += parts as f32 * BAR_PART + 2.0 + GAP;
         }
         if self.sizes.is_some() {
             width += switch::pair_width(PAIR_GAP) + GAP;
@@ -1252,9 +1315,6 @@ impl<'a> WidgetFrame<'a> {
         };
         if (fallback.x && !self.scroll.x) || (fallback.y && !self.scroll.y) {
             width += WARN + GAP;
-        }
-        if self.has_menu() {
-            width += MENU_W + GAP;
         }
         for (item, _) in &self.header_items {
             width += item + GAP;
@@ -1359,23 +1419,12 @@ impl<'a> WidgetFrame<'a> {
                             }
                         }
                         h.menu_button(icon, |ui| {
-                            let mut picked = None;
-                            if layout_menu {
-                                picked = menu::layout_ui(ui, &mut push);
-                            }
-                            if let Some(moves) = moves {
-                                if layout_menu {
-                                    ui.separator();
-                                }
-                                picked = picked.or(menu::ui(ui, moves, placement));
-                            }
-                            for (n, add) in extra.into_iter().enumerate() {
-                                if moves.is_some() || layout_menu || n > 0 {
-                                    ui.separator();
-                                }
-                                add(ui);
-                            }
-                            picked
+                            let content = MenuContent {
+                                layout: layout_menu,
+                                moves,
+                                extra,
+                            };
+                            content.show(ui, &mut push, placement)
                         })
                     })
                     .inner;
@@ -1391,32 +1440,19 @@ impl<'a> WidgetFrame<'a> {
                 state.push = push;
                 state.menu_at = Some(r.response.rect);
                 action = r.inner.flatten();
-                r.response.on_hover_text(
-                    "Widget menu: pop it out as a window, send it to another window or machine",
-                );
+                r.response.on_hover_text(MENU_TIP);
             }
             if warned {
                 overflow_warning(h, theme, state.overflow);
             }
             if let Some(hints) = sizes {
-                // right to left: the height switch first, so the pair reads width, height
-                h.scope(|h| {
-                    h.spacing_mut().item_spacing.x = PAIR_GAP;
-                    height_switch(h, theme, state, &hints);
-                    width_switch(h, theme, state);
-                });
+                size_switches(h, theme, state, &hints);
             }
             if has_info {
                 info_icon(h, theme, INFO)
                     .on_hover_ui(|ui| info_tip(ui, theme, &title, &about, info));
             }
-            // right to left: the last one added first, so they read in the order they were added
-            for (width, add) in items.into_iter().rev() {
-                h.scope(|h| {
-                    h.set_max_width(width);
-                    add(h);
-                });
-            }
+            add_items(h, items);
             h.with_layout(Layout::left_to_right(Align::Center), |h| {
                 if !title_shown {
                     return;
@@ -1440,6 +1476,62 @@ impl<'a> WidgetFrame<'a> {
             });
         });
         action
+    }
+}
+
+/// The parts of [`WidgetFrame::show_controls`] drawn as segments.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Bar {
+    Info,
+    Menu,
+}
+
+/// What the ☰ opens.
+struct MenuContent<'a> {
+    layout: bool,
+    moves: Option<&'a Moves>,
+    extra: Vec<UiFn<'a>>,
+}
+
+impl MenuContent<'_> {
+    /// Its entries; the pick.
+    fn show(self, ui: &mut Ui, push: &mut bool, placement: Placement) -> Option<FrameAction> {
+        let mut picked = None;
+        if self.layout {
+            picked = menu::layout_ui(ui, push);
+        }
+        if let Some(moves) = self.moves {
+            if self.layout {
+                ui.separator();
+            }
+            picked = picked.or(menu::ui(ui, moves, placement));
+        }
+        for (n, add) in self.extra.into_iter().enumerate() {
+            if self.moves.is_some() || self.layout || n > 0 {
+                ui.separator();
+            }
+            add(ui);
+        }
+        picked
+    }
+}
+
+/// The pair of size switches in a right-to-left row; it reads width, height.
+fn size_switches(h: &mut Ui, theme: &Theme, state: &mut FrameState, hints: &SizeHints) {
+    h.scope(|h| {
+        h.spacing_mut().item_spacing.x = PAIR_GAP;
+        height_switch(h, theme, state, hints);
+        width_switch(h, theme, state);
+    });
+}
+
+/// The app's header items in a right-to-left row; they read in the order they were added.
+fn add_items(h: &mut Ui, items: Vec<(f32, UiFn<'_>)>) {
+    for (width, add) in items.into_iter().rev() {
+        h.scope(|h| {
+            h.set_max_width(width);
+            add(h);
+        });
     }
 }
 
@@ -1969,6 +2061,10 @@ const PAIR_GAP: f32 = 2.0;
 /// The LED's dot and the room it takes with its glow.
 const LED_DOT: f32 = 7.0;
 const LED: f32 = LED_DOT * 1.9;
+/// The ☰'s tooltip.
+const MENU_TIP: &str = "Widget menu: pop it out as a window, send it to another window or machine";
+/// The width of a segment of [`WidgetFrame::show_controls`], with its line.
+const BAR_PART: f32 = 34.0;
 /// Room kept for the ☰ button.
 const MENU_W: f32 = 24.0;
 

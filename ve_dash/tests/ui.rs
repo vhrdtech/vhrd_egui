@@ -54,6 +54,92 @@ fn status_light_label_is_accessible() {
     h.get_by_label("connected");
 }
 
+/// What a light with an unknown share draws at `time` seconds, clipped to `clip`: its sector's corners, none where
+/// nothing turns, and how soon the frame asks for the next one.
+fn turning(
+    ctx: &egui::Context,
+    time: f64,
+    clip: egui::Rect,
+) -> (Option<Vec<egui::Pos2>>, std::time::Duration) {
+    let input = egui::RawInput {
+        time: Some(time),
+        ..Default::default()
+    };
+    let mut out = ctx.run_ui(input, |ui| {
+        let light = StatusLight::new(Status::Info, "").share(None);
+        light.paint_at(&ui.painter().with_clip_rect(clip), pos2(20.0, 20.0));
+    });
+    out.textures_delta.clear();
+    let sector = out.shapes.iter().find_map(|s| match &s.shape {
+        egui::Shape::Path(p) => Some(p.points.clone()),
+        _ => None,
+    });
+    let next = out.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+    (sector, next)
+}
+
+/// The sector turns with time and asks for its next frame only where it shows, never every frame; a whole turn later
+/// it is where it was.
+#[test]
+fn an_unknown_share_turns_while_it_shows() {
+    use ve_theme::paint::TURN_SECS;
+    let ctx = egui::Context::default();
+    let shown = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(40.0, 40.0));
+    let turn = f64::from(TURN_SECS);
+    // the first frames of a context ask for more by themselves
+    for k in 0..4 {
+        turning(&ctx, f64::from(k) * 0.1, shown);
+    }
+    let (a, next) = turning(&ctx, 2.0 * turn, shown);
+    assert!(
+        next.as_millis() > 0 && next.as_millis() < 100,
+        "the next frame: {next:?}"
+    );
+    let (b, _) = turning(&ctx, 2.25 * turn, shown);
+    let (c, _) = turning(&ctx, 3.0 * turn, shown);
+    let (a, b, c) = (
+        a.expect("a sector"),
+        b.expect("a sector"),
+        c.expect("a sector"),
+    );
+    let apart = |a: &[egui::Pos2], b: &[egui::Pos2]| {
+        a.iter()
+            .zip(b)
+            .map(|(a, b)| a.distance(*b))
+            .fold(0.0, f32::max)
+    };
+    assert!(apart(&a, &b) > 2.0, "a quarter of a turn on: {a:?} {b:?}");
+    assert!(apart(&a, &c) < 0.01, "a whole turn on: {a:?} {c:?}");
+
+    let hidden = egui::Rect::from_min_size(pos2(100.0, 100.0), vec2(40.0, 40.0));
+    let mut next = std::time::Duration::ZERO;
+    for k in 0..4 {
+        (_, next) = turning(&ctx, 4.0 * turn + f64::from(k), hidden);
+    }
+    assert!(
+        next > std::time::Duration::from_secs(1),
+        "out of sight it asks for nothing: {next:?}"
+    );
+}
+
+/// Under reduced motion the sector stands still, from the top, and asks for no frames.
+#[test]
+fn an_unknown_share_stands_still_under_reduced_motion() {
+    let ctx = egui::Context::default();
+    ctx.all_styles_mut(|s| s.animation_time = 0.0);
+    let shown = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(40.0, 40.0));
+    for k in 0..4 {
+        turning(&ctx, f64::from(k) * 0.1, shown);
+    }
+    let (a, _) = turning(&ctx, 1.0, shown);
+    let (b, next) = turning(&ctx, 1.4, shown);
+    assert!(a.is_some() && a == b, "still: {a:?} {b:?}");
+    assert!(
+        next > std::time::Duration::from_secs(1),
+        "no next frame: {next:?}"
+    );
+}
+
 #[test]
 fn meter_shows_percent_and_block_count_tooltip_on_hover() {
     let mut h = Harness::builder()

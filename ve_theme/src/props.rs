@@ -67,6 +67,8 @@ pub(crate) use card_picker::gallery as card_picker_gallery;
 pub use card_picker::{CARD_HEIGHT, CARD_WIDTH_MIN, CARDS_MAX, CardPicker};
 mod path_field;
 pub use path_field::{PATH_CHARS_MAX, PathField, PathFieldResponse};
+mod segmented;
+pub use segmented::Segmented;
 mod switch;
 pub(crate) use switch::gallery as switch_gallery;
 pub use switch::{CHECKBOX_BOX, Checkbox, SWITCH_KNOB, SWITCH_TRACK, Switch, trace};
@@ -381,7 +383,7 @@ impl<'a> SubPane<'a> {
                 if self.foldable {
                     let size = t.type_scale.caption.size * 0.8;
                     let c = pos2(x + size * 0.5, rect.center().y);
-                    chevron(ui, c, size, openness, t.colors.text_muted);
+                    chevron(ui.painter(), c, size, openness, t.colors.text_muted);
                     x += size + t.space.s + t.space.xs;
                 }
                 let title = ui.painter().layout_no_wrap(
@@ -459,11 +461,17 @@ impl<'a> SubPane<'a> {
 }
 
 /// The fold chevron: ▸ folded, ▾ open, turned by `openness`.
-fn chevron(ui: &Ui, center: egui::Pos2, size: f32, openness: f32, color: Color32) {
+pub(crate) fn chevron(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    size: f32,
+    openness: f32,
+    color: Color32,
+) {
     let rot = egui::emath::Rot2::from_angle(std::f32::consts::FRAC_PI_2 * openness);
     let s = size * 0.5;
     let pts = [vec2(-s * 0.6, -s), vec2(s * 0.8, 0.0), vec2(-s * 0.6, s)].map(|p| center + rot * p);
-    ui.painter().add(egui::Shape::convex_polygon(
+    painter.add(egui::Shape::convex_polygon(
         pts.to_vec(),
         color,
         Stroke::NONE,
@@ -1458,183 +1466,6 @@ impl<const N: usize> Widget for VecField<'_, N> {
 
 // ---------------------------------------------------------------------------------------------------------
 // Choices
-
-struct Segment<T> {
-    value: T,
-    label: String,
-    tooltip: String,
-    disabled_because: Option<String>,
-}
-
-/// One choice out of a few as joined buttons on a dark track; the chosen one filled. Each segment has its
-/// tooltip, and one that can't be chosen now stays, greyed, with the reason on hover.
-///
-/// ```ignore
-/// Segmented::new(&mut mode)
-///     .item(Blend::Normal, "Normal", "The footprint over the page")
-///     .item_if(Blend::Multiply, "Multiply", "Dark where both are", gpu.then_some(()).map_or(Some("needs wgpu"), |_| None))
-///     .show(ui);
-/// ```
-pub struct Segmented<'a, T> {
-    value: &'a mut T,
-    items: Vec<Segment<T>>,
-    fill_width: bool,
-    id_salt: Option<Id>,
-}
-
-impl<'a, T: PartialEq + Clone> Segmented<'a, T> {
-    /// A choice on `value`.
-    pub fn new(value: &'a mut T) -> Self {
-        Self {
-            value,
-            items: Vec::new(),
-            fill_width: false,
-            id_salt: None,
-        }
-    }
-
-    /// A segment choosing `value`.
-    pub fn item(self, value: T, label: impl Into<String>, tooltip: impl Into<String>) -> Self {
-        self.item_if(value, label, tooltip, None::<String>)
-    }
-
-    /// A segment that is off when `disabled_because` is `Some`, saying why on hover.
-    pub fn item_if(
-        mut self,
-        value: T,
-        label: impl Into<String>,
-        tooltip: impl Into<String>,
-        disabled_because: Option<impl Into<String>>,
-    ) -> Self {
-        self.items.push(Segment {
-            value,
-            label: label.into(),
-            tooltip: tooltip.into(),
-            disabled_because: disabled_because.map(Into::into),
-        });
-        self
-    }
-
-    /// Stretch the segments evenly over the width on offer.
-    pub fn fill_width(mut self) -> Self {
-        self.fill_width = true;
-        self
-    }
-
-    /// Key the segments' ids by this.
-    pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
-        self
-    }
-
-    /// Draw it; the response is the track's, `changed()` when a segment was picked.
-    pub fn show(self, ui: &mut Ui) -> Response {
-        let t = Tokens::of_ui(ui);
-        let theme = theme_of(ui);
-        let h = field_height(ui, &t);
-        let pad = t.space.m;
-        let inset = t.space.xs;
-        let font = t.type_scale.body.font_id();
-        let galleys: Vec<_> = self
-            .items
-            .iter()
-            .map(|s| {
-                // The placeholder colour lets the paint below choose the ink: muted when off.
-                ui.painter()
-                    .layout_no_wrap(s.label.clone(), font.clone(), Color32::PLACEHOLDER)
-            })
-            .collect();
-        let natural: f32 =
-            galleys.iter().map(|g| g.size().x + 2.0 * pad).sum::<f32>() + 2.0 * inset;
-        let w = if self.fill_width {
-            ui.available_width().max(natural)
-        } else {
-            natural
-        };
-        let (auto_id, rect) = ui.allocate_space(vec2(w, h));
-        let id = self.id_salt.map_or(auto_id, |s| ui.id().with(s));
-        let mut response = ui.interact(rect, id, Sense::hover());
-        ui.painter().rect(
-            rect,
-            CornerRadius::same(t.radius.m),
-            input_fill(&t, theme),
-            Stroke::new(t.stroke.thin, t.colors.line),
-            StrokeKind::Inside,
-        );
-        let extra = if self.fill_width && !galleys.is_empty() {
-            (w - natural) / galleys.len() as f32
-        } else {
-            0.0
-        };
-        let mut x = rect.left() + inset;
-        let mut picked = None;
-        let enabled_ui = ui.is_enabled();
-        for (i, (seg, g)) in self.items.iter().zip(galleys).enumerate() {
-            let sw = g.size().x + 2.0 * pad + extra;
-            let srect = Rect::from_min_max(
-                pos2(x, rect.top() + inset),
-                pos2(x + sw, rect.bottom() - inset),
-            );
-            x += sw;
-            let enabled = enabled_ui && seg.disabled_because.is_none();
-            let mut child = ui.new_child(UiBuilder::new().max_rect(srect));
-            if !enabled {
-                child.disable();
-            }
-            let r = child.interact(srect, id.with(i), Sense::click());
-            let selected = *self.value == seg.value;
-            let fill = if selected {
-                t.colors.selection
-            } else if r.hovered() && enabled {
-                t.colors.hover
-            } else {
-                Color32::TRANSPARENT
-            };
-            let radius = CornerRadius::same(t.radius.s);
-            if selected {
-                ui.painter().rect(
-                    srect,
-                    radius,
-                    fill,
-                    Stroke::new(t.stroke.thin, t.colors.focus),
-                    StrokeKind::Inside,
-                );
-            } else {
-                ui.painter().rect_filled(srect, radius, fill);
-            }
-            let text_rect = Rect::from_center_size(srect.center(), g.size());
-            if !enabled {
-                crate::paint_disabled_hatch(ui.painter(), &t, srect, radius, &[text_rect]);
-            }
-            let color = if !enabled {
-                t.colors.text_muted.gamma_multiply(0.7)
-            } else if selected {
-                t.legible(t.colors.text, t.colors.selection)
-            } else {
-                t.colors.text
-            };
-            ui.painter().galley(text_rect.min, g, color);
-            let label = seg.label.clone();
-            r.widget_info(|| {
-                WidgetInfo::selected(WidgetType::SelectableLabel, enabled, selected, &label)
-            });
-            let r = match &seg.disabled_because {
-                Some(why) => r
-                    .on_disabled_hover_text(why.clone())
-                    .on_hover_text(why.clone()),
-                None => r.on_hover_text(seg.tooltip.clone()),
-            };
-            if r.clicked() && enabled && !selected {
-                picked = Some(i);
-            }
-        }
-        if let Some(i) = picked {
-            *self.value = self.items[i].value.clone();
-            response.mark_changed();
-        }
-        response
-    }
-}
 
 /// An on/off pill: a small box (filled when on) and the label. For things shown or not (layers), modes that
 /// add to each other (blink, invert). The box carries the state, not the colour alone.

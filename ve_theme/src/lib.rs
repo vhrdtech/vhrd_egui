@@ -32,6 +32,12 @@
 //!   falloff, additive light) as CPU meshes with a colour per vertex (THM-24).
 //! - [`props`]: property-panel widgets: pane, sub-pane, group, property row, number and axis fields,
 //!   segmented choice, toggle chip, list view (THM-17).
+//! - [`segments`]: the segmented control: choice, toggles, actions, menus and values about one subject in one
+//!   piece, on its own or as a part of a bar (THM-58).
+//! - [`transport`]: record, play, stop, rewind, loop, speed and the playhead's place as one piece of a bar
+//!   (THM-59).
+//! - [`menu`]: the parts of a settings menu (THM-55): header with icon buttons, group, tiles, sliders, colour rows,
+//!   footer; on them the flyout menu (THM-56) and tabs down a side (THM-57).
 //! - [`panel`]: the side panel and its rail: groups of rows, filter, resize, dock, float, hide, and the link
 //!   that reveals a row in a view beside it (CHR-6).
 //! - [`settings`]: the settings panel: categories in a sidebar or a phone list, search across every setting,
@@ -79,17 +85,20 @@ pub mod hue;
 pub mod icons;
 pub mod loading;
 mod look;
+pub mod menu;
 pub mod motion;
 pub mod paint;
 pub mod panel;
 mod perforation;
 pub mod props;
+pub mod segments;
 pub mod settings;
 pub mod split;
 mod status;
 mod tokens;
 #[cfg(feature = "icons")]
 pub mod topbar;
+pub mod transport;
 pub mod typography;
 mod ui_ext;
 pub mod window;

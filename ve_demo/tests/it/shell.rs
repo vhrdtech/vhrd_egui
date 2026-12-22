@@ -21,6 +21,9 @@ fn own_text(key: Key) -> &'static str {
         Key::Tiles => "Load",
         Key::Widgets => "labels and running text",
         Key::Props => "Scalar property",
+        Key::Segments => "Kinds of sections",
+        Key::Transport => "Stopped at the start, no selection",
+        Key::Menus => "Lane menu",
         Key::Icons => "One colour",
         Key::Dash => "ve_dash",
         Key::Frames => "meter blocks",
@@ -65,8 +68,13 @@ pub(crate) fn fixed() -> ve_app::ShellOptions {
 }
 
 fn app(page: Option<Key>) -> Harness<'static, ve_demo::App> {
+    app_high(page, 900.0)
+}
+
+/// [`app`] in a window `height` points high.
+fn app_high(page: Option<Key>, height: f32) -> Harness<'static, ve_demo::App> {
     let mut h = Harness::builder()
-        .with_size(vec2(1400.0, 900.0))
+        .with_size(vec2(1400.0, height))
         .build_eframe(|cc| ve_demo::App::with_options(cc, fixed(), page, no_socket()));
     h.run_steps(4);
     h
@@ -82,7 +90,8 @@ fn drawn(h: &Harness<'_, ve_demo::App>, key: Key) -> bool {
 fn every_page_opens_in_the_centre_inside_the_shell() {
     let _english = crate::LANGUAGE.lock();
     for key in Key::ALL {
-        let h = app(Some(key));
+        // High enough for the whole list: what is scrolled away is not in the tree.
+        let h = app_high(Some(key), 1100.0);
         for page in PAGES {
             assert!(
                 h.query_all_by_label(page.title).next().is_some(),
