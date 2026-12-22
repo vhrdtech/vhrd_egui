@@ -81,10 +81,9 @@ fn a_disabled_segment_is_hatched_and_not_clickable() {
     let normal = h.get_by_label("Multiply").rect();
     assert!(hatch_lines(&h, screen) >= 3, "Screen has no hatch");
     assert_eq!(hatch_lines(&h, normal), 0, "an enabled segment is hatched");
-    let text = Tokens::dark().colors.text;
-    assert_eq!(label_color(&h, normal), Some(text));
+    let rest = label_color(&h, normal).expect("Multiply has a label");
     let muted = label_color(&h, screen).expect("Screen has a label");
-    assert_ne!(muted, text, "the label of a disabled segment is not muted");
+    assert_ne!(muted, rest, "the label of a disabled segment is not muted");
 
     h.get_by_label("Screen").hover();
     h.run();

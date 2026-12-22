@@ -1340,6 +1340,26 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
 - ✅ **THM-57 side-tabs**: `menu::SideTabs`: tabs down the side of a panel that keeps one size for every content; a
   longer one scrolls. An off tab says why.
   - Code: `ve_theme/src/menu/side_tabs.rs`. Tests: `ve_demo/tests/it/menus.rs`. Refs: P2605#22dec-1009b.
+- ✅ **THM-58 segmented-control**: `ve_theme::segments::Segments`, the one control for a group of buttons: one
+  piece per subject, a full-height line between sections that do different things.
+  - Sections: a choice (one of), toggles, actions, menus, a value to drag or type, a label. A pick or an on toggle
+    has a tint and an underline. Each kind has its own accessibility role.
+  - Segments hold text, a picture or both. An off one is hatched, keeps its place and says why.
+  - `in_bar` and `strip` draw it as a piece of a bar, without an outer edge. Three sizes; `height` for others.
+  - In little `room` segments stand closer, then texts give way to pictures, then a choice becomes a menu.
+  - On it: `Segmented` (THM-17), the top bar's controls, tab strips, the frame's switches, the panels' tools, the
+    settings of the backdrop and the 3D mouse.
+  - Code: `ve_theme/src/segments/`; demo page *Segmented control*. Tests: `ve_theme/tests/ui/segments.rs`,
+    snapshots `segments_page_*`. Refs: P2605#22dec-1056.
+- ✅ **THM-59 transport**: `ve_theme::transport::Transport`: record, play, stop, rewind, loop, speed and a playhead
+  display, one piece of a bar.
+  - The host gives a `TransportState` and gets a `TransportAsk`; the widget keeps only its motion.
+  - The record light is grey, breathes red while recording, and is a hollow ring while another place records.
+  - Play turns into pause; playback is green. Under the display runs the playhead's place and the looped range.
+  - With little `room` the display gives way, never a key; tooltips keep what it said. Names come from
+    `TransportWords`.
+  - Code: `ve_theme/src/transport/`; demo page *Transport*. Tests: `ve_theme/tests/ui/transport.rs`, snapshots
+    `transport_page_*`. Refs: P2605#22dec-1056b.
 
 ## Widget frame (`FRM`)
 

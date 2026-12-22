@@ -1,0 +1,157 @@
+//! The segmented control (THM-58) driven through egui_kittest as a person would, and its gallery page in both themes.
+
+use egui::accesskit::{Role, Toggled};
+use egui::{Theme, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use ve_theme::segments::{Segment, SegmentValue, Segments, gallery::SegmentsGallery};
+
+/// One control with every kind of section, and what it answered.
+struct Board {
+    mode: &'static str,
+    grid: bool,
+    room: f32,
+    bins: f64,
+    asked: Vec<&'static str>,
+}
+
+const PARKED: &str = "Needs a selection: drag over the time axis";
+
+fn board(room: f32) -> Harness<'static, Board> {
+    let state = Board {
+        mode: "line",
+        grid: false,
+        room,
+        bins: 40.0,
+        asked: Vec::new(),
+    };
+    let h = Harness::builder()
+        .with_size(vec2(700.0, 300.0))
+        .with_theme(Theme::Dark)
+        .build_ui_state(
+            |ui, b: &mut Board| {
+                let out = Segments::new("board")
+                    .choice(
+                        &b.mode,
+                        [
+                            ("line", Segment::text("Line", "Draw a line")),
+                            ("dots", Segment::text("Dots", "Draw dots")),
+                            ("bars", Segment::text("Bars", "Draw bars")),
+                        ],
+                    )
+                    .toggles([("grid", Segment::text("Grid", "Show the grid"), b.grid)])
+                    .value(
+                        "bins",
+                        Segment::text("Bins", "How many bins"),
+                        SegmentValue::whole(b.bins, 1.0..=400.0, " bins"),
+                    )
+                    .actions([
+                        ("fit", Segment::text("Fit", "Show everything")),
+                        (
+                            "zoom",
+                            Segment::text("Zoom", "Show it").off_because(Some(PARKED)),
+                        ),
+                    ])
+                    .room(b.room)
+                    .show(ui);
+                if let Some(key) = out.picked {
+                    match key {
+                        "line" | "dots" | "bars" => b.mode = key,
+                        "grid" => b.grid = !b.grid,
+                        _ => b.asked.push(key),
+                    }
+                }
+                if let Some((_, value)) = out.value {
+                    b.bins = value;
+                }
+            },
+            state,
+        );
+    ve_theme::setup(&h.ctx);
+    let mut h = h;
+    h.run();
+    h
+}
+
+fn on(h: &Harness<'_, Board>, role: Role, label: &str) -> bool {
+    h.get_by_role_and_label(role, label)
+        .accesskit_node()
+        .toggled()
+        == Some(Toggled::True)
+}
+
+/// A click picks in a choice, flips a toggle and asks for an action; the roles say which is which.
+#[test]
+fn a_click_picks_flips_and_asks() {
+    let mut h = board(f32::INFINITY);
+    assert!(on(&h, Role::RadioButton, "Line"));
+    h.get_by_role_and_label(Role::RadioButton, "Dots").click();
+    h.run();
+    assert_eq!(h.state().mode, "dots");
+    assert!(on(&h, Role::RadioButton, "Dots"));
+    assert!(!on(&h, Role::RadioButton, "Line"));
+
+    h.get_by_role_and_label(Role::CheckBox, "Grid").click();
+    h.run();
+    assert!(h.state().grid);
+    assert!(on(&h, Role::CheckBox, "Grid"));
+
+    h.get_by_role_and_label(Role::Button, "Fit").click();
+    h.run();
+    assert_eq!(h.state().asked, ["fit"]);
+}
+
+/// A segment that is off keeps its place, takes no click and says why.
+#[test]
+fn an_off_segment_says_why() {
+    let mut h = board(f32::INFINITY);
+    let zoom = h.get_by_role_and_label(Role::Button, "Zoom");
+    assert!(zoom.accesskit_node().is_disabled());
+    zoom.click();
+    h.run();
+    assert!(h.state().asked.is_empty());
+    h.get_by_label("Zoom").hover();
+    h.run();
+    h.get_by_label_contains(PARKED);
+}
+
+/// Out of room the choice becomes a menu showing its pick, and a click in the menu still picks.
+#[test]
+fn a_choice_out_of_room_becomes_a_menu() {
+    let mut h = board(200.0);
+    assert!(
+        h.query_by_role_and_label(Role::RadioButton, "Dots")
+            .is_none(),
+        "the choice is still spread out"
+    );
+    h.get_by_label_contains("Line").click();
+    h.run();
+    h.get_by_label("Dots").click();
+    h.run();
+    assert_eq!(h.state().mode, "dots");
+}
+
+fn page(theme: Theme, name: &str) {
+    let mut gallery = SegmentsGallery::default();
+    let mut h = Harness::builder()
+        .with_size(vec2(620.0, 432.0))
+        .with_theme(theme)
+        .build_ui(move |ui| {
+            let bg = ve_theme::Tokens::of(ui.ctx(), theme).colors.bg;
+            ui.painter().rect_filled(ui.ctx().viewport_rect(), 0.0, bg);
+            gallery.ui(ui);
+        });
+    ve_theme::setup(&h.ctx);
+    h.run();
+    h.snapshot(name);
+}
+
+#[test]
+fn segments_page_dark_snapshot() {
+    page(Theme::Dark, "segments_page_dark");
+}
+
+#[test]
+fn segments_page_light_snapshot() {
+    page(Theme::Light, "segments_page_light");
+}

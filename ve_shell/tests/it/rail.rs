@@ -96,6 +96,9 @@ fn switch_glyph_width(h: &Harness<'_, Railed>, area: Rect) -> f32 {
         .expect("the switch strokes its window frame")
 }
 
+/// The least side of a button on the rail.
+const TARGET: f32 = 28.0;
+
 #[test]
 fn a_tabs_icon_on_the_rail_is_as_big_as_the_panels_switch() {
     for theme in [Theme::Light, Theme::Dark] {
@@ -107,8 +110,8 @@ fn a_tabs_icon_on_the_rail_is_as_big_as_the_panels_switch() {
         for tab in ["Probe", OFF_TAB] {
             let rect = button_rect(&h, tab);
             assert!(
-                rect.width() >= switch.width() && rect.height() >= switch.height(),
-                "{tab}'s button {rect:?} is at least the switch's {switch:?} in {theme:?}"
+                rect.width() >= TARGET && rect.height() >= TARGET,
+                "{tab}'s button {rect:?} is at least {TARGET} pt each way in {theme:?}"
             );
             let drawn = masks(&h, rect);
             assert!(!drawn.is_empty(), "{tab}'s SVG icon is painted");

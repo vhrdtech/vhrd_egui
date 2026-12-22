@@ -6,10 +6,10 @@ use super::RecordLight;
 use super::motion::Moves;
 use crate::motion::Easing;
 
-/// The record light's core.
-const LED_RADIUS: f32 = 4.0;
-/// The hollow ring's radius and stroke.
-const LED_HOLLOW: (f32, f32) = (3.4, 1.4);
+/// The record light's core: a disc with the area of the stop square, so the two look the same size.
+const LED_RADIUS: f32 = 5.6;
+/// The hollow ring's radius and stroke; its outer edge is the core's.
+const LED_HOLLOW: (f32, f32) = (4.9, 1.4);
 /// The halves of the play triangle, and the bars of pause they turn into, on a 10 by 12 box.
 const PLAY_HALVES: [[(f32, f32); 4]; 2] = [
     [(0.0, 0.0), (5.0, 3.0), (5.0, 9.0), (0.0, 12.0)],
@@ -45,14 +45,14 @@ pub(super) fn led(
         RecordLight::Recording => {
             let b = moves.breath;
             let wide = red.gamma_multiply(mix(0.07, 0.22, b));
-            painter.circle_filled(centre, mix(6.6, 8.6, b), wide);
+            painter.circle_filled(centre, LED_RADIUS + mix(2.6, 4.6, b), wide);
             let near = red.gamma_multiply(mix(0.2, 0.42, b));
-            painter.circle_filled(centre, mix(5.4, 6.2, b), near);
+            painter.circle_filled(centre, LED_RADIUS + mix(1.4, 2.2, b), near);
             painter.circle_filled(centre, LED_RADIUS * scale, red);
         }
     }
     if let Some(k) = moves.ring {
-        let radius = mix(LED_RADIUS, 13.0, Easing::CubicOut.apply(k));
+        let radius = mix(LED_RADIUS, 14.0, Easing::CubicOut.apply(k));
         let stroke = Stroke::new(1.0, red.gamma_multiply(0.9 * (1.0 - k)));
         painter.circle_stroke(centre, radius, stroke);
     }

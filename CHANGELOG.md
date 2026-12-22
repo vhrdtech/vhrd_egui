@@ -13,6 +13,18 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `menu::SideTabs`, tabs down a panel's side, one size for every content (THM-57).
 - `ve_theme`: `Segmented::picture_item`, `in_menu` and `digits`: pictures, a menu row's size, the number font (THM-17).
 - `ve_demo`: the *Menus* page (THM-55).
+- `ve_theme`: `segments::Segments`, one control for choices, toggles, actions, menus and values in a group (THM-58).
+- `ve_theme`: `segments::strip`, a run of controls that is a piece of its bar (THM-58).
+- `ve_theme`: `transport::Transport`, record, play, stop, rewind, loop, speed and the playhead in one piece (THM-59).
+- `ve_theme`: `TopBar::unmarked`, global buttons drawn without a mark for on (THM-58).
+- `ve_dash`: a bar slot can fill its whole cell (THM-58).
+- `ve_demo`: the *Segmented control* and *Transport* pages (THM-58, THM-59).
+
+### Changed
+
+- `ve_theme`: `Segmented` draws as the segmented control: a tint and an underline on the pick (THM-58).
+- `ve_app`, `ve_frame`, `ve_shell`: button groups in tab strips, frames and bars are one piece each (THM-58).
+- `ve_backdrop`, `ve_spacemouse`: settings choices use the segmented control (THM-58).
 
 ### Fixed
 
