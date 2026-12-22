@@ -13,6 +13,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `menu::SideTabs`, tabs down a panel's side, one size for every content (THM-57).
 - `ve_theme`: `Segmented::picture_item` and `Segmented::edge`, pictures and a bar along the bottom edge (THM-17).
 - `ve_demo`: the *Menus* page (THM-55).
+- `ve_dash`: `StatusLight::share`, a pie for something under way, and `StatusLight::paint_at` (DASH-5).
+- `ve_theme`: `paint::pie`, a share of a disc filled clockwise (THM-24).
 
 ### Fixed
 

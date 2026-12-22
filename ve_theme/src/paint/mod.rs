@@ -6,6 +6,7 @@
 //! - [`fill`]: a rounded rectangle, cut into columns and rows at most [`STEP_PT_MAX`] apart with exact corners.
 //! - [`ring`]: a band along any closed outline ([`rounded_rect_outline`], a hexagon's corners).
 //! - [`arc`]: a band along part of a circle; with [`Spot::along`] a conic colour.
+//! - [`pie`]: a share of a disc in one colour, for progress.
 //! - [`strip`]: a band along any polyline, open or closed.
 //!
 //! The colour closures come from a [`ColorRamp`] (a [`Gradient`] of n stops, an OKLCH [`HueRamp`] or any
@@ -29,8 +30,10 @@ mod color;
 mod demo;
 mod mesh;
 
-use egui::epaint::CornerRadiusF32;
-use egui::{Color32, Painter, Pos2, Rect, Shape};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
+
+use egui::epaint::{CornerRadiusF32, PathShape};
+use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke};
 
 pub use color::{
     ColorRamp, Gradient, HueRamp, Mix, Oklab, Oklch, Stop, additive, conic, linear, radial,
@@ -99,7 +102,26 @@ pub fn arc(
     color: impl Fn(Spot) -> Color32,
 ) {
     let points = arc_points(centre, radius, start, end);
-    let full = (end - start).abs() >= std::f32::consts::TAU - 1e-4;
+    let full = (end - start).abs() >= TAU - 1e-4;
     let ends = if full { Ends::Closed } else { Ends::Open };
     strip(painter, &points, ends, width, color);
+}
+
+/// The `share` of the disc of `radius` around `centre`, 0 to 1, filled clockwise from the top; the whole disc from 1 on.
+pub fn pie(centre: Pos2, radius: f32, share: f32, fill: Color32) -> Shape {
+    if share >= 1.0 {
+        return Shape::circle_filled(centre, radius, fill);
+    }
+    let sweep = share.max(0.0) * TAU;
+    let slice = |from: f32, to: f32| {
+        let arc = arc_points(centre, radius, from - FRAC_PI_2, to - FRAC_PI_2);
+        let points = std::iter::once(centre).chain(arc).collect();
+        Shape::Path(PathShape::convex_polygon(points, fill, Stroke::NONE))
+    };
+    // A share past half is not convex: two slices.
+    if sweep > PI {
+        Shape::Vec(vec![slice(0.0, PI), slice(PI, sweep)])
+    } else {
+        slice(0.0, sweep)
+    }
 }

@@ -432,6 +432,8 @@ status colours always come with a text label.
 - ✅ **DASH-5 status-light**: `StatusLight`, a glowing dot with a label, for a `Status` (good, warn, crit, info,
   off).
   - The LED of a widget frame is this dot (FRM-1); `StatusLight::dot_only` only where the label sits next to it.
+  - `StatusLight::share` draws the share done as a pie in place of the dot (`ve_theme::paint::pie`, also `menu::StateMark`'s).
+  - `StatusLight::paint_at` paints it through a painter, for eventfull's lane heads.
   - Code: `ve_dash/src/status.rs`.
   - Tests: `ve_dash/tests/ui.rs` (`status_light_label_is_accessible`).
 - ✅ **DASH-6 stat-tile**: `StatTile`, a small label over a big monospace value with a unit.
