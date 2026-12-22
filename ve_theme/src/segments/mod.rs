@@ -33,7 +33,7 @@
 
 mod layout;
 mod look;
-mod paint;
+pub(crate) mod paint;
 pub mod picture;
 
 use std::hash::Hash;

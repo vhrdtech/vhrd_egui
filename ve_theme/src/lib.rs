@@ -34,6 +34,8 @@
 //!   segmented choice, toggle chip, list view (THM-17).
 //! - [`segments`]: the segmented control: choice, toggles, actions, menus and values about one subject in one
 //!   piece, on its own or as a part of a bar (THM-56).
+//! - [`transport`]: record, play, stop, rewind, loop, speed and the playhead's place as one piece of a bar
+//!   (THM-57).
 //! - [`panel`]: the side panel and its rail: groups of rows, filter, resize, dock, float, hide, and the link
 //!   that reveals a row in a view beside it (CHR-6).
 //! - [`settings`]: the settings panel: categories in a sidebar or a phone list, search across every setting,
@@ -93,6 +95,7 @@ mod status;
 mod tokens;
 #[cfg(feature = "icons")]
 pub mod topbar;
+pub mod transport;
 pub mod typography;
 mod ui_ext;
 pub mod window;
