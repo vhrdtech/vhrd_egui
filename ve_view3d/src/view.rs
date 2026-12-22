@@ -16,7 +16,7 @@ use crate::snap::{Release, SnapAnim, SnapSettings};
 pub struct View3dStyle {
     /// The colour mixed into a hovered face or edge; `None`: the theme's hovered stroke.
     pub hover: Option<Color32>,
-    /// The colour mixed into selected faces and edges; `None`: the theme's selection.
+    /// The colour mixed into selected faces and edges; `None`: the theme's mark of what is picked.
     pub selection: Option<Color32>,
     /// How near the pointer an edge must be to pick it, in points.
     pub edge_tolerance: f32,
@@ -510,7 +510,10 @@ impl View3d {
             .style
             .hover
             .unwrap_or(visuals.widgets.hovered.fg_stroke.color);
-        let select_color = self.style.selection.unwrap_or(visuals.selection.bg_fill);
+        let select_color = self
+            .style
+            .selection
+            .unwrap_or(visuals.selection.stroke.color);
         let gpu = self.gpu.as_mut()?;
         if !self.uploaded {
             gpu.upload(&self.scene, &self.keys);

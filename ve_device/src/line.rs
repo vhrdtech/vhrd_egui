@@ -7,6 +7,7 @@ use ve_theme::segments::Picture;
 
 use crate::base::{Base, Said, shared_builders};
 use crate::look::{CONTROL_HEIGHT, Font, Look};
+use crate::number::NOTHING;
 use crate::{Lane, Number, State};
 
 /// The height of a line.
@@ -207,7 +208,11 @@ impl<'a> PanelLine<'a> {
                 lane_of.paint(ui, look, lane);
             } else {
                 let quiet = (Font::Note, look.quiet());
-                look.text_within(ui, lane, Align2::LEFT_CENTER, self.note, quiet);
+                let note = match state {
+                    State::Unread(_) if !self.note.is_empty() => NOTHING,
+                    _ => self.note,
+                };
+                look.text_within(ui, lane, Align2::LEFT_CENTER, note, quiet);
             }
         }
         if width >= WITH_FACT {

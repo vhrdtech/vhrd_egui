@@ -120,9 +120,9 @@ pub(crate) fn icon(painter: &Painter, t: &Tokens, icon: &Icon, center: Pos2, sid
     }
 }
 
-/// A count pill: `primary` fill, the number in mono, at least as wide as tall; returns its width.
+/// A count pill: neutral fill, it says how many and is no state, the number in mono, at least as wide as tall; returns its width.
 pub(crate) fn pill(painter: &Painter, t: &Tokens, right: f32, cy: f32, n: u32) -> f32 {
-    let ink = t.on(t.colors.primary);
+    let ink = t.legible(t.colors.text, t.colors.line_strong);
     let g = painter.layout_no_wrap(n.to_string(), mono_font(t), ink);
     let h = t.space.xl;
     let w = (g.size().x + t.space.s * 2.0).max(h);
@@ -130,7 +130,11 @@ pub(crate) fn pill(painter: &Painter, t: &Tokens, right: f32, cy: f32, n: u32) -
         painter,
         Rect::from_min_size(pos2(right - w, cy - h * 0.5), vec2(w, h)),
     );
-    painter.rect_filled(rect, CornerRadius::same((h * 0.5) as u8), t.colors.primary);
+    painter.rect_filled(
+        rect,
+        CornerRadius::same((h * 0.5) as u8),
+        t.colors.line_strong,
+    );
     let pos = snap_pos(painter, rect.center() - g.size() * 0.5);
     painter.galley(pos, g, ink);
     w

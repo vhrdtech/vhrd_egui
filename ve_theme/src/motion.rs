@@ -593,7 +593,7 @@ impl MotionDemo {
             // fade: a swatch whose fill follows the hover time.
             let f = fade(ui, ui.id().with("motion-fade"), self.on);
             let (rect, r) = ui.allocate_exact_size(vec2(row, row), Sense::click());
-            let fill = c.surface_raised.lerp_to_gamma(c.primary, f);
+            let fill = c.surface_raised.lerp_to_gamma(c.good, f);
             let edge = |r: &Response| if r.hovered() { c.focus } else { c.line_strong };
             ui.painter().rect(
                 rect,
@@ -615,7 +615,7 @@ impl MotionDemo {
             p.rect(
                 rect,
                 rect.height() / 2.0,
-                c.surface_raised.lerp_to_gamma(c.primary, k),
+                c.surface_raised.lerp_to_gamma(c.good, k),
                 Stroke::new(t.stroke.thin, edge(&r)),
                 StrokeKind::Inside,
             );

@@ -1106,8 +1106,8 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     grey rows) and stops the repaints. Every loader takes `.waiting_for(..)`: tooltip and accessible label;
     `ProgressRing` reports its percent.
   - Sizes, colours from `Tokens`, tails and fills from THM-24's `paint::arc` and `paint::fill`. As the playground's:
-    the spinner runs over a dim `line` track with a round head; the ring fills `primary` → `primary_2` with round
-    ends and a smaller `%` after the number; the running bar's segment ends in `primary_2`; skeleton lines are
+    the spinner runs over a dim `line` track with a round head; the ring fills blue (THM-61) with round
+    ends and a smaller `%` after the number; the running bar's segment ends in the full blue; skeleton lines are
     pills.
   - The bottom bar's job strip (CHR-5) does not use `RunningBar` yet.
   - Gallery: the Widgets sheet's *Loading* section, with a switch that runs the loaders (off by default).
@@ -1369,6 +1369,13 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
 - ✅ **THM-60 kind-colours**: `Palette::kinds` (`Kinds`): one colour per kind of measured value (voltage, current,
   power, data, side band, contract, header, level), in dark and light; `Palette::wash`: the neutral ground of a pick.
   - Code: `ve_theme/src/tokens.rs`. Used by `ve_device::Kind` (DEV-2).
+- ✅ **THM-61 brand-red-marks**: brand red is a thin mark of what is picked and where the person is, never the fill of a
+  state; the one main action keeps its red fill. The rule: docs/ux-guide.md.
+  - Green (`good`): a `Switch` and a check box that are on, `StateMark::Live`, the recording light of the bottom bar.
+  - Blue (`status.info`): `Spinner`, `TypingDots`, `RunningBar`, `ProgressRing`, `StateMark::Computing`, the progress of
+    the bottom bar.
+  - Neutral (`wash`, `selection`): the picked segment, tab, card and row, a chip that is on, a count pill.
+  - Code: `ve_theme/src/tokens.rs` and the widgets; the snapshots of both themes show it.
 
 ## Widget frame (`FRM`)
 

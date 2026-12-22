@@ -130,24 +130,24 @@ pub(super) fn cell(painter: &Painter, m: &Metrics, cell: &Cell, rect: Rect) {
     painter.add(Shape::mesh(px.mesh));
 }
 
-/// A progress bar: a `line_strong` track and a `primary` fill.
+/// A progress bar: a `line_strong` track and a blue fill: work under way.
 pub(super) fn bar(px: &mut Px, m: &Metrics, track: Rect, fraction: Option<f32>) {
     let c = &m.tokens.colors;
     px.rect(track, c.line_strong);
     if let Some(f) = fraction {
         px.rect(
             Rect::from_min_size(track.min, vec2(track.width() * f, track.height())),
-            c.primary,
+            c.status.info.solid,
         );
     }
 }
 
-/// The recording light: lit `primary`, in the app's light style (a dot, or a perforated light with its own holes).
+/// The recording light: lit green, in the app's light style (a dot, or a perforated light with its own holes).
 fn recording(painter: &Painter, m: &Metrics, centre: Pos2) {
-    let primary = m.tokens.colors.primary;
+    let live = m.tokens.colors.good;
     match m.tokens.chrome.lights {
         LightStyle::Perforated => {
-            let l = PerforatedLight::new(primary)
+            let l = PerforatedLight::new(live)
                 .lit(true)
                 .holes(m.style.recording_holes);
             let side = l.side_px(&m.tokens.perforation, m.ppp) / m.ppp;
@@ -155,7 +155,7 @@ fn recording(painter: &Painter, m: &Metrics, centre: Pos2) {
         }
         LightStyle::Dot => {
             let side = LightStyle::Dot.side(&m.tokens, m.ppp);
-            painter.circle_filled(centre, side / 2.0, primary);
+            painter.circle_filled(centre, side / 2.0, live);
         }
     }
 }
@@ -188,7 +188,7 @@ pub(super) fn strip(m: &Metrics, bar: Rect, fraction: f32, mode: ProgressStrip) 
         ProgressStrip::Plain => {
             px.rect(
                 Rect::from_min_max(pos2(x0, y), pos2(done_x, y + m.tokens.stroke.thick)),
-                c.primary,
+                c.status.info.solid,
             );
         }
         ProgressStrip::Vernier => ruler(&mut px, m, bar, done_x),
@@ -212,7 +212,7 @@ fn ruler(px: &mut Px, m: &Metrics, bar: Rect, done_x: f32) {
     let pitch = t.space.m;
     px.rect(
         Rect::from_min_max(pos2(x0, y), pos2(done_x, band)),
-        c.primary,
+        c.status.info.solid,
     );
     let ppp = m.ppp;
     let main_x = |k: f32| (((x0 + k * pitch) * ppp).round()) / ppp;
@@ -228,7 +228,7 @@ fn ruler(px: &mut Px, m: &Metrics, bar: Rect, done_x: f32) {
             short
         };
         let color = if tx < done_x {
-            c.primary
+            c.status.info.solid
         } else {
             c.line_strong
         };

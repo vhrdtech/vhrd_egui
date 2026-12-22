@@ -13,7 +13,9 @@
 //!   stand off the panels.
 //! - `line` in light is the brand `line-strong` (#d0d0d0): the brand hairline #e6e6e6 vanishes on `surface`.
 //! - `text_muted` in light is #666666 (brand #6e6e6e) so it stays AA on `surface` too.
-//! - Interaction (`primary`, `focus`, `selection`) is the brand red, the brand's accent. `crit` / danger is a
+//! - Brand red (`primary`, `focus`) marks what is picked and where the person is: a thin line, an
+//!   edge, a ring; and it fills the one main action. It never fills a state: what is on or live is `good`, what is
+//!   under way is `status.info`, and what is picked stands on the neutral `wash` or `selection`. `crit` / danger is a
 //!   crimson apart from it (`error_and_warning_are_apart_from_brand_red_and_power_orange`). `accent`, the
 //!   first chart series, stays the CAN teal: a series is never an alert hue.
 //!
@@ -153,7 +155,8 @@ pub struct Palette {
     pub cat: [Color32; 5],
     /// Brand red (wordmark, product name). Use sparingly; not a series or status color.
     pub red: Color32,
-    /// Background of selected text and selected items (`selection.bg_fill`).
+    /// Background of selected text and selected items (`selection.bg_fill`): neutral, the thin brand red bar or edge
+    /// says which it is.
     pub selection: Color32,
     /// Fill of a hovered widget.
     pub hover: Color32,
@@ -568,7 +571,7 @@ impl Tokens {
                 status: status!(status_dark),
                 cat: categorical!(categorical_dark),
                 red: vhrd::dark::RED,
-                selection: rgb(0x5c1a1d), // brand red, deep
+                selection: rgb(0x39393c), // a step over `hover`
                 hover: rgb(0x2c2c2e),
                 wash: Color32::from_rgba_premultiplied(20, 20, 20, 20), // white, 8 %
                 kinds: KINDS_DARK,
@@ -625,7 +628,7 @@ impl Tokens {
                 status: status!(status),
                 cat: categorical!(categorical),
                 red: vhrd::brand::RED,
-                selection: rgb(0xf6d2d0), // brand red, pale
+                selection: rgb(0xdadada), // a step over `hover`
                 hover: vhrd::grey::S200,
                 wash: Color32::from_rgba_premultiplied(0, 0, 0, 18), // black, 7 %
                 kinds: KINDS_LIGHT,

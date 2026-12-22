@@ -65,7 +65,7 @@ impl From<String> for Icon {
 pub enum Count {
     /// A plain mono number: how many there are.
     Plain(u32),
-    /// Unread or new: a `primary` pill, summed on the rail.
+    /// Unread or new: a pill, summed on the rail.
     Unread(u32),
 }
 

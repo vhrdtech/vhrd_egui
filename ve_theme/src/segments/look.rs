@@ -4,7 +4,7 @@ use egui::{Color32, FontFamily, FontId};
 
 use crate::Tokens;
 
-/// How strong the picked segment's wash is over its ground in dark and in light.
+/// How strong the wash of a lit part is over its ground in dark and in light.
 const WASH: (f32, f32) = (0.15, 0.11);
 
 /// The colours and fonts of a control; [`SegmentLook::of`] takes them from the tokens, a view with a theme of its
@@ -31,7 +31,7 @@ pub struct SegmentLook {
     pub ink_off: Color32,
     /// The underline of what is on, and the keyboard focus.
     pub accent: Color32,
-    /// The tint under what is on.
+    /// The neutral ground under what is on.
     pub wash: Color32,
     /// The family of the texts.
     pub text: FontFamily,
@@ -54,7 +54,7 @@ impl SegmentLook {
             ink_rest: c.text_muted,
             ink_off: c.text_muted.gamma_multiply(0.7),
             accent: c.focus,
-            wash: wash(c.focus, dark),
+            wash: c.wash,
             text: t.type_scale.body.font_id().family,
             digits: t.type_scale.monospace.font_id().family,
         }
@@ -76,7 +76,7 @@ impl SegmentLook {
     }
 }
 
-/// The tint of `color` under what is on, on a dark ground when `dark`.
+/// The tint of `color` under what is lit, on a dark ground when `dark`.
 pub(crate) fn wash(color: Color32, dark: bool) -> Color32 {
     color.gamma_multiply(if dark { WASH.0 } else { WASH.1 })
 }

@@ -227,7 +227,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
             ui.painter().rect(
                 marker,
                 radius,
-                t.colors.primary.gamma_multiply(PICKED_WASH),
+                t.colors.wash,
                 Stroke::new(t.stroke.medium, t.colors.focus),
                 StrokeKind::Inside,
             );
@@ -276,9 +276,6 @@ fn next_on(on: &[bool], from: usize, step: i32) -> Option<usize> {
         .map(|k| (from as i32 + step * k).rem_euclid(n) as usize)
         .find(|i| on[*i])
 }
-
-/// How much of `primary` washes over the picked card.
-const PICKED_WASH: f32 = 0.08;
 
 /// How the cards sit: `cols` of equal width and `card_height` high, `rows` of them.
 #[derive(Clone, Copy, Debug, PartialEq)]

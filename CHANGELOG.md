@@ -19,6 +19,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- **Breaking:** `ve_theme`: `Palette::selection` is neutral; a thin red bar or edge marks what is picked (THM-61).
+- `ve_theme`: `Switch`, check boxes and `StateMark::Live` are green when on (THM-61).
+- `ve_theme`: `Spinner`, `ProgressRing`, the other loaders and `StateMark::Computing` are blue (THM-61).
+- `ve_theme`: picked segments, cards, tabs and count pills have a neutral ground (THM-61).
+- `ve_dash`: the bottom bar shows progress in blue and recording in green (THM-61).
+- `ve_view3d`: selected faces and edges take the theme's red mark, brighter than before (THM-61).
 - `ve_theme`: the hatch of things that are off is quieter, so labels on it read better (THM-41).
 
 ## [0.79.0] - 2026-12-22

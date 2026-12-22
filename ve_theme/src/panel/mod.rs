@@ -9,7 +9,7 @@
 //!   "0 of 2", rows that do not match fold into "Not matching N" (nothing vanishes), the footer says how many
 //!   match.
 //! - **Rows:** icon, label (cut with an ellipsis, whole in the tooltip), then right-aligned a mono value, a
-//!   status light ([`LightStyle`](crate::LightStyle), S29) and a count (an unread count is a `primary` pill). Hover, selected (fill
+//!   status light ([`LightStyle`](crate::LightStyle), S29) and a count (an unread count is a pill). Hover, selected (fill
 //!   and a 2 px `focus` bar), keyboard focus (the 1 px inset ring), disabled (muted, the tooltip says why).
 //!   ← and → fold and open, ↑ and ↓ move, Enter picks.
 //! - **Resize:** the inner edge (a floating panel's right edge); on hover a 3 px `focus` line and a grip, the

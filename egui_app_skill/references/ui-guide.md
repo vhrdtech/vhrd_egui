@@ -90,6 +90,15 @@ direct labels on charts. Categorical colours (labels, chips, tags, series, hosts
 `ve_theme::hue::ALERT_HUES` (OKLCH 5°-85°), which belong to `crit`, `warn` and `red`; a unit test checks the
 colours of a view in dark and light with `hue::is_alert_hue`, `hue::delta_e` and `hue::hue_gap`.
 
+Brand red (`red`) marks what is picked or where you are, as a thin line. It never fills a state (THM-61): on and
+live take `good`, work under way takes `status.info`, trouble takes `crit`, and the ground of a picked row is `selection`:
+
+```rust
+let c = &ve_theme::Tokens::of_ui(ui).colors;
+let ink = if is_live { c.good } else { c.text_muted };
+ui.colored_label(ink, if is_live { "live" } else { "off" });
+```
+
 ### A status glyph is drawn in its tone
 
 egui draws every glyph as a one-colour mask, so a status emoji (✅ 🚧 ⛔ ...) inside a label takes the text

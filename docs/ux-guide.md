@@ -76,6 +76,12 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Chart series accents get direct labels on the chart.
   - Why: colour-blind readers, grey screens and screenshots in a chat lose the colour. The two series accents in particular sit in the colour-vision band where labels are required to tell them apart.
   - Example: a red LED with "crit: disk 97 %" beside it, not the LED alone.
+- **Brand red marks, it never fills a state.** [style book, States]
+  - Brand red is a thin mark: the lower edge of the picked one of a few, the bar of the picked row, the ring of the keyboard focus. The one main action of a view keeps its red fill.
+  - What is on or live is green. Work under way is blue: a spinner, a progress ring, a share done. The picked one of a few stands on a neutral ground.
+  - Trouble has a red of its own (`crit`), always with a word or a sign.
+  - Why: a red switch that is on, or a red ring that fills, reads as trouble that isn't there.
+  - Example: a switch that is on is green, and the picked rate in "8 | 48 | 96" is grey with a thin red lower edge.
 - **Categorical colours avoid red and orange.** [vhrd_egui AGENTS.md, user 9 Oct 2026]
   - Labels, chips, tags, series, hosts and models never use red, orange or red-ish brown (OKLCH 5°-85°, `ve_theme::hue::ALERT_HUES`). Those hues mean error and warning (the `crit`, `warn` and `red` tokens).
   - Colours that share a view are clearly distinct (OKLab ΔE, hue gap), checked by a unit test in both themes (`hue::is_alert_hue`, `hue::delta_e`, `hue::hue_gap`).

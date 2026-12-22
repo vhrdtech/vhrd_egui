@@ -12,8 +12,6 @@ pub(crate) const OFF_OPACITY: f32 = 0.36;
 /// Size of a row's label and a flyout row's name, points: between the scale's body and caption, so that a label of
 /// two words fits its column.
 const LABEL_SIZE: f32 = 12.0;
-/// How much of the primary colour washes the fill of what is chosen.
-const WASH: f32 = 0.15;
 
 /// What the parts paint with.
 pub(crate) struct Look {
@@ -31,7 +29,7 @@ pub(crate) struct Look {
     pub(crate) ink: Color32,
     /// The mark of what is chosen.
     pub(crate) primary: Color32,
-    /// The fill of what is chosen.
+    /// The neutral fill of what is chosen.
     pub(crate) wash: Color32,
     /// The second mark, apart from `primary`: a tile's picture, the digit the cursor adds.
     pub(crate) second: Color32,
@@ -55,7 +53,7 @@ impl Look {
             label: c.title,
             ink: c.text,
             primary: c.primary,
-            wash: c.primary.gamma_multiply(WASH),
+            wash: c.wash,
             second: c.figure.blue.ink,
             tokens,
         }

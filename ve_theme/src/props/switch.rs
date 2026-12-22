@@ -184,10 +184,10 @@ impl Widget for Switch<'_> {
         p.rect(
             track,
             CornerRadius::same(radius),
-            dim(input_fill(&t, theme).lerp_to_gamma(t.colors.primary, k)),
+            dim(input_fill(&t, theme).lerp_to_gamma(t.colors.good, k)),
             Stroke::new(
                 t.stroke.thin,
-                dim(t.colors.line_strong.lerp_to_gamma(t.colors.primary, k)),
+                dim(t.colors.line_strong.lerp_to_gamma(t.colors.good, k)),
             ),
             StrokeKind::Inside,
         );
@@ -239,10 +239,10 @@ impl Widget for Switch<'_> {
     }
 }
 
-/// The colour of the check mark on a knob filled `knob`: `primary`, moved toward the colour that stands out
+/// The colour of the check mark on a knob filled `knob`: `good`, moved toward the colour that stands out
 /// most on the knob until it reaches [`MARK_CONTRAST_MIN`].
 fn knob_mark(t: &Tokens, knob: Color32) -> Color32 {
-    crate::contrast::ensure_contrast(t.colors.primary, knob, t.on(knob), MARK_CONTRAST_MIN)
+    crate::contrast::ensure_contrast(t.colors.good, knob, t.on(knob), MARK_CONTRAST_MIN)
 }
 
 /// The contrast a mark (a graphic, not text) keeps against what it is drawn on (WCAG 1.4.11).
@@ -383,11 +383,11 @@ pub(super) fn paint_check_box(
         .colors
         .line_strong
         .lerp_to_gamma(t.colors.text_muted, look.hover)
-        .lerp_to_gamma(t.colors.primary, filled);
+        .lerp_to_gamma(t.colors.good, filled);
     p.rect(
         b,
         radius,
-        dim(input_fill(t, theme).lerp_to_gamma(t.colors.primary, filled)),
+        dim(input_fill(t, theme).lerp_to_gamma(t.colors.good, filled)),
         Stroke::new(t.stroke.thin, dim(outline)),
         StrokeKind::Inside,
     );
@@ -399,7 +399,7 @@ pub(super) fn paint_check_box(
             StrokeKind::Inside,
         );
     }
-    let ink = dim(t.legible(t.colors.text, t.colors.primary));
+    let ink = dim(t.legible(t.colors.text, t.colors.good));
     let width = (t.stroke.medium + 0.5).min(b.height() * 0.15);
     if k_on > 0.0 {
         p.add(Shape::line(

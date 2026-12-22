@@ -1,6 +1,7 @@
 //! [`StateMark`]: what a computed thing is doing, as a small mark.
 //!
-//! The marks read apart without colour: a filled dot for live, a ring filling clockwise for computing
+//! Live is green and computing is blue. The marks also read apart without colour: a filled dot for live, a ring
+//! filling clockwise for computing
 //! (a sector turning in it while the share done is not known), a cross for
 //! failed, an open ring for stale, a dashed ring for unsaved and a tick for done.
 
@@ -64,15 +65,15 @@ impl StateMark {
             Self::Computing(share) => {
                 painter.circle_stroke(centre, radius, ring(c.line_strong));
                 match share {
-                    None => turning_pie(painter, centre, disc, c.primary),
+                    None => turning_pie(painter, centre, disc, c.status.info.solid),
                     Some(share) if share > 0.0 => {
-                        painter.add(pie(centre, disc, share, c.primary));
+                        painter.add(pie(centre, disc, share, c.status.info.solid));
                     }
                     Some(_) => {}
                 }
             }
             Self::Live => {
-                painter.circle_filled(centre, disc, c.primary);
+                painter.circle_filled(centre, disc, c.good);
             }
             Self::Stale => {
                 painter.circle_stroke(centre, radius, ring(c.warn));

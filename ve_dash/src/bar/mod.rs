@@ -53,7 +53,7 @@ pub enum ProgressStrip {
     /// The plain line with a scale under it: main ticks hang from the fill, lit where done. Ahead of the fill
     /// only the unlit scale shows; the strip's hover gives the exact percent.
     Vernier,
-    /// A plain `primary` line, as thick as the thick stroke: the default.
+    /// A plain blue line, as thick as the thick stroke: the default.
     #[default]
     Plain,
     /// No strip; the job item still shows progress.

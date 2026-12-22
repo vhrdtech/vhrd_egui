@@ -201,7 +201,7 @@ impl Widget for Spinner {
                 STILL_ARC_DEG.to_radians(),
             )
         };
-        let primary = t.colors.primary;
+        let ink = t.colors.status.info.solid;
         let centre = response.rect.center();
         // a dim track under the whole turn, the tail over it
         paint::arc(ui.painter(), centre, radius, (0.0, TAU), stroke, |_| {
@@ -216,10 +216,10 @@ impl Widget for Spinner {
             |spot| {
                 // clear at the tail, full at the head
                 let a = spot.along.powf(1.5);
-                mix(primary.gamma_multiply(0.0), primary, a)
+                mix(ink.gamma_multiply(0.0), ink, a)
             },
         );
-        round_cap(ui.painter(), centre, radius, head, stroke, primary);
+        round_cap(ui.painter(), centre, radius, head, stroke, ink);
         response
     }
 }
@@ -296,7 +296,7 @@ impl Widget for TypingDots {
             };
             let x = response.rect.left() + DOT_PT / 2.0 + i as f32 * (DOT_PT + DOT_GAP_PT);
             let y = response.rect.bottom() - DOT_PT / 2.0 - DOT_RISE_PT * bump;
-            let color = mix(t.colors.text_muted, t.colors.primary, bump);
+            let color = mix(t.colors.text_muted, t.colors.status.info.solid, bump);
             ui.painter().circle_filled(pos2(x, y), DOT_PT / 2.0, color);
         }
         response
@@ -381,8 +381,8 @@ impl Widget for RunningBar {
                     pos2(track.left() + x0, track.top()),
                     pos2(track.left() + x1, track.bottom()),
                 );
-                let ramp =
-                    Gradient::even(&[c.primary.gamma_multiply(0.45), c.primary, c.primary_2]);
+                let ink = c.status.info.solid;
+                let ramp = Gradient::even(&[ink.gamma_multiply(0.45), ink]);
                 // the colour follows the whole segment, even where the track clips it
                 let from = pos2(track.left() + head - len, track.center().y);
                 let to = pos2(track.left() + head, track.center().y);
@@ -396,8 +396,11 @@ impl Widget for RunningBar {
             let n = (track.width() / pitch).floor().max(1.0) as usize;
             for i in 0..n {
                 let x = track.left() + pitch / 2.0 + i as f32 * pitch;
-                ui.painter()
-                    .circle_filled(pos2(x, track.center().y), BAR_PT / 4.0, c.primary);
+                ui.painter().circle_filled(
+                    pos2(x, track.center().y),
+                    BAR_PT / 4.0,
+                    c.status.info.solid,
+                );
             }
         }
         response
@@ -501,7 +504,7 @@ impl Widget for SkeletonRows {
     }
 }
 
-/// A known share as a filling ring from `primary` to `primary_2` with round ends, the percent inside in tabular
+/// A known share as a filling ring in the blue of work under way with round ends, the percent inside in tabular
 /// digits with a smaller `%`: 32 pt with the number (10.5 pt, stroke 3 pt), 16 pt without it beside a label. Needs no motion, so reduced motion changes nothing.
 #[derive(Clone, Debug)]
 pub struct ProgressRing {
@@ -565,13 +568,10 @@ impl Widget for ProgressRing {
         if self.value > 0.0 {
             let start = -FRAC_PI_2;
             let end = start + self.value * TAU;
-            let ramp = Gradient::even(&[c.primary, c.primary_2]);
-            paint::arc(ui.painter(), centre, radius, (start, end), stroke, |spot| {
-                use paint::ColorRamp;
-                ramp.at(spot.along)
-            });
-            round_cap(ui.painter(), centre, radius, start, stroke, c.primary);
-            round_cap(ui.painter(), centre, radius, end, stroke, c.primary_2);
+            let ink = c.status.info.solid;
+            paint::arc(ui.painter(), centre, radius, (start, end), stroke, |_| ink);
+            round_cap(ui.painter(), centre, radius, start, stroke, ink);
+            round_cap(ui.painter(), centre, radius, end, stroke, ink);
         }
         if self.number {
             let text = format!("{}", (self.value * 100.0).round() as u32);

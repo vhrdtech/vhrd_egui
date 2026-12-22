@@ -61,7 +61,7 @@ impl Item {
         }
     }
 
-    /// Recording: a `primary` light, the elapsed time and the size. The size is the first thing of the item
+    /// Recording: a green light, the elapsed time and the size. The size is the first thing of the item
     /// the collapse ladder drops. Belongs on the left.
     pub fn recording(elapsed: impl Into<String>, size: impl Into<String>) -> Self {
         let (elapsed, size) = (elapsed.into(), size.into());
