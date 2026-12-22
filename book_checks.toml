@@ -1,0 +1,19 @@
+# The style book's frame, checked by `just book`: every page is in the nav once, has a level, and shows only code that
+# is included from a compiled source.
+outside = []
+
+[[part]]
+title = "Start"
+level = "basic"
+
+[[part]]
+title = "Parts of a panel"
+level = "basic"
+
+[[part]]
+title = "Shared rules"
+level = "basic"
+
+[[part]]
+title = "Open choices"
+level = "basic"

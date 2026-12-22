@@ -117,3 +117,16 @@ emoji-font:
     curl -fsSL -o /tmp/NotoEmoji-var.ttf 'https://github.com/google/fonts/raw/main/ofl/notoemoji/NotoEmoji%5Bwght%5D.ttf'
     uv run --with fonttools python -m fontTools.varLib.instancer /tmp/NotoEmoji-var.ttf wght=400 -o /tmp/NotoEmoji-regular.ttf
     uv run --with fonttools pyftsubset /tmp/NotoEmoji-regular.ttf --unicodes-file=ve_theme/fonts/emoji-glyphs.txt --output-file=ve_theme/fonts/NotoEmoji-subset.ttf --layout-features= --no-hinting --desubroutinize
+
+# The house book kit: Zensical, the code cards and the `vz` command; the first run of a new tag builds its Rust part
+book_kit := "vhrd-zensical[zensical] @ git+https://github.com/vhrdtech/vhrd_zensical@v0.12.1"
+
+# Build the style book (style_book/, zensical.toml) into site/: open site/index.html, no server needed
+book:
+    uv run --no-project --with "{{ book_kit }}" vz check
+    uv run --no-project --with "{{ book_kit }}" vz build --name "vhrd_egui style book" -- --strict
+    uv run --no-project --with "{{ book_kit }}" vz check --links
+
+# Draw the style book's pictures again after an intended change: look at them before the commit
+book-pictures:
+    UPDATE_SNAPSHOTS=1 cargo nextest run -p ve_demo style_book

@@ -1,0 +1,10 @@
+/* The pictures are drawn at two pixels a point: shown at half size, dark beside light where both fit. */
+.shots p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.shots img {
+  zoom: 0.5;
+  border: 2px solid var(--md-default-fg-color--lightest);
+}

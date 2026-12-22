@@ -7,6 +7,9 @@ with why, an example and its source. This page is its egui half: for each rule, 
 widget you write or touch. The headings follow the guide's sections; a rule without egui code (bots, web pages,
 the keyboard layer still to come) is only in the guide.
 
+The parts of a panel with pictures are in the style book,
+[`style_book/`](https://github.com/vhrdtech/vhrd_egui/blob/main/style_book/index.md) (`just book` there builds it).
+
 ## Rules for every UI ([guide §2](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#2-rules-for-every-ui))
 
 ### Nothing is hidden: the rest goes under a fold

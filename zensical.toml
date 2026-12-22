@@ -1,0 +1,81 @@
+# The style book: the pages and pictures in style_book/, built with `just book` into site/, which opens from a folder.
+[project]
+site_name = "Style book"
+site_description = "How the panels of our apps look and behave, and the parts of vhrd_egui they are made of."
+site_author = "vhrd.tech"
+repo_url = "https://github.com/vhrdtech/vhrd_egui"
+repo_name = "vhrdtech/vhrd_egui"
+edit_uri = "edit/main/style_book/"
+docs_dir = "style_book"
+# Links name the file, not its folder: a browser that reads the pages from disk opens no index.html by itself
+use_directory_urls = false
+
+nav = [
+    { "Start" = ["index.md", "panel.md"] },
+    { "Parts of a panel" = [
+        "header_and_folds.md",
+        "rows_and_readings.md",
+        "hardware_switch.md",
+        "notices.md",
+        "settings.md",
+        "tables.md",
+    ] },
+    { "Shared rules" = [
+        "colours.md",
+        "type_and_numbers.md",
+        "states.md",
+        "buttons.md",
+        "menus.md",
+        "tooltips.md",
+        "timeline_heads.md",
+    ] },
+    { "Open choices" = ["open_choices.md"] },
+]
+
+# book.css: the pictures at half their pixels; the vz files are written by `vz prep` and are not in git
+extra_css = ["stylesheets/book.css", "stylesheets/vz-search-clear.css", "stylesheets/vz-refs.css", "stylesheets/vz-code.css"]
+extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-search-clear.js"]
+
+[project.theme]
+language = "en"
+# No fonts from the network: the book is read from a folder
+font = false
+features = [
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+primary = "black"
+accent = "red"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+primary = "black"
+accent = "red"
+
+# The search index as a script, which a page read from disk may load
+[project.plugins.offline]
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc = { permalink = true }
+pymdownx.highlight = { pygments_lang_class = true, extend_pygments_lang = [{ name = "rust", lang = "vz-rust" }] }
+pymdownx.inlinehilite = {}
+# `--8<-- "path:section"`: the code that drew the picture beside it, paths from the repository's root
+pymdownx.snippets = { base_path = ["."], check_paths = true, dedent_subsections = true }
+pymdownx.superfences = {}
+# [`Name`]: an item of these crates, its code on hover; a name that matches nothing fails the build
+"vhrd_zensical.code_refs" = { crates = ["ve_device", "ve_theme", "ve_dash"] }

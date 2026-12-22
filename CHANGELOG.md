@@ -11,6 +11,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_device`: `HardwareSwitch`, a switch that asks the device and shows waiting, refused and unknown (DEV-1).
 - `ve_device`: `SettingRow`, a setting with who set it and a reset to the default (DEV-1).
 - `ve_demo`: the *Device panel* page (DEV-1).
+- Style book: a page per topic with pictures drawn by the parts and their code; `just book` builds it (BOOK-1).
+- Style book: *Open choices*, variants side by side for the looks nobody has decided yet (BOOK-2).
 
 ## [0.79.0] - 2026-12-22
 

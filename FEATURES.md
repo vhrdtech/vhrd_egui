@@ -3605,6 +3605,19 @@ draws what the app passes and hands back what the person asked for; none talks t
   - Code: `ve_device/src/`, a file per part; demo page `device`. Tests: `ve_device/tests/it/behaviour.rs`,
     snapshots of a whole panel, the form, the switch and the states in both themes (`pictures.rs`).
 
+## Style book (`BOOK`)
+
+How our panels look: a page per topic with a picture in dark and light, when to use a part, when not, and its code
+(`style_book/`, `just book` into `site/`, opened from the folder). The rules stay in docs/ux-guide.md, linked.
+
+- ✅ **BOOK-1 style-book-pages**: the whole panel taken apart, its parts, colours, type and numbers, states, buttons,
+  menus, tooltips and timeline heads. The pictures and the code shown come from the tests in
+  `ve_demo/tests/it/style_book/`; `just book-pictures` draws them again. Track heads, the lane menu and the item card
+  are eventfull's: the book links to their drawings.
+- 🚧 **BOOK-2 open-looks**: the page *Open choices*: variants side by side for a switch that is on, waits, was refused
+  or is unknown, for who set a value and for something unsupported, each with how far it reaches; and where accepted
+  designs disagree. Left: the owner's picks, then the picked looks go into `ve_device` or `ve_theme`.
+
 ## Graph canvas (`GRAPH`)
 
 A generic graph canvas (`ve_graph`, README there): the caller gives ids, labels, colours, sizes and tooltips; the

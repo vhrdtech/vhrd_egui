@@ -21,6 +21,7 @@ mod pie;
 mod settle;
 mod shell;
 mod spacemouse;
+mod style_book;
 
 /// Held by every test that switches ve_i18n's language or reads a translated text: the language is one for the
 /// process, and `cargo test` runs the tests on threads of one process.

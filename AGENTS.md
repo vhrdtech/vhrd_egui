@@ -109,6 +109,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `src/pages/`, grouped by crate in the shell's navigation list, made when first shown; the kittests in `tests/it/`
   (bits, frame, graph, settle, pie). A crate's own example stays only where it needs its own window (backdrop
   transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
+- `style_book/` — the style book (`zensical.toml`, `just book`): pages on the parts, their pictures and code from
+  `ve_demo/tests/it/style_book/`. A part that changes its look gets `just book-pictures` in the same commit.
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a
   cut list (`FoldRest`), a draft with bounded undo (`Draft`), startup crash guard, the worker's snapshot for
   `ui()` (`snapshot.rs`), calls as `im_promise` promises with the panel's `Feed` and `status` (`calls/`), the
@@ -171,6 +173,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 just test        # nextest, the doctests, a short run of the fuzz targets; a plain `cargo test` can crash (PLT-13)
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
+just book        # the style book into site/, opens without a server; `just book-pictures` draws its pictures again
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
 just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_settings, ve_i18n, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
 ```

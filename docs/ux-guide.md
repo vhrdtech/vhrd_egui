@@ -6,6 +6,8 @@ Its command-line twin is the [CLI UX guide in vhrd_cli](https://github.com/vhrdt
 
 Outside practice is borrowed where it fits, each point marked with its source.
 
+How the parts look, with pictures and code, is in the [style book](../style_book/index.md) (`just book`).
+
 How to read it:
 - Each rule is a bold line, then its parts, then why, then an example, then its source in brackets.
 - "House rule" means a rule all our projects share; "user, date" is the owner's own word in a task or note.
