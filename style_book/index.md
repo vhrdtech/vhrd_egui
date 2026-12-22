@@ -15,7 +15,8 @@ differ from what an app shows.
 
 ## Where to start
 
-- To write a panel for a device, read [states](states.md): a panel is made of the controls on that page.
+- To write a panel for a device, read [states](states.md), which shows every control, and then
+  [panels](panels.md), which puts them together.
 - To choose a colour, a word, or a number format, use the pages under "Shared rules".
 
 ## What is written elsewhere

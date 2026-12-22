@@ -10,6 +10,7 @@ use ve_theme::{Tokens, typography};
 
 mod design;
 mod device;
+mod panel;
 mod tooltip;
 
 /// Where the pictures go, from this crate's folder.

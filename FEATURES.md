@@ -3633,10 +3633,11 @@ draws what the app passes and hands back what the person asked for; none talks t
 How our panels look: a page per topic with a picture in dark and light, when to use a part, when not, and its code
 (`style_book/`, `just book` into `site/`, opened from the folder). The rules stay in docs/ux-guide.md, linked.
 
-- 🚧 **BOOK-1 style-book-pages**: the states of every control, colours, type and numbers, buttons, menus, tooltips and
+- ✅ **BOOK-1 style-book-pages**: the states of every control, how to compose a panel, colours, type and numbers,
+  buttons, menus, tooltips and
   timeline heads. The pictures and the code shown come from the tests in `ve_demo/tests/it/style_book/`;
   `just book-pictures` draws them again. Track heads, the lane menu and the item card are eventfull's: the book links
-  to their drawings. Left: how to compose a panel.
+  to their drawings.
 
 ## Graph canvas (`GRAPH`)
 

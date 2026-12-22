@@ -24,7 +24,7 @@ something.
 | `Busy` | Blue, with a word and the share that is done | The device works on a request. The control takes no second one |
 | `Unread` | A dash, and the unit stays | The device has not reported the value yet |
 | `NotNow` | Hatched | The control cannot be used now. The tooltip gives the reason |
-| `Gone` | Gray, with the last value | The device is away |
+| `Gone` | Grey, with the last value | The device is away |
 | `Warning` | Amber, with a word or a sign | It works, but somebody must look at it |
 | `Trouble` | The red of trouble, with a word or a sign | It does not work. A click may try again |
 

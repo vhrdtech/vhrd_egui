@@ -43,7 +43,7 @@ Use a [`ConfirmButton`] when the loss cannot be undone. An action that can be un
 
 ## Buttons that belong together
 
-Choices for one thing form one control, with the picked one tinted and underlined.
+Choices for one thing form one control, with the picked one on a neutral ground and a thin red line under it.
 
 <div class="shots" markdown>
 

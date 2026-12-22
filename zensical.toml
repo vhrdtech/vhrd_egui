@@ -11,7 +11,7 @@ docs_dir = "style_book"
 use_directory_urls = false
 
 nav = [
-    { "Start" = ["index.md", "states.md"] },
+    { "Start" = ["index.md", "states.md", "panels.md"] },
     { "Shared rules" = [
         "colours.md",
         "type_and_numbers.md",

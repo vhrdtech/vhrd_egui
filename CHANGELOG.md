@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- Style book: a page on composing a panel, with its line and its strip (BOOK-1).
 - `ve_device`: the controls of a device panel, twelve kinds, each drawn in ten states (DEV-2).
 - `ve_device`: `Number`, values with fixed decimals, a real minus and the unit apart, on exact_units (DEV-2).
 - `ve_device`: `PanelCard`, `Section` and `block`, the card of a panel with its foot line (DEV-2).
