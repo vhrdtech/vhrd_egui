@@ -6,6 +6,7 @@ pub mod bits;
 pub mod bottom_bar;
 pub mod calls;
 pub mod dash;
+pub mod device;
 pub mod frame;
 pub mod gallery;
 pub mod graph;
@@ -160,6 +161,8 @@ pub enum Key {
     Calls,
     /// ve_bits: bytes and registers bit by bit.
     Bits,
+    /// ve_device: the panel of a made-up sound card.
+    Device,
     /// ve_graph: an agent graph on the force-directed layout.
     Graph,
     /// ve_i18n: the language, the pseudo-language, plural forms and terms.
@@ -313,6 +316,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::BINARY,
     ),
     page(
+        "device",
+        "ve_device",
+        "Device panel",
+        "The parts of a device panel on a made-up sound card: unplug it, record, switch its power",
+        ph::MICROPHONE,
+    ),
+    page(
         "graph",
         "ve_graph",
         "Graph",
@@ -346,7 +356,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -365,6 +375,7 @@ impl Key {
         Self::Spacemouse,
         Self::Calls,
         Self::Bits,
+        Self::Device,
         Self::Graph,
         Self::I18n,
     ];
@@ -411,6 +422,7 @@ impl Key {
                 Err(why) => Box::new(calls::Unavailable(why.clone())),
             },
             Self::Bits => Box::new(bits::Demo::new()),
+            Self::Device => Box::new(device::Page::default()),
             Self::Graph => Box::new(graph::Page::new()),
             Self::I18n => Box::new(i18n::Page::default()),
         }

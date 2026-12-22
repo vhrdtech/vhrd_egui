@@ -9,6 +9,7 @@
 mod bits;
 mod calls;
 mod cli;
+mod device;
 mod frame;
 mod frame_motion;
 mod glow;

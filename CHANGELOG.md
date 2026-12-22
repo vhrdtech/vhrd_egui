@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_device`: the parts of a device panel: header, fold, row, reading, level bar, notice, table and states (DEV-1).
+- `ve_device`: `HardwareSwitch`, a switch that asks the device and shows waiting, refused and unknown (DEV-1).
+- `ve_device`: `SettingRow`, a setting with who set it and a reset to the default (DEV-1).
+- `ve_demo`: the *Device panel* page (DEV-1).
+
 ## [0.79.0] - 2026-12-22
 
 ### Added

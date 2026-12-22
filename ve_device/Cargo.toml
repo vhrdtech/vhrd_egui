@@ -1,0 +1,26 @@
+[package]
+name = "ve_device"
+description = "The parts of a device panel for egui: folds, rows, steady readings, level bars, hardware switches, notices, settings rows, tables and part states"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+egui.workspace = true
+ve_theme = { path = "../ve_theme", version = "0.79", default-features = false }
+# widths that hold still under live numbers
+ve_dash = { path = "../ve_dash", version = "0.79" }
+ve_i18n = { path = "../ve_i18n", version = "0.79" }
+
+[dev-dependencies]
+# the snapshots draw in the fonts an app has
+ve_theme = { path = "../ve_theme", features = ["fonts", "icons"] }
+egui = { workspace = true, features = ["default_fonts"] }
+egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+
+[lints]
+workspace = true

@@ -77,7 +77,7 @@ check-features:
 # the CPU painter alone (WebGL2 bundle) and with the shader (WebGPU bundle). ve_shell and ve_app for a web app on the
 # shell (PLT-23), with eframe's wgpu renderer, which the app picks.
 check-wasm:
-    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_graph -p ve_settings -p ve_i18n --features ve_settle/frame,ve_settle/serde -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_settings -p ve_i18n --features ve_settle/frame,ve_settle/serde -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_shell -p ve_app --features eframe/wgpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --features wgpu -- -D warnings

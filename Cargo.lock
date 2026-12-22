@@ -4568,6 +4568,7 @@ dependencies = [
  "ve_basics",
  "ve_bits",
  "ve_dash",
+ "ve_device",
  "ve_frame",
  "ve_graph",
  "ve_i18n",
@@ -4578,6 +4579,17 @@ dependencies = [
  "ve_theme",
  "ve_view3d",
  "ve_widget",
+]
+
+[[package]]
+name = "ve_device"
+version = "0.79.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "ve_dash",
+ "ve_i18n",
+ "ve_theme",
 ]
 
 [[package]]

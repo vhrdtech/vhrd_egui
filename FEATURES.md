@@ -55,6 +55,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_release_cli` | The `ve-release` command: writes a release's unsigned manifest (CHR-52), signs and publishes the release (CHR-56). |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
+| `ve_device` | The parts of a device panel: fold, row, steady reading, level bar, hardware switch, notice, setting row, table, states. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_demo` | Every crate's demo in one app on the `ve_app` shell, one tab per crate; the kittests built on the demos. |
 | `ve_alloc_count` | A counting global allocator, process-wide; unsafe code, as in `ve_pinch` only. |
@@ -3583,6 +3584,26 @@ goes"). A web crate: no clock, threads or files.
 - 📋 **BITS-5 wireweaver-explain-adapter**: a `Layout` from what `ww_self::explain` read (`Part`: front bits, back
   nibbles, kind, label, type, value), so `ww explain` and a WireWeaver analyzer show any message this way.
   - Lives in wire_weaver, next to `ww_self`; vhrd_egui stays free of wire_weaver.
+
+## Device panels (`DEV`)
+
+What the panel of a device (a sound card, a bus, a port, a probe) is made of (`ve_device`, README there). Every part
+draws what the app passes and hands back what the person asked for; none talks to a device. A web crate.
+
+- ✅ **DEV-1 device-panel-parts**: the parts a device panel is built from.
+  - `PanelHeader` (role badge, the app's own, a muted word at the right) and `Fold` (title, state badge, summary,
+    actions; `closed_because` holds it closed, then it returns to how the person left it).
+  - `row` (a name of 92 pt and its value), `Reading` (a formatted number and its unit that hold still, on DASH's
+    steady widths; a dash for no value), `LevelBar` (level, peak, highest peak, limit, scale).
+  - `HardwareSwitch` shows the reported state and only asks. `HardwareState`: known, unknown (On and Off both
+    offered), waiting, refused with the reason.
+  - `Notice` (tag, text, advice, button), `SettingRow` (who set it, reset, problem, reason when off),
+    `ChannelTable` (rows picked by a click, off rows keep their place), `PartState` (empty, waiting, gone,
+    unsupported), `kept` (last values faded).
+  - Three parts stay in `ve_theme`: the state badge `UiExt::badge`, `ConfirmButton` (THM-51) and `ActionButton`
+    (THM-49).
+  - Code: `ve_device/src/`, a file per part; demo page `device`. Tests: `ve_device/tests/it/behaviour.rs`,
+    snapshots of a whole panel, the form, the switch and the states in both themes (`pictures.rs`).
 
 ## Graph canvas (`GRAPH`)
 
