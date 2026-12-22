@@ -16,8 +16,11 @@ default:
 test *flags:
     {{ if flags == "--changed" { "changedtests run" } else { just_executable() + " test-all " + flags } }}
 
+# nextest runs each test in a process of its own: harnesses on parallel threads crash the Vulkan loader (PLT-13).
+# It runs no doctests, so cargo test does
 test-all:
-    cargo test --workspace
+    cargo nextest run --workspace --no-fail-fast
+    cargo test --workspace --doc
     just fuzz-smoke
 
 # The pinned nightly of the fuzz recipes
