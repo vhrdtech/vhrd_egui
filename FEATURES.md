@@ -1798,7 +1798,8 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     say what closing does.
   - The app's quit closes nothing: the windows come back at the next start.
   - Code: `ve_frame/src/dock.rs`, `ve_frame/src/menu.rs`, `ve_app/src/body.rs`.
-  - Tests: `dock::tests` (`closing_an_os_window_asks_to_close_each_of_its_widgets`); `ve_app/tests/ui.rs`
+  - Tests: `dock::tests` (`closing_an_os_window_asks_to_close_each_of_its_widgets`,
+    `a_close_counts_when_a_widget_discards_the_pass`); `ve_app/tests/ui.rs`
     (`closing_an_os_window_closes_its_widget_unless_busy`).
 - 📋 **FRM-22 drag-between-windows**: drag a tile from one OS window's grid into another's. egui_tiles drags only
   inside one `Tree`, and each OS window has a tree and a pointer of its own: the drop needs a target that the

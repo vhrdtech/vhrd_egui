@@ -445,10 +445,10 @@ impl<W> Dock<W> {
                 builder = builder.with_position(pos);
             }
             let id = self.viewport_id(slot);
-            let closed = ve_native::show_window(ctx, id, builder, |ui, class| {
+            let mut closed = false;
+            ve_native::show_window(ctx, id, builder, |ui, class| {
                 if class == egui::ViewportClass::EmbeddedWindow {
                     add(self, ui, slot);
-                    false
                 } else {
                     // The window's tiles or widget meet its edges (CHR-43).
                     let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
@@ -458,10 +458,11 @@ impl<W> Dock<W> {
                     if let Some(id) = alone {
                         self.keep_window(ui.ctx(), id);
                     }
-                    ui.ctx().input(|i| i.viewport().close_requested())
+                    // only the first pass of a frame sees the request, a discarded one too
+                    closed |= ui.ctx().input(|i| i.viewport().close_requested());
                 }
             });
-            if closed == Some(true) {
+            if closed {
                 let held = self.slots.iter();
                 let held = held.filter(|s| s.frame.placement.viewport == slot);
                 picked.extend(held.map(|s| (s.id, FrameAction::Close)));
@@ -724,7 +725,16 @@ mod tests {
     }
 
     /// Shows the dock's OS windows as eframe would; those in `closing` are asked to close.
-    fn show(dock: &mut Dock<&str>, closing: &[ViewportSlot]) -> Vec<(SlotId, FrameAction)> {
+    fn show(dock: &mut Dock<&'static str>, closing: &[ViewportSlot]) -> Vec<(SlotId, FrameAction)> {
+        show_with(dock, closing, |_, _, _| {})
+    }
+
+    /// [`show`] with something in the windows.
+    fn show_with(
+        dock: &mut Dock<&'static str>,
+        closing: &[ViewportSlot],
+        mut add: impl FnMut(&mut Dock<&'static str>, &mut Ui, ViewportSlot),
+    ) -> Vec<(SlotId, FrameAction)> {
         let ctx = egui::Context::default();
         ctx.set_embed_viewports(false);
         egui::Context::set_immediate_viewport_renderer(|ctx, mut window| {
@@ -746,7 +756,7 @@ mod tests {
         }
         let mut picked = Vec::new();
         ctx.run_ui(input, |ui| {
-            picked = dock.show_viewports(ui.ctx(), "app", |_, _, _| {});
+            picked = dock.show_viewports(ui.ctx(), "app", &mut add);
         })
         .drop_without_applying_deltas();
         picked
@@ -771,6 +781,23 @@ mod tests {
         assert_eq!(show(&mut dock, &[ViewportSlot(2)]), [close(alone)]);
         // quitting closes the main window: the others are for the next start
         assert_eq!(show(&mut dock, &[ViewportSlot::MAIN]), []);
+    }
+
+    /// egui hands the events only to the first pass of a frame, and runs another when a widget asks for it.
+    #[test]
+    fn a_close_counts_when_a_widget_discards_the_pass() {
+        let mut dock = Dock::new();
+        let [a, _main] = ["a", "b"].map(|w| dock.add(w));
+        dock.apply(a, FrameAction::OwnWindow);
+        let mut passes = 0;
+        let picked = show_with(&mut dock, &[ViewportSlot(1)], |_, ui, _| {
+            passes += 1;
+            if passes == 1 {
+                ui.ctx().request_discard("a widget measured itself");
+            }
+        });
+        assert_eq!(passes, 2);
+        assert_eq!(picked, [(a, FrameAction::Close)]);
     }
 
     #[test]

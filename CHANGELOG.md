@@ -23,6 +23,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - A window moved to a hidden workspace no longer freezes the app and its other windows (PLT-24).
+- Closing an OS window closes its widgets also when a widget discards that pass (FRM-25).
 - `ve-release sign` of a release signed before says so and stops; it no longer asks or uploads again (CHR-56).
 
 ## [0.82.0] - 2026-12-23
