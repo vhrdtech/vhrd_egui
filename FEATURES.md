@@ -3969,8 +3969,10 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - All output comes before `Sink::ended`, which says the exit code or the signal.
   - `Pty::end`, also on drop: a hang-up, then after `GRACE` (3 s) a kill of the program and its group.
   - A `conpty.dll` in `PATH` outside the app's folder is refused by name (Windows).
-  - Missing: the kill after `GRACE`, the check of `conpty.dll`, a bound on bytes a program does not take, a run on macOS
-    and Windows (Windows compiles).
+  - Children left in the program's group end the same way, also when it exits by itself. One that made a session or
+    group of its own stays.
+  - Bytes that a program does not take are bounded at `WAITING_MAX` (4 MiB).
+  - Missing: a run on macOS and Windows (Windows compiles).
   - Code: `ve_pty/src/`. Tests: `ve_pty/tests/it/programs.rs` (real shell scripts).
 - ✅ **TERM-6 terminal-demo**: the page `cargo run -p ve_demo -- --page terminal`: a recorded screen with every kind of
   text, and on a click the person's shell.

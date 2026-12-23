@@ -83,10 +83,19 @@ struct Waiting(AtomicUsize);
 impl Waiting {
     /// Counts `count` more bytes; `false` when there is no room for all of them.
     fn add(&self, count: usize) -> bool {
-        let grown = |waiting: usize| waiting.checked_add(count).filter(|sum| *sum <= WAITING_MAX);
-        self.0
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, grown)
-            .is_ok()
+        let mut waiting = self.0.load(Ordering::Relaxed);
+        loop {
+            let Some(grown) = waiting.checked_add(count).filter(|sum| *sum <= WAITING_MAX) else {
+                return false;
+            };
+            match self
+                .0
+                .compare_exchange_weak(waiting, grown, Ordering::Relaxed, Ordering::Relaxed)
+            {
+                Ok(_) => return true,
+                Err(now) => waiting = now,
+            }
+        }
     }
 
     /// `count` bytes are gone.
