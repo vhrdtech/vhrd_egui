@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn a_drag_past_the_edge_from_the_last_row_is_no_click() {
-        for y in [95.0, -15.0] {
+        for y in [95.0_f32, -15.0] {
             let mut pointer = Pointer::default();
             pointer.down(pos2(12.0, y.clamp(5.0, 75.0)), PRIMARY, now());
             let act = pointer.moved(pos2(12.0, y), now());
