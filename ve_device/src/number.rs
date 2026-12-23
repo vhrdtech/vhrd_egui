@@ -83,7 +83,7 @@ impl Number {
         unit: impl Tree<'static> + Send + Sync + 'static,
         milli_decimals: i8,
     ) -> Self {
-        let decimals = Decimals::Step {
+        let decimals = Decimals::DownTo {
             step: -3 - milli_decimals,
             most: 3,
         };
@@ -111,13 +111,13 @@ impl Number {
         prefix: Prefix,
         decimals: u8,
     ) -> Self {
-        let field = Field::live(Decimals::Fixed(decimals)).prefix(prefix);
+        let field = Field::live(Decimals::Places(decimals)).prefix(prefix);
         Self::from(Reading::new(field, value, unit))
     }
 
     /// A whole number of something: `Number::count(Some(115_200), "baud")`.
     pub fn count(value: Option<i64>, unit: &str) -> Self {
-        let field = Field::live(Decimals::Fixed(0)).sign(SignPlace::WhenNegative);
+        let field = Field::live(Decimals::Places(0)).sign(SignPlace::WhenNegative);
         Self::from(Reading::plain(field, value, unit))
     }
 

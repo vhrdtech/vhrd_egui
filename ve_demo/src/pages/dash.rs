@@ -24,10 +24,10 @@ use ve_dash::{
 use ve_frame::{FrameState, WidgetFrame};
 
 /// How the round trips are written: in ms, whatever they are.
-const RTT: Field = Field::live(Decimals::Fixed(1))
+const RTT: Field = Field::live(Decimals::Places(1))
     .prefix(Prefix::Milli)
     .sign(SignPlace::WhenNegative);
-const FPS: Field = Field::live(Decimals::Fixed(0)).sign(SignPlace::WhenNegative);
+const FPS: Field = Field::live(Decimals::Places(0)).sign(SignPlace::WhenNegative);
 
 struct Node {
     name: &'static str,

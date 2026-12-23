@@ -22,7 +22,7 @@ const BELOW: f32 = 5.0;
 /// How far one arrow key moves the mark, as a share of the scale.
 const STEP: f64 = 0.02;
 /// How a value is written where the caller doesn't say.
-const PLAIN: Field = Field::live(Decimals::Fixed(2)).sign(SignPlace::WhenNegative);
+const PLAIN: Field = Field::live(Decimals::Places(2)).sign(SignPlace::WhenNegative);
 
 /// A live value over its last seconds, in the unit of the scale.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

@@ -13,7 +13,7 @@ use exact_units::units::{Ampere, Second};
 use ve_dash::{ActionChip, Reading, Readout, StatTile, Theme, reset_steady};
 
 const CURRENT: Field = Field::live(Decimals::significant(4));
-const TIME: Field = Field::live(Decimals::Step { step: -6, most: 3 });
+const TIME: Field = Field::live(Decimals::DownTo { step: -6, most: 3 });
 
 /// Where the painted texts are that `has` picks: their left and right edges.
 fn edges(h: &Harness, has: impl Fn(&str) -> bool) -> (f32, f32) {
@@ -115,7 +115,7 @@ fn reset_steady_forgets_a_width() {
     let value = Rc::new(Cell::new(123_456.0));
     let seen = value.clone();
     let mut h = Harness::new_ui(move |ui| {
-        let plain = Reading::plain(Field::live(Decimals::Fixed(0)), Some(seen.get()), "");
+        let plain = Reading::plain(Field::live(Decimals::Places(0)), Some(seen.get()), "");
         ui.add(Readout::new("count", plain));
     });
     h.run();

@@ -24,7 +24,7 @@ const POINT_SPACE: char = '\u{2008}';
 /// use exact_units::units::Second;
 /// use ve_dash::Reading;
 ///
-/// const RTT: Field = Field::live(Decimals::Step { step: -6, most: 3 }).sign(SignPlace::WhenNegative);
+/// const RTT: Field = Field::live(Decimals::DownTo { step: -6, most: 3 }).sign(SignPlace::WhenNegative);
 /// assert_eq!(Reading::new(RTT, Some(4.2e-3), Second::EXPR).to_string(), "4.200 ms");
 /// assert_eq!(Reading::new(RTT, None::<f64>, Second::EXPR).to_string(), "– s");
 /// ```
@@ -70,7 +70,7 @@ impl Reading {
     /// sets them anew.
     pub fn range(mut self, lo: impl Into<Value>, hi: impl Into<Value>) -> Self {
         let (lo, hi) = (lo.into(), hi.into());
-        self.range = (!size(lo).is_nan() && !size(hi).is_nan()).then_some((lo, hi));
+        self.range = (!magnitude(lo).is_nan() && !magnitude(hi).is_nan()).then_some((lo, hi));
         self
     }
 
@@ -78,7 +78,7 @@ impl Reading {
     /// no value before the first. With 1 mA, noise around zero stays `0.0 mA`. For a field without a prefix and a
     /// reading without a range, which have one for every value.
     pub fn least(mut self, least: impl Into<Value>) -> Self {
-        self.least = Some(least.into()).filter(|x| !size(*x).is_nan());
+        self.least = Some(least.into()).filter(|x| !magnitude(*x).is_nan());
         self
     }
 
@@ -126,7 +126,7 @@ impl Reading {
             if *held == Held::new() {
                 self.unit.show(&field, held, Some(least));
             }
-            let is_less = |x| size(x) > 0.0 && size(x) < size(least);
+            let is_less = |x| magnitude(x) > 0.0 && magnitude(x) < magnitude(least);
             if self.value.is_some_and(is_less) {
                 field = field.prefix(self.unit.prefix_for(least));
             }
@@ -304,7 +304,7 @@ fn parts<U: Tree<'static>>(text: &FieldText<'_, U>) -> (String, String) {
 }
 
 /// How far `x` is from zero.
-fn size(x: Value) -> f64 {
+fn magnitude(x: Value) -> f64 {
     match x {
         Value::Float(x) => x.to_f64().abs(),
         Value::Exact(x) => x.to_f64().abs(),
@@ -328,7 +328,7 @@ mod tests {
 
     use super::*;
 
-    const LIVE: Field = Field::live(Decimals::Step { step: -4, most: 3 });
+    const LIVE: Field = Field::live(Decimals::DownTo { step: -4, most: 3 });
 
     /// What one place writes for one reading after the other.
     fn written(readings: impl IntoIterator<Item = Reading>) -> Vec<ReadingText> {
@@ -394,14 +394,14 @@ mod tests {
     #[test]
     fn another_unit_or_field_starts_anew() {
         let volts = Reading::new(LIVE, Some(1.1), Volt::EXPR);
-        let fine = Field::live(Decimals::Fixed(1));
+        let fine = Field::live(Decimals::Places(1));
         let texts = said([amps(0.9), volts, Reading::new(fine, Some(1.1), Volt::EXPR)]);
         assert_eq!(texts[1..], ["1.100 V", "1.1 V"], "no margin from the amps");
     }
 
     #[test]
     fn a_plain_number_has_its_word_and_no_prefix() {
-        let field = Field::live(Decimals::Fixed(0)).sign(SignPlace::WhenNegative);
+        let field = Field::live(Decimals::Places(0)).sign(SignPlace::WhenNegative);
         let plain = |x: Option<i64>| Reading::plain(field, x, "baud");
         let texts = written([plain(Some(3_000_000)), plain(None)]);
         assert_eq!(texts[0].to_string(), "3\u{2009}000\u{2009}000 baud");
@@ -412,7 +412,7 @@ mod tests {
 
     #[test]
     fn a_still_number_ends_before_the_decimals_it_lacks() {
-        let card = Field::still(Decimals::Fixed(3));
+        let card = Field::still(Decimals::Places(3));
         let secs = |x| Reading::new(card, Some(x), Second::EXPR);
         let texts = written([1.234, 1.2].map(secs));
         assert_eq!((texts[1].digits(), texts[1].tail_cells), ("1.2", 2));
