@@ -123,6 +123,8 @@ struct Target {
 
 /// The GPU state of one view.
 pub struct Gpu {
+    /// Whose device it is: wgpu tells devices apart only within one instance.
+    instance: wgpu::Instance,
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: Arc<egui::mutex::RwLock<egui_wgpu::Renderer>>,
@@ -289,6 +291,7 @@ impl Gpu {
         let edges = GrowBuffer::new(&device, "ve_view3d edges", wgpu::BufferUsages::VERTEX);
         Self {
             max_size: device.limits().max_texture_dimension_2d,
+            instance: rs.instance.clone(),
             device,
             queue: rs.queue.clone(),
             renderer: rs.renderer.clone(),
@@ -314,7 +317,7 @@ impl Gpu {
     /// Shows the picture in another window's renderer: its texture goes from the old one to the new one. `false`,
     /// with nothing done: the window is on another device, where none of this exists.
     pub fn move_to(&mut self, rs: &egui_wgpu::RenderState) -> bool {
-        if self.device != rs.device {
+        if self.instance != rs.instance || self.device != rs.device {
             return false;
         }
         self.free_texture();
