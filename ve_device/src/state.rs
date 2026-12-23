@@ -114,12 +114,12 @@ impl State {
     }
 
     /// Drawn without colour: nothing live stands behind the part.
-    pub(crate) fn is_dim(&self) -> bool {
+    pub fn is_dim(&self) -> bool {
         matches!(self, Self::Unread(_) | Self::NotNow(_) | Self::Gone(_))
     }
 
     /// The word the state puts on the part, where it has one.
-    pub(crate) fn word(&self) -> Option<&str> {
+    pub fn word(&self) -> Option<&str> {
         match self {
             Self::Busy { word, .. } | Self::Warning { word, .. } | Self::Trouble { word, .. } => {
                 Some(word)
@@ -129,7 +129,7 @@ impl State {
     }
 
     /// Why it is so, for the tooltip.
-    pub(crate) fn why(&self) -> Option<&str> {
+    pub fn why(&self) -> Option<&str> {
         match self {
             Self::Unread(why)
             | Self::NotNow(why)

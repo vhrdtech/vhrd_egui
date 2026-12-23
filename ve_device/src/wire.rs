@@ -40,11 +40,16 @@ pub enum Flow {
 
 impl Flow {
     fn color(self, look: &Look) -> Color32 {
+        self.tint(&look.t)
+    }
+
+    /// Its colour in the theme of `tokens`, for a picture that draws its own wires.
+    pub fn tint(self, tokens: &ve_theme::Tokens) -> Color32 {
         match self {
-            Self::Live => look.t.colors.good,
-            Self::Carries(kind) => kind.color(&look.t),
-            Self::Idle => look.t.colors.line_strong,
-            Self::Trouble => look.t.colors.crit,
+            Self::Live => tokens.colors.good,
+            Self::Carries(kind) => kind.color(tokens),
+            Self::Idle => tokens.colors.line_strong,
+            Self::Trouble => tokens.colors.crit,
         }
     }
 }
