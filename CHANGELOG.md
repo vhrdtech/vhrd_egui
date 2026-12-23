@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_device`: `Kind::ink`, a kind's colour for a word (THM-60).
+
+### Changed
+
+- `ve_device`: `Kind::color` reaches 3:1 on a panel in the light theme too (THM-60).
+
 ## [0.80.0] - 2026-12-23
 
 ### Added

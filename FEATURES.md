@@ -1368,7 +1368,9 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     `transport_page_*`. Refs: P2605#22dec-1056b.
 - ✅ **THM-60 kind-colours**: `Palette::kinds` (`Kinds`): one colour per kind of measured value (voltage, current,
   power, data, side band, contract, header, level), in dark and light; `Palette::wash`: the neutral ground of a pick.
-  - Code: `ve_theme/src/tokens.rs`. Used by `ve_device::Kind` (DEV-2).
+  - `ve_device::Kind` paints with them: `color` for a mark (3:1 on a panel), `ink` for a word (4.5:1); the token gives
+    way toward the text only where it falls short (light: current and data).
+  - Code: `ve_theme/src/tokens.rs`, `ve_device/src/kind.rs` (test `every_kind_stands_off_the_panel`).
 - ✅ **THM-61 brand-red-marks**: brand red is a thin mark of what is picked and where the person is, never the fill of a
   state; the one main action keeps its red fill. The rule: docs/ux-guide.md.
   - Green (`good`): a `Switch` and a check box that are on, `StateMark::Live`, the recording light of the bottom bar.

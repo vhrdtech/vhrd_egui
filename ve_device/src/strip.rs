@@ -242,7 +242,11 @@ impl<'a> StripSwitch<'a> {
                 });
                 let at = rect.left_center() + vec2(18.0, 0.0);
                 look.sign(ui.painter(), at, kind.sign(), live);
-                let ink = tone.unwrap_or(if is_live { live } else { look.quiet() });
+                let ink = tone.unwrap_or(if is_live {
+                    kind.ink(&look.t)
+                } else {
+                    look.quiet()
+                });
                 let at = rect.right_center() - vec2(8.0, 0.0);
                 look.text(ui, at, Align2::RIGHT_CENTER, &word, (Font::Word, ink));
             } else {
@@ -350,23 +354,24 @@ impl Widget for StripTag<'_> {
             State::Unread(_) => NOTHING,
             _ => state.word().unwrap_or(self.word),
         };
-        let live = |idle: Color32| {
+        let live = |used: Color32, idle: Color32| {
             look.tone(state)
                 .unwrap_or(if self.is_used && !state.is_dim() {
-                    self.kind.color(&look.t)
+                    used
                 } else {
                     idle
                 })
         };
         let at = rect.left_center() + vec2(18.0, 0.0);
-        look.sign(ui.painter(), at, self.kind.sign(), live(look.dim()));
+        let mark = live(self.kind.color(&look.t), look.dim());
+        look.sign(ui.painter(), at, self.kind.sign(), mark);
         let at = rect.right_center() - vec2(8.0, 0.0);
         look.text(
             ui,
             at,
             Align2::RIGHT_CENTER,
             word,
-            (Font::Word, live(look.quiet())),
+            (Font::Word, live(self.kind.ink(&look.t), look.quiet())),
         );
         hairline(ui, &look, rect);
         self.base
