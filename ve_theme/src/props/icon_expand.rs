@@ -131,7 +131,7 @@ impl Widget for IconExpandButton {
                 fill = fill.lerp_to_gamma(c.text, 0.28);
             }
             let ink = c.text.lerp_to_gamma(t.on(c.primary), e);
-            let edge = if base.has_focus() {
+            let edge = if crate::shows_focus(&base) {
                 c.focus
             } else {
                 Color32::TRANSPARENT.lerp_to_gamma(c.primary, e)

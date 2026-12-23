@@ -28,7 +28,7 @@ something.
 | `Warning` | Amber, with a word or a sign | It works, but somebody must look at it |
 | `Trouble` | The red of trouble, with a word or a sign | It does not work. A click may try again |
 
-A pale ground shows what the pointer is on, and a thin red outline shows where the keyboard is.
+A pale ground shows what the pointer is on, and a thin neutral outline shows where the keyboard is, only while the keyboard is in use.
 
 ## A control asks, and the device answers
 

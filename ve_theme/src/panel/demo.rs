@@ -356,7 +356,7 @@ impl PanelGallery {
                         p,
                         head,
                         0,
-                        t.colors.focus.gamma_multiply(t.chrome.flash * flash),
+                        t.colors.primary.gamma_multiply(t.chrome.flash * flash),
                     );
                     fill(
                         p,

@@ -54,7 +54,7 @@ pub(crate) fn paint(
             painter,
             Rect::from_min_max(pos2(x, plate.min.y), pos2(x + t.stroke.thick, plate.max.y)),
         );
-        shapes.push(RectShape::filled(bar, CornerRadius::ZERO, t.colors.focus).into());
+        shapes.push(RectShape::filled(bar, CornerRadius::ZERO, t.colors.primary).into());
     }
     painter.set(slot, Shape::Vec(shapes));
 }

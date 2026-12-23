@@ -29,8 +29,10 @@ pub struct SegmentLook {
     pub ink_rest: Color32,
     /// The ink of what is off.
     pub ink_off: Color32,
-    /// The underline of what is on, and the keyboard focus.
+    /// The underline of what is on.
     pub accent: Color32,
+    /// The ring of the keyboard focus: neutral.
+    pub focus: Color32,
     /// The neutral ground under what is on.
     pub wash: Color32,
     /// The family of the texts.
@@ -53,7 +55,8 @@ impl SegmentLook {
             ink_act: c.text.lerp_to_gamma(c.text_muted, 0.4),
             ink_rest: c.text_muted,
             ink_off: c.text_muted.gamma_multiply(0.7),
-            accent: c.focus,
+            accent: c.primary,
+            focus: c.focus,
             wash: c.wash,
             text: t.type_scale.body.font_id().family,
             digits: t.type_scale.monospace.font_id().family,

@@ -452,7 +452,7 @@ impl Touched {
         if response.hovered() {
             self.hovered = Some(Part::Node(at));
         }
-        if response.has_focus() {
+        if ve_theme::shows_focus(&response) {
             self.focused = Some(Part::Node(at));
         }
         response.on_hover_ui(|ui| {
@@ -522,7 +522,7 @@ impl Touched {
         if response.hovered() {
             self.hovered = Some(Part::Edge(at));
         }
-        if response.has_focus() {
+        if ve_theme::shows_focus(&response) {
             self.focused = Some(Part::Edge(at));
         }
         match switch {

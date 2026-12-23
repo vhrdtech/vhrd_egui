@@ -364,7 +364,7 @@ impl View3d {
         let rect = Rect::from_min_size(Pos2::ZERO, size.max(vec2(1.0, 1.0)));
         let projector = self.projector(rect);
         let visuals = ctx.global_style().visuals.clone();
-        let looks = (&visuals, Tokens::of(ctx, ctx.theme()).colors.focus);
+        let looks = (&visuals, Tokens::of(ctx, ctx.theme()).colors.primary);
         let tex = self.render(ctx.pixels_per_point(), looks, rect, &projector)?;
         let view = self.gpu.as_ref()?.picture()?;
         Some((tex, view))
@@ -478,7 +478,7 @@ impl View3d {
         tint: Color32,
     ) {
         let visuals = ui.visuals().clone();
-        let looks = (&visuals, Tokens::of_ui(ui).colors.focus);
+        let looks = (&visuals, Tokens::of_ui(ui).colors.primary);
         match self.render(ui.ctx().pixels_per_point(), looks, rect, projector) {
             Some(tex) => {
                 painter.image(
@@ -574,7 +574,7 @@ impl View3d {
 
     fn paint_marks(&self, ui: &Ui, painter: &egui::Painter, projector: &Projector) {
         let visuals = ui.visuals();
-        let accent = Tokens::of_ui(ui).colors.focus;
+        let accent = Tokens::of_ui(ui).colors.primary;
         let bg = visuals.extreme_bg_color.gamma_multiply(0.85);
         let font = FontId::proportional(12.0);
         for mark in &self.marks {

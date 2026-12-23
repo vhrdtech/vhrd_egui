@@ -32,7 +32,7 @@ pub(crate) fn fills<S>(h: &Harness<'_, S>) -> Vec<(Rect, Color32)> {
 }
 
 /// The rectangles edged in `color`.
-fn edges<S>(h: &Harness<'_, S>, color: Color32) -> Vec<Rect> {
+pub(crate) fn edges<S>(h: &Harness<'_, S>, color: Color32) -> Vec<Rect> {
     let mut out = Vec::new();
     for clipped in &h.output().shapes {
         walk(&clipped.shape, &mut |s| {
@@ -67,7 +67,7 @@ fn texts_in<S>(h: &Harness<'_, S>, colors: &[Color32]) -> Vec<String> {
     out
 }
 
-fn harness<S: 'static>(
+pub(crate) fn harness<S: 'static>(
     theme: Theme,
     state: S,
     add: impl FnMut(&mut Ui, &mut S) + 'static,
@@ -164,9 +164,9 @@ fn the_scroll_bar_of_a_list_is_neutral() {
     }
 }
 
-/// The field that has the keyboard keeps its thin red edge although picked text is neutral.
+/// The field that is typed in has a thin neutral edge, also after a click.
 #[test]
-fn a_field_with_the_keyboard_has_a_red_edge() {
+fn a_field_with_the_keyboard_has_a_neutral_edge() {
     for theme in [Theme::Dark, Theme::Light] {
         let mut h = harness(theme, String::new(), |ui, filter| {
             let _ = TextField::new("bench").label("Name").show(ui);
@@ -174,18 +174,19 @@ fn a_field_with_the_keyboard_has_a_red_edge() {
             ui.ctx()
                 .accesskit_node_builder(field.id, |node| node.set_label("Filter"));
         });
-        let red = Tokens::of(&h.ctx, theme).colors.focus;
+        let c = Tokens::of(&h.ctx, theme).colors;
         for name in ["Name", "Filter"] {
-            h.get_by_label(name).focus();
+            h.get_by_label(name).click();
             h.run();
             let field = h.get_by_label(name);
             assert!(field.accesskit_node().is_focused(), "{name}");
             let around = field.rect().expand(3.0);
-            let marked = edges(&h, red);
-            assert!(
-                marked.iter().any(|r| around.contains_rect(*r)),
-                "{theme:?}: {name}"
-            );
+            let has = |color| {
+                let marked = edges(&h, color);
+                marked.iter().any(|r| around.contains_rect(*r))
+            };
+            assert!(has(c.focus), "{theme:?}: {name}");
+            assert!(!has(c.primary), "{theme:?}: {name}");
         }
     }
 }

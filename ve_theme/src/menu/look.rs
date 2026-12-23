@@ -13,6 +13,11 @@ pub(crate) const OFF_OPACITY: f32 = 0.36;
 /// two words fits its column.
 const LABEL_SIZE: f32 = 12.0;
 
+/// How far the outline of a swatch reaches past it, points; half the gap to the next one where that is less.
+const SWATCH_RISE: f32 = 1.0;
+/// Between the outline of the chosen swatch and its colour, points.
+const SWATCH_ROOM: f32 = 1.0;
+
 /// What the parts paint with.
 pub(crate) struct Look {
     pub(crate) tokens: Arc<Tokens>,
@@ -95,9 +100,37 @@ impl Look {
         Stroke::new(self.tokens.stroke.thin, color)
     }
 
-    /// The ring of the part that has the keyboard.
+    /// How the swatch at `at` stands in its row, `gap` from its neighbours: where its colour goes, and the outline to
+    /// draw around it. The chosen one has a neutral outline with room to its colour, so the mark reads on any colour
+    /// and never touches a neighbour.
+    pub(crate) fn swatch(
+        &self,
+        at: Rect,
+        gap: f32,
+        chosen: bool,
+        r: Option<&Response>,
+    ) -> (Rect, Option<(Rect, Stroke)>) {
+        let around = at.expand((gap * 0.5).clamp(0.0, SWATCH_RISE));
+        let stroke = if r.is_some_and(crate::shows_focus) {
+            Stroke::new(self.edge_width(), self.tokens.colors.focus)
+        } else if chosen {
+            Stroke::new(self.tokens.stroke.medium, self.ink)
+        } else if r.is_some_and(Response::hovered) {
+            self.thin(self.muted)
+        } else {
+            return (at, None);
+        };
+        let inside = if chosen {
+            around.shrink(stroke.width + SWATCH_ROOM)
+        } else {
+            at
+        };
+        (inside, Some((around, stroke)))
+    }
+
+    /// The ring of the part the keyboard is on.
     pub(crate) fn focus_ring(&self, painter: &Painter, rect: Rect, radius: u8, r: &Response) {
-        if r.has_focus() {
+        if crate::shows_focus(r) {
             painter.rect_stroke(
                 rect,
                 radius,

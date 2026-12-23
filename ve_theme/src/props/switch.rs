@@ -191,7 +191,7 @@ impl Widget for Switch<'_> {
             ),
             StrokeKind::Inside,
         );
-        if r.has_focus() && enabled {
+        if enabled && crate::shows_focus(&r) {
             p.rect_stroke(
                 track.expand(t.stroke.thick),
                 CornerRadius::same(radius + t.stroke.thick as u8),
@@ -323,7 +323,7 @@ impl Widget for Checkbox<'_> {
             checked: on && !self.indeterminate,
             indeterminate: self.indeterminate,
             enabled,
-            focused: r.has_focus(),
+            focused: crate::shows_focus(&r),
             hover: motion::fade(ui, r.id.with("hover"), enabled && r.hovered()),
             press: press(ui, &r, enabled),
         };

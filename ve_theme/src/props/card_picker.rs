@@ -228,7 +228,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
                 marker,
                 radius,
                 t.colors.wash,
-                Stroke::new(t.stroke.medium, t.colors.focus),
+                Stroke::new(t.stroke.medium, t.colors.primary),
                 StrokeKind::Inside,
             );
         }
@@ -238,7 +238,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
             let resp = &responses[i];
             let is_selected = selected == Some(i);
             self::paint_card(ui, &t, card, r, on[i], is_selected, card_id(i));
-            if resp.has_focus() {
+            if crate::shows_focus(resp) {
                 ui.painter().rect_stroke(
                     r,
                     radius,
@@ -419,7 +419,7 @@ fn paint_card<T>(
     } else {
         t.colors.line
     };
-    let disc = if on { t.colors.focus } else { ring };
+    let disc = if on { t.colors.primary } else { ring };
     if k < 1.0 {
         painter.circle_stroke(c, RADIO_RADIUS - 0.5, Stroke::new(t.stroke.medium, ring));
     }

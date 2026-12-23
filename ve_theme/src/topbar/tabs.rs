@@ -468,11 +468,19 @@ fn tab(
     let mut p = cx.pixels();
     if focused {
         p.rounded(rect, radius, c.bg);
-        p.outline(rect, radius, if r.has_focus() { c.focus } else { c.line });
+        p.outline(
+            rect,
+            radius,
+            if crate::shows_focus(&r) {
+                c.focus
+            } else {
+                c.line
+            },
+        );
     } else if r.hovered() {
         p.rounded(rect, radius, c.hover);
     }
-    if r.has_focus() && !focused {
+    if !focused && crate::shows_focus(&r) {
         p.outline(rect, radius, c.focus);
     }
     if let Some(band) = d.color {

@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve-release sign`: `--key-database` or `--key-database-env`, `--key-entry` and `--key-attachment` read the key from KeePassXC (CHR-56).
 - `ve-release sign`: `--yes` publishes without the question, for scripts (CHR-56).
 - `ve_basics`: `RepaintOwner` and `Repainter`, a thread's wake of the window that never keeps the egui context (BAS-20).
+- `ve_theme::shows_focus`: whether a widget draws the ring of the keyboard focus (THM-65).
+- `StopSlider::stops_off`: single stops off in the list of a slider's value, each with its reason (THM-66).
 
 ### Changed
 
@@ -19,10 +21,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `Repainter` and `calls::waker` wake only while a shell or a `RepaintOwner` lives; without one, a warning is logged (BAS-20).
 - `ve_dash`: a `BottomBar` without a shell needs a `RepaintOwner` for its jobs and messages to wake the window (BAS-20).
 - `egui_app_skill`: generated apps are told to wake from threads with `shell.repainter()`; upgrade: replace `ctx` clones in threads (PLT-2).
+- **Breaking:** `ve_theme`: `Palette::focus` is neutral; what marks a pick, a link or the text cursor takes `primary` (THM-65).
+- **Breaking:** `ve_theme`: `SegmentLook` has a `focus`, the colour of the keyboard's ring (THM-65).
+- The ring of the keyboard focus is thin and neutral, and a mouse click shows none, in every widget (THM-65).
+- `StopSlider` and `LevelBar` move only by their handle; the slider's value opens a list of its stops (THM-66).
+- `Segments::fill_width` gives every segment one width; one with longer words keeps them whole (THM-68).
 
 ### Fixed
 
 - Closing an app no longer crashes in libEGL now and then: no thread keeps the egui context (BAS-20).
+- `ColorRow`: the gaps are even, and the picked colour has a neutral outline off its neighbours (THM-67).
 
 ## [0.81.0] - 2026-12-23
 

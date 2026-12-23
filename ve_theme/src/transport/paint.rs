@@ -167,8 +167,8 @@ impl Pen<'_> {
             crate::paint_disabled_hatch(self.painter, &tokens, rect, 0.0, &[label]);
             look.ink_off
         };
-        if r.has_focus() {
-            paint_focus(self.painter, rect, CornerRadius::ZERO, look.accent);
+        if crate::shows_focus(&r) {
+            paint_focus(self.painter, rect, CornerRadius::ZERO, look.focus);
         }
         let r = crate::Tip::new(info.label.as_deref().unwrap_or_default())
             .key(&text.key)

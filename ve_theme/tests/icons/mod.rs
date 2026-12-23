@@ -83,7 +83,7 @@ fn theme_switch_retints_without_rasterising() {
     let d = ve_theme::Tokens::dark();
     assert_eq!(
         dark.iter().map(|t| t.1).collect::<Vec<_>>(),
-        [d.colors.text, d.colors.focus, d.colors.text_muted],
+        [d.colors.text, d.colors.primary, d.colors.text_muted],
         "can-frame paints ink, accent, muted in that order"
     );
 
@@ -93,7 +93,7 @@ fn theme_switch_retints_without_rasterising() {
     let l = ve_theme::Tokens::light();
     assert_eq!(
         light.iter().map(|t| t.1).collect::<Vec<_>>(),
-        [l.colors.text, l.colors.focus, l.colors.text_muted]
+        [l.colors.text, l.colors.primary, l.colors.text_muted]
     );
     assert_eq!(
         dark.iter().map(|t| t.0).collect::<Vec<_>>(),

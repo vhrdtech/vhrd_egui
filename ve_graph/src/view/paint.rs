@@ -155,7 +155,7 @@ impl Geometry {
                 Stroke::new(width, color.gamma_multiply(0.7)),
             );
             if selected == Some(&item) {
-                painter.circle_stroke(at, rad + 3.0, Stroke::new(2.0, look.focus));
+                painter.circle_stroke(at, rad + 3.0, Stroke::new(2.0, look.pick));
             }
             painter.text(
                 at - vec2(0.0, rad + 2.0),
@@ -177,7 +177,7 @@ impl Geometry {
             if is_selected {
                 painter.add(Shape::line(
                     line.clone(),
-                    Stroke::new(width + 4.0, look.focus),
+                    Stroke::new(width + 4.0, look.pick),
                 ));
             }
             let stroke = Stroke::new(width, color);
@@ -229,7 +229,7 @@ impl Geometry {
             }
             let item = Item::Node(node.id.clone());
             if selected == Some(&item) {
-                painter.circle_stroke(at, rad + 4.0, Stroke::new(2.0, look.focus));
+                painter.circle_stroke(at, rad + 4.0, Stroke::new(2.0, look.pick));
             } else if lit == Some(&item) {
                 painter.circle_stroke(at, rad + 3.0, Stroke::new(1.5, look.text));
             }
@@ -258,7 +258,7 @@ pub(super) struct Look {
     edge: Color32,
     cluster: Color32,
     text: Color32,
-    focus: Color32,
+    pick: Color32,
     bg: Color32,
     surface: Color32,
     font: FontId,
@@ -276,7 +276,7 @@ impl Look {
             edge: c.line_strong,
             cluster: c.text_muted,
             text: c.text,
-            focus: c.focus,
+            pick: c.primary,
             bg: c.bg,
             surface: c.surface,
             font: TextStyle::Small.resolve(ui.style()),
