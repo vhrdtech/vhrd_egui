@@ -596,8 +596,7 @@ fn contents<K: RowKey>(
     if let Some(icon) = &row.icon {
         let side = t.chrome.icon;
         let icon_ink = if row.selected && ink == Ink::Normal {
-            // the picked row's icon in the accent, kept visible on the plate
-            crate::contrast::ensure_contrast(t.colors.primary, t.colors.selection, color, 3.0)
+            color
         } else {
             t.colors.text_muted
         };

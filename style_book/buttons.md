@@ -14,7 +14,8 @@ level: basic
 --8<-- "ve_demo/tests/it/style_book/design.rs:buttons"
 ```
 
-Use an [`ActionButton`] for one action. A view has at most one prominent button. A button that cannot work now stays
+Use an [`ActionButton`] for one action. A view has at most one prominent button, and it is never
+Save: a Save is plain. A button that cannot work now stays
 where it is, hatched, and says why on hover.
 
 ## Words

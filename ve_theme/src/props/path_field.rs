@@ -594,7 +594,7 @@ impl<'a> PathField<'a> {
             painter.rect_filled(
                 cell.shrink(t.space.xs),
                 CornerRadius::same(t.radius.s),
-                t.colors.focus.gamma_multiply(0.12),
+                t.colors.hover,
             );
         }
         let ink = if hot {

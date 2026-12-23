@@ -285,6 +285,7 @@ impl<'a> FieldTable<'a> {
                         .desired_width(chars as f32 * char_w),
                 )
                 .on_disabled_hover_text(why_not.unwrap_or_default());
+            ve_theme::props::focus_edge(ui, &r, tokens.colors.focus);
             if r.changed() {
                 ui.data_mut(|d| d.insert_temp(text_id, text.clone()));
             }

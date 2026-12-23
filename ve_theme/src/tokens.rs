@@ -15,7 +15,8 @@
 //! - `text_muted` in light is #666666 (brand #6e6e6e) so it stays AA on `surface` too.
 //! - Brand red (`primary`, `focus`) marks what is picked and where the person is: a thin line, an
 //!   edge, a ring; and it fills the one main action. It never fills a state: what is on or live is `good`, what is
-//!   under way is `status.info`, and what is picked stands on the neutral `wash` or `selection`. `crit` / danger is a
+//!   under way is `status.info`, and what is picked stands on the neutral `wash` or `selection`, its text and icon in
+//!   the text colour. Links (`hyperlink_color`) are the one red text. `crit` / danger is a
 //!   crimson apart from it (`error_and_warning_are_apart_from_brand_red_and_power_orange`). `accent`, the
 //!   first chart series, stays the CAN teal: a series is never an alert hue.
 //!
@@ -824,8 +825,8 @@ impl Tokens {
         };
 
         v.selection.bg_fill = c.selection;
-        // Also the text color of a selected item, so it has to read on the selection fill.
-        v.selection.stroke = Stroke::new(st.thin, self.legible(c.focus, c.selection));
+        // The text colour of a picked item as well as egui's own focus outline: neutral, red would read as trouble.
+        v.selection.stroke = Stroke::new(st.thin, self.legible(c.text, c.selection));
 
         v.hyperlink_color = self.legible(c.focus, c.bg);
         v.faint_bg_color = c.surface;
@@ -1064,6 +1065,19 @@ mod tests {
                 let r = contrast(fg, bg);
                 assert!(r >= AA_TEXT, "{theme:?}: {what} is {r:.2}");
             }
+        }
+    }
+
+    /// Picked text is neutral, red would read as trouble; a link stays brand red.
+    #[test]
+    fn picked_text_is_neutral_and_links_are_red() {
+        for theme in [Theme::Dark, Theme::Light] {
+            let t = Tokens::for_theme(theme);
+            let v = t.visuals(theme);
+            assert_eq!(v.selection.stroke.color, t.colors.text, "{theme:?}");
+            let red = t.legible(t.colors.focus, t.colors.bg);
+            assert_eq!(v.hyperlink_color, red, "{theme:?}");
+            assert_ne!(red, t.colors.text, "{theme:?}");
         }
     }
 

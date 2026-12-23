@@ -16,6 +16,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_diagram`: `to_svg` exports the picture as drawn (DIAG-4).
 - `ve_device`: `Flow::tint`, and `State::is_dim`, `word` and `why` are public (DIAG-3).
 - `ve_demo`: a page of the layered diagram, and one in the style book (DIAG-5).
+- `ve_theme`: `ActionButton::takes_enter`, a plain button that Enter answers with in a `Dialog`: Save (THM-62).
+- `ve_theme`: `props::focus_edge` and `TextField::focus_edge`, the edge of a field with the keyboard (THM-62).
+- `ve_device`: `Kind::ink`, a kind's colour for a word (THM-60).
 
 ### Changed
 
@@ -23,11 +26,18 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_app`: a page without a layout takes the arrangement's as it is, without the fresh one (CHR-66).
 - `ve_app`: layouts saved by older versions are dropped, as desks are now saved per owner (WID-20).
 - **Breaking:** `ve_update`: `Relaunch::planned` gives an owned `Planned` (CHR-9).
+- **Breaking:** `ve_theme`: `selection.stroke` is the text colour; take `Palette::focus` for a red mark (THM-62).
+- `ve_theme`: a list's scroll bar, a picked row's icon and a changed setting are neutral, not red (THM-62).
+- `ve_theme`: the menus' tool buttons that are on have neutral ink and a thin red lower edge (THM-62).
+- `ve_theme`: the command palette marks matched letters in `accent`; a tag without a category is neutral (THM-62).
+- `ve_theme`: an accent colour no longer tints what is picked (THM-62).
+- `ve_device`: `Kind::color` reaches 3:1 on a panel in the light theme too (THM-60).
 
 ### Fixed
 
 - `ve_app`: widgets of two pages or owners no longer get the same id, so they share no egui state (WID-20).
 - `ve_update`: `Relaunch::cancel` takes a restart back, so a quit after a cancelled close no longer restarts (CHR-9).
+- `ve_device`: picked text in a `TextEntry` is readable, it had the colour of the field's edge (THM-62).
 
 ## [0.80.0] - 2026-12-23
 

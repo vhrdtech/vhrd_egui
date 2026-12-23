@@ -383,7 +383,16 @@ fn row_ui(ui: &mut Ui, t: &Tokens, cx: &Ctx, row: &Row, selected: bool) -> Respo
     };
     let x = icon_rect.right() + t.space.m;
     let room = (rect.right() - t.space.m - chips - x).max(0.0);
-    let mark = if enabled { c.primary } else { c.off };
+    let ground = if selected {
+        c.selection
+    } else {
+        c.surface_raised
+    };
+    let mark = if enabled {
+        t.legible(c.accent, ground)
+    } else {
+        c.off
+    };
     let job = title_job(ui, t, &row.title, &row.hits, ink, mark, room);
     let title = ui.painter().layout_job(job);
     let title_w = title.size().x;

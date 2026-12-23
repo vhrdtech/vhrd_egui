@@ -1,7 +1,7 @@
 //! [`ActionButton`]: a button with its tooltip that is off for a reason it says (THM-49).
 //!
 //! The plain, primary, danger and icon buttons of every view in one builder, so "disabled things say why" is
-//! one call: `ui.add(ActionButton::new("Save", "Writes the file").primary().disabled_because(why_not))`.
+//! one call: `ui.add(ActionButton::new("Save", "Writes the file").disabled_because(why_not))`.
 
 use egui::{
     Button, Color32, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode,
@@ -17,7 +17,7 @@ pub enum ButtonRole {
     /// egui's own button: most actions.
     #[default]
     Plain,
-    /// The one main action of a view: filled with `primary`.
+    /// The one main action of a view: filled with `primary`. Never a Save: that is a plain button.
     Primary,
     /// A destructive action (delete, reset, disconnect): filled with `crit`.
     Danger,
@@ -30,6 +30,7 @@ pub enum ButtonRole {
 /// - [`primary`](ActionButton::primary) and [`danger`](ActionButton::danger) fill it as
 ///   [`UiExt::primary_button`](crate::UiExt::primary_button) and
 ///   [`UiExt::danger_button`](crate::UiExt::danger_button) do.
+/// - [`takes_enter`](ActionButton::takes_enter) makes a plain button the answer of Enter in a [`crate::Dialog`]: Save.
 /// - [`disabled_because`](ActionButton::disabled_because) turns it off while the reason is `Some`: then it wears
 ///   the one disabled look of THM-41 whatever its role (no fill, hatched, muted label), takes no click and says
 ///   why on hover. A button inside a disabled `Ui` looks the same and keeps its tooltip.
@@ -48,6 +49,7 @@ pub struct ActionButton {
     tooltip: WidgetText,
     role: ButtonRole,
     tone: Option<Tone>,
+    takes_enter: bool,
     disabled_because: Option<String>,
 }
 
@@ -60,6 +62,7 @@ impl ActionButton {
             tooltip: tooltip.into(),
             role: ButtonRole::Plain,
             tone: None,
+            takes_enter: false,
             disabled_because: None,
         }
     }
@@ -87,6 +90,13 @@ impl ActionButton {
         self.role(ButtonRole::Danger)
     }
 
+    /// Enter in a [`crate::Dialog`] answers with it, as with a primary button, and it looks as it did: for a Save,
+    /// which is the likely answer and never red.
+    pub fn takes_enter(mut self) -> Self {
+        self.takes_enter = true;
+        self
+    }
+
     /// Stands out as `role`.
     pub fn role(mut self, role: ButtonRole) -> Self {
         self.role = role;
@@ -107,9 +117,15 @@ impl ActionButton {
         self
     }
 
-    /// Whether Enter in a [`crate::Dialog`] answers with it: a primary button that is on.
+    /// Whether Enter in a [`crate::Dialog`] answers with it: a primary button or one that [takes
+    /// Enter](Self::takes_enter), while it is on; never a destructive one.
     pub(crate) fn answers_enter(&self) -> bool {
-        self.role == ButtonRole::Primary && self.disabled_because.is_none()
+        let is_answer = match self.role {
+            ButtonRole::Primary => true,
+            ButtonRole::Plain => self.takes_enter,
+            ButtonRole::Danger => false,
+        };
+        is_answer && self.disabled_because.is_none()
     }
 
     /// The name a screen reader and a test find it by: the icon's name, else the text.

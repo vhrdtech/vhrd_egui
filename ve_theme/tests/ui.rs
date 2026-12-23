@@ -35,6 +35,8 @@ mod loading;
 mod motion;
 #[path = "ui/paint.rs"]
 mod paint;
+#[path = "ui/red_marks.rs"]
+mod red_marks;
 #[path = "ui/segments.rs"]
 mod segments;
 #[cfg(feature = "icons")]

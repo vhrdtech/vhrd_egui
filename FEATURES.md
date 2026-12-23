@@ -994,7 +994,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     (two or three fields with X, Y, Z chips in `axis_colors`: categorical pink, lime and blue, out of the alert
     hues), `Segmented`, `ToggleChip`.
   - Lists: `ListView` with `ListRow` (selected-row fill, a status word in a learned-width lead column, a slim
-    accent scroll bar), `filter_field`; `notice` and `hint`.
+    neutral scroll bar), `filter_field`; `notice` and `hint`.
   - Every interactive part takes its tooltip and a `disabled_because` reason; a segment or chip that is off is
     hatched (THM-41). `style_ui` gives one `Ui` the ve_theme style in an app that keeps egui's.
   - Code: `ve_theme/src/props.rs`; the gallery's *Property panel* page (`gallery::PropsGallery`).
@@ -1387,7 +1387,9 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     `transport_page_*`. Refs: P2605#22dec-1056b.
 - ✅ **THM-60 kind-colours**: `Palette::kinds` (`Kinds`): one colour per kind of measured value (voltage, current,
   power, data, side band, contract, header, level), in dark and light; `Palette::wash`: the neutral ground of a pick.
-  - Code: `ve_theme/src/tokens.rs`. Used by `ve_device::Kind` (DEV-2).
+  - `ve_device::Kind` paints with them: `color` for a mark (3:1 on a panel), `ink` for a word (4.5:1).
+    The token gives way toward the text only where it falls short (light: current and data).
+  - Code: `ve_theme/src/tokens.rs`, `ve_device/src/kind.rs` (test `every_kind_stands_off_the_panel`).
 - ✅ **THM-61 brand-red-marks**: brand red is a thin mark of what is picked and where the person is, never the fill of a
   state; the one main action keeps its red fill. The rule: docs/ux-guide.md.
   - Green (`good`): a `Switch` and a check box that are on, `StateMark::Live`, the recording light of the bottom bar.
@@ -1395,6 +1397,14 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     the bottom bar.
   - Neutral (`wash`, `selection`): the picked segment, tab, card and row, a chip that is on, a count pill.
   - Code: `ve_theme/src/tokens.rs` and the widgets; the snapshots of both themes show it.
+- ✅ **THM-62 neutral-picks-and-save**: red is left to the main button, Record, links, the wordmark and the thin mark.
+  - Picked text and icons take the text colour: `visuals.selection.stroke`, the menus' tool buttons, a picked panel row.
+  - A list's scroll bar is grey, 3:1 on the list. A desktop accent no longer tints `selection`.
+  - A Save is a plain button. `ActionButton::takes_enter` makes it the answer of Enter in a `Dialog`.
+  - `props::focus_edge` and `TextField::focus_edge` keep the thin red edge of the field that has the keyboard.
+  - Not red any more: a changed setting's bar and word, a tag without a category, the palette's matched letters
+    (`accent`), what `Segment::held_back` shows.
+  - Tests: `ve_theme/tests/ui/red_marks.rs`, `enter_takes_a_plain_save_that_is_not_red`.
 
 ## Widget frame (`FRM`)
 

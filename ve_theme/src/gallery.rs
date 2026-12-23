@@ -120,14 +120,16 @@ impl Gallery {
             "Plain egui buttons, the UiExt buttons (THM-4), buttons off with their reason (THM-49), the confirm button (THM-51)",
         );
         ui.horizontal(|ui| {
-            ui.primary_button("Save", "Primary button: the one main action of a view");
+            ui.primary_button("Import", "Primary button: the one main action of a view");
+            ui.button("Save")
+                .on_hover_text("Plain button: a Save is never red");
             ui.button("Cancel").on_hover_text("Plain egui button");
             ui.danger_button("Delete", "Danger button: destroys something; say what");
         });
         ui.horizontal(|ui| {
             let why = Some("Off in the gallery: nothing to act on");
             ui.add(
-                ActionButton::new("Save", "Primary button, off")
+                ActionButton::new("Import", "Primary button, off")
                     .primary()
                     .disabled_because(why),
             );

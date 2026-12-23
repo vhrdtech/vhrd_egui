@@ -151,6 +151,7 @@ impl<'a> ListEditor<'a> {
                     .hint_text(&field_hint)
                     .desired_width(ui.available_width()),
             );
+            crate::props::focus_edge(ui, &field, crate::Tokens::of_ui(ui).colors.focus);
             let field = if field_hint.is_empty() {
                 field.on_hover_text("A new item")
             } else {

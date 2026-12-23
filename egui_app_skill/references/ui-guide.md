@@ -294,7 +294,7 @@ that is never off.
 use ve_theme::ActionButton;
 
 let why_not = draft.is_empty().then_some("Nothing to save: the draft has no edits");
-let save = ActionButton::new("Save policy", "Puts the draft in force").primary();
+let save = ActionButton::new("Save policy", "Puts the draft in force"); // plain: a Save is never red
 if ui.add(save.disabled_because(why_not)).clicked() {
     store(&draft);
 }
@@ -321,7 +321,7 @@ if asked.confirmed {
 
 A question the work cannot go on without is a `ve_theme::Dialog` (THM-53), the one modal layer: a title, the
 body, and `ActionButton`s that each give a typed answer. Escape or a click outside dismisses it; Enter takes the
-first primary button that is on. Show it each frame while it is open and stop once `show` returned an outcome.
+first button that is on and `.primary()` or `.takes_enter()`; a Save is the latter, so it stays plain. Show it each frame while it is open and stop once `show` returned an outcome.
 
 ```rust
 use ve_theme::{ActionButton, Dialog, DialogOutcome};
