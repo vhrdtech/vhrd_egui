@@ -1,4 +1,4 @@
-//! The transport's pictures: the record light, play turning into pause, stop, rewind, loop.
+//! The transport's pictures: the record light, play turning into pause, play to an end, stop, the jumps, loop.
 
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
 
@@ -19,7 +19,9 @@ const PAUSE_BARS: [[(f32, f32); 4]; 2] = [
     [(0.5, 0.5), (3.7, 0.5), (3.7, 11.5), (0.5, 11.5)],
     [(6.3, 0.5), (9.5, 0.5), (9.5, 11.5), (6.3, 11.5)],
 ];
-/// How far the rewind triangle is pulled to its bar.
+/// The second tip of play to an end: an edge of this width, this far right of play's own.
+const TIP: (f32, f32) = (2.0, 1.6);
+/// How far a jump's triangle is pulled to its bar.
 const PULL: f32 = 2.4;
 
 fn mix(a: f32, b: f32, t: f32) -> f32 {
@@ -80,13 +82,47 @@ pub(super) fn stop(painter: &Painter, centre: Pos2, ink: Color32, scale: f32) {
     painter.rect(rect, 1.0, ink, Stroke::NONE, StrokeKind::Inside);
 }
 
-/// Rewind: a bar and a triangle, pulled toward the bar by `pull` 0 to 1.
-pub(super) fn rewind(painter: &Painter, centre: Pos2, pull: f32, ink: Color32, scale: f32) {
-    let at = |x: f32, y: f32| centre + vec2(x - 5.0, y - 6.0) * scale;
-    let bar = Rect::from_min_max(at(0.0, 1.0), at(1.7, 11.0));
+/// Play to the end of a recording: play's triangle with a second tip after it.
+pub(super) fn stretch(painter: &Painter, centre: Pos2, ink: Color32, scale: f32) {
+    let (wide, gap) = TIP;
+    let half = (10.0 + gap + wide) * 0.5;
+    let at = |x: f32, y: f32| centre + vec2(x - half, y - 6.0) * scale;
+    let play = vec![at(0.0, 0.0), at(10.0, 6.0), at(0.0, 12.0)];
+    painter.add(Shape::convex_polygon(play, ink, Stroke::NONE));
+    // the tip's two arms run along the triangle's sides
+    let (from, to) = (gap, 10.0 + gap);
+    for arm in [
+        [(from, 0.0), (from + wide, 0.0), (to + wide, 6.0), (to, 6.0)],
+        [
+            (to, 6.0),
+            (to + wide, 6.0),
+            (from + wide, 12.0),
+            (from, 12.0),
+        ],
+    ] {
+        let arm = arm.map(|(x, y)| at(x, y)).to_vec();
+        painter.add(Shape::convex_polygon(arm, ink, Stroke::NONE));
+    }
+}
+
+/// A jump: a bar and a triangle pointing at it, pulled toward it by `pull` 0 to 1; back, or on when `next`.
+pub(super) fn jump(
+    painter: &Painter,
+    centre: Pos2,
+    (next, pull): (bool, f32),
+    ink: Color32,
+    scale: f32,
+) {
+    let turn = if next { -1.0 } else { 1.0 };
+    let at = |x: f32, y: f32| centre + vec2((x - 5.0) * turn, y - 6.0) * scale;
+    let bar = Rect::from_two_pos(at(0.0, 1.0), at(1.7, 11.0));
     painter.rect_filled(bar, 0.0, ink);
     let d = -PULL * pull;
-    let triangle = vec![at(10.0 + d, 1.0), at(10.0 + d, 11.0), at(2.8 + d, 6.0)];
+    let mut triangle = vec![at(10.0 + d, 1.0), at(10.0 + d, 11.0), at(2.8 + d, 6.0)];
+    if next {
+        // mirrored, its corners go round the other way
+        triangle.reverse();
+    }
     painter.add(Shape::convex_polygon(triangle, ink, Stroke::NONE));
 }
 

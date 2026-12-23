@@ -21,7 +21,10 @@ fn stopped() -> TransportState {
         playing: false,
         play: KeyText::new("Play from here"),
         stop: KeyText::new("Stop"),
-        rewind: KeyText::new("Go to the start"),
+        stretch: false,
+        stretch_key: KeyText::new("Play to the end of this one"),
+        back: KeyText::new("Go back to a start or end"),
+        next: KeyText::new("Go on to a start or end"),
         looping: false,
         loop_key: KeyText::new("Loop")
             .key("Ctrl+L")
@@ -76,7 +79,9 @@ fn each_key_asks_for_its_thing() {
         ("Record", TransportAsk::Record),
         ("Play", TransportAsk::PlayPause),
         ("Stop", TransportAsk::Stop),
-        ("Rewind to start", TransportAsk::Rewind),
+        ("Play to the end of a recording", TransportAsk::Stretch),
+        ("Back to a recording's start or end", TransportAsk::Back),
+        ("Forward to a recording's start or end", TransportAsk::Next),
     ] {
         h.get_by_role_and_label(Role::Button, name).click();
         h.run_steps(4);
@@ -85,6 +90,16 @@ fn each_key_asks_for_its_thing() {
     h.state_mut().state.playing = true;
     h.run_steps(4);
     h.get_by_role_and_label(Role::Button, "Pause");
+}
+
+/// Shift makes the jump back one to the very start.
+#[test]
+fn a_jump_back_with_shift_rewinds() {
+    let mut h = bar(stopped(), f32::INFINITY);
+    let back = h.get_by_role_and_label(Role::Button, "Back to a recording's start or end");
+    back.click_modifiers(egui::Modifiers::SHIFT);
+    h.run_steps(4);
+    assert_eq!(h.state().asked, [TransportAsk::Rewind]);
 }
 
 /// Loop without a selection is off and says why; with one it is a toggle that shows its state.
@@ -129,15 +144,34 @@ fn little_room_drops_the_display_and_keeps_the_keys() {
     assert!(mid < wide, "the length stays in {mid} of {wide} points");
     let h = bar(stopped(), mid - 1.0);
     assert!(h.state().width < mid, "the display stays");
-    for name in ["Record", "Play", "Stop", "Rewind to start"] {
+    for name in [
+        "Record",
+        "Play",
+        "Play to the end of a recording",
+        "Stop",
+        "Back to a recording's start or end",
+        "Forward to a recording's start or end",
+    ] {
         h.get_by_role_and_label(Role::Button, name);
     }
+}
+
+/// With no run, a display short of room is as wide as its word, then goes.
+#[test]
+fn an_empty_display_gives_up_its_spare_room() {
+    let mut state = stopped();
+    state.playhead = None;
+    let full = bar(state.clone(), f32::INFINITY).state().width;
+    let short = bar(state.clone(), full - 1.0).state().width;
+    let gone = bar(state, short - 1.0).state().width;
+    assert!(short < full, "{short} of {full}");
+    assert!(gone < short - 50.0, "the display went: {gone} of {short}");
 }
 
 fn page(theme: Theme, name: &str) {
     let mut gallery = TransportGallery::default();
     let mut h = Harness::builder()
-        .with_size(vec2(520.0, 756.0))
+        .with_size(vec2(520.0, 804.0))
         .with_theme(theme)
         .build_ui(move |ui| {
             let bg = ve_theme::Tokens::of(ui.ctx(), theme).colors.bg;

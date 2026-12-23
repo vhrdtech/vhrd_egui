@@ -1,4 +1,4 @@
-//! What the transport remembers between frames to move: the shown place running back, the rewind key's pull, the
+//! What the transport remembers between frames to move: the shown place running back, a jump key's pull, the
 //! ring of a recording that starts.
 
 use egui::{Id, Ui};
@@ -8,7 +8,7 @@ use crate::motion::{Easing, duration, reduced};
 
 /// How long the shown place runs back after a stop.
 const STOP_SECS: f32 = 0.18;
-/// How long the shown place runs back after a rewind, and the rewind key pulls.
+/// How long the shown place runs after a jump, and the jump's key pulls.
 const REWIND_SECS: f32 = 0.35;
 /// How long the ring of a starting recording grows.
 const RING_SECS: f32 = 0.5;
@@ -31,6 +31,8 @@ pub(super) struct Memory {
     shown_s: Option<f64>,
     run: Option<Run>,
     pulled: Option<f64>,
+    /// The jump on pulls, not the one back.
+    next: bool,
     light: Option<RecordLight>,
     ring: Option<f64>,
 }
@@ -40,8 +42,10 @@ pub(super) struct Memory {
 pub(super) struct Moves {
     /// The place to show, seconds.
     pub at_s: f64,
-    /// How far the rewind key's triangle is pulled, 0 to 1.
+    /// How far the triangle of a jump's key is pulled, 0 to 1.
     pub pull: f32,
+    /// Whether the jump on pulls, not the one back.
+    pub next: bool,
     /// How far the ring of a starting recording has grown, 0 to 1; none while there is no ring.
     pub ring: Option<f32>,
     /// Where the light's breath is, 0 to 1.
@@ -62,8 +66,9 @@ impl Memory {
         self.start(now, STOP_SECS);
     }
 
-    /// Rewind was clicked.
-    pub fn rewind(&mut self, now: f64) {
+    /// A jump was clicked, the one on when `next`.
+    pub fn jump(&mut self, now: f64, next: bool) {
+        self.next = next;
         self.start(now, REWIND_SECS);
         self.pulled = Some(now);
     }
@@ -90,7 +95,7 @@ impl Memory {
         let target = playhead.map_or(0.0, |p| p.at_s);
         let jumped = self.shown_s.is_some_and(|s| s > REWIND_FROM_S) && target == 0.0;
         if jumped && !looping && self.run.is_none() && playhead.is_some() {
-            self.rewind(now);
+            self.jump(now, false);
         }
         let at_s = self.place(ui, now, target);
         self.shown_s = playhead.map(|_| at_s);
@@ -110,6 +115,7 @@ impl Memory {
         Moves {
             at_s,
             pull,
+            next: self.next,
             ring,
             breath: breath(ui, now, light),
         }
