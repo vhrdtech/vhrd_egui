@@ -13,10 +13,12 @@ workspace = true
 
 [features]
 default = ["glow", "wgpu"]
+# the windows an app opens and reaches (`Windows`, `WindowApp`), without a renderer: for a library
+windows = ["dep:eframe"]
 # native_options sets the glow renderer's vsync (turns on eframe's glow renderer)
-glow = ["dep:eframe", "dep:winit", "eframe/glow"]
+glow = ["windows", "dep:winit", "eframe/glow"]
 # native_options sets the wgpu renderer's present mode (turns on eframe's wgpu renderer; the app picks the wgpu backends)
-wgpu = ["dep:eframe", "dep:egui-winit", "dep:pollster", "dep:winit", "eframe/wgpu_no_default_features"]
+wgpu = ["windows", "dep:egui-winit", "dep:pollster", "dep:winit", "eframe/wgpu_no_default_features"]
 # what the app saves goes to eframe's file, also from windows on threads (PLT-25)
 persistence = ["dep:ron", "eframe?/persistence", "egui-winit?/serde"]
 # a screen reader sees the windows on threads too; eframe's own bridge comes with it (PLT-25)

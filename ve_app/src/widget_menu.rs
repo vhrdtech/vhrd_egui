@@ -1,6 +1,7 @@
 //! The open-widget menu, built from the `WidgetInfo` registry (WID-3) and the app's views (WID-12).
 
 use egui::Ui;
+use ve_frame::ViewportSlot;
 use ve_widget::WidgetInfo;
 
 use crate::views::{ViewInfo, ViewTable};
@@ -54,7 +55,12 @@ impl Pick {
 /// Draw the registered widgets passing `filter` and the app's views as nested menus, one submenu per group
 /// path segment (`"display/analog"` → *display → analog → …*); entries with an empty path come last, at the
 /// top level. Returns the entry clicked this frame.
-pub(crate) fn ui(ui: &mut Ui, filter: fn(&WidgetInfo) -> bool, views: ViewTable) -> Option<Pick> {
+pub(crate) fn ui(
+    ui: &mut Ui,
+    filter: fn(&WidgetInfo) -> bool,
+    views: ViewTable,
+    viewport: ViewportSlot,
+) -> Option<Pick> {
     let mut picks: Vec<Pick> = registered_widgets()
         .into_iter()
         .filter(|w| filter(w))
@@ -71,7 +77,7 @@ pub(crate) fn ui(ui: &mut Ui, filter: fn(&WidgetInfo) -> bool, views: ViewTable)
         .iter()
         .map(|p| (segments(p.group_path()), *p))
         .collect();
-    level(ui, &entries)
+    level(ui, &entries, viewport)
 }
 
 fn segments(path: &str) -> Vec<&str> {
@@ -79,7 +85,7 @@ fn segments(path: &str) -> Vec<&str> {
 }
 
 /// One menu level: submenus for the first path segment, then the entries that end here.
-fn level(ui: &mut Ui, entries: &[(Vec<&str>, Pick)]) -> Option<Pick> {
+fn level(ui: &mut Ui, entries: &[(Vec<&str>, Pick)], viewport: ViewportSlot) -> Option<Pick> {
     let mut picked = None;
     let mut groups: Vec<&str> = entries
         .iter()
@@ -93,13 +99,23 @@ fn level(ui: &mut Ui, entries: &[(Vec<&str>, Pick)]) -> Option<Pick> {
             .map(|(path, p)| (path[1..].to_vec(), *p))
             .collect();
         ui.menu_button(group, |ui| {
-            if let Some(p) = level(ui, &inner) {
+            if let Some(p) = level(ui, &inner, viewport) {
                 picked = Some(p);
             }
         });
     }
     for (_, p) in entries.iter().filter(|(path, _)| path.is_empty()) {
-        if ui.button(p.title()).on_hover_text(p.tooltip()).clicked() {
+        // A view opens in the main window only.
+        let stays = match p {
+            Pick::View(view) if !viewport.is_main() => view.can_leave_main_window().err(),
+            _ => None,
+        };
+        let entry = ui.add_enabled(stays.is_none(), egui::Button::new(p.title()));
+        let entry = entry.on_hover_text(p.tooltip());
+        if entry
+            .on_disabled_hover_text(stays.unwrap_or_default())
+            .clicked()
+        {
             picked = Some(*p);
             ui.close();
         }

@@ -92,6 +92,7 @@ mod tab;
 mod tiles;
 mod views;
 mod widget_menu;
+mod windows;
 
 pub use actions::RESET_LAYOUT;
 pub use layout::{Layout, Side};
@@ -102,12 +103,13 @@ pub use ve_shell::{
     RIGHT_PANEL, Repainter, ResumeSettings, SETTINGS, ShellOutput, Slots, THEME, ZOOM_IN, ZOOM_OUT,
     ZOOM_RESET,
 };
-pub use views::{ViewInfo, Views};
+pub use views::{ViewInfo, Views, can_leave_main_window};
 pub use widget_menu::registered_widgets;
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use egui::Ui;
 use ve_basics::BuildInfo;
@@ -126,6 +128,7 @@ use crate::host::{EframeLoad, EframeSave};
 use crate::state::{Desk, Layouts, Page, State};
 use crate::tiles::Behavior;
 use crate::views::{NoViews, ViewTable};
+use crate::windows::{Common, Parts, Rule};
 
 /// Draws a part of the shell the app fills in (side panel, app settings), with the widgets' shared context.
 pub type UiFn = Box<dyn FnMut(&mut Ui, &Context)>;
@@ -306,6 +309,17 @@ pub struct Shell {
     ime: ve_native::ImeEchoFilter,
     /// A trackpad pinch on Wayland as egui's zoom (PLT-21); feeds nothing off eframe.
     pinch: ve_pinch::Pinch,
+    /// Set when the other OS windows run by themselves ([`Self::in_window`]).
+    windows: Option<Arc<Common>>,
+}
+
+/// The windows of a shell that ends save their widgets and close; the next start brings them back.
+impl Drop for Shell {
+    fn drop(&mut self) {
+        if let Some(windows) = &self.windows {
+            windows.end();
+        }
+    }
 }
 
 impl Shell {
@@ -322,8 +336,26 @@ impl Shell {
         app
     }
 
+    /// [`Self::new`] in a window of [`ve_native::run_windows`]: the widgets' other OS windows run by themselves (WID-24), on
+    /// Wayland each on a thread of its own, so none waits for another. The shell is the window's [`ve_native::WindowApp`].
+    pub fn in_window(window: &ve_native::WindowCx<'_>, cx: Context, options: ShellOptions) -> Self {
+        let load = window.storage.map(EframeLoad);
+        let load = load.as_ref().map(|l| l as &dyn Load);
+        let mut app = Self::with_load(&window.egui_ctx, load, cx, options);
+        app.windows = Some(Arc::new(Common::new(&Parts {
+            main: &window.egui_ctx,
+            windows: &window.windows,
+            behavior: &app.behavior,
+            app_name: &app.app_name,
+            is_persisted: app.chrome.options().persist,
+            messages: app.chrome.messages(),
+        })));
+        app
+    }
+
     /// [`Self::new`] on a plain egui context, restoring from `load` (if [`ShellOptions::persist`]): a host
-    /// that is not eframe, a test with a store of its own. [`Self::save`] writes to the same keys.
+    /// that is not eframe, a test with a store of its own. [`Self::save`] writes to the same keys. The widgets' other OS
+    /// windows are drawn with the main one.
     pub fn with_load(
         ctx: &egui::Context,
         load: Option<&dyn Load>,
@@ -373,6 +405,7 @@ impl Shell {
             app_name,
             ime: ve_native::ImeEchoFilter::new(),
             pinch: ve_pinch::Pinch::default(),
+            windows: None,
         };
         app.init_widgets();
         app
@@ -535,27 +568,31 @@ impl Shell {
     /// closed. An app shows such a page's empty state by giving it as a place without `Tab::body`.
     pub fn is_page_empty(&self, page: &str) -> bool {
         match self.state.desks.get(&self.page.owner, page) {
-            Some(desk) => desk.widgets.is_empty(),
+            Some(desk) => desk.slots().next().is_none(),
             None => matches!(self.layouts.of(page), Layout::Tabs(t) if t.is_empty()),
         }
     }
 
     /// The open widgets of `page` of the owner in front, in the order they were opened: tiles, floating windows and
     /// other OS windows alike. An app view is one too ([`Widget::app_view`]).
+    ///
+    /// Where the OS windows run by themselves ([`Self::in_window`]), a widget of another one is a copy, not initialised:
+    /// its type and seed as that window last told them, at most a second old while it draws. Such copies come last.
     pub fn page_widgets(&self, page: &str) -> impl Iterator<Item = &dyn Widget> {
         self.state
             .desks
             .get(&self.page.owner, page)
             .into_iter()
-            .flat_map(|d| d.widgets.iter().map(|s| s.widget.as_ref()))
+            .flat_map(|d| d.slots().map(|s| s.widget.as_ref()))
     }
 
-    /// Every open widget of every owner and page, page by page in the order they were opened.
+    /// Every open widget of every owner and page, page by page in the order they were opened; copies as in
+    /// [`Self::page_widgets`].
     pub fn widgets(&self) -> impl Iterator<Item = &dyn Widget> {
         self.state
             .desks
             .iter()
-            .flat_map(|d| d.widgets.iter().map(|s| s.widget.as_ref()))
+            .flat_map(|d| d.slots().map(|s| s.widget.as_ref()))
     }
 
     /// The band colour of `owner` in `ctx`'s theme (CHR-64), as its tiles show it this frame: for the app's own
@@ -574,7 +611,7 @@ impl Shell {
         self.state
             .desks
             .iter()
-            .flat_map(|d| d.widgets.iter().map(|s| &s.frame))
+            .flat_map(|d| d.slots().map(|s| &s.frame))
     }
 
     /// Draw the whole shell into the root `ui` with nothing from the app this frame: [`Self::show`] with
@@ -607,6 +644,7 @@ impl Shell {
             self.remote.as_deref_mut(),
             messages,
             &self.app_name,
+            self.windows.as_ref(),
             &mut self.page,
         );
         self.chrome.show_with(ui, slots, &mut body)
@@ -626,6 +664,7 @@ impl Shell {
             self.remote.as_deref_mut(),
             self.chrome.messages().clone(),
             &self.app_name,
+            self.windows.as_ref(),
             &mut self.page,
         );
         self.chrome.logic_with(ctx, &mut body);
@@ -644,6 +683,7 @@ impl Shell {
             self.remote.as_deref_mut(),
             self.chrome.messages().clone(),
             &self.app_name,
+            self.windows.as_ref(),
             &mut self.page,
         );
         self.chrome.trim_with(ctx, level, &mut body)
@@ -653,7 +693,7 @@ impl Shell {
     /// trees in the main and the other OS windows. Not the chrome (theme, panels, bars). It carries no scope: any
     /// shell of the app takes it with [`Self::arrange`].
     pub fn arrangement(&self) -> Result<serde_json::Value, ArrangementError> {
-        Ok(serde_json::to_value(&self.state)?)
+        Ok(self.state.whole()?)
     }
 
     /// Replace the widgets and tiles with `arrangement` (from [`Self::arrangement`]) in place: the chrome, its
@@ -683,12 +723,19 @@ impl Shell {
         let layout_version = self.chrome.options().layout_version;
         let mut part = State::new(layout_version);
         if let Some(open) = self.state.desks.0.get(owner) {
+            let mut whole = self.state.whole()?;
             let mut pages: BTreeMap<String, Desk> =
-                serde_json::from_value(serde_json::to_value(open)?)?;
+                serde_json::from_value(whole["desks"][owner].take())?;
             pages.retain(|page, desk| {
                 let kept = open
                     .get(page)
-                    .map(|open| arrange::kept(open, &keep))
+                    .map(|open| {
+                        let mut kept = arrange::kept(open, &keep);
+                        for copy in open.copies.values() {
+                            kept.extend(arrange::kept(&copy.desk, &keep));
+                        }
+                        kept
+                    })
                     .unwrap_or_default();
                 arrange::cut(desk, &kept);
                 !desk.widgets.is_empty()
@@ -744,10 +791,23 @@ impl Shell {
     /// Close the widgets `keep` does not keep, of every owner, on every page and in every OS window (CHR-66): `keep`
     /// as for [`Self::arrangement_of`]. Closing does not ask: a widget that is busy ([`Widget::is_closeable`]) is
     /// closed too unless `keep` keeps it. Emptied containers and tabs go; a page left empty stays empty.
-    pub fn retain(&mut self, keep: impl Fn(&dyn Widget, &[&dyn Widget]) -> bool) {
+    ///
+    /// An OS window that runs by itself ([`Self::in_window`]) asks `keep` on its own thread, in its next frame.
+    pub fn retain(
+        &mut self,
+        keep: impl Fn(&dyn Widget, &[&dyn Widget]) -> bool + Send + Sync + 'static,
+    ) {
+        let keep: Rule = Arc::new(keep);
         for desk in self.state.desks.iter_mut() {
-            let kept = arrange::kept(desk, &keep);
+            let kept = arrange::kept(desk, &*keep);
             arrange::cut(desk, &kept);
+            for copy in desk.copies.values_mut() {
+                let kept = arrange::kept(&copy.desk, &*keep);
+                arrange::cut(&mut copy.desk, &kept);
+            }
+            if let Some(share) = &desk.share {
+                share.retain(&keep);
+            }
         }
     }
 
@@ -756,6 +816,7 @@ impl Shell {
     pub fn save(&mut self, storage: &mut dyn Save) {
         self.chrome.save(storage);
         if self.chrome.options().persist {
+            let _saving = self.windows.as_ref().map(|w| w.saving());
             self.state.save(storage, self.chrome.scope());
         }
     }
@@ -791,6 +852,34 @@ impl eframe::App for Shell {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.ime.filter(raw_input);
         self.pinch.feed(raw_input);
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        Shell::save(self, &mut EframeSave(storage));
+    }
+
+    fn persist_egui_memory(&self) -> bool {
+        self.chrome.options().persist
+    }
+
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        visuals.panel_fill.to_normalized_gamma_f32()
+    }
+}
+
+impl ve_native::WindowApp for Shell {
+    fn logic(&mut self, ctx: &egui::Context, window: &mut ve_native::WindowFrame<'_>) {
+        host::window_frame(&mut self.chrome, window);
+        Shell::logic(self, ctx);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _window: &mut ve_native::WindowFrame<'_>) {
+        Shell::ui(self, ui);
+    }
+
+    fn raw_input(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        self.ime.filter(input);
+        self.pinch.feed(input);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

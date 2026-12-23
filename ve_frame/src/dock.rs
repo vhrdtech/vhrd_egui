@@ -9,6 +9,7 @@ use crate::remote::{Parcel, Remote};
 use crate::state::{
     FrameAction, FrameState, Landing, PLUCK_SECS, Placement, ViewportSlot, ViewportTarget,
 };
+use crate::wing::{DockWindows, Resident};
 
 /// Names a widget in a [`Dock`]; stable while it lives there, whatever its placement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -27,6 +28,8 @@ pub struct Slot<W> {
 pub enum Applied {
     /// The widget changed its placement.
     Moved,
+    /// The widget waits for a new OS window, which the host opens: only of a shared dock ([`Dock::share`]).
+    Opened(ViewportSlot),
     /// The user wants it on this machine: pack it and call [`Dock::send`].
     Send(String),
     /// The user wants it closed: [`Dock::remove`] it (the host may ask first).
@@ -51,7 +54,7 @@ pub enum Applied {
 ///
 /// A move inside the process keeps the widget value as it is, connections and caches included. The dock is
 /// serializable when `W` is: save it with the layout, and widgets come back where they were.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Dock<W> {
     slots: Vec<Slot<W>>,
     next_id: u64,
@@ -59,6 +62,27 @@ pub struct Dock<W> {
     /// ([`Dock::scoped`]).
     #[serde(default)]
     scope: String,
+    /// Which window this dock is of, once the windows run by themselves ([`Dock::share`]).
+    // the path spares `W` a `Default` bound
+    #[serde(skip, default = "Option::default")]
+    link: Option<Link<W>>,
+}
+
+/// A dock's place among those of the other windows.
+#[derive(Debug)]
+struct Link<W> {
+    windows: DockWindows<W>,
+    here: ViewportSlot,
+}
+
+// Not derived: that would ask for a `W` that clones.
+impl<W> Clone for Link<W> {
+    fn clone(&self) -> Self {
+        Self {
+            windows: self.windows.clone(),
+            here: self.here,
+        }
+    }
 }
 
 impl<W> Default for Dock<W> {
@@ -67,6 +91,19 @@ impl<W> Default for Dock<W> {
             slots: Vec::new(),
             next_id: 0,
             scope: String::new(),
+            link: None,
+        }
+    }
+}
+
+/// The copy is not shared ([`Dock::share`]): it holds the widgets of this window only.
+impl<W: Clone> Clone for Dock<W> {
+    fn clone(&self) -> Self {
+        Self {
+            slots: self.slots.clone(),
+            next_id: self.next_id,
+            scope: self.scope.clone(),
+            link: None,
         }
     }
 }
@@ -84,10 +121,19 @@ impl<W> Dock<W> {
 
     /// Add a widget with a given state (a restored one, one that arrived in a [`Parcel`]).
     pub fn add_with(&mut self, widget: W, frame: FrameState) -> SlotId {
-        let id = SlotId(self.next_id);
-        self.next_id += 1;
+        let id = match &self.link {
+            Some(link) => link.windows.next_id(),
+            None => SlotId(self.next_free()),
+        };
+        self.next_id = id.0 + 1;
         self.slots.push(Slot { id, widget, frame });
         id
+    }
+
+    /// Past every id here: a save put together from several windows can hold some that `next_id` missed.
+    fn next_free(&self) -> u64 {
+        let past = self.slots.iter().map(|s| s.id.0 + 1).max();
+        self.next_id.max(past.unwrap_or(0))
     }
 
     /// Take a widget out.
@@ -165,6 +211,9 @@ impl<W> Dock<W> {
 
     /// The widget alone in the OS window `viewport` ([`Placement::alone`]), when that window is one.
     pub fn alone_in(&self, viewport: ViewportSlot) -> Option<SlotId> {
+        if let Some(link) = &self.link {
+            return link.windows.alone_in(viewport);
+        }
         self.slots
             .iter()
             .find(|s| s.frame.placement.viewport == viewport && s.frame.placement.alone)
@@ -184,7 +233,10 @@ impl<W> Dock<W> {
     /// Every OS window: the main one, then each extra one that holds a widget. An extra window exists as
     /// long as something is in it.
     pub fn viewports(&self) -> Vec<ViewportSlot> {
-        let mut all = vec![ViewportSlot::MAIN];
+        let mut all = match &self.link {
+            Some(link) => link.windows.viewports(),
+            None => vec![ViewportSlot::MAIN],
+        };
         all.extend(self.slots.iter().map(|s| s.frame.placement.viewport));
         all.sort();
         all.dedup();
@@ -192,18 +244,25 @@ impl<W> Dock<W> {
     }
 
     /// What the frames' menus can offer right now: the open windows with a grid, and the machines of `remote`
-    /// if the app has one.
+    /// if the app has one. A window other than the main one of a shared dock offers the main one's machines.
     pub fn moves(&self, remote: Option<&dyn Remote>) -> Moves {
         let grids = self
             .viewports()
             .into_iter()
             .filter(|v| self.alone_in(*v).is_none())
             .collect();
-        Moves::new(grids).remote(remote)
+        let mut moves = Moves::new(grids).remote(remote);
+        if let Some(link) = &self.link
+            && !link.here.is_main()
+        {
+            moves.machines = link.windows.machines();
+        }
+        moves
     }
 
     /// Carry out a menu pick. Moves happen here; sending and closing come back for the host to do.
     pub fn apply(&mut self, id: SlotId, action: FrameAction) -> Applied {
+        let here = self.link.as_ref().map(|l| l.here);
         let fresh = ViewportSlot(self.viewports().last().map_or(0, |v| v.0) + 1);
         // A window a widget has to itself takes no other: a send there opens a new one.
         let action = match action {
@@ -263,7 +322,144 @@ impl<W> Dock<W> {
             FrameAction::Tidy(toward) => return Applied::Tidy(toward),
         }
         slot.frame.land();
-        Applied::Moved
+        match here {
+            Some(here) if slot.frame.placement.viewport != here => {
+                let opens = slot.frame.placement.viewport == fresh;
+                self.hand_over(id, opens)
+            }
+            _ => Applied::Moved,
+        }
+    }
+
+    /// Leaves a widget for the window its placement names, or (`opens`) for a new one.
+    fn hand_over(&mut self, id: SlotId, opens: bool) -> Applied {
+        let Some(link) = self.link.clone() else {
+            return Applied::Moved;
+        };
+        let Some(slot) = self.remove(id) else {
+            return Applied::Gone;
+        };
+        match link.windows.send(slot, opens) {
+            Some(sent) if sent.is_new => Applied::Opened(sent.viewport),
+            Some(_) => Applied::Moved,
+            None => Applied::Gone,
+        }
+    }
+
+    /// Lets every OS window run by itself, on a thread and an egui context of its own ([`crate::DockWindows`]): from now
+    /// on this dock holds the main window's widgets, and the rest wait for theirs. Returns the windows to open. Called
+    /// again, it does the same with widgets added since for other windows.
+    pub fn share(&mut self) -> Vec<ViewportSlot> {
+        let next_id = self.next_free();
+        let (here, away) = std::mem::take(&mut self.slots)
+            .into_iter()
+            .partition(|s| s.frame.placement.viewport.is_main());
+        self.slots = here;
+        let link = self.link.get_or_insert_with(|| Link {
+            windows: DockWindows::new(self.scope.clone(), next_id),
+            here: ViewportSlot::MAIN,
+        });
+        link.windows.spread(away)
+    }
+
+    /// The dock of one window of a shared one.
+    pub(crate) fn of_window(windows: DockWindows<W>, here: ViewportSlot, scope: String) -> Self {
+        Self {
+            scope,
+            link: Some(Link { windows, here }),
+            ..Self::default()
+        }
+    }
+
+    /// What this dock shares with the other windows' ([`Self::share`]).
+    pub fn windows(&self) -> Option<&DockWindows<W>> {
+        self.link.as_ref().map(|l| &l.windows)
+    }
+
+    /// The window this dock is of: the main one's holds all windows until [`Self::share`].
+    pub fn here(&self) -> ViewportSlot {
+        self.link.as_ref().map_or(ViewportSlot::MAIN, |l| l.here)
+    }
+
+    /// Takes in the widgets other windows left for this one. Each was drawn in another egui context: the host tells
+    /// the widget, which drops what belongs to that context.
+    pub fn receive(&mut self) -> Vec<SlotId> {
+        let Some(link) = self.link.clone() else {
+            return Vec::new();
+        };
+        let (arrived, is_recalled) = link.windows.take(link.here);
+        let ids = arrived.iter().map(|s| s.id).collect();
+        for mut slot in arrived {
+            slot.frame.rehome();
+            self.slots.push(slot);
+        }
+        if is_recalled {
+            for mut slot in std::mem::take(&mut self.slots) {
+                slot.frame.placement = Placement::default();
+                link.windows.send(slot, false);
+            }
+            return Vec::new();
+        }
+        ids
+    }
+
+    /// Tells the other windows what is here; `about` gives a widget's title and whether it may close now. Returns
+    /// whether that changed.
+    pub fn publish(&mut self, about: impl Fn(&W) -> (String, bool)) -> bool {
+        let Some(link) = &self.link else {
+            return false;
+        };
+        let residents = self.slots.iter().map(|s| {
+            let (title, is_closeable) = about(&s.widget);
+            Resident {
+                id: s.id,
+                placement: s.frame.placement,
+                title,
+                is_closeable,
+            }
+        });
+        link.windows.publish(link.here, residents.collect())
+    }
+
+    /// Gives this window up, when it is empty: `true` when it may close. `false` while a widget is in it, or was
+    /// just left for it.
+    pub fn leave(&mut self) -> bool {
+        match &self.link {
+            Some(link) => self.slots.is_empty() && link.windows.leave(link.here),
+            None => self.slots.is_empty(),
+        }
+    }
+
+    /// The widget another window asked to bring to the front here ([`crate::DockWindows::bring_to_front`]).
+    pub fn take_front(&mut self) -> Option<SlotId> {
+        let link = self.link.as_ref()?;
+        link.windows.take_front(link.here)
+    }
+
+    /// How the sends of this window's widgets went ([`crate::DockWindows::dispatch`]): the host removes a widget that
+    /// was sent, and shows the reason for one that was not.
+    pub fn take_answers(&mut self) -> Vec<(SlotId, Result<(), String>)> {
+        let Some(link) = &self.link else {
+            return Vec::new();
+        };
+        let ids: Vec<_> = self.slots.iter().map(|s| s.id).collect();
+        link.windows.take_answers(&ids)
+    }
+
+    /// The copy of a widget that goes to another machine: `pack` gives its title and its serialized form.
+    pub fn parcel(
+        &self,
+        id: SlotId,
+        pack: impl FnOnce(&W) -> Result<(String, String), String>,
+    ) -> Result<Parcel, String> {
+        let slot = self.get(id).ok_or("the widget is gone")?;
+        let (title, widget) = pack(&slot.widget)?;
+        Ok(Parcel {
+            title,
+            widget,
+            size: slot.frame.size,
+            height: slot.frame.height,
+        })
     }
 
     /// Send a widget to `machine`: `pack` gives its title and its serialized form, `remote` takes the
@@ -276,14 +472,7 @@ impl<W> Dock<W> {
         remote: &mut dyn Remote,
         pack: impl FnOnce(&W) -> Result<(String, String), String>,
     ) -> Result<(), String> {
-        let slot = self.get(id).ok_or("the widget is gone")?;
-        let (title, widget) = pack(&slot.widget)?;
-        let parcel = Parcel {
-            title,
-            widget,
-            size: slot.frame.size,
-            height: slot.frame.height,
-        };
+        let parcel = self.parcel(id, pack)?;
         remote.send(machine, parcel)?;
         self.remove(id);
         Ok(())
@@ -292,6 +481,10 @@ impl<W> Dock<W> {
     /// Put every widget of an extra OS window back into the main grid, for a host's own command. Closing the
     /// window does not do this: it closes the widgets ([`Dock::show_viewports`]).
     pub fn bring_back(&mut self, viewport: ViewportSlot) {
+        if let Some(link) = &self.link {
+            link.windows.recall(viewport);
+            return;
+        }
         for slot in &mut self.slots {
             if slot.frame.placement.viewport == viewport {
                 slot.frame.placement = Placement::default();
@@ -423,6 +616,8 @@ impl<W> Dock<W> {
     /// [`Dock::apply`] with the other picks, so each closes as from its own menu, with the same question. The
     /// window goes with its last widget and stays while one is kept. The app's own quit asks for none, so its
     /// windows come back at the next start.
+    ///
+    /// Of a shared dock ([`Self::share`]) it draws nothing: those windows draw themselves.
     #[must_use = "a window whose widgets are not closed stays open"]
     pub fn show_viewports(
         &mut self,
@@ -431,19 +626,15 @@ impl<W> Dock<W> {
         mut add: impl FnMut(&mut Self, &mut Ui, ViewportSlot),
     ) -> Vec<(SlotId, FrameAction)> {
         let mut picked = Vec::new();
+        if self.link.is_some() {
+            return picked;
+        }
         for slot in self.viewports() {
             if slot.is_main() {
                 continue;
             }
             let alone = self.alone_in(slot);
-            let frame = alone.and_then(|id| self.get(id)).map(|s| s.frame);
-            let size = frame.and_then(|f| f.window_size).unwrap_or([720.0, 480.0]);
-            let mut builder = egui::ViewportBuilder::default()
-                .with_title(format!("{app_title} · {}", slot.label()))
-                .with_inner_size(size);
-            if let Some(pos) = frame.and_then(|f| f.window_pos) {
-                builder = builder.with_position(pos);
-            }
+            let builder = self.window_builder(slot, app_title);
             let id = self.viewport_id(slot);
             let mut closed = false;
             ve_native::show_window(ctx, id, builder, |ui, class| {
@@ -471,8 +662,25 @@ impl<W> Dock<W> {
         picked
     }
 
+    /// How the OS window `viewport` opens: its title, and the size and place of the widget it is for alone.
+    pub fn window_builder(&self, viewport: ViewportSlot, app_title: &str) -> egui::ViewportBuilder {
+        let alone = self.alone_in(viewport).and_then(|id| self.get(id));
+        let frame = alone.map(|s| s.frame).or_else(|| {
+            let windows = self.windows()?;
+            windows.arriving_alone(viewport)
+        });
+        let size = frame.and_then(|f| f.window_size).unwrap_or([720.0, 480.0]);
+        let builder = egui::ViewportBuilder::default()
+            .with_title(window_title(viewport, app_title))
+            .with_inner_size(size);
+        match frame.and_then(|f| f.window_pos) {
+            Some(pos) => builder.with_position(pos),
+            None => builder,
+        }
+    }
+
     /// Keep the size and place of the OS window a widget is alone in, as the platform reports them.
-    fn keep_window(&mut self, ctx: &egui::Context, id: SlotId) {
+    pub fn keep_window(&mut self, ctx: &egui::Context, id: SlotId) {
         let (inner, outer) = ctx.input(|i| (i.viewport().inner_rect, i.viewport().outer_rect));
         if let Some(slot) = self.get_mut(id) {
             if let Some(r) = inner {
@@ -483,6 +691,11 @@ impl<W> Dock<W> {
             }
         }
     }
+}
+
+/// The title of an OS window of a [`Dock`]: `app_title · Window N`.
+pub fn window_title(viewport: ViewportSlot, app_title: &str) -> String {
+    format!("{app_title} · {}", viewport.label())
 }
 
 /// `pos` for a window of `size`, moved as little as needed to lie inside `screen` (top left wins when it is

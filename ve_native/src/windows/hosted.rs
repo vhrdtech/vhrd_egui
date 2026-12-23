@@ -79,7 +79,7 @@ impl Hosted {
                 storage,
                 #[cfg(feature = "wgpu")]
                 render_state: self.render_state.clone(),
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
                 winit_window: None,
             });
             self.others.push(Other {

@@ -1,0 +1,774 @@
+//! A desk's other OS windows when each runs by itself (WID-24): on Wayland on a thread of its own, elsewhere through
+//! eframe, drawn by the same [`DeskWindow`].
+//!
+//! Each window owns its widgets and tile tree. A widget moves through `ve_frame`'s [`DockWindows`]; the rest a desk's
+//! windows share is in [`DeskShare`]: what each window last told of its widgets, for the main one's saves and searches,
+//! and what the main one asks of it. Nobody waits for another window.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use egui::{Align2, Context as EguiContext, Ui, ViewportCommand};
+use serde_json::Value;
+use ve_basics::trim::TrimLevel;
+use ve_dash::{Message, Messages};
+use ve_frame::{Applied, DockWindows, FrameAction, SlotId, ViewportSlot};
+use ve_native::{WindowApp, WindowFrame, WindowHandle, WindowKey, Windows};
+use ve_theme::Tone;
+use ve_widget::context::Context;
+use ve_widget::{Widget, WidgetInfo};
+
+use crate::arrange;
+use crate::body::{self, Shared};
+use crate::owners::Owners;
+use crate::state::{self, Desk, Page, Tree};
+use crate::tiles::Behavior;
+use crate::views::{NoViews, ViewTable};
+use crate::widget_menu::Pick;
+
+/// How often a window that draws tells what its widgets would save, in seconds.
+const TELL_SECS: f64 = 1.0;
+/// How many [`crate::Shell::retain`]s wait for a window; more only when it hangs.
+const RULES_MAX: usize = 64;
+/// How long a window shows why a widget did not close or was not sent, in seconds.
+const SAY_SECS: f64 = 6.0;
+
+/// [`arrange::Keep`] for every window's thread.
+pub(crate) type Rule = Arc<dyn Fn(&dyn Widget, &[&dyn Widget]) -> bool + Send + Sync>;
+
+/// What the main window looks like, to notice a change. Holding the styles keeps their addresses from being reused.
+struct Look {
+    styles: [Arc<egui::Style>; 2],
+    theme: egui::ThemePreference,
+    zoom: f32,
+}
+
+impl Look {
+    fn of(ctx: &EguiContext) -> Self {
+        Self {
+            styles: [egui::Theme::Dark, egui::Theme::Light].map(|t| ctx.style_of(t)),
+            theme: ctx.options(|o| o.theme_preference),
+            zoom: ctx.zoom_factor(),
+        }
+    }
+
+    fn is_same(&self, other: &Self) -> bool {
+        let mut styles = self.styles.iter().zip(&other.styles);
+        styles.all(|(a, b)| Arc::ptr_eq(a, b))
+            && self.theme == other.theme
+            && self.zoom == other.zoom
+    }
+}
+
+/// What one shell's windows have in common.
+pub(crate) struct Common {
+    /// The main window's: its theme, fonts and zoom are every window's.
+    pub(crate) main: EguiContext,
+    pub(crate) windows: Windows,
+    pub(crate) cx: Context,
+    pub(crate) widget_filter: fn(&WidgetInfo) -> bool,
+    pub(crate) views: ViewTable,
+    pub(crate) scope: Option<String>,
+    pub(crate) app_name: String,
+    pub(crate) is_persisted: bool,
+    pub(crate) messages: Messages,
+    /// The main window's look, and how often it changed.
+    seen: Mutex<Look>,
+    look: AtomicU64,
+    owners: Mutex<Owners>,
+    /// The shell is gone: its windows save and close, and their widgets come back with it.
+    is_over: AtomicBool,
+    /// Held over a read and write of the saved layout.
+    saving: Mutex<()>,
+}
+
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    // A panic under one of these locks leaves whole data: each change is one assignment.
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What [`Common::new`] takes over from the shell.
+pub(crate) struct Parts<'a> {
+    pub(crate) main: &'a EguiContext,
+    pub(crate) windows: &'a Windows,
+    pub(crate) behavior: &'a Behavior,
+    pub(crate) app_name: &'a str,
+    pub(crate) is_persisted: bool,
+    pub(crate) messages: &'a Messages,
+}
+
+impl Common {
+    pub(crate) fn new(parts: &Parts<'_>) -> Self {
+        Self {
+            main: parts.main.clone(),
+            windows: parts.windows.clone(),
+            cx: parts.behavior.cx.clone(),
+            widget_filter: parts.behavior.widget_filter,
+            views: parts.behavior.views,
+            scope: parts.behavior.scope.clone(),
+            app_name: parts.app_name.to_owned(),
+            is_persisted: parts.is_persisted,
+            messages: parts.messages.clone(),
+            seen: Mutex::new(Look::of(parts.main)),
+            look: AtomicU64::new(0),
+            owners: Mutex::default(),
+            is_over: AtomicBool::new(false),
+            saving: Mutex::new(()),
+        }
+    }
+
+    pub(crate) fn saving(&self) -> MutexGuard<'_, ()> {
+        lock(&self.saving)
+    }
+
+    pub(crate) fn end(&self) {
+        self.is_over.store(true, Ordering::Release);
+    }
+
+    fn is_over(&self) -> bool {
+        self.is_over.load(Ordering::Acquire)
+    }
+
+    /// Notices a change of the main window's styles, theme or zoom; `true` when there was one. An app sets its fonts
+    /// before its first frame.
+    pub(crate) fn see_look(&self) -> bool {
+        let now = Look::of(&self.main);
+        let mut seen = lock(&self.seen);
+        let is_news = !seen.is_same(&now);
+        if is_news {
+            *seen = now;
+            self.look.fetch_add(1, Ordering::AcqRel);
+        }
+        is_news
+    }
+
+    /// Takes the owners' colours; `true` when they changed.
+    pub(crate) fn set_owners(&self, owners: &Owners) -> bool {
+        let mut shared = lock(&self.owners);
+        let is_news = *shared != *owners;
+        if is_news {
+            shared.clone_from(owners);
+        }
+        is_news
+    }
+}
+
+/// What a window's widgets would save, and their tiles.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Part {
+    slots: Vec<Value>,
+    tree: Option<Value>,
+}
+
+/// One window as the others see it.
+#[derive(Default)]
+struct Room {
+    handle: Option<WindowHandle>,
+    /// The tiles the window starts with.
+    tree: Option<Tree>,
+    /// What it told last, and how often it did.
+    part: Part,
+    told: u64,
+    /// What the main window asks of it, for its next pass.
+    rules: Vec<Rule>,
+    trim: Option<TrimLevel>,
+}
+
+struct Rooms {
+    /// The desk's page title.
+    title: String,
+    by_number: BTreeMap<u32, Room>,
+}
+
+struct Inner {
+    common: Arc<Common>,
+    page: Page,
+    docks: DockWindows<Box<dyn Widget>>,
+    rooms: Mutex<Rooms>,
+}
+
+/// What the windows of one desk share.
+#[derive(Clone)]
+pub(crate) struct DeskShare(Arc<Inner>);
+
+/// The main window's end of it. A desk given up closes its windows; those of a shell that ended save first.
+pub(crate) struct MainShare(DeskShare);
+
+impl Drop for MainShare {
+    fn drop(&mut self) {
+        if self.0.0.common.is_over() {
+            self.0.wake_all();
+        } else {
+            self.0.0.docks.close();
+        }
+    }
+}
+
+/// The main window's copy of the widgets another window told of.
+pub(crate) struct Copy {
+    told: u64,
+    pub(crate) desk: Desk,
+}
+
+impl MainShare {
+    /// Opens a window for each widget of `desk` that belongs in another one: all of a desk just loaded, those of an
+    /// arrangement added beside.
+    pub(crate) fn spread(desk: &mut Desk, page: &Page, common: &Arc<Common>) {
+        if desk.share.is_some()
+            && desk
+                .widgets
+                .iter()
+                .all(|s| s.frame.placement.viewport.is_main())
+        {
+            return;
+        }
+        let open = desk.widgets.share();
+        let Some(docks) = desk.widgets.windows() else {
+            return;
+        };
+        let share = desk.share.get_or_insert_with(|| {
+            let main = common.main.clone();
+            docks.set_wake(ViewportSlot::MAIN, move || main.request_repaint());
+            Self(DeskShare(Arc::new(Inner {
+                common: common.clone(),
+                page: page.clone(),
+                docks: docks.clone(),
+                rooms: Mutex::new(Rooms {
+                    title: desk.title.clone(),
+                    by_number: BTreeMap::new(),
+                }),
+            })))
+        });
+        for viewport in open {
+            share.0.open(viewport, desk.extra.remove(&viewport.0));
+        }
+        desk.extra.clear();
+    }
+
+    pub(crate) fn open(&self, viewport: ViewportSlot) {
+        self.0.open(viewport, None);
+    }
+
+    pub(crate) fn docks(&self) -> &DockWindows<Box<dyn Widget>> {
+        &self.0.0.docks
+    }
+
+    pub(crate) fn wake_all(&self) {
+        self.0.wake_all();
+    }
+
+    pub(crate) fn set_title(&self, title: &str) {
+        let mut rooms = lock(&self.0.0.rooms);
+        if rooms.title == title {
+            return;
+        }
+        title.clone_into(&mut rooms.title);
+        let app = state::window_title(&self.0.0.common.app_name, title);
+        for (n, room) in &rooms.by_number {
+            if let Some(handle) = &room.handle {
+                let title = ve_frame::window_title(ViewportSlot(*n), &app);
+                handle.command(ViewportCommand::Title(title));
+            }
+        }
+    }
+
+    /// Asks every other window to close the widgets `rule` does not keep.
+    pub(crate) fn retain(&self, rule: &Rule) {
+        for room in lock(&self.0.0.rooms).by_number.values_mut() {
+            if room.rules.len() == RULES_MAX {
+                log::warn!("ve_app: a window hangs, a retain is lost on it");
+            } else {
+                room.rules.push(rule.clone());
+            }
+        }
+        self.wake_all();
+    }
+
+    pub(crate) fn trim(&self, level: TrimLevel) {
+        for room in lock(&self.0.0.rooms).by_number.values_mut() {
+            room.trim = Some(level);
+        }
+        self.wake_all();
+    }
+
+    /// Takes the news of the other windows into `copies`, and back what was left for a window that crashed.
+    pub(crate) fn refresh(&self, copies: &mut BTreeMap<u32, Copy>) {
+        let mut rooms = lock(&self.0.0.rooms);
+        rooms.by_number.retain(|n, room| {
+            let is_open = room.handle.as_ref().is_none_or(WindowHandle::is_open);
+            if !is_open {
+                self.docks().reclaim(ViewportSlot(*n));
+            }
+            is_open
+        });
+        copies.retain(|n, _| rooms.by_number.contains_key(n));
+        for (n, room) in &rooms.by_number {
+            if copies.get(n).is_some_and(|c| c.told == room.told) {
+                continue;
+            }
+            match room.part.desk(*n) {
+                Ok(desk) => {
+                    let told = room.told;
+                    copies.insert(*n, Copy { told, desk });
+                }
+                Err(e) => log::warn!("ve_app: the widgets of window {n} are not readable: {e}"),
+            }
+        }
+    }
+
+    /// Adds the other windows' widgets, and those on their way, to the saved form of the desk.
+    pub(crate) fn complete(&self, desk: &mut Value) -> Result<(), serde_json::Error> {
+        let transit = self.docks().in_transit(|s| serde_json::to_value(s));
+        let transit: Vec<Value> = transit.into_iter().collect::<Result<_, _>>()?;
+        let mut slots = take_slots(desk);
+        add_slots(&mut slots, transit);
+        for (n, room) in &lock(&self.0.0.rooms).by_number {
+            add_slots(&mut slots, room.part.slots.clone());
+            if let Some(tree) = &room.part.tree {
+                desk["extra"][n.to_string()] = tree.clone();
+            }
+        }
+        slots.sort_by_key(|s| s["id"].as_u64());
+        desk["widgets"]["slots"] = Value::Array(slots);
+        Ok(())
+    }
+}
+
+fn take_slots(desk: &mut Value) -> Vec<Value> {
+    match desk["widgets"]["slots"].take() {
+        Value::Array(slots) => slots,
+        _ => Vec::new(),
+    }
+}
+
+/// Adds those of `more` that `slots` has not: a widget that moved is in the last word of two windows for a moment.
+fn add_slots(slots: &mut Vec<Value>, more: Vec<Value>) {
+    for slot in more {
+        if slots.iter().all(|s| s["id"] != slot["id"]) {
+            slots.push(slot);
+        }
+    }
+}
+
+impl Part {
+    fn of(desk: &Desk, viewport: ViewportSlot) -> Result<Self, serde_json::Error> {
+        let slots = desk.widgets.iter().map(serde_json::to_value);
+        let tree = desk.extra.get(&viewport.0).map(serde_json::to_value);
+        Ok(Self {
+            slots: slots.collect::<Result<_, _>>()?,
+            tree: tree.transpose()?,
+        })
+    }
+
+    /// The widgets as a desk of their own, not initialised.
+    fn desk(&self, n: u32) -> Result<Desk, serde_json::Error> {
+        let mut desk = serde_json::to_value(Desk::empty())?;
+        desk["widgets"]["slots"] = Value::Array(self.slots.clone());
+        if let Some(tree) = &self.tree {
+            desk["extra"][n.to_string()] = tree.clone();
+        }
+        serde_json::from_value(desk)
+    }
+}
+
+impl DeskShare {
+    fn wake_all(&self) {
+        let rooms = lock(&self.0.rooms);
+        for handle in rooms.by_number.values().filter_map(|r| r.handle.as_ref()) {
+            handle.wake();
+        }
+    }
+
+    /// Opens the window `viewport`, with the tiles it had.
+    fn open(&self, viewport: ViewportSlot, tree: Option<Tree>) {
+        /// Each opening has a key of its own: a number is used again while its last window still closes.
+        static OPENED: AtomicU64 = AtomicU64::new(0);
+        let key = WindowKey::new(("ve_app::desk", OPENED.fetch_add(1, Ordering::Relaxed)));
+        let title = {
+            let mut rooms = lock(&self.0.rooms);
+            let room = Room {
+                tree,
+                ..Room::default()
+            };
+            rooms.by_number.insert(viewport.0, room);
+            state::window_title(&self.0.common.app_name, &rooms.title)
+        };
+        let builder = self.0.docks.dock(viewport).window_builder(viewport, &title);
+        let share = self.clone();
+        let handle = self.0.common.windows.open(key, builder, move |cx| {
+            Box::new(DeskWindow::new(share, viewport, &cx.egui_ctx))
+        });
+        let waker = handle.clone();
+        self.0.docks.set_wake(viewport, move || waker.wake());
+        // The window can have left again by now.
+        if let Some(room) = lock(&self.0.rooms).by_number.get_mut(&viewport.0) {
+            room.handle = Some(handle);
+        }
+    }
+}
+
+/// One other window of a desk: its widgets as tiles, or one alone, without the shell's chrome.
+struct DeskWindow {
+    share: DeskShare,
+    here: ViewportSlot,
+    /// Its tiles are in [`Desk::extra`], as in the saved form.
+    desk: Desk,
+    behavior: Behavior,
+    /// The look this window has ([`Common::look`]).
+    look: u64,
+    told: Part,
+    told_at: f64,
+    /// Why something did not happen, and until when it shows.
+    said: Option<(String, f64)>,
+    /// Nothing is here any more, or all is saved: the window closes.
+    is_done: bool,
+}
+
+impl DeskWindow {
+    fn new(share: DeskShare, here: ViewportSlot, ctx: &EguiContext) -> Self {
+        let common = &share.0.common;
+        let look = common.look.load(Ordering::Acquire);
+        ve_theme::copy_look(&common.main, ctx);
+        let behavior = Behavior::new(
+            common.cx.clone(),
+            common.widget_filter,
+            common.views,
+            common.scope.clone(),
+        );
+        let mut desk = Desk::empty();
+        desk.widgets = share.0.docks.dock(here);
+        let tree = lock(&share.0.rooms)
+            .by_number
+            .get_mut(&here.0)
+            .and_then(|r| r.tree.take());
+        desk.extra.extend(tree.map(|t| (here.0, t)));
+        Self {
+            share,
+            here,
+            desk,
+            behavior,
+            look,
+            told: Part::default(),
+            told_at: f64::NEG_INFINITY,
+            said: None,
+            is_done: false,
+        }
+    }
+
+    fn common(&self) -> &Arc<Common> {
+        &self.share.0.common
+    }
+
+    fn close(&mut self, window: &WindowFrame<'_>) {
+        self.is_done = true;
+        window.windows().handle(window.key()).close();
+    }
+
+    /// Gives the window up when nothing is left in it.
+    fn leave(&mut self) -> bool {
+        let is_left = self.desk.widgets.leave();
+        if is_left {
+            lock(&self.share.0.rooms).by_number.remove(&self.here.0);
+            self.common().main.request_repaint();
+        }
+        is_left
+    }
+
+    /// Takes what the other windows left here since the last pass.
+    fn take_in(&mut self, ctx: &EguiContext, window: &WindowFrame<'_>) {
+        for id in self.desk.widgets.receive() {
+            if let Some(slot) = self.desk.widgets.get_mut(id) {
+                slot.widget.moved(ctx);
+            }
+        }
+        self.obey();
+        if let Some(id) = self.desk.widgets.take_front() {
+            body::bring_forward(&mut self.desk, id);
+            window.windows().handle(window.key()).raise();
+        }
+        for (id, sent) in self.desk.widgets.take_answers() {
+            match sent {
+                Ok(()) => {
+                    self.desk.widgets.remove(id);
+                    let text = "Widget sent".to_owned();
+                    self.common().messages.push(Message::new(Tone::Good, text));
+                }
+                Err(e) => self.say(ctx, Tone::Crit, format!("Widget not sent: {e}")),
+            }
+        }
+    }
+
+    /// Does what the main window asked of all windows.
+    fn obey(&mut self) {
+        let (rules, trim) = {
+            let mut rooms = lock(&self.share.0.rooms);
+            match rooms.by_number.get_mut(&self.here.0) {
+                Some(room) => (std::mem::take(&mut room.rules), room.trim.take()),
+                None => return,
+            }
+        };
+        for rule in rules {
+            let kept = arrange::kept(&self.desk, &*rule);
+            arrange::cut(&mut self.desk, &kept);
+        }
+        if let Some(level) = trim {
+            for slot in self.desk.widgets.iter_mut() {
+                slot.widget.trim(level);
+            }
+        }
+    }
+
+    fn follow_look(&mut self, ctx: &EguiContext) {
+        let look = self.common().look.load(Ordering::Acquire);
+        if look != self.look {
+            self.look = look;
+            ve_theme::copy_look(&self.common().main, ctx);
+        }
+        let owners = lock(&self.common().owners).clone();
+        self.behavior.owners = owners;
+    }
+
+    fn say(&mut self, ctx: &EguiContext, tone: Tone, text: String) {
+        self.said = Some((text.clone(), ctx.input(|i| i.time) + SAY_SECS));
+        self.common().messages.push(Message::new(tone, text));
+        ctx.request_repaint();
+    }
+
+    /// Carries out a pick of a widget's menu, or of this window's close button.
+    fn apply(&mut self, ctx: &EguiContext, id: SlotId, action: FrameAction) {
+        // What the main window asked goes first: a widget to be closed does not escape to another window.
+        self.obey();
+        match self.desk.widgets.apply(id, action) {
+            Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
+            Applied::Opened(viewport) => self.share.open(viewport, None),
+            Applied::Close => {
+                if let Err(why) = body::close(&mut self.desk, id, self.behavior.views) {
+                    self.say(ctx, Tone::Warn, why);
+                }
+            }
+            Applied::Send(machine) => match self.desk.widgets.parcel(id, body::pack) {
+                Ok(parcel) => self.share.0.docks.dispatch(id, machine, parcel),
+                Err(e) => self.say(
+                    ctx,
+                    Tone::Crit,
+                    format!("Widget not sent to {machine}: {e}"),
+                ),
+            },
+        }
+    }
+
+    /// Opens what was picked in a tab bar's menu. It has no views: those stay in the main window.
+    fn open_picked(&mut self) {
+        let Some((Pick::Widget(info), parent, _)) = self.behavior.open_request.take() else {
+            return;
+        };
+        let mut widget = (info.spawn_fn)();
+        widget.init(&self.common().cx);
+        body::open_in(&mut self.desk, widget, parent, self.here);
+    }
+
+    /// Tells the other windows what is here: at once when a widget came, went or changed its title, else at most once
+    /// in [`TELL_SECS`].
+    fn tell(&mut self, ctx: &EguiContext) {
+        let views = self.behavior.views;
+        let is_news = self.desk.widgets.publish(|w| {
+            let title = views.title(w.as_ref()).text().to_owned();
+            (title, w.is_closeable())
+        });
+        let now = ctx.input(|i| i.time);
+        if !is_news && now - self.told_at < TELL_SECS {
+            ctx.request_repaint_after_secs(TELL_SECS as f32);
+            return;
+        }
+        self.told_at = now;
+        if self.write_part() && is_news {
+            self.common().main.request_repaint();
+        }
+    }
+
+    /// Leaves what the widgets would save for the main window; `true` when it changed.
+    fn write_part(&mut self) -> bool {
+        let part = match Part::of(&self.desk, self.here) {
+            Ok(part) => part,
+            Err(e) => {
+                log::warn!("ve_app: the widgets of a window are not saved: {e}");
+                return false;
+            }
+        };
+        if part == self.told {
+            return false;
+        }
+        self.told.clone_from(&part);
+        if let Some(room) = lock(&self.share.0.rooms).by_number.get_mut(&self.here.0) {
+            room.part = part;
+            room.told += 1;
+        }
+        true
+    }
+
+    /// Puts this window's widgets into the saved layout. The main window saves them too, as they were told; at the app's
+    /// end it does so first, and this window has the last word on its own.
+    fn save_part(&mut self, storage: &mut dyn eframe::Storage) {
+        self.write_part();
+        let common = self.common();
+        if !common.is_persisted {
+            return;
+        }
+        let _saving = common.saving();
+        let page = &self.share.0.page;
+        let key = state::saved_key(common.scope.as_deref());
+        let Some(json) = storage.get_string(&key) else {
+            return;
+        };
+        let patched = serde_json::from_str::<Value>(&json).and_then(|mut saved| {
+            let desk = saved["desks"]
+                .get_mut(&page.owner)
+                .and_then(|pages| pages.get_mut(&page.id));
+            if let Some(desk) = desk {
+                self.patch(desk);
+            }
+            serde_json::to_string(&saved)
+        });
+        match patched {
+            Ok(json) => storage.set_string(&key, json),
+            Err(e) => log::warn!("ve_app: the widgets of a window are not saved: {e}"),
+        }
+    }
+
+    fn patch(&self, desk: &mut Value) {
+        let here = |slot: &Value| {
+            slot["frame"]["placement"]["viewport"].as_u64() == Some(u64::from(self.here.0))
+        };
+        let mut slots = self.told.slots.clone();
+        let mut others = take_slots(desk);
+        others.retain(|s| !here(s));
+        add_slots(&mut slots, others);
+        slots.sort_by_key(|s| s["id"].as_u64());
+        desk["widgets"]["slots"] = Value::Array(slots);
+        if let Some(tree) = &self.told.tree {
+            desk["extra"][self.here.0.to_string()] = tree.clone();
+        }
+    }
+
+    fn draw(&mut self, ui: &mut Ui) -> Vec<(SlotId, FrameAction)> {
+        let mut picked = Vec::new();
+        let moves = self.desk.widgets.moves(None);
+        let cx = self.common().cx.clone();
+        let mut shared = Shared {
+            cx: &cx,
+            rec: None,
+            behavior: &mut self.behavior,
+            views: &mut NoViews,
+            moves: &moves,
+        };
+        let page = &self.share.0.page;
+        let Desk { widgets, extra, .. } = &mut self.desk;
+        body::window_content(
+            ui,
+            page,
+            widgets,
+            extra,
+            self.here,
+            &mut shared,
+            &mut picked,
+        );
+        picked
+    }
+
+    fn draw_said(&mut self, ui: &Ui) {
+        let now = ui.input(|i| i.time);
+        self.said.take_if(|(_, until)| *until <= now);
+        let Some((text, until)) = &self.said else {
+            return;
+        };
+        egui::Area::new(egui::Id::new(("ve_app::said", self.here.0)))
+            .anchor(Align2::CENTER_BOTTOM, egui::vec2(0.0, -8.0))
+            .interactable(false)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| ui.label(text));
+            });
+        ui.ctx().request_repaint_after_secs((until - now) as f32);
+    }
+}
+
+impl WindowApp for DeskWindow {
+    fn logic(&mut self, ctx: &EguiContext, window: &mut WindowFrame<'_>) {
+        if self.is_done {
+            return;
+        }
+        if self.common().is_over() {
+            if let Some(storage) = window.storage_mut() {
+                self.save_part(storage);
+            }
+            self.close(window);
+            return;
+        }
+        if self.share.0.docks.is_closed() {
+            for id in self.desk.widgets.iter().map(|s| s.id).collect::<Vec<_>>() {
+                self.desk.widgets.remove(id);
+            }
+            self.close(window);
+            return;
+        }
+        self.follow_look(ctx);
+        self.take_in(ctx, window);
+        let cx = self.common().cx.clone();
+        for slot in self.desk.widgets.iter_mut() {
+            slot.widget.logic(&cx);
+        }
+        if self.leave() {
+            self.close(window);
+        } else {
+            self.tell(ctx);
+        }
+    }
+
+    fn ui(&mut self, ui: &mut Ui, window: &mut WindowFrame<'_>) {
+        // Only the first pass of a frame sees the request, a discarded one too.
+        let is_asked = ui.input(|i| i.viewport().close_requested());
+        if self.is_done {
+            return;
+        }
+        let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
+        let mut picked = egui::CentralPanel::default()
+            .frame(panel)
+            .show(ui, |ui| self.draw(ui))
+            .inner;
+        self.draw_said(ui);
+        if let Some(id) = self.desk.widgets.alone_in(self.here) {
+            self.desk.widgets.keep_window(ui.ctx(), id);
+        }
+        if is_asked {
+            // Each closes as from its own menu, with the same question.
+            let held = self.desk.widgets.iter();
+            picked.extend(held.map(|s| (s.id, FrameAction::Close)));
+        }
+        for (id, action) in picked {
+            self.apply(ui.ctx(), id, action);
+        }
+        self.open_picked();
+        if self.leave() {
+            self.is_done = true;
+            if !is_asked {
+                self.close(window);
+            }
+            return;
+        }
+        if is_asked {
+            window.keep_open();
+        }
+        self.tell(ui.ctx());
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        // A window that is done said its last word, or its widgets are in others.
+        if !self.is_done {
+            self.save_part(storage);
+        }
+    }
+
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        visuals.panel_fill.to_normalized_gamma_f32()
+    }
+}

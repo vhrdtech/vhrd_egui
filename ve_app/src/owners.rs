@@ -8,7 +8,7 @@ use crate::views::Views;
 
 /// The owners with tiles open, by turn. An owner keeps its turn, and so its colour, while it has tiles open; a
 /// turn it leaves goes to the next new owner.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Owners {
     turns: Vec<Option<String>>,
     /// More than one owner has tiles open: the bands show.

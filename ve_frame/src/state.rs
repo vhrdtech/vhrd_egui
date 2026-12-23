@@ -248,6 +248,25 @@ impl FrameState {
         self.landing = Landing::Pending;
     }
 
+    /// The widget is drawn in another egui context from now on: what was learned in the old one, its times and places
+    /// on the screen, is dropped, and the frame lands. What is saved of the state stays.
+    pub(crate) fn rehome(&mut self) {
+        *self = Self {
+            size: self.size,
+            height: self.height,
+            placement: self.placement,
+            window_size: self.window_size,
+            window_pos: self.window_pos,
+            collapsed: self.collapsed,
+            left_slot: self.left_slot,
+            push: self.push,
+            grid_height: self.grid_height,
+            grid_width: self.grid_width,
+            ..Self::default()
+        };
+        self.land();
+    }
+
     /// How strong the landing glow was drawn last frame: 1 right after a move, 0 when it is over.
     pub fn glow(&self) -> f32 {
         self.glow

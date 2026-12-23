@@ -64,9 +64,10 @@ mod remote;
 mod size;
 mod state;
 mod switch;
+mod wing;
 
 pub use band::{BAND_H, Owner, paint_band};
-pub use dock::{Applied, Dock, Slot, SlotId};
+pub use dock::{Applied, Dock, Slot, SlotId, window_title};
 pub use edge::{Edge, GLOW_W, GlowMode};
 pub use frame::{
     BodyArea, FloatLook, FrameResponse, HEADER_H, OVERFLOW_ON, Shape, WidgetFrame, forward_scroll,
@@ -84,6 +85,7 @@ pub use state::{
     AWAY_SECS, FrameAction, FrameState, GLOW_SECS, LandMode, PLUCK_SECS, Placement, Toward,
     ViewportSlot, ViewportTarget,
 };
+pub use wing::{DockWindows, Resident};
 
 /// The status an LED shows, from `ve_dash`.
 pub use ve_dash::Status;

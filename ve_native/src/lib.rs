@@ -40,7 +40,7 @@ mod run;
 ))]
 mod textures;
 mod window;
-#[cfg(any(feature = "glow", feature = "wgpu"))]
+#[cfg(feature = "windows")]
 mod windows;
 
 pub use ime::ImeEchoFilter;
@@ -49,7 +49,7 @@ pub use run::run_native;
 pub use window::show_window;
 #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
 pub use windows::run_windows;
-#[cfg(any(feature = "glow", feature = "wgpu"))]
+#[cfg(feature = "windows")]
 pub use windows::{
     AppError, WindowApp, WindowCx, WindowFrame, WindowHandle, WindowKey, Windows, app_creator,
 };

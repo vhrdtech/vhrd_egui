@@ -4,11 +4,12 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use ve_frame::{Dock, SlotId};
+use ve_frame::{Dock, Placement, Slot, SlotId};
 use ve_shell::{Load, Save};
 use ve_widget::Widget;
 
 use crate::layout::Layout;
+use crate::windows::{Copy, MainShare};
 
 /// Storage key of the widgets and tiles. JSON, not eframe's RON: typetag's internally tagged
 /// widgets need `deserialize_any`, which serde_json handles fully.
@@ -87,8 +88,21 @@ pub(crate) fn reseat_tree(tree: &mut Tree, id: egui::Id) {
 /// Every open widget with its frame state (size switch, placement).
 pub(crate) type Widgets = Dock<Box<dyn Widget>>;
 
+/// The title a page's OS windows start with: the app's name, and the page's title when it has one.
+pub(crate) fn window_title(app_name: &str, page_title: &str) -> String {
+    match page_title {
+        "" => app_name.to_owned(),
+        title => format!("{app_name} · {title}"),
+    }
+}
+
+/// The storage key of the layout of the shell scoped `scope`.
+pub(crate) fn saved_key(scope: Option<&str>) -> String {
+    ve_shell::scoped_key(KEY, scope)
+}
+
 /// The widgets of one page with their tile trees: the main window's grid, and those of the page's other OS
-/// windows.
+/// windows. Once those run by themselves ([`MainShare`]), their widgets are theirs and here are copies.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Desk {
     /// The page's title, for its OS windows' titles.
@@ -100,6 +114,12 @@ pub(crate) struct Desk {
     /// The tiles of each extra OS window with a grid, by its `ViewportSlot` number.
     #[serde(default)]
     pub(crate) extra: BTreeMap<u32, Tree>,
+    /// What the desk shares with its other OS windows, each of which has its own widgets and tiles.
+    #[serde(skip)]
+    pub(crate) share: Option<MainShare>,
+    /// What those last told of their widgets.
+    #[serde(skip)]
+    pub(crate) copies: BTreeMap<u32, Copy>,
 }
 
 impl Desk {
@@ -112,6 +132,36 @@ impl Desk {
             widgets,
             tree,
             extra: BTreeMap::new(),
+            share: None,
+            copies: BTreeMap::new(),
+        }
+    }
+
+    /// A desk without widgets.
+    pub(crate) fn empty() -> Self {
+        Self {
+            title: String::new(),
+            widgets: Widgets::new(),
+            tree: Tree::empty("ve_app_no_tiles"),
+            extra: BTreeMap::new(),
+            share: None,
+            copies: BTreeMap::new(),
+        }
+    }
+
+    /// Every widget of the page: the main window's, then the copies of the others'.
+    pub(crate) fn slots(&self) -> impl Iterator<Item = &Slot<Box<dyn Widget>>> {
+        let copies = self.copies.values().flat_map(|c| c.desk.widgets.iter());
+        self.widgets.iter().chain(copies)
+    }
+
+    /// Puts the app views of other OS windows into the main grid, where they stay (WID-24).
+    fn settle_views(&mut self) {
+        for slot in self.widgets.iter_mut() {
+            let place = &mut slot.frame.placement;
+            if !place.viewport.is_main() && slot.widget.app_view().is_some() {
+                *place = Placement::default();
+            }
         }
     }
 
@@ -241,6 +291,7 @@ impl Desks {
     fn reseat(&mut self, scope: Option<&str>) {
         for (owner, pages) in &mut self.0 {
             for (page, desk) in pages {
+                desk.settle_views();
                 desk.reseat(scope, &desk_name(owner, page));
             }
         }
@@ -261,8 +312,7 @@ impl State {
         layout_version: u32,
         scope: Option<&str>,
     ) -> Self {
-        let Some(json) = storage.and_then(|s| s.get_string(&ve_shell::scoped_key(KEY, scope)))
-        else {
+        let Some(json) = storage.and_then(|s| s.get_string(&saved_key(scope))) else {
             return Self::new(layout_version);
         };
         match Self::from_json(&json, layout_version) {
@@ -305,10 +355,23 @@ impl State {
         Ok(self)
     }
 
+    /// The saved form, with the widgets of every OS window.
+    pub(crate) fn whole(&self) -> Result<serde_json::Value, serde_json::Error> {
+        let mut whole = serde_json::to_value(self)?;
+        for (owner, pages) in &self.desks.0 {
+            for (page, desk) in pages {
+                if let Some(share) = &desk.share {
+                    share.complete(&mut whole["desks"][owner][page])?;
+                }
+            }
+        }
+        Ok(whole)
+    }
+
     /// Writes the layout under the key of the shell scoped `scope`.
     pub(crate) fn save(&self, storage: &mut dyn Save, scope: Option<&str>) {
-        match serde_json::to_string(self) {
-            Ok(json) => storage.set_string(&ve_shell::scoped_key(KEY, scope), json),
+        match self.whole().and_then(|v| serde_json::to_string(&v)) {
+            Ok(json) => storage.set_string(&saved_key(scope), json),
             Err(e) => log::warn!("ve_app: layout not saved: {e}"),
         }
     }

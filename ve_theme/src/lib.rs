@@ -153,3 +153,27 @@ pub fn setup_with(ctx: &egui::Context, dark: Tokens, light: Tokens) {
     dark.apply(ctx, egui::Theme::Dark);
     light.apply(ctx, egui::Theme::Light);
 }
+
+/// Give the egui context `to` the look of `from`: fonts, both styles with their [`Tokens`], the theme in use and the
+/// zoom. For a window with a context of its own; again whenever `from` changed. Nothing when they are the same.
+///
+/// `from` has drawn its first frame: egui has no fonts before.
+pub fn copy_look(from: &egui::Context, to: &egui::Context) {
+    if from == to {
+        return;
+    }
+    let fonts = from.fonts(|f| f.definitions().clone());
+    if to.cumulative_pass_nr() == 0 || to.fonts(|f| *f.definitions() != fonts) {
+        to.set_fonts(fonts);
+    }
+    for theme in [egui::Theme::Dark, egui::Theme::Light] {
+        to.set_style_of(theme, from.style_of(theme));
+        Tokens::of(from, theme).remember(to, theme);
+    }
+    let (preference, fallback) = from.options(|o| (o.theme_preference, o.fallback_theme));
+    to.options_mut(|o| {
+        o.theme_preference = preference;
+        o.fallback_theme = fallback;
+    });
+    to.set_zoom_factor(from.zoom_factor());
+}

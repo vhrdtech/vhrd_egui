@@ -301,7 +301,7 @@ fn add_tabs(tree: &mut Tree, added: &[TileId], active: Option<TileId>) {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{BTreeMap, BTreeSet};
+    use std::collections::BTreeSet;
 
     use egui_tiles::{Container, Tile, TileId};
     use ve_frame::{Placement, SlotId, ViewportSlot};
@@ -315,10 +315,9 @@ mod tests {
     fn desk(layout: Layout) -> Desk {
         let (widgets, tree) = layout.build(None, "p");
         Desk {
-            title: String::new(),
             widgets,
             tree,
-            extra: BTreeMap::new(),
+            ..Desk::empty()
         }
     }
 

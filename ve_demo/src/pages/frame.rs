@@ -988,7 +988,7 @@ impl Playground {
         let title = self.dock.get(id).map(|s| s.widget.title());
         let title = title.unwrap_or_default();
         self.message = match self.dock.apply(id, action.clone()) {
-            Applied::Moved => format!("{title}: {action:?}"),
+            Applied::Moved | Applied::Opened(_) => format!("{title}: {action:?}"),
             Applied::Gone | Applied::Tidy(_) => return,
             Applied::Close => {
                 self.dock.remove(id);

@@ -13,7 +13,7 @@ default = ["screen_reader"]
 # Screen reader support: eframe's AccessKit bridge, which exposes the UI to the OS accessibility service. On Linux it
 # pulls in the D-Bus stack (zbus), a sizeable part of a clean build. An app that doesn't need it takes ve_app with
 # `default-features = false`.
-screen_reader = ["eframe/accesskit"]
+screen_reader = ["eframe/accesskit", "ve_native/accesskit"]
 # eframe's and egui's own phases (tessellate, upload, present) as scopes of each recorded frame (BAS-14)
 phase-timing = ["ve_shell/phase-timing"]
 
@@ -31,8 +31,8 @@ ve_dash = { path = "../ve_dash", version = "0.82", features = ["serde"] }
 ve_frame = { path = "../ve_frame", version = "0.82" }
 ve_theme = { path = "../ve_theme", version = "0.82", features = ["serde"] }
 ve_shell = { path = "../ve_shell", version = "0.82" }
-# the input method echo filter the eframe App impl runs (PLT-17)
-ve_native = { path = "../ve_native", version = "0.82", default-features = false }
+# the input method echo filter the eframe App impl runs (PLT-17); the other OS windows, each by itself (WID-24)
+ve_native = { path = "../ve_native", version = "0.82", default-features = false, features = ["persistence", "windows"] }
 # a trackpad pinch on Wayland as egui's zoom, fed from the same hook (PLT-21)
 ve_pinch = { path = "../ve_pinch", version = "0.82" }
 ve_widget = { path = "../ve_widget", version = "0.82" }

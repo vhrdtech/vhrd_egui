@@ -103,13 +103,13 @@ pub struct WindowCx<'a> {
     /// The GPU. All windows share the device; on threads each has its own renderer, so its own paint resources.
     #[cfg(feature = "wgpu")]
     pub render_state: Option<RenderState>,
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
     winit_window: Option<Arc<winit::window::Window>>,
 }
 
 impl WindowCx<'_> {
     /// The OS window; `None` in a test and for a window that eframe has not made yet.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
     #[must_use]
     pub fn winit_window(&self) -> Option<&Arc<winit::window::Window>> {
         self.winit_window.as_ref()
@@ -388,7 +388,7 @@ impl WindowHandle {
 ///
 /// # Errors
 /// As [`eframe::run_native`]: no event loop, no graphics for the main window, or `make`'s own error.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
 pub fn run_windows(
     app_name: &str,
     options: eframe::NativeOptions,

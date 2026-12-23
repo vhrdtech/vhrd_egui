@@ -20,6 +20,8 @@ pub struct Moves {
     pub machines: Option<Vec<Machine>>,
     /// Whether the menu has *Close*: `None` leaves it out, `Some(Err(why))` shows it disabled with the reason.
     pub close: Option<Result<(), String>>,
+    /// Why the widget has to stay in this OS window: *Own OS window* and *Send to OS window* are off and say it.
+    pub stays: Option<String>,
 }
 
 impl Moves {
@@ -29,6 +31,7 @@ impl Moves {
             viewports,
             machines: None,
             close: None,
+            stays: None,
         }
     }
 
@@ -41,6 +44,12 @@ impl Moves {
     /// Add *Close*; `Err(why)` shows it disabled with the reason (a busy widget).
     pub fn close(mut self, allowed: Result<(), String>) -> Self {
         self.close = Some(allowed);
+        self
+    }
+
+    /// Keep the widget in its OS window; the `Err` says why.
+    pub fn leave(mut self, allowed: Result<(), String>) -> Self {
+        self.stays = allowed.err();
         self
     }
 }
@@ -115,17 +124,22 @@ pub(crate) fn ui(ui: &mut Ui, moves: &Moves, placement: Placement) -> Option<Fra
         action = Some(FrameAction::PopOut);
     }
 
-    let r = ui.add_enabled(!placement.alone, Button::new("Own OS window"));
+    let stays = moves.stays.as_deref();
+    let r = ui.add_enabled(
+        !placement.alone && stays.is_none(),
+        Button::new("Own OS window"),
+    );
     let r = r
         .on_hover_text(
             "Open the widget alone in a new window of this app, sized to it, e.g. for a second monitor. Closing \
              that window closes the widget; \"Back into the main grid\" keeps it",
         )
-        .on_disabled_hover_text("The widget has this OS window to itself already");
+        .on_disabled_hover_text(stays.unwrap_or("The widget has this OS window to itself already"));
     if r.clicked() {
         action = Some(FrameAction::OwnWindow);
     }
 
+    ui.add_enabled_ui(stays.is_none(), |ui| {
     ui.menu_button("Send to OS window", |ui| {
         if ui
             .button("New window")
@@ -149,7 +163,9 @@ pub(crate) fn ui(ui: &mut Ui, moves: &Moves, placement: Placement) -> Option<Fra
         }
     })
     .response
-    .on_hover_text("Move the widget to another window of this app");
+    .on_hover_text("Move the widget to another window of this app")
+    .on_disabled_hover_text(stays.unwrap_or_default());
+    });
 
     match &moves.machines {
         None => {

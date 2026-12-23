@@ -37,7 +37,7 @@ pub struct FrameSpec {
 }
 
 #[typetag::serde(tag = "type")]
-pub trait Widget {
+pub trait Widget: Send {
     /// Initialize non-serializeable state for this widget.
     /// E.g., establish networks connections.
     /// Must be called after deserialization or creation using spawn_fn.
@@ -85,6 +85,14 @@ pub trait Widget {
     /// app's own state each frame and never calls [`Self::ui`]. `None`, the default, for every other widget.
     fn app_view(&self) -> Option<&str> {
         None
+    }
+
+    /// The widget is in another OS window from now on, which may draw on another thread with an egui context of its own
+    /// (WID-24): what belongs to the last context goes, such as textures and paint resources, and a thread that wakes
+    /// the window gets a waker of `ctx`. Called before the first [`Self::logic`] there, also after a start that restores
+    /// the window. Connections and caches need nothing.
+    fn moved(&mut self, ctx: &egui::Context) {
+        let _ = ctx;
     }
 
     /// Called once before each call to [`Self::ui`],

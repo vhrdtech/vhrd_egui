@@ -736,6 +736,11 @@ impl Tokens {
         let mut style = Arc::unwrap_or_clone(ctx.style_of(theme));
         self.apply_to_style(&mut style, theme);
         ctx.set_style_of(theme, style);
+        self.remember(ctx, theme);
+    }
+
+    /// Keeps these tokens for [`Tokens::of`], the style as it is.
+    pub(crate) fn remember(&self, ctx: &egui::Context, theme: Theme) {
         ctx.data_mut(|d| d.insert_temp(storage_id(theme), Arc::new(self.clone())));
     }
 

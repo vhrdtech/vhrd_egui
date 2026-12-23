@@ -2,6 +2,9 @@
 //! WID-20), the page shown in the centre, the OS windows of every desk, the frames' menu picks, the Debug window's
 //! tile sections, the widget actions.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use egui::Ui;
 use egui_tiles::TileId;
 use ve_basics::perf::Recorder;
@@ -14,10 +17,11 @@ use ve_widget::context::Context;
 
 use crate::layout::Side;
 use crate::owners::owner_of;
-use crate::state::{Desk, Desks, Layouts, Page, State, Tree};
+use crate::state::{self, Desk, Desks, Layouts, Page, State, Tree, Widgets};
 use crate::tiles::{self, Behavior, Drawn, Pass, Seat};
-use crate::views::{View, Views};
+use crate::views::{View, ViewTable, Views};
 use crate::widget_menu::Pick;
+use crate::windows::{Common, MainShare};
 use crate::{LOGIC_SCOPE, RESET_LAYOUT, actions, debug};
 
 /// A menu pick of this frame, with the desk it belongs to.
@@ -45,6 +49,8 @@ pub(crate) struct Tiles<'a> {
     pub(crate) remote: Option<&'a mut (dyn Remote + 'static)>,
     pub(crate) messages: Messages,
     pub(crate) app_name: &'a str,
+    /// Set when the other OS windows run by themselves.
+    pub(crate) windows: Option<&'a Arc<Common>>,
     /// The desk shown: the owner in front, which the app sets, and the page, which the place hook moves.
     pub(crate) page: &'a mut Page,
     picked: Vec<Picked>,
@@ -52,12 +58,27 @@ pub(crate) struct Tiles<'a> {
 }
 
 /// What a desk's OS windows are drawn with: the frame's shared parts.
-struct Shared<'p> {
-    cx: &'p Context,
-    rec: Option<&'p Recorder>,
-    behavior: &'p mut Behavior,
-    views: &'p mut dyn Views,
-    moves: &'p Moves,
+pub(crate) struct Shared<'p> {
+    pub(crate) cx: &'p Context,
+    pub(crate) rec: Option<&'p Recorder>,
+    pub(crate) behavior: &'p mut Behavior,
+    pub(crate) views: &'p mut dyn Views,
+    pub(crate) moves: &'p Moves,
+}
+
+impl Shared<'_> {
+    /// What the frame of a widget in the dock scoped `scope` is drawn with.
+    fn drawn<'d>(&'d mut self, scope: &'d str) -> Drawn<'d> {
+        Drawn {
+            cx: self.cx,
+            rec: self.rec,
+            moves: self.moves,
+            views: &mut *self.views,
+            table: self.behavior.views,
+            scope,
+            owners: &self.behavior.owners,
+        }
+    }
 }
 
 impl<'a> Tiles<'a> {
@@ -74,6 +95,7 @@ impl<'a> Tiles<'a> {
         remote: Option<&'a mut (dyn Remote + 'static)>,
         messages: Messages,
         app_name: &'a str,
+        windows: Option<&'a Arc<Common>>,
         page: &'a mut Page,
     ) -> Self {
         Self {
@@ -85,6 +107,7 @@ impl<'a> Tiles<'a> {
             remote,
             messages,
             app_name,
+            windows,
             page,
             picked: Vec::new(),
             opened: Vec::new(),
@@ -116,6 +139,7 @@ pub(crate) fn desk<'s>(
 impl Body for Tiles<'_> {
     fn logic(&mut self, rec: Option<&Recorder>) {
         let _g = rec.map(|r| r.scope(LOGIC_SCOPE));
+        self.meet_windows();
         for desk in self.state.desks.iter_mut() {
             for slot in desk.widgets.iter_mut() {
                 slot.widget.logic(self.cx);
@@ -130,10 +154,18 @@ impl Body for Tiles<'_> {
             .state
             .desks
             .iter()
-            .flat_map(|d| d.widgets.iter())
+            .flat_map(Desk::slots)
             .filter_map(|s| owner_of(s.widget.as_ref(), views))
             .collect();
         self.behavior.owners.update(&seen);
+        if self
+            .windows
+            .is_some_and(|w| w.set_owners(&self.behavior.owners))
+        {
+            for share in self.state.desks.iter().filter_map(|d| d.share.as_ref()) {
+                share.wake_all();
+            }
+        }
     }
 
     fn place(&mut self, place: Option<(&str, &str)>) {
@@ -196,10 +228,7 @@ impl Body for Tiles<'_> {
                 continue;
             };
             let moves = desk.widgets.moves(self.remote.as_deref());
-            let title = match desk.title.as_str() {
-                "" => self.app_name.to_owned(),
-                t => format!("{} · {t}", self.app_name),
-            };
+            let title = state::window_title(self.app_name, &desk.title);
             let mut shared = Shared {
                 cx: self.cx,
                 rec,
@@ -266,13 +295,24 @@ impl Body for Tiles<'_> {
 
     fn busy(&self) -> Vec<String> {
         let views = self.behavior.views;
-        self.state
+        let mut busy: Vec<String> = self
+            .state
             .desks
             .iter()
             .flat_map(|d| d.widgets.iter())
             .filter(|s| !s.widget.is_closeable())
             .map(|s| views.title(s.widget.as_ref()).text().to_owned())
-            .collect()
+            .collect();
+        for share in self.state.desks.iter().filter_map(|d| d.share.as_ref()) {
+            let others = share.docks().elsewhere(ViewportSlot::MAIN);
+            busy.extend(
+                others
+                    .into_iter()
+                    .filter(|r| !r.is_closeable)
+                    .map(|r| r.title),
+            );
+        }
+        busy
     }
 
     /// Every desk's widgets closed; the page shown opens its fresh layout again.
@@ -293,7 +333,11 @@ impl Body for Tiles<'_> {
         }
     }
 
+    /// The other OS windows' widgets trim too, after this returned: they are not in `report`.
     fn trim(&mut self, level: TrimLevel, report: &mut TrimReport) {
+        for share in self.state.desks.iter().filter_map(|d| d.share.as_ref()) {
+            share.trim(level);
+        }
         for slot in self
             .state
             .desks
@@ -314,7 +358,7 @@ impl Body for Tiles<'_> {
     }
 }
 
-/// The extra OS windows of one desk: a tile grid each, or the widget alone in it.
+/// The extra OS windows of a desk whose windows do not run by themselves: a tile grid each, or the widget alone in it.
 fn os_windows(
     ui: &Ui,
     page: &Page,
@@ -327,43 +371,8 @@ fn os_windows(
     let Desk { widgets, extra, .. } = desk;
     let open = widgets.viewports();
     extra.retain(|n, _| open.contains(&ViewportSlot(*n)));
-    let shell_scope = shared.behavior.scope.clone();
-    let scope = widgets.scope().to_owned();
-    let scope = scope.as_str();
     let closed = widgets.show_viewports(ui.ctx(), title, |widgets, ui, viewport| {
-        if let Some(id) = widgets.alone_in(viewport) {
-            if let Some(slot) = widgets.get_mut(id) {
-                let drawn = Drawn {
-                    cx: shared.cx,
-                    rec: shared.rec,
-                    moves: shared.moves,
-                    views: &mut *shared.views,
-                    table: shared.behavior.views,
-                    scope,
-                    owners: &shared.behavior.owners,
-                };
-                picked.extend(tiles::framed(ui, slot, drawn, Seat::Alone).map(|a| (id, a)));
-            }
-            return;
-        }
-        let tree = extra.entry(viewport.0).or_insert_with(|| {
-            let scope = shell_scope.as_deref();
-            Tree::empty(Desk::tree_id(scope, &page.desk_name(), Some(viewport.0)))
-        });
-        tiles::sync(tree, widgets, viewport);
-        if !tree.is_empty() {
-            let mut pass = Pass {
-                behavior: &mut *shared.behavior,
-                views: &mut *shared.views,
-                widgets: &mut *widgets,
-                moves: shared.moves,
-                picked: &mut *picked,
-                viewport,
-                bar: crate::tab::BarLook::of(ui),
-                bar_tabs: 0,
-            };
-            tiles::show(tree, &mut pass, ui);
-        }
+        window_content(ui, page, widgets, extra, viewport, shared, picked);
         if let Some((pick, parent, viewport)) = shared.behavior.open_request.take() {
             opened.push(Opened {
                 page: page.clone(),
@@ -372,25 +381,92 @@ fn os_windows(
                 viewport,
             });
         }
-        let table = shared.behavior.views;
-        let floating = widgets.show_windows(ui, viewport, |ui, slot| {
-            let drawn = Drawn {
-                cx: shared.cx,
-                rec: shared.rec,
-                moves: shared.moves,
-                views: &mut *shared.views,
-                table,
-                scope,
-                owners: &shared.behavior.owners,
-            };
-            tiles::framed(ui, slot, drawn, Seat::Floating)
-        });
-        picked.extend(floating);
     });
     picked.extend(closed);
 }
 
+/// What fills one extra OS window: the widget alone in it, or its tiles and the widgets floating over them.
+pub(crate) fn window_content(
+    ui: &mut Ui,
+    page: &Page,
+    widgets: &mut Widgets,
+    extra: &mut BTreeMap<u32, Tree>,
+    viewport: ViewportSlot,
+    shared: &mut Shared<'_>,
+    picked: &mut Vec<(SlotId, FrameAction)>,
+) {
+    let scope = widgets.scope().to_owned();
+    let scope = scope.as_str();
+    if let Some(id) = widgets.alone_in(viewport) {
+        if let Some(slot) = widgets.get_mut(id) {
+            let drawn = shared.drawn(scope);
+            picked.extend(tiles::framed(ui, slot, drawn, Seat::Alone).map(|a| (id, a)));
+        }
+        return;
+    }
+    let shell_scope = shared.behavior.scope.as_deref();
+    let tree = extra.entry(viewport.0).or_insert_with(|| {
+        Tree::empty(Desk::tree_id(
+            shell_scope,
+            &page.desk_name(),
+            Some(viewport.0),
+        ))
+    });
+    tiles::sync(tree, widgets, viewport);
+    if !tree.is_empty() {
+        let mut pass = Pass {
+            behavior: &mut *shared.behavior,
+            views: &mut *shared.views,
+            widgets: &mut *widgets,
+            moves: shared.moves,
+            picked: &mut *picked,
+            viewport,
+            bar: crate::tab::BarLook::of(ui),
+            bar_tabs: 0,
+        };
+        tiles::show(tree, &mut pass, ui);
+    }
+    let floating = widgets.show_windows(ui, viewport, |ui, slot| {
+        tiles::framed(ui, slot, shared.drawn(scope), Seat::Floating)
+    });
+    picked.extend(floating);
+}
+
 impl Tiles<'_> {
+    /// What passes between the main window and those that run by themselves, once per frame.
+    fn meet_windows(&mut self) {
+        let Some(common) = self.windows else {
+            return;
+        };
+        // A window takes its fonts from the main one, which has them once it drew.
+        if common.main.cumulative_pass_nr() == 0 {
+            return;
+        }
+        let is_new_look = common.see_look();
+        for page in self.state.desks.pages() {
+            let Some(desk) = self.state.desks.get_mut(&page) else {
+                continue;
+            };
+            MainShare::spread(desk, &page, common);
+            for id in desk.widgets.receive() {
+                if let Some(slot) = desk.widgets.get_mut(id) {
+                    slot.widget.moved(&common.main);
+                }
+            }
+            let Some(share) = &desk.share else {
+                continue;
+            };
+            if is_new_look {
+                share.wake_all();
+            }
+            share.set_title(&desk.title);
+            share.refresh(&mut desk.copies);
+            if !desk.copies.is_empty() {
+                share.docks().serve_remote(self.remote.as_deref_mut());
+            }
+        }
+    }
+
     /// Keep this frame's menu picks of `page`, and an open-widget pick its tab bars made.
     fn collect(&mut self, page: &Page, picked: Vec<(SlotId, FrameAction)>) {
         self.picked
@@ -453,27 +529,21 @@ impl Tiles<'_> {
         };
         match desk.widgets.apply(id, action) {
             Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
+            Applied::Opened(viewport) => {
+                if let Some(share) = &desk.share {
+                    share.open(viewport);
+                }
+            }
             Applied::Close => {
-                let Some(slot) = desk.widgets.get(id) else {
-                    return;
-                };
-                if slot.widget.is_closeable() {
-                    desk.widgets.remove(id);
-                } else {
-                    // its menu's Close is off and says so; its window's close button can't
-                    let title = self.behavior.views.title(slot.widget.as_ref());
-                    let text = format!("{} stays open: the widget is busy", title.text());
-                    self.messages.push(Message::new(Tone::Warn, text));
+                if let Err(why) = close(desk, id, self.behavior.views) {
+                    self.messages.push(Message::new(Tone::Warn, why));
                 }
             }
             Applied::Send(machine) => {
                 let Some(remote) = self.remote.as_deref_mut() else {
                     return;
                 };
-                let sent = desk.widgets.send(id, &machine, remote, |w| {
-                    let json = serde_json::to_string(w).map_err(|e| e.to_string())?;
-                    Ok((w.widget_text().text().to_owned(), json))
-                });
+                let sent = desk.widgets.send(id, &machine, remote, pack);
                 self.messages.push(match sent {
                     Ok(()) => Message::new(Tone::Good, format!("Widget sent to {machine}")),
                     Err(e) => {
@@ -483,6 +553,29 @@ impl Tiles<'_> {
             }
         }
     }
+}
+
+/// Closes the widget `id`; `Err` says why it stays, which its window's close button can't tell.
+pub(crate) fn close(desk: &mut Desk, id: SlotId, views: ViewTable) -> Result<(), String> {
+    let Some(slot) = desk.widgets.get(id) else {
+        return Ok(());
+    };
+    if !slot.widget.is_closeable() {
+        let title = views.title(slot.widget.as_ref());
+        return Err(format!("{} stays open: the widget is busy", title.text()));
+    }
+    desk.widgets.remove(id);
+    Ok(())
+}
+
+/// The title of `widget` and what is saved of it, for another machine.
+#[expect(
+    clippy::borrowed_box,
+    reason = "the dock hands out the widget as it holds it"
+)]
+pub(crate) fn pack(widget: &Box<dyn ve_widget::Widget>) -> Result<(String, String), String> {
+    let json = serde_json::to_string(widget).map_err(|e| e.to_string())?;
+    Ok((widget.widget_text().text().to_owned(), json))
 }
 
 /// Add `widget` (initialised) to `desk` in `viewport`, in the tabs container `parent` or next to the others.
@@ -530,19 +623,32 @@ pub(crate) fn open_view_in(
 }
 
 /// Makes the tab of the first widget of `desk` that `matches` the active one of its tile; one that floats or is
-/// alone in its OS window stays as it is. Whether there is such a widget.
+/// alone in its OS window stays as it is. A window that runs by itself does it on its next frame, and comes to the front.
+/// Whether there is such a widget.
 pub(crate) fn reveal_in(desk: &mut Desk, matches: impl Fn(&dyn ve_widget::Widget) -> bool) -> bool {
     let found = desk.widgets.iter().find(|s| matches(s.widget.as_ref()));
-    let Some((id, placement)) = found.map(|s| (s.id, s.frame.placement)) else {
-        return false;
+    if let Some(id) = found.map(|s| s.id) {
+        bring_forward(desk, id);
+        return true;
+    }
+    let mut copies = desk.copies.values().flat_map(|c| c.desk.widgets.iter());
+    let elsewhere = copies.find(|s| matches(s.widget.as_ref()));
+    elsewhere
+        .zip(desk.share.as_ref())
+        .is_some_and(|(slot, share)| share.docks().bring_to_front(slot.id).is_some())
+}
+
+/// Makes the tab of the widget `id` the active one of its tile, when it is in one.
+pub(crate) fn bring_forward(desk: &mut Desk, id: SlotId) {
+    let Some(placement) = desk.widgets.get(id).map(|s| s.frame.placement) else {
+        return;
     };
     if placement.floating || placement.alone {
-        return true;
+        return;
     }
     if let Some(tree) = tree_of(desk, placement.viewport) {
         tree.make_active(|_, tile| matches!(tile, egui_tiles::Tile::Pane(p) if *p == id));
     }
-    true
 }
 
 /// The tile tree of an OS window of `desk`, while it has one.

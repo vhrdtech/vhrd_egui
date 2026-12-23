@@ -540,7 +540,7 @@ impl Sandbox {
         let title = self.frames.dock.get(id).map(|s| s.widget.title());
         let title = title.unwrap_or_default();
         self.message = match self.frames.apply(id, action.clone()) {
-            Applied::Moved => format!("{title}: {action:?}"),
+            Applied::Moved | Applied::Opened(_) => format!("{title}: {action:?}"),
             Applied::Gone => return,
             Applied::Tidy(toward) => format!("{title}: tidy up, {}", toward.label()),
             Applied::Close => {

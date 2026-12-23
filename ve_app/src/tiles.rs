@@ -16,7 +16,7 @@ use crate::owners::{self, Owners};
 use crate::tab;
 
 use crate::state::{Tree, Widgets};
-use crate::views::{ViewTable, Views};
+use crate::views::{ViewTable, Views, can_leave_main_window};
 use crate::widget_menu::Pick;
 
 /// The tile settings that outlive a frame, and what was picked in an open-widget menu.
@@ -277,7 +277,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         // The controls and the ➕ are segments of one bar.
         let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 0.0);
         tab::add_button(ui, alone, |ui| {
-            if let Some(pick) = crate::widget_menu::ui(ui, filter, views) {
+            if let Some(pick) = crate::widget_menu::ui(ui, filter, views, self.viewport) {
                 self.behavior.open_request = Some((pick, Some(tile_id), self.viewport));
                 ui.close_kind(UiKind::Menu);
             }
@@ -384,7 +384,10 @@ impl Spec {
             title: table.title(widget).text().to_owned(),
             base_title: table.base_title(widget),
             frame,
-            moves: moves.clone().close(closeable),
+            moves: moves
+                .clone()
+                .close(closeable)
+                .leave(can_leave_main_window(widget)),
         }
     }
 

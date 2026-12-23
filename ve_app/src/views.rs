@@ -23,6 +23,27 @@ pub struct ViewInfo {
     pub group_path: &'static str,
 }
 
+/// Why an app view stays in the main window.
+pub(crate) const VIEW_STAYS: &str =
+    "This view shows the main window's own state, so it stays in the main window";
+
+impl ViewInfo {
+    /// Whether the view can leave the main window for another OS window, and why not: no view can, since the app draws
+    /// it from the state its main window owns. For an app's own menus, as [`can_leave_main_window`] for a widget.
+    pub fn can_leave_main_window(&self) -> Result<(), String> {
+        Err(VIEW_STAYS.to_owned())
+    }
+}
+
+/// Whether the tile of `widget` can leave the main window for another OS window, and why not: a widget can, one that
+/// stands for an app view ([`Widget::app_view`]) stays. The frames' menus ask the same.
+pub fn can_leave_main_window(widget: &dyn Widget) -> Result<(), String> {
+    match widget.app_view() {
+        Some(_) => Err(VIEW_STAYS.to_owned()),
+        None => Ok(()),
+    }
+}
+
 /// Draws the app's views from the app's state, handed to [`crate::Shell::show_views`] each frame.
 pub trait Views {
     /// Draw the view `key` into `ui`, the place its tile or window gives it.
