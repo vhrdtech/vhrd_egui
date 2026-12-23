@@ -1356,7 +1356,7 @@ dependencies = [
 [[package]]
 name = "exact_units"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/exact_units#afb259c587bcadf6bf011b9bf67c0e00a939ec45"
+source = "git+https://github.com/romixlab/exact_units#5ea4d711f1565762df8382b39dfdfd74ce9110e8"
 
 [[package]]
 name = "fastrand"
