@@ -4,9 +4,11 @@ use std::sync::Arc;
 
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions as _;
-use alacritty_terminal::index::{Column, Line};
+use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::selection::SelectionRange;
 use alacritty_terminal::term::cell::{self, Flags};
-use alacritty_terminal::term::{Term, TermMode, point_to_viewport};
+use alacritty_terminal::term::color::Colors;
+use alacritty_terminal::term::{RenderableContent, Term, TermDamage, TermMode, point_to_viewport};
 use alacritty_terminal::vte::ansi::{self, Color, NamedColor};
 
 use crate::links::{self, LinkSpan};
@@ -170,12 +172,20 @@ pub struct Snapshot {
     pub scrolled: Scrolled,
 }
 
-/// The snapshot of `term`, with the rows of `last` where nothing changed.
+/// A snapshot, and what the next one is compared with.
+pub(crate) struct Shown {
+    pub(crate) shot: Snapshot,
+    /// What was selected, which alacritty does not count as damage.
+    selection: Option<SelectionRange>,
+}
+
+/// The snapshot of `term`, with the rows of `last` where nothing changed. Takes the damage alacritty has counted.
 pub(crate) fn of<T: EventListener>(
-    term: &Term<T>,
+    term: &mut Term<T>,
     access: Access,
-    last: Option<&Snapshot>,
-) -> Snapshot {
+    last: Option<&Shown>,
+) -> Shown {
+    let changed = changed_rows(term, last);
     let content = term.renderable_content();
     let back = content.display_offset;
     let grid = term.grid();
@@ -184,34 +194,93 @@ pub(crate) fn of<T: EventListener>(
         rows: cells(grid.screen_lines()),
     };
     let first = -i32::try_from(back).expect("the scrollback is bounded by SCROLLBACK_MAX");
+    let mut are_same = changed.is_some();
     let rows = (0..size.rows).map(|at| {
         let line = Line(first + i32::from(at));
+        let at = usize::from(at);
+        let before = last.and_then(|last| last.shot.rows.get(at));
+        let is_changed = changed
+            .as_ref()
+            .is_none_or(|changed| changed.get(at).copied().unwrap_or(true));
+        if let Some(before) = before
+            && !is_changed
+        {
+            return Arc::clone(before);
+        }
         let cells = (0..grid.columns()).map(|column| {
-            let point = alacritty_terminal::index::Point::new(line, Column(column));
+            let point = Point::new(line, Column(column));
             let is_selected = content.selection.is_some_and(|s| s.contains(point));
-            cell(&grid[point], is_selected)
+            cell(&grid[point], is_selected, content.colors)
         });
-        let mut row = Row {
-            cells: cells.collect(),
-            links: Vec::new(),
-        };
-        row.links = links::find(&row, &grid[line], access);
-        let before = last.and_then(|last| last.rows.get(usize::from(at)));
+        let cells: Vec<Cell> = cells.collect();
         match before {
-            Some(before) if **before == row => Arc::clone(before),
-            _ => Arc::new(row),
+            Some(before) if before.cells == cells => Arc::clone(before),
+            _ => {
+                are_same = false;
+                Arc::new(Row {
+                    cells,
+                    links: Vec::new(),
+                })
+            }
         }
     });
-    Snapshot {
-        size,
-        rows: rows.collect(),
-        cursor: cursor(&content, size),
-        modes: Modes(content.mode),
-        scrolled: Scrolled {
-            back,
-            history: grid.history_size(),
-        },
+    let mut rows: Vec<Arc<Row>> = rows.collect();
+    // An address may go on in the rows around it, so another row can change the links of one that did not change.
+    // Scrolled back, that row may be one below the view.
+    if !are_same || back > 0 {
+        let links = links::find(term, Line(first), size.rows, access);
+        for (row, links) in rows.iter_mut().zip(links) {
+            if row.links != links {
+                Arc::make_mut(row).links = links;
+            }
+        }
     }
+    Shown {
+        shot: Snapshot {
+            size,
+            rows,
+            cursor: cursor(&content, size),
+            modes: Modes(content.mode),
+            scrolled: Scrolled {
+                back,
+                history: grid.history_size(),
+            },
+        },
+        selection: content.selection,
+    }
+}
+
+/// Whether each visible row may differ from `last`: alacritty's damage, and the rows of a selection that changed.
+/// `None` when all may, as after a scroll or a new size. Resets the damage.
+fn changed_rows<T: EventListener>(term: &mut Term<T>, last: Option<&Shown>) -> Option<Vec<bool>> {
+    let mut changed = vec![false; term.screen_lines()];
+    let is_full = match term.damage() {
+        TermDamage::Full => true,
+        TermDamage::Partial(damaged) => {
+            for damage in damaged {
+                if let Some(is_changed) = changed.get_mut(damage.line) {
+                    *is_changed = true;
+                }
+            }
+            false
+        }
+    };
+    term.reset_damage();
+    let last = last?;
+    if is_full {
+        return None;
+    }
+    let content = term.renderable_content();
+    if content.selection != last.selection {
+        let first = -i32::try_from(content.display_offset)
+            .expect("the scrollback is bounded by SCROLLBACK_MAX");
+        for range in [content.selection, last.selection].into_iter().flatten() {
+            for (line, is_changed) in (first..).zip(&mut changed) {
+                *is_changed |= (range.start.line.0..=range.end.line.0).contains(&line);
+            }
+        }
+    }
+    Some(changed)
 }
 
 /// A count of cells on the screen, which its [`Size`] holds.
@@ -219,7 +288,7 @@ fn cells(count: usize) -> u16 {
     u16::try_from(count).expect("a screen is made and resized from a Size")
 }
 
-fn cursor(content: &alacritty_terminal::term::RenderableContent<'_>, size: Size) -> Option<Cursor> {
+fn cursor(content: &RenderableContent<'_>, size: Size) -> Option<Cursor> {
     let shape = match content.cursor.shape {
         ansi::CursorShape::Hidden => return None,
         ansi::CursorShape::Block | ansi::CursorShape::HollowBlock => CursorShape::Block,
@@ -237,7 +306,7 @@ fn cursor(content: &alacritty_terminal::term::RenderableContent<'_>, size: Size)
     })
 }
 
-fn cell(from: &cell::Cell, is_selected: bool) -> Cell {
+fn cell(from: &cell::Cell, is_selected: bool, colors: &Colors) -> Cell {
     let flags = from.flags;
     let has = |flag| flags.intersects(flag);
     let marks = from.zerowidth().filter(|marks| !marks.is_empty());
@@ -252,8 +321,8 @@ fn cell(from: &cell::Cell, is_selected: bool) -> Cell {
         } else {
             1
         },
-        ink: ink(from.fg),
-        ground: ink(from.bg),
+        ink: ink(from.fg, colors),
+        ground: ink(from.bg, colors),
         look: Look {
             bold: has(Flags::BOLD),
             dim: has(Flags::DIM),
@@ -266,13 +335,14 @@ fn cell(from: &cell::Cell, is_selected: bool) -> Cell {
     }
 }
 
-/// The ink of alacritty's `color`.
-fn ink(color: Color) -> Ink {
-    match color {
-        Color::Named(named) => named_ink(named),
-        Color::Spec(rgb) => Ink::Rgb([rgb.r, rgb.g, rgb.b]),
-        Color::Indexed(index) => indexed_ink(index),
-    }
+/// The ink of alacritty's `color`; `colors` are those the program gave another value (OSC 4, 10 and 11).
+fn ink(color: Color, colors: &Colors) -> Ink {
+    let (set, plain) = match color {
+        Color::Named(named) => (colors[named], named_ink(named)),
+        Color::Indexed(index) => (colors[usize::from(index)], indexed_ink(index)),
+        Color::Spec(rgb) => (Some(rgb), Ink::Default),
+    };
+    set.map_or(plain, |rgb| Ink::Rgb([rgb.r, rgb.g, rgb.b]))
 }
 
 fn named_ink(named: NamedColor) -> Ink {
@@ -288,7 +358,7 @@ fn named_ink(named: NamedColor) -> Ink {
 }
 
 /// The xterm colour numbered `color`: the 16 ANSI colours, a 6 by 6 by 6 cube, then 24 greys.
-fn indexed_ink(color: u8) -> Ink {
+pub(crate) fn indexed_ink(color: u8) -> Ink {
     const CUBE: u8 = 16;
     const GREYS: u8 = 232;
     let level = |step: u8| if step == 0 { 0 } else { 55 + step * 40 };
@@ -304,8 +374,138 @@ fn indexed_ink(color: u8) -> Ink {
 
 #[cfg(test)]
 mod tests {
+    use alacritty_terminal::index::Side;
+    use alacritty_terminal::selection::{Selection, SelectionType};
+
     use super::*;
     use crate::model::Terminal;
+
+    /// A terminal of 10 by 4 with a letter in each row, and its snapshot.
+    fn letters() -> (Terminal, Snapshot) {
+        let size = Size {
+            columns: 10,
+            rows: 4,
+        };
+        let mut terminal = Terminal::new(size, Access::PROGRAM);
+        terminal.feed(b"a\r\nb\r\nc\r\nd");
+        let shot = terminal.snapshot();
+        (terminal, shot)
+    }
+
+    /// Whether each row of `after` is the same one as in `before`.
+    fn kept(before: &Snapshot, after: &Snapshot) -> Vec<bool> {
+        let pairs = before.rows.iter().zip(&after.rows);
+        pairs.map(|(a, b)| Arc::ptr_eq(a, b)).collect()
+    }
+
+    fn texts(shot: &Snapshot) -> Vec<String> {
+        shot.rows.iter().map(|row| row.text()).collect()
+    }
+
+    /// Selects the first `columns` of `line`.
+    fn select(terminal: &mut Terminal, line: i32, columns: usize) {
+        let start = Point::new(Line(line), Column(0));
+        let mut selection = Selection::new(SelectionType::Simple, start, Side::Left);
+        selection.update(Point::new(Line(line), Column(columns - 1)), Side::Right);
+        terminal.term.selection = Some(selection);
+    }
+
+    #[test]
+    fn only_the_changed_row_is_a_new_one() {
+        let (mut terminal, before) = letters();
+        terminal.feed(b"\x1b[2;1HB\x1b[4;1H");
+        let after = terminal.snapshot();
+        assert_eq!(texts(&after), ["a", "B", "c", "d"]);
+        assert_eq!(kept(&before, &after), [true, false, true, true]);
+        assert_eq!(kept(&after, &terminal.snapshot()), [true; 4]);
+    }
+
+    #[test]
+    fn every_way_to_change_a_row_is_seen() {
+        let changes: [&[u8]; 9] = [
+            b"\x1b[2K",
+            b"\x1b[1;1H\x1b[X",
+            b"\x1b[1;1H\x1b[@",
+            b"\x1b[1;1H\x1b[P",
+            b"\x1b[1;2H\xcc\x81\x1b[4;1H",
+            b"\x1b[2;1H\x1b[L",
+            b"\x1b[4h\x1b[2;1Hx\x1b[4l",
+            b"\x1b[2J",
+            b"\x1b]4;1;#123456\x07\x1b[31mred",
+        ];
+        for change in changes {
+            let (mut terminal, _) = letters();
+            terminal.feed(change);
+            let read = terminal.snapshot();
+            let whole = of(&mut terminal.term, Access::PROGRAM, None).shot;
+            assert_eq!(read, whole, "{}", change.escape_ascii());
+        }
+    }
+
+    #[test]
+    fn a_scroll_reads_all_rows() {
+        let (mut terminal, _) = letters();
+        terminal.feed(b"\r\ne");
+        assert_eq!(texts(&terminal.snapshot()), ["b", "c", "d", "e"]);
+        terminal.scroll(1);
+        let back = terminal.snapshot();
+        assert_eq!(texts(&back), ["a", "b", "c", "d"]);
+        assert_eq!(back.scrolled.back, 1);
+        // Row 1 of the screen is row 2 of the view.
+        terminal.feed(b"\x1b[1;1HB\x1b[4;1H");
+        let after = terminal.snapshot();
+        assert_eq!(texts(&after), ["a", "B", "c", "d"]);
+        assert_eq!(kept(&back, &after), [true, false, true, true]);
+    }
+
+    #[test]
+    fn a_selection_changes_its_rows_only() {
+        let (mut terminal, plain) = letters();
+        select(&mut terminal, 1, 1);
+        let first = terminal.snapshot();
+        assert_eq!(kept(&plain, &first), [true, false, true, true]);
+        assert!(first.rows[1].cells[0].is_selected);
+        select(&mut terminal, 2, 1);
+        let second = terminal.snapshot();
+        assert_eq!(kept(&first, &second), [true, false, false, true]);
+        assert!(!second.rows[1].cells[0].is_selected);
+        terminal.term.selection = None;
+        assert_eq!(terminal.snapshot(), plain);
+    }
+
+    #[test]
+    fn a_new_width_reflows_the_text() {
+        let (mut terminal, _) = letters();
+        terminal.feed(b"efghijk");
+        terminal.snapshot();
+        let narrow = Size {
+            columns: 5,
+            rows: 4,
+        };
+        terminal.resize(narrow);
+        let shot = terminal.snapshot();
+        assert_eq!(shot.size, narrow);
+        assert_eq!(texts(&shot), ["b", "c", "defgh", "ijk"]);
+        assert!(shot.rows.iter().all(|row| row.cells.len() == 5));
+        terminal.resize(Size {
+            columns: 10,
+            ..narrow
+        });
+        assert!(texts(&terminal.snapshot()).contains(&"defghijk".to_owned()));
+    }
+
+    #[test]
+    fn colours_the_program_set_are_shown() {
+        let (mut terminal, _) = letters();
+        terminal.feed(b"\x1b]4;1;#102030\x07\x1b]11;#405060\x07\x1b[1;1H\x1b[31mr");
+        let shot = terminal.snapshot();
+        assert_eq!(shot.rows[0].cells[0].ink, Ink::Rgb([0x10, 0x20, 0x30]));
+        assert_eq!(shot.rows[3].cells[5].ground, Ink::Rgb([0x40, 0x50, 0x60]));
+        terminal.feed(b"\x1b]104\x07\x1b]111\x07");
+        let shot = terminal.snapshot();
+        assert_eq!(shot.rows[0].cells[0].ink, Ink::Ansi(1));
+        assert_eq!(shot.rows[3].cells[5].ground, Ink::Default);
+    }
 
     #[test]
     fn an_unchanged_row_is_the_same_one() {
