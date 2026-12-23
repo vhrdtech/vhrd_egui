@@ -608,6 +608,17 @@ status colours always come with a text label.
   - Tests: unit tests and a doctest in `settle.rs`; `ve_dash/tests/ui.rs`
     (`status_slot_keeps_its_room_and_names_its_line`, `settled_shows_at_once_and_leaves_after_the_hold`,
     `until_released_stays_until_dismissed`).
+- ✅ **DASH-28 field-readout**: a live number is written by an exact_units `Field`, so nothing in it and nothing
+  beside it moves.
+  - `Reading`: a `Field`, the value or none, and the unit; `plain` for a number with a word or no unit. `range`
+    settles the prefix and the width, `least` keeps a small value from a smaller prefix.
+  - What a place has shown (`Held`) sits in egui memory under the ui's id; another field, unit or range starts anew.
+    `reset_steady` forgets it. The width does not shrink by itself.
+  - Shown by `Readout`, `StatTile::reading`, `ActionChip::reading`.
+    `steady_width` is for text that is no number.
+  - A screen reader gets the name and the value of a readout, a tile and a chip.
+  - The app decides how often a value changes; the design asks for at most 4 a second.
+  - Code: `ve_dash/src/reading.rs`, `readout.rs`. Tests: units in `reading.rs`, `ve_dash/tests/ui/reading.rs`.
 
 ## Basics (`BAS`)
 

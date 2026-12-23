@@ -56,7 +56,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   toggle chip, list view), the segmented control behind every group of buttons (`segments/`), the transport
   (`transport/`), the parts of settings menus, the flyout menu and side tabs (`menu/`), the top bar (`topbar/`:
   `TopBar`, the collapse ladder in `ladder.rs`, the pixel-grid painter in `pixels.rs`).
-- `ve_dash/` — btop-style dashboard blocks (theme from `ve_theme` tokens, sparkline, meter with a fixed or
+- `ve_dash/` — live numbers that do not move (`Reading`, an exact_units `Field` in egui memory, `reading.rs`;
+  `Readout`), btop-style dashboard blocks (theme from `ve_theme` tokens, sparkline, meter with a fixed or
   auto block count, tiles) and day charts (`Day`, burndown, Gantt; every tunable in a `*Style` struct).
 - `ve_phosphor/` — the HDR digital-phosphor scope: `Phosphor` (GPU state: compute sweeps into atomic hit counts,
   decay, bloom; `gpu.rs`, `compute.wgsl`, `bloom.wgsl`, `view.wgsl` on `common.wgsl`), `PhosphorView` and

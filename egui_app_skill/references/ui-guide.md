@@ -165,8 +165,9 @@ Percent bars are `ve_dash::Meter` with a fixed block count, 10 by default, `Mete
 block; the tooltip says the percentage and the block count (`"63 % (6 of 10 blocks)"`). Jumpy per-frame values go
 through `ve_dash::Decay` (fast attack, slow release) before they drive a bar.
 
-Widths are learned: live values, names and shared columns use `ve_dash::steady_width` or `StatTile::steady()`, or
-a learned-width helper in ve_dash; no fixed pixel widths in app code. Numbers use tabular digits.
+A live number is a `ve_dash::Reading` (an exact_units `Field`, the value or `None`, the unit) in a `Readout`,
+`StatTile::reading` or `ActionChip::reading`; in a device panel a `ve_device::Number`. Never `format!` one.
+Widths are learned: names, text and shared columns use `ve_dash::steady_width` or a learned-width helper in ve_dash; no fixed pixel widths in app code. Numbers use tabular digits.
 
 ### Every widget sits in the frame
 

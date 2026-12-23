@@ -974,3 +974,6 @@ mod bar_items;
 
 #[path = "ui/bar_slot.rs"]
 mod bar_slot;
+
+#[path = "ui/reading.rs"]
+mod reading;

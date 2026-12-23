@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_dash::Reading` and `Readout`: a live number whose sign, digits, prefix and unit keep their places (DASH-28).
+- `StatTile::reading` and `ActionChip::reading` show a `Reading` (DASH-28).
+- Screen readers get the name and value of a `StatTile` (DASH-28).
+
+### Changed
+
+- exact_units comes from its `next` branch, for `Field` (DASH-28).
+
 ## [0.80.0] - 2026-12-23
 
 ### Added

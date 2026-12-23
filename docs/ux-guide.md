@@ -146,7 +146,8 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Why: bars across an app stay comparable, a 0.4 % load is not shown as nothing, and the eye can follow a smoothed 60 Hz bar.
   - Example: `"63 % (6 of 10 blocks)"`.
 - **Widths are learned, never hard-coded.** [vhrd_egui AGENTS.md, user 8 Oct 2026]
-  - Anything whose content changes length (live numbers, names, a column shared by rows) keeps the widest it has been (`ve_dash::steady_width`, `StatTile::steady()`).
+  - Anything whose content changes length (names, a column shared by rows) keeps the widest it has been (`ve_dash::steady_width`).
+  - A live number is a `ve_dash::Reading`: sign, digits, prefix and unit have fixed places, and the prefix changes only with a margin.
   - No fixed pixel widths in app code. Numbers use tabular digits.
   - Why: a layout that jumps every frame can't be read.
   - Example: a "1.2 MiB/s" tile that grows to "12.4 MiB/s" stays that wide when the rate drops again.

@@ -1,6 +1,7 @@
 //! Steady widths: a piece of UI that remembers the widest it has been and
 //! keeps that room, so live values changing width don't shove their
-//! neighbours back and forth every frame.
+//! neighbours back and forth every frame. For text that is no number: a number is a [`crate::Reading`], whose digits
+//! and unit have a column each.
 
 use egui::{AsIdSalt, Id, InnerResponse, Ui};
 use ve_theme::motion::Glide;
@@ -13,7 +14,7 @@ use ve_theme::motion::Glide;
 /// content's width is still changing. Remembered in egui temp memory for the session.
 ///
 /// ```ignore
-/// steady_width(ui, "rx", |ui| ui.label(format!("rx {rate}")));
+/// steady_width(ui, "phase", |ui| ui.label(phase.word()));
 /// ```
 pub fn steady_width<R>(
     ui: &mut Ui,
@@ -106,7 +107,8 @@ pub fn reset_steady(ctx: &egui::Context) {
     ctx.request_repaint();
 }
 
-fn learned_id(ui: &Ui, id: Id) -> Id {
+/// The key of what is learned under `id`, new after each [`reset_steady`].
+pub(crate) fn learned_id(ui: &Ui, id: Id) -> Id {
     id.with(generation(ui)).with("learned")
 }
 
@@ -142,7 +144,7 @@ pub(crate) fn remember(ui: &Ui, id: Id, width: f32) {
 /// what fits): records `measured` under `id_salt` and returns the widest ever recorded under it.
 ///
 /// ```ignore
-/// let w = steady_of(ui, "rx", ui.painter().layout_no_wrap(text, font, color).size().x);
+/// let w = steady_of(ui, "phase", ui.painter().layout_no_wrap(text, font, color).size().x);
 /// ```
 pub fn steady_of(ui: &Ui, id_salt: impl AsIdSalt, measured: f32) -> f32 {
     let id = ui.id().with("ve_dash::steady_of").with(id_salt);

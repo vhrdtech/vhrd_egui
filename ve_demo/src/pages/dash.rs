@@ -12,13 +12,22 @@
 //!
 //! Run: `cargo run -p ve_demo -- --page dash`
 
-use egui::{Align2, FontId, RichText, Ui, vec2};
+use egui::{RichText, Ui};
+use exact_units::format::{Decimals, Field, SignPlace};
+use exact_units::units::Second;
+use exact_units::{Prefix, Unit as _};
 use ve_dash::{
     Blocks, BurnSeries, Burndown, Day, Decay, Gantt, GanttBar, GanttLink, GanttMarker,
-    GanttMilestone, GanttRow, GanttView, History, Ideal, Meter, Sparkline, StatTile, Status,
-    StatusLight, SteadyColumn, Theme, Trend,
+    GanttMilestone, GanttRow, GanttView, History, Ideal, Meter, Reading, Readout, Sparkline,
+    StatTile, Status, StatusLight, SteadyColumn, Theme, Trend,
 };
 use ve_frame::{FrameState, WidgetFrame};
+
+/// How the round trips are written: in ms, whatever they are.
+const RTT: Field = Field::live(Decimals::Fixed(1))
+    .prefix(Prefix::Milli)
+    .sign(SignPlace::WhenNegative);
+const FPS: Field = Field::live(Decimals::Fixed(0)).sign(SignPlace::WhenNegative);
 
 struct Node {
     name: &'static str,
@@ -342,17 +351,11 @@ impl Page {
                 .filter(|n| n.online && !n.is_self)
                 .filter_map(|n| n.rtt.last())
                 .fold(0.0f32, f32::max);
-            ui.add(
-                StatTile::new("worst rtt", format!("{worst_rtt:.1}"))
-                    .unit("ms")
-                    .steady(),
-            );
+            let worst = Reading::new(RTT, Some(f64::from(worst_rtt) * 1e-3), Second::EXPR);
+            ui.add(StatTile::reading("worst rtt", worst));
             ui.add(StatTile::new("data", "synthetic").min_width(0.0));
-            ui.add(
-                StatTile::new("fps", format!("{:.0}", self.fps))
-                    .min_width(0.0)
-                    .steady(),
-            );
+            let fps = Reading::plain(FPS, Some(f64::from(self.fps)), "");
+            ui.add(StatTile::reading("fps", fps).min_width(0.0));
             ui.label(RichText::new("load meter blocks").color(self.theme.text_muted).size(11.0));
             egui::ComboBox::from_id_salt("blocks")
                 .selected_text(self.blocks.label())
@@ -400,24 +403,18 @@ impl Page {
             });
             ui.add_space(6.0);
 
-            ui.label(RichText::new("rtt").color(theme.text_muted).size(11.0));
-            let rtt_now = node.rtt.last().unwrap_or(0.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("rtt").color(theme.text_muted).size(11.0));
+                let now = node.rtt.last().filter(|_| node.online);
+                let now = now.map(|ms| f64::from(ms) * 1e-3);
+                let reading = Reading::new(RTT, now, Second::EXPR);
+                ui.add(Readout::new("rtt now", reading).size(11.0));
+            });
             ui.add(
                 Sparkline::new(node.rtt.values())
                     .every(std::time::Duration::from_millis(500))
                     .height(42.0)
                     .color(theme.accent),
-            );
-            ui.painter().text(
-                ui.min_rect().right_top() + vec2(0.0, 24.0),
-                Align2::RIGHT_TOP,
-                if node.online {
-                    format!("{rtt_now:.1} ms")
-                } else {
-                    "—".into()
-                },
-                FontId::monospace(11.0),
-                theme.text,
             );
             ui.add_space(6.0);
 

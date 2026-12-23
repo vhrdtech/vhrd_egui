@@ -33,6 +33,8 @@ eframe = { workspace = true, features = [
 serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true
+# the dashboard's numbers (DASH-28)
+exact_units = { workspace = true, features = ["time"] }
 clap_complete.workspace = true
 ve_app = { path = "../ve_app", version = "0.80" }
 ve_backdrop = { path = "../ve_backdrop", version = "0.80" }

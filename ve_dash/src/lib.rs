@@ -5,8 +5,9 @@
 //! VU-style value smoother, and widgets —
 //! [`Sparkline`] (filled line chart with hover readout, optional load colors), [`Meter`]
 //! (segmented block meter with a heat gradient and a [`Blocks`] count, 10 by default), [`StatusLight`]
-//! (glowing dot + label), [`StatTile`] (headline number); the frame around them is `ve_frame::WidgetFrame`. [`steady_width`] keeps live values from shoving their
-//! neighbours around, [`Settle`] and [`settled`] show a short-lived state only once it lasted, [`StatusSlot`]
+//! (glowing dot + label), [`StatTile`] (headline number); the frame around them is `ve_frame::WidgetFrame`. A number that changes is a [`Reading`], drawn by a
+//! [`Readout`], a [`StatTile`] or an [`ActionChip`]: its digits, sign and unit keep their places. [`steady_width`] does
+//! that for text that is no number, [`Settle`] and [`settled`] show a short-lived state only once it lasted, [`StatusSlot`]
 //! is the reserved line it goes to instead, and [`SteadyColumn`] aligns the first cell of list rows without a hard-coded width.
 //!
 //! Charts over calendar days: [`Burndown`] (open work per day, closed bars, ideal and trend) and [`Gantt`]
@@ -31,6 +32,8 @@ mod glyph;
 mod history;
 mod info;
 mod meter;
+mod reading;
+mod readout;
 mod segbar;
 mod settle;
 mod sparkline;
@@ -56,6 +59,8 @@ pub use glyph::Glyph;
 pub use history::History;
 pub use info::{ICON, ICON_STROKE, icon_center, icon_ink, info_icon, paint_info, paint_menu};
 pub use meter::{Blocks, Meter};
+pub use reading::{Reading, ReadingText};
+pub use readout::Readout;
 #[allow(deprecated)]
 pub use segbar::{SegBar, Segments, lit_segments};
 pub use settle::{
