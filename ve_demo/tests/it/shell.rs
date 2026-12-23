@@ -1,4 +1,4 @@
-//! The whole app as eframe starts it: the shell with every page in its navigation list (CHR-18), `--page`
+//! The whole app as its window starts it: the shell with every page in its navigation list (CHR-18), `--page`
 //! starting at one and drawing it in the centre, a pick in the list or the command palette showing another.
 
 use egui::vec2;
@@ -7,8 +7,10 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_demo::pages::{Key, PAGES};
 
+use crate::host::Host;
+
 /// A socket nobody listens on: the SpaceMouse pages say so and go on.
-fn no_socket() -> std::path::PathBuf {
+pub(crate) fn no_socket() -> std::path::PathBuf {
     std::env::temp_dir().join("ve_demo_test_no_spacenavd.sock")
 }
 
@@ -70,20 +72,24 @@ pub(crate) fn fixed() -> ve_app::ShellOptions {
         .recorder(Recorder::new(rec))
 }
 
-fn app(page: Option<Key>) -> Harness<'static, ve_demo::App> {
+fn app(page: Option<Key>) -> Harness<'static, Host> {
     app_high(page, 900.0)
 }
 
 /// [`app`] in a window `height` points high.
-fn app_high(page: Option<Key>, height: f32) -> Harness<'static, ve_demo::App> {
+fn app_high(page: Option<Key>, height: f32) -> Harness<'static, Host> {
     let mut h = Harness::builder()
         .with_size(vec2(1400.0, height))
-        .build_eframe(|cc| ve_demo::App::with_options(cc, fixed(), page, no_socket()));
+        .build_eframe(move |cc| {
+            Host::new(cc, move |window| {
+                ve_demo::App::with_options(window, fixed(), page, no_socket())
+            })
+        });
     h.run_steps(4);
     h
 }
 
-fn drawn(h: &Harness<'_, ve_demo::App>, key: Key) -> bool {
+fn drawn(h: &Harness<'_, Host>, key: Key) -> bool {
     h.query_all_by_label_contains(own_text(key))
         .next()
         .is_some()
@@ -127,7 +133,7 @@ fn a_pick_in_the_palette_shows_that_page() {
         h.state().chrome().palette_open(),
         "Ctrl K opens the palette"
     );
-    let icons = |h: &Harness<'_, ve_demo::App>| h.query_all_by_label("Icons").count();
+    let icons = |h: &Harness<'_, Host>| h.query_all_by_label("Icons").count();
     assert_eq!(
         icons(&h),
         2,
@@ -229,7 +235,7 @@ fn the_tiles_page_bands_the_tabs_of_two_projects() {
     let mut h = app(Some(Key::Tiles));
     // The Beta wave sits alone at the right: its tab and its picker are the rightmost of their names.
     let rightmost =
-        |h: &Harness<'_, ve_demo::App>, label: &str, act: fn(&egui_kittest::Node<'_>)| {
+        |h: &Harness<'_, Host>, label: &str, act: fn(&egui_kittest::Node<'_>)| {
             let node = h
                 .query_all_by_label_contains(label)
                 .max_by(|a, b| a.rect().center().x.total_cmp(&b.rect().center().x))

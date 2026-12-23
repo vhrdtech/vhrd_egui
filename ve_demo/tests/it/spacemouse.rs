@@ -2,7 +2,6 @@
 //! a change in the shared panel steers the 3D view, the 3D page links to the settings, and the question on closing
 //! comes up on any page. No GPU: the 3D view turns its camera without drawing.
 
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use egui::accesskit::Role;
@@ -13,11 +12,13 @@ use ve_spacemouse::{Config, Event, FILE_NAME, FakeSpacenavd};
 use ve_view3d::Camera;
 use ve_view3d::glam::Vec3;
 
+use crate::host::Host;
+
 const LINK: &str = "Settings are on the SpaceMouse page";
 
 /// The app at `page` on a fake spacenavd, its `spacemouse.toml` files in a folder of the test's own.
 struct Rig {
-    h: Harness<'static, ve_demo::App>,
+    h: Harness<'static, Host>,
     fake: FakeSpacenavd,
     _dir: tempfile::TempDir,
 }
@@ -29,9 +30,11 @@ fn rig(page: Key) -> Rig {
     let socket = fake.path().to_owned();
     let mut h = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .build_eframe(|cc| {
-            ve_demo::App::with_options(cc, crate::shell::fixed(), Some(page), socket)
-                .spacemouse_files(config)
+        .build_eframe(move |cc| {
+            Host::new(cc, move |window| {
+                ve_demo::App::with_options(window, crate::shell::fixed(), Some(page), socket)
+                    .spacemouse_files(config)
+            })
         });
     h.run_steps(4);
     assert!(
@@ -47,8 +50,8 @@ impl Rig {
         self.h.run_steps(4);
     }
 
-    fn place(&self) -> Option<&str> {
-        self.h.state().chrome().place()
+    fn place(&self) -> Option<String> {
+        self.h.state().chrome().place().map(str::to_owned)
     }
 
     /// Tick *Reverse* in the row of the output `name`.
@@ -64,9 +67,8 @@ impl Rig {
 
     /// The 3D view's camera, as the app saves it.
     fn camera(&mut self) -> Camera {
-        let mut storage = Memory::default();
-        eframe::App::save(self.h.state_mut(), &mut storage);
-        eframe::get_value(&storage, CAMERA_KEY).expect("the 3D page saves its camera")
+        let storage = crate::app::saved(&mut self.h);
+        eframe::get_value(storage, CAMERA_KEY).expect("the 3D page saves its camera")
     }
 
     /// How far the content turns about the screen's horizontal in one frame: its sign is the tilt's direction.
@@ -76,25 +78,6 @@ impl Rig {
         let turned = before.inverse() * self.camera().rotation;
         turned.to_scaled_axis().dot(Vec3::X)
     }
-}
-
-#[derive(Default)]
-struct Memory(HashMap<String, String>);
-
-impl eframe::Storage for Memory {
-    fn get_string(&self, key: &str) -> Option<String> {
-        self.0.get(key).cloned()
-    }
-
-    fn set_string(&mut self, key: &str, value: String) {
-        self.0.insert(key.to_owned(), value);
-    }
-
-    fn remove_string(&mut self, key: &str) {
-        self.0.remove(key);
-    }
-
-    fn flush(&mut self) {}
 }
 
 #[test]
@@ -115,7 +98,7 @@ fn a_change_in_the_panel_turns_the_3d_view_the_other_way() {
     };
 
     r.click(LINK);
-    assert_eq!(r.place(), Some(Key::Spacemouse.key()));
+    assert_eq!(r.place().as_deref(), Some(Key::Spacemouse.key()));
     r.reverse("tilt forward");
     assert!(
         r.h.query_by_label_contains("Unsaved: axes").is_some(),
@@ -134,7 +117,7 @@ fn the_3d_page_links_to_the_settings_and_has_none() {
     assert!(r.h.query_by_label("Calibrate…").is_none());
     assert!(r.h.query_by_label("Settings").is_some(), "the page's row");
     r.click(LINK);
-    assert_eq!(r.place(), Some(Key::Spacemouse.key()));
+    assert_eq!(r.place().as_deref(), Some(Key::Spacemouse.key()));
     assert!(r.h.query_by_label("Calibrate…").is_some());
 }
 

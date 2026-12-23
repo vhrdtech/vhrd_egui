@@ -5,6 +5,7 @@ use egui::Ui;
 use ve_app::{Shell, ShellOptions, Slots};
 use ve_basics::actions::Action;
 use ve_dash::Item;
+use ve_native::{WindowApp, WindowFrame};
 use ve_theme::split::Split;
 use ve_widget::context::Context;
 
@@ -162,18 +163,30 @@ impl Demo {
     }
 }
 
-impl eframe::App for Demo {
-    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        self.shell.host_frame(frame);
-        self.shell.logic(ctx);
+/// The shell has a part in each of these: an app forwards them all.
+impl WindowApp for Demo {
+    fn logic(&mut self, ctx: &egui::Context, window: &mut WindowFrame<'_>) {
+        WindowApp::logic(&mut self.shell, ctx, window);
     }
 
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, _window: &mut WindowFrame<'_>) {
         self.frame(ui);
     }
 
+    fn raw_input(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        WindowApp::raw_input(&mut self.shell, ctx, input);
+    }
+
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        eframe::App::save(&mut self.shell, storage);
+        WindowApp::save(&mut self.shell, storage);
+    }
+
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        WindowApp::clear_color(&self.shell, visuals)
+    }
+
+    fn persist_egui_memory(&self) -> bool {
+        WindowApp::persist_egui_memory(&self.shell)
     }
 }
 
@@ -183,14 +196,11 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1200.0, 720.0])
             .with_min_inner_size([360.0, 240.0]),
+        renderer: eframe::Renderer::Wgpu,
         ..ve_native::native_options()
     };
-    ve_native::run_native(
-        "ve_app slots demo",
-        native_options,
-        Box::new(|cc| {
-            let cx = Context::new(Box::new(()));
-            Ok(Box::new(Demo::new(Shell::new(cc, cx, options()))))
-        }),
-    )
+    ve_native::run_windows("ve_app slots demo", native_options, |window| {
+        let cx = Context::new(Box::new(()));
+        Ok(Box::new(Demo::new(Shell::in_window(window, cx, options()))))
+    })
 }
