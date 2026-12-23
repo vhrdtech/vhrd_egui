@@ -2,9 +2,10 @@
 //! over a save and reopen; one's layout taken out, closed and given back under another key, all its widgets there.
 
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
+use ve_app::Layout;
+use ve_app::prelude::*;
 use ve_app::ve_shell::MemoryStorage;
-use ve_app::{Layout, Shell};
 
 use crate::views::{Board, Host, harness_with, options};
 
@@ -73,6 +74,37 @@ fn two_owners_keep_their_splits_over_switches_and_a_reopen() {
     assert_column(&h);
     show(&mut h, "p");
     assert_fresh_splits(&h);
+}
+
+/// Shows the id the shell gave it.
+#[derive(Serialize, Deserialize)]
+struct ShowsId;
+
+#[typetag::serde]
+impl Widget for ShowsId {
+    fn init(&mut self, _cx: &Context) {}
+
+    fn base_title(&self) -> &'static str {
+        "Shows id"
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _cx: &Context, id: Id) {
+        ui.label(format!("id {id:?}"));
+    }
+}
+
+/// Slots are numbered per desk: without the desk in a widget's id, the first widgets of two owners would share the
+/// state they keep under it.
+#[test]
+fn the_widgets_of_two_owners_have_ids_of_their_own() {
+    let options = crate::fixed(ShellOptions::new("Ids", ve_basics::build_info!()))
+        .default_widgets(|| vec![Box::new(ShowsId)]);
+    let mut h = crate::harness(options);
+    let shown = |h: &Harness<'_, Shell>| h.get_by_label_contains("id ").accesskit_node().value();
+    let first = shown(&h);
+    h.state_mut().show_owner("q");
+    h.run();
+    assert_ne!(shown(&h), first);
 }
 
 #[test]

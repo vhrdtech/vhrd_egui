@@ -19,6 +19,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_app`: widgets of two pages or owners no longer get the same id, so they share no egui state (WID-20).
 - `ve_update`: `Relaunch::cancel` takes a restart back, so a quit after a cancelled close no longer restarts (CHR-9).
 
 ## [0.80.0] - 2026-12-23

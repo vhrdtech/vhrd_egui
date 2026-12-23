@@ -401,6 +401,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     `open_widget`, `open_view`, `is_view_open`, `page_widgets`, `is_page_empty` and *Reset layout* act on the owner in
     front. Logic, quitting, memory, trims, `widgets` and `retain` cover every owner.
   - A widget without an owner of its own stays on the desk it was opened on; it is not shared between owners.
+  - The id a widget is drawn with holds its desk, so the widgets of two owners or pages share no egui state.
   - The OS windows of every owner stay open. A page an owner never showed gets its fresh layout.
   - Saved with the shell (`SHELL_VERSION` 4: older layouts are dropped). Which owner is in front is not saved: the app
     says it after a start. `Shell::owners` lists the layouts kept, `Shell::close_owner` closes and forgets one.

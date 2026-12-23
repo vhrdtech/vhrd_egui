@@ -29,7 +29,7 @@ pub(crate) struct Behavior {
     pub(crate) views: ViewTable,
     /// Picked in a menu this frame: open it in that OS window, in that tabs container or next to the others.
     pub(crate) open_request: Option<(Pick, Option<TileId>, ViewportSlot)>,
-    /// The shell's scope (CHR-39), keeping its widgets' ids apart from another shell's.
+    /// The shell's scope (CHR-39), keeping its trees' ids apart from another shell's.
     pub(crate) scope: Option<String>,
     /// The owners of the open widgets and their bands (CHR-64), updated at the start of each frame.
     pub(crate) owners: Owners,
@@ -154,6 +154,7 @@ impl Pass<'_> {
 
 impl egui_tiles::Behavior<SlotId> for Pass<'_> {
     fn pane_ui(&mut self, ui: &mut Ui, _tile_id: TileId, id: &mut SlotId) -> UiResponse {
+        let scope = self.widgets.scope().to_owned();
         if let Some(slot) = self.widgets.get_mut(*id) {
             let action = framed(
                 ui,
@@ -164,7 +165,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
                     moves: self.moves,
                     views: &mut *self.views,
                     table: self.behavior.views,
-                    scope: self.behavior.scope.as_deref(),
+                    scope: &scope,
                     owners: &self.behavior.owners,
                 },
                 Seat::Tile,
@@ -282,11 +283,12 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         let Some(Tile::Pane(slot_id)) = active else {
             return;
         };
+        let scope = self.widgets.scope().to_owned();
         let Some(slot) = self.widgets.get_mut(*slot_id) else {
             return;
         };
         let spec = Spec::of(slot.widget.as_ref(), &*self.views, views, self.moves);
-        let f = spec.frame(*slot_id, self.behavior.scope.as_deref());
+        let f = spec.frame(*slot_id, &scope);
         let width = f.controls_width(&slot.frame).min(ui.available_width());
         let (rect, _) = ui.allocate_exact_size(vec2(width, ui.available_height()), Sense::hover());
         let action = f.show_controls(ui, &mut slot.frame, rect);
@@ -333,8 +335,8 @@ pub(crate) struct Drawn<'a> {
     pub(crate) moves: &'a Moves,
     pub(crate) views: &'a mut dyn Views,
     pub(crate) table: ViewTable,
-    /// The shell's scope ([`Behavior::scope`]).
-    pub(crate) scope: Option<&'a str>,
+    /// The scope of the dock the widget is in: slots are numbered per dock, so an id needs both.
+    pub(crate) scope: &'a str,
     /// The owners of this frame's widgets ([`Behavior::owners`]).
     pub(crate) owners: &'a Owners,
 }
@@ -383,15 +385,11 @@ impl Spec {
         }
     }
 
-    /// The frame of widget `id` in the shell scoped `scope`, without a body yet.
-    pub(crate) fn frame(&self, id: SlotId, scope: Option<&str>) -> WidgetFrame<'_> {
+    /// The frame of widget `id` in the dock scoped `scope`, without a body yet.
+    pub(crate) fn frame(&self, id: SlotId, scope: &str) -> WidgetFrame<'_> {
         let spec = &self.frame;
-        let f = WidgetFrame::new(&self.title);
-        let mut f = match scope {
-            None => f.id_salt(("ve_app", id.0)),
-            Some(scope) => f.id_salt(("ve_app", id.0, scope)),
-        };
-        f = f
+        let mut f = WidgetFrame::new(&self.title)
+            .id_salt(("ve_app", id.0, scope))
             .moves(&self.moves)
             .about(&spec.about)
             .scroll(spec.scroll)
@@ -454,7 +452,7 @@ pub(crate) fn framed(
     let band = band(owners, &*views, ui, slot.widget.as_ref());
     let Slot { id, widget, frame } = slot;
     let instance = id.0;
-    let widget_id = ve_shell::scoped_id(Id::new("ve_app_widget").with(id.0), scope);
+    let widget_id = Id::new("ve_app_widget").with((id.0, scope));
     let placed = seat != Seat::Floating;
     let mut f = spec
         .frame(*id, scope)

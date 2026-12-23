@@ -168,6 +168,7 @@ impl Body for Tiles<'_> {
         }
         let views = &mut *self.views;
         let table = self.behavior.views;
+        let scope = desk.widgets.scope().to_owned();
         let floating = desk
             .widgets
             .show_windows(ui, ViewportSlot::MAIN, |ui, slot| {
@@ -177,7 +178,7 @@ impl Body for Tiles<'_> {
                     moves: &moves,
                     views: &mut *views,
                     table,
-                    scope: self.behavior.scope.as_deref(),
+                    scope: &scope,
                     owners: &self.behavior.owners,
                 };
                 tiles::framed(ui, slot, drawn, Seat::Floating)
@@ -325,8 +326,9 @@ fn os_windows(
     let Desk { widgets, extra, .. } = desk;
     let open = widgets.viewports();
     extra.retain(|n, _| open.contains(&ViewportSlot(*n)));
-    let scope = shared.behavior.scope.clone();
-    let scope = scope.as_deref();
+    let shell_scope = shared.behavior.scope.clone();
+    let scope = widgets.scope().to_owned();
+    let scope = scope.as_str();
     widgets.show_viewports(ui.ctx(), title, |widgets, ui, viewport| {
         if let Some(id) = widgets.alone_in(viewport) {
             if let Some(slot) = widgets.get_mut(id) {
@@ -344,6 +346,7 @@ fn os_windows(
             return;
         }
         let tree = extra.entry(viewport.0).or_insert_with(|| {
+            let scope = shell_scope.as_deref();
             Tree::empty(Desk::tree_id(scope, &page.desk_name(), Some(viewport.0)))
         });
         tiles::sync(tree, widgets, viewport);
