@@ -62,6 +62,8 @@ fn window_snapshot() {
   a test needs the state itself, the app and the test share an `Arc`.
 - Saved state: `cc.storage` takes an `eframe::Storage` in memory, `eframe::App::save(h.state_mut(), &mut storage)`
   writes it. The template's `clicks_come_back_after_a_restart` shows both.
+- `cx.render_state` is `None` in a test unless the builder has `.wgpu()`: a view that needs the GPU says so instead of
+  drawing. Snapshots render through wgpu either way.
 - Other windows: a test has one `Context`, and a window from `Windows::open` is drawn inside the main one, as an egui
   window. Click what opens it, `h.run()`, and query its labels like any other. Two windows with the same label need
   `get_all_by_label`. That each window keeps its own rate, memory and textures on Wayland shows only on a real

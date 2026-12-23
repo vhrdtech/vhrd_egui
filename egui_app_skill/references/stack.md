@@ -104,6 +104,8 @@ impl WindowApp for LogWindow {
 
 - What one window tells another goes through a bounded channel, then `WindowHandle::wake`. A `WindowHandle` is
   `Send`: a worker thread wakes a window with it too.
+- A `ve_app` widget gives its thread `ve_basics::Repainter::new(ctx.clone())` and makes a new one in `Widget::moved`:
+  the widget may be in another window then. `shell.repainter()` wakes the main window only.
 - What several windows read is an `Arc<Mutex<..>>` or an `Arc` snapshot of the app. Hold a lock for a copy, never
   while drawing: a window that waits for the lock waits for the other window again.
 - All windows share one store. Each `save` writes keys of its own; `eframe::APP_KEY` is the main window's.
