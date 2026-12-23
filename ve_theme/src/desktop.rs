@@ -193,14 +193,14 @@ fn extreme_from(bg: Color32) -> Color32 {
 }
 
 impl Tokens {
-    /// These tokens with `accent` as the interaction and first series colour (`accent`, `primary`, `focus`,
-    /// each made legible where it is used). What is picked keeps its neutral `selection`.
+    /// These tokens with `accent` as the interaction and first series colour (`accent`, `primary`,
+    /// each made legible where it is used). What is picked keeps its neutral `selection`, the
+    /// keyboard's ring its neutral `focus`.
     pub fn with_accent(mut self, accent: Color32) -> Self {
         let c = &mut self.colors;
         // Icons, outlines and series: 3:1 on the surfaces.
         let accent = legible_on_all(accent, &[c.bg, c.surface], extreme_from(c.bg), 3.0);
         c.accent = accent;
-        c.focus = accent;
         c.primary = accent;
         self.fix_contrast();
         self
@@ -247,6 +247,7 @@ impl Tokens {
         if let Some(fg) = d.foreground {
             c.text = fg;
             c.title = fg.lerp_to_gamma(c.bg, 0.15);
+            c.focus = c.title;
             c.text_muted = d.dark_foreground.unwrap_or(fg.lerp_to_gamma(c.bg, 0.35));
         }
         let accent = d.accent.unwrap_or(c.accent);
@@ -275,6 +276,8 @@ impl Tokens {
                 .find(|s| contrast(c.text, *s) >= AA_TEXT)
                 .unwrap_or(c.bg);
         }
+        let grounds = [c.bg, c.surface, c.surface_raised, c.hover, c.selection];
+        c.focus = legible_on_all(c.focus, &grounds, c.text, 3.0);
         for color in [&mut c.slug, &mut c.task, &mut c.accent_alt] {
             *color = legible_on_all(*color, &[c.bg, c.surface], c.text, 3.0);
         }
@@ -350,7 +353,9 @@ impl Tokens {
                 bg,
                 AA_TEXT,
             );
+            need(&format!("focus on {bg_name}"), c.focus, bg, 3.0);
         }
+        need("focus on selection", c.focus, c.selection, 3.0);
         need("text on selection", c.text, c.selection, AA_TEXT);
         for (n, fill) in [("primary", c.primary), ("crit", c.crit)] {
             need(&format!("on({n})"), self.on(fill), fill, AA_TEXT);
@@ -464,7 +469,8 @@ selection = "#858585"
         let d = DesktopColors::parse(TOKYO_NIGHT);
         let (dark, light) = ColorSource::Desktop.tokens(Some(&d));
         assert_eq!(dark.colors.accent, d.accent.unwrap());
-        assert_eq!(dark.colors.focus, d.accent.unwrap());
+        assert_eq!(dark.colors.primary, d.accent.unwrap());
+        assert_ne!(dark.colors.focus, d.accent.unwrap());
         assert_eq!(dark.colors.bg, d.background.unwrap());
         assert_eq!(dark.colors.surface, d.lighter_background.unwrap());
         assert_eq!(dark.colors.text, d.foreground.unwrap());

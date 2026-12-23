@@ -98,7 +98,7 @@ impl<'a> ColorMapRow<'a> {
                 *self.pick = i;
             }
             let chosen = *self.pick == i;
-            let stroke = if dot.as_ref().is_some_and(Response::has_focus) {
+            let stroke = if dot.as_ref().is_some_and(crate::shows_focus) {
                 Some(Stroke::new(look.edge_width(), look.tokens.colors.focus))
             } else if chosen {
                 Some(Stroke::new(look.edge_width(), look.primary))

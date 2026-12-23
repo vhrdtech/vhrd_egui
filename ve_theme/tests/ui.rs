@@ -24,6 +24,8 @@ mod doc_tabs;
 #[cfg(feature = "icons")]
 #[path = "ui/dynamic_menu.rs"]
 mod dynamic_menu;
+#[path = "ui/focus.rs"]
+mod focus;
 #[path = "ui/gradient_button.rs"]
 mod gradient_button;
 #[cfg(feature = "phosphor")]

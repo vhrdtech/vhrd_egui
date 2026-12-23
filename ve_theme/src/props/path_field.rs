@@ -352,7 +352,7 @@ impl<'a> PathField<'a> {
             t.colors.line
         } else if edit.is_some_and(|e| e.error.is_some()) {
             Tone::Warn.ink(t)
-        } else if response.has_focus() || edit.is_some() {
+        } else if crate::shows_focus(response) || edit.is_some() {
             t.colors.focus
         } else if ui.rect_contains_pointer(rect) {
             // one hover for the whole field: its steps and the browse button sit on top of it
@@ -673,12 +673,12 @@ fn step_cell(
         painter.rect_filled(
             cell.shrink2(vec2(0.0, t.space.xs)),
             CornerRadius::same(t.radius.s),
-            t.colors.focus.gamma_multiply(0.12),
+            t.colors.primary.gamma_multiply(0.12),
         );
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     let color = if hot {
-        t.legible(t.colors.focus, input_fill(t, theme_of(ui)))
+        t.legible(t.colors.primary, input_fill(t, theme_of(ui)))
     } else if look == StepLook::Current && ui.is_enabled() {
         t.colors.text
     } else {

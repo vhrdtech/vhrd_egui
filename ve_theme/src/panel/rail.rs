@@ -183,7 +183,7 @@ fn paint_item(
             pos2(rect.right() - s * 0.5, rect.top() + s * 0.5),
         );
     }
-    if r.has_focus() {
+    if crate::shows_focus(r) {
         focus_ring(p, t, rect);
     }
 }

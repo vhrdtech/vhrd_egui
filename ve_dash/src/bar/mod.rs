@@ -279,7 +279,7 @@ impl<'a> BottomBar<'a> {
                 paint::Highlight {
                     fill: clickable && (resp.hovered() || resp.has_focus()),
                     line: on || open,
-                    ring: resp.has_focus(),
+                    ring: ve_theme::shows_focus(resp),
                 },
             );
             paint::cell(&painter, &m, cell, at.rect);

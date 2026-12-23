@@ -95,9 +95,9 @@ impl Look {
         Stroke::new(self.tokens.stroke.thin, color)
     }
 
-    /// The ring of the part that has the keyboard.
+    /// The ring of the part the keyboard is on.
     pub(crate) fn focus_ring(&self, painter: &Painter, rect: Rect, radius: u8, r: &Response) {
-        if r.has_focus() {
+        if crate::shows_focus(r) {
             painter.rect_stroke(
                 rect,
                 radius,

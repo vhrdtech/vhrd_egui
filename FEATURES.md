@@ -1412,7 +1412,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Picked text and icons take the text colour: `visuals.selection.stroke`, the menus' tool buttons, a picked panel row.
   - A list's scroll bar is grey, 3:1 on the list. A desktop accent no longer tints `selection`.
   - A Save is a plain button. `ActionButton::takes_enter` makes it the answer of Enter in a `Dialog`.
-  - `props::focus_edge` and `TextField::focus_edge` keep the thin red edge of the field that has the keyboard.
+  - `props::focus_edge` and `TextField::focus_edge` keep the thin edge of the field that has the keyboard, neutral since THM-65.
   - Not red any more: a changed setting's bar and word, a tag without a category, the palette's matched letters
     (`accent`), what `Segment::held_back` shows.
   - Tests: `ve_theme/tests/ui/red_marks.rs`, `enter_takes_a_plain_save_that_is_not_red`.
@@ -1428,6 +1428,12 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     buttons of ve_frame, ve_app, ve_update and ve_spacemouse that are egui's own.
   - Code: `ve_theme/src/tip.rs`, its word in `ve_theme/locales/`. Tests: `ve_theme/tests/ui/tip.rs`. Design: eventfull
     `docs/design/mockups/tooltips/`. Refs: P2605#22dec-1829.
+- ✅ **THM-65 keyboard-ring**: the ring of the keyboard focus is thin and neutral (`Palette::focus`), in every widget.
+  - `shows_focus` says when to draw it: a key that moves the focus or a value was the last thing used, not a press of the
+    pointer. A field being typed in keeps its edge either way.
+  - Marks of a pick, links and the text cursor take `primary`. A desktop accent leaves the ring neutral, 3:1 on every
+    ground.
+  - Code: `ve_theme/src/focus.rs`. Tests: `ve_theme/tests/ui/focus.rs`, `a_field_with_the_keyboard_has_a_neutral_edge`.
 
 ## Widget frame (`FRM`)
 

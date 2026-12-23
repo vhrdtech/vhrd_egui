@@ -77,7 +77,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Why: colour-blind readers, grey screens and screenshots in a chat lose the colour. The two series accents in particular sit in the colour-vision band where labels are required to tell them apart.
   - Example: a red LED with "crit: disk 97 %" beside it, not the LED alone.
 - **Brand red marks, it never fills a state.** [style book, States]
-  - Brand red is a thin mark. It is the lower edge of the picked one of a few, the bar of the picked row, the ring of the keyboard focus. The one main action of a view keeps its red fill, and so does Record. Links are red.
+  - Brand red is a thin mark. It is the lower edge of the picked one of a few, the bar of the picked row. The one main action of a view keeps its red fill, and so does Record. Links are red.
   - The text and the icon of the picked one are neutral, and so is a scroll bar.
   - A Save is a plain button, also where it is the answer that Enter takes.
   - What is on or live is green. Work under way is blue: a spinner, a progress ring, a share done. The picked one of a few stands on a neutral ground.
@@ -241,7 +241,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
 All 🔜: these come from the owner's own wish and GNOME HIG, and the egui layer for them is not built yet.
 
 - 🔜 **Every part of the UI works without a mouse.** [user 27 Oct 2026; GNOME HIG Keyboard "every action should also be possible with the keyboard"]
-  - Focus moves with Tab and Shift+Tab between panes and with arrows inside lists and tables. A visible focus ring shows where it is.
+  - Focus moves with Tab and Shift+Tab between panes and with arrows inside lists and tables. A thin neutral ring shows where it is, only while the keyboard is in use: not after a click.
   - Return activates, Space toggles, Escape backs out of menus and dialogs. [GNOME HIG Keyboard]
   - It is tested headless with egui_kittest.
   - Why: keyboard-first speed is what makes tools like Linear and Zed feel fast; and some people can't use a mouse. [ UX review]

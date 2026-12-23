@@ -25,6 +25,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_device::Number::from` takes any `ve_dash::Reading` (DEV-6).
 - `ve_theme::Tip`: the card a button shows on hover, with its name, key and text or reason (THM-64).
 - `ActionButton::key`, `Segment::key` and `KeyText::key`: the key shown on the card (THM-64).
+- `ve_theme::shows_focus`: whether a widget draws the ring of the keyboard focus (THM-65).
 
 ### Changed
 
@@ -32,7 +33,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_app`: a page without a layout takes the arrangement's as it is, without the fresh one (CHR-66).
 - `ve_app`: layouts saved by older versions are dropped, as desks are now saved per owner (WID-20).
 - **Breaking:** `ve_update`: `Relaunch::planned` gives an owned `Planned` (CHR-9).
-- **Breaking:** `ve_theme`: `selection.stroke` is the text colour; take `Palette::focus` for a red mark (THM-62).
+- **Breaking:** `ve_theme`: `selection.stroke` is the text colour; take `Palette::primary` for a red mark (THM-62).
+- **Breaking:** `ve_theme`: `Palette::focus` is neutral; what marks a pick, a link or the text cursor takes `primary` (THM-65).
+- **Breaking:** `ve_theme`: `SegmentLook` has a `focus`, the colour of the keyboard's ring (THM-65).
+- The ring of the keyboard focus is thin and neutral, and a mouse click shows none, in every widget (THM-65).
 - `ve_theme`: a list's scroll bar, a picked row's icon and a changed setting are neutral, not red (THM-62).
 - `ve_theme`: the menus' tool buttons that are on have neutral ink and a thin red lower edge (THM-62).
 - `ve_theme`: the command palette marks matched letters in `accent`; a tag without a category is neutral (THM-62).

@@ -34,9 +34,10 @@ Use a badge for a state that is one word long. Do not use one for a value or a s
 - A colour never stands alone. A word or a mark always says the same thing.
 - Green means on or live. Blue means that work is under way.
 - The colours `crit` and `warn` mean trouble only.
-- The bright red of `primary` is the brand's colour, not a warning. It is a thin mark of what is picked, or of where the
-  keyboard is, and it fills the one prominent button. It never fills a state. Links are red; the text of what is
-  picked and scroll bars are not.
+- The bright red of `primary` is the brand's colour, not a warning. It is a thin mark of what is picked, and it
+  fills the one prominent button. It never fills a state. Links are red; the text of what is picked and scroll bars
+  are not.
+- The ring of the keyboard focus is thin and neutral, `focus`. It shows only while the keyboard is in use.
 - The picked one of a few choices has a neutral ground and a thin red lower edge.
 - Never write a colour value in an app. Take it from `ui.tokens().colors`.
 

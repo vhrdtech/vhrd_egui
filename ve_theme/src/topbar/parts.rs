@@ -175,7 +175,7 @@ impl Ctx {
             Look::Hover => p.rounded(rect, radius, c.hover),
             Look::Pressed => p.rounded(rect, radius, c.line),
         }
-        if r.has_focus() {
+        if crate::shows_focus(r) {
             p.outline(rect, radius, c.focus);
         }
         ui.painter().add(p.finish());
@@ -321,7 +321,7 @@ impl Ctx {
         let mut p = self.pixels();
         p.rounded(disc, s / 2.0, c.surface_raised);
         p.outline(disc, s / 2.0, c.line_strong);
-        if r.has_focus() {
+        if crate::shows_focus(&r) {
             p.outline(rect, f32::from(t.radius.m), c.focus);
         }
         ui.painter().add(p.finish());
@@ -448,7 +448,7 @@ impl Ctx {
         } else if r.hovered() {
             p.rounded(rect, radius, c.hover);
         }
-        if r.has_focus() {
+        if crate::shows_focus(&r) {
             p.outline(rect, radius, c.focus);
         }
         let mark = self.mark_width(extra);
@@ -569,7 +569,7 @@ impl Ctx {
         let radius = f32::from(t.radius.m);
         let mut p = self.pixels();
         p.rounded(rect, radius, c.bg);
-        let edge = if r.has_focus() {
+        let edge = if crate::shows_focus(&r) {
             c.focus
         } else if r.hovered() {
             c.line_strong
@@ -752,8 +752,8 @@ impl Ctx {
         let inset = if full_line { 0.0 } else { self.tokens.space.m };
         let ends = (rect.top() + inset, rect.bottom() - inset);
         paint_line(p, rect.left(), ends, look.line);
-        if r.has_focus() {
-            paint_focus(p, rect, square, look.accent);
+        if crate::shows_focus(&r) {
+            paint_focus(p, rect, square, look.focus);
         }
         let ink = if !enabled {
             look.ink_off
@@ -932,7 +932,7 @@ impl Ctx {
                 }
                 c.text
             };
-            if r.has_focus() {
+            if crate::shows_focus(&r) {
                 p.outline(rect, 0.0, c.focus);
             }
             icons.push((glyph, rect, ink));
