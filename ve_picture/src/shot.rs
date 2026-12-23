@@ -119,13 +119,18 @@ impl Pass {
             let Some(rect) = known.map(|k| k.0).or(bounds) else {
                 continue;
             };
-            let part = part(*id, node, rect, known.map(|k| k.1));
-            match part {
-                Some(_) if page.parts.len() >= PARTS_MAX => page.left_out += 1,
-                Some(part) => page.parts.push(part),
-                None => {}
-            }
+            page.parts.extend(part(*id, node, rect, known.map(|k| k.1)));
         }
+        // the tree has no order of its own
+        page.parts.sort_by(|a, b| {
+            a.rect
+                .min
+                .y
+                .total_cmp(&b.rect.min.y)
+                .then(a.rect.min.x.total_cmp(&b.rect.min.x))
+        });
+        page.left_out = page.parts.len().saturating_sub(PARTS_MAX);
+        page.parts.truncate(PARTS_MAX);
         page
     }
 }
@@ -194,7 +199,7 @@ impl Seen {
 }
 
 impl Shot {
-    /// The widgets on the frame, in the order they were added, in points of the window.
+    /// The widgets on the frame, from the top down, in points of the window.
     pub fn parts(&self) -> &[Part] {
         &self.page.parts
     }

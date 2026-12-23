@@ -128,6 +128,16 @@ fn a_window_shows_its_pixels_and_its_widgets() {
 }
 
 #[test]
+fn the_widgets_are_told_from_the_top_down() {
+    let mut h = app();
+    let picture = shot(&mut h)
+        .picture(What::Window, 1.0, PIXELS_MAX)
+        .expect("a window");
+    let tops: Vec<f32> = picture.parts.iter().map(|p| p.rect.top()).collect();
+    assert!(tops.is_sorted(), "{tops:?}");
+}
+
+#[test]
 fn a_password_is_neither_seen_nor_told() {
     let mut h = app();
     let picture = shot(&mut h)
