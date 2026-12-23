@@ -17,6 +17,11 @@
 //! trim drops the CPU staging copies, a pressure trim also shrinks the GPU buffers. Then each frame, per widget:
 //! fill a [`Batch`] and add [`Batch::paint`]'s shape to the painter. Texts and the rest stay on egui's painter:
 //! what is added after the batch draws over it.
+//!
+//! An app whose windows each have an egui context and renderer of their own does [`install`] in every window that draws
+//! with ve_gpu, a widget in its `Widget::moved`. A
+//! [`Batch`] or [`RetainedCallback`] may then move from one window to another, on another thread too: it is uploaded
+//! where it is drawn, and the old window lets go of it.
 
 mod batch;
 #[cfg(not(target_arch = "wasm32"))]
@@ -39,7 +44,11 @@ use renderer::Renderer;
 
 /// Sets up ve_gpu's pipelines in `render_state`'s egui renderer, for eframe's default pass (no multisampling, no
 /// depth), and lists its buffers in `ctx`'s trim registry (not on the web, where wgpu's objects stay on their
-/// thread). Again with the same target does nothing.
+/// thread). Again with the same target does nothing. Without it a [`Batch`] draws nothing and
+/// logs a warning.
+///
+/// It is for one egui renderer. In an app whose windows have one each, a widget that draws with ve_gpu calls it in
+/// `Widget::moved`, with the new window's `ve_native::render_state(ctx)`.
 pub fn install(ctx: &egui::Context, render_state: &RenderState) {
     install_with(ctx, render_state, Target::new(render_state.target_format));
 }

@@ -17,6 +17,7 @@ alloc-count = ["dep:ve_alloc_count"]
 egui.workspace = true
 egui-wgpu.workspace = true
 bytemuck = { version = "1.25", features = ["derive"] }
+log.workspace = true
 # the renderer's buffers are a part of the trim registry (BAS-13)
 ve_basics = { path = "../ve_basics", version = "0.82" }
 ve_alloc_count = { path = "../ve_alloc_count", version = "0.82", optional = true }

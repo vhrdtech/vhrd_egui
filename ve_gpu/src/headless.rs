@@ -3,8 +3,10 @@
 //! tests, benches and pictures made without a screen.
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use egui::mutex::RwLock;
 use egui::{Color32, ColorImage, Context, FullOutput, RawInput, Rect, Ui, ViewportId, vec2};
 use egui_wgpu::{
     RenderState, RendererOptions, ScreenDescriptor, WgpuConfiguration, WgpuSetup,
@@ -158,7 +160,7 @@ fn setup(options: HeadlessOptions) -> WgpuSetup {
         .backends
         .remove(wgpu::Backends::BROWSER_WEBGPU);
     let pick = options.adapter;
-    setup.native_adapter_selector = Some(std::sync::Arc::new(move |adapters, _surface| {
+    setup.native_adapter_selector = Some(Arc::new(move |adapters, _surface| {
         adapters
             .iter()
             .filter(|a| rank(pick, &a.get_info()) < 3)
@@ -167,7 +169,7 @@ fn setup(options: HeadlessOptions) -> WgpuSetup {
             .ok_or_else(|| format!("no {pick:?} adapter among {}", adapters.len()))
     }));
     let webgl2 = options.webgl2_limits;
-    setup.device_descriptor = std::sync::Arc::new(move |adapter| {
+    setup.device_descriptor = Arc::new(move |adapter| {
         let limits = if webgl2 || adapter.get_info().backend == wgpu::Backend::Gl {
             wgpu::Limits::downlevel_webgl2_defaults()
         } else {
@@ -212,6 +214,24 @@ impl Headless {
                 RendererOptions::PREDICTABLE,
             );
         }
+        Ok(Self::on(render_state, options))
+    }
+
+    /// Another window on the same device: a target and an egui renderer of its own, with [`crate::install_in`]
+    /// done. Draw it with a context of its own, on any thread.
+    #[must_use]
+    pub fn another_window(&self) -> Self {
+        let mut render_state = self.render_state.clone();
+        render_state.renderer = Arc::new(RwLock::new(egui_wgpu::Renderer::new(
+            &render_state.device,
+            render_state.target_format,
+            RendererOptions::PREDICTABLE,
+        )));
+        Self::on(render_state, self.options)
+    }
+
+    /// The harness on `render_state`, whose renderer is fresh.
+    fn on(render_state: RenderState, options: HeadlessOptions) -> Self {
         crate::install_in(
             &mut render_state.renderer.write(),
             &render_state.device,
@@ -242,13 +262,13 @@ impl Headless {
                 period_ns: render_state.queue.get_timestamp_period(),
             });
         let (texture, view) = target(device, render_state.target_format, options.size_px);
-        Ok(Self {
+        Self {
             render_state,
             options,
             texture,
             view,
             timestamps,
-        })
+        }
     }
 
     /// The render state: the device, queue, and egui's renderer with ve_gpu installed in it.

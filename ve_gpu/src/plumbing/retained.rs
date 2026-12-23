@@ -10,6 +10,10 @@ use egui_wgpu::CallbackTrait;
 ///
 /// What changes per frame reaches the callback through state it shares with its owner (an `Arc` of a mutex),
 /// not through a new callback.
+///
+/// The callback may be drawn in one window and then in another, each with a renderer of its own. So it looks its
+/// resources up in the `CallbackResources` it is handed, makes them there when they are missing, and never keeps
+/// what it found in another window's.
 #[derive(Clone)]
 pub struct RetainedCallback(Arc<dyn Any + Send + Sync>);
 
