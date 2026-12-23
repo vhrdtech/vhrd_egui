@@ -1,8 +1,7 @@
 //! [`ColorMapRow`]: one colour map out of a few; [`LevelBar`]: how far down the map reaches.
 
 use egui::{
-    Align2, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo, WidgetType,
-    pos2, vec2,
+    Align2, Id, Rect, Response, Sense, StrokeKind, Ui, Widget, WidgetInfo, WidgetType, pos2, vec2,
 };
 
 use super::look::Look;
@@ -13,10 +12,8 @@ use crate::paint::{self, ColorRamp as _, Gradient};
 const ROW_HEIGHT: f32 = 20.0;
 const STRIP_HEIGHT: f32 = 14.0;
 const STRIP_GAP: f32 = 3.0;
-/// The outline of the chosen map stands this far off it, points.
-const OUTLINE_GAP: f32 = 1.0;
-/// Room for that outline at the ends of the row, points.
-const OUTLINE_ROOM: f32 = 3.0;
+/// Room for the outline of the chosen map at the ends of the row, points.
+const OUTLINE_ROOM: f32 = 1.0;
 
 const LEVEL_HEIGHT: f32 = 26.0;
 /// The scale's strip, its top and height, points.
@@ -93,27 +90,21 @@ impl<'a> ColorMapRow<'a> {
                 vec2(width, STRIP_HEIGHT),
             );
             let radius = look.tokens.radius.s;
-            let ramp = paint::linear(|t| map.gradient.at(t), at.left_center(), at.right_center());
-            paint::fill(&line.painter, at, f32::from(radius), ramp);
             let dot = line.on.then(|| ui.interact(at, id.with(i), Sense::click()));
             if dot.as_ref().is_some_and(Response::clicked) {
                 *self.pick = i;
             }
             let chosen = *self.pick == i;
-            let stroke = if dot.as_ref().is_some_and(crate::shows_focus) {
-                Some(Stroke::new(look.edge_width(), look.tokens.colors.focus))
-            } else if chosen {
-                Some(Stroke::new(look.edge_width(), look.primary))
-            } else {
-                None
-            };
-            if let Some(stroke) = stroke {
-                line.painter.rect_stroke(
-                    at.expand(OUTLINE_GAP),
-                    radius,
-                    stroke,
-                    StrokeKind::Outside,
-                );
+            let (strip, outline) = look.swatch(at, STRIP_GAP, chosen, dot.as_ref());
+            let ramp = paint::linear(
+                |t| map.gradient.at(t),
+                strip.left_center(),
+                strip.right_center(),
+            );
+            paint::fill(&line.painter, strip, f32::from(radius), ramp);
+            if let Some((around, stroke)) = outline {
+                line.painter
+                    .rect_stroke(around, radius, stroke, StrokeKind::Inside);
             }
             if let Some(dot) = dot {
                 dot.widget_info(|| {

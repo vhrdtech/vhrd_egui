@@ -11,6 +11,8 @@ mod action_button;
 mod badge_extra;
 #[path = "ui/checklist.rs"]
 mod checklist;
+#[path = "ui/color_row.rs"]
+mod color_row;
 #[cfg(feature = "icons")]
 #[path = "ui/command_palette.rs"]
 mod command_palette;

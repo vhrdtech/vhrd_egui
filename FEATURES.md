@@ -1439,6 +1439,9 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     `stops_off` turns single stops off in that list, each with its reason.
   - `LevelBar`: the names under the scale are what a click picks; the scale itself takes no press.
   - Code: `ve_theme/src/menu/stop_slider.rs`, `drop_down.rs`, `color_map.rs`. Tests: `ve_demo/tests/it/menus.rs`.
+- ✅ **THM-67 even-colour-row**: dots, dividing lines and the wheel of a `ColorRow` stand on whole pixels with one gap.
+  - The picked colour, there and in a `ColorMapRow`, has a neutral outline with room to its colour, off its neighbours.
+  - Code: `ve_theme/src/menu/color_row.rs`, `Look::swatch`. Tests: `ve_theme/tests/ui/color_row.rs`.
 
 ## Widget frame (`FRM`)
 

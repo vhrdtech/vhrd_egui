@@ -52,6 +52,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ColorRow`: the gaps are even, and the picked colour has a neutral outline off its neighbours (THM-67).
 - `ve_app`: widgets of two pages or owners no longer get the same id, so they share no egui state (WID-20).
 - `ve_update`: `Relaunch::cancel` takes a restart back, so a quit after a cancelled close no longer restarts (CHR-9).
 - `ve_device`: picked text in a `TextEntry` is readable, it had the colour of the field's edge (THM-62).
