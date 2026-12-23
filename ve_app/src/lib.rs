@@ -86,6 +86,7 @@ mod debug;
 pub mod host;
 mod layout;
 mod nest;
+mod open;
 mod owners;
 pub mod prelude;
 mod state;
@@ -97,6 +98,7 @@ mod widget_menu;
 pub use actions::RESET_LAYOUT;
 pub use at::At;
 pub use layout::{Layout, Side};
+pub use open::Open;
 pub use state::ArrangementError;
 pub use ve_shell;
 pub use ve_shell::{

@@ -466,6 +466,9 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     `true`: it stays, its tab comes to the front, and it asks in its own `ui`. The app closes it with `Shell::retain`.
   - A widget that is not closeable is not asked. Quit asks as before (WID-9).
   - Code: `body::close` in `ve_app/src/body.rs`. Tests: `ve_app/tests/ui/beside.rs`.
+- ✅ **WID-26 open-widgets**: an app reads which widgets are open, with the owner and the page of each and its frame.
+  - `Shell::open_widgets`: every one of every owner and page, those behind too. `Open::frame` says where it is now.
+  - Code: `ve_app/src/open.rs`. Tests: `ve_app/tests/ui/desks.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
