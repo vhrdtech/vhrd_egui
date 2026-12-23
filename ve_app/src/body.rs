@@ -345,6 +345,7 @@ fn os_windows(
                 };
                 picked.extend(tiles::framed(ui, slot, drawn, Seat::Alone).map(|a| (id, a)));
             }
+            shared.behavior.draw_over(ui);
             return;
         }
         let tree = extra.entry(viewport.0).or_insert_with(|| {
@@ -387,6 +388,7 @@ fn os_windows(
             tiles::framed(ui, slot, drawn, Seat::Floating)
         });
         picked.extend(floating);
+        shared.behavior.draw_over(ui);
     });
     picked.extend(closed);
 }

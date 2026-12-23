@@ -1840,6 +1840,9 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - `None` for a tab behind another one or a closed page. `ve_picture` cuts a tile's picture by it (PIC-1);
     `ve_app::Shell::frames` has every open widget's.
   - Code: `ve_frame/src/{state,frame}.rs`. Tests: `ve_app/tests/ui/pictures.rs`.
+- ✅ **FRM-28 over-windows**: an app draws over the widgets of each extra OS window, as over the main one.
+  - `ShellOptions::over_windows`: called last in the frame of each, in its context, for a grid and for a lone widget.
+  - Code: `draw_over` in `ve_app/src/tiles.rs`. Tests: `ve_app/tests/ui.rs`.
 - 📋 **FRM-22 drag-between-windows**: drag a tile from one OS window's grid into another's. egui_tiles drags only
   inside one `Tree`, and each OS window has a tree and a pointer of its own: the drop needs a target that the
   other viewport sees while the drag runs in the first. Today the ☰ menu moves it (FRM-7, FRM-21).

@@ -28,6 +28,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_picture`: a lasso the person draws around anything in any window of the app (PIC-2).
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
+- `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).
 
 ### Changed
 
