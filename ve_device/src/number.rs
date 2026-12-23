@@ -137,8 +137,9 @@ impl Number {
         })
     }
 
-    /// It as the place `id` writes it now.
-    pub(crate) fn written(&self, ui: &Ui, id: Id) -> ReadingText {
+    /// It as the place `id` writes it now: digits and unit apart, for a part that draws its own face. The place keeps
+    /// the digits, sign and unit where they were, so give each place an id of its own.
+    pub fn written(&self, ui: &Ui, id: Id) -> ReadingText {
         match &self.0 {
             Content::Reading(reading) => reading.text(ui, id),
             Content::Text { text, unit } => ReadingText::of_text(text.as_deref(), unit),

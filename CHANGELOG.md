@@ -23,6 +23,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `StatTile::reading` and `ActionChip::reading` show a `Reading` (DASH-28).
 - Screen readers get the name and value of a `StatTile` (DASH-28).
 - `ve_device::Number::from` takes any `ve_dash::Reading` (DEV-6).
+- `ve_device::Number::written`: a number's digits and unit as one place keeps them, for a face of your own (DEV-6).
 - `ve_theme::Tip`: the card a button shows on hover, with its name, key and text or reason (THM-64).
 - `ActionButton::key`, `Segment::key` and `KeyText::key`: the key shown on the card (THM-64).
 
