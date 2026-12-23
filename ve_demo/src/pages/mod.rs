@@ -7,6 +7,7 @@ pub mod bottom_bar;
 pub mod calls;
 pub mod dash;
 pub mod device;
+pub mod diagram;
 pub mod frame;
 pub mod gallery;
 pub mod graph;
@@ -165,6 +166,8 @@ pub enum Key {
     Device,
     /// ve_graph: an agent graph on the force-directed layout.
     Graph,
+    /// ve_diagram: a bench's supplies, layered from left to right.
+    Diagram,
     /// ve_i18n: the language, the pseudo-language, plural forms and terms.
     I18n,
 }
@@ -330,6 +333,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::GRAPH,
     ),
     page(
+        "diagram",
+        "ve_diagram",
+        "Layered diagram",
+        "A bench's supplies from plug to loads: frames, ports, switches, folding, SVG export, and 300 nodes",
+        ph::TREE_STRUCTURE,
+    ),
+    page(
         "i18n",
         "ve_i18n",
         "Translations",
@@ -356,7 +366,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -377,6 +387,7 @@ impl Key {
         Self::Bits,
         Self::Device,
         Self::Graph,
+        Self::Diagram,
         Self::I18n,
     ];
 
@@ -424,6 +435,7 @@ impl Key {
             Self::Bits => Box::new(bits::Demo::new()),
             Self::Device => Box::new(device::Page),
             Self::Graph => Box::new(graph::Page::new()),
+            Self::Diagram => Box::new(diagram::Page::default()),
             Self::I18n => Box::new(i18n::Page::default()),
         }
     }

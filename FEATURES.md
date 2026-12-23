@@ -57,6 +57,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_device` | The controls of a device panel, each in every state: switch in a wire, value, limit, choice, dip, pin, lane, steps. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
+| `ve_diagram` | Layered diagram: nodes with rows and ports in nested frames, right-angled edges clear of them, switches, SVG export. |
 | `ve_demo` | Every crate's demo in one app on the `ve_app` shell, one tab per crate; the kittests built on the demos. |
 | `ve_alloc_count` | A counting global allocator, process-wide; unsafe code, as in `ve_pinch` only. |
 | `ve_pinch` | A trackpad pinch on Wayland as egui's zoom, through the pointer gestures protocol on winit's own connection; one unsafe call. |
@@ -3735,6 +3736,39 @@ as clusters, channels as hyperedges). A web crate: no clock, threads or files.
   follow) on `Camera`, `Hover` over any item type, `Overlay` (controls and the problems' fold). `ve_diagram` stands on
   it too (DIAG-3).
   - Code: `ve_graph/src/canvas/`. Tests: `canvas::hover::tests`, `ve_demo/tests/it/graph.rs`.
+
+## Layered diagram (`DIAG`)
+
+Boxes in columns from left to right, joined by right-angled edges (`ve_diagram`, README there), for anything that flows
+or depends. A crate beside `ve_graph`: that layout is a simulation which settles, this one is computed once per change.
+It stands on `ve_graph::canvas` and takes `ve_device`'s `State`. First user: better_erc's diagrams. A web crate.
+
+- ✅ **DIAG-1 diagram-model**: `Diagram` of `Node`s, `Edge`s and nested `Frame`s with the caller's ids.
+  - A node: title, header colour, `Row`s of label and value, named `Port`s on its left and right, folded, dimmed, held
+    in the first or last `Column`. An edge: two `End`s (node, or port), arrow, dashes, dimmed.
+  - `Flow` says what a node or edge carries, `State` how far it can be believed. An edge can hold a `Switch`.
+  - `Diagram::problems`: duplicates, unknown ends and frames, what is over a limit (`NODES_MAX` 1000, `EDGES_MAX`
+    4000, `FRAMES_MAX` 200, `DEPTH_MAX` 8, `LINES_MAX` 64); the canvas lists them.
+  - Code: `ve_diagram/src/model.rs`, `boxes.rs`. Tests: there.
+- ✅ **DIAG-2 layered-layout**: `Layout`: per frame, columns, order against crossings, places, edges through channels.
+  - Edges from one port share their way until they part. No edge runs through a node or a foreign frame; it enters a
+    frame at a pin.
+  - The same diagram gives the same picture. The order before is kept across a change; a changed value or state moves
+    nothing. 300 nodes take about 20 ms.
+  - Edges whose ways need more than `BENDS_MAX` bends are left out and said.
+  - Code: `ve_diagram/src/layout/`. Tests: `layout/tests.rs`.
+- ✅ **DIAG-3 diagram-view**: `DiagramView`: pan, zoom, fit, calm hover, selection, `highlight` from outside, as
+  `GraphView`.
+  - The caller keeps folds and switches: `DiagramResponse::fold_clicked`, `switch_wanted`.
+  - Colours from the theme's tokens only; each status has a sign beside its colour.
+  - Code: `ve_diagram/src/view.rs`, `picture.rs`. Tests: `ve_demo/tests/it/diagram.rs`.
+- ✅ **DIAG-4 svg-export**: `DiagramView::to_svg`: the canvas and the SVG draw the same `Picture` of shapes.
+  - The SVG names its fonts and does not carry them.
+  - Code: `ve_diagram/src/svg.rs`. Tests: there.
+- ✅ **DIAG-5 diagram-demo**: the page `cargo run -p ve_demo -- --page diagram`: a bench's supplies live, not read and
+  away, switches that answer late, a list that lights nodes, 300 nodes; and the style book's page on diagrams.
+  - Code: `ve_demo/src/pages/diagram.rs`, `style_book/diagrams.md`. Tests: `ve_demo/tests/it/diagram.rs`,
+    `style_book/diagram.rs`.
 
 ## OS facts (`OS`)
 

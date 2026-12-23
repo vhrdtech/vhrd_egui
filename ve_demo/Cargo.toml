@@ -43,6 +43,7 @@ tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
 ve_bits = { path = "../ve_bits", version = "0.80" }
 ve_dash = { path = "../ve_dash", version = "0.80" }
 ve_device = { path = "../ve_device", version = "0.80" }
+ve_diagram = { path = "../ve_diagram", version = "0.80" }
 ve_frame = { path = "../ve_frame", version = "0.80" }
 ve_graph = { path = "../ve_graph", version = "0.80" }
 ve_i18n = { path = "../ve_i18n", version = "0.80" }

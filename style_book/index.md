@@ -17,6 +17,7 @@ differ from what an app shows.
 
 - To write a panel for a device, read [states](states.md), which shows every control, and then
   [panels](panels.md), which puts them together.
+- To show what feeds what, use a [diagram](diagrams.md).
 - To choose a colour, a word, or a number format, use the pages under "Shared rules".
 
 ## What is written elsewhere

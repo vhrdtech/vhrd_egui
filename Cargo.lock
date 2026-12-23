@@ -4574,6 +4574,7 @@ dependencies = [
  "ve_bits",
  "ve_dash",
  "ve_device",
+ "ve_diagram",
  "ve_frame",
  "ve_graph",
  "ve_i18n",
@@ -4596,6 +4597,17 @@ dependencies = [
  "svgtypes",
  "ve_basics",
  "ve_dash",
+ "ve_i18n",
+ "ve_theme",
+]
+
+[[package]]
+name = "ve_diagram"
+version = "0.80.0"
+dependencies = [
+ "egui",
+ "ve_device",
+ "ve_graph",
  "ve_i18n",
  "ve_theme",
 ]

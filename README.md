@@ -41,6 +41,10 @@ draws them with pan, zoom, hover and selection; the caller gives ids, labels, co
 with `cargo run -p ve_demo -- --page graph`: an agent graph of 50 nodes on 5 PCs, a slider on every force, the settle
 time and frame rate on screen (README in the crate).
 
+Layered diagram: `ve_diagram` draws what feeds what from left to right: nodes with rows and ports in nested frames,
+right-angled edges that keep clear of them, switches in edges, folding, and an SVG export. Try it with
+`cargo run -p ve_demo -- --page diagram` (README in the crate).
+
 SpaceMouse: `ve_spacemouse` pans and zooms a view with a 3Dconnexion puck through spacenavd and opens a pie menu
 on its buttons (tap for one action, hold for a ring of eight); a calibrate step measures which way is which. Try it
 with `cargo run -p ve_demo -- --page spacemouse` (README in the crate).
