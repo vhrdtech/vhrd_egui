@@ -12,6 +12,7 @@ use ve_shell::Body;
 use ve_theme::Tone;
 use ve_widget::context::Context;
 
+use crate::layout::Side;
 use crate::owners::owner_of;
 use crate::state::{Desk, Desks, Layouts, Page, State, Tree};
 use crate::tiles::{self, Behavior, Drawn, Pass, Seat};
@@ -488,6 +489,23 @@ pub(crate) fn open_in(
     let id = desk.widgets.add_with(widget, frame);
     if let Some(tree) = tree_of(desk, viewport) {
         tiles::open(tree, id, parent);
+    }
+}
+
+/// Open `widget` (initialised) in `desk`'s main window as a tile of its own at `side` of the others, over `share` of the
+/// room; brought forward where one of its type, or the same app view, is open.
+pub(crate) fn open_beside_in(
+    desk: &mut Desk,
+    widget: Box<dyn ve_widget::Widget>,
+    side: Side,
+    share: f32,
+) {
+    let same = |w: &dyn ve_widget::Widget| {
+        w.typetag_name() == widget.typetag_name() && w.app_view() == widget.app_view()
+    };
+    if !reveal_in(desk, same) {
+        let id = desk.widgets.add_with(widget, FrameState::default());
+        tiles::open_beside(&mut desk.tree, id, side, share);
     }
 }
 

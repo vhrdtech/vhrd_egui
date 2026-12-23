@@ -12,6 +12,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_basics`: `RepaintOwner` and `Repainter`, a thread's wake of the window that never keeps the egui context (BAS-20).
 - `ve_theme::shows_focus`: whether a widget draws the ring of the keyboard focus (THM-65).
 - `StopSlider::stops_off`: single stops off in the list of a slider's value, each with its reason (THM-66).
+- `ve_app`: `Shell::open_widget_beside` opens a widget as a tile beside the open ones, which stay as they are (WID-22).
 
 ### Changed
 
