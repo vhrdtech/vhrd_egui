@@ -287,6 +287,24 @@ fn a_value_keeps_its_unit_while_it_is_unknown_and_its_width_always() {
 }
 
 #[test]
+fn two_values_of_one_name_keep_a_width_each() {
+    let width = |live: f64| {
+        let h = harness(State::Ready, move |ui, _| {
+            let now = Value::new("Power", "At the plug", Number::watts(Some(live)));
+            ui.add(now.digits_width(0.0));
+            let limit = Value::new("Power", "Cuts above this", Number::watts(Some(2.0)));
+            ui.add(limit.digits_width(0.0));
+            None::<()>
+        });
+        let widths = h.get_all_by_label("Power").map(|v| v.rect().width());
+        widths.collect::<Vec<_>>()
+    };
+    let (short, long) = (width(1.5), width(12_345.6));
+    assert!(long[0] > short[0], "{long:?} {short:?}");
+    assert_eq!(long[1], short[1], "the limit's width");
+}
+
+#[test]
 fn a_total_keeps_its_width_from_mah_to_ah() {
     let mut widths = Vec::new();
     for (coulombs, said) in [

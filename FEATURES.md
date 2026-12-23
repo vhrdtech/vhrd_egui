@@ -614,7 +614,7 @@ status colours always come with a text label.
     settles the prefix and the width, `least` keeps a small value from a smaller prefix.
   - What a place has shown (`Held`) sits in egui memory under the ui's id; another field, unit or range starts anew.
     `reset_steady` forgets it. The width does not shrink by itself.
-  - Shown by `Readout`, `StatTile::reading`, `ActionChip::reading`.
+  - Shown by `Readout`, `StatTile::reading`, `ActionChip::reading`, and by every `ve_device::Number` (DEV-6).
     `steady_width` is for text that is no number.
   - A screen reader gets the name and the value of a readout, a tile and a chip.
   - The app decides how often a value changes; the design asks for at most 4 a second.
@@ -3647,6 +3647,12 @@ draws what the app passes and hands back what the person asked for; none talks t
   - `Value` keeps the room of `mAh` and `mWh` when the prefix goes.
   - Code: `ve_device/src/lane.rs`, `number.rs`; the example is `gallery/meter.rs`. Tests: units there,
     `tests/it/behaviour.rs`, snapshots `meter_*`.
+
+- ✅ **DEV-6 numbers-on-fields**: a `Number` is a `ve_dash::Reading` (DASH-28): one way to write a live number.
+  - The prefix changes with the field's margin. Milli stays the smallest prefix (`Reading::least`).
+  - The memory of a `Value` belongs to its name and what it is about, so a value and its limit keep a width each.
+  - `Number::from` takes any `Reading`, for a unit or a precision the ready-made ones lack.
+  - Code: `ve_device/src/number.rs`. Tests: units there.
 
 ## Style book (`BOOK`)
 

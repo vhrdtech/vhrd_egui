@@ -261,7 +261,7 @@ fn guard(ui: &mut Ui, dongle: &Dongle, asks: &mut Vec<Ask>) {
             },
             limit: Some(dongle.max_volts),
             reading: volts,
-            setting: |v| Number::of(v, &Volt::EXPR, Prefix::Unit, 1),
+            setting: |v| Number::of(v, Volt::EXPR, Prefix::Unit, 1),
             state: dongle.state(),
         },
         Limit {
@@ -275,7 +275,7 @@ fn guard(ui: &mut Ui, dongle: &Dongle, asks: &mut Vec<Ask>) {
             },
             limit: dongle.max_amps,
             reading: Number::amps,
-            setting: |a| Number::of(a, &Ampere::EXPR, Prefix::Unit, 2),
+            setting: |a| Number::of(a, Ampere::EXPR, Prefix::Unit, 2),
             state: current_state,
         },
         Limit {
@@ -289,7 +289,7 @@ fn guard(ui: &mut Ui, dongle: &Dongle, asks: &mut Vec<Ask>) {
             },
             limit: dongle.max_watts,
             reading: Number::watts,
-            setting: |w| Number::of(w, &Watt::EXPR, Prefix::Unit, 1),
+            setting: |w| Number::of(w, Watt::EXPR, Prefix::Unit, 1),
             state: dongle.state(),
         },
     ];
@@ -316,7 +316,8 @@ fn limit(ui: &mut Ui, row: Limit) -> Option<f64> {
         };
         let now = (row.reading)(row.live.now);
         let now = Value::new(row.name, "Measured at the plug.", now).state(reading_state);
-        ui.add(now.digits_width(45.0));
+        // the place of a sign and `1.390`: the row holds still from mA to A
+        ui.add(now.digits_width(47.0));
         let asked = LimitBar::new(row.name, about, row.kind, 0.0..=row.top)
             .live(row.live)
             .limit(row.limit)
@@ -328,7 +329,7 @@ fn limit(ui: &mut Ui, row: Limit) -> Option<f64> {
             Some(_) => Value::new(row.name, about, (row.setting)(row.limit)),
             None => Value::new(row.name, about, Number::text(Some("none"), "")).quiet(),
         };
-        ui.add(set.digits_width(42.0).state(row.state));
+        ui.add(set.digits_width(40.0).state(row.state));
         asked.wanted
     })
 }
@@ -467,7 +468,7 @@ fn header(ui: &mut Ui, dongle: &Dongle, asks: &mut Vec<Ask>) {
 
 /// A voltage with two decimals: the third is noise here.
 pub(super) fn volts(volts: Option<f64>) -> Number {
-    Number::of(volts, &Volt::EXPR, Prefix::Unit, 2)
+    Number::of(volts, Volt::EXPR, Prefix::Unit, 2)
 }
 
 /// A length of time as a button says it.

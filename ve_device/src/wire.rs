@@ -186,6 +186,7 @@ impl Widget for Wire<'_> {
             };
             let mut start = rect.left();
             if let Some(number) = self.from {
+                let number = number.written(ui, response.id.with("from"));
                 let at = pos2(start, y);
                 let digits = look.text(
                     ui,
@@ -222,6 +223,7 @@ impl Widget for Wire<'_> {
                 self.arrow_at(ui, pos2(rect.right() - 24.0, y));
             }
             if let Some(number) = self.number {
+                let number = number.written(ui, response.id.with("number"));
                 let end = pos2(rect.right() - 74.0, y - 18.0);
                 look.text(
                     ui,
