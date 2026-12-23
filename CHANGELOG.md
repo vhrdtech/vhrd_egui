@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_widget`: `Widget::close_asked` lets a widget take its closing over, to ask first (WID-25).
 - `ve_native::run_native`: on Wayland every window goes on while another one is hidden (PLT-24).
 - `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
 - `ve_terminal`: a terminal's screen in the theme's colours, fed with bytes, with its scrollback (TERM-1).

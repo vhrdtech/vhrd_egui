@@ -203,10 +203,11 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
     }
 
     fn on_tab_close(&mut self, tiles: &mut Tiles<SlotId>, tile_id: TileId) -> bool {
+        // as its menu's Close, once the tiles are drawn: the widget may take the close over
         if let Some(Tile::Pane(id)) = tiles.get(tile_id) {
-            self.widgets.remove(*id);
+            self.picked.push((*id, FrameAction::Close));
         }
-        true
+        false
     }
 
     fn tab_ui(

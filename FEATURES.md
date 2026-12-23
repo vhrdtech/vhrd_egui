@@ -460,6 +460,11 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - It opens in the OS window of that tile, beside an open widget of its type too.
   - No such widget on the page, or one that floats or is alone in its OS window: the widget comes back to the app.
   - Code: `ve_app/src/at.rs`. Tests: `ve_app/tests/ui/beside.rs`.
+- ✅ **WID-25 ask-before-close**: a widget can take its closing over and ask first, such as one whose work still runs.
+  - `Widget::close_asked` is called by the X of its tile or tab, its menu's Close and its OS window's close button.
+    `true`: it stays, its tab comes to the front, and it asks in its own `ui`. The app closes it with `Shell::retain`.
+  - A widget that is not closeable is not asked. Quit asks as before (WID-9).
+  - Code: `body::close` in `ve_app/src/body.rs`. Tests: `ve_app/tests/ui/beside.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -3940,7 +3945,7 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - A bold and an italic face, and a font with CJK glyphs once one is needed.
   - A new size goes out at most every 50 ms. The goal is a frame under 1 ms at 200 by 60 cells with every row changed.
   - The system's CJK font is found and read on a thread of its own; until then, and without one, a box stands there.
-  - Code: `ve_terminal/src/paint.rs`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
+  - Code: `ve_terminal/src/paint.rs`, `paint/`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
 - 🚧 **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
   - Every key of the shared encoding: application cursor and keypad modes, F1 to F12, modifiers, Alt as escape, control
     characters. The kitty keyboard protocol when the program asks for it, with releases, repeats and alternate keys.
@@ -3953,7 +3958,7 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Missing: the keypad's own codes, as egui does not tell its keys from the others.
   - Code: `ve_terminal/src/input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`. Tests: there and
     `ve_demo/tests/it/terminal.rs`.
-- ⬜ **TERM-4 terminal-selection-search-links**: select and copy, find, follow links.
+- ✅ **TERM-4 terminal-selection-search-links**: select and copy, find, follow links.
   - Drag selects characters, a double click words, a triple click lines, Alt a rectangle; a drag past the edge scrolls;
     copied wrapped lines are joined.
   - Search by regular expression through the scrollback, older and newer, the match selected and in view; a bad pattern

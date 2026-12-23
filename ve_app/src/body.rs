@@ -2,7 +2,7 @@
 //! WID-20), the page shown in the centre, the OS windows of every desk, the frames' menu picks, the Debug window's
 //! tile sections, the widget actions.
 
-use egui::Ui;
+use egui::{Context as EguiContext, Ui};
 use egui_tiles::TileId;
 use ve_basics::perf::Recorder;
 use ve_basics::trim::{PartBytes, PartTrim, TrimLevel, TrimReport};
@@ -12,6 +12,7 @@ use ve_shell::Body;
 use ve_theme::Tone;
 use ve_widget::context::Context;
 
+use crate::ViewTable;
 use crate::layout::Side;
 use crate::owners::owner_of;
 use crate::state::{Desk, Desks, Layouts, Page, State, Tree};
@@ -223,7 +224,7 @@ impl Body for Tiles<'_> {
         }
 
         for Picked { page, id, action } in std::mem::take(&mut self.picked) {
-            self.apply(&page, id, action);
+            self.apply(ui.ctx(), &page, id, action);
         }
         for Opened {
             page,
@@ -447,23 +448,15 @@ impl Tiles<'_> {
     }
 
     /// Carry out what a widget's menu on `page` picked.
-    fn apply(&mut self, page: &Page, id: SlotId, action: FrameAction) {
+    fn apply(&mut self, ctx: &EguiContext, page: &Page, id: SlotId, action: FrameAction) {
         let Some(desk) = self.state.desks.get_mut(page) else {
             return;
         };
         match desk.widgets.apply(id, action) {
             Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
             Applied::Close => {
-                let Some(slot) = desk.widgets.get(id) else {
-                    return;
-                };
-                if slot.widget.is_closeable() {
-                    desk.widgets.remove(id);
-                } else {
-                    // its menu's Close is off and says so; its window's close button can't
-                    let title = self.behavior.views.title(slot.widget.as_ref());
-                    let text = format!("{} stays open: the widget is busy", title.text());
-                    self.messages.push(Message::new(Tone::Warn, text));
+                if let Err(why) = close(desk, id, self.behavior.views, ctx) {
+                    self.messages.push(Message::new(Tone::Warn, why));
                 }
             }
             Applied::Send(machine) => {
@@ -483,6 +476,30 @@ impl Tiles<'_> {
             }
         }
     }
+}
+
+/// Closes the widget `id`, unless it takes that over ([`ve_widget::Widget::close_asked`]): then it comes to the front
+/// to ask. `Err` says why a busy one stays, which its window's close button can't tell.
+pub(crate) fn close(
+    desk: &mut Desk,
+    id: SlotId,
+    views: ViewTable,
+    ctx: &EguiContext,
+) -> Result<(), String> {
+    let Some(slot) = desk.widgets.get_mut(id) else {
+        return Ok(());
+    };
+    if !slot.widget.is_closeable() {
+        let title = views.title(slot.widget.as_ref());
+        return Err(format!("{} stays open: the widget is busy", title.text()));
+    }
+    if slot.widget.close_asked(ctx) {
+        bring_forward(desk, id);
+        ctx.request_repaint();
+    } else {
+        desk.widgets.remove(id);
+    }
+    Ok(())
 }
 
 /// Add `widget` (initialised) to `desk` in `viewport`, in the tabs container `parent` or next to the others.
@@ -533,16 +550,24 @@ pub(crate) fn open_view_in(
 /// alone in its OS window stays as it is. Whether there is such a widget.
 pub(crate) fn reveal_in(desk: &mut Desk, matches: impl Fn(&dyn ve_widget::Widget) -> bool) -> bool {
     let found = desk.widgets.iter().find(|s| matches(s.widget.as_ref()));
-    let Some((id, placement)) = found.map(|s| (s.id, s.frame.placement)) else {
+    let Some(id) = found.map(|s| s.id) else {
         return false;
     };
+    bring_forward(desk, id);
+    true
+}
+
+/// Makes the tab of the widget `id` the active one of its tile, when it is in one.
+pub(crate) fn bring_forward(desk: &mut Desk, id: SlotId) {
+    let Some(placement) = desk.widgets.get(id).map(|s| s.frame.placement) else {
+        return;
+    };
     if placement.floating || placement.alone {
-        return true;
+        return;
     }
     if let Some(tree) = tree_of(desk, placement.viewport) {
         tree.make_active(|_, tile| matches!(tile, egui_tiles::Tile::Pane(p) if *p == id));
     }
-    true
 }
 
 /// The tile tree of an OS window of `desk`, while it has one.
