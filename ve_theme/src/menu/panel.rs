@@ -250,6 +250,7 @@ impl<'a> Group<'a> {
             bottom: GROUP_BOTTOM,
         };
         let say = self.say.clone();
+        let title = self.title.clone();
         let off = say.off.is_some();
         let shown = Frame::new().inner_margin(margin).show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -266,7 +267,10 @@ impl<'a> Group<'a> {
         if off {
             // Over the parts, which are off with it: the reason shows wherever the pointer is.
             let id = response.id.with("off");
-            response = say.on(ui.interact(response.rect, id, Sense::focusable_noninteractive()));
+            response = say.on(
+                ui.interact(response.rect, id, Sense::focusable_noninteractive()),
+                &title,
+            );
         }
         InnerResponse::new(shown.inner, response)
     }
@@ -412,7 +416,7 @@ impl Row {
         let r = under.unwrap_or_else(|| ui.interact(rect, id, Sense::focusable_noninteractive()));
         look.focus_ring(ui.painter(), rect, look.tokens.radius.s, &r);
         r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, !off, &self.label));
-        InnerResponse::new(inner, self.say.on(r))
+        InnerResponse::new(inner, self.say.on(r, &self.label))
     }
 }
 

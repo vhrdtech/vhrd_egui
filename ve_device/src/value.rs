@@ -78,9 +78,15 @@ impl Widget for Value<'_> {
         } else {
             (Font::Number, Font::Word)
         };
-        let measured = look.width(ui, number.digits(), digits_font);
-        let digits_width = steady_of(ui, self.base.name, measured).max(self.digits_width);
-        let unit_width = look.width(ui, number.unit_room(), unit_font);
+        // a value and the limit on it have one name in one row, and each its own width
+        let place = ui.id().with((self.base.name, self.base.about));
+        let number = number.written(ui, place);
+        let measured = number.number_width(ui, &look.font(ui, digits_font));
+        // steady for a text in a number's place, which has no width of its own to keep
+        let digits_width = steady_of(ui, place, measured).max(self.digits_width);
+        // the room of `mA` at least, so that the units of a column of values end alike
+        let least = look.width(ui, "mA", unit_font);
+        let unit_width = (number.unit_width(ui, &look.font(ui, unit_font))).max(least);
         // the sign's room is always there: a value in trouble must not push its neighbours
         let size = vec2(
             digits_width + UNIT_GAP + unit_width + SIGN,

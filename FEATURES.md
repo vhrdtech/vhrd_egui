@@ -627,6 +627,17 @@ status colours always come with a text label.
   - Tests: unit tests and a doctest in `settle.rs`; `ve_dash/tests/ui.rs`
     (`status_slot_keeps_its_room_and_names_its_line`, `settled_shows_at_once_and_leaves_after_the_hold`,
     `until_released_stays_until_dismissed`).
+- ✅ **DASH-28 field-readout**: a live number is written by an exact_units `Field`, so nothing in it and nothing
+  beside it moves.
+  - `Reading`: a `Field`, the value or none, and the unit; `plain` for a number with a word or no unit. `range`
+    settles the prefix and the width, `least` keeps a small value from a smaller prefix.
+  - What a place has shown (`Held`) sits in egui memory under the ui's id; another field, unit or range starts anew.
+    `reset_steady` forgets it. The width does not shrink by itself.
+  - Shown by `Readout`, `StatTile::reading`, `ActionChip::reading`, and by every `ve_device::Number` (DEV-6).
+    `steady_width` is for text that is no number.
+  - A screen reader gets the name and the value of a readout, a tile and a chip.
+  - The app decides how often a value changes; the design asks for at most 4 a second.
+  - Code: `ve_dash/src/reading.rs`, `readout.rs`. Tests: units in `reading.rs`, `ve_dash/tests/ui/reading.rs`.
 
 ## Basics (`BAS`)
 
@@ -1405,6 +1416,18 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Not red any more: a changed setting's bar and word, a tag without a category, the palette's matched letters
     (`accent`), what `Segment::held_back` shows.
   - Tests: `ve_theme/tests/ui/red_marks.rs`, `enter_takes_a_plain_save_that_is_not_red`.
+- ✅ **THM-64 button-card**: `Tip`: the one card a button shows on hover: its name in the menu's words, its key, and
+  what a click does now. While the button is off the reason takes the text's place, after "Off:".
+  - Opens after half a second of rest; on a control that is off also with the keyboard on it. A text that only repeats
+    the name is left out; lines wrap at 302 points.
+  - Used by `ActionButton`, `GradientButton`, `Segments`, `Transport`, the menu parts, the panels and their rail, the top
+    bar and `EmptyState`; by `ve_device`'s parts, with the value in the key's place, and `ve_dash`'s `ActionChip`.
+  - `ActionButton::key`, `Segment::key` and `KeyText::key` give the key; the top bar and the panels take it from their
+    actions and bindings.
+  - Still with egui's plain tooltip: property rows, toggle chips, list rows, document tabs, plain labels, and the
+    buttons of ve_frame, ve_app, ve_update and ve_spacemouse that are egui's own.
+  - Code: `ve_theme/src/tip.rs`, its word in `ve_theme/locales/`. Tests: `ve_theme/tests/ui/tip.rs`. Design: eventfull
+    `docs/design/mockups/tooltips/`. Refs: P2605#22dec-1829.
 
 ## Widget frame (`FRM`)
 
@@ -3667,6 +3690,12 @@ draws what the app passes and hands back what the person asked for; none talks t
   - `Value` keeps the room of `mAh` and `mWh` when the prefix goes.
   - Code: `ve_device/src/lane.rs`, `number.rs`; the example is `gallery/meter.rs`. Tests: units there,
     `tests/it/behaviour.rs`, snapshots `meter_*`.
+
+- ✅ **DEV-6 numbers-on-fields**: a `Number` is a `ve_dash::Reading` (DASH-28): one way to write a live number.
+  - The prefix changes with the field's margin. Milli stays the smallest prefix (`Reading::least`).
+  - The memory of a `Value` belongs to its name and what it is about, so a value and its limit keep a width each.
+  - `Number::from` takes any `Reading`, for a unit or a precision the ready-made ones lack.
+  - Code: `ve_device/src/number.rs`. Tests: units there.
 
 ## Style book (`BOOK`)
 

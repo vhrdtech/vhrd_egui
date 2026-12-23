@@ -170,7 +170,11 @@ impl Pen<'_> {
         if r.has_focus() {
             paint_focus(self.painter, rect, CornerRadius::ZERO, look.accent);
         }
-        let r = r.on_hover_text(text.off.as_deref().unwrap_or(&text.tip));
+        let r = crate::Tip::new(info.label.as_deref().unwrap_or_default())
+            .key(&text.key)
+            .text(&text.tip)
+            .off_because(text.off.as_deref())
+            .show(r);
         (r, ink, touch.scale())
     }
 

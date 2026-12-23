@@ -1,16 +1,16 @@
-//! Numbers as a panel writes them: fixed decimals, a real minus, a thin space between thousands, the unit apart.
+//! Numbers as a panel writes them: a [`Reading`] of `ve_dash` with the decimals and the prefixes a panel needs.
 
-use exact_units::format::{Digits, Format, Minus};
+use egui::{Id, Ui};
+use exact_units::format::{Decimals, Field, SignPlace};
 use exact_units::tree::Tree;
 use exact_units::units::{Ampere, Second, Volt, Watt};
 use exact_units::{Prefix, Unit as _};
+use ve_dash::{Reading, ReadingText};
 
 /// What stands for a number that is not known.
 pub(crate) const NOTHING: &str = "–";
-/// From here on a current is in amperes and a power in watts, below in thousandths; charge and energy too.
-const WHOLE_UNIT_FROM: f64 = 1.2;
-/// The space between thousands.
-const THIN_SPACE: char = '\u{2009}';
+/// The smallest current, power, charge and energy with a prefix of its own: what is less stays in thousandths.
+const MILLI: f64 = 1e-3;
 /// The seconds of an hour: coulombs in an ampere hour, joules in a watt hour.
 const HOUR: f64 = 3600.0;
 
@@ -21,7 +21,10 @@ exact_units::unit! {
     struct WattHour = "Wh" (prefixes decimal), [kg 1, m 2, s -2], Exact(3600 / 1);
 }
 
-/// A value written for a panel: its digits and its unit apart, so the unit keeps its place.
+/// A value to write in a panel. The part that draws it keeps the places of its digits, sign and unit.
+///
+/// A current, a power, a charge and an energy are in thousandths up to 1.2 of the whole unit. A live one that is in
+/// the whole unit goes back to thousandths under 0.8.
 ///
 /// ```
 /// use ve_device::Number;
@@ -29,59 +32,65 @@ exact_units::unit! {
 /// assert_eq!(Number::amps(Some(1.39)).to_string(), "1.390 A");
 /// assert_eq!(Number::volts(None).to_string(), "– V");
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Number {
-    digits: Option<String>,
-    unit: String,
+#[derive(Clone, Debug)]
+pub struct Number(Content);
+
+#[derive(Clone, Debug)]
+enum Content {
+    Reading(Reading),
+    Text { text: Option<String>, unit: String },
 }
 
 impl Number {
     /// A voltage in volts, three decimals.
     pub fn volts(volts: Option<f64>) -> Self {
-        Self::of(volts, &Volt::EXPR, Prefix::Unit, 3)
+        Self::of(volts, Volt::EXPR, Prefix::Unit, 3)
     }
 
-    /// A current in amperes: below 1.2 A in milliamperes with one decimal, from there in amperes with three.
+    /// A current in amperes: in milliamperes with one decimal, in amperes with three.
     pub fn amps(amps: Option<f64>) -> Self {
-        Self::whole_or_milli(amps, &Ampere::EXPR, 1)
+        Self::whole_or_milli(amps, Ampere::EXPR, 1)
     }
 
-    /// A power in watts: below 1.2 W in whole milliwatts, from there in watts with three decimals.
+    /// A power in watts: in whole milliwatts, in watts with three decimals.
     pub fn watts(watts: Option<f64>) -> Self {
-        Self::whole_or_milli(watts, &Watt::EXPR, 0)
+        Self::whole_or_milli(watts, Watt::EXPR, 0)
     }
 
-    /// A charge in coulombs, written in ampere hours: below 1.2 Ah in mAh with two decimals, from there in Ah with
-    /// three.
+    /// A charge in coulombs, written in ampere hours: in mAh with two decimals, in Ah with three.
     ///
     /// ```
     /// use ve_device::Number;
     /// assert_eq!(Number::amp_hours(Some(45.288)).to_string(), "12.58 mAh");
     /// ```
     pub fn amp_hours(coulombs: Option<f64>) -> Self {
-        Self::whole_or_milli(coulombs.map(|c| c / HOUR), &AmpereHour::EXPR, 2)
+        Self::whole_or_milli(coulombs.map(|c| c / HOUR), AmpereHour::EXPR, 2)
     }
 
-    /// An energy in joules, written in watt hours: below 1.2 Wh in mWh with two decimals, from there in Wh with three.
+    /// An energy in joules, written in watt hours: in mWh with two decimals, in Wh with three.
     ///
     /// ```
     /// use ve_device::Number;
     /// assert_eq!(Number::watt_hours(Some(13_449.6)).to_string(), "3.736 Wh");
     /// ```
     pub fn watt_hours(joules: Option<f64>) -> Self {
-        Self::whole_or_milli(joules.map(|j| j / HOUR), &WattHour::EXPR, 2)
+        Self::whole_or_milli(joules.map(|j| j / HOUR), WattHour::EXPR, 2)
     }
 
-    /// `value` in `unit` with three decimals, or below 1.2 in its thousandths with `milli_decimals`.
-    fn whole_or_milli<'t>(value: Option<f64>, unit: &impl Tree<'t>, milli_decimals: u8) -> Self {
-        if value.is_some_and(|v| v.abs() >= WHOLE_UNIT_FROM) {
-            Self::of(value, unit, Prefix::Unit, 3)
-        } else {
-            Self::of(value, unit, Prefix::Milli, milli_decimals)
-        }
+    /// `value` in `unit` with three decimals, or in its thousandths with `milli_decimals`.
+    fn whole_or_milli(
+        value: Option<f64>,
+        unit: impl Tree<'static> + Send + Sync + 'static,
+        milli_decimals: i8,
+    ) -> Self {
+        let decimals = Decimals::DownTo {
+            step: -3 - milli_decimals,
+            most: 3,
+        };
+        Self::from(Reading::new(Field::live(decimals), value, unit).least(MILLI))
     }
 
-    /// A time in seconds, written in µs, ms or s with about three digits: `155 ms`.
+    /// A time in seconds that is set, not measured: in µs, ms or s with about three digits, `155 ms`.
     pub fn secs(secs: Option<f64>) -> Self {
         let s = secs.unwrap_or(1e-3).abs();
         let (prefix, decimals) = match s {
@@ -91,101 +100,65 @@ impl Number {
             s if s < 9.995 => (Prefix::Unit, 2),
             _ => (Prefix::Unit, 1),
         };
-        Self::of(secs, &Second::EXPR, prefix, decimals)
+        Self::of(secs, Second::EXPR, prefix, decimals)
     }
 
-    /// Any quantity: `value` in the plain `unit`, written in `prefix` with `decimals`.
-    pub fn of<'t>(value: Option<f64>, unit: &impl Tree<'t>, prefix: Prefix, decimals: u8) -> Self {
-        let format = Format::new()
-            .digits(Digits::Decimals(decimals))
-            .minus(Minus::Sign)
-            .prefix(prefix);
-        Self {
-            digits: value
-                .filter(|v| v.is_finite())
-                .map(|v| grouped(&format.number(v, unit).to_string())),
-            unit: format.unit(unit).to_string(),
-        }
+    /// Any quantity: `value` in the plain `unit`, written in `prefix` with `decimals`. For other rules, make it from a
+    /// [`Reading`].
+    pub fn of(
+        value: Option<f64>,
+        unit: impl Tree<'static> + Send + Sync + 'static,
+        prefix: Prefix,
+        decimals: u8,
+    ) -> Self {
+        let field = Field::live(Decimals::Places(decimals)).prefix(prefix);
+        Self::from(Reading::new(field, value, unit))
     }
 
     /// A whole number of something: `Number::count(Some(115_200), "baud")`.
-    pub fn count(value: Option<i64>, unit: impl Into<String>) -> Self {
-        let digits = value.map(|v| {
-            let sign = if v < 0 { "−" } else { "" };
-            grouped(&format!("{sign}{}", v.unsigned_abs()))
-        });
-        Self {
-            digits,
-            unit: unit.into(),
-        }
+    pub fn count(value: Option<i64>, unit: &str) -> Self {
+        let field = Field::live(Decimals::Places(0)).sign(SignPlace::WhenNegative);
+        Self::from(Reading::plain(field, value, unit))
     }
 
     /// A value that is no number but stands in a number's place: a version, an address.
     pub fn text(text: Option<impl Into<String>>, unit: impl Into<String>) -> Self {
-        Self {
-            digits: text.map(Into::into),
+        Self(Content::Text {
+            text: text.map(Into::into),
             unit: unit.into(),
-        }
-    }
-
-    /// The digits, or a dash while the value is not known.
-    pub fn digits(&self) -> &str {
-        self.digits.as_deref().unwrap_or(NOTHING)
-    }
-
-    /// The unit; it stays while the value is not known.
-    pub fn unit(&self) -> &str {
-        &self.unit
-    }
-
-    /// The widest unit this quantity may show, so that what stands beside it keeps its place when the prefix changes.
-    pub(crate) fn unit_room(&self) -> &str {
-        match self.unit() {
-            "Ah" => "mAh",
-            "Wh" => "mWh",
-            unit if unit.chars().count() < 2 => "mA",
-            unit => unit,
-        }
+        })
     }
 
     /// The same quantity with its value taken away.
-    pub(crate) fn unknown(&self) -> Self {
-        Self {
-            digits: None,
-            unit: self.unit.clone(),
+    pub(crate) fn unknown(self) -> Self {
+        Self(match self.0 {
+            Content::Reading(reading) => Content::Reading(reading.unknown()),
+            Content::Text { unit, .. } => Content::Text { text: None, unit },
+        })
+    }
+
+    /// It as the place `id` writes it now.
+    pub(crate) fn written(&self, ui: &Ui, id: Id) -> ReadingText {
+        match &self.0 {
+            Content::Reading(reading) => reading.text(ui, id),
+            Content::Text { text, unit } => ReadingText::of_text(text.as_deref(), unit),
         }
+    }
+}
+
+impl From<Reading> for Number {
+    fn from(reading: Reading) -> Self {
+        Self(Content::Reading(reading))
     }
 }
 
 impl std::fmt::Display for Number {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.digits())?;
-        if !self.unit.is_empty() {
-            write!(f, " {}", self.unit)?;
+        match &self.0 {
+            Content::Reading(reading) => reading.fmt(f),
+            Content::Text { text, unit } => ReadingText::of_text(text.as_deref(), unit).fmt(f),
         }
-        Ok(())
     }
-}
-
-/// `number` with a thin space between the thousands before its point.
-fn grouped(number: &str) -> String {
-    let (whole, rest) = match number.find('.') {
-        Some(at) => number.split_at(at),
-        None => (number, ""),
-    };
-    let digits = whole.chars().filter(char::is_ascii_digit).count();
-    let mut out = String::with_capacity(number.len() + digits);
-    let mut left = digits;
-    for c in whole.chars() {
-        if c.is_ascii_digit() {
-            if left != digits && left.is_multiple_of(3) {
-                out.push(THIN_SPACE);
-            }
-            left -= 1;
-        }
-        out.push(c);
-    }
-    out + rest
 }
 
 #[cfg(test)]
@@ -198,6 +171,8 @@ mod tests {
         assert_eq!(Number::amps(Some(1.2)).to_string(), "1.200 A");
         assert_eq!(Number::amps(Some(-0.2463)).to_string(), "−246.3 mA");
         assert_eq!(Number::amps(None).to_string(), "– mA");
+        assert_eq!(Number::amps(Some(0.0)).to_string(), "0.0 mA");
+        assert_eq!(Number::amps(Some(-3e-6)).to_string(), "0.0 mA");
     }
 
     #[test]
@@ -217,12 +192,11 @@ mod tests {
 
     #[test]
     fn thousands_stand_apart_and_decimals_do_not() {
-        assert_eq!(
-            Number::count(Some(115_200), "baud").digits(),
-            "115\u{2009}200"
-        );
+        let baud = Number::count(Some(115_200), "baud");
+        assert_eq!(baud.to_string(), "115\u{2009}200 baud");
         assert_eq!(Number::count(Some(-999), "").to_string(), "−999");
-        assert_eq!(grouped("1234567.12345"), "1\u{2009}234\u{2009}567.12345");
+        let long = Number::of(Some(1_234_567.123_45), Volt::EXPR, Prefix::Unit, 5);
+        assert_eq!(long.to_string(), "1\u{2009}234\u{2009}567.12345 V");
     }
 
     #[test]
@@ -237,6 +211,6 @@ mod tests {
 
     #[test]
     fn not_a_number_is_not_known() {
-        assert_eq!(Number::volts(Some(f64::NAN)).digits(), NOTHING);
+        assert_eq!(Number::volts(Some(f64::NAN)).to_string(), "– V");
     }
 }

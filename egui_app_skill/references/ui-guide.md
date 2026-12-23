@@ -121,6 +121,19 @@ ui.label(format!("{rtt:.1} ms"))
     .on_hover_text("Round trip to the node over the mesh, median of the last 10 pings");
 ```
 
+A button's card is a `ve_theme::Tip` (THM-64): name, key, what a click does now, or the reason after "Off:". The
+theme's own buttons make it from their arguments (`ActionButton::key` adds the key); a button of your own calls it:
+
+```rust
+let r = ui.add_enabled(selected, egui::Button::new("Loop"));
+let why_not = (!selected).then_some("nothing is selected. Drag on the ruler to select a stretch.");
+ve_theme::Tip::new("Loop the selection")
+    .key("Ctrl+L")
+    .text("Plays the selected stretch again and again.")
+    .off_because(why_not)
+    .show(r);
+```
+
 ### Build info and the app menu
 
 `ve_basics::build_info_label(ui, &build_info!())` at the right of the top bar shows `version · sha ·
@@ -165,8 +178,9 @@ Percent bars are `ve_dash::Meter` with a fixed block count, 10 by default, `Mete
 block; the tooltip says the percentage and the block count (`"63 % (6 of 10 blocks)"`). Jumpy per-frame values go
 through `ve_dash::Decay` (fast attack, slow release) before they drive a bar.
 
-Widths are learned: live values, names and shared columns use `ve_dash::steady_width` or `StatTile::steady()`, or
-a learned-width helper in ve_dash; no fixed pixel widths in app code. Numbers use tabular digits.
+A live number is a `ve_dash::Reading` (an exact_units `Field`, the value or `None`, the unit) in a `Readout`,
+`StatTile::reading` or `ActionChip::reading`; in a device panel a `ve_device::Number`. Never `format!` one.
+Widths are learned: names, text and shared columns use `ve_dash::steady_width` or a learned-width helper in ve_dash; no fixed pixel widths in app code. Numbers use tabular digits.
 
 ### Every widget sits in the frame
 

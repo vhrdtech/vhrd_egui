@@ -13,12 +13,12 @@ use egui::{
 use super::list::{self, ListCx};
 use super::model::{Group, Query, RowKey};
 use super::paint::{
-    self, bar_button, fill, galley_at, key_chip, line, mono_font, snap_pos, text_font,
+    self, bar_button, fill, galley_at, key_chip, key_text, line, mono_font, snap_pos, text_font,
 };
 use super::state::{Shown, Side, SidePanelState};
 use super::{PanelResponse, SidePanel};
-use crate::Tokens;
 use crate::segments::{Segment, SegmentSize, Segments, picture};
+use crate::{Tip, Tokens};
 
 /// The narrowest and widest a docked panel may be in `bounds`: the token minimum, and
 /// `Chrome::side_panel_max_share` of the room (half of it).
@@ -270,8 +270,7 @@ pub(crate) fn header<K: RowKey>(
         &mut bar,
         t,
         "⋯",
-        &format!("{} menu", panel.title),
-        "Dock, float, collapse, hide, reset width",
+        Tip::new(format!("{} menu", panel.title)).text("Dock, float, collapse, hide, reset width"),
     );
     egui::Popup::menu(&m).show(|ui| menu(ui, t, panel, state));
     if floating {
@@ -279,15 +278,16 @@ pub(crate) fn header<K: RowKey>(
             &mut bar,
             t,
             "◫",
-            &format!("Dock {}", panel.title),
-            "Dock it again on its edge",
+            Tip::new(format!("Dock {}", panel.title)).text("Dock it again on its edge"),
         )
         .clicked()
         {
             state.floating = false;
         }
-        let tip = "Hide (Ctrl+Shift+B); its tab on the edge brings it back";
-        let hide = bar_button(&mut bar, t, "×", &format!("Hide {}", panel.title), tip);
+        let tip = Tip::new(format!("Hide {}", panel.title))
+            .key(key_text(&bar, panel.hide_key))
+            .text("Its tab on the edge brings it back");
+        let hide = bar_button(&mut bar, t, "×", tip);
         if hide.clicked() {
             state.hide();
             if hide.has_focus() {
@@ -299,13 +299,10 @@ pub(crate) fn header<K: RowKey>(
             Side::Left => "«",
             Side::Right => "»",
         };
-        let collapse = bar_button(
-            &mut bar,
-            t,
-            glyph,
-            &format!("Collapse {}", panel.title),
-            "Collapse to its rail (Ctrl+B)",
-        );
+        let tip = Tip::new(format!("Collapse {}", panel.title))
+            .key(key_text(&bar, panel.collapse_key))
+            .text("Leaves its rail");
+        let collapse = bar_button(&mut bar, t, glyph, tip);
         if collapse.clicked() {
             state.shown = Shown::Rail;
             if collapse.has_focus() {
@@ -351,10 +348,7 @@ fn drag_head(
 
 /// The ⋯ menu: dock left, dock right, float, collapse to rail, hide, reset width.
 fn menu<K>(ui: &mut Ui, t: &Tokens, panel: &SidePanel<'_, K>, state: &mut SidePanelState) {
-    let key = |k: Option<egui::KeyboardShortcut>| {
-        k.map(|k| ui.ctx().format_shortcut(&k)).unwrap_or_default()
-    };
-    let keys = [key(panel.collapse_key), key(panel.hide_key)];
+    let keys = [panel.collapse_key, panel.hide_key].map(|k| key_text(ui, k));
     state_menu(ui, t, &panel.title, state, &keys, false);
 }
 
@@ -462,7 +456,11 @@ pub(crate) fn state_menu(
     if reset.clicked() {
         state.width = None;
     }
-    reset.on_disabled_hover_text("Already at the default width");
+    let is_default = state.set_width().is_none();
+    Tip::new("Reset width")
+        .text("Back to the width it starts with")
+        .off_because(is_default.then_some("already at the default width"))
+        .show(reset);
 }
 
 /// The filter field: search glyph, the text, then the `/` chip while empty or a clear button.
@@ -546,9 +544,8 @@ fn filter_field<K>(
     if state.filter.is_empty() {
         key_chip(&mut chip_ui, t, "/");
     } else {
-        let x = chip_ui
-            .add(Button::new(RichText::new("×").font(mono_font(t))).frame(false))
-            .on_hover_text("Clear the filter (Esc)");
+        let x = chip_ui.add(Button::new(RichText::new("×").font(mono_font(t))).frame(false));
+        let x = Tip::new("Clear the filter").key("Esc").show(x);
         x.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Clear the filter"));
         if x.clicked() {
             state.filter.clear();
@@ -797,7 +794,7 @@ pub(crate) fn edge_tab(
     ui: &Ui,
     t: &Tokens,
     id: Id,
-    title: &str,
+    (title, key): (&str, Option<egui::KeyboardShortcut>),
     state: &mut SidePanelState,
     bounds: Rect,
 ) -> Rect {
@@ -852,9 +849,8 @@ pub(crate) fn edge_tab(
                 r.request_focus();
             }
             let focused = r.has_focus();
-            if r.on_hover_text(format!("Show the {title} panel (Ctrl+Shift+B)"))
-                .clicked()
-            {
+            let tip = Tip::new(&name).key(key_text(ui, key));
+            if tip.show(r).clicked() {
                 state.unhide();
                 if focused {
                     let next = if state.shown == Shown::Rail {

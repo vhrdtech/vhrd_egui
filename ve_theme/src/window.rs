@@ -393,8 +393,8 @@ fn button(ui: &Ui, at: Rect, id: Id, name: &str) -> Response {
     let t = Tokens::of_ui(ui);
     let r = ui
         .interact(at, id, Sense::click())
-        .on_hover_cursor(CursorIcon::PointingHand)
-        .on_hover_text(name);
+        .on_hover_cursor(CursorIcon::PointingHand);
+    let r = crate::Tip::new(name).show(r);
     r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), name));
     if r.hovered() {
         ui.painter().rect_filled(at, t.radius.s, t.colors.hover);

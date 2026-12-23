@@ -17,6 +17,10 @@ and a button that is off what would turn it on.
 --8<-- "ve_demo/tests/it/style_book/tooltip.rs:tooltip"
 ```
 
+A button's card has its name, its key at the right end if it has one, and what a click does now. While the button is off
+the card has the reason after "Off:" instead: write what stops it and what turns it on. The card is `ve_theme::Tip`;
+the buttons of the theme make it themselves, and `ActionButton::key` gives the key.
+
 Write one sentence that adds something to the word on the screen. "Record" with the tooltip "Record" helps nobody. Do
 not put anything into a tooltip that a person must know before they act: show that as text, because a touch screen has
 no hover.

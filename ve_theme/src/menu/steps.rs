@@ -161,6 +161,6 @@ impl Widget for CountField<'_> {
             r.mark_changed();
         }
         r.widget_info(|| WidgetInfo::slider(part.on, f64::from(*self.count), &self.name));
-        self.say.on(r)
+        self.say.on(r, &self.name)
     }
 }

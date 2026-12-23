@@ -130,7 +130,8 @@ impl Widget for StripValue<'_> {
         let number = match state {
             State::Unread(_) => self.number.unknown(),
             _ => self.number,
-        };
+        }
+        .written(ui, response.id);
         if ui.is_rect_visible(rect) {
             let at = |x: f32, y: f32| rect.min + vec2(x, y);
             let quiet = look.quiet();

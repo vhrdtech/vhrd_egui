@@ -96,7 +96,7 @@ fn a_disabled_segment_is_hatched_and_not_clickable() {
     for _ in 0..8 {
         h.step();
     }
-    h.get_by_label("needs the wgpu renderer");
+    h.get_by_label("Off: needs the wgpu renderer");
 
     h.get_by_label("Screen").click();
     h.run();

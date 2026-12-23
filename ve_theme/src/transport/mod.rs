@@ -43,6 +43,8 @@ pub enum RecordLight {
 pub struct KeyText {
     /// What a click does, shown on hover.
     pub tip: String,
+    /// The key that does the same, as [`egui::Context::format_shortcut`] writes it; empty for none.
+    pub key: String,
     /// Why it does nothing now and what would change that; none while it acts.
     pub off: Option<String>,
 }
@@ -52,8 +54,15 @@ impl KeyText {
     pub fn new(tip: impl Into<String>) -> Self {
         Self {
             tip: tip.into(),
-            off: None,
+            ..Self::default()
         }
+    }
+
+    /// With the key that does the same, as [`egui::Context::format_shortcut`] writes it.
+    #[must_use]
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = key.into();
+        self
     }
 
     /// Off while `why` is `Some`.

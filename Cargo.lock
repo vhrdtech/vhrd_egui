@@ -1355,8 +1355,8 @@ dependencies = [
 
 [[package]]
 name = "exact_units"
-version = "0.1.2"
-source = "git+https://github.com/romixlab/exact_units#bb65ac723350a3cba6555158508cd179705c98d1"
+version = "0.2.0"
+source = "git+https://github.com/romixlab/exact_units#afb259c587bcadf6bf011b9bf67c0e00a939ec45"
 
 [[package]]
 name = "fastrand"
@@ -4547,6 +4547,7 @@ version = "0.80.0"
 dependencies = [
  "egui",
  "egui_kittest",
+ "exact_units",
  "serde",
  "ve_frame",
  "ve_theme",
@@ -4562,6 +4563,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui_kittest",
+ "exact_units",
  "im_promise",
  "image",
  "serde",
@@ -4934,6 +4936,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ve_basics",
+ "ve_i18n",
 ]
 
 [[package]]

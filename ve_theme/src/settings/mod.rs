@@ -660,27 +660,29 @@ fn reset_buttons(ui: &mut Ui, s: &Setting, can_undo: bool, actions: &mut Actions
         let undo = ui.button("Undo");
         let name = format!("Undo {}", s.label);
         undo.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
-        actions.undo = undo
-            .on_hover_text("Put back the value this setting had before Reset")
+        actions.undo = crate::Tip::new(name)
+            .text("Put back the value this setting had before Reset")
+            .show(undo)
             .clicked();
         return;
     }
     let tip = match &s.default_text {
-        Some(d) => format!("Reset {} to its default: {d}", s.label),
-        None => format!("Reset {} to its default", s.label),
+        Some(d) => format!("Back to its default: {d}"),
+        None => "Back to its default".to_owned(),
     };
     let enabled = modified && s.disabled_because.is_none();
     let r = ui.add_enabled(enabled, Button::new("Reset"));
     let name = format!("Reset {}", s.label);
     r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &name));
     let why = if modified {
-        s.disabled_because.as_deref().unwrap_or_default()
+        s.disabled_because.as_deref()
     } else {
-        "it is the default already"
+        Some("it is the default already")
     };
-    actions.reset = r
-        .on_hover_text(&tip)
-        .on_disabled_hover_text(format!("{tip}\n\nOff: {why}"))
+    actions.reset = crate::Tip::new(name)
+        .text(tip)
+        .off_because(why)
+        .show(r)
         .clicked();
 }
 

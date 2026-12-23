@@ -2,6 +2,7 @@
 
 use egui::accesskit::Role;
 use egui::{Align, Align2, Layout, Rect, Response, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
+use ve_dash::ReadingText;
 use ve_i18n::t;
 use ve_theme::segments::Picture;
 
@@ -149,26 +150,28 @@ impl<'a> PanelLine<'a> {
         );
         let id = ui.id().with(("panel line", self.base.name));
         let response = ui.interact(text, id, Sense::click());
+        let state = self.number_state.as_ref().unwrap_or(&self.base.state);
+        let number = match state {
+            State::Unread(_) => self.number.clone().unknown(),
+            _ => self.number.clone(),
+        }
+        .written(ui, id);
         if ui.is_rect_visible(rect) {
             let line = Stroke::new(look.t.stroke.thin, look.t.colors.line);
             ui.painter().hline(rect.x_range(), rect.top() + 0.5, line);
-            self.paint(ui, &look, rect, place.left());
+            self.paint(ui, &look, rect, (place.left(), &number));
         }
         let builder = UiBuilder::new()
             .id_salt(("control", self.base.name))
             .max_rect(place)
             .layout(Layout::left_to_right(Align::Center));
         let inner = control(&mut ui.new_child(builder));
-        let number = match self.base.state {
-            State::Unread(_) => self.number.unknown(),
-            _ => self.number.clone(),
-        };
         let said = Said::new(Role::Button, number.to_string()).does(t!("line-does"));
         let response = self.base.finish_in(ui, response, said);
         LineShown { inner, response }
     }
 
-    fn paint(&self, ui: &Ui, look: &Look, rect: Rect, control: f32) {
+    fn paint(&self, ui: &Ui, look: &Look, rect: Rect, (control, number): (f32, &ReadingText)) {
         let state = &self.base.state;
         let is_dim = state.is_dim();
         let (width, y) = (rect.width(), rect.center().y);
@@ -198,7 +201,7 @@ impl<'a> PanelLine<'a> {
         } else {
             control - 34.0
         };
-        self.paint_number(ui, look, pos2(number_end, y));
+        self.paint_number(ui, look, pos2(number_end, y), number);
         if width >= WITH_LANE {
             let lane = Rect::from_min_max(
                 pos2(rect.left() + 104.0, rect.top() + 5.0),
@@ -226,12 +229,8 @@ impl<'a> PanelLine<'a> {
     }
 
     /// The digits end at `end`, the unit starts after them, on every line at the same place.
-    fn paint_number(&self, ui: &Ui, look: &Look, end: egui::Pos2) {
+    fn paint_number(&self, ui: &Ui, look: &Look, end: egui::Pos2, number: &ReadingText) {
         let state = self.number_state.as_ref().unwrap_or(&self.base.state);
-        let number = match state {
-            State::Unread(_) => &self.number.unknown(),
-            _ => &self.number,
-        };
         let ink = match state {
             State::Busy { .. } => look.ink(),
             state if state.is_dim() => look.quiet(),

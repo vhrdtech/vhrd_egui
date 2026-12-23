@@ -42,6 +42,6 @@ A number that changes must not move anything, neither its own digits nor what st
 - A value that is missing is a dash, and its unit stays. Never show 0 for a value that was not measured.
 
 Use a [`ve_device::Value`] with a [`ve_device::Number`]: the number picks the prefix, such as mA or A, and the value keeps
-its width.
+its width. Outside a device panel, use a `ve_dash::Reading` in a `Readout`, a `StatTile` or an `ActionChip`.
 
 The full rules are in [Lists, numbers and layout](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#6-lists-numbers-and-layout).

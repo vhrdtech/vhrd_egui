@@ -1090,14 +1090,14 @@ fn the_palette_keys_come_from_the_action() {
     };
     let (mut h, _) = one(Bar::default(), Theme::Dark, 1400.0);
     tip(&mut h);
-    assert!(h.query_by_label_contains("(Ctrl K)").is_some());
+    assert!(h.query_by_label_contains("Ctrl K").is_some());
     let (mut h, _) = one(
         Bar::with(|b| b.palette_key = Some("Ctrl+P")),
         Theme::Dark,
         1400.0,
     );
     tip(&mut h);
-    assert!(h.query_by_label_contains("(Ctrl P)").is_some(), "rebound");
+    assert!(h.query_by_label_contains("Ctrl P").is_some(), "rebound");
     let seen = Rc::new(RefCell::new(None));
     let got = seen.clone();
     let mut h = Harness::builder()

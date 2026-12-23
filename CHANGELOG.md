@@ -19,6 +19,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `ActionButton::takes_enter`, a plain button that Enter answers with in a `Dialog`: Save (THM-62).
 - `ve_theme`: `props::focus_edge` and `TextField::focus_edge`, the edge of a field with the keyboard (THM-62).
 - `ve_device`: `Kind::ink`, a kind's colour for a word (THM-60).
+- `ve_dash::Reading` and `Readout`: a live number whose sign, digits, prefix and unit keep their places (DASH-28).
+- `StatTile::reading` and `ActionChip::reading` show a `Reading` (DASH-28).
+- Screen readers get the name and value of a `StatTile` (DASH-28).
+- `ve_device::Number::from` takes any `ve_dash::Reading` (DEV-6).
+- `ve_theme::Tip`: the card a button shows on hover, with its name, key and text or reason (THM-64).
+- `ActionButton::key`, `Segment::key` and `KeyText::key`: the key shown on the card (THM-64).
 
 ### Changed
 
@@ -32,12 +38,22 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: the command palette marks matched letters in `accent`; a tag without a category is neutral (THM-62).
 - `ve_theme`: an accent colour no longer tints what is picked (THM-62).
 - `ve_device`: `Kind::color` reaches 3:1 on a panel in the light theme too (THM-60).
+- **Breaking:** `ve_device::Number::of` takes the unit by value, `Number::count` a `&str` (DEV-6).
+- A `ve_device::Number` changes its prefix with a margin, so it no longer flips at the limit (DEV-6).
+- `ve_dash` and `ve_device` need exact_units 0.2.0, for `Field` (DASH-28).
+- Buttons show one card on hover; the reason of one that is off follows "Off:" (THM-64).
+- **Breaking:** `ve_theme::transport::KeyText` has a field `key`; build it with `KeyText::new` (THM-64).
 
 ### Fixed
 
 - `ve_app`: widgets of two pages or owners no longer get the same id, so they share no egui state (WID-20).
 - `ve_update`: `Relaunch::cancel` takes a restart back, so a quit after a cancelled close no longer restarts (CHR-9).
 - `ve_device`: picked text in a `TextEntry` is readable, it had the colour of the field's edge (THM-62).
+- Two `ve_device::Value`s of one name in a row keep a width each (DEV-6).
+
+### Removed
+
+- **Breaking:** `ve_device::Number::digits`, `unit` and its `PartialEq`; show it in a `Value` (DEV-6).
 
 ## [0.80.0] - 2026-12-23
 

@@ -124,7 +124,7 @@ fn the_reason_shows_on_hover() {
     let mut h = wire(Some(true), State::not_now("The PD source drives it"));
     h.get_by_label("Plug VBUS").hover();
     h.run_steps(80);
-    assert!(h.query_by_label("The PD source drives it").is_some());
+    assert!(h.query_by_label("Off: The PD source drives it").is_some());
     assert!(h.query_by_label("A click switches it off.").is_none());
 }
 
@@ -284,6 +284,24 @@ fn a_value_keeps_its_unit_while_it_is_unknown_and_its_width_always() {
         widths.push(value.rect().width());
     }
     assert!(widths.iter().all(|w| *w == widths[0]), "{widths:?}");
+}
+
+#[test]
+fn two_values_of_one_name_keep_a_width_each() {
+    let width = |live: f64| {
+        let h = harness(State::Ready, move |ui, _| {
+            let now = Value::new("Power", "At the plug", Number::watts(Some(live)));
+            ui.add(now.digits_width(0.0));
+            let limit = Value::new("Power", "Cuts above this", Number::watts(Some(2.0)));
+            ui.add(limit.digits_width(0.0));
+            None::<()>
+        });
+        let widths = h.get_all_by_label("Power").map(|v| v.rect().width());
+        widths.collect::<Vec<_>>()
+    };
+    let (short, long) = (width(1.5), width(12_345.6));
+    assert!(long[0] > short[0], "{long:?} {short:?}");
+    assert_eq!(long[1], short[1], "the limit's width");
 }
 
 #[test]

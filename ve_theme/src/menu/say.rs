@@ -3,7 +3,7 @@
 use egui::{Id, Painter, Rect, Response, Sense, Ui, WidgetText};
 
 use super::look::OFF_OPACITY;
-use crate::UiExt as _;
+use crate::Tip;
 
 /// A part's tooltip and the reason it is off.
 #[derive(Clone, Default)]
@@ -64,26 +64,15 @@ impl Say {
         }
     }
 
-    /// Adds the tooltip to `r`, or the reason with the tooltip under it.
-    pub(super) fn on(&self, r: Response) -> Response {
-        let Some(why) = &self.off else {
-            return match &self.tooltip {
-                Some(tip) => r.on_hover_text(tip.clone()),
-                None => r,
-            };
-        };
-        let reason = |ui: &mut Ui| {
-            ui.set_max_width(ui.spacing().tooltip_width);
-            ui.label(why);
-            if let Some(tip) = &self.tooltip {
-                ui.muted_label(tip.text());
-            }
-        };
-        if r.has_focus() {
-            r.show_tooltip_ui(reason);
-            r
-        } else {
-            r.on_hover_ui(reason)
+    /// Shows the card of the part `name` for `r`; a part with neither a tooltip nor a reason has none.
+    pub(super) fn on(&self, r: Response, name: &str) -> Response {
+        if self.off.is_none() && self.tooltip.is_none() {
+            return r;
+        }
+        let tip = Tip::new(name).off_because(self.off.as_deref());
+        match &self.tooltip {
+            Some(text) => tip.text(text.clone()).show(r),
+            None => tip.show(r),
         }
     }
 }

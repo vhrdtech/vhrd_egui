@@ -190,10 +190,11 @@ impl Widget for IconExpandButton {
             Some(w) => w.with_new_rect(rect),
             None => base,
         };
+        let tip = crate::Tip::new(label);
         if let Some(why) = self.disabled_because {
-            response = response.on_hover_text(why);
-        } else if let Some(tip) = self.tooltip {
-            response = response.on_hover_text(tip);
+            response = tip.off_because(Some(why)).show(response);
+        } else if let Some(text) = self.tooltip {
+            response = tip.text(text).show(response);
         }
         response
     }

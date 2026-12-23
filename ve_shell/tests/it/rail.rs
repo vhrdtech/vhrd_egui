@@ -155,13 +155,13 @@ fn an_off_tab_is_drawn_off_says_why_and_still_opens() {
         "every slot of an off tab's icon is off: {greyed:?}"
     );
     assert!(
-        h.query_by_label(OFF_WHY).is_none(),
+        h.query_by_label(&format!("Off: {OFF_WHY}")).is_none(),
         "the reason waits for the hover"
     );
     h.hover_at(off.center());
     h.run();
     assert!(
-        h.query_by_label(OFF_WHY).is_some(),
+        h.query_by_label(&format!("Off: {OFF_WHY}")).is_some(),
         "the hover card says why"
     );
     h.hover_at(probe.center());

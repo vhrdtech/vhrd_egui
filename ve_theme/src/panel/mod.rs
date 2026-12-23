@@ -59,7 +59,8 @@ pub use reveal::RevealLink;
 pub use state::{FOLDS_MAX, Follow, PanelForm, PanelSettings, Shown, Side, SidePanelState};
 
 use crate::split::SplitState;
-use crate::{Tokens, Tone};
+use crate::{Tip, Tokens, Tone};
+use paint::key_text;
 use rail::RailItem;
 
 /// A panel view on the views rail (form B1): an icon and a name.
@@ -493,7 +494,10 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         }
         out.rect = match (self.settings.form, shown) {
             (_, Shown::Hidden) if self.controlled_by.is_some() => Rect::NOTHING,
-            (_, Shown::Hidden) => parts::edge_tab(ui, &t, self.id, &self.title, state, bounds),
+            (_, Shown::Hidden) => {
+                let tab = (self.title.as_str(), self.hide_key);
+                parts::edge_tab(ui, &t, self.id, tab, state, bounds)
+            }
             (PanelForm::RailOnly, _) | (_, Shown::Rail) => {
                 self.docked_rail(ui, &t, state, &groups, &mut out)
             }
@@ -799,8 +803,10 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
                     }
                 }
                 if form != PanelForm::RailOnly && self.controlled_by.is_none() {
-                    let name = format!("Open {}", self.title);
-                    let r = rail::foot(ui, t, expand_glyph(side), &name, "Open the panel (Ctrl+B)");
+                    let tip = Tip::new(format!("Open {}", self.title))
+                        .key(key_text(ui, self.collapse_key))
+                        .text("Opens the panel");
+                    let r = rail::foot(ui, t, expand_glyph(side), tip);
                     if take_focus(ui, self.id, FocusNext::RailFoot) {
                         r.request_focus();
                     }

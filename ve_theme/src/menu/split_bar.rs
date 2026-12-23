@@ -109,6 +109,6 @@ impl Widget for SplitBar<'_> {
         } else {
             part.r
         };
-        self.say.on(r)
+        self.say.on(r, &self.name)
     }
 }

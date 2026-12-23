@@ -3,11 +3,16 @@
 //! language, flip a colour mode, measure again), where a full button is too heavy and bare text gives no sign
 //! that it does something.
 
-use egui::{Response, Sense, Ui, Vec2, WidgetText};
+use std::sync::Arc;
 
+use egui::{Galley, Response, Sense, TextStyle, Ui, Vec2, WidgetText};
+
+use crate::reading::Reading;
+use crate::readout::Columns;
 use crate::theme::Theme;
 
-/// A chip showing `text`. Check `.clicked()` on the response; the tooltip is attached already.
+/// A chip showing a text, or a number whose digits and unit keep their places. Check `.clicked()` on the response;
+/// the tooltip is attached already.
 ///
 /// ```ignore
 /// if ActionChip::new("русский", &theme).hover("Switch the language").show(ui).clicked() {
@@ -16,17 +21,33 @@ use crate::theme::Theme;
 /// ```
 #[must_use = "call .show(ui)"]
 pub struct ActionChip<'a> {
-    text: WidgetText,
+    shown: Shown<'a>,
     theme: &'a Theme,
     hover: String,
     min_width: f32,
     active: bool,
 }
 
+enum Shown<'a> {
+    Text(WidgetText),
+    Number(&'a str, Box<Reading>),
+}
+
 impl<'a> ActionChip<'a> {
+    /// A chip showing `text`.
     pub fn new(text: impl Into<WidgetText>, theme: &'a Theme) -> Self {
+        Self::of(Shown::Text(text.into()), theme)
+    }
+
+    /// A chip showing the number `name`, for one that a click copies or opens: what a screen reader calls it, and under
+    /// what its place is remembered within the parent ui. It keeps its width without [`Self::min_width`].
+    pub fn reading(name: &'a str, reading: Reading, theme: &'a Theme) -> Self {
+        Self::of(Shown::Number(name, Box::new(reading)), theme)
+    }
+
+    fn of(shown: Shown<'a>, theme: &'a Theme) -> Self {
         Self {
-            text: text.into(),
+            shown,
             theme,
             hover: String::new(),
             min_width: 0.0,
@@ -54,28 +75,37 @@ impl<'a> ActionChip<'a> {
 
     /// The width the chip would have, padding included, for [`crate::steady_of`].
     pub fn natural_width(&self, ui: &Ui) -> f32 {
-        let galley = self.text.clone().into_galley(
-            ui,
-            Some(egui::TextWrapMode::Extend),
-            f32::INFINITY,
-            egui::TextStyle::Body,
-        );
-        galley.size().x + 2.0 * PAD.x
+        self.content(ui).size().x + 2.0 * PAD.x
     }
 
+    fn content(&self, ui: &Ui) -> Content<'a> {
+        match &self.shown {
+            Shown::Text(text) => {
+                let wrap = Some(egui::TextWrapMode::Extend);
+                let galley = (text.clone()).into_galley(ui, wrap, f32::INFINITY, TextStyle::Body);
+                Content::Text(galley)
+            }
+            Shown::Number(name, reading) => {
+                let mut font = TextStyle::Monospace.resolve(ui.style());
+                font.size = TextStyle::Body.resolve(ui.style()).size;
+                Content::Number(name, Columns::new(ui, (name, reading), font))
+            }
+        }
+    }
+
+    /// Draws it.
     pub fn show(self, ui: &mut Ui) -> Response {
-        let galley = self.text.clone().into_galley(
-            ui,
-            Some(egui::TextWrapMode::Extend),
-            f32::INFINITY,
-            egui::TextStyle::Body,
-        );
-        let width = (galley.size().x + 2.0 * PAD.x).max(self.min_width);
-        let size = Vec2::new(width, galley.size().y + 2.0 * PAD.y);
+        let content = self.content(ui);
+        let width = (content.size().x + 2.0 * PAD.x).max(self.min_width);
+        let size = Vec2::new(width, content.size().y + 2.0 * PAD.y);
         let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-        let label = galley.text().to_owned();
+        let name = content.label().to_owned();
         response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label.clone())
+            let label = name.as_str();
+            let mut info =
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label);
+            info.current_text_value = content.value();
+            info
         });
         if ui.is_rect_visible(rect) {
             let fill = if response.is_pointer_button_down_on() {
@@ -99,14 +129,55 @@ impl<'a> ActionChip<'a> {
                     egui::StrokeKind::Inside,
                 );
             }
-            let pos = rect.left_center() + Vec2::new(PAD.x, -galley.size().y / 2.0);
-            painter.galley(pos, galley, self.theme.text);
+            content.paint(ui, rect.left_center() + Vec2::new(PAD.x, 0.0), self.theme);
         }
         let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
         if self.hover.is_empty() {
             response
         } else {
-            response.on_hover_text(self.hover)
+            ve_theme::Tip::new(name).text(self.hover).show(response)
+        }
+    }
+}
+
+/// A chip's content laid out.
+enum Content<'a> {
+    Text(Arc<Galley>),
+    Number(&'a str, Columns),
+}
+
+impl Content<'_> {
+    /// What a screen reader calls the chip.
+    fn label(&self) -> &str {
+        match self {
+            Content::Text(galley) => galley.text(),
+            Content::Number(name, _) => name,
+        }
+    }
+
+    fn size(&self) -> Vec2 {
+        match self {
+            Content::Text(galley) => galley.size(),
+            Content::Number(_, columns) => columns.size,
+        }
+    }
+
+    /// The number as it is read.
+    fn value(&self) -> Option<String> {
+        match self {
+            Content::Text(_) => None,
+            Content::Number(_, columns) => Some(columns.text.to_string()),
+        }
+    }
+
+    /// Draws it from `at`, the middle of its left edge.
+    fn paint(self, ui: &Ui, at: egui::Pos2, theme: &Theme) {
+        match self {
+            Content::Text(galley) => {
+                let top = at - Vec2::new(0.0, galley.size().y / 2.0);
+                ui.painter().galley(top, galley, theme.text);
+            }
+            Content::Number(_, columns) => columns.paint(ui, at, theme.text, theme.text_muted),
         }
     }
 }

@@ -253,7 +253,7 @@ fn segmented_picks_and_disabled_says_why() {
     for _ in 0..8 {
         h.step();
     }
-    h.get_by_label("needs the wgpu renderer");
+    h.get_by_label("Off: needs the wgpu renderer");
 }
 
 #[test]

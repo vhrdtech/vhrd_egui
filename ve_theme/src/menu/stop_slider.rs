@@ -113,6 +113,6 @@ impl Widget for StopSlider<'_> {
             info.current_text_value = Some(name.clone());
             info
         });
-        self.say.on(part.r)
+        self.say.on(part.r, &self.name)
     }
 }

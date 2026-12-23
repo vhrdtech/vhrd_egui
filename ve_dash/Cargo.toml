@@ -19,8 +19,11 @@ serde = { workspace = true, optional = true }
 egui.workspace = true
 ve_theme = { path = "../ve_theme", version = "0.80", default-features = false }
 web-time.workspace = true
+# how a number that changes in place is written: digits, prefix, unit, the width of each
+exact_units.workspace = true
 
 [dev-dependencies]
+exact_units = { workspace = true, features = ["electrical", "time"] }
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
 egui = { workspace = true, features = ["default_fonts"] }
 # the frame the snapshot puts the blocks in; ve_frame depends on ve_dash, a dev-dependency cycle is fine

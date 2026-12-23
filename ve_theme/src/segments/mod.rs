@@ -68,6 +68,7 @@ pub struct Segment {
     picture: Option<SegmentPicture>,
     name: Option<String>,
     tip: String,
+    key: String,
     off: Option<String>,
     holds: Vec<String>,
     open: bool,
@@ -82,6 +83,7 @@ impl Segment {
             picture: None,
             name: None,
             tip: tip.into(),
+            key: String::new(),
             off: None,
             holds: Vec::new(),
             open: false,
@@ -113,6 +115,13 @@ impl Segment {
     #[must_use]
     pub fn named(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
+        self
+    }
+
+    /// The key that does the same, as [`egui::Context::format_shortcut`] writes it; shown on hover.
+    #[must_use]
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = key.into();
         self
     }
 
@@ -150,15 +159,17 @@ impl Segment {
         self.name.as_deref().unwrap_or(&self.text)
     }
 
-    /// The text on hover: why it is off, else what it does, led by the name where the text is dropped.
-    fn hover(&self, text_dropped: bool) -> String {
-        match &self.off {
-            Some(why) => why.clone(),
-            None if text_dropped && !self.text.is_empty() && self.tip != self.text => {
-                format!("{}: {}", self.text, self.tip)
-            }
-            None => self.tip.clone(),
-        }
+    /// Whether the card on hover says more than the segment shows by itself.
+    fn has_more(&self, text_dropped: bool) -> bool {
+        text_dropped || self.off.is_some() || !self.tip.is_empty() || !self.key.is_empty()
+    }
+
+    /// The card on hover.
+    fn card(&self) -> crate::Tip<'_> {
+        crate::Tip::new(self.label())
+            .key(&self.key)
+            .text(&self.tip)
+            .off_because(self.off.as_deref())
     }
 }
 

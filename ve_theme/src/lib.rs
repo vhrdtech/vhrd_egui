@@ -49,6 +49,7 @@
 //!   scale; hole, gap and glow are [`Perforation`] tokens (CHR-2).
 //! - `icons` (features `phosphor` and `icons`): the Phosphor regular font (`icons::ph`) and SVG icons with
 //!   colour slots bound to tokens, rasterised per size into cached masks tinted at paint (`IconImage`, CHR-7).
+//! - [`Tip`]: the card every button shows on hover: its name, its key, what a click does, why it is off (THM-64).
 //! - [`gallery`]: every egui widget and helper in one view, the tuning tool (THM-5);
 //!   `cargo run -p ve_demo -- --page gallery`.
 //!
@@ -65,6 +66,8 @@
 //!
 //! Colors come from vhrd_brand (`web/palette.json`, `tokens.css`). The bundled fonts are IBM Plex Sans and
 //! IBM Plex Mono, © IBM Corp., SIL Open Font License 1.1 (`fonts/LICENSE.txt`), which permits embedding.
+
+ve_i18n::locales!();
 
 mod action_button;
 mod checklist;
@@ -95,6 +98,7 @@ pub mod segments;
 pub mod settings;
 pub mod split;
 mod status;
+mod tip;
 mod tokens;
 #[cfg(feature = "icons")]
 pub mod topbar;
@@ -125,6 +129,7 @@ pub use look::{Look, omarchy_colors_path};
 pub use motion::Motion;
 pub use perforation::{HOLES_DEFAULT, HOLES_MAX, LightStyle, PerforatedLight};
 pub use status::{STATUS_GLYPHS, StatusGlyph, status_glyph, status_icon, status_icon_with};
+pub use tip::Tip;
 pub use tokens::{
     Chrome, DebugBadge, Density, Elevation, Figure, Kinds, Pair, Palette, Perforation, Radius,
     Ramp, Space, Status, Strokes, Tokens, vhrd,

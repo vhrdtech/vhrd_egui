@@ -4,6 +4,8 @@ use std::ops::RangeInclusive;
 
 use egui::accesskit::Role;
 use egui::{Align2, Color32, CornerRadius, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
+use exact_units::format::{Decimals, Field, SignPlace};
+use ve_dash::Reading;
 use ve_i18n::t;
 
 use crate::asked::{Asked, slide};
@@ -19,6 +21,8 @@ const ABOVE: f32 = 9.0;
 const BELOW: f32 = 5.0;
 /// How far one arrow key moves the mark, as a share of the scale.
 const STEP: f64 = 0.02;
+/// How a value is written where the caller doesn't say.
+const PLAIN: Field = Field::live(Decimals::Places(2)).sign(SignPlace::WhenNegative);
 
 /// A live value over its last seconds, in the unit of the scale.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -71,7 +75,7 @@ impl<'a> LimitBar<'a> {
             limit: None,
             is_fixed: false,
             width: CONTROL_WIDTH,
-            written: Box::new(|v| Number::text(Some(format!("{v:.2}")), "")),
+            written: Box::new(|v| Reading::plain(PLAIN, Some(v), "").into()),
         }
     }
 

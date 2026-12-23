@@ -3,11 +3,11 @@
 
 use egui::accesskit::{Role, Toggled};
 use egui::{
-    EventFilter, Id, Key, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2,
-    WidgetInfo, WidgetType,
+    EventFilter, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
+    WidgetType,
 };
 use ve_basics::hover_link_outline;
-use ve_theme::Tokens;
+use ve_theme::{Tip, Tokens};
 
 use crate::State;
 use crate::look::Look;
@@ -16,8 +16,6 @@ use crate::look::Look;
 const REACH: Vec2 = egui::vec2(4.0, 3.0);
 /// The pale ground under the pointer: this much of the text's ink.
 const GROUND: f32 = 0.07;
-/// A tooltip's widest line, points.
-const TIP_WIDTH: f32 = 280.0;
 
 /// How the parts inside [`show_as`] are drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -99,7 +97,14 @@ impl<'a> Base<'a> {
     pub fn tooltip(&self, ui: &Ui, response: Response, said: Said) -> Response {
         self.name_only(ui, &response, &said);
         let does = said.does.as_deref().filter(|_| self.is_usable(ui));
-        response.on_hover_ui(|ui| tip(ui, (self.name, &said.value), &self.lines(), does))
+        let off =
+            (self.state.why()).filter(|_| takes_input(said.role) && !self.state.takes_input());
+        Tip::new(self.name)
+            .value(&said.value)
+            .text(self.lines().join("\n"))
+            .off_because(off)
+            .foot(does)
+            .show(response)
     }
 
     /// The name for a screen reader alone, where the text on screen says everything.
@@ -199,26 +204,6 @@ fn focus_outline(ui: &Ui, rect: Rect, t: &Tokens) {
     let stroke = Stroke::new(t.stroke.medium, t.colors.focus);
     ui.painter()
         .rect_stroke(rect, t.radius.s, stroke, StrokeKind::Middle);
-}
-
-/// The tooltip of every part: its name and state, what that means, and below a line what a click does.
-fn tip(ui: &mut Ui, (name, value): (&str, &str), lines: &[&str], does: Option<&str>) {
-    let look = Look::of(ui);
-    ui.set_max_width(TIP_WIDTH);
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(name).strong().color(look.ink()));
-        if !value.is_empty() {
-            let font = look.font(ui, crate::look::Font::Number);
-            ui.label(RichText::new(value).font(font).color(look.ink()));
-        }
-    });
-    for line in lines {
-        ui.label(RichText::new(*line).size(12.0).color(look.soft()));
-    }
-    if let Some(does) = does {
-        ui.separator();
-        ui.label(RichText::new(does).size(11.0).color(look.quiet()));
-    }
 }
 
 /// The steps the arrow keys ask for while `response` has the keyboard: right and up count one, left and down minus

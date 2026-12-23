@@ -9,7 +9,7 @@ use egui::{
 use std::sync::Arc;
 
 use super::model::Icon;
-use crate::Tokens;
+use crate::{Tip, Tokens};
 
 /// `rect` with every edge on a whole pixel.
 pub(crate) fn snap(painter: &Painter, rect: Rect) -> Rect {
@@ -140,14 +140,8 @@ pub(crate) fn pill(painter: &Painter, t: &Tokens, right: f32, cy: f32, n: u32) -
     w
 }
 
-/// A square bar button with a glyph: hover fill, its tooltip, a name for screen readers and tests.
-pub(crate) fn bar_button(
-    ui: &mut Ui,
-    t: &Tokens,
-    glyph: &str,
-    name: &str,
-    tooltip: &str,
-) -> Response {
+/// A square bar button with a glyph: hover fill, and its card, whose name screen readers and tests get too.
+pub(crate) fn bar_button(ui: &mut Ui, t: &Tokens, glyph: &str, tip: Tip<'_>) -> Response {
     let side = t.chrome.bar_button;
     let (rect, r) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
     if ui.is_rect_visible(rect) {
@@ -171,8 +165,14 @@ pub(crate) fn bar_button(
             focus_ring(p, t, rect);
         }
     }
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, name));
-    r.on_hover_text(tooltip)
+    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tip.name()));
+    tip.show(r)
+}
+
+/// `key` as a card shows it; empty without one.
+pub(crate) fn key_text(ui: &Ui, key: Option<egui::KeyboardShortcut>) -> String {
+    key.map(|k| ui.ctx().format_shortcut(&k))
+        .unwrap_or_default()
 }
 
 /// A key chip: the chord in mono on a hairline box.

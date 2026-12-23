@@ -222,7 +222,7 @@ impl FlyoutRows<'_> {
             };
             WidgetInfo::selected(WidgetType::CollapsingHeader, part.on, open, name)
         });
-        let r = row.say.on(part.r);
+        let r = row.say.on(part.r, &row.name);
         if open {
             self.show_flyout(&r, add)
         } else {

@@ -114,7 +114,8 @@ pub(crate) fn hide_button(ui: &mut Ui, t: &Tokens, buttons: Rect, name: &str, ti
             ))
             .layout(Layout::left_to_right(Align::Center)),
     );
-    bar_button(&mut bar, t, "\u{2212}", &format!("Hide {name}"), tip).clicked()
+    let tip = crate::Tip::new(format!("Hide {name}")).text(tip);
+    bar_button(&mut bar, t, "\u{2212}", tip).clicked()
 }
 
 /// Free content in `rect`: scrolled, framed in the panel's ground so the scroll fade blends toward it, each
