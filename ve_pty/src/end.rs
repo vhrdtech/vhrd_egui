@@ -35,43 +35,198 @@ impl End {
     }
 }
 
+/// How often a group that was hung up is looked at after its program ended.
+const LOOK: Duration = Duration::from_millis(20);
+
+/// The process group of a program: itself and every child that did not leave it. On Windows the console holds the
+/// programs together, and closing it ends them.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Group {
+    /// The program, which leads a session and a group of its own.
+    #[cfg(unix)]
+    leader: Option<rustix::process::Pid>,
+}
+
+#[cfg(unix)]
+impl Group {
+    /// The group of the program in `pty`.
+    pub(crate) fn of(pty: &tty::Pty) -> Self {
+        let leader = i32::try_from(pty.child().id())
+            .ok()
+            .and_then(rustix::process::Pid::from_raw);
+        Self { leader }
+    }
+
+    fn signal(self, signal: rustix::process::Signal) {
+        if let Some(leader) = self.leader {
+            // An error means that nobody is left, which is what every signal here is for.
+            rustix::process::kill_process_group(leader, signal).ok();
+        }
+    }
+
+    /// Tells the group that its terminal is gone. A stopped program goes on, so that it can hear it.
+    fn hang_up(self) {
+        self.signal(rustix::process::Signal::HUP);
+        self.signal(rustix::process::Signal::CONT);
+    }
+
+    /// Ends whatever is left of the group; no program can refuse.
+    pub(crate) fn kill(self) {
+        self.signal(rustix::process::Signal::KILL);
+    }
+
+    fn is_alive(self) -> bool {
+        self.leader
+            .is_some_and(|leader| rustix::process::test_kill_process_group(leader).is_ok())
+    }
+}
+
+#[cfg(windows)]
+impl Group {
+    pub(crate) fn of(_: &tty::Pty) -> Self {
+        Self {}
+    }
+
+    fn hang_up(self) {}
+
+    pub(crate) fn kill(self) {}
+
+    fn is_alive(self) -> bool {
+        false
+    }
+}
+
+/// Where the end of a program stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stage {
+    /// Nobody asked for it.
+    Running,
+    /// Asked for; the hang-up is due.
+    Told,
+    /// Hung up at this time; the kill is due after [`GRACE`].
+    HungUp(Instant),
+    Killed,
+}
+
+/// What is due now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    HangUp,
+    Kill,
+}
+
 /// The steps that end a program: the hang-up, then after [`GRACE`] the kill.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Ending {
-    /// When it was told to end.
-    began: Option<Instant>,
-    was_hung_up: bool,
+    group: Group,
+    stage: Stage,
 }
 
 impl Ending {
+    pub(crate) fn new(group: Group) -> Self {
+        Self {
+            group,
+            stage: Stage::Running,
+        }
+    }
+
     /// Begins, unless it has.
     pub(crate) fn begin(&mut self) {
-        self.began.get_or_insert_with(Instant::now);
+        if self.stage == Stage::Running {
+            self.stage = Stage::Told;
+        }
     }
 
     /// How long the loop may wait until the next step; `None` without one.
-    pub(crate) fn wait(&self) -> Option<Duration> {
-        self.began
-            .map(|began| (began + GRACE).saturating_duration_since(Instant::now()))
-            .map(|left| left.max(Duration::from_millis(10)))
+    pub(crate) fn wait(&self, now: Instant) -> Option<Duration> {
+        match self.stage {
+            Stage::Running | Stage::Killed => None,
+            Stage::Told => Some(Duration::ZERO),
+            Stage::HungUp(at) => Some((at + GRACE).saturating_duration_since(now)),
+        }
     }
 
-    /// Takes the step that is due.
-    // TODO(TERM-5): kill the process group once GRACE is over; on Windows close the console.
-    pub(crate) fn press(&mut self, pty: &tty::Pty) {
-        if self.began.is_none() || self.was_hung_up {
-            return;
+    fn due(&self, now: Instant) -> Option<Step> {
+        match self.stage {
+            Stage::Running | Stage::Killed => None,
+            Stage::Told => Some(Step::HangUp),
+            Stage::HungUp(at) => (now.saturating_duration_since(at) >= GRACE).then_some(Step::Kill),
         }
-        self.was_hung_up = true;
-        #[cfg(unix)]
-        if let Some(pid) = i32::try_from(pty.child().id())
-            .ok()
-            .and_then(rustix::process::Pid::from_raw)
-        {
-            // An error means that it is gone already, which the next event says.
-            rustix::process::kill_process(pid, rustix::process::Signal::HUP).ok();
+    }
+
+    /// Takes the step that is due. `true` when the PTY itself has to close now: that is the only step on Windows,
+    /// where the system then ends the programs of the console.
+    pub(crate) fn press(&mut self, now: Instant) -> bool {
+        match self.due(now) {
+            None => return false,
+            Some(Step::HangUp) => {
+                self.group.hang_up();
+                self.stage = Stage::HungUp(now);
+            }
+            Some(Step::Kill) => {
+                self.group.kill();
+                self.stage = Stage::Killed;
+            }
         }
-        #[cfg(windows)]
-        let _ = pty;
+        cfg!(windows)
+    }
+
+    /// Ends the children that outlived the program, with the same steps. Waits up to [`GRACE`], so only the PTY's
+    /// own thread may call it.
+    pub(crate) fn clear(mut self) {
+        self.begin();
+        while self.stage != Stage::Killed && self.group.is_alive() {
+            self.press(Instant::now());
+            std::thread::sleep(LOOK);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An ending that signals nobody.
+    fn ending() -> Ending {
+        Ending::new(Group {
+            #[cfg(unix)]
+            leader: None,
+        })
+    }
+
+    #[test]
+    fn a_running_program_is_left_alone() {
+        let mut ending = ending();
+        let now = Instant::now();
+        assert_eq!(ending.wait(now), None);
+        assert!(!ending.press(now));
+        assert_eq!(ending.stage, Stage::Running);
+    }
+
+    #[test]
+    fn the_kill_comes_once_the_grace_is_over() {
+        let mut ending = ending();
+        let told = Instant::now();
+        ending.begin();
+        assert_eq!(ending.due(told), Some(Step::HangUp));
+        ending.press(told);
+        assert_eq!(ending.wait(told), Some(GRACE));
+        let early = told + GRACE / 2;
+        assert_eq!(ending.due(early), None);
+        assert_eq!(ending.wait(early), Some(GRACE / 2));
+        assert_eq!(ending.due(told + GRACE), Some(Step::Kill));
+        ending.press(told + GRACE);
+        assert_eq!(ending.wait(told + GRACE), None);
+        assert_eq!(ending.due(told + GRACE * 2), None);
+    }
+
+    #[test]
+    fn asking_again_gives_no_more_time() {
+        let mut ending = ending();
+        let told = Instant::now();
+        ending.begin();
+        ending.press(told);
+        ending.begin();
+        assert_eq!(ending.wait(told + GRACE), Some(Duration::ZERO));
     }
 }
