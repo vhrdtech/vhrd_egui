@@ -46,7 +46,6 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: `Shell::take_fired` returns actions fired from other windows while the main one is hidden (WID-24).
 - `ve_demo`'s tiles page: each widget shows its window's frame rate, *Sleep* makes the load slow, a 3D board (WID-24).
 - `ve_gpu::web`: one web bundle with WebGPU and WebGL2 (feature `webgl`); `?renderer=` or a setting picks (GPU-9).
-- The transport plays to the end of a recording and jumps between their starts and ends (THM-69).
 - `ve_os`: `Hyprland::own_window` follows one window by its title (OS-5).
 - The transport's first play key stops at a recording's end; new keys play all the way and jump between ends (THM-69).
 
