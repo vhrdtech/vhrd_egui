@@ -8,6 +8,7 @@ use egui::accesskit::Role;
 use egui::{Id, ViewportId, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use egui_kittest::wgpu::{create_render_state, default_wgpu_setup};
 use ve_app::prelude::{Context, Height, Size, Status, Widget};
 use ve_app::{Layout, Shell};
 use ve_demo::pages::tiles::{Board, Load, SLEEP_MAX_MS, Wave};
@@ -58,6 +59,47 @@ fn a_window_that_only_reacts_shows_no_rate() {
     h.run_steps(3);
     let rate = rate(&h);
     assert!(!rate.contains(|c: char| c.is_ascii_digit()), "{rate}");
+}
+
+#[test]
+fn a_window_at_rest_stops_drawing_and_shows_no_rate() {
+    const FRAME_S: f32 = 1.0 / 60.0;
+    let mut h = alone(Load::default(), FRAME_S);
+    h.run_steps(5);
+    let delay = |h: &Harness<'_, Load>| h.output().viewport_output[&ViewportId::ROOT].repaint_delay;
+    // each frame comes when the last one asked for it, as in a real window
+    let mut now_s = h.ctx.input(|i| i.time);
+    for _ in 0..60 {
+        if delay(&h) == Duration::MAX {
+            break;
+        }
+        now_s += delay(&h).as_secs_f64().max(f64::from(FRAME_S));
+        h.input_mut().time = Some(now_s);
+        h.step();
+    }
+    assert_eq!(delay(&h), Duration::MAX, "it rests");
+    let rate = rate(&h);
+    assert!(!rate.contains(|c: char| c.is_ascii_digit()), "{rate}");
+}
+
+#[test]
+fn a_moved_widget_counts_its_new_window_from_the_start() {
+    fn check<W: Widget + 'static>(widget: W) {
+        let name = widget.base_title();
+        let mut h = alone(widget, 0.1);
+        h.run_steps(5);
+        assert!(rate(&h).contains("10"), "{name}: {}", rate(&h));
+        h.state_mut().moved(&egui::Context::default());
+        h.step();
+        let rate = rate(&h);
+        assert!(
+            !rate.contains(|c: char| c.is_ascii_digit()),
+            "{name}: {rate}"
+        );
+    }
+    check(Load::default());
+    check(Wave::default());
+    check(Board::default());
 }
 
 #[test]
@@ -132,6 +174,21 @@ fn the_board_keeps_its_view_over_a_move_and_a_restart() {
     let again: Board = serde_json::from_value(saved).expect("opens");
     let h = alone(again, 0.1);
     assert_eq!(h.state().view.camera, camera, "the view starts with it");
+}
+
+#[test]
+fn a_moved_board_leaves_the_gpu_of_its_last_window() {
+    let gpu = create_render_state(
+        default_wgpu_setup(),
+        eframe::egui_wgpu::RendererOptions::PREDICTABLE,
+    );
+    let led = |board: &Board| board.frame_spec().led.map(|(status, _)| status);
+    let mut board = Board::default();
+    board.view.moved(Some(&gpu));
+    assert_eq!(led(&board), Some(Status::Good));
+    // a window without a GPU
+    board.moved(&egui::Context::default());
+    assert_eq!(led(&board), Some(Status::Warn));
 }
 
 /// What the board's LED says, in whichever window it is.
