@@ -1,5 +1,5 @@
 //! A frame of a full 200 by 60 screen on the CPU: feed, snapshot, layout and tessellation (TERM-2). The goal is a
-//! median under 1 ms with every row changed.
+//! median under 1 ms with every row changed. The time without the feed is printed beside it.
 //!
 //! `cargo bench -p ve_terminal`
 
@@ -28,6 +28,26 @@ fn screen(frame: usize) -> String {
     text
 }
 
+/// A screen of what is harder to draw: grounds, attributes, box characters and wide ones.
+fn mixed(frame: usize) -> String {
+    let mut text = String::from("\x1b[H");
+    for row in 0..60 {
+        for part in 0..10 {
+            let colour = 1 + (row + part + frame) % 7;
+            let value = (row * 31 + part * 7 + frame) % 1000;
+            write!(
+                text,
+                "\x1b[4{colour}m{value:<4}\x1b[0;1;4mbold\x1b[0;2;3mdim\x1b[0m├──┤█▌漢字"
+            )
+            .expect("writing to a string");
+        }
+        if row < 59 {
+            text.push_str("\r\n");
+        }
+    }
+    text
+}
+
 fn median(mut times: Vec<Duration>) -> Duration {
     times.sort();
     times[times.len() / 2]
@@ -38,12 +58,18 @@ fn median(mut times: Vec<Duration>) -> Duration {
     reason = "a benchmark, which never runs on the web"
 )]
 fn main() {
-    for (label, step) in [("every row changes", 1), ("nothing changes", 0)] {
+    let cases: [(&str, fn(usize) -> String, usize); 3] = [
+        ("every row changes", screen, 1),
+        ("every row changes, mixed", mixed, 1),
+        ("nothing changes", screen, 0),
+    ];
+    for (label, screen, step) in cases {
         let ctx = Context::default();
         ve_theme::setup(&ctx);
         let terminal = SharedTerminal::new(Size::CONSOLE, Access::DEVICE);
         let mut view = TerminalView::new("bench");
         let mut times = Vec::with_capacity(FRAMES);
+        let mut drawn = Vec::with_capacity(FRAMES);
         for frame in 0..WARM + FRAMES {
             let input = RawInput {
                 screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, SCREEN)),
@@ -55,17 +81,20 @@ fn main() {
             if step > 0 || frame == 0 {
                 assert_eq!(terminal.feed(text.as_bytes()), []);
             }
+            let fed = Instant::now();
             let output = ctx.run_ui(input, |ui| {
                 view.show(ui, &terminal, &NoLinks);
             });
             std::hint::black_box(ctx.tessellate(output.shapes, output.pixels_per_point));
             if frame >= WARM {
                 times.push(began.elapsed());
+                drawn.push(fed.elapsed());
             }
         }
         let size = terminal.with(|terminal| terminal.size());
         let (columns, rows) = (size.columns, size.rows);
-        println!("{label}, {columns} by {rows}: {:?}", median(times));
+        let (all, drawing) = (median(times), median(drawn));
+        println!("{label}, {columns} by {rows}: {all:?}, without the feed {drawing:?}");
     }
 }
 
