@@ -244,6 +244,23 @@ fn a_dry_run_asks_for_the_passwords_and_not_to_publish() {
 }
 
 #[test]
+fn a_release_signed_before_says_so_and_asks_nothing() {
+    let bench = Bench::new();
+    bench.draft("0.28.0", 7);
+    assert!(bench.sign("0.28.0", "release", PASSPHRASE, &[]).ok);
+    let uploads = |calls: &str| calls.matches("release upload").count();
+    let before = uploads(&bench.calls());
+    let again = Typed::database(&bench, &[]).end();
+    assert!(again.ok, "{}", again.stderr);
+    let says =
+        "v0.28.0 is signed and published already, and the stable channel is at it. Nothing to do.";
+    assert!(again.stderr.contains(says), "{}", again.stderr);
+    assert!(!again.stderr.contains("[y/N]"), "{}", again.stderr);
+    assert!(!again.stderr.contains("password"), "{}", again.stderr);
+    assert_eq!(uploads(&bench.calls()), before, "nothing uploaded again");
+}
+
+#[test]
 fn a_resumed_release_asks_for_no_password() {
     let bench = Bench::new();
     bench.draft("0.28.0", 7);

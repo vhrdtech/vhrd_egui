@@ -89,6 +89,7 @@ pub fn main() -> ExitCode {
 fn say_end(ended: &Ended) {
     match ended {
         Ended::Published => {}
+        Ended::Already(done) => eprintln!("{done}"),
         Ended::DryRun => eprintln!("Dry run: nothing uploaded or published."),
         Ended::Declined(left) => {
             // no argument is a secret

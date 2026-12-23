@@ -3613,7 +3613,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `file` in the trusted comment) and checked with `ve_release::manifest::check` for every target.
   - Then the signature (and the manifest when its serial rose) goes on the draft, the draft is published (the latest
     release only on stable), and `CHANNEL.json` with its `.minisig` goes on the fixed `manifest` release (created
-    when missing, never the latest). A run stopped after the publish resumes there, without the key, after a yes; an
+    when missing, never the latest). A run stopped after the publish resumes there, without the key, after a yes; a
+    release whose channel is at it already is said to be done, and nothing is asked. An
     older published release never rolls the channel's manifest back. `--wait` waits for the tag's workflow run
     first; `--dry-run` stops before the upload.
   - Code: `ve_release_cli/src/sign/` (`mod.rs` the flow, `args.rs`, `check.rs` the draft's files, `secret.rs` the key's

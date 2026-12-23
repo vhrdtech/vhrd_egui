@@ -19,7 +19,8 @@
 //! 9. uploads the signature (and the manifest when its serial changed), publishes the draft, and puts both on the
 //!    fixed `manifest` release the app reads.
 //!
-//! A run interrupted after the publish resumes with the `manifest` release, without the key. `--dry-run` stops
+//! A run interrupted after the publish resumes with the `manifest` release, without the key. A release that is done
+//! is said to be so, and nothing is asked or uploaded. `--dry-run` stops
 //! before step 8, `--yes` answers it.
 
 mod args;
@@ -59,6 +60,8 @@ const MANIFEST_RELEASE: &str = "manifest";
 pub(crate) enum Ended {
     /// The release is published and its channel moved.
     Published,
+    /// Everything was done before: the release is signed and published, and its channel is at it. Nothing changed.
+    Already(String),
     /// A dry run stopped before the upload.
     DryRun,
     /// The person said no: this is as it was.
@@ -493,6 +496,12 @@ fn resume(
         });
     }
     step.done(&format!("The signed manifest of {tag} is good"));
+    if published.is_some_and(|p| p.serial == manifest.serial && p.version == manifest.version) {
+        return Ok(Ended::Already(format!(
+            "{tag} is signed and published already, and the {} channel is at it. Nothing to do.",
+            job.channel.name()
+        )));
+    }
     let move_it = match job.end {
         End::DryRun => return Ok(Ended::DryRun),
         End::Publish => true,

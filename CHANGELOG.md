@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ve-release sign` of a release signed before says so and stops; it no longer asks or uploads again (CHR-56).
+
 ## [0.82.0] - 2026-12-23
 
 ### Added
