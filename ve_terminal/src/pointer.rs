@@ -83,7 +83,7 @@ pub(crate) enum Act {
     /// Rows, up when positive.
     Scroll(i32),
     /// A click that neither the program nor a selection took.
-    Click(At),
+    Click,
 }
 
 /// What holds for the mouse in a frame.
@@ -97,6 +97,17 @@ struct Now {
     time: f64,
     /// The longest time between two presses of a double click, in seconds.
     double_click: f64,
+}
+
+impl Now {
+    /// For a button that the program has: Shift pressed since does not take it away.
+    fn without_shift(self) -> Self {
+        let modifiers = Modifiers {
+            shift: false,
+            ..self.modifiers
+        };
+        Self { modifiers, ..self }
+    }
 }
 
 /// The pointer over the screen, between frames.
@@ -145,7 +156,7 @@ impl Pointer {
             }
             if !input.pointer.any_down() {
                 // The button came up outside the window.
-                self.held = Held::Nothing;
+                acts.extend(self.let_go(now));
             }
         });
         let latest = ui.input(|input| input.pointer.latest_pos());
@@ -185,7 +196,10 @@ impl Pointer {
                 modifiers,
             } => self.up(pos, button, Now { modifiers, ..now }),
             Event::PointerGone => {
-                self.last = None;
+                // A held button still needs the cell for its release.
+                if self.held == Held::Nothing {
+                    self.last = None;
+                }
                 None
             }
             _ => None,
@@ -244,21 +258,22 @@ impl Pointer {
     fn moved(&mut self, pos: Pos2, now: Now) -> Option<Act> {
         let (at, is_right_half) = now.area.cell(pos);
         let is_same_cell = self.last == Some(at);
+        let is_inside = now.area.rect.contains(pos);
         match self.held {
             Held::Selecting { is_click } => {
                 self.last = Some(at);
                 self.held = Held::Selecting {
-                    is_click: is_click && is_same_cell,
+                    is_click: is_click && is_same_cell && is_inside,
                 };
                 // A shaking hand on one cell is still a click.
-                let is_drag = !is_click || !is_same_cell;
+                let is_drag = !is_click || !is_same_cell || !is_inside;
                 is_drag.then_some(Act::Select(SelectStep::To { at, is_right_half }))
             }
             Held::Program(button) if !is_same_cell => {
                 self.last = Some(at);
-                Self::sent(MouseKind::Move(Some(button)), at, now)
+                Self::sent(MouseKind::Move(Some(button)), at, now.without_shift())
             }
-            Held::Nothing if !is_same_cell && now.is_over && now.area.rect.contains(pos) => {
+            Held::Nothing if !is_same_cell && now.is_over && is_inside => {
                 self.last = Some(at);
                 Self::sent(MouseKind::Move(None), at, now)
             }
@@ -271,19 +286,24 @@ impl Pointer {
         match self.held {
             Held::Selecting { is_click } if button == PointerButton::Primary => {
                 self.held = Held::Nothing;
-                (is_click && self.last == Some(at)).then_some(Act::Click(at))
+                let is_there = self.last == Some(at) && now.area.rect.contains(pos);
+                (is_click && is_there).then_some(Act::Click)
             }
             Held::Program(held) if held == button => {
-                self.held = Held::Nothing;
-                // The program heard the press, so it hears the release, also when Shift went down since.
-                let modifiers = Modifiers {
-                    shift: false,
-                    ..now.modifiers
-                };
-                Self::sent(MouseKind::Up(button), at, Now { modifiers, ..now })
+                self.last = Some(at);
+                self.let_go(now)
             }
             _ => None,
         }
+    }
+
+    /// Ends what the held button did. The program that heard the press hears the release, at the last cell.
+    fn let_go(&mut self, now: Now) -> Option<Act> {
+        let Held::Program(button) = std::mem::take(&mut self.held) else {
+            return None;
+        };
+        let at = self.last.unwrap_or_default();
+        Self::sent(MouseKind::Up(button), at, now.without_shift())
     }
 
     /// The wheel by `points`, up when positive, in whole rows; the rest is kept.
@@ -361,8 +381,10 @@ mod tests {
         let mut pointer = Pointer::default();
         pointer.down(pos2(12.0, 5.0), PRIMARY, now());
         assert_eq!(pointer.moved(pos2(13.0, 6.0), now()), None);
-        let click = Act::Click(At { row: 0, column: 1 });
-        assert_eq!(pointer.up(pos2(13.0, 6.0), PRIMARY, now()), Some(click));
+        assert_eq!(
+            pointer.up(pos2(13.0, 6.0), PRIMARY, now()),
+            Some(Act::Click)
+        );
     }
 
     #[test]
@@ -378,6 +400,31 @@ mod tests {
             Some(Act::Select(to))
         );
         assert_eq!(pointer.up(pos2(38.0, 25.0), PRIMARY, now()), None);
+    }
+
+    #[test]
+    fn a_drag_past_the_edge_from_the_last_row_is_no_click() {
+        for y in [95.0, -15.0] {
+            let mut pointer = Pointer::default();
+            pointer.down(pos2(12.0, y.clamp(5.0, 75.0)), PRIMARY, now());
+            let act = pointer.moved(pos2(12.0, y), now());
+            assert!(matches!(act, Some(Act::Select(_))), "{act:?}");
+            assert_eq!(pointer.up(pos2(12.0, y), PRIMARY, now()), None);
+        }
+    }
+
+    #[test]
+    fn a_release_outside_the_window_still_reaches_the_program() {
+        let taking = Now {
+            modes: Modes(TermMode::MOUSE_REPORT_CLICK | TermMode::SGR_MOUSE),
+            ..now()
+        };
+        let mut pointer = Pointer::default();
+        pointer.down(pos2(12.0, 25.0), PRIMARY, taking);
+        pointer.event(&Event::PointerGone, taking);
+        let release = Act::Send(b"\x1b[<0;2;2m".to_vec());
+        assert_eq!(pointer.let_go(taking), Some(release));
+        assert_eq!(pointer.let_go(taking), None, "only once");
     }
 
     #[test]
@@ -421,6 +468,24 @@ mod tests {
         };
         let act = pointer.down(pos, PRIMARY, shifted);
         assert!(matches!(act, Some(Act::Select(_))), "{act:?}");
+    }
+
+    #[test]
+    fn shift_during_a_drag_leaves_it_with_the_program() {
+        let taking = Now {
+            modes: Modes(TermMode::MOUSE_DRAG | TermMode::SGR_MOUSE),
+            ..now()
+        };
+        let shifted = Now {
+            modifiers: Modifiers::SHIFT,
+            ..taking
+        };
+        let mut pointer = Pointer::default();
+        pointer.down(pos2(12.0, 25.0), PRIMARY, taking);
+        let sent = |bytes: &[u8]| Some(Act::Send(bytes.to_vec()));
+        let there = pos2(32.0, 25.0);
+        assert_eq!(pointer.moved(there, shifted), sent(b"\x1b[<32;4;2M"));
+        assert_eq!(pointer.up(there, PRIMARY, shifted), sent(b"\x1b[<0;4;2m"));
     }
 
     #[test]

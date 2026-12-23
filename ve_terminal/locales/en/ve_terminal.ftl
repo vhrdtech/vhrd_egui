@@ -15,6 +15,7 @@ search-close = Close
     .tooltip = Closes the search; the keyboard goes back to the terminal.
 search-off = there is no pattern. Type what to look for.
 search-keys = Enter finds older rows, Shift+Enter newer ones.
+search-running = Searching the rows above.
 search-nothing = Nothing found.
 # $why is the parser's own reason, in English.
 search-bad = Not a pattern: { $why }

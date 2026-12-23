@@ -1,11 +1,13 @@
 //! Finding text in the screen and the scrollback (TERM-4).
 
+mod walk;
+
 use std::error::Error;
 
 use alacritty_terminal::grid::{Dimensions as _, Scroll};
-use alacritty_terminal::index::{Boundary, Column, Direction, Point, Side};
+use alacritty_terminal::index::{Boundary, Column, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
-use alacritty_terminal::term::search::{Match, RegexIter, RegexSearch};
+use alacritty_terminal::term::search::{Match, RegexSearch};
 use egui::{
     Align, EventFilter, Frame, Id, Key, KeyboardShortcut, Layout, Margin, Modifiers, Rect, Sense,
     Stroke, TextEdit, Ui, UiBuilder, pos2, vec2,
@@ -15,6 +17,7 @@ use ve_theme::{ActionButton, Tip, UiExt as _};
 
 use crate::model::Terminal;
 use crate::shared::SharedTerminal;
+use walk::{Hunt, Tally, count};
 
 /// Most bytes of a search pattern.
 pub const PATTERN_MAX: usize = 256;
@@ -53,7 +56,7 @@ pub(crate) struct Search {
 
 /// How many matches a pattern has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Count {
+pub(crate) struct Count {
     /// Which one is selected, 1 for the newest; `None` when it is not among those counted.
     at: Option<usize>,
     /// All of them, at most one more than [`COUNT_MAX`].
@@ -77,40 +80,37 @@ impl Terminal {
     /// match is selected and in view. A new pattern takes the match before too, so that it stays while the person
     /// types on. A pattern without a capital finds both cases.
     pub fn find(&mut self, pattern: &str, toward: Toward) -> Found {
-        if pattern.is_empty() {
-            self.term.selection = None;
-            return Found::Nothing;
+        let mut hunt = match self.look(pattern, toward) {
+            Ok(hunt) => hunt,
+            Err(found) => return found,
+        };
+        loop {
+            if let Some(found) = self.hunt(&mut hunt) {
+                return found;
+            }
         }
-        if pattern.len() > PATTERN_MAX {
-            return Found::BadPattern(t!("search-too-long", max = PATTERN_MAX));
-        }
+    }
+
+    /// Starts [`Self::find`], which [`Self::hunt`] goes on with in parts; the error is what it says at once.
+    pub(crate) fn look(&mut self, pattern: &str, toward: Toward) -> Result<Hunt, Found> {
         let is_same = |(kept, _): &(String, RegexSearch)| kept == pattern;
         let goes_on = self.search.kept.as_ref().is_some_and(is_same);
         if !goes_on {
-            match RegexSearch::new(pattern) {
-                Ok(regex) => self.search.kept = Some((pattern.to_owned(), regex)),
-                Err(error) => return Found::BadPattern(reason(&*error)),
-            }
-        }
-        let origin = self.origin(toward, goes_on);
-        let direction = match toward {
-            Toward::Older => Direction::Left,
-            Toward::Newer => Direction::Right,
-        };
-        let found = self.search.kept.as_mut().and_then(|(_, regex)| {
-            self.term
-                .search_next(regex, origin, direction, Side::Left, None)
-        });
-        match found {
-            Some(found) => {
-                self.show_match(&found);
-                Found::Match
-            }
-            None => {
+            // Also after a bad pattern the one before is a new one, which stays at its match.
+            self.search.kept = None;
+            if pattern.is_empty() {
                 self.term.selection = None;
-                Found::Nothing
+                return Err(Found::Nothing);
             }
+            if pattern.len() > PATTERN_MAX {
+                let why = t!("search-too-long", max = PATTERN_MAX);
+                return Err(Found::BadPattern(why));
+            }
+            let regex =
+                RegexSearch::new(pattern).map_err(|error| Found::BadPattern(reason(&*error)))?;
+            self.search.kept = Some((pattern.to_owned(), regex));
         }
+        Ok(self.hunt_from(self.origin(toward, goes_on), toward))
     }
 
     /// Where a search starts: at the selection, or past it when it `goes_on`; else at the end of the view it leaves.
@@ -136,34 +136,12 @@ impl Terminal {
         let mut selection = Selection::new(SelectionType::Simple, *found.start(), Side::Left);
         selection.update(*found.end(), Side::Right);
         self.term.selection = Some(selection);
-        let count = |cells: usize| i32::try_from(cells).unwrap_or(i32::MAX);
         let back = count(self.term.grid().display_offset());
         let rows = count(self.term.screen_lines());
         let row = found.start().line.0 + back;
         if !(COVERED_ROWS.min(rows - 1)..rows).contains(&row) {
             self.term.scroll_display(Scroll::Delta(rows / 2 - row));
         }
-    }
-
-    /// Counts the matches of the pattern searched last.
-    fn count(&mut self) -> Option<Count> {
-        let term = &self.term;
-        let selected = term.selection.as_ref().and_then(|s| s.to_range(term));
-        let (_, regex) = self.search.kept.as_mut()?;
-        let newest = Point::new(term.bottommost_line(), term.last_column());
-        let oldest = Point::new(term.topmost_line(), Column(0));
-        // Only this way round is a cell in one match at most.
-        let matches = RegexIter::new(oldest, newest, Direction::Right, term, regex);
-        let mut count = Count { at: None, of: 0 };
-        let mut from_oldest = None;
-        for found in matches.take(COUNT_MAX + 1) {
-            count.of += 1;
-            if selected.is_some_and(|selected| selected.start == *found.start()) {
-                from_oldest = Some(count.of);
-            }
-        }
-        count.at = from_oldest.map(|at| count.of - at + 1);
-        Some(count)
     }
 }
 
@@ -177,6 +155,16 @@ pub(crate) struct SearchBar {
     wants_keyboard: bool,
     /// What the last search said.
     said: Option<(Found, Option<Count>)>,
+    /// What goes on in the next frame.
+    work: Option<Work>,
+}
+
+/// A search under way, a part per frame.
+#[derive(Clone, Copy, Debug)]
+enum Work {
+    Hunt(Hunt),
+    /// The count after a match; `None` before its first part.
+    Tally(Option<Tally>),
 }
 
 /// What the person asked of the bar in a frame.
@@ -191,7 +179,13 @@ impl SearchBar {
     pub(crate) fn open(&mut self) {
         self.is_open = true;
         self.wants_keyboard = true;
+        self.forget();
+    }
+
+    /// Forgets what the last search said and ends the one under way: for another terminal.
+    pub(crate) fn forget(&mut self) {
         self.said = None;
+        self.work = None;
     }
 
     /// Whether it is open.
@@ -237,21 +231,64 @@ impl SearchBar {
         });
         match asked {
             Some(Asked::Find(toward)) => {
-                self.said = (!self.pattern.is_empty()).then(|| {
-                    terminal.with(|terminal| {
-                        let found = terminal.find(&self.pattern, toward);
-                        let is_match = found == Found::Match;
-                        (found, is_match.then(|| terminal.count()).flatten())
-                    })
-                });
+                self.look(terminal, toward);
                 ui.request_repaint();
             }
             Some(Asked::Close) => {
                 self.is_open = false;
+                self.work = None;
                 ui.memory_mut(|memory| memory.request_focus(owner));
             }
-            None => {}
+            None => self.go_on(ui, terminal),
         }
+    }
+
+    /// Starts a search with its first part.
+    fn look(&mut self, terminal: &SharedTerminal, toward: Toward) {
+        self.forget();
+        if self.pattern.is_empty() {
+            return;
+        }
+        let begun: Result<_, Found> = terminal.with(|terminal| {
+            let mut hunt = terminal.look(&self.pattern, toward)?;
+            let found = terminal.hunt(&mut hunt);
+            Ok((hunt, found))
+        });
+        match begun {
+            Ok((hunt, None)) => self.work = Some(Work::Hunt(hunt)),
+            Ok((_, Some(found))) | Err(found) => self.found(found),
+        }
+    }
+
+    /// Does one part of the search under way and asks for the frame of the next.
+    fn go_on(&mut self, ui: &Ui, terminal: &SharedTerminal) {
+        let Some(work) = self.work.take() else {
+            return;
+        };
+        ui.request_repaint();
+        match work {
+            Work::Hunt(mut hunt) => match terminal.with(|terminal| terminal.hunt(&mut hunt)) {
+                Some(found) => self.found(found),
+                None => self.work = Some(Work::Hunt(hunt)),
+            },
+            Work::Tally(tally) => {
+                let (tally, count) = terminal.with(|terminal| {
+                    let mut tally = tally.unwrap_or_else(|| terminal.tally_all());
+                    let count = terminal.tally(&mut tally);
+                    (tally, count)
+                });
+                match count {
+                    Some(count) => self.said = Some((Found::Match, Some(count))),
+                    None => self.work = Some(Work::Tally(Some(tally))),
+                }
+            }
+        }
+    }
+
+    /// Takes the end of a search; a match is counted next.
+    fn found(&mut self, found: Found) {
+        self.work = (found == Found::Match).then_some(Work::Tally(None));
+        self.said = Some((found, None));
     }
 
     /// The buttons, from the right: close, newer, older.
@@ -317,6 +354,7 @@ impl SearchBar {
     /// The line under the field: what the last search said, or how to go on.
     fn line(&self) -> String {
         match &self.said {
+            None if self.work.is_some() => t!("search-running"),
             None => t!("search-keys"),
             Some((Found::Nothing, _)) => t!("search-nothing"),
             Some((Found::BadPattern(why), _)) => t!("search-bad", why = why.as_str()),
@@ -418,6 +456,18 @@ mod tests {
     }
 
     #[test]
+    fn a_bad_pattern_on_the_way_keeps_the_match() {
+        let mut terminal = terminal();
+        for pattern in ["rail", "rail(", "rail"] {
+            terminal.find(pattern, Toward::Older);
+            let row = terminal.term.selection.as_ref();
+            let row = row.and_then(|s| s.to_range(&terminal.term));
+            // "10 Rail", four rows over the last.
+            assert_eq!(row.map(|row| row.start.line.0), Some(0), "{pattern}");
+        }
+    }
+
+    #[test]
     fn a_capital_makes_the_case_count() {
         let mut terminal = terminal();
         assert_eq!(terminal.find("RAIL", Toward::Older), Found::Nothing);
@@ -456,6 +506,7 @@ mod tests {
         terminal.find("rail", Toward::Older);
         terminal.find("rail", Toward::Older);
         let expected = Count { at: Some(2), of: 3 };
-        assert_eq!(terminal.count(), Some(expected));
+        let mut tally = terminal.tally_all();
+        assert_eq!(terminal.tally(&mut tally), Some(expected));
     }
 }

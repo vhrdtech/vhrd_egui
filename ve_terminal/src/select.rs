@@ -2,9 +2,11 @@
 
 use alacritty_terminal::grid::Dimensions as _;
 use alacritty_terminal::index::{Column, Line, Point, Side};
-use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
+use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::viewport_to_point;
 
+use crate::links::is_wrapped;
 use crate::model::Terminal;
 use crate::snapshot::At;
 
@@ -90,17 +92,64 @@ impl Terminal {
         }
     }
 
-    /// The selected text, wrapped lines joined and without a line end after the last; `None` without a selection.
+    /// The selected text as the screen shows it: hidden text is blank. Wrapped lines are joined, and no line end comes
+    /// after the last, which a paste would make an Enter. `None` without a selection.
     #[must_use]
     pub fn selected_text(&self) -> Option<String> {
-        let mut text = self.term.selection_to_string()?;
-        let is_lines = |selection: &Selection| selection.ty == SelectionType::Lines;
-        // A pasted line end is an Enter, which the person has not pressed.
-        if self.term.selection.as_ref().is_some_and(is_lines) && text.ends_with('\n') {
-            text.pop();
+        let selection = self.term.selection.as_ref()?;
+        let range = selection.to_range(&self.term)?;
+        let SelectionRange { start, end, .. } = range;
+        let last_column = self.term.last_column();
+        let mut text = String::new();
+        for line in (start.line.0..=end.line.0).map(Line) {
+            let is_last = line == end.line;
+            if range.is_block {
+                text += self.shown_text(line, start.column, end.column).trim_end();
+            } else {
+                let from = if line == start.line {
+                    start.column
+                } else {
+                    Column(0)
+                };
+                let to = if is_last { end.column } else { last_column };
+                text += &self.shown_text(line, from, to);
+            }
+            if !is_last && (range.is_block || !is_wrapped(&self.term, line)) {
+                text.push('\n');
+            }
         }
         text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
         Some(text)
+    }
+
+    /// The text of the cells from `first` to `last` of a row, with blanks for hidden ones.
+    fn shown_text(&self, line: Line, first: Column, last: Column) -> String {
+        let row = &self.term.grid()[line];
+        // The gap before a wide character that did not fit is no blank of the program.
+        let gap = Flags::LEADING_WIDE_CHAR_SPACER;
+        let is_left_out = |column: usize| {
+            let flags = row[Column(column)].flags;
+            flags.intersects(Flags::HIDDEN | gap)
+        };
+        let mut text = String::new();
+        let mut start = first.0;
+        while start <= last.0 {
+            let left_out = is_left_out(start);
+            let end = (start..=last.0)
+                .find(|column| is_left_out(*column) != left_out)
+                .unwrap_or(last.0 + 1);
+            if left_out {
+                let hidden = |column: &usize| !row[Column(*column)].flags.contains(gap);
+                text.extend((start..end).filter(hidden).map(|_| ' '));
+            } else {
+                let from = Point::new(line, Column(start));
+                text += &self
+                    .term
+                    .bounds_to_string(from, Point::new(line, Column(end - 1)));
+            }
+            start = end;
+        }
+        text
     }
 
     /// Selects from the oldest row to the last one with text.
@@ -192,6 +241,22 @@ mod tests {
         assert_eq!(line, "0123456789abc");
         let drag = dragged(&mut terminal, SelectBy::Character, (0, 8), (2, 2));
         assert_eq!(drag, "89abc\nend");
+    }
+
+    #[test]
+    fn hidden_text_is_not_copied() {
+        let mut terminal = terminal("a\x1b[8mEVIL\x1b[0mb");
+        terminal.select(SelectStep::All);
+        assert_eq!(terminal.selected_text().as_deref(), Some("a    b"));
+        let block = dragged(&mut terminal, SelectBy::Block, (0, 0), (0, 5));
+        assert_eq!(block, "a    b");
+    }
+
+    #[test]
+    fn a_wide_character_that_did_not_fit_is_copied_once() {
+        let mut terminal = terminal("012345678漢a");
+        terminal.select(SelectStep::All);
+        assert_eq!(terminal.selected_text().as_deref(), Some("012345678漢a"));
     }
 
     #[test]
