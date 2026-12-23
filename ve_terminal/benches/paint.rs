@@ -12,6 +12,9 @@ use ve_terminal::{Access, NoLinks, SharedTerminal, Size, TerminalView};
 const FRAMES: usize = 200;
 const WARM: usize = 20;
 
+/// What a program prints for a frame.
+type Screen = fn(usize) -> String;
+
 /// A screen of coloured words, another one for each `frame`.
 fn screen(frame: usize) -> String {
     let mut text = String::from("\x1b[H");
@@ -58,7 +61,7 @@ fn median(mut times: Vec<Duration>) -> Duration {
     reason = "a benchmark, which never runs on the web"
 )]
 fn main() {
-    let cases: [(&str, fn(usize) -> String, usize); 3] = [
+    let cases: [(&str, Screen, usize); 3] = [
         ("every row changes", screen, 1),
         ("every row changes, mixed", mixed, 1),
         ("nothing changes", screen, 0),

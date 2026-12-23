@@ -142,7 +142,10 @@ impl Paint {
         {
             return Arc::clone(galley);
         }
-        let galley = style.galley(self.glyphs.row(style, row));
+        let columns = u16::try_from(row.cells.len()).unwrap_or(u16::MAX);
+        let whole = Rangef::new(0.0, style.font.cell.y);
+        let rect = style.span(&(0..columns), whole);
+        let galley = style.galley(self.glyphs.row(style, row), rect);
         let kept = (Arc::clone(row), Arc::clone(&galley));
         match self.rows.get_mut(at) {
             Some(slot) => *slot = kept,
@@ -194,7 +197,11 @@ impl Paint {
             let ink = style.tokens.on(colors.accent);
             self.glyphs.put(style, &mut mesh, (0, cell), ink);
         }
-        painter.add(Shape::galley(rect.min, style.galley(mesh), colors.text));
+        painter.add(Shape::galley(
+            rect.min,
+            style.galley(mesh, whole),
+            colors.text,
+        ));
     }
 }
 
@@ -321,11 +328,12 @@ impl<'a> Style<'a> {
         Rect::from_x_y_ranges(Rangef::new(start, end), y)
     }
 
-    /// `mesh` as text egui paints, with its places in the font atlas in texels. A galley cannot be made from its
-    /// parts, so this one takes the place of the sample's text.
-    fn galley(&self, mesh: Mesh) -> Arc<Galley> {
+    /// `mesh`, drawn over the cells `rect`, as text egui paints, with its places in the font atlas in texels. A galley
+    /// cannot be made from its parts, so this one takes the place of the sample's text.
+    fn galley(&self, mesh: Mesh, rect: Rect) -> Arc<Galley> {
         let mut galley = Galley::clone(&self.sample);
-        let bounds = mesh.calc_bounds();
+        // egui only asks whether the text is on the screen. A glyph may reach a little out of its cell.
+        let bounds = rect.expand2(self.font.cell);
         galley.num_vertices = mesh.vertices.len();
         galley.num_indices = mesh.indices.len();
         galley.rect = bounds;
