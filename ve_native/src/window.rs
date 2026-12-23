@@ -11,7 +11,12 @@ use egui::{
 struct Told {
     /// The windows shown through [`show_window`].
     shown: ViewportIdSet,
-    /// A window of the app that draws itself: egui's own `show_viewport_deferred`.
+    /// A window of the app that draws itself: egui's own `show_viewport_deferred`. Only the runner reads it.
+    #[cfg(all(
+        any(feature = "glow", feature = "wgpu"),
+        unix,
+        not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+    ))]
     has_deferred: bool,
     /// This pass runs only for a window that was told to close: none may be painted.
     is_unpainted: bool,
