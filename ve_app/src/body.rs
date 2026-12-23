@@ -546,7 +546,7 @@ pub(crate) fn reveal_in(desk: &mut Desk, matches: impl Fn(&dyn ve_widget::Widget
 }
 
 /// The tile tree of an OS window of `desk`, while it has one.
-fn tree_of(desk: &mut Desk, viewport: ViewportSlot) -> Option<&mut Tree> {
+pub(crate) fn tree_of(desk: &mut Desk, viewport: ViewportSlot) -> Option<&mut Tree> {
     match viewport.is_main() {
         true => Some(&mut desk.tree),
         false => desk.extra.get_mut(&viewport.0),

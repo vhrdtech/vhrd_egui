@@ -454,6 +454,12 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - A widget of the same type, or the same app view, open on the page comes forward instead of a second tile.
   - Code: `ve_app/src/tiles.rs` (`open_beside`), `ve_app/src/body.rs` (`open_beside_in`). Tests:
     `ve_app/tests/ui/beside.rs`.
+- ✅ **WID-23 open-widget-at**: an app opens a widget at the tile of one it names.
+  - `Shell::open_widget_at(widget, matches, at)`: `At::Side` splits that tile's room, `At::Tab` adds a tab in front of it.
+    Every other tile keeps its place and size.
+  - It opens in the OS window of that tile, beside an open widget of its type too.
+  - No such widget on the page, or one that floats or is alone in its OS window: the widget comes back to the app.
+  - Code: `ve_app/src/at.rs`. Tests: `ve_app/tests/ui/beside.rs`.
 
 ## Dashboard building blocks (`DASH`)
 

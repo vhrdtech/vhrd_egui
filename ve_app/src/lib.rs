@@ -80,6 +80,7 @@
 
 mod actions;
 mod arrange;
+mod at;
 mod body;
 mod debug;
 pub mod host;
@@ -94,6 +95,7 @@ mod views;
 mod widget_menu;
 
 pub use actions::RESET_LAYOUT;
+pub use at::At;
 pub use layout::{Layout, Side};
 pub use state::ArrangementError;
 pub use ve_shell;
@@ -453,6 +455,34 @@ impl Shell {
         );
         widget.init(&self.cx);
         body::open_beside_in(self.desk(), widget, side, share);
+    }
+
+    /// Open `widget` on the page shown at the tile of the first widget there that `matches` (WID-23), in that one's OS
+    /// window; calls [`Widget::init`]. The other tiles stay as they are. It opens beside an open one of its type too.
+    ///
+    /// # Errors
+    ///
+    /// Gives `widget` back, not initialised, when no widget of the page matches, or the one that does floats or is alone
+    /// in its OS window.
+    ///
+    /// # Panics
+    ///
+    /// When the share of [`At::Side`] is not between 0 and 1.
+    pub fn open_widget_at(
+        &mut self,
+        widget: Box<dyn Widget>,
+        matches: impl Fn(&dyn Widget) -> bool,
+        at: At,
+    ) -> Result<(), Box<dyn Widget>> {
+        if let At::Side(_, share) = at {
+            assert!(
+                share > 0.0 && share < 1.0,
+                "a share of the tile, both visible: {share}"
+            );
+        }
+        let cx = self.cx.clone();
+        let init = |widget: &mut dyn Widget| widget.init(&cx);
+        at::open_at_in(self.desk(), (widget, init), matches, at)
     }
 
     /// Open a widget that another machine sent ([`ShellOptions::remote`] on that side) on the page shown: it is

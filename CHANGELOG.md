@@ -11,6 +11,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
 - `ve_terminal`: a terminal's screen in the theme's colours, fed with bytes; colours, scrollback and plain keys so far (TERM-1).
 - `ve_pty`: a program in a pseudoterminal on a thread of its own (TERM-5).
+- `ve_app`: `Shell::open_widget_at` opens a widget beside, below or as a tab at another one's tile (WID-23).
 - `ve_demo`: the Terminal page, a recorded screen and your shell (TERM-6).
 
 ### Changed
