@@ -117,7 +117,7 @@ pub(crate) fn find<T: EventListener>(
 }
 
 /// Whether the row at `line` goes on in the next one.
-fn is_wrapped<T>(term: &Term<T>, line: Line) -> bool {
+pub(crate) fn is_wrapped<T>(term: &Term<T>, line: Line) -> bool {
     let last = Point::new(line, term.last_column());
     term.grid()[last].flags.contains(Flags::WRAPLINE)
 }
@@ -250,6 +250,8 @@ fn is_word(c: char) -> bool {
 fn is_address(c: char) -> bool {
     match c {
         '<' | '>' | '"' | '{' | '}' | '|' | '\\' | '^' | '`' => false,
+        // The Hangul fillers: letters without a picture.
+        '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}' => false,
         _ => c.is_ascii_graphic() || (!c.is_ascii() && c.is_alphanumeric()),
     }
 }
@@ -285,7 +287,8 @@ fn web(text: &str) -> Option<(usize, Target)> {
     if !after.starts_with(is_host) {
         return None;
     }
-    let length = scheme + address_end(after);
+    let end = Some(address_end(after)).filter(|end| *end > 0)?;
+    let length = scheme + end;
     let address = text.get(..length).filter(|a| a.len() <= URI_MAX)?;
     Some((length, Target::Web(address.to_owned())))
 }
@@ -402,8 +405,7 @@ mod tests {
 
     #[test]
     fn other_schemes_and_bare_names_stay_text() {
-        let text =
-            "file:///etc/passwd ftp://a.example a.example https:// javascript:x xhttp://a.example";
+        let text = "file:///etc/passwd ftp://a.example a.example https:// https://[ javascript:x xhttp://a.example";
         assert_eq!(targets(text), []);
     }
 
@@ -433,6 +435,10 @@ mod tests {
         assert_eq!(targets(&marked("file:///etc/passwd", "a file")), []);
         let turned = marked("https://a.example/\u{202e}gpj", "a picture");
         assert_eq!(targets(&turned), []);
+        for filler in ['\u{115f}', '\u{1160}', '\u{3164}', '\u{ffa0}'] {
+            let unseen = marked(&format!("https://a.example/{filler}x"), "a picture");
+            assert_eq!(targets(&unseen), [], "{filler:?}");
+        }
     }
 
     #[test]

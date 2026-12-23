@@ -195,6 +195,7 @@ impl TerminalView {
         if !self.shown.as_ref().is_some_and(is_shown) {
             self.shown = Some(terminal.clone());
             self.pointer = Pointer::default();
+            self.search.forget();
             self.aimed = None;
             self.facts = None;
             self.shot = None;
