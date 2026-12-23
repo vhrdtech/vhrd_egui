@@ -18,11 +18,13 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_terminal` sends every key, the kitty keyboard protocol, mouse and focus reports to the program (TERM-3).
 - `ve_terminal`: select and copy, search the scrollback, web and app links with a card (TERM-4).
 - `ve_terminal`: `TerminalView::hidden` tells a program of a terminal that is not drawn that the keyboard is gone (TERM-3).
+- `ve_terminal`: `TerminalView::moved` for a terminal that goes to another OS window (TERM-2, WID-24).
 - `ve_pty`: a program in a pseudoterminal on a thread of its own (TERM-5).
 - `ve_pty` kills a program and its group 3 s after the hang-up, and bounds bytes it does not take (TERM-5).
 - `ve_pty` gives batch files on Windows their arguments quoted, so none of them runs as a command (TERM-5).
 - `ve_app`: `Shell::open_widget_at` opens a widget beside, below or as a tab at another one's tile (WID-23).
 - `ve_demo`: the Terminal page, a recorded screen and your shell (TERM-6).
+- `ve_demo`: a Terminal widget, whose shell goes on in an OS window of its own (TERM-6).
 - `ve_app`: `Shell::in_window` gives each other OS window its own widgets, thread and context (WID-24).
 - `ve_app`: `can_leave_main_window` and `ViewInfo::can_leave_main_window` say whether a tile can move, and why not (WID-24).
 - `ve_widget`: `Widget::moved` tells a widget that it is drawn in another egui context (WID-24).

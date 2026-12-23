@@ -1,5 +1,7 @@
 //! ve_terminal's demo: a recorded screen with every kind of text a program draws, and on a click a shell of this PC
-//! through ve_pty (TERM-6).
+//! through ve_pty (TERM-6). The same as a widget that can have an OS window of its own is on the tiles page.
+
+use std::sync::{Arc, Mutex, PoisonError};
 
 use egui::Ui;
 use ve_basics::Repainter;
@@ -53,10 +55,32 @@ impl Links for DemoLinks {
     }
 }
 
+/// The waker of the window that the page is in now. The shell's thread has a clone, so it wakes the right window also
+/// after the page moved to another one.
+#[derive(Clone, Debug, Default)]
+pub struct Waker(Arc<Mutex<Option<Repainter>>>);
+
+impl Waker {
+    /// Wakes the window of `ctx` from now on.
+    pub fn turn_to(&self, ctx: &egui::Context) {
+        let repainter = Repainter::new(ctx.clone());
+        // One assignment: a poisoned waker is still whole.
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(repainter);
+    }
+
+    /// Asks the window for a frame.
+    pub fn wake(&self) {
+        let repainter = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(repainter) = &*repainter {
+            repainter.repaint();
+        }
+    }
+}
+
 /// Feeds a program's output into the terminal and wakes the page.
 struct Feed {
     terminal: SharedTerminal,
-    repainter: Repainter,
+    waker: Waker,
 }
 
 impl Sink for Feed {
@@ -67,7 +91,7 @@ impl Sink for Feed {
             _ => None,
         });
         let answers = answers.flatten().collect();
-        self.repainter.repaint();
+        self.waker.wake();
         answers
     }
 
@@ -75,7 +99,7 @@ impl Sink for Feed {
         let text = format!("\r\nThe shell ended: {end:?}\r\n");
         // Text of the page's own asks nothing.
         let _none = self.terminal.feed(text.as_bytes());
-        self.repainter.repaint();
+        self.waker.wake();
     }
 }
 
@@ -88,10 +112,19 @@ pub struct Page {
     pub typed: Vec<u8>,
     view: TerminalView,
     shell: Option<(SharedTerminal, Result<Pty, String>)>,
+    waker: Waker,
 }
 
 impl Default for Page {
     fn default() -> Self {
+        Self::new("terminal-demo")
+    }
+}
+
+impl Page {
+    /// A page; `id` tells its terminal from others that are open.
+    #[must_use]
+    pub fn new(id: impl std::hash::Hash + std::fmt::Debug) -> Self {
         let access = Access {
             app_links: Some(ve_terminal::AppLinks {
                 short: "demo",
@@ -105,14 +138,15 @@ impl Default for Page {
             shown: Shown::default(),
             recorded,
             typed: Vec::new(),
-            view: TerminalView::new("terminal-demo"),
+            view: TerminalView::new(id),
             shell: None,
+            waker: Waker::default(),
         }
     }
 }
 
 /// Starts the person's shell.
-fn start_shell(ui: &Ui) -> (SharedTerminal, Result<Pty, String>) {
+fn start_shell(waker: Waker) -> (SharedTerminal, Result<Pty, String>) {
     let terminal = SharedTerminal::new(Size::CONSOLE, Access::PROGRAM);
     let (name, other) = if cfg!(windows) {
         ("COMSPEC", "cmd.exe")
@@ -126,7 +160,7 @@ fn start_shell(ui: &Ui) -> (SharedTerminal, Result<Pty, String>) {
     };
     let feed = Feed {
         terminal: terminal.clone(),
-        repainter: Repainter::new(ui.ctx().clone()),
+        waker,
     };
     let pty = ve_pty::start(Start::new(program, size), feed).map_err(|e| {
         let cause = std::error::Error::source(&e);
@@ -136,6 +170,21 @@ fn start_shell(ui: &Ui) -> (SharedTerminal, Result<Pty, String>) {
 }
 
 impl Page {
+    /// The page is in the window of `ctx` from now on.
+    pub fn moved(&mut self, ctx: &egui::Context) {
+        self.view.moved();
+        self.waker.turn_to(ctx);
+    }
+
+    /// Why there is no shell, when it did not start.
+    #[must_use]
+    pub fn shell_error(&self) -> Option<&str> {
+        match &self.shell {
+            Some((_, Err(why))) => Some(why),
+            _ => None,
+        }
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             Segmented::new(&mut self.shown)
@@ -173,7 +222,10 @@ impl Page {
     }
 
     fn shell(&mut self, ui: &mut Ui) {
-        let (terminal, pty) = self.shell.get_or_insert_with(|| start_shell(ui));
+        let (terminal, pty) = self.shell.get_or_insert_with(|| {
+            self.waker.turn_to(ui.ctx());
+            start_shell(self.waker.clone())
+        });
         let pty = match pty {
             Ok(pty) => pty,
             Err(why) => {
@@ -195,5 +247,52 @@ impl Page {
 impl super::Page for Page {
     fn ui(&mut self, ui: &mut Ui) {
         Page::ui(self, ui);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use ve_basics::RepaintOwner;
+
+    use super::*;
+
+    /// A window's context, its owner, and how often it was asked for a frame.
+    fn window() -> (egui::Context, RepaintOwner, Arc<AtomicUsize>) {
+        let ctx = egui::Context::default();
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&asked);
+        ctx.set_request_repaint_callback(move |_| {
+            count.fetch_add(1, Ordering::Relaxed);
+        });
+        let owner = RepaintOwner::new(&ctx);
+        (ctx, owner, asked)
+    }
+
+    #[test]
+    fn output_wakes_the_window_that_the_page_is_in() {
+        let (first, _first_owner, first_asked) = window();
+        let (second, _second_owner, second_asked) = window();
+        let asked = || [&first_asked, &second_asked].map(|asked| asked.swap(0, Ordering::Relaxed));
+        let mut page = Page::default();
+        page.waker.turn_to(&first);
+        // As the shell's thread has it.
+        let mut feed = Feed {
+            terminal: page.recorded.clone(),
+            waker: page.waker.clone(),
+        };
+        asked();
+        feed.output(b"one");
+        let [in_first, in_second] = asked();
+        assert!(in_first > 0, "the first window is woken");
+        assert_eq!(in_second, 0, "the second has nothing to do with it yet");
+
+        page.moved(&second);
+        asked();
+        feed.output(b"two");
+        let [in_first, in_second] = asked();
+        assert_eq!(in_first, 0, "the window it left sleeps on");
+        assert!(in_second > 0, "the window it is in is woken");
     }
 }

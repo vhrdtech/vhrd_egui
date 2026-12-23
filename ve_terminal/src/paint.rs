@@ -90,6 +90,13 @@ struct Style<'a> {
 }
 
 impl Paint {
+    /// Drops every picture: the next frame may be in another egui context, with an atlas of its own.
+    pub(crate) fn forget(&mut self) {
+        self.rows.clear();
+        self.glyphs = Glyphs::default();
+        self.kept_for = None;
+    }
+
     /// Draws `shot` as `frame` says.
     pub(crate) fn show(&mut self, ui: &mut Ui, shot: &Snapshot, frame: &Frame<'_>) {
         let tokens = ui.tokens();

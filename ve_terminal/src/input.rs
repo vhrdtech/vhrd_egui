@@ -106,6 +106,15 @@ impl Input {
         self.focus(false, modes)
     }
 
+    /// The view goes to another window, which gets none of the releases of the last one. Whether it had the keyboard is
+    /// kept, so that the program hears of the loss.
+    pub(crate) fn moved(&mut self) {
+        *self = Self {
+            had_focus: self.had_focus,
+            ..Self::default()
+        };
+    }
+
     /// Notes whether the terminal has the keyboard, and gives the report of a change to a program that asked. Without
     /// it, what was held and composed is forgotten.
     fn focus(&mut self, has_focus: bool, modes: Modes) -> Vec<u8> {

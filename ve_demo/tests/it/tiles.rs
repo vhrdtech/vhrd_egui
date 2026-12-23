@@ -11,7 +11,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::wgpu::{create_render_state, default_wgpu_setup};
 use ve_app::prelude::{Context, Height, Size, Status, Widget};
 use ve_app::{Layout, Shell};
-use ve_demo::pages::tiles::{Board, Load, SLEEP_MAX_MS, Wave};
+use ve_demo::pages::tiles::{Board, Load, SLEEP_MAX_MS, Terminal, Wave};
 use ve_view3d::{Item, ViewPreset};
 
 use crate::host::Host;
@@ -51,6 +51,7 @@ fn each_widget_shows_the_rate_of_its_window() {
     check(Load::default());
     check(Wave::default());
     check(Board::default());
+    check(Terminal::default());
 }
 
 #[test]
@@ -100,6 +101,7 @@ fn a_moved_widget_counts_its_new_window_from_the_start() {
     check(Load::default());
     check(Wave::default());
     check(Board::default());
+    check(Terminal::default());
 }
 
 #[test]
@@ -208,27 +210,63 @@ fn board_led(h: &mut Harness<'_, Host<Shell>>) -> Option<Status> {
     seen.last().copied()
 }
 
-#[test]
-fn the_board_is_drawn_by_the_gpu_in_every_window() {
-    let _english = crate::LANGUAGE.lock();
+/// A shell with only the widget of `make` open.
+fn shell_of<W: Widget + 'static>(make: fn() -> W) -> Harness<'static, Host<Shell>> {
     let mut h = Harness::builder()
         .with_size(vec2(1100.0, 700.0))
         // the default renderer gives eframe no GPU
         .wgpu()
-        .build_eframe(|cc| {
-            Host::new(cc, |window| {
-                let options = fixed().default_layout(|| Layout::Widget(Box::new(Board::default())));
+        .build_eframe(move |cc| {
+            Host::new(cc, move |window| {
+                let options = fixed().default_layout(move || Layout::Widget(Box::new(make())));
                 Shell::in_window(window, Context::new(Box::new(())), options)
             })
         });
     h.run_steps(4);
-    assert_eq!(board_led(&mut h), Some(Status::Good), "in the main window");
+    h
+}
 
-    let menu = h.query_all_by_label("☰").last().expect("the board's menu");
+/// The screen of the only terminal; its tab has the same label, but no value.
+fn screen<'h>(h: &'h Harness<'_, Host<Shell>>) -> egui_kittest::Node<'h> {
+    let found = h.query_all_by_label("Terminal");
+    let mut screens = found.filter(|node| node.value().is_some());
+    screens.next().expect("the terminal's screen")
+}
+
+/// Gives the only widget an OS window of its own, with its menu.
+fn pop_out(h: &mut Harness<'_, Host<Shell>>) {
+    let menu = h.query_all_by_label("☰").last().expect("the widget's menu");
     menu.click();
     h.run_steps(4);
     h.get_by_label("Own OS window").click();
     h.run_steps(4);
+}
+
+#[test]
+fn the_terminal_goes_on_in_a_window_of_its_own() {
+    let _english = crate::LANGUAGE.lock();
+    let mut h = shell_of(Terminal::default);
+    let typed = |h: &mut Harness<'_, Host<Shell>>, text: &str| {
+        screen(h).click();
+        h.run_steps(3);
+        h.event(egui::Event::Text(text.to_owned()));
+        h.run_steps(3);
+    };
+    typed(&mut h, "one");
+    h.get_by_label("typed: one");
+    pop_out(&mut h);
+    let text = screen(&h).value().unwrap_or_default();
+    assert!(text.contains("The rail falls at"), "{text}");
+    typed(&mut h, "two");
+    h.get_by_label("typed: onetwo");
+}
+
+#[test]
+fn the_board_is_drawn_by_the_gpu_in_every_window() {
+    let _english = crate::LANGUAGE.lock();
+    let mut h = shell_of(Board::default);
+    assert_eq!(board_led(&mut h), Some(Status::Good), "in the main window");
+    pop_out(&mut h);
     assert_eq!(board_led(&mut h), Some(Status::Good), "in its own window");
     h.get_by_label("frame rate");
 }

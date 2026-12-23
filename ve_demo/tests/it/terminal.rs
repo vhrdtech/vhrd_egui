@@ -1,5 +1,6 @@
 //! The terminal driven as a person would, on its demo page: a click gives it the keyboard, keys come out as bytes;
-//! and its look as snapshots in both themes. Selecting, searching and links are on a tile of its own.
+//! and its look as snapshots in both themes. Selecting, searching, links and the move to another window are on a tile
+//! of its own.
 
 use egui::{Event, Key, Modifiers, MouseWheelUnit, OutputCommand, Pos2, TouchPhase, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -117,18 +118,35 @@ fn tile(text: &str) -> Harness<'static, Tile> {
         app_links: Some(app_links),
         ..Access::PROGRAM
     };
-    let tile = Tile {
-        terminal: SharedTerminal::new(Size::CONSOLE, access),
-        view: TerminalView::new("tile"),
-        bytes: Vec::new(),
-        reports: Vec::new(),
-        copied: Vec::new(),
-        link: None,
-        clicked: Vec::new(),
-        is_hidden: false,
-    };
-    let mut h = Harness::builder()
-        .with_size(vec2(500.0, 200.0))
+    let terminal = SharedTerminal::new(Size::CONSOLE, access);
+    let mut h = window(Tile::new(terminal), vec2(500.0, 200.0));
+    h.run_steps(10);
+    // Printed at the tile's own width.
+    let _none = h.state().terminal.feed(text.as_bytes());
+    h.run_steps(2);
+    h
+}
+
+impl Tile {
+    /// A tile that draws `terminal` for the first time.
+    fn new(terminal: SharedTerminal) -> Self {
+        Self {
+            terminal,
+            view: TerminalView::new("tile"),
+            bytes: Vec::new(),
+            reports: Vec::new(),
+            copied: Vec::new(),
+            link: None,
+            clicked: Vec::new(),
+            is_hidden: false,
+        }
+    }
+}
+
+/// A window of `size` with an egui context of its own, and `tile` in it.
+fn window(tile: Tile, size: egui::Vec2) -> Harness<'static, Tile> {
+    Harness::builder()
+        .with_size(size)
         // Clicks one after the other count as a double click only within 0.3 s.
         .with_step_dt(1.0 / 60.0)
         .build_ui_state(
@@ -153,12 +171,19 @@ fn tile(text: &str) -> Harness<'static, Tile> {
                 });
             },
             tile,
-        );
-    h.run_steps(10);
-    // Printed at the tile's own width.
-    let _none = h.state().terminal.feed(text.as_bytes());
-    h.run_steps(2);
-    h
+        )
+}
+
+/// Takes the tile out of its window, as a shell that gives it to another one.
+fn taken(h: Harness<'static, Tile>) -> Tile {
+    let mut tile = h.into_state();
+    tile.view.moved();
+    tile
+}
+
+/// The size of the tile's terminal.
+fn size(tile: &Tile) -> Size {
+    tile.terminal.with(|terminal| terminal.size())
 }
 
 /// The middle of a cell near the top left.
@@ -436,4 +461,95 @@ fn a_program_in_a_hidden_tab_hears_once_that_the_keyboard_went() {
     h.state_mut().is_hidden = true;
     h.run_steps(3);
     assert_eq!(h.state().bytes, b"\x1b[O");
+}
+
+#[test]
+fn a_moved_terminal_is_drawn_with_the_letters_of_its_new_window() {
+    const TEXT: &str =
+        "\x1b[1mbold\x1b[0m \x1b[3mitalic\x1b[0m \x1b[32mgreen\x1b[0m\r\nThe quick brown fox";
+    let space = vec2(500.0, 200.0);
+    // Its atlas has these letters at other places than the next window's.
+    let mut first = tile("zyxwvutsrqponmlkjihgfedcba\r\n");
+    let _none = first.state().terminal.feed(b"\x1b[2J\x1b[H");
+    let _none = first.state().terminal.feed(TEXT.as_bytes());
+    first.run_steps(2);
+    first.render().expect("the first window is drawn");
+    let moved = taken(first);
+    let fresh = Tile::new(moved.terminal.clone());
+
+    // A window with a thread of its own, as on Wayland.
+    let picture = |tile: Tile| {
+        let draw = std::thread::spawn(move || {
+            let mut h = window(tile, space);
+            h.run_steps(3);
+            h.render().expect("the window is drawn")
+        });
+        draw.join().expect("the window's thread ends")
+    };
+    let (moved, fresh) = (picture(moved), picture(fresh));
+    assert!(
+        moved == fresh,
+        "the moved view draws the same picture as one that was never elsewhere"
+    );
+}
+
+#[test]
+fn a_moved_terminal_takes_the_size_of_its_new_window_at_once() {
+    let mut first = tile("the rail dips");
+    // The first window has been open for a while, the next one's clock starts at 0.
+    first.run_steps(300);
+    first.set_size(vec2(400.0, 200.0));
+    first.run_steps(2);
+    let before = size(first.state());
+    let mut second = window(taken(first), vec2(700.0, 300.0));
+    second.run_steps(2);
+    let after = size(second.state());
+    assert!(
+        after.columns > before.columns && after.rows > before.rows,
+        "{before:?} became {after:?}"
+    );
+}
+
+#[test]
+fn a_moved_terminal_keeps_its_place_and_selection() {
+    let mut first = scrolled_back("");
+    let ends = (cell(&first, 0, 1), cell(&first, 3, 1));
+    drag(&mut first, ends, Modifiers::NONE);
+    let text = selected(&first);
+    assert!(text.is_some(), "something is selected");
+    let mut second = window(taken(first), vec2(500.0, 200.0));
+    second.run_steps(3);
+    assert_eq!(back(&second), 5, "its place in the scrollback");
+    assert_eq!(selected(&second), text, "its selection");
+}
+
+#[test]
+fn the_program_hears_what_a_move_lets_go_of() {
+    // The program asks for the mouse and for the keyboard's focus.
+    let mut first = tile("\x1b[?1000h\x1b[?1006h\x1b[?1004h");
+    let pos = cell(&first, 4, 0);
+    click(&mut first, pos);
+    first.run_steps(2);
+    // The button is down while the tile goes.
+    first.hover_at(pos);
+    first.drag_at(pos);
+    first.step();
+    first.state_mut().bytes.clear();
+    let mut second = window(taken(first), vec2(500.0, 200.0));
+    second.run_steps(2);
+    let bytes = String::from_utf8_lossy(&second.state().bytes).into_owned();
+    assert!(
+        bytes.contains("\x1b[<0;5;1m"),
+        "the button is up: {bytes:?}"
+    );
+    assert!(bytes.contains("\x1b[O"), "the keyboard is gone: {bytes:?}");
+
+    second.state_mut().bytes.clear();
+    let pos = cell(&second, 4, 0);
+    click(&mut second, pos);
+    second.event(Event::Text("x".to_owned()));
+    second.run_steps(2);
+    let bytes = String::from_utf8_lossy(&second.state().bytes).into_owned();
+    assert!(bytes.contains("\x1b[I"), "a click gives it back: {bytes:?}");
+    assert!(bytes.ends_with('x'), "and keys arrive: {bytes:?}");
 }

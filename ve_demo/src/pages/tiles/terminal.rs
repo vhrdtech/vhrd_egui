@@ -1,0 +1,107 @@
+//! The tiles page's terminal: the Terminal page as a widget, which can have an OS window of its own (TERM-6, WID-24).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use ve_app::prelude::*;
+
+use super::{Project, Rate};
+use crate::pages::terminal::{Page, Shown};
+
+const INFO: WidgetInfo = WidgetInfo {
+    base_title: "Terminal",
+    group_path: "demo",
+    tags: &["shell"],
+    spawn_fn: || Box::new(Terminal::default()),
+};
+inventory::submit!(INFO);
+
+/// The screen is at most this high, points: it fills a tile, and a floating window does not grow with it.
+const SCREEN_HEIGHT_MAX: f32 = 2000.0;
+
+fn sizes() -> SizeHints {
+    SizeHints::new([240.0, 160.0], [480.0, 260.0], [720.0, 320.0]).tall(480.0)
+}
+
+/// A page whose terminal has an id that no other has.
+fn new_page() -> Page {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    Page::new(("tile", NEXT.fetch_add(1, Ordering::Relaxed)))
+}
+
+/// A recorded screen, or a shell of this PC, which goes on in another window. Neither is saved: a start never runs a
+/// shell that nobody asked for.
+#[derive(Serialize, Deserialize)]
+pub struct Terminal {
+    #[serde(default)]
+    project: Project,
+    /// The screen and what runs behind it.
+    #[serde(skip, default = "new_page")]
+    pub page: Page,
+    #[serde(skip)]
+    rate: Rate,
+}
+
+impl Default for Terminal {
+    fn default() -> Self {
+        Self {
+            project: Project::default(),
+            page: new_page(),
+            rate: Rate::default(),
+        }
+    }
+}
+
+#[typetag::serde]
+impl Widget for Terminal {
+    fn init(&mut self, _cx: &Context) {}
+
+    fn base_title(&self) -> &'static str {
+        INFO.base_title
+    }
+
+    fn moved(&mut self, ctx: &egui::Context) {
+        self.rate.clear();
+        self.page.moved(ctx);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, cx: &Context, id: Id) {
+        self.ui_sized(ui, cx, id, Size::Nom, Height::Nom);
+    }
+
+    fn ui_sized(&mut self, ui: &mut Ui, _cx: &Context, _id: Id, size: Size, height: Height) {
+        let top = ui.cursor().top();
+        self.rate.ui(ui);
+        if size != Size::Min {
+            self.project.ui(ui);
+        }
+        let above = ui.cursor().top() - top;
+        let least = (sizes().height(size, height) - above).max(80.0);
+        let high = ui.available_height().clamp(least, SCREEN_HEIGHT_MAX);
+        let space = egui::vec2(ui.available_width(), high);
+        ui.allocate_ui(space, |ui| self.page.ui(ui));
+    }
+
+    fn owner(&self) -> Option<Owner> {
+        Some(self.project.owner())
+    }
+
+    fn frame_spec(&self) -> FrameSpec {
+        let (led, shows) = match (self.page.shown, self.page.shell_error()) {
+            (Shown::Shell, Some(why)) => ((Status::Warn, format!("no shell: {why}")), "shell"),
+            (Shown::Shell, None) => ((Status::Good, "your shell".to_owned()), "shell"),
+            (Shown::Recorded, _) => (
+                (Status::Good, "a recorded screen".to_owned()),
+                "recorded screen",
+            ),
+        };
+        FrameSpec {
+            led: Some(led),
+            about: "A terminal with a recorded screen or your shell.\nPop it out with Own OS window in its menu: the \
+                    shell goes on there, with what it printed."
+                .to_owned(),
+            stats: vec![("shows".to_owned(), shows.to_owned())],
+            sizes: Some(sizes()),
+            ..FrameSpec::default()
+        }
+    }
+}

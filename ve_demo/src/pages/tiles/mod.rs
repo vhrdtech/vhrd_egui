@@ -8,6 +8,8 @@
 //! load's ui sleeps as long as its slider says. Pop the load out (*Own OS window* in its menu) and make it slow:
 //! on Wayland the other windows keep their rate.
 //!
+//! *Open widget* also has a terminal ([`Terminal`]), whose shell goes on in another window.
+//!
 //! Run: `cargo run -p ve_demo -- --page tiles`
 
 use std::time::Duration;
@@ -17,9 +19,11 @@ use ve_dash::{Meter, Sparkline};
 
 mod board;
 mod rate;
+mod terminal;
 
 pub use board::Board;
 pub use rate::Rate;
+pub use terminal::Terminal;
 
 /// The page itself draws nothing: picked, the shell shows its tiles in the centre.
 pub struct Page;

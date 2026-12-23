@@ -121,6 +121,22 @@ impl TerminalView {
         self.input.hide(modes)
     }
 
+    /// The view is drawn in another egui context from now on, such as in another OS window with a thread of its own.
+    /// Call it before the first frame there (`ve_widget::Widget::moved`).
+    ///
+    /// The pictures of the letters go, as they point into the last context's font atlas. So does what was timed by its
+    /// clock and what was held on its keyboard and mouse; the program hears of the release and of the lost keyboard
+    /// with the next frame. The place in the scrollback, the selection and the search stay.
+    ///
+    /// A thread that feeds the terminal wakes the last window still: the app gives it a waker of the new one.
+    pub fn moved(&mut self) {
+        self.paint.forget();
+        self.input.moved();
+        self.pointer.changed_window();
+        self.aimed = None;
+        self.resized_at = f64::NEG_INFINITY;
+    }
+
     /// Draws `terminal` into the space left in `ui`, with `links` as the names of the app's own links.
     pub fn show(
         &mut self,

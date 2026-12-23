@@ -4018,6 +4018,8 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - A new size goes out at most every 50 ms. With every row changed a frame at 200 by 62 cells
     takes about 1.2 ms to paint, with nothing changed about 0.15 ms.
   - The system's CJK font is found and read on a thread of its own; until then, and without one, a box stands there.
+  - `TerminalView::moved` for a view that goes to another egui context (WID-24): letters are laid out anew, clocks and
+    held keys and buttons go; the place in the scrollback, the selection and the search stay.
   - Code: `ve_terminal/src/paint.rs`, `paint/`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
 - ✅ **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
   - Every key of the shared encoding: application cursor and keypad modes, F1 to F12, modifiers, Alt as escape, control
@@ -4056,7 +4058,10 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Code: `ve_pty/src/`. Tests: `ve_pty/tests/it/programs.rs` (real shell scripts).
 - ✅ **TERM-6 terminal-demo**: the page `cargo run -p ve_demo -- --page terminal`: a recorded screen with every kind of
   text, and on a click the person's shell.
-  - Code: `ve_demo/src/pages/terminal.rs`. Tests: `ve_demo/tests/it/terminal.rs`.
+  - The same as a widget of the tiles page, for a window of its own: the shell goes on there and wakes that window
+    (`Waker`).
+  - Code: `ve_demo/src/pages/terminal.rs`, `tiles/terminal.rs`. Tests: there, `ve_demo/tests/it/terminal.rs`,
+    `tiles.rs`.
 
 ## OS facts (`OS`)
 

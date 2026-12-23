@@ -129,6 +129,16 @@ impl Pointer {
         matches!(self.held, Held::Selecting { .. })
     }
 
+    /// The view goes to another window, with a clock of its own. A held button stays: the next frame lets it go, and
+    /// the program hears the release.
+    pub(crate) fn changed_window(&mut self) {
+        *self = Self {
+            held: self.held,
+            last: self.last,
+            ..Self::default()
+        };
+    }
+
     /// Takes the mouse's events of this frame. Those the program does not take select and scroll.
     pub(crate) fn take(
         &mut self,
