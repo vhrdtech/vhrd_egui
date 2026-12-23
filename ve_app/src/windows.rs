@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use egui::{Align2, Context as EguiContext, Ui, ViewportCommand};
 use serde_json::Value;
+use ve_basics::RepaintOwner;
 use ve_basics::trim::TrimLevel;
 use ve_dash::{Message, Messages};
 use ve_frame::{Applied, DockWindows, FrameAction, Slot, SlotId, ViewportSlot};
@@ -540,6 +541,9 @@ struct DeskWindow {
     recorder: WindowRecorder,
     /// Nothing is here any more, or all is saved: the window closes.
     is_done: bool,
+    /// Owns the context for what wakes this window: the [`ve_basics::Repainter`]s of its widgets, the hover links. Last,
+    /// so it goes after the widgets.
+    _repaint: RepaintOwner,
 }
 
 impl DeskWindow {
@@ -548,6 +552,8 @@ impl DeskWindow {
         let common = &share.0.common;
         let look = common.look.load(Ordering::Acquire);
         ve_theme::copy_look(&common.main, ctx);
+        let repaint = RepaintOwner::new(ctx);
+        ve_basics::share_hover_links(ctx, &common.main);
         let shortcuts = WindowShortcuts::new(common.shortcuts.clone(), ctx);
         let recorder = WindowRecorder::new(common.frames.clone());
         let behavior = Behavior::new(
@@ -577,6 +583,7 @@ impl DeskWindow {
             shortcuts,
             recorder,
             is_done: false,
+            _repaint: repaint,
         }
     }
 

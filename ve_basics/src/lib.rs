@@ -49,7 +49,7 @@ pub use build_info::{BuildInfo, ago, build_info_label, countdown};
 pub use checklist::Checklist;
 pub use draft::{DRAFT_UNDO_MAX, Draft};
 pub use fold_rest::{FoldRest, fold_rest};
-pub use hover_link::{hover_link, hover_link_outline};
+pub use hover_link::{hover_link, hover_link_outline, share_hover_links};
 pub use icon::load_icon;
 pub use labels::{copyable, copyable_label, setup_labels};
 pub use repaint::{RepaintOwner, Repainter};
