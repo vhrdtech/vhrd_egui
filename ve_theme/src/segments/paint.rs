@@ -280,7 +280,7 @@ impl<K: Clone + PartialEq> Segments<K> {
         let ink = match kind {
             _ if !enabled => look.ink_off,
             Kind::Label => look.ink,
-            _ if seg.held_back => look.accent,
+            _ if seg.held_back => look.ink_rest,
             Kind::Choice | Kind::Toggle if item.on => look.ink,
             Kind::Choice | Kind::Toggle => touch.ink(look, look.ink_rest),
             Kind::Action | Kind::Menu | Kind::Value => touch.ink(look, look.ink_act),

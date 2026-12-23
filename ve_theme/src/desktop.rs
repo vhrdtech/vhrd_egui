@@ -194,7 +194,7 @@ fn extreme_from(bg: Color32) -> Color32 {
 
 impl Tokens {
     /// These tokens with `accent` as the interaction and first series colour (`accent`, `primary`, `focus`,
-    /// and the `selection` made from it), each made legible where it is used.
+    /// each made legible where it is used). What is picked keeps its neutral `selection`.
     pub fn with_accent(mut self, accent: Color32) -> Self {
         let c = &mut self.colors;
         // Icons, outlines and series: 3:1 on the surfaces.
@@ -202,7 +202,6 @@ impl Tokens {
         c.accent = accent;
         c.focus = accent;
         c.primary = accent;
-        c.selection = accent.lerp_to_gamma(c.bg, 0.7);
         self.fix_contrast();
         self
     }
@@ -241,6 +240,7 @@ impl Tokens {
                 .unwrap_or_else(|| bg.lerp_to_gamma(toward, 0.04));
             c.surface_raised = c.surface.lerp_to_gamma(toward, 0.06);
             c.hover = c.surface.lerp_to_gamma(toward, 0.12);
+            c.selection = c.surface.lerp_to_gamma(toward, 0.18);
             c.line = bg.lerp_to_gamma(toward, 0.14);
             c.line_strong = bg.lerp_to_gamma(toward, 0.28);
         }
@@ -474,6 +474,29 @@ selection = "#858585"
         // Brand: as before; no desktop file: brand.
         assert_eq!(ColorSource::Brand.tokens(Some(&d)).0, Tokens::dark());
         assert_eq!(ColorSource::Desktop.tokens(None).0, Tokens::dark());
+    }
+
+    /// An accent tints no ground: what is picked keeps the neutral selection, over the desktop's background too.
+    #[test]
+    fn an_accent_leaves_the_selection_neutral() {
+        let red = Color32::from_rgb(0xe0, 0x30, 0x30);
+        for t in [Tokens::dark(), Tokens::light()] {
+            assert_eq!(
+                t.clone().with_accent(red).colors.selection,
+                t.colors.selection
+            );
+        }
+        let desktop = DesktopColors {
+            accent: Some(red),
+            background: Some(Color32::from_gray(0x10)),
+            foreground: Some(Color32::from_gray(0xe0)),
+            ..DesktopColors::default()
+        };
+        let picked = Tokens::dark().with_desktop(&desktop).colors.selection;
+        assert!(
+            picked.r() == picked.g() && picked.g() == picked.b(),
+            "{picked:?}"
+        );
     }
 
     /// The contrast checks pass for the brand sets and for every set made from a desktop theme or an accent,

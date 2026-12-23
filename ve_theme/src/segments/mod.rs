@@ -138,7 +138,7 @@ impl Segment {
         self
     }
 
-    /// Its content in the accent colour while it is set but something else holds it back; the hover says what.
+    /// Its content muted while it is set (its red lower edge stays) but something else holds it back; the hover says what.
     #[must_use]
     pub fn held_back(mut self, held_back: bool) -> Self {
         self.held_back = held_back;

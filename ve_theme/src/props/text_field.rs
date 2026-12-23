@@ -48,6 +48,7 @@ pub struct TextField<'a> {
     trim: bool,
     height: Option<f32>,
     fill: Option<Color32>,
+    focus_edge: Option<Color32>,
     has_tooltip: bool,
 }
 
@@ -103,6 +104,7 @@ impl<'a> TextField<'a> {
             trim: false,
             height: None,
             fill: None,
+            focus_edge: None,
             has_tooltip: true,
         }
     }
@@ -167,6 +169,12 @@ impl<'a> TextField<'a> {
         self
     }
 
+    /// The edge while it has the keyboard; default: the thin red of the focus.
+    pub fn focus_edge(mut self, color: Color32) -> Self {
+        self.focus_edge = Some(color);
+        self
+    }
+
     /// No hover text at all, for a part that brings its own.
     pub fn without_tooltip(mut self) -> Self {
         self.has_tooltip = false;
@@ -200,7 +208,11 @@ impl<'a> TextField<'a> {
         let w = self.width.unwrap_or_else(|| ui.available_width());
         let size = vec2(w, self.height.unwrap_or_else(|| field_height(ui, &t)));
         let response = ui
-            .add_enabled_ui(enabled, |ui| ui.add_sized(size, edit))
+            .add_enabled_ui(enabled, |ui| {
+                let field = ui.add_sized(size, edit);
+                super::focus_edge(ui, &field, self.focus_edge.unwrap_or(t.colors.focus));
+                field
+            })
             .inner;
         if let Some(name) = self.label.clone() {
             ui.ctx()

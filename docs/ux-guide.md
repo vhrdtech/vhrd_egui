@@ -77,7 +77,9 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Why: colour-blind readers, grey screens and screenshots in a chat lose the colour. The two series accents in particular sit in the colour-vision band where labels are required to tell them apart.
   - Example: a red LED with "crit: disk 97 %" beside it, not the LED alone.
 - **Brand red marks, it never fills a state.** [style book, States]
-  - Brand red is a thin mark: the lower edge of the picked one of a few, the bar of the picked row, the ring of the keyboard focus. The one main action of a view keeps its red fill.
+  - Brand red is a thin mark: the lower edge of the picked one of a few, the bar of the picked row, the ring of the keyboard focus. The one main action of a view keeps its red fill, and so does Record. Links are red.
+  - The text and the icon of the picked one are neutral, and so is a scroll bar.
+  - A Save is a plain button, also where it is the answer that Enter takes.
   - What is on or live is green. Work under way is blue: a spinner, a progress ring, a share done. The picked one of a few stands on a neutral ground.
   - Trouble has a red of its own (`crit`), always with a word or a sign.
   - Why: a red switch that is on, or a red ring that fills, reads as trouble that isn't there.
@@ -192,7 +194,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Why: "⏹️ messages from kicad-textconv" was tapped to read the messages and stopped the watch instead.
   - Example: "Stop watching: messages from kicad-textconv"; "Reset storage to defaults…".
 - **The most likely action stands out; a destructive one never does.** [Apple HIG Buttons]
-  - One or two prominent buttons per view at most.
+  - One or two prominent buttons per view at most. Save is not one of them: it is always plain.
   - A destructive action never gets the primary, Return-key role, even when it is the likely choice.
   - Why: people press the prominent button without reading it.
   - Example: in "Delete 3 layouts?" the prominent button is "Keep", and "Delete" is plain with the crit tone.

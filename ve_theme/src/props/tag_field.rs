@@ -377,7 +377,7 @@ struct Look {
 }
 
 impl Look {
-    /// A chip's fill, edge and text: tinted with its category's colour, `primary` without one; the chip
+    /// A chip's fill, edge and text: tinted with its category's colour, neutral without one; the chip
     /// Backspace marked takes the selection.
     fn chip_colors(&self, cat: Option<Color32>, armed: bool) -> (Color32, Color32, Color32) {
         let t = &self.t;
@@ -385,7 +385,7 @@ impl Look {
         let (fill, edge, hue) = if armed {
             (t.colors.selection, t.colors.focus, t.colors.text)
         } else {
-            let hue = cat.unwrap_or(t.colors.primary);
+            let hue = cat.unwrap_or(t.colors.text);
             (
                 field.lerp_to_gamma(hue, CHIP_TINT),
                 hue.gamma_multiply(CHIP_EDGE),

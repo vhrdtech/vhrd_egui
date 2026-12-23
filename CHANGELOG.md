@@ -7,11 +7,22 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_theme`: `ActionButton::takes_enter`, a plain button that Enter answers with in a `Dialog`: Save (THM-62).
+- `ve_theme`: `props::focus_edge` and `TextField::focus_edge`, the edge of a field with the keyboard (THM-62).
 - `ve_device`: `Kind::ink`, a kind's colour for a word (THM-60).
 
 ### Changed
 
+- **Breaking:** `ve_theme`: `selection.stroke` is the text colour; take `Palette::focus` for a red mark (THM-62).
+- `ve_theme`: a list's scroll bar, a picked row's icon and a changed setting are neutral, not red (THM-62).
+- `ve_theme`: the menus' tool buttons that are on have neutral ink and a thin red lower edge (THM-62).
+- `ve_theme`: the command palette marks matched letters in `accent`; a tag without a category is neutral (THM-62).
+- `ve_theme`: an accent colour no longer tints what is picked (THM-62).
 - `ve_device`: `Kind::color` reaches 3:1 on a panel in the light theme too (THM-60).
+
+### Fixed
+
+- `ve_device`: picked text in a `TextEntry` is readable, it had the colour of the field's edge (THM-62).
 
 ## [0.80.0] - 2026-12-23
 

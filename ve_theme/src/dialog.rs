@@ -15,7 +15,7 @@ pub const DIALOG_WIDTH: f32 = 380.0;
 /// How a [`Dialog`] closed this frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DialogOutcome<A> {
-    /// A button was clicked, or Enter took the primary one: its answer.
+    /// A button was clicked, or Enter took the primary one or the one that takes Enter: its answer.
     Answer(A),
     /// Escape or a click outside: no answer.
     Dismissed,
@@ -27,8 +27,9 @@ pub struct Answers<A> {
 }
 
 impl<A> Answers<A> {
-    /// Adds `button` after the ones before it, left to right; a click on it answers `answer`. A primary button that
-    /// is on also answers on Enter, while no field holds the keyboard.
+    /// Adds `button` after the ones before it, left to right; a click on it answers `answer`. One that is
+    /// primary or [takes Enter](ActionButton::takes_enter), and is on, also answers on Enter, while no field holds the
+    /// keyboard.
     pub fn button(&mut self, button: ActionButton, answer: A) {
         self.buttons.push((button, answer));
     }
@@ -38,8 +39,9 @@ impl<A> Answers<A> {
 ///
 /// - It shows over the window through egui's modal layer: a scrim (the `scrim` token) covers the rest, which takes
 ///   no click or key until it closes.
-/// - Escape or a click on the scrim dismisses it; Enter answers with the first primary button that is on, unless a
-///   field still holds the keyboard (a single-line field lets go on Enter, so Enter there answers too).
+/// - Escape or a click on the scrim dismisses it; Enter answers with the first button that is on and primary or
+///   [takes Enter](ActionButton::takes_enter), unless a field still holds the keyboard (a single-line field lets go
+///   on Enter, so Enter there answers too).
 /// - It is open while the caller shows it each frame: [`Dialog::show`] returns `None` while nothing answered, and
 ///   the caller stops showing it once it returned an outcome.
 /// - The buttons follow [`ActionButton`]: each says on hover what it does, or why it is off.
@@ -107,8 +109,8 @@ impl Dialog {
     }
 }
 
-/// Draws `answers`' buttons right-aligned in the order given; the answer of the one clicked, or of the primary one on
-/// Enter.
+/// Draws `answers`' buttons right-aligned in the order given; the answer of the one clicked, or of the one Enter
+/// takes.
 fn buttons<A>(ui: &mut Ui, answers: Answers<A>) -> Option<A> {
     let enter = ui.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(Key::Enter));
     let mut clicked = None;

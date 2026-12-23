@@ -109,7 +109,11 @@ fn the_buttons() {
     picture("buttons", WIDTH, |ui| {
         ui.horizontal(|ui| {
             // --8<-- [start:buttons]
-            ui.add(ActionButton::new("Save setup", "Writes it into the project").primary());
+            ui.add(ActionButton::new("Start test", "Runs all steps on the bench").primary());
+            ui.add(ActionButton::new(
+                "Save setup",
+                "Writes it into the project",
+            ));
             ui.add(ActionButton::new(
                 "Copy report",
                 "Copies what the card can do as text",

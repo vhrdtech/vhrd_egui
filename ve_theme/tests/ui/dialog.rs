@@ -101,6 +101,62 @@ fn enter_takes_the_primary_button_only_while_it_is_on() {
     assert_eq!(h.state().closed, Some(DialogOutcome::Answer(Import::Go)));
 }
 
+/// A Save is the answer of Enter while it is on, and looks like the plain button it is.
+#[test]
+fn enter_takes_a_plain_save_that_is_not_red() {
+    #[derive(Default)]
+    struct Saving {
+        blocked: bool,
+        closed: Option<DialogOutcome<&'static str>>,
+    }
+    let mut h = Harness::builder()
+        .with_size(vec2(560.0, 300.0))
+        .with_theme(Theme::Dark)
+        .build_ui_state(
+            |ui, s: &mut Saving| {
+                if s.closed.is_some() {
+                    return;
+                }
+                let ctx = ui.ctx().clone();
+                s.closed = Dialog::new("save", "Save the take?").show(&ctx, |_, answers| {
+                    answers.button(
+                        ActionButton::new("Discard", "The take is lost")
+                            .danger()
+                            .takes_enter(),
+                        "discard",
+                    );
+                    answers.button(
+                        ActionButton::new("Save", "Writes the file")
+                            .takes_enter()
+                            .disabled_because(s.blocked.then_some(BUSY)),
+                        "save",
+                    );
+                });
+            },
+            Saving {
+                blocked: true,
+                closed: None,
+            },
+        );
+    ve_theme::setup(&h.ctx);
+    h.run();
+    assert!(h.get_by_label("Save").accesskit_node().is_disabled());
+    h.key_press(Key::Enter);
+    h.run();
+    assert_eq!(h.state().closed, None, "Save is off, Discard never answers");
+    h.state_mut().blocked = false;
+    h.run();
+    assert!(!h.get_by_label("Save").accesskit_node().is_disabled());
+    let red = Tokens::of(&h.ctx, Theme::Dark).colors.primary;
+    assert!(
+        !crate::red_marks::fills(&h).iter().any(|(_, c)| *c == red),
+        "Save is not filled"
+    );
+    h.key_press(Key::Enter);
+    h.run();
+    assert_eq!(h.state().closed, Some(DialogOutcome::Answer("save")));
+}
+
 #[test]
 fn escape_or_a_click_outside_dismisses() {
     let mut h = harness(Theme::Dark);

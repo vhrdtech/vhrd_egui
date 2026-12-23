@@ -56,15 +56,11 @@ impl Widget for IconButton {
         } else if part.hot() {
             part.painter.rect_filled(rect, radius, look.raised);
         }
-        let ink = if on {
-            look.tokens
-                .legible(look.primary, look.tokens.colors.surface)
-        } else if part.hot() {
-            look.ink
-        } else {
-            look.label
-        };
+        let ink = look.tool_ink(on || part.hot());
         self.picture.paint(&part.painter, &look.tokens, rect, ink);
+        if on {
+            look.paint_edge(&part.painter, rect, look.primary);
+        }
         look.focus_ring(&part.painter, rect, radius, &part.r);
         part.r
             .widget_info(|| toggle_info(self.on, part.on, &self.name));
@@ -107,7 +103,7 @@ impl LinkButton {
         self
     }
 
-    /// A button that holds a state, its text in the primary colour while `on`.
+    /// A button that holds a state, on a neutral ground with a thin red lower edge while `on`.
     pub fn on(mut self, on: bool) -> Self {
         self.on = Some(on);
         self
@@ -130,17 +126,13 @@ impl Widget for LinkButton {
         let (id, rect) = ui.allocate_space(size);
         let part = self.say.place(ui, rect, id, Sense::click());
         let radius = CornerRadius::same(look.tokens.radius.m);
-        if part.hot() {
+        let on = self.on == Some(true);
+        if on {
+            part.painter.rect_filled(rect, radius, look.wash);
+        } else if part.hot() {
             part.painter.rect_filled(rect, radius, look.raised);
         }
-        let ink = if self.on == Some(true) {
-            look.tokens
-                .legible(look.primary, look.tokens.colors.surface)
-        } else if part.hot() {
-            look.ink
-        } else {
-            look.label
-        };
+        let ink = look.tool_ink(on || part.hot());
         let left = rect.left() + pad;
         if let Some(picture) = &self.picture {
             let at = Rect::from_min_size(
@@ -151,6 +143,9 @@ impl Widget for LinkButton {
         }
         let at = pos2(left + lead, rect.center().y - text.size().y * 0.5);
         part.painter.galley(at, text, ink);
+        if on {
+            look.paint_edge(&part.painter, rect, look.primary);
+        }
         look.focus_ring(&part.painter, rect, radius.nw, &part.r);
         part.r
             .widget_info(|| toggle_info(self.on, part.on, &self.text));

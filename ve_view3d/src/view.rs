@@ -3,7 +3,7 @@
 
 use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use glam::Vec3;
-use ve_theme::UiExt;
+use ve_theme::{Tokens, UiExt};
 
 use crate::camera::{Camera, Projection, Projector, ViewPreset};
 use crate::gpu::{self, Gpu, Keys, MAX_SELECTED, Uniforms};
@@ -364,7 +364,8 @@ impl View3d {
         let rect = Rect::from_min_size(Pos2::ZERO, size.max(vec2(1.0, 1.0)));
         let projector = self.projector(rect);
         let visuals = ctx.global_style().visuals.clone();
-        let tex = self.render(ctx.pixels_per_point(), &visuals, rect, &projector)?;
+        let looks = (&visuals, Tokens::of(ctx, ctx.theme()).colors.focus);
+        let tex = self.render(ctx.pixels_per_point(), looks, rect, &projector)?;
         let view = self.gpu.as_ref()?.picture()?;
         Some((tex, view))
     }
@@ -477,7 +478,8 @@ impl View3d {
         tint: Color32,
     ) {
         let visuals = ui.visuals().clone();
-        match self.render(ui.ctx().pixels_per_point(), &visuals, rect, projector) {
+        let looks = (&visuals, Tokens::of_ui(ui).colors.focus);
+        match self.render(ui.ctx().pixels_per_point(), looks, rect, projector) {
             Some(tex) => {
                 painter.image(
                     tex,
@@ -502,7 +504,7 @@ impl View3d {
     fn render(
         &mut self,
         ppp: f32,
-        visuals: &egui::Visuals,
+        (visuals, select): (&egui::Visuals, Color32),
         rect: Rect,
         projector: &Projector,
     ) -> Option<egui::TextureId> {
@@ -510,10 +512,7 @@ impl View3d {
             .style
             .hover
             .unwrap_or(visuals.widgets.hovered.fg_stroke.color);
-        let select_color = self
-            .style
-            .selection
-            .unwrap_or(visuals.selection.stroke.color);
+        let select_color = self.style.selection.unwrap_or(select);
         let gpu = self.gpu.as_mut()?;
         if !self.uploaded {
             gpu.upload(&self.scene, &self.keys);
@@ -575,7 +574,7 @@ impl View3d {
 
     fn paint_marks(&self, ui: &Ui, painter: &egui::Painter, projector: &Projector) {
         let visuals = ui.visuals();
-        let accent = visuals.selection.stroke.color;
+        let accent = Tokens::of_ui(ui).colors.focus;
         let bg = visuals.extreme_bg_color.gamma_multiply(0.85);
         let font = FontId::proportional(12.0);
         for mark in &self.marks {

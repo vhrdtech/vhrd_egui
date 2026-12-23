@@ -72,6 +72,11 @@ impl Look {
         FontId::new(size, crate::typography::Face::Mono.family())
     }
 
+    /// The ink of a tool: full while it is on or under the pointer.
+    pub(crate) fn tool_ink(&self, lit: bool) -> Color32 {
+        if lit { self.ink } else { self.label }
+    }
+
     /// Width of the bar along a control's bottom edge.
     pub(crate) fn edge_width(&self) -> f32 {
         self.tokens.stroke.thick

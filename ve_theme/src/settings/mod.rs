@@ -601,7 +601,7 @@ fn draw_row<R>(
         let x = rect.left() - t.space.s;
         ui.painter().line_segment(
             [pos2(x, rect.top()), pos2(x, rect.bottom())],
-            Stroke::new(t.stroke.thick, t.colors.focus),
+            Stroke::new(t.stroke.thick, t.colors.text_muted),
         );
     }
     (r.inner, actions)
@@ -619,7 +619,7 @@ fn label_line(ui: &mut Ui, t: &Tokens, s: &Setting, reset: Option<(bool, &mut Ac
             ui.label(
                 RichText::new("changed")
                     .font(t.type_scale.caption.font_id())
-                    .color(t.legible(t.colors.focus, ui.visuals().panel_fill)),
+                    .color(t.colors.text_muted),
             )
             .on_hover_text("This setting differs from its default");
         }

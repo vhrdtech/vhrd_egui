@@ -13,7 +13,7 @@
 //! - [`VecField`]: two or three [`ScalarField`]s side by side, each with its axis chip (X, Y, Z) and a thin edge
 //!   in the axis colour ([`axis_colors`]).
 //! - [`Segmented`]: one choice out of a few, as joined buttons; [`ToggleChip`]: an on/off pill.
-//! - [`ListView`]: rows with a selected-row fill, a status word in a learned-width lead column, a slim accent
+//! - [`ListView`]: rows with a selected-row fill, a status word in a learned-width lead column, a slim neutral
 //!   scroll bar; [`filter_field`] above it.
 //! - [`PathField`]: a path as clickable steps, edited as text on F2 or a click past the steps (THM-32).
 //! - [`notice`] and [`hint`]: a status line in its tone, and the small line that says why something is off.
@@ -1597,17 +1597,40 @@ pub fn filter_field(ui: &mut Ui, text: &mut String, hint: impl Into<WidgetText>)
     let theme = theme_of(ui);
     let h = field_height(ui, &t);
     let fill = input_fill(&t, theme);
-    ui.add_sized(
+    let field = ui.add_sized(
         vec2(ui.available_width(), h),
         TextEdit::singleline(text)
             .hint_text(hint)
             .background_color(fill)
             .margin(Margin::symmetric(t.space.m as i8, t.space.xs as i8))
             .vertical_align(Align::Center),
-    )
+    );
+    focus_edge(ui, &field, t.colors.focus);
+    field
 }
 
-/// A list in a dark rounded box: rows with a hover and a selected-row fill, a slim accent scroll bar, at most
+/// Edges a framed [`TextEdit`] in `color` while it has the keyboard, over egui's own outline: that one takes the
+/// colour of picked text ([`egui::style::Selection::stroke`]), which is neutral.
+pub fn focus_edge(ui: &Ui, field: &Response, color: Color32) {
+    if !field.has_focus() {
+        return;
+    }
+    let visuals = ui.style().interact(field);
+    ui.painter().rect_stroke(
+        field.rect.expand(visuals.expansion),
+        visuals.corner_radius,
+        Stroke::new(ui.visuals().selection.stroke.width, color),
+        StrokeKind::Inside,
+    );
+}
+
+/// The handle of a list's scroll bar: a strong line's grey, moved toward the text until it stands off the list's fill.
+fn scroll_handle(t: &Tokens, theme: Theme) -> Color32 {
+    let c = &t.colors;
+    crate::contrast::ensure_contrast(c.line_strong, input_fill(t, theme), c.text, 3.0)
+}
+
+/// A list in a dark rounded box: rows with a hover and a selected-row fill, a slim neutral scroll bar, at most
 /// `max_height` tall (then it scrolls; nothing is cut off). A row may have a lead word in its tone (a status) in
 /// a column as wide as the widest lead so far, and a muted trail at the right.
 ///
@@ -1653,7 +1676,7 @@ impl ListView {
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 let inner_style = ui.style().clone();
-                // The scroll bar: slim, solid, the handle in the accent
+                // The scroll bar: slim, solid, the handle neutral: it says where the list is, not what is picked
                 {
                     let s = ui.style_mut();
                     s.spacing.scroll = egui::style::ScrollStyle::solid();
@@ -1662,11 +1685,12 @@ impl ListView {
                     s.spacing.scroll.handle_min_length = 24.0;
                     let full = CornerRadius::same(t.space.s as u8);
                     let w = &mut s.visuals.widgets;
-                    w.inactive.bg_fill = t.colors.focus;
+                    let handle = scroll_handle(&t, theme);
+                    w.inactive.bg_fill = handle;
                     w.inactive.corner_radius = full;
-                    w.hovered.bg_fill = t.colors.focus.lerp_to_gamma(t.colors.text, 0.25);
+                    w.hovered.bg_fill = handle.lerp_to_gamma(t.colors.text, 0.35);
                     w.hovered.corner_radius = full;
-                    w.active.bg_fill = t.colors.focus.lerp_to_gamma(t.colors.text, 0.4);
+                    w.active.bg_fill = handle.lerp_to_gamma(t.colors.text, 0.6);
                     w.active.corner_radius = full;
                     s.visuals.extreme_bg_color = input_fill(&t, theme);
                 }

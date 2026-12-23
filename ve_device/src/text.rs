@@ -95,8 +95,6 @@ impl<'a> TextEntry<'a> {
             let style = ui.style_mut();
             style.override_font_id = Some(font);
             style.spacing.interact_size.y = CONTROL_HEIGHT;
-            // the keyboard's outline is the one of every part, around the field
-            style.visuals.selection.stroke = edge;
             let widgets = &mut style.visuals.widgets;
             for visuals in [
                 &mut widgets.inactive,
@@ -115,6 +113,8 @@ impl<'a> TextEntry<'a> {
                 .width(self.width)
                 .height(CONTROL_HEIGHT)
                 .fill(look.well())
+                // the keyboard's outline is the one of every part, around the field
+                .focus_edge(edge.color)
                 .without_tooltip()
                 .show(ui)
         })
