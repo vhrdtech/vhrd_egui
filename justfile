@@ -74,13 +74,16 @@ check-features:
 
 # The crates a wasm32 dashboard build pulls in (PLT-7, PLT-9, BACK-3, BITS, GRAPH, DIAG, TERM): no std::time/fs/thread/process that
 # panics on the web; each crate's clippy.toml backs this with a disallowed-methods list. ve_backdrop twice:
-# the CPU painter alone (WebGL2 bundle) and with the shader (WebGPU bundle). ve_shell and ve_app for a web app on the
+# the CPU painter alone (glow) and with the shader (WebGPU bundle). ve_gpu with WebGPU alone and with WebGL2 beside it,
+# as one bundle for every page has it (GPU-9), ve_backdrop's shader in that one. ve_shell and ve_app for a web app on the
 # shell (PLT-23), with eframe's wgpu renderer, which the app picks.
 check-wasm:
     cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_diagram -p ve_terminal -p ve_settings -p ve_i18n --features ve_settle/frame,ve_settle/serde -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_shell -p ve_app --features eframe/wgpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --features wgpu -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_gpu -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_gpu -p ve_backdrop --features ve_gpu/webgl,ve_backdrop/webgl -- -D warnings
 
 # Refresh ve_theme's copy of the vhrd_brand palette export (sibling checkout); build.rs makes the constants
 brand:

@@ -39,6 +39,20 @@ Positions are egui points; the shader turns them into pixels at the frame's pixe
 frame go to the GPU in one write per buffer, and a warm frame allocates nothing in ve_gpu's code. Without
 `install` a batch draws nothing; under the glow backend there is no wgpu, so nothing is drawn either.
 
+## On the web
+
+Feature `webgl` puts wgpu's WebGL2 backend beside WebGPU in one bundle, and `ve_gpu::web` picks at start:
+
+```rust,ignore
+let choice = web::Choice::from_query(&location_search).unwrap_or(setting);
+let options = eframe::WebOptions { wgpu_options: web::configuration(choice), ..Default::default() };
+// later: web::in_use(render_state) is "WebGPU" or "WebGL2"
+```
+
+`Auto` takes WebGPU where the page offers it: a secure page (https, localhost) and an adapter. A page from a device's
+own `http://` address draws with WebGL2. `?renderer=webgpu` or `?renderer=webgl` forces one; a forced backend that is
+missing is an error of the start.
+
 ## Limits
 
 - Shaders use instanced vertex attributes and uniforms only, within wgpu's downlevel WebGL2 limits: the GL

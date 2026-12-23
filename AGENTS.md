@@ -209,7 +209,8 @@ file only where one exists, and there is none on wasm32. So is `ve_i18n`: every 
 So are `ve_shell` and `ve_app`, for a web app on the shell (PLT-23): checked with `eframe/wgpu`, the renderer the
 app picks; `ve_theme::Look` reads no desktop theme there.
 `just check-wasm` clippies these for `wasm32-unknown-unknown` (`ve_backdrop` twice: `--no-default-features`, the CPU
-painter of a WebGL2 bundle, and `--features wgpu`, the shader of a WebGPU bundle), and each carries its own
+painter for glow, and `--features wgpu`, the shader of a WebGPU bundle; then with `ve_gpu` and `webgl`, both backends in
+one bundle, which `ve_gpu::web` picks from (GPU-9)), and each carries its own
 `clippy.toml` with a `disallowed-methods` list (`std::time::Instant::now`, `std::time::SystemTime::now`,
 `std::thread::spawn`/`sleep`, `std::process::Command::new`, the common `std::fs` functions) so a new unguarded call
 fails lint instead of needing a by-hand audit (PLT-9). `web_time::Instant`/`SystemTime` are the sanctioned
@@ -222,8 +223,7 @@ with a short reason; a new one needs the same conscious annotation, not a blanke
 Not web crates, and why: `ve_widget` (tokio, `typetag` and `inventory`, which need
 `ctor` support on wasm; it builds there under `ve_app` but has no lint list), `ve_os` (procfs; it builds under
 `ve_shell`, and what the shell calls per frame takes `web_time`), `ve_spacemouse` (a Unix socket and a thread), `ve_view3d` (on `ve_spacemouse`; not checked on wasm
-yet), `ve_gpu` (its shaders keep WebGL2's limits and `headless` is cfg'd off on wasm32, but the crate is not
-checked on wasm yet).
+yet), `ve_gpu` (it builds and is checked there, but has no lint list: `headless`, which takes the time, is native).
 
 ## UI guide rules
 

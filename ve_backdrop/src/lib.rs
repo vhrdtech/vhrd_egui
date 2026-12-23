@@ -3,7 +3,7 @@
 //! frames, more under the focused or floating one).
 //!
 //! The grid is drawn by a wgpu shader through an `egui_wgpu` paint callback ([`Backdrop::with_wgpu`], also on
-//! the web with WebGPU); on backends without wgpu (glow, a WebGL2 web build) the same picture is painted with
+//! the web, with feature `webgl` on WebGL2 too); on backends without wgpu (glow) the same picture is painted with
 //! plain egui shapes ([`Backdrop::new`]). Colours come from the `ve_theme` tokens of the current theme, every number is a
 //! field of [`Settings`] ([`Settings::ui`] is the form for a settings window), and
 //! [`Settings::reduced_motion`] freezes it.
