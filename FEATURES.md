@@ -3628,6 +3628,15 @@ draws what the app passes and hands back what the person asked for; none talks t
   - Code: `ve_device/src/board/`, `plug_front.rs`; the example is `gallery/board.rs`. Tests: `board/` units,
     `tests/it/behaviour.rs`, snapshots `board_*`.
 
+- ✅ **DEV-4 back-flow-and-totals**: a lane that goes below zero, and charge and energy as numbers, for a meter.
+  - `Lane::bottom`: the value at the lower edge. A line at zero shows when the span holds both signs, and the area under
+    the trace starts there. The app passes the span, so it stays while the values move.
+  - `Number::amp_hours` and `watt_hours` take coulombs and joules: two decimals in mAh and mWh, three from 1.2 Ah and
+    1.2 Wh. The units are declared in `number.rs`, as exact_units has neither.
+  - `Value` keeps the room of `mAh` and `mWh` when the prefix goes.
+  - Code: `ve_device/src/lane.rs`, `number.rs`; the example is `gallery/meter.rs`. Tests: units there,
+    `tests/it/behaviour.rs`, snapshots `meter_*`.
+
 ## Style book (`BOOK`)
 
 How our panels look: a page per topic with a picture in dark and light, when to use a part, when not, and its code

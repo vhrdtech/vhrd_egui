@@ -40,6 +40,11 @@ fn a_whole_panel() {
 }
 
 #[test]
+fn a_meter_whose_current_flows_back() {
+    picture("meter", gallery::METER_SIZE, gallery::meter);
+}
+
+#[test]
 fn a_device_in_lines() {
     picture("lines", gallery::LINES_SIZE, gallery::lines);
 }

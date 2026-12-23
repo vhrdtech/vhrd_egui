@@ -3,7 +3,9 @@
 use std::ops::RangeInclusive;
 
 use egui::accesskit::Role;
-use egui::{Align2, Color32, Mesh, Rect, Response, Sense, Shape, Stroke, Ui, Widget, pos2, vec2};
+use egui::{
+    Align2, Color32, Mesh, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Widget, pos2, vec2,
+};
 use ve_i18n::t;
 
 use crate::base::{Base, Said, shared_builders};
@@ -69,6 +71,7 @@ pub struct Band<'a> {
 pub struct Lane<'a> {
     base: Base<'a>,
     trace: Option<(Kind, &'a [f32], f32)>,
+    bottom: f32,
     limit: Option<f32>,
     bands: &'a [Band<'a>],
     size: egui::Vec2,
@@ -80,6 +83,7 @@ impl<'a> Lane<'a> {
         Self {
             base: Base::new(name, about),
             trace: None,
+            bottom: 0.0,
             limit: None,
             bands: &[],
             size: vec2(CONTROL_WIDTH, HEIGHT),
@@ -91,6 +95,22 @@ impl<'a> Lane<'a> {
     /// The `samples` of a value of `kind`, the newest last and evenly spaced; `top` is the value at the lane's top.
     pub fn trace(mut self, kind: Kind, samples: &'a [f32], top: f32) -> Self {
         self.trace = Some((kind, samples, top));
+        self
+    }
+
+    /// The value at the lane's lower edge, 0 by default: below zero for a value that can turn round, such as a current
+    /// that flows back. A line at zero then shows, and the area under the trace starts there.
+    ///
+    /// The span is the app's: pass the same one while the samples move, and nothing jumps.
+    ///
+    /// ```no_run
+    /// # fn ui(ui: &mut egui::Ui, amps: &[f32]) {
+    /// use ve_device::{Kind, Lane};
+    /// ui.add(Lane::new("Current", "The last 8 s").trace(Kind::Current, amps, 0.5).bottom(-0.5));
+    /// # }
+    /// ```
+    pub fn bottom(mut self, bottom: f32) -> Self {
+        self.bottom = bottom;
         self
     }
 
@@ -110,6 +130,14 @@ impl<'a> Lane<'a> {
     pub fn size(mut self, size: egui::Vec2) -> Self {
         self.size = size;
         self
+    }
+
+    fn axis(&self, rect: Rect, top: f32) -> Axis {
+        Axis {
+            rect,
+            bottom: self.bottom,
+            top,
+        }
     }
 
     pub(crate) fn paint(&self, ui: &Ui, look: &Look, rect: Rect) {
@@ -134,13 +162,26 @@ impl<'a> Lane<'a> {
             } else {
                 kind.color(&look.t)
             };
-            paint_trace(ui, rect, (samples, top), ink);
+            let axis = self.axis(rect, top);
+            if axis.has_both_signs() {
+                // fainter than the trace, also when that has lost its colour
+                let ink = if is_gone {
+                    look.t.colors.line
+                } else {
+                    look.quiet()
+                };
+                let zero = axis.y(0.0);
+                ui.painter()
+                    .hline(rect.x_range(), zero, Stroke::new(1.0, ink));
+            }
+            paint_trace(ui, &axis, samples, ink);
         }
         for band in self.bands {
             self.paint_band(ui, look, rect, band);
         }
         if let (Some(limit), Some((_, _, top))) = (self.limit, self.trace) {
-            let y = rect.bottom() - (limit / top).clamp(0.0, 1.0) * rect.height();
+            let axis = self.axis(rect, top);
+            let y = axis.y(limit);
             let ink = if is_gone {
                 look.dim()
             } else {
@@ -206,9 +247,29 @@ fn baseline(ui: &Ui, rect: Rect, ink: Color32) {
     ui.painter().line_segment(line, Stroke::new(1.0, ink));
 }
 
-/// The trace and the area under it.
-fn paint_trace(ui: &Ui, rect: Rect, (samples, top): (&[f32], f32), ink: Color32) {
-    if samples.len() < 2 || top <= 0.0 {
+/// The span of a lane's values on its height.
+struct Axis {
+    rect: Rect,
+    bottom: f32,
+    top: f32,
+}
+
+impl Axis {
+    fn has_both_signs(&self) -> bool {
+        self.bottom < 0.0 && self.top > 0.0
+    }
+
+    /// Where `value` is; one outside the span is at its edge.
+    fn y(&self, value: f32) -> f32 {
+        let share = (value - self.bottom) / (self.top - self.bottom);
+        self.rect.bottom() - share.clamp(0.0, 1.0) * self.rect.height()
+    }
+}
+
+/// The trace and the area between it and zero.
+fn paint_trace(ui: &Ui, axis: &Axis, samples: &[f32], ink: Color32) {
+    let rect = axis.rect;
+    if samples.len() < 2 || axis.top <= axis.bottom {
         baseline(ui, rect, ink);
         return;
     }
@@ -217,22 +278,16 @@ fn paint_trace(ui: &Ui, rect: Rect, (samples, top): (&[f32], f32), ink: Color32)
         .iter()
         .enumerate()
         .map(|(i, v)| {
-            let share = if v.is_finite() {
-                (v / top).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            pos2(
-                rect.left() + i as f32 * step,
-                rect.bottom() - share * rect.height(),
-            )
+            let value = if v.is_finite() { *v } else { 0.0 };
+            pos2(rect.left() + i as f32 * step, axis.y(value))
         })
         .collect();
+    let zero = axis.y(0.0);
     let area = ink.gamma_multiply(AREA);
     let mut mesh = Mesh::default();
-    for (i, p) in (0_u32..).zip(&points) {
-        mesh.colored_vertex(*p, area);
-        mesh.colored_vertex(pos2(p.x, rect.bottom()), area);
+    for (i, p) in (0_u32..).zip(with_crossings(&points, zero)) {
+        mesh.colored_vertex(p, area);
+        mesh.colored_vertex(pos2(p.x, zero), area);
         if i > 0 {
             let at = 2 * i;
             mesh.add_triangle(at - 2, at - 1, at);
@@ -241,4 +296,54 @@ fn paint_trace(ui: &Ui, rect: Rect, (samples, top): (&[f32], f32), ink: Color32)
     }
     ui.painter().add(Shape::mesh(mesh));
     ui.painter().add(Shape::line(points, Stroke::new(1.2, ink)));
+}
+
+/// `points` with one more wherever the line between two crosses `zero`, so the area turns over there.
+fn with_crossings(points: &[Pos2], zero: f32) -> Vec<Pos2> {
+    let mut out = Vec::with_capacity(points.len());
+    for p in points {
+        if let Some(&Pos2 { x, y }) = out.last()
+            && (y - zero) * (p.y - zero) < 0.0
+        {
+            out.push(pos2(egui::remap(zero, y..=p.y, x..=p.x), zero));
+        }
+        out.push(*p);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn axis(bottom: f32, top: f32) -> Axis {
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 20.0));
+        Axis { rect, bottom, top }
+    }
+
+    #[test]
+    fn zero_is_inside_only_when_the_span_holds_both_signs() {
+        assert!(axis(-0.5, 0.5).has_both_signs());
+        assert_eq!(axis(-0.5, 0.5).y(0.0), 10.0);
+        for (bottom, top) in [(0.0, 1.0), (4.5, 5.5), (-2.0, 0.0)] {
+            assert!(!axis(bottom, top).has_both_signs(), "{bottom} to {top}");
+        }
+        assert_eq!(axis(4.5, 5.5).y(0.0), 20.0);
+        assert_eq!(axis(-2.0, 0.0).y(0.0), 0.0);
+    }
+
+    #[test]
+    fn a_value_outside_the_span_stays_at_its_edge() {
+        assert_eq!(axis(-0.5, 0.5).y(-9.0), 20.0);
+        assert_eq!(axis(-0.5, 0.5).y(9.0), 0.0);
+        assert_eq!(axis(0.0, 1.0).y(-9.0), 20.0);
+    }
+
+    #[test]
+    fn the_area_turns_over_where_the_trace_crosses_zero() {
+        let points = [pos2(0.0, 5.0), pos2(10.0, 15.0), pos2(20.0, 15.0)];
+        let crossed = [points[0], pos2(5.0, 10.0), points[1], points[2]];
+        assert_eq!(with_crossings(&points, 10.0), crossed);
+        assert_eq!(with_crossings(&points, 20.0), points);
+    }
 }

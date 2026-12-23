@@ -57,6 +57,19 @@ its device away. Nothing moves between them.
 Its code is the best start for a panel of your own:
 [gallery/power.rs](https://github.com/vhrdtech/vhrd_egui/blob/main/ve_device/src/gallery/power.rs).
 
+## Values that can turn round
+
+A battery can take current and give it back. Give a [`ve_device::Lane`] for such a value a lower edge below zero with
+`Lane::bottom`. The lane then shows a line at zero, and the area under the trace starts at that line, so a person sees the
+direction without its colour. Pass the same span while the values move. A lane that changes its scale all the time is
+hard to read.
+
+Write the totals with `Number::amp_hours` and `Number::watt_hours`. They take coulombs and joules, and they always show
+the same number of decimals for a unit. A charge that flowed back has a minus sign.
+
+A Meter panel with both is in
+[gallery/meter.rs](https://github.com/vhrdtech/vhrd_egui/blob/main/ve_device/src/gallery/meter.rs).
+
 ## Draw the thing, not a form
 
 - Show a control as the thing it changes. A switch for power sits in the wire that it opens, and a limit is a mark on the

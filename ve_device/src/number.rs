@@ -7,10 +7,19 @@ use exact_units::{Prefix, Unit as _};
 
 /// What stands for a number that is not known.
 pub(crate) const NOTHING: &str = "–";
-/// From here on a current is in amperes and a power in watts, below in thousandths.
+/// From here on a current is in amperes and a power in watts, below in thousandths; charge and energy too.
 const WHOLE_UNIT_FROM: f64 = 1.2;
 /// The space between thousands.
 const THIN_SPACE: char = '\u{2009}';
+/// The seconds of an hour: coulombs in an ampere hour, joules in a watt hour.
+const HOUR: f64 = 3600.0;
+
+exact_units::unit! {
+    /// Charge as a battery's label gives it.
+    struct AmpereHour = "Ah" (prefixes decimal), [s 1, a 1], Exact(3600 / 1);
+    /// Energy as a battery's label gives it.
+    struct WattHour = "Wh" (prefixes decimal), [kg 1, m 2, s -2], Exact(3600 / 1);
+}
 
 /// A value written for a panel: its digits and its unit apart, so the unit keeps its place.
 ///
@@ -34,19 +43,41 @@ impl Number {
 
     /// A current in amperes: below 1.2 A in milliamperes with one decimal, from there in amperes with three.
     pub fn amps(amps: Option<f64>) -> Self {
-        if is_whole(amps) {
-            Self::of(amps, &Ampere::EXPR, Prefix::Unit, 3)
-        } else {
-            Self::of(amps, &Ampere::EXPR, Prefix::Milli, 1)
-        }
+        Self::whole_or_milli(amps, &Ampere::EXPR, 1)
     }
 
     /// A power in watts: below 1.2 W in whole milliwatts, from there in watts with three decimals.
     pub fn watts(watts: Option<f64>) -> Self {
-        if is_whole(watts) {
-            Self::of(watts, &Watt::EXPR, Prefix::Unit, 3)
+        Self::whole_or_milli(watts, &Watt::EXPR, 0)
+    }
+
+    /// A charge in coulombs, written in ampere hours: below 1.2 Ah in mAh with two decimals, from there in Ah with
+    /// three.
+    ///
+    /// ```
+    /// use ve_device::Number;
+    /// assert_eq!(Number::amp_hours(Some(45.288)).to_string(), "12.58 mAh");
+    /// ```
+    pub fn amp_hours(coulombs: Option<f64>) -> Self {
+        Self::whole_or_milli(coulombs.map(|c| c / HOUR), &AmpereHour::EXPR, 2)
+    }
+
+    /// An energy in joules, written in watt hours: below 1.2 Wh in mWh with two decimals, from there in Wh with three.
+    ///
+    /// ```
+    /// use ve_device::Number;
+    /// assert_eq!(Number::watt_hours(Some(13_449.6)).to_string(), "3.736 Wh");
+    /// ```
+    pub fn watt_hours(joules: Option<f64>) -> Self {
+        Self::whole_or_milli(joules.map(|j| j / HOUR), &WattHour::EXPR, 2)
+    }
+
+    /// `value` in `unit` with three decimals, or below 1.2 in its thousandths with `milli_decimals`.
+    fn whole_or_milli<'t>(value: Option<f64>, unit: &impl Tree<'t>, milli_decimals: u8) -> Self {
+        if value.is_some_and(|v| v.abs() >= WHOLE_UNIT_FROM) {
+            Self::of(value, unit, Prefix::Unit, 3)
         } else {
-            Self::of(watts, &Watt::EXPR, Prefix::Milli, 0)
+            Self::of(value, unit, Prefix::Milli, milli_decimals)
         }
     }
 
@@ -107,6 +138,16 @@ impl Number {
         &self.unit
     }
 
+    /// The widest unit this quantity may show, so that what stands beside it keeps its place when the prefix changes.
+    pub(crate) fn unit_room(&self) -> &str {
+        match self.unit() {
+            "Ah" => "mAh",
+            "Wh" => "mWh",
+            unit if unit.chars().count() < 2 => "mA",
+            unit => unit,
+        }
+    }
+
     /// The same quantity with its value taken away.
     pub(crate) fn unknown(&self) -> Self {
         Self {
@@ -124,10 +165,6 @@ impl std::fmt::Display for Number {
         }
         Ok(())
     }
-}
-
-fn is_whole(value: Option<f64>) -> bool {
-    value.is_some_and(|v| v.abs() >= WHOLE_UNIT_FROM)
 }
 
 /// `number` with a thin space between the thousands before its point.
@@ -161,6 +198,21 @@ mod tests {
         assert_eq!(Number::amps(Some(1.2)).to_string(), "1.200 A");
         assert_eq!(Number::amps(Some(-0.2463)).to_string(), "−246.3 mA");
         assert_eq!(Number::amps(None).to_string(), "– mA");
+    }
+
+    #[test]
+    fn a_charge_and_an_energy_change_their_unit_at_one_point_two() {
+        let charge = |ah: f64| Number::amp_hours(Some(ah * 3600.0)).to_string();
+        assert_eq!(charge(0.0), "0.00 mAh");
+        assert_eq!(charge(0.7412), "741.20 mAh");
+        assert_eq!(charge(1.25), "1.250 Ah");
+        assert_eq!(charge(-0.0214), "−21.40 mAh");
+        assert_eq!(Number::amp_hours(None).to_string(), "– mAh");
+        let energy = |wh: f64| Number::watt_hours(Some(wh * 3600.0)).to_string();
+        assert_eq!(energy(0.06387), "63.87 mWh");
+        assert_eq!(energy(3.736), "3.736 Wh");
+        assert_eq!(energy(-1.3), "−1.300 Wh");
+        assert_eq!(Number::watt_hours(None).to_string(), "– mWh");
     }
 
     #[test]

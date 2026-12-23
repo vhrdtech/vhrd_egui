@@ -1,13 +1,13 @@
 //! The parts used as a person uses them: by pointer, by keyboard and by a screen reader's names.
 
 use egui::accesskit::{Role, Toggled};
-use egui::{Event, Key, Modifiers, PointerButton, Pos2, Ui, vec2};
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, Shape, Ui, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_device::{
-    Board, BoardPart, BoardPicture, Choice, ContactBox, Dip, Kind, LimitBar, Number, PanelButton,
-    PanelCard, PanelLine, PlugContact, PlugFront, Section, State, Strip, StripSwitch, TextEntry,
-    Tick, Value, WireSwitch, WordSwitch, sign,
+    Board, BoardPart, BoardPicture, Choice, ContactBox, Dip, Kind, Lane, LimitBar, Number,
+    PanelButton, PanelCard, PanelLine, PlugContact, PlugFront, Section, State, Strip, StripSwitch,
+    TextEntry, Tick, Value, WireSwitch, WordSwitch, sign,
 };
 
 /// What a control asked for over the frames of a test.
@@ -284,6 +284,51 @@ fn a_value_keeps_its_unit_while_it_is_unknown_and_its_width_always() {
         widths.push(value.rect().width());
     }
     assert!(widths.iter().all(|w| *w == widths[0]), "{widths:?}");
+}
+
+#[test]
+fn a_total_keeps_its_width_from_mah_to_ah() {
+    let mut widths = Vec::new();
+    for (coulombs, said) in [
+        (Some(45.288), "12.58 mAh"),
+        (Some(5_148.0), "1.430 Ah"),
+        (Some(-2_160.0), "−600.00 mAh"),
+        (None, "– mAh"),
+    ] {
+        let h = harness(State::Ready, move |ui, _| {
+            let number = Number::amp_hours(coulombs);
+            ui.add(Value::new("Charge", "Since the reset", number));
+            None::<()>
+        });
+        let value = h.get_by_label("Charge");
+        assert_eq!(value.value().as_deref(), Some(said));
+        widths.push(value.rect().width());
+    }
+    assert!(widths.iter().all(|w| *w == widths[0]), "{widths:?}");
+}
+
+/// The heights of the level lines a lane of these samples paints.
+fn level_lines(samples: &'static [f32], bottom: f32) -> Vec<f32> {
+    let h = harness(State::Ready, move |ui, _| {
+        let lane = Lane::new("Current", "The last 8 s").trace(Kind::Current, samples, 0.5);
+        ui.add(lane.bottom(bottom));
+        None::<()>
+    });
+    let shapes = &h.output().shapes;
+    let level = shapes.iter().filter_map(|s| match &s.shape {
+        Shape::LineSegment { points: [a, b], .. } if a.y == b.y => Some(a.y),
+        _ => None,
+    });
+    level.collect()
+}
+
+#[test]
+fn a_lane_below_zero_keeps_its_zero_line_while_the_values_move() {
+    let small = level_lines(&[0.01, -0.02, 0.01], -0.5);
+    assert_eq!(small.len(), 1, "{small:?}");
+    assert_eq!(level_lines(&[0.4, 0.45, 0.4], -0.5), small);
+    assert_eq!(level_lines(&[-0.1, -9.0, -0.3], -0.5), small);
+    assert!(level_lines(&[0.1, 0.2, 0.1], 0.0).is_empty());
 }
 
 /// A card whose own number is the button of its head that was clicked.

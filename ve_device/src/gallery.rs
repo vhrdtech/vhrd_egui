@@ -4,11 +4,13 @@
 
 mod board;
 mod cards;
+mod meter;
 mod power;
 mod small;
 
 pub use board::{BOARD_SIZE, board};
 pub use cards::{CARDS_SIZE, cards};
+pub use meter::{METER_SIZE, meter};
 pub use power::{POWER_SIZE, power};
 pub use small::{LINES_SIZE, STRIPS_SIZE, lines, strips};
 

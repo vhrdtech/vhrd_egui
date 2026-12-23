@@ -80,9 +80,7 @@ impl Widget for Value<'_> {
         };
         let measured = look.width(ui, number.digits(), digits_font);
         let digits_width = steady_of(ui, self.base.name, measured).max(self.digits_width);
-        let unit_width = look
-            .width(ui, number.unit(), unit_font)
-            .max(look.width(ui, "mA", unit_font));
+        let unit_width = look.width(ui, number.unit_room(), unit_font);
         // the sign's room is always there: a value in trouble must not push its neighbours
         let size = vec2(
             digits_width + UNIT_GAP + unit_width + SIGN,

@@ -1,4 +1,4 @@
-//! ve_device (DEV-2): every control of a device panel in every state, and a device's panel as a card, as lines and as
+//! ve_device (DEV-2, DEV-4): every control of a device panel in every state, and a device's panel as a card, as lines and as
 //! a strip; the first of each can be tried.
 //!
 //! Run: `cargo run -p ve_demo -- --page device`
@@ -16,6 +16,7 @@ impl super::Page for Page {
             gallery::states(ui);
             gallery::cards(ui);
             gallery::power(ui);
+            gallery::meter(ui);
             gallery::lines(ui);
             gallery::strips(ui);
             gallery::board(ui);
