@@ -12,6 +12,9 @@ rust-version.workspace = true
 # Count the allocations of the callback's own CPU work per frame (`FrameStats::allocations`) when the app installs
 # `ve_alloc_count::CountingAlloc`.
 alloc-count = ["dep:ve_alloc_count"]
+# On the web, WebGL2 beside WebGPU in one bundle (GPU-9): `web::configuration` picks at start. A bundle for secure
+# pages alone leaves it out, with naga's GLSL writer.
+webgl = ["wgpu/webgl"]
 
 [dependencies]
 egui.workspace = true
@@ -24,6 +27,15 @@ ve_alloc_count = { path = "../ve_alloc_count", version = "0.82", optional = true
 # The headless harness blocks on wgpu's adapter and device requests; native only.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = "1"
+
+# egui-wgpu comes without a backend, and wgpu does not compile on the web without one (GPU-9). Shaders are WGSL.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "30", default-features = false, features = [
+  "fragile-send-sync-non-atomic-wasm",
+  "std",
+  "webgpu",
+  "wgsl",
+] }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)

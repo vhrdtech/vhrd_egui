@@ -1,5 +1,4 @@
-//! The CPU painter: the same marks as plain egui shapes, for backends without wgpu (glow, a WebGL2
-//! web build).
+//! The CPU painter: the same marks as plain egui shapes, for backends without wgpu (glow).
 
 use egui::{Color32, CornerRadius, Rect, Shape, Vec2};
 

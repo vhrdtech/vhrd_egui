@@ -7,6 +7,7 @@
 //!   once for all batches.
 //! - [`plumbing`]: what any paint callback needs: [`Target`] (the pass egui draws into), [`ScreenUniform`] and
 //!   [`COMMON_WGSL`] (points to pixels, egui's colours and rounding), [`GrowBuffer`], [`RetainedCallback`].
+//! - [`web`]: which of wgpu's web backends a page draws with, WebGPU or WebGL2, from one bundle with both.
 //! - [`headless`] (native only): a device without a window, egui frames rendered offscreen, read back and timed.
 //!
 //! Shaders stay within wgpu's downlevel WebGL2 limits: instanced vertex attributes and uniforms, no storage
@@ -25,6 +26,7 @@ pub mod plumbing;
 mod renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod trim;
+pub mod web;
 
 pub use batch::Batch;
 pub use batch::columns::{Axis, Column, ColumnStyle};

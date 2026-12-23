@@ -2499,14 +2499,15 @@ backdrop_playground`.
     monitors are assumed to show the same picture scaled to each (except hyprpaper's per-output lines); the monitor's
     physical pixel count is an estimate (the position provider's or the viewport's monitor size times
     `pixels_per_point`).
-- ✅ **BACK-3 backdrop-on-web**: `ve_backdrop` builds for the web: the shader on WebGPU, the CPU painter on WebGL2, and a
+- ✅ **BACK-3 backdrop-on-web**: `ve_backdrop` builds for the web: the shader on WebGPU and WebGL2, the CPU painter on glow, and a
   still mode for hosts that repaint on data.
   - A web crate (PLT-9): only its `glass` feature is native (wallpaper files, Hyprland sockets), and it is cfg'd off on
     wasm32.
   - Shader on WebGPU: with `--features wgpu` on wasm32 the crate gives wgpu its WebGPU backend (a wasm32 target section
     in `ve_backdrop/Cargo.toml`: `fragile-send-sync-non-atomic-wasm`, `std`, `webgpu`, `wgsl`, as a dash's WebGPU bundle
     has it; no naga WebGL path), since the workspace takes egui-wgpu without default features and egui-wgpu 0.36 does
-    not compile on the web without a backend. A WebGL2 bundle uses `--no-default-features` and the CPU painter.
+    not compile on the web without a backend. With `--features webgl` the shader runs on WebGL2 too (GPU-9); a glow
+    bundle uses `--no-default-features` and the CPU painter.
   - Gate: `just check-wasm` clippies `ve_backdrop` twice (`--no-default-features`, `--features wgpu`);
     `ve_backdrop/clippy.toml` has the web crates' disallowed-methods list; the native-only `wallpaper` and `hyprland`
     modules and the kittests carry an allow.
@@ -2850,6 +2851,15 @@ no app's types. First user: eventfull's lanes (event glyphs, series envelopes). 
   - Code: `batch/mod.rs`, `renderer.rs` (the moves buffer, slot 0 all zero), `moved_px` in `shapes.wgsl` and `columns.wgsl`.
   - Tests: `tests/it/render.rs` (`a_moved_paint_draws_the_same_picture_elsewhere_from_one_upload`,
     `a_moved_paint_moves_columns_and_the_painter_s_clip_cuts_it`, `a_moved_paint_moves_by_whole_pixels`).
+- 🚧 **GPU-9 web-backend-choice**: one web bundle with WebGPU and WebGL2; the page, a setting or `?renderer=` picks.
+  - Feature `webgl` of `ve_gpu` and `ve_backdrop` adds wgpu's WebGL2 backend; without it a bundle holds WebGPU alone.
+  - `web::Choice` (`Auto`, `WebGpu`, `WebGl`; `from_query`, `from_word`), `web::configuration` for eframe's
+    `WebOptions::wgpu_options`, `web::in_use` for the name of the backend that runs.
+  - `Auto`: WebGPU on a secure page with an adapter, else WebGL2. A forced backend that is missing fails the start.
+  - The device asks for textures up to 8192 pixels a side, less where the adapter has less.
+  - Code: `ve_gpu/src/web.rs`. Tests: its unit tests; `tests/it/shaders.rs` translates ve_backdrop's shader to WebGL2;
+    `just check-wasm` checks both bundles.
+  - Left: `ve_demo` has no web build that shows the backend in use.
 
 ## App chrome (`CHR`)
 
