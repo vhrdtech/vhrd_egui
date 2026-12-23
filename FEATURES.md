@@ -1510,6 +1510,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Play with a double tip asks `TransportAsk::Stretch`; it is green while such a play runs (`TransportState::stretch`).
   - Two jump keys take the place of rewind: `Back` and `Next`. `Back` clicked with Shift asks `Rewind`.
   - The host decides what a recording is and when a key is off; the pictures are as large as play's.
+  - With less room than it needs, the display with no run gives up its spare width before it goes.
   - Code: `ve_theme/src/transport/`. Tests: `ve_theme/tests/ui/transport.rs`, snapshots `transport_page_*`.
     Refs: P2482#23dec-1818.
 ## Widget frame (`FRM`)

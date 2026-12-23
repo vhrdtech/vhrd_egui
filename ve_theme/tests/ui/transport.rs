@@ -156,6 +156,18 @@ fn little_room_drops_the_display_and_keeps_the_keys() {
     }
 }
 
+/// With no run, a display short of room is as wide as its word, then goes.
+#[test]
+fn an_empty_display_gives_up_its_spare_room() {
+    let mut state = stopped();
+    state.playhead = None;
+    let full = bar(state.clone(), f32::INFINITY).state().width;
+    let short = bar(state.clone(), full - 1.0).state().width;
+    let gone = bar(state, short - 1.0).state().width;
+    assert!(short < full, "{short} of {full}");
+    assert!(gone < short - 50.0, "the display went: {gone} of {short}");
+}
+
 fn page(theme: Theme, name: &str) {
     let mut gallery = TransportGallery::default();
     let mut h = Harness::builder()

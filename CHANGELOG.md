@@ -27,6 +27,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `TransportState` and `TransportWords`: `rewind` is gone; `stretch`, `back` and `next` are new (THM-69).
 - **Breaking:** `TransportAsk` gains `Stretch`, `Back` and `Next`; `Rewind` is the jump back clicked with Shift (THM-69).
 - eventfull, Scopewright: give `back` where `rewind` was and handle the new asks (THM-69).
+- `Transport::room`: a display with no run narrows to its word before it goes (THM-69).
 
 ### Fixed
 

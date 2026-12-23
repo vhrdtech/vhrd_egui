@@ -86,7 +86,7 @@ impl Plan {
         );
         let padded = |text: f32| (text + 2.0 * DISPLAY_PAD).ceil() + LINE;
         let full = padded(text).max(DISPLAY_MIN + LINE);
-        let time = t.state.playhead.map_or(full, |p| {
+        let time = t.state.playhead.map_or(padded(text), |p| {
             padded(measure(player_clock(p.length_s.max(p.at_s))))
         });
         let room = t.room - speed.1;
