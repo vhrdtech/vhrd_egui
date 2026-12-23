@@ -1,6 +1,6 @@
 //! The widgets as the chrome's body (`ve_shell::Body`): a desk of tiles per owner and page (WID-15,
-//! WID-20), the page shown in the centre, the OS windows of every desk, the frames' menu picks, the Debug window's tile sections, the widget
-//! actions.
+//! WID-20), the page shown in the centre, the OS windows of every desk, the frames' menu picks, the Debug window's
+//! tile sections, the widget actions.
 
 use egui::Ui;
 use egui_tiles::TileId;

@@ -515,8 +515,8 @@ impl Shell {
         self.state.desks.0.remove(owner);
     }
 
-    /// Whether `page` of the owner in front holds no widget: never shown and with an empty fresh layout, or all closed. An app shows
-    /// such a page's empty state by giving it as a place without `Tab::body`.
+    /// Whether `page` of the owner in front holds no widget: never shown and with an empty fresh layout, or all
+    /// closed. An app shows such a page's empty state by giving it as a place without `Tab::body`.
     pub fn is_page_empty(&self, page: &str) -> bool {
         match self.state.desks.get(&self.page.owner, page) {
             Some(desk) => desk.widgets.is_empty(),
@@ -524,8 +524,8 @@ impl Shell {
         }
     }
 
-    /// The open widgets of `page` of the owner in front, in the order they were opened: tiles, floating windows and other OS windows
-    /// alike. An app view is one too ([`Widget::app_view`]).
+    /// The open widgets of `page` of the owner in front, in the order they were opened: tiles, floating windows and
+    /// other OS windows alike. An app view is one too ([`Widget::app_view`]).
     pub fn page_widgets(&self, page: &str) -> impl Iterator<Item = &dyn Widget> {
         self.state
             .desks
@@ -633,9 +633,9 @@ impl Shell {
         self.chrome.trim_with(ctx, level, &mut body)
     }
 
-    /// The shell's arrangement: every owner's and page's widgets with their seeds and frame state, and their tile trees in
-    /// the main and the other OS windows. Not the chrome (theme, panels, bars). It carries no scope: any shell of
-    /// the app takes it with [`Self::arrange`].
+    /// The shell's arrangement: every owner's and page's widgets with their seeds and frame state, and their tile
+    /// trees in the main and the other OS windows. Not the chrome (theme, panels, bars). It carries no scope: any
+    /// shell of the app takes it with [`Self::arrange`].
     pub fn arrangement(&self) -> Result<serde_json::Value, ArrangementError> {
         Ok(serde_json::to_value(&self.state)?)
     }
@@ -725,9 +725,9 @@ impl Shell {
         Ok(())
     }
 
-    /// Close the widgets `keep` does not keep, of every owner, on every page and in every OS window (CHR-66): `keep` as for
-    /// [`Self::arrangement_of`]. Closing does not ask: a widget that is busy ([`Widget::is_closeable`]) is closed
-    /// too unless `keep` keeps it. Emptied containers and tabs go; a page left empty stays empty.
+    /// Close the widgets `keep` does not keep, of every owner, on every page and in every OS window (CHR-66): `keep`
+    /// as for [`Self::arrangement_of`]. Closing does not ask: a widget that is busy ([`Widget::is_closeable`]) is
+    /// closed too unless `keep` keeps it. Emptied containers and tabs go; a page left empty stays empty.
     pub fn retain(&mut self, keep: impl Fn(&dyn Widget, &[&dyn Widget]) -> bool) {
         for desk in self.state.desks.iter_mut() {
             let kept = arrange::kept(desk, &keep);

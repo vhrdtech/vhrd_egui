@@ -2783,14 +2783,15 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - A tab is a child of the root tabs container of a page's grid or of an extra OS window's grid; a root that is
     no tabs container is one tab; a floating widget, or one alone in its OS window, is a tab of its own.
     `keep(widget, tab)` gets the widget and all widgets of its tab.
-  - `Shell::arrangement_of(owner, keep)`: one owner's layout (WID-20) cut to the widgets kept, without its key. Splits keep their shares, emptied
-    containers and tabs go, extra OS windows keep only what is left, pages left empty are not in it. Reads only.
+  - `Shell::arrangement_of(owner, keep)`: one owner's layout (WID-20) cut to the widgets kept, without its key. Splits
+    keep their shares, emptied containers and tabs go, extra OS windows keep only what is left, pages left empty are
+    not in it. Reads only.
   - `Shell::arrange_beside(owner, value)`: a page the owner has no layout of takes the arrangement's as it is, splits
-    included; on a page it has, the tabs and extra OS windows are added to those open. Open widgets stay the same instances with their state, slots and OS windows; added ones get fresh slot
-    and OS window numbers and are the only ones initialised. A root split becomes the first tab of a tabs
-    container until the page is drawn (WID-18); the added tab active in the arrangement is active, else the first
-    added. An app view open on the
-    page already is not added again (views are one of each). An error changes nothing.
+    included; on a page it has, the tabs and extra OS windows are added to those open. Open widgets stay the same
+    instances with their state, slots and OS windows; added ones get fresh slot and OS window numbers and are the only
+    ones initialised. A root split becomes the first tab of a tabs container until the page is drawn (WID-18); the
+    added tab active in the arrangement is active, else the first added. An app view open on the page already is not
+    added again (views are one of each). An error changes nothing.
   - `Shell::retain(keep)`: closes the widgets not kept, without asking (a busy widget too, unless kept).
   - Code: `ve_app/src/arrange.rs`, `ve_app/src/lib.rs`. Tests: `ve_app/src/arrange.rs`,
     `ve_app/tests/ui/arrange.rs`.
