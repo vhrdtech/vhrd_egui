@@ -18,7 +18,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - **Breaking:** `ve_device::Number::of` takes the unit by value, `Number::count` a `&str` (DEV-6).
 - A `ve_device::Number` changes its prefix with a margin, so it no longer flips at the limit (DEV-6).
-- exact_units comes from its `next` branch, for `Field` (DASH-28).
+- `ve_dash` and `ve_device` need exact_units 0.2.0, for `Field` (DASH-28).
 - Buttons show one card on hover; the reason of one that is off follows "Off:" (THM-64).
 - **Breaking:** `ve_theme::transport::KeyText` has a field `key`; build it with `KeyText::new` (THM-64).
 
