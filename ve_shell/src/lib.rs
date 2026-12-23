@@ -75,6 +75,7 @@ mod slots;
 mod state;
 mod storage;
 mod view;
+mod window_frames;
 mod windows;
 
 ve_i18n::locales!();
@@ -103,6 +104,7 @@ pub use view::{
     TRACKPAD_SPEED_DEFAULT, ViewSettings, WHEEL_SPEED_DEFAULT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET,
     scale_label,
 };
+pub use window_frames::{WindowFrames, WindowRecorder};
 
 use std::time::Duration;
 
@@ -522,6 +524,8 @@ pub struct Shell {
     palette_at: Option<Anchor>,
     /// The keys of the app's other OS windows (WID-24).
     shortcuts: Shortcuts,
+    /// The frames of the app's other OS windows (PLT-21).
+    frames: WindowFrames,
     /// The app's actions fired outside [`Self::show_with`], for [`Self::take_fired`] or the next frame's output.
     fired_apart: Vec<Fired>,
     /// The Debug window's Memory section: a trim asked for, the last report.
@@ -582,6 +586,7 @@ impl Shell {
             resume.give_pressure(pressure, ctx);
         }
         let repaint = RepaintOwner::new(ctx);
+        let frames = WindowFrames::new(&perf, options.process.clone(), repaint.repainter());
         Self {
             options,
             state,
@@ -595,6 +600,7 @@ impl Shell {
             palette: PaletteState::default(),
             palette_at: None,
             shortcuts: Shortcuts::new(repaint.repainter()),
+            frames,
             fired_apart: Vec::new(),
             memory: memory::Memory::default(),
             resume,
@@ -664,6 +670,7 @@ impl Shell {
         }
         let rec = (drawn && self.perf.recording()).then(|| self.perf.recorder.clone());
         body.logic(rec.as_ref());
+        self.frames.drain(&mut self.perf.process);
         self.shortcuts.publish(&self.actions);
         self.run_pressed(ctx, body);
     }
@@ -723,6 +730,12 @@ impl Shell {
     /// [`WindowShortcuts`] of it on its thread.
     pub fn shortcuts(&self) -> Shortcuts {
         self.shortcuts.clone()
+    }
+
+    /// What the recorder of another OS window of the app follows and where it reports: the window makes a
+    /// [`WindowRecorder`] of it on its thread.
+    pub fn window_frames(&self) -> WindowFrames {
+        self.frames.clone()
     }
 
     /// The app's actions fired since the last frame by keys pressed in its other windows. They are in the next
@@ -791,7 +804,8 @@ impl Shell {
         &self.perf.recorder
     }
 
-    /// The frames that took [`ProcessSettings::stall_after`] or longer, oldest first (CHR-28).
+    /// The frames that took [`ProcessSettings::stall_after`] or longer, oldest first (CHR-28), those of the app's other
+    /// OS windows with their titles.
     pub fn stalls(&self) -> impl Iterator<Item = &Stall> {
         self.perf.process.stalls().iter()
     }
@@ -814,7 +828,7 @@ impl Shell {
         self.rehearsal.take_finished()
     }
 
-    /// The performance numbers to show, held at the readout's rate ([`ShellOptions::readout`]).
+    /// The performance numbers of the main window to show, held at the readout's rate ([`ShellOptions::readout`]).
     pub fn readout(&self) -> &Shown {
         self.perf.readout.shown()
     }

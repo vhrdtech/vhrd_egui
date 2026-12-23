@@ -142,7 +142,13 @@ pub(crate) fn bottom_bar(
     let frame = shell
         .options
         .frame_readout
-        .then(|| frame_item(shell.perf.readout.shown()));
+        .then(|| match shell.frames.focused() {
+            Some(other) => frame_item(&other.shown, Some(&other.title)),
+            None => {
+                let name = shell.frames.has_windows().then_some("the main window");
+                frame_item(shell.perf.readout.shown(), name)
+            }
+        });
     let Shell {
         state,
         jobs,
@@ -174,16 +180,17 @@ pub(crate) fn bottom_bar(
 }
 
 /// The frame time: the median CPU time per frame of the last tick, `warn` past the budget, `crit` past twice
-/// the budget; "idle" once frames stopped.
-fn frame_item(shown: &ve_basics::perf::Shown) -> Item {
+/// the budget; "idle" once frames stopped. `window`: whose numbers they are, when there are several.
+fn frame_item(shown: &ve_basics::perf::Shown, window: Option<&str>) -> Item {
     let budget = shown.budget.as_secs_f64() * 1000.0;
     let ms = shown.cpu.as_secs_f64() * 1000.0;
     let value = match shown.idle {
         Some(_) => "idle".to_owned(),
         None => format!("{ms:.1} ms"),
     };
+    let of = window.map(|w| format!(" of {w}")).unwrap_or_default();
     let item = Item::readout("frame", "frame", value, FRAME_CHARS).hover(format!(
-        "CPU time per frame, the median of the last tick; the budget is {budget:.1} ms"
+        "CPU time per frame{of}, the median of the last tick; the budget is {budget:.1} ms"
     ));
     if shown.idle.is_some() || budget <= 0.0 || ms <= budget {
         item

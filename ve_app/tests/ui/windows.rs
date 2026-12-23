@@ -33,6 +33,15 @@ fn pad(name: &str) -> Box<Pad> {
     })
 }
 
+/// What a pad counts into its window's recorder each time it is drawn.
+fn counter(name: &str) -> &'static str {
+    match name {
+        "left" => "pad.left",
+        "right" => "pad.right",
+        _ => "pad.other",
+    }
+}
+
 #[typetag::serde]
 impl Widget for Pad {
     fn init(&mut self, _cx: &Context) {
@@ -51,6 +60,9 @@ impl Widget for Pad {
         let body = ui.allocate_response(ui.available_size(), egui::Sense::hover());
         let label = format!("{} body", self.name);
         body.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, &label));
+        if let Some(rec) = ve_basics::perf::recorder(ui.ctx()) {
+            rec.count(counter(&self.name), 1);
+        }
     }
 }
 
@@ -151,6 +163,16 @@ impl Bench {
 
     fn is_shown(&self, name: &str) -> bool {
         self.h.query_by_label(&format!("{name} body")).is_some()
+    }
+
+    /// How often the pad was drawn, as the main window's recorder knows.
+    fn drawn_in_main(&self, name: &str) -> u64 {
+        let shell = self.shell.borrow();
+        let rec = shell.recorder();
+        let mut counters = Vec::new();
+        rec.counters(rec.last(std::time::Duration::from_secs(60)), &mut counters);
+        let of = counters.iter().find(|c| *c.name == *counter(name));
+        of.map_or(0, |c| c.total)
     }
 
     fn save(&mut self) -> &'static crate::MemStorage {
@@ -308,4 +330,18 @@ fn a_widget_comes_back_from_another_window() {
     bench.h.run();
     assert!(bench.pads().iter().all(|(_, n)| *n == 0));
     assert!(bench.is_shown(&away) || bench.is_shown(other(&away)));
+}
+
+/// They share the test's egui context, which holds the main window's recorder between their frames.
+#[test]
+fn each_window_s_frames_go_into_its_own_recorder() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    let stays = other(&away);
+    let before = [stays, &away].map(|n| bench.drawn_in_main(n));
+    for _ in 0..3 {
+        bench.h.step();
+    }
+    assert_eq!(bench.drawn_in_main(stays), before[0] + 3);
+    assert_eq!(bench.drawn_in_main(&away), before[1]);
 }

@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use egui::{Align2, Context as EguiContext, Ui, ViewportCommand};
 use serde_json::Value;
@@ -18,7 +19,7 @@ use ve_native::{
     ImeEchoFilter, WindowApp, WindowCx, WindowFrame, WindowHandle, WindowKey, Windows,
 };
 use ve_pinch::Pinch;
-use ve_shell::{Shortcuts, WindowShortcuts};
+use ve_shell::{Shortcuts, WindowFrames, WindowRecorder, WindowShortcuts};
 use ve_theme::Tone;
 use ve_widget::context::Context;
 use ve_widget::{Widget, WidgetInfo};
@@ -89,6 +90,7 @@ pub(crate) struct Common {
     pub(crate) is_persisted: bool,
     pub(crate) messages: Messages,
     shortcuts: Shortcuts,
+    frames: WindowFrames,
     /// The main window's look, and how often it changed.
     seen: Mutex<Look>,
     look: AtomicU64,
@@ -113,6 +115,7 @@ pub(crate) struct Parts<'a> {
     pub(crate) is_persisted: bool,
     pub(crate) messages: &'a Messages,
     pub(crate) shortcuts: Shortcuts,
+    pub(crate) frames: WindowFrames,
 }
 
 impl Common {
@@ -128,6 +131,7 @@ impl Common {
             is_persisted: parts.is_persisted,
             messages: parts.messages.clone(),
             shortcuts: parts.shortcuts,
+            frames: parts.frames,
             seen: Mutex::new(Look::of(parts.main)),
             look: AtomicU64::new(0),
             owners: Mutex::default(),
@@ -533,6 +537,7 @@ struct DeskWindow {
     ime: ImeEchoFilter,
     pinch: Pinch,
     shortcuts: WindowShortcuts,
+    recorder: WindowRecorder,
     /// Nothing is here any more, or all is saved: the window closes.
     is_done: bool,
 }
@@ -544,6 +549,7 @@ impl DeskWindow {
         let look = common.look.load(Ordering::Acquire);
         ve_theme::copy_look(&common.main, ctx);
         let shortcuts = WindowShortcuts::new(common.shortcuts.clone(), ctx);
+        let recorder = WindowRecorder::new(common.frames.clone());
         let behavior = Behavior::new(
             common.cx.clone(),
             common.widget_filter,
@@ -569,12 +575,19 @@ impl DeskWindow {
             ime: ImeEchoFilter::new(),
             pinch: pinch(cx),
             shortcuts,
+            recorder,
             is_done: false,
         }
     }
 
     fn common(&self) -> &Arc<Common> {
         &self.share.0.common
+    }
+
+    fn title(&self) -> String {
+        let common = self.common();
+        let app = state::window_title(&common.app_name, &lock(&self.share.0.rooms).title);
+        ve_frame::window_title(self.here, &app)
     }
 
     fn close(&mut self, window: &WindowFrame<'_>) {
@@ -785,9 +798,11 @@ impl DeskWindow {
         let mut picked = Vec::new();
         let moves = self.desk.widgets.moves(None);
         let cx = self.common().cx.clone();
+        let rec = self.recorder.recorder();
+        self.behavior.recorder = rec.cloned();
         let mut shared = Shared {
             cx: &cx,
-            rec: None,
+            rec,
             behavior: &mut self.behavior,
             views: &mut NoViews,
             moves: &moves,
@@ -819,6 +834,42 @@ impl DeskWindow {
                 egui::Frame::popup(ui.style()).show(ui, |ui| ui.label(text));
             });
         ui.ctx().request_repaint_after_secs((until - now) as f32);
+    }
+
+    /// One pass of its ui.
+    fn pass(&mut self, ui: &mut Ui, window: &mut WindowFrame<'_>) {
+        // Only the first pass of a frame sees the request, a discarded one too.
+        let is_asked = ui.input(|i| i.viewport().close_requested());
+        self.shortcuts.take(ui.ctx());
+        let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
+        let mut picked = egui::CentralPanel::default()
+            .frame(panel)
+            .show(ui, |ui| self.draw(ui))
+            .inner;
+        self.draw_said(ui);
+        if let Some(id) = self.desk.widgets.alone_in(self.here) {
+            self.desk.widgets.keep_window(ui.ctx(), id);
+        }
+        if is_asked {
+            // Each closes as from its own menu, with the same question.
+            let held = self.desk.widgets.iter();
+            picked.extend(held.map(|s| (s.id, FrameAction::Close)));
+        }
+        for (id, action) in picked {
+            self.apply(ui.ctx(), id, action);
+        }
+        self.open_picked();
+        if self.leave() {
+            self.is_done = true;
+            if !is_asked {
+                self.close(window);
+            }
+            return;
+        }
+        if is_asked {
+            window.keep_open();
+        }
+        self.tell(ui.ctx());
     }
 }
 
@@ -855,41 +906,18 @@ impl WindowApp for DeskWindow {
     }
 
     fn ui(&mut self, ui: &mut Ui, window: &mut WindowFrame<'_>) {
-        // Only the first pass of a frame sees the request, a discarded one too.
-        let is_asked = ui.input(|i| i.viewport().close_requested());
         if self.is_done {
             return;
         }
-        self.shortcuts.take(ui.ctx());
-        let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
-        let mut picked = egui::CentralPanel::default()
-            .frame(panel)
-            .show(ui, |ui| self.draw(ui))
-            .inner;
-        self.draw_said(ui);
-        if let Some(id) = self.desk.widgets.alone_in(self.here) {
-            self.desk.widgets.keep_window(ui.ctx(), id);
-        }
-        if is_asked {
-            // Each closes as from its own menu, with the same question.
-            let held = self.desk.widgets.iter();
-            picked.extend(held.map(|s| (s.id, FrameAction::Close)));
-        }
-        for (id, action) in picked {
-            self.apply(ui.ctx(), id, action);
-        }
-        self.open_picked();
-        if self.leave() {
-            self.is_done = true;
-            if !is_asked {
-                self.close(window);
-            }
-            return;
-        }
-        if is_asked {
-            window.keep_open();
-        }
-        self.tell(ui.ctx());
+        let ctx = ui.ctx().clone();
+        self.recorder.begin(
+            &ctx,
+            &self.title(),
+            window.cpu_usage().map(Duration::from_secs_f32),
+            Some(&|| window.refresh_hz()),
+        );
+        self.pass(ui, window);
+        self.recorder.end(&ctx);
     }
 
     fn raw_input(&mut self, _ctx: &EguiContext, input: &mut egui::RawInput) {

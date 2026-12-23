@@ -354,6 +354,7 @@ impl Shell {
             is_persisted: app.chrome.options().persist,
             messages: app.chrome.messages(),
             shortcuts: app.chrome.shortcuts(),
+            frames: app.chrome.window_frames(),
         })));
         app
     }

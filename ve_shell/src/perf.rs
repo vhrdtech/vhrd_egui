@@ -409,6 +409,8 @@ mod process_tests {
     #[test]
     fn a_stall_prints_as_one_line_with_its_scopes() {
         let stall = crate::process::Stall {
+            seq: 1,
+            window: None,
             at_ns: 0,
             cpu: Duration::from_micros(54_250),
             faults: ve_os::Faults {
@@ -466,6 +468,8 @@ mod process_tests {
         let started = crate::process::started_in(&in_flight, Duration::from_millis(70));
         assert_eq!(started, ["scan", "open"]);
         let stall = crate::process::Stall {
+            seq: 1,
+            window: None,
             at_ns: 0,
             cpu: Duration::from_millis(60),
             faults: ve_os::Faults::default(),
