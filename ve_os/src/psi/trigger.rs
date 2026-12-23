@@ -219,12 +219,30 @@ struct Source {
     averages: Option<PathBuf>,
 }
 
-/// Memory pressure, watched by a thread. Dropping it stops the thread.
+/// Memory pressure, watched by a thread. Dropping it stops and joins the thread.
 pub struct Watcher {
     shared: Arc<Shared>,
-    /// Its other end is in the thread's poll set: dropping this one hangs it up.
     #[cfg(unix)]
-    _stop: Option<UnixStream>,
+    running: Option<Running>,
+}
+
+/// The thread and what stops it.
+#[cfg(unix)]
+struct Running {
+    /// Its other end is in the thread's poll set: dropping this one hangs it up.
+    stop: UnixStream,
+    thread: std::thread::JoinHandle<()>,
+}
+
+#[cfg(unix)]
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        if let Some(Running { stop, thread }) = self.running.take() {
+            drop(stop);
+            // A panic of the thread was printed where it happened.
+            drop(thread.join());
+        }
+    }
 }
 
 impl Watcher {
@@ -279,13 +297,13 @@ impl Watcher {
             shared.update(|s| s.failure = Some(why));
             Self {
                 shared,
-                _stop: None,
+                running: None,
             }
         };
         if sources.is_empty() {
             return Self {
                 shared,
-                _stop: None,
+                running: None,
             };
         }
         let (stop, stopped) = match UnixStream::pair() {
@@ -297,9 +315,9 @@ impl Watcher {
             .name("ve_os pressure".to_owned())
             .spawn(move || listen(&thread_shared, &stopped, sources, slots, read_every));
         match spawned {
-            Ok(_) => Self {
+            Ok(thread) => Self {
                 shared,
-                _stop: Some(stop),
+                running: Some(Running { stop, thread }),
             },
             Err(e) => failed(shared, format!("no thread: {e}")),
         }
@@ -343,7 +361,7 @@ impl Watcher {
                 return (
                     Self {
                         shared,
-                        _stop: None,
+                        running: None,
                     },
                     FakePsi { stream: None },
                 );
@@ -617,6 +635,18 @@ mod tests {
             matches!(pressure.snapshot().sources[0].watch, Watch::Closed(_))
         });
         assert!(!pressure.snapshot().watching());
+    }
+
+    #[test]
+    fn a_dropped_watcher_joins_its_thread_and_frees_the_wake() {
+        let (pressure, _fake) = Watcher::fake(Duration::from_secs(3600));
+        let kept = Arc::new(());
+        let wake = Arc::downgrade(&kept);
+        pressure.set_wake(move || {
+            let _used = &kept;
+        });
+        drop(pressure);
+        assert!(wake.upgrade().is_none());
     }
 
     /// The real files on this machine, when the kernel has PSI: arming works or says why.

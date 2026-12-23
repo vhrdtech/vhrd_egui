@@ -12,7 +12,7 @@
 //! and gives up after [`RehearsalSettings::record_limit`].
 
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
 use crate::cgroup::{Cgroup, CgroupError, Reclaimed};
@@ -310,6 +310,8 @@ pub struct Rehearsal {
     settings: RehearsalSettings,
     phases: Receiver<Phase>,
     phase: Phase,
+    /// Its drop ends the thread's wait; a reclaim that runs is not cut short, so the thread is not joined.
+    _stop: SyncSender<()>,
 }
 
 /// The rehearsal's thread: sends each phase and wakes the host.
@@ -317,16 +319,23 @@ struct Worker<W> {
     settings: RehearsalSettings,
     phases: SyncSender<Phase>,
     wake: W,
+    /// Hangs up when the host drops the rehearsal.
+    stopped: Receiver<()>,
 }
 
 impl<W: Fn()> Worker<W> {
     fn set(&self, phase: Phase) {
         // A frame while the pages go out or stay out would fault them back before the switch-back.
         let wake = !matches!(phase, Phase::Reclaiming | Phase::Holding(_));
-        // The host dropped the rehearsal: nobody is left to tell, the thread runs to its end.
+        // The host dropped the rehearsal: nobody is left to tell.
         if self.phases.send(phase).is_ok() && wake {
             (self.wake)();
         }
+    }
+
+    /// Waits `time`; `false` as soon as the host dropped the rehearsal.
+    fn wait(&self, time: Duration) -> bool {
+        self.stopped.recv_timeout(time) == Err(RecvTimeoutError::Timeout)
     }
 
     fn run(&self) {
@@ -342,13 +351,16 @@ impl<W: Fn()> Worker<W> {
             }
         };
         self.set(Phase::Settling);
-        std::thread::sleep(self.settings.settle);
+        if !self.wait(self.settings.settle) {
+            return;
+        }
         self.set(Phase::Reclaiming);
         match target.reclaim(&self.settings) {
             Ok(r) => {
                 self.set(Phase::Holding(r));
-                std::thread::sleep(self.settings.hold);
-                self.set(Phase::Woken(r));
+                if self.wait(self.settings.hold) {
+                    self.set(Phase::Woken(r));
+                }
             }
             Err(e) => self.set(Phase::Failed(e)),
         }
@@ -361,10 +373,12 @@ impl Rehearsal {
     /// while reclaiming and holding, where a frame would fault the pages back in.
     pub fn start(settings: RehearsalSettings, wake: impl Fn() + Send + 'static) -> Self {
         let (tx, phases) = sync_channel(PHASES_MAX);
+        let (stop, stopped) = sync_channel(1);
         let worker = Worker {
             settings,
             phases: tx,
             wake,
+            stopped,
         };
         let spawned = std::thread::Builder::new()
             .name("ve_os rehearsal".to_owned())
@@ -377,6 +391,7 @@ impl Rehearsal {
             settings,
             phases,
             phase,
+            _stop: stop,
         }
     }
 
@@ -587,6 +602,21 @@ mod tests {
         assert!(phase.is_done());
     }
 
+    #[test]
+    fn a_dropped_rehearsal_ends_the_wait() {
+        let (tx, _phases) = sync_channel(PHASES_MAX);
+        let (stop, stopped) = sync_channel(1);
+        let worker = Worker {
+            settings: RehearsalSettings::default(),
+            phases: tx,
+            wake: || {},
+            stopped,
+        };
+        assert!(worker.wait(Duration::ZERO), "the time passed");
+        drop(stop);
+        assert!(!worker.wait(Duration::from_secs(3600)));
+    }
+
     /// A frame while the pages are out would fault them back: the host is not woken for those phases.
     #[test]
     fn the_host_is_not_woken_while_the_pages_go_out() {
@@ -596,6 +626,7 @@ mod tests {
             settings: RehearsalSettings::default(),
             phases: tx,
             wake: || wakes.set(wakes.get() + 1),
+            stopped: sync_channel(1).1,
         };
         let r = Reclaim {
             reclaimed: Reclaimed::All,

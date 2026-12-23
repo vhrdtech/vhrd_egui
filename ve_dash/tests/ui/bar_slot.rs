@@ -117,3 +117,21 @@ fn a_folded_slot_keeps_its_widgets() {
     h.run();
     assert_eq!(h.state().picks, 1);
 }
+
+/// BAS-20: a job and a message list held by a thread wake the bar's window and never keep its context.
+#[test]
+fn the_handles_of_a_bar_never_keep_the_context() {
+    let h = harness(900.0);
+    let kept = std::sync::Arc::new(());
+    let context = std::sync::Arc::downgrade(&kept);
+    h.ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
+    let owner = ve_basics::RepaintOwner::new(&h.ctx);
+    let messages = h.state().messages.clone();
+    let job = h.state().jobs.start("Copy");
+    drop(h);
+    assert!(context.upgrade().is_some(), "the owner keeps it");
+    drop(owner);
+    assert!(context.upgrade().is_none());
+    job.set(0.5);
+    messages.push(ve_dash::Message::new(ve_theme::Tone::Good, "closed"));
+}

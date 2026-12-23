@@ -31,7 +31,7 @@ impl Pinch {
     pub fn start(cc: &eframe::CreationContext<'_>) -> Self {
         let steps = Arc::new(Mutex::new(Steps::default()));
         #[cfg(target_os = "linux")]
-        let reader = wayland::Reader::start(cc, Arc::clone(&steps), cc.egui_ctx.clone());
+        let reader = wayland::Reader::start(cc, Arc::clone(&steps));
         #[cfg(not(target_os = "linux"))]
         let _ = cc;
         Self {

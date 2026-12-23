@@ -121,7 +121,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `ve_demo/tests/it/style_book/`. A part that changes its look gets `just book-pictures` in the same commit.
 - `ve_basics/` — build info, non-selectable labels, hover cross-reference highlight, the fold for the rest of a
   cut list (`FoldRest`), a draft with bounded undo (`Draft`), startup crash guard, the worker's snapshot for
-  `ui()` (`snapshot.rs`), calls as `im_promise` promises with the panel's `Feed` and `status` (`calls/`), the
+  `ui()` (`snapshot.rs`), the wake of the window from a thread (`repaint.rs`: a thread holds a `Repainter`, never an
+  `egui::Context`; BAS-20), calls as `im_promise` promises with the panel's `Feed` and `status` (`calls/`), the
   frame recorder (`perf/`: the `FrameRecorder` trait, the ring behind it in `ring/`, its reads in `ring/read.rs`).
   `ve_basics_benchmarks/` measures what the recorder costs; `ve_alloc_count/` is the counting allocator, one of the
   crates with unsafe code (the workspace forbids it).

@@ -2,14 +2,19 @@
 //!
 //! [`Look::setup`] replaces [`crate::setup`] in an app that follows the desktop: it installs the fonts and the
 //! styles, and while the source is [`ColorSource::Desktop`] a thread reads omarchy's `colors.toml` once a
-//! second and re-applies the styles when it changed, so a theme switch shows at once. The thread ends with the
-//! last clone of the `Look`. The web has no desktop theme: there the file is never read and no thread starts,
+//! second and re-applies the styles when it changed, so a theme switch shows at once. The last clone of the `Look`
+//! ends the thread as it goes; the thread never keeps the egui context alive. The web has no desktop theme: there the file is never read and no thread starts,
 //! so [`ColorSource::Desktop`] gives the brand colours.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::mpsc::Sender;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
 
 use egui::{Color32, Theme};
+use ve_basics::{RepaintOwner, Repainter};
 
 use crate::{ColorSource, DesktopColors, Tokens};
 
@@ -47,14 +52,46 @@ struct Inner {
     missing: Option<String>,
     /// The file's text as last read, to tell a change.
     last: Option<String>,
-    watching: bool,
+}
+
+/// The desktop theme's state, which the thread shares with the [`Look`].
+#[derive(Debug)]
+struct State(Mutex<Inner>);
+
+/// The thread that follows the file; dropped, it is stopped and joined.
+#[derive(Debug)]
+struct Follower {
+    /// Its drop ends the thread's wait.
+    stop: Option<Sender<()>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for Follower {
+    fn drop(&mut self) {
+        drop(self.stop.take());
+        if let Some(thread) = self.thread.take()
+            && thread.join().is_err()
+        {
+            log::warn!("ve_theme: the desktop theme's thread panicked");
+        }
+    }
+}
+
+/// What the clones of a [`Look`] share; the thread has only the state and a [`Repainter`].
+#[derive(Debug)]
+struct Shared {
+    state: Arc<State>,
+    /// The thread, while the source is the desktop's. Before the owner, so it ends first.
+    follower: Mutex<Option<Follower>>,
+    owner: RepaintOwner,
 }
 
 /// The app's look: fonts, the dark and light styles from a [`ColorSource`], and the desktop theme followed
-/// live. Transient: keep it beside the app (cloning shares it); save only the [`ColorSource`].
+/// live. Transient: keep it beside the app (cloning shares it) and drop it on the UI thread; save only the
+/// [`ColorSource`].
 #[derive(Clone, Debug)]
 pub struct Look {
-    inner: Arc<Mutex<Inner>>,
+    shared: Arc<Shared>,
 }
 
 impl Look {
@@ -74,17 +111,20 @@ impl Look {
         crate::install_fonts(ctx);
         ctx.options_mut(|o| o.fallback_theme = Theme::Dark);
         let look = Self {
-            inner: Arc::new(Mutex::new(Inner {
-                source,
-                path,
-                desktop: None,
-                missing: None,
-                last: None,
-                watching: false,
-            })),
+            shared: Arc::new(Shared {
+                state: Arc::new(State(Mutex::new(Inner {
+                    source,
+                    path,
+                    desktop: None,
+                    missing: None,
+                    last: None,
+                }))),
+                follower: Mutex::new(None),
+                owner: RepaintOwner::new(ctx),
+            }),
         };
         look.reload(ctx);
-        look.watch(ctx);
+        look.watch();
         look
     }
 
@@ -96,8 +136,8 @@ impl Look {
     /// Switch the source and re-apply the styles.
     pub fn set_source(&self, ctx: &egui::Context, source: ColorSource) {
         self.lock().source = source;
-        self.apply(ctx);
-        self.watch(ctx);
+        self.shared.state.apply(ctx);
+        self.watch();
     }
 
     /// The desktop theme as last read, if there is one.
@@ -107,10 +147,8 @@ impl Look {
 
     /// Read the desktop theme's file again now and re-apply the styles if it changed.
     pub fn reload(&self, ctx: &egui::Context) {
-        let path = self.lock().path.clone();
-        let text = path.as_deref().map(read);
-        if self.take(text) {
-            self.apply(ctx);
+        if self.shared.state.read_again() {
+            self.shared.state.apply(ctx);
         }
     }
 
@@ -182,8 +220,44 @@ impl Look {
         })
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.shared.state.lock()
+    }
+
+    /// Have the thread that follows the file while the source is the desktop's, and only then.
+    fn watch(&self) {
+        let wanted = {
+            let inner = self.lock();
+            inner.source == ColorSource::Desktop && inner.path.is_some()
+        };
+        let mut follower = self
+            .shared
+            .follower
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if !wanted {
+            *follower = None;
+        } else if follower.is_none() {
+            match follow(
+                Arc::clone(&self.shared.state),
+                self.shared.owner.repainter(),
+            ) {
+                Ok(started) => *follower = Some(started),
+                Err(e) => log::warn!("ve_theme: can't follow the desktop theme: {e}"),
+            }
+        }
+    }
+}
+
+impl State {
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Read the file again; whether anything changed.
+    fn read_again(&self) -> bool {
+        let path = self.lock().path.clone();
+        self.take(path.as_deref().map(read))
     }
 
     /// Take the file's text (`Err`: why there is none); whether anything changed.
@@ -219,54 +293,35 @@ impl Look {
         light.apply(ctx, Theme::Light);
         ctx.request_repaint();
     }
+}
 
-    /// Start the thread that follows the file, once, while the source is the desktop's.
-    fn watch(&self, ctx: &egui::Context) {
-        {
-            let mut inner = self.lock();
-            if inner.watching || inner.source != ColorSource::Desktop || inner.path.is_none() {
-                return;
-            }
-            inner.watching = true;
-        }
-        if let Err(e) = follow(Arc::downgrade(&self.inner), ctx.clone()) {
-            log::warn!("ve_theme: can't follow the desktop theme: {e}");
-            self.lock().watching = false;
+/// The thread that reads the file once a [`POLL`] until its [`Follower`] is dropped.
+#[cfg(not(target_arch = "wasm32"))]
+fn follow(state: Arc<State>, repainter: Repainter) -> std::io::Result<Follower> {
+    let (stop, stopped) = channel();
+    let thread = std::thread::Builder::new()
+        .name("ve_theme desktop".into())
+        .spawn(move || poll(&state, &repainter, &stopped))?;
+    Ok(Follower {
+        stop: Some(stop),
+        thread: Some(thread),
+    })
+}
+
+/// The thread's loop: ends as soon as the other end of `stopped` is dropped.
+#[cfg(not(target_arch = "wasm32"))]
+fn poll(state: &State, repainter: &Repainter, stopped: &Receiver<()>) {
+    while stopped.recv_timeout(POLL) == Err(RecvTimeoutError::Timeout) {
+        // The file is read before the context is borrowed, so the UI thread never waits for the disk.
+        if state.read_again() {
+            repainter.with_context(|ctx| state.apply(ctx));
         }
     }
 }
 
-/// The thread that reads the file once a [`POLL`] while the `Look` lives and its source is the desktop's.
-#[cfg(not(target_arch = "wasm32"))]
-fn follow(weak: Weak<Mutex<Inner>>, ctx: egui::Context) -> std::io::Result<()> {
-    // Not built for the web.
-    #[allow(clippy::disallowed_methods)]
-    std::thread::Builder::new()
-        .name("ve_theme desktop".into())
-        .spawn(move || {
-            loop {
-                #[allow(clippy::disallowed_methods)]
-                std::thread::sleep(POLL);
-                let Some(inner) = weak.upgrade() else {
-                    return;
-                };
-                let look = Look { inner };
-                {
-                    let mut i = look.lock();
-                    if i.source != ColorSource::Desktop {
-                        i.watching = false;
-                        return;
-                    }
-                }
-                look.reload(&ctx);
-            }
-        })
-        .map(drop)
-}
-
 /// The web has no threads to follow a file with.
 #[cfg(target_arch = "wasm32")]
-fn follow(_weak: Weak<Mutex<Inner>>, _ctx: egui::Context) -> std::io::Result<()> {
+fn follow(_state: Arc<State>, _repainter: Repainter) -> std::io::Result<Follower> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
         NO_FILE,
@@ -359,6 +414,29 @@ mod tests {
             look.status()
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// BAS-20: a dropped look ends its thread at once, and the thread never keeps the context.
+    #[test]
+    fn a_dropped_look_ends_its_thread_and_leaves_no_context() {
+        let ctx = egui::Context::default();
+        let kept = Arc::new(());
+        let context = Arc::downgrade(&kept);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
+        let missing = std::env::temp_dir().join("ve_theme_no_such_colors.toml");
+        let look = Look::setup_with_path(&ctx, ColorSource::Desktop, Some(missing));
+        let clone = look.clone();
+        let state = Arc::downgrade(&look.shared.state);
+        assert_eq!(state.strong_count(), 2, "the look and its thread");
+        look.set_source(&ctx, ColorSource::Brand);
+        assert_eq!(state.strong_count(), 1, "nothing to follow, no thread");
+        look.set_source(&ctx, ColorSource::Desktop);
+        assert_eq!(state.strong_count(), 2, "followed again");
+        drop((ctx, look));
+        assert!(context.upgrade().is_some(), "the clone goes on");
+        drop(clone);
+        assert!(context.upgrade().is_none());
+        assert!(state.upgrade().is_none(), "the thread was joined");
     }
 
     #[test]

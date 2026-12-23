@@ -42,7 +42,7 @@
 //!     #[cfg(target_os = "linux")]
 //!     place: None,
 //! };
-//! let releases = SelfManaged::start(config, settings, || { /* ctx.request_repaint() */ });
+//! let releases = SelfManaged::start(config, settings, || { /* repainter.repaint(), a ve_basics::Repainter */ });
 //! // each frame: UpdateBar::new(&releases, &relaunch).show(ui);
 //! // once the window has drawn and the self-check passed:
 //! releases.mark_good();

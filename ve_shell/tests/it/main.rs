@@ -13,6 +13,7 @@ mod badge;
 mod body;
 mod calls;
 mod chrome;
+mod closing;
 mod doc_tabs;
 mod nav;
 mod palette;

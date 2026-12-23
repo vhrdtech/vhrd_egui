@@ -7,6 +7,7 @@ use std::thread::JoinHandle;
 
 use raw_window_handle::{HasDisplayHandle as _, RawDisplayHandle};
 use rustix::event::{EventfdFlags, PollFd, PollFlags};
+use ve_basics::{RepaintOwner, Repainter};
 use wayland_backend::client::{Backend, WaylandError};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_pointer, wl_registry, wl_seat};
@@ -23,15 +24,16 @@ pub(crate) struct Reader {
     stop: Arc<OwnedFd>,
     /// The thread; taken by the drop.
     thread: Option<JoinHandle<()>>,
+    /// Owns the context the thread wakes, so the thread never does.
+    _owner: RepaintOwner,
 }
 
 impl Reader {
-    /// Starts reading the pinches of the window of `cc` into `steps`, each step waking `ctx`; none off Wayland or
+    /// Starts reading the pinches of the window of `cc` into `steps`, each step waking its context; none off Wayland or
     /// where the thread did not start.
     pub(crate) fn start(
         cc: &eframe::CreationContext<'_>,
         steps: Arc<Mutex<Steps>>,
-        ctx: egui::Context,
     ) -> Option<Self> {
         let RawDisplayHandle::Wayland(handle) = cc.display_handle().ok()?.as_raw() else {
             return None;
@@ -44,7 +46,7 @@ impl Reader {
             reason = "winit's display is shared by its raw pointer, the one way a second queue reaches it"
         )]
         unsafe {
-            Self::on_display(handle.display.as_ptr(), steps, ctx)
+            Self::on_display(handle.display.as_ptr(), steps, &cc.egui_ctx)
         }
     }
 
@@ -61,13 +63,15 @@ impl Reader {
     unsafe fn on_display(
         display: *mut std::ffi::c_void,
         steps: Arc<Mutex<Steps>>,
-        ctx: egui::Context,
+        ctx: &egui::Context,
     ) -> Option<Self> {
         // SAFETY: as the caller promises
         let backend = unsafe { Backend::from_foreign_display(display.cast()) };
         let conn = Connection::from_backend(backend);
         let stop = Arc::new(rustix::event::eventfd(0, EventfdFlags::CLOEXEC).ok()?);
         let stop_seen = Arc::clone(&stop);
+        let owner = RepaintOwner::new(ctx);
+        let repainter = owner.repainter();
         let thread = std::thread::Builder::new()
             .name("ve_pinch".into())
             .spawn(move || {
@@ -76,7 +80,7 @@ impl Reader {
                     &stop_seen,
                     State {
                         steps,
-                        ctx,
+                        repainter,
                         pointer: None,
                         pinch: None,
                         gestures: None,
@@ -89,6 +93,7 @@ impl Reader {
         Some(Self {
             stop,
             thread: Some(thread),
+            _owner: owner,
         })
     }
 }
@@ -157,7 +162,7 @@ struct State {
     /// The zoom made, shared with the [`crate::Pinch`].
     steps: Arc<Mutex<Steps>>,
     /// Woken by each step, so the frame that takes it comes.
-    ctx: egui::Context,
+    repainter: Repainter,
     /// The seat's pointer, once it has one.
     pointer: Option<wl_pointer::WlPointer>,
     /// The pointer's pinch.
@@ -252,7 +257,7 @@ impl Dispatch<zwp_pointer_gesture_pinch_v1::ZwpPointerGesturePinchV1, ()> for St
             Event::Begin { .. } => state.steps(Steps::begin),
             Event::Update { scale, .. } => {
                 state.steps(|s| s.update(scale));
-                state.ctx.request_repaint();
+                state.repainter.repaint();
             }
             Event::End { .. } => state.steps(Steps::end),
             _ => {}
@@ -276,14 +281,19 @@ mod tests {
         }
         let own = Connection::connect_to_env().expect("the session's compositor");
         let display = own.backend().display_ptr().cast();
+        let ctx = egui::Context::default();
+        let kept = Arc::new(());
+        let context = Arc::downgrade(&kept);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
         // SAFETY: `own` keeps the display open past the reader's drop, at the end of this block
         #[expect(
             unsafe_code,
             reason = "the test shares its own connection's display, as winit's is shared"
         )]
         let reader =
-            unsafe { Reader::on_display(display, Arc::default(), egui::Context::default()) }
-                .expect("a reader");
+            unsafe { Reader::on_display(display, Arc::default(), &ctx) }.expect("a reader");
+        drop(ctx);
+        assert!(context.upgrade().is_some(), "the reader wakes it");
         std::thread::sleep(Duration::from_millis(300));
         let thread = reader.thread.as_ref().expect("the thread");
         assert!(
@@ -296,6 +306,7 @@ mod tests {
             dropped.elapsed() < Duration::from_secs(1),
             "the drop stops the thread at once"
         );
+        assert!(context.upgrade().is_none(), "nothing keeps the context");
         drop(own);
     }
 }

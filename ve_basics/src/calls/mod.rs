@@ -4,7 +4,8 @@
 //! An immediate-mode panel cannot `.await`. It holds an [`im_promise::Promise`] for each call: the app's API client
 //! makes it on an [`im_promise::Runtime`] (tokio natively, the browser's event loop on the web), the runtime runs
 //! the call, retries it after a transient error when its spec says so, and wakes egui when the answer arrives
-//! ([`im_promise::Wake::egui`]). Dropping a promise cancels its call.
+//! ([`im_promise::Wake::from_fn`] with a [`Repainter`], which never keeps the context alive).
+//! Dropping a promise cancels its call.
 //!
 //! [`Feed`] puts the two halves of a panel together: its reads, started by a [`Trigger`] ([`Refresh`], a timer on
 //! egui's clock, or the app's own), and the commands it sends, whose answers make the next read due. [`status`]
@@ -82,6 +83,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::task::{Wake, Waker};
 
+use crate::Repainter;
+
 pub use feed::{Feed, Trigger};
 pub use im_promise;
 pub use refresh::Refresh;
@@ -107,17 +110,20 @@ impl std::error::Error for Full {}
 
 /// A waker that asks `ctx` for a frame of the viewport current now: the one being drawn when called in a frame.
 ///
+/// It never keeps `ctx` alive and wakes it while a [`RepaintOwner`](crate::RepaintOwner) of it lives, as every shell
+/// has one.
+///
 /// For anything that takes a [`Waker`] to tell the UI of a change, such as a channel a panel looks into each frame.
 pub fn waker(ctx: &egui::Context) -> Waker {
     Waker::from(Arc::new(Repaint {
-        ctx: ctx.clone(),
+        repainter: Repainter::new(ctx.clone()),
         viewport: ctx.viewport_id(),
     }))
 }
 
 /// Wakes the UI: asks for the next frame of `viewport`.
 struct Repaint {
-    ctx: egui::Context,
+    repainter: Repainter,
     viewport: egui::ViewportId,
 }
 
@@ -127,7 +133,7 @@ impl Wake for Repaint {
     }
 
     fn wake_by_ref(self: &Arc<Self>) {
-        self.ctx.request_repaint_of(self.viewport);
+        self.repainter.repaint_of(self.viewport);
     }
 }
 
