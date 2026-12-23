@@ -38,6 +38,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_demo`'s tiles page: each widget shows its window's frame rate, *Sleep* makes the load slow, a 3D board (WID-24).
 - `ve_gpu::web`: one web bundle with WebGPU and WebGL2 (feature `webgl`); `?renderer=` or a setting picks (GPU-9).
 - The transport plays to the end of a recording and jumps between their starts and ends (THM-69).
+- `ve_os`: `Hyprland::own_window` follows one window by its title (OS-5).
 
 ### Changed
 
@@ -72,6 +73,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `TransportAsk` gains `Stretch`, `Back` and `Next`; `Rewind` is the jump back clicked with Shift (THM-69).
 - eventfull, Scopewright: give `back` where `rewind` was and handle the new asks (THM-69).
 - `Transport::room`: a display with no run narrows to its word before it goes (THM-69).
+- `ve_os`: one Hyprland listener per process; a window wakes only for what it read, never for a title (OS-5).
+- **Breaking:** `ve_os`: `Hyprland::connect` and `with_sockets` take a `Sync` wake (OS-5).
+- **Breaking:** `ve_shell`: `Body::action` takes the egui context (WID-25).
+- `ve_app`: *Reset layout* and *Send to another machine* leave a widget that is busy or asks first (WID-25).
 
 ### Fixed
 
@@ -85,6 +90,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve-release sign` of a release signed before says so and stops; it no longer asks or uploads again (CHR-56).
 - `ve_backdrop`: with several windows on Hyprland each glass lines up with its own window (BACK-2).
 - `ve_os`: an app counts as shown while any of its windows is, not only the one focused last (OS-5).
+- `ve_os`: a window on a monitor Hyprland does not name no longer makes the app count as hidden (OS-5).
+- `ve_os`: dropping the last `Hyprland` no longer waits for its thread (OS-5).
 
 ## [0.82.0] - 2026-12-23
 

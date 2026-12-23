@@ -45,7 +45,7 @@ impl Body for Parts {
         ui.label("The body's section");
     }
 
-    fn action(&mut self, id: &str) -> bool {
+    fn action(&mut self, _ctx: &egui::Context, id: &str) -> bool {
         let mine = id == THING;
         self.things += usize::from(mine);
         mine

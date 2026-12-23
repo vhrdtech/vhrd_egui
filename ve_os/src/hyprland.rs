@@ -16,9 +16,9 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(feature = "egui")]
 use std::sync::Weak;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -145,14 +145,12 @@ struct Subscriber {
 impl Subscriber {
     /// Whether what it reads differs between the two answers.
     fn sees(&self, before: &Answer, after: &Answer) -> bool {
-        let is_placed_alike = |search: &Search| match (
-            search.find(&before.windows),
-            search.find(&after.windows),
-        ) {
-            (Some(a), Some(b)) => a.is_placed_like(b),
-            (None, None) => true,
-            _ => false,
-        };
+        let is_placed_alike =
+            |search: &Search| match (search.find(&before.windows), search.find(&after.windows)) {
+                (Some(a), Some(b)) => a.is_placed_like(b),
+                (None, None) => true,
+                _ => false,
+            };
         let is_listed_alike = || {
             let (a, b) = (&before.windows, &after.windows);
             a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| a.is_alike(b))
@@ -221,7 +219,12 @@ impl Shared {
             if let Some(desktop) = state.answer.desktop {
                 let was_hidden = std::mem::replace(&mut state.was_hidden, !desktop.shown);
                 if was_hidden && desktop.shown {
-                    calls.extend(state.subscribers.values().filter_map(|s| s.on_shown.clone()));
+                    calls.extend(
+                        state
+                            .subscribers
+                            .values()
+                            .filter_map(|s| s.on_shown.clone()),
+                    );
                 }
             }
             let woken = state.subscribers.values();
@@ -475,9 +478,9 @@ fn for_context_on(
             _repaint: Some(repaint),
         })
     });
-    let known = owner.as_ref().map_or(Known::Absent, |o| {
-        Known::Subscribed(Arc::downgrade(o))
-    });
+    let known = owner
+        .as_ref()
+        .map_or(Known::Absent, |o| Known::Subscribed(Arc::downgrade(o)));
     ctx.data_mut(|d| d.insert_temp(id, known));
     owner.map(|owner| Hyprland { owner })
 }
@@ -811,7 +814,11 @@ mod tests {
     fn a_window_without_a_known_monitor_leaves_the_app_unknown() {
         let clients = main_and_child(1, 1).replacen(r#""monitor": 0"#, r#""monitor": 9"#, 1);
         let at = |active| answer_from(&clients, &monitor(active, 0, true), 42);
-        assert_eq!(at(1).windows.len(), 1, "the main window's place is not told");
+        assert_eq!(
+            at(1).windows.len(),
+            1,
+            "the main window's place is not told"
+        );
         assert_eq!(at(2).desktop, None, "the main window may be shown");
         let shown = at(1).desktop.map(|d| d.shown);
         assert_eq!(shown, Some(true), "one shown window is enough");
@@ -861,7 +868,8 @@ mod tests {
         assert!(child_window.find(Some("App · Window 2")).is_some());
         assert_eq!(list.0.windows().len(), 2);
 
-        let woken = || [presence, main, child, list, idle].map(|(_, n)| n.swap(0, Ordering::Relaxed));
+        let woken =
+            || [presence, main, child, list, idle].map(|(_, n)| n.swap(0, Ordering::Relaxed));
         assert_eq!(woken(), [0; 5], "reading wakes nobody");
         let dragged = both.replace("[900, 40]", "[950, 40]");
         set(&dragged, 1);
@@ -879,7 +887,11 @@ mod tests {
 
         drop(main_window);
         set(&retitled, 1);
-        assert_eq!(woken(), [1, 0, 1, 1, 0], "nobody follows the main window now");
+        assert_eq!(
+            woken(),
+            [1, 0, 1, 1, 0],
+            "nobody follows the main window now"
+        );
         drop(handles);
         let left = listener.shared.state().subscribers.len();
         assert_eq!(left, 1, "the child's glass");
@@ -947,7 +959,11 @@ mod tests {
         for answer in [hidden, Answer::default(), shown] {
             listener.shared.set(answer);
         }
-        assert_eq!(runs.load(Ordering::Relaxed), 3, "back after an unknown while");
+        assert_eq!(
+            runs.load(Ordering::Relaxed),
+            3,
+            "back after an unknown while"
+        );
     }
 
     #[test]
@@ -1224,8 +1240,7 @@ mod tests {
         let kept = Arc::new(());
         let context = Arc::downgrade(&kept);
         ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
-        let first =
-            for_context_on(&ctx, &slot, || Some(fake.sockets.clone())).expect("connects");
+        let first = for_context_on(&ctx, &slot, || Some(fake.sockets.clone())).expect("connects");
         let second = for_context_on(&ctx, &slot, || panic!("connected already")).expect("known");
         assert!(Arc::ptr_eq(&first.owner, &second.owner));
         let (mut stream, _) = fake.events.accept().expect("the listener connects");
@@ -1249,7 +1264,10 @@ mod tests {
         let first = for_context_on(&a, &slot, || Some(fake.sockets.clone())).expect("connects");
         let second = for_context_on(&b, &slot, || panic!("connected already")).expect("shared");
         assert!(Arc::ptr_eq(&first.owner.listener, &second.owner.listener));
-        assert!(!Arc::ptr_eq(&first.owner, &second.owner), "each has its wake");
+        assert!(
+            !Arc::ptr_eq(&first.owner, &second.owner),
+            "each has its wake"
+        );
         drop((first, second));
         let again = for_context_on(&a, &slot, || Some(fake.sockets.clone()));
         assert!(again.is_some(), "a new one after the last handle went");

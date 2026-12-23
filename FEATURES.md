@@ -497,10 +497,11 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_app/src/windows.rs`. Tests: `ve_app/tests/ui/windows.rs`; on threads, with a slow widget in the second
     window, `ve_native_fixture` (`src/shell.rs`); the demo: `ve_demo/tests/it/tiles.rs`, `app.rs`.
 - ✅ **WID-25 ask-before-close**: a widget can take its closing over and ask first, such as one whose work still runs.
-  - `Widget::close_asked` is called by the X of its tile or tab, its menu's Close and its OS window's close button.
+  - `Widget::close_asked` is called by the X of its tile or tab, its menu's Close and *Send to another machine*, its OS
+    window's close button and *View → Reset layout*, which puts the default widgets beside those that stay.
     `true`: it stays, its tab comes to the front, and it asks in its own `ui`. The app closes it with `Shell::retain`.
-  - A widget that is not closeable is not asked. Quit asks as before (WID-9).
-  - Code: `body::close` in `ve_app/src/body.rs`. Tests: `ve_app/tests/ui/windows.rs`.
+  - A widget that is not closeable is not asked. A busy one is not sent or reset either. Quit asks as before (WID-9).
+  - Code: `body::leaves` and `reset_page` in `ve_app/src/body.rs`. Tests: `ve_app/tests/ui/windows.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -2554,8 +2555,8 @@ backdrop_playground`.
     monitors are assumed to show the same picture scaled to each (except hyprpaper's per-output lines); the monitor's
     physical pixel count is an estimate (the position provider's or the viewport's monitor size times
     `pixels_per_point`).
-  - The glass belongs to its context (`Glass::enter`) and finds its window on Hyprland by title (`OwnWindow` in
-    `ve_backdrop/src/position.rs`); of two with one title it takes the one focused last.
+  - The glass belongs to its context (`Glass::enter`) and finds its window on Hyprland by title
+    (`Hyprland::own_window` in `ve_os`); of two with one title it takes the one focused last.
 - ✅ **BACK-3 backdrop-on-web**: `ve_backdrop` builds for the web: the shader on WebGPU and WebGL2, the CPU painter on glow, and a
   still mode for hosts that repaint on data.
   - A web crate (PLT-9): only its `glass` feature is native (wallpaper files, Hyprland sockets), and it is cfg'd off on
@@ -4096,8 +4097,9 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
   - `Tracker::update` combines them: a sure Hidden wins, a sure shown gives Shown or Background, else the idle
     rule's guess; `Change` on an edge, `next_change_in` for a wake-up, `reports` per source for the Debug window.
   - Hyprland (`hyprland.rs`, moved from ve_backdrop): the listener also says whether the window's workspace is
-    shown on a powered monitor (`Window::shown`, `focused`); `for_context` (feature `egui`) keeps one listener per
-    egui context for presence and ve_backdrop's glass; it ends with its last handle (BAS-20).
+    shown on a powered monitor (`Window::shown`, `focused`). One listener per process serves presence and
+    ve_backdrop's glass and ends with its last handle (BAS-20); `for_context` (feature `egui`) wakes a context only
+    for what it read. `Hyprland::own_window` follows one window by its title.
   - Code: `ve_os/src/presence.rs`, `ve_os/src/hyprland.rs`. Tests: unit tests on a fake clock in `presence.rs`;
     `hyprland.rs` (`shown_follows_the_workspace_power_and_group`, a fake Hyprland that switches workspaces).
   - `Hyprland::desktop` speaks for all windows of the process; `on_shown` runs when the first of them comes back.

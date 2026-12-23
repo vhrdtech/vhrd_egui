@@ -191,8 +191,9 @@ fn a_moved_board_leaves_the_gpu_of_its_last_window() {
     assert_eq!(led(&board), Some(Status::Warn));
 }
 
-/// What the board's LED says, in whichever window it is.
-fn board_led(h: &mut Harness<'_, Host<Shell>>) -> Vec<Status> {
+/// The LED of the board that is drawn, `None` without one. For a board in another window the main one is asked first about
+/// its copy, which has no GPU; the board itself comes last.
+fn board_led(h: &mut Harness<'_, Host<Shell>>) -> Option<Status> {
     let seen: Arc<Mutex<Vec<Status>>> = Arc::default();
     let sink = Arc::clone(&seen);
     h.state().app_mut().retain(move |w, _| {
@@ -204,7 +205,7 @@ fn board_led(h: &mut Harness<'_, Host<Shell>>) -> Vec<Status> {
     });
     h.run_steps(2);
     let seen = seen.lock().expect("not poisoned");
-    seen.clone()
+    seen.last().copied()
 }
 
 #[test]
@@ -221,16 +222,13 @@ fn the_board_is_drawn_by_the_gpu_in_every_window() {
             })
         });
     h.run_steps(4);
-    let good = |seen: &[Status]| !seen.is_empty() && seen.iter().all(|s| *s == Status::Good);
-    let seen = board_led(&mut h);
-    assert!(good(&seen), "{seen:?}");
+    assert_eq!(board_led(&mut h), Some(Status::Good), "in the main window");
 
     let menu = h.query_all_by_label("☰").last().expect("the board's menu");
     menu.click();
     h.run_steps(4);
     h.get_by_label("Own OS window").click();
     h.run_steps(4);
-    let seen = board_led(&mut h);
-    assert!(good(&seen), "in its own window: {seen:?}");
+    assert_eq!(board_led(&mut h), Some(Status::Good), "in its own window");
     h.get_by_label("frame rate");
 }

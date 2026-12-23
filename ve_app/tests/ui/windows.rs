@@ -17,6 +17,9 @@ use ve_native::{WindowApp, WindowFrame};
 #[derive(Serialize, Deserialize)]
 struct Pad {
     name: String,
+    /// The score the test last set, taken over by its logic: a change of what is saved, not of the title.
+    #[serde(default)]
+    score: u32,
     #[serde(skip)]
     calls: Arc<Calls>,
     /// Bytes a trim drops.
@@ -27,6 +30,7 @@ struct Pad {
 #[derive(Default)]
 struct Calls {
     inits: AtomicU32,
+    score: AtomicU32,
     moves: AtomicU32,
     /// The close requests of a pad named `asker`, which takes them all over.
     closes: AtomicU32,
@@ -35,6 +39,7 @@ struct Calls {
 fn pad(name: &str) -> Box<Pad> {
     Box::new(Pad {
         name: name.to_owned(),
+        score: 0,
         calls: Arc::default(),
         cache: 100,
     })
@@ -53,6 +58,10 @@ fn counter(name: &str) -> &'static str {
 impl Widget for Pad {
     fn init(&mut self, _cx: &Context) {
         self.calls.inits.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn logic(&mut self, _cx: &Context) {
+        self.score = self.calls.score.load(Ordering::Relaxed);
     }
 
     fn trim_bytes(&self) -> usize {
@@ -357,6 +366,16 @@ fn a_widget_comes_back_from_another_window() {
 }
 
 impl Bench {
+    fn reset_layout(&mut self) {
+        let mut shell = self.shell.borrow_mut();
+        let fired = shell
+            .actions_mut()
+            .trigger(ve_app::RESET_LAYOUT, ve_basics::actions::Source::Menu);
+        assert_eq!(fired, Ok(()), "an action of the shell");
+        drop(shell);
+        self.h.run();
+    }
+
     /// Opens `asker` as a tab behind the pad `name`.
     fn open_asker_behind(&mut self, name: &str) -> Arc<Calls> {
         let asker = pad("asker");
@@ -448,6 +467,90 @@ fn a_widget_that_asks_first_keeps_its_os_window() {
     bench.shell.borrow_mut().retain(move |w, _| !gone(w));
     bench.h.run_steps(4);
     assert_eq!(bench.pads(), left[1..], "gone with its window");
+}
+
+/// Reset layout closes widgets as a person does: one that asks first stays, in both windows (WID-25).
+#[test]
+fn a_reset_layout_keeps_what_asks_first() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    let there = bench.open_asker_behind(&away);
+    let here = bench.open_asker_behind(other(&away));
+    bench.reset_layout();
+    let closes = [&here, &there].map(|c| c.closes.load(Ordering::Relaxed));
+    assert_eq!(closes, [1, 1], "each asked once");
+    let left = [("asker", 0), ("asker", 1), ("left", 0), ("right", 0)];
+    let left = left.map(|(name, n)| (name.to_owned(), n));
+    assert_eq!(bench.pads(), left, "beside the default widgets");
+
+    let gone = is_named("asker");
+    bench.shell.borrow_mut().retain(move |w, _| !gone(w));
+    bench.h.run();
+    bench.reset_layout();
+    assert_eq!(bench.pads(), left[2..], "nothing asks: the default layout");
+}
+
+/// Sending takes a widget away too (WID-25).
+#[test]
+fn a_widget_that_asks_first_is_not_sent() {
+    let sent = Rc::default();
+    let asker = pad("asker");
+    let calls = asker.calls.clone();
+    let asker = RefCell::new(Some(asker));
+    let options = crate::options()
+        .remote(crate::Wire(Rc::clone(&sent)))
+        .default_layout(move || match asker.take() {
+            Some(asker) => Layout::Widget(asker),
+            None => Layout::Tabs(Vec::new()),
+        });
+    let mut h = crate::harness(options);
+    crate::pick(&mut h, &["Send to another machine ⏵", "bench PC"]);
+    h.run();
+    assert_eq!(calls.closes.load(Ordering::Relaxed), 1, "asked once");
+    assert!(sent.borrow().is_empty(), "not sent");
+    assert_eq!(h.state().widgets().count(), 1, "it stays");
+}
+
+/// What another window tells the main one must not keep it awake (WID-24).
+#[test]
+fn a_window_that_told_all_rests() {
+    let mut bench = Bench::new(None);
+    bench.send_one_away();
+    // The main window's readout draws both every quarter second, so the other one asks again in most frames, but not in
+    // those in which it told all.
+    let is_asking = |bench: &Bench| {
+        let causes = bench.h.ctx.repaint_causes();
+        causes
+            .iter()
+            .any(|c| c.file.ends_with("ve_app/src/windows.rs"))
+    };
+    let mut asked = Vec::new();
+    for _ in 0..12 {
+        bench.h.step();
+        asked.push(is_asking(&bench));
+    }
+    assert!(asked.contains(&false), "it always wants another frame");
+}
+
+/// While hidden only its logic runs, on a clock that stands (WID-24).
+#[test]
+fn a_hidden_window_tells_what_its_logic_changed() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    let calls = bench.open_asker_behind(&away);
+    calls.score.store(7, Ordering::Relaxed);
+    let ctx = bench.h.ctx.clone();
+    let mut frame = eframe::Frame::_new_kittest();
+    for _ in 0..2 {
+        let app = bench.h.state_mut();
+        let _output = ctx.run_logic(&egui::RawInput::default(), |ctx| {
+            eframe::App::logic(app, ctx, &mut frame);
+        });
+    }
+    let shell = bench.shell.borrow();
+    let asker = shell.widgets().find(|w| name_of(*w) == "asker");
+    let json = serde_json::to_value(asker.expect("told of")).expect("a pad serializes");
+    assert_eq!(json["score"], 7);
 }
 
 /// They share the test's egui context, which holds the main window's recorder between their frames.

@@ -111,9 +111,8 @@ fn a_rehearsal_reports_its_outcome_and_closes_the_window() {
         .build_eframe(move |cc| {
             cc.egui_ctx.add_plugin(counted);
             Host::new(cc, move |window| {
-                App::with_options(window, options, Some(Key::Bits), no_socket()).rehearse_swap(
-                    Box::new(move |o| report.borrow_mut().push(o.to_string())),
-                )
+                App::with_options(window, options, Some(Key::Bits), no_socket())
+                    .rehearse_swap(Box::new(move |o| report.borrow_mut().push(o.to_string())))
             })
         });
     let deadline = Instant::now() + Duration::from_secs(30);

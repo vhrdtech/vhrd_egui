@@ -474,8 +474,9 @@ pub trait Body {
     /// Sections of the Debug window, above egui's own.
     fn debug(&mut self, _ui: &mut Ui) {}
 
-    /// Run a fired action that is not the shell's; `false` hands it on to the app in [`ShellOutput::fired`].
-    fn action(&mut self, _id: &str) -> bool {
+    /// Run a fired action that is not the shell's; `false` hands it on to the app in [`ShellOutput::fired`]. `_ctx`
+    /// draws the shell.
+    fn action(&mut self, _ctx: &egui::Context, _id: &str) -> bool {
         false
     }
 
@@ -1302,7 +1303,7 @@ impl Shell {
                 // Picked in the palette itself, which closed on the pick.
                 PALETTE_ACTION if fired.source == Source::Palette => {}
                 PALETTE_ACTION => self.palette.toggle(anchor),
-                id if body.action(id) => {}
+                id if body.action(ctx, id) => {}
                 _ => app.push(fired),
             }
         }

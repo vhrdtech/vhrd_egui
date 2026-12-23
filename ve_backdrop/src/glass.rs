@@ -796,7 +796,8 @@ mod frame_tests {
              "focusHistoryID": 1},
             {"address": "0xb", "title": "Scope", "pid": 42, "at": [900, 0], "size": [400, 300], "monitor": 0,
              "focusHistoryID": 0}]"#;
-        const MONITORS: &str = r#"[{"id": 0, "width": 1920, "height": 1080, "x": 0, "y": 0, "scale": 1.0}]"#;
+        const MONITORS: &str =
+            r#"[{"id": 0, "width": 1920, "height": 1080, "x": 0, "y": 0, "scale": 1.0}]"#;
 
         let dir = std::env::temp_dir().join(format!("ve_backdrop_own_{}", std::process::id()));
         // one left by a run that was killed

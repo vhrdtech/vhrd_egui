@@ -208,6 +208,8 @@ struct Room {
     told: u64,
     /// What the main window asks of it, for its next pass.
     rules: Vec<Rule>,
+    /// Every widget is to close, as from its own menu.
+    is_reset: bool,
     /// The level, and the number of the trim ([`Trims`]).
     trim: Option<(TrimLevel, u64)>,
 }
@@ -381,6 +383,14 @@ impl MainShare {
             } else {
                 room.rules.push(rule.clone());
             }
+        }
+        self.wake_all();
+    }
+
+    /// Asks every other window to close its widgets, each as from its own menu.
+    pub(crate) fn close_widgets(&self) {
+        for room in lock(&self.0.0.rooms).by_number.values_mut() {
+            room.is_reset = true;
         }
         self.wake_all();
     }
@@ -590,6 +600,8 @@ struct DeskWindow {
     look: u64,
     told: Part,
     told_at: f64,
+    /// When its logic last ran, by egui's clock.
+    logic_at: f64,
     /// Why something did not happen, and until when it shows.
     said: Option<(String, f64)>,
     ime: ImeEchoFilter,
@@ -634,6 +646,7 @@ impl DeskWindow {
             look,
             told: Part::default(),
             told_at: f64::NEG_INFINITY,
+            logic_at: f64::NEG_INFINITY,
             said: None,
             ime: ImeEchoFilter::new(),
             pinch: pinch(cx),
@@ -699,16 +712,25 @@ impl DeskWindow {
 
     /// Does what the main window asked of all windows.
     fn obey(&mut self, ctx: &EguiContext) {
-        let (rules, trim) = {
+        let (rules, is_reset, trim) = {
             let mut rooms = lock(&self.share.0.rooms);
             match rooms.by_number.get_mut(&self.here.0) {
-                Some(room) => (std::mem::take(&mut room.rules), room.trim.take()),
+                Some(room) => (
+                    std::mem::take(&mut room.rules),
+                    std::mem::take(&mut room.is_reset),
+                    room.trim.take(),
+                ),
                 None => return,
             }
         };
         for rule in rules {
             let kept = arrange::kept(&self.desk, &*rule);
             arrange::cut(&mut self.desk, &kept);
+        }
+        if is_reset {
+            for id in self.desk.widgets.iter().map(|s| s.id).collect::<Vec<_>>() {
+                self.close_widget(ctx, id);
+            }
         }
         if let Some((level, serial)) = trim {
             self.trim(ctx, level, serial);
@@ -749,6 +771,28 @@ impl DeskWindow {
         ctx.request_repaint();
     }
 
+    fn close_widget(&mut self, ctx: &EguiContext, id: SlotId) {
+        if let Err(why) = body::close(&mut self.desk, id, self.behavior.views, ctx) {
+            self.say(ctx, Tone::Warn, why);
+        }
+    }
+
+    /// Leaves the widget `id` for `machine`, unless it is busy or asks first; the main window sends it.
+    fn send(&mut self, ctx: &EguiContext, id: SlotId, machine: String) {
+        match body::leaves(&mut self.desk, id, self.behavior.views, ctx) {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(why) => return self.say(ctx, Tone::Warn, why),
+        }
+        match self.desk.widgets.parcel(id, body::pack) {
+            Ok(parcel) => self.share.0.docks.dispatch(id, machine, parcel),
+            Err(e) => {
+                let text = format!("Widget not sent to {machine}: {e}");
+                self.say(ctx, Tone::Crit, text);
+            }
+        }
+    }
+
     /// Carries out a pick of a widget's menu, or of this window's close button.
     fn apply(&mut self, ctx: &EguiContext, id: SlotId, action: FrameAction) {
         // What the main window asked goes first: a widget to be closed does not escape to another window.
@@ -756,19 +800,8 @@ impl DeskWindow {
         match self.desk.widgets.apply(id, action) {
             Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
             Applied::Opened(viewport) => self.share.open(viewport, None),
-            Applied::Close => {
-                if let Err(why) = body::close(&mut self.desk, id, self.behavior.views, ctx) {
-                    self.say(ctx, Tone::Warn, why);
-                }
-            }
-            Applied::Send(machine) => match self.desk.widgets.parcel(id, body::pack) {
-                Ok(parcel) => self.share.0.docks.dispatch(id, machine, parcel),
-                Err(e) => self.say(
-                    ctx,
-                    Tone::Crit,
-                    format!("Widget not sent to {machine}: {e}"),
-                ),
-            },
+            Applied::Close => self.close_widget(ctx, id),
+            Applied::Send(machine) => self.send(ctx, id, machine),
         }
     }
 
@@ -782,8 +815,19 @@ impl DeskWindow {
         body::open_in(&mut self.desk, widget, parent, self.here);
     }
 
+    /// Tells the other windows what is here, before the ui. A hidden window has no ui and its clock stands: it tells
+    /// each time it runs, at most ten times a second.
+    fn tell_in_logic(&mut self, ctx: &EguiContext) {
+        let now = ctx.input(|i| i.time);
+        if now <= self.logic_at {
+            self.told_at = now;
+        }
+        self.logic_at = now;
+        self.tell(ctx);
+    }
+
     /// Tells the other windows what is here: at once when a widget came, went or changed its title, else at most once
-    /// in [`TELL_SECS`].
+    /// in [`TELL_SECS`]. What waits for its turn wakes the window once more; after that it rests.
     fn tell(&mut self, ctx: &EguiContext) {
         let views = self.behavior.views;
         let is_news = self.desk.widgets.publish(|w| {
@@ -791,8 +835,10 @@ impl DeskWindow {
             (title, w.is_closeable())
         });
         let now = ctx.input(|i| i.time);
-        if !is_news && now - self.told_at < TELL_SECS {
-            ctx.request_repaint_after_secs(TELL_SECS as f32);
+        let since = now - self.told_at;
+        // At the same time again it is the ui after its logic: what that drew counts too.
+        if !is_news && since > 0.0 && since < TELL_SECS {
+            ctx.request_repaint_after_secs((TELL_SECS - since) as f32);
             return;
         }
         self.told_at = now;
@@ -981,7 +1027,7 @@ impl WindowApp for DeskWindow {
         if self.leave() {
             self.close(window);
         } else {
-            self.tell(ctx);
+            self.tell_in_logic(ctx);
         }
     }
 

@@ -2,7 +2,7 @@
 //! WID-20), the page shown in the centre, the OS windows of every desk, the frames' menu picks, the Debug window's
 //! tile sections, the widget actions.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use egui::{Context as EguiContext, Ui};
@@ -22,7 +22,7 @@ use crate::tiles::{self, Behavior, Drawn, Pass, Seat};
 use crate::views::{View, ViewTable, Views};
 use crate::widget_menu::Pick;
 use crate::windows::{Common, MainShare};
-use crate::{LOGIC_SCOPE, RESET_LAYOUT, actions, debug};
+use crate::{LOGIC_SCOPE, RESET_LAYOUT, actions, arrange, debug};
 
 /// A menu pick of this frame, with the desk it belongs to.
 struct Picked {
@@ -277,10 +277,10 @@ impl Body for Tiles<'_> {
         debug::debug(ui, &mut desk.tree, &mut desk.widgets, self.behavior);
     }
 
-    fn action(&mut self, id: &str) -> bool {
+    fn action(&mut self, ctx: &EguiContext, id: &str) -> bool {
         let page = self.page.clone();
         if id == RESET_LAYOUT {
-            self.reset_page();
+            self.reset_page(ctx);
             return true;
         }
         if let Some(key) = actions::opened_view(id) {
@@ -501,10 +501,41 @@ impl Tiles<'_> {
         }
     }
 
-    /// The page shown back to its fresh layout: its widgets closed, the default ones opened again.
-    fn reset_page(&mut self) {
-        self.state.desks.remove(self.page);
-        desk(&mut self.state.desks, self.layouts, self.cx, self.page);
+    /// The page shown back to its fresh layout: its widgets closed, each as from its own menu, the default ones opened
+    /// again. Those that stay, busy or to ask first, keep their places; the default ones come beside them.
+    fn reset_page(&mut self, ctx: &EguiContext) {
+        let views = self.behavior.views;
+        let desk = desk(&mut self.state.desks, self.layouts, self.cx, self.page);
+        let mut stay = BTreeSet::new();
+        for slot in desk.widgets.iter_mut() {
+            match may_go(slot.widget.as_mut(), views, ctx) {
+                Ok(true) => {}
+                Ok(false) => {
+                    stay.insert(slot.id);
+                }
+                Err(why) => {
+                    stay.insert(slot.id);
+                    self.messages.push(Message::new(Tone::Warn, why));
+                }
+            }
+        }
+        let others = desk.share.as_ref().filter(|_| !desk.copies.is_empty());
+        if let Some(share) = others {
+            share.close_widgets();
+        } else if stay.is_empty() {
+            self.state.desks.remove(self.page);
+            self.desk_of(&self.page.clone());
+            return;
+        }
+        arrange::cut(desk, &stay);
+        let fresh = Desk::new(self.page, self.layouts);
+        let scope = self.layouts.scope.as_deref();
+        let name = self.page.desk_name();
+        arrange::add_beside(desk, fresh, scope, &name, |w| w.init(self.cx));
+        for id in stay {
+            bring_forward(desk, id);
+        }
+        ctx.request_repaint();
     }
 
     /// The desk of `page`, made when it is new.
@@ -559,6 +590,14 @@ impl Tiles<'_> {
                 let Some(remote) = self.remote.as_deref_mut() else {
                     return;
                 };
+                match leaves(desk, id, self.behavior.views, ctx) {
+                    Ok(true) => {}
+                    Ok(false) => return,
+                    Err(why) => {
+                        self.messages.push(Message::new(Tone::Warn, why));
+                        return;
+                    }
+                }
                 let sent = desk.widgets.send(id, &machine, remote, pack);
                 self.messages.push(match sent {
                     Ok(()) => Message::new(Tone::Good, format!("Widget sent to {machine}")),
@@ -571,25 +610,47 @@ impl Tiles<'_> {
     }
 }
 
-/// Closes the widget `id`, unless it takes that over ([`ve_widget::Widget::close_asked`]): then it comes to the front
-/// to ask. `Err` says why a busy one stays, which its window's close button can't tell.
+/// Whether the person may take `widget` away now: not one that takes that over ([`ve_widget::Widget::close_asked`]).
+/// `Err` says why a busy one stays.
+fn may_go(
+    widget: &mut dyn ve_widget::Widget,
+    views: ViewTable,
+    ctx: &EguiContext,
+) -> Result<bool, String> {
+    if !widget.is_closeable() {
+        let title = views.title(widget);
+        return Err(format!("{} stays open: the widget is busy", title.text()));
+    }
+    Ok(!widget.close_asked(ctx))
+}
+
+/// [`may_go`] of the widget `id`; one that asks first comes to the front to do so.
+pub(crate) fn leaves(
+    desk: &mut Desk,
+    id: SlotId,
+    views: ViewTable,
+    ctx: &EguiContext,
+) -> Result<bool, String> {
+    let Some(slot) = desk.widgets.get_mut(id) else {
+        return Ok(false);
+    };
+    let is_going = may_go(slot.widget.as_mut(), views, ctx)?;
+    if !is_going {
+        bring_forward(desk, id);
+        ctx.request_repaint();
+    }
+    Ok(is_going)
+}
+
+/// Closes the widget `id`, unless it asks first. `Err` says why a busy one stays, which its window's close button
+/// can't tell.
 pub(crate) fn close(
     desk: &mut Desk,
     id: SlotId,
     views: ViewTable,
     ctx: &EguiContext,
 ) -> Result<(), String> {
-    let Some(slot) = desk.widgets.get_mut(id) else {
-        return Ok(());
-    };
-    if !slot.widget.is_closeable() {
-        let title = views.title(slot.widget.as_ref());
-        return Err(format!("{} stays open: the widget is busy", title.text()));
-    }
-    if slot.widget.close_asked(ctx) {
-        bring_forward(desk, id);
-        ctx.request_repaint();
-    } else {
+    if leaves(desk, id, views, ctx)? {
         desk.widgets.remove(id);
     }
     Ok(())

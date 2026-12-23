@@ -96,7 +96,7 @@ pub(crate) fn widget_actions(
     let reset = Action::new(RESET_LAYOUT, "Reset layout")
         .group("View")
         .order(90)
-        .help("Close every widget and open the default ones again; widget settings are lost");
+        .help("Close every widget and open the default ones again; widget settings are lost. A busy widget stays");
     std::iter::once(reset)
         .chain(
             open_widget_actions()
