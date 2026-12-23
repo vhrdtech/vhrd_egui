@@ -1,8 +1,15 @@
-//! Ctrl+V while the clipboard holds a picture (TERM-3).
+//! The keys that egui-winit swallows for the clipboard (TERM-3).
+//!
+//! # Ctrl+V while the clipboard holds a picture
 //!
 //! egui-winit takes the press of Ctrl+V for a paste. With no text on the clipboard it says nothing at all, so a
 //! program that would take the picture itself never hears of the key. The release of V still comes through. A
 //! release without a press or a paste before it is therefore such a swallowed Ctrl+V.
+//!
+//! # Copy and cut on Windows
+//!
+//! There egui-winit makes the same event of Ctrl+C and Ctrl+Insert, and of Ctrl+Shift+X and Ctrl+Shift+Delete. Only
+//! the release names the key, so such an event waits for it.
 
 use egui::{Event, Key, Modifiers};
 
@@ -60,6 +67,61 @@ impl PasteWatch {
     /// Forgets what it saw: the terminal lost the keyboard.
     pub(crate) fn reset(&mut self) {
         *self = Self::default();
+    }
+}
+
+/// What a copy or a cut turned out to be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Named {
+    /// This key with these modifiers, for the program.
+    Key(Key, Modifiers),
+    /// Ctrl+Insert: copy the selection.
+    Copy,
+}
+
+/// Keeps a copy or a cut of Windows until its key is known.
+#[derive(Debug, Default)]
+pub(crate) struct Unnamed {
+    /// The key it most likely was, and the modifiers held with it.
+    waiting: Option<(Key, Modifiers)>,
+}
+
+impl Unnamed {
+    /// Keeps a copy or a cut whose key is `likely`, [`Key::C`] or [`Key::X`]. While the key is held it comes again.
+    pub(crate) fn wait(&mut self, likely: Key, held: Modifiers) {
+        self.waiting.get_or_insert((likely, held));
+    }
+
+    /// Takes the next event: what the waiting one was, once `event` tells. Another key before the release tells
+    /// nothing, and what was typed must arrive in order: then it was the likely key.
+    pub(crate) fn takes(&mut self, event: &Event) -> Option<Named> {
+        let (likely, held) = self.waiting?;
+        let named = match event {
+            Event::Key {
+                key: Key::Insert,
+                pressed: false,
+                ..
+            } if likely == Key::C => Named::Copy,
+            Event::Key {
+                key: Key::Delete,
+                pressed: false,
+                ..
+            } if likely == Key::X => Named::Key(Key::Delete, held),
+            Event::Key {
+                key,
+                pressed: false,
+                ..
+            } if *key != likely => return None,
+            Event::Key { .. } | Event::Text(_) | Event::Paste(_) => Named::Key(likely, held),
+            _ => return None,
+        };
+        self.waiting = None;
+        Some(named)
+    }
+
+    /// Forgets it: the terminal lost the keyboard, so nobody can say what it was.
+    pub(crate) fn reset(&mut self) {
+        self.waiting = None;
     }
 }
 
