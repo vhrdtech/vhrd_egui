@@ -1442,6 +1442,9 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
 - ✅ **THM-67 even-colour-row**: dots, dividing lines and the wheel of a `ColorRow` stand on whole pixels with one gap.
   - The picked colour, there and in a `ColorMapRow`, has a neutral outline with room to its colour, off its neighbours.
   - Code: `ve_theme/src/menu/color_row.rs`, `Look::swatch`. Tests: `ve_theme/tests/ui/color_row.rs`.
+- ✅ **THM-68 equal-segments**: `Segments::fill_width` gives every segment one width, so two controls under each other
+  line up. A segment whose words need more keeps them whole, and the others share the rest.
+  - Code: `ve_theme/src/segments/layout.rs`. Tests: `ve_theme/tests/ui/segments.rs`.
 
 ## Widget frame (`FRM`)
 

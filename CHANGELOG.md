@@ -39,6 +39,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_theme`: `SegmentLook` has a `focus`, the colour of the keyboard's ring (THM-65).
 - The ring of the keyboard focus is thin and neutral, and a mouse click shows none, in every widget (THM-65).
 - `StopSlider` and `LevelBar` move only by their handle; the slider's value opens a list of its stops (THM-66).
+- `Segments::fill_width` gives every segment one width; one with longer words keeps them whole (THM-68).
 - `ve_theme`: a list's scroll bar, a picked row's icon and a changed setting are neutral, not red (THM-62).
 - `ve_theme`: the menus' tool buttons that are on have neutral ink and a thin red lower edge (THM-62).
 - `ve_theme`: the command palette marks matched letters in `accent`; a tag without a category is neutral (THM-62).

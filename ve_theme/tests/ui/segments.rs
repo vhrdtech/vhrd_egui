@@ -155,3 +155,51 @@ fn segments_page_dark_snapshot() {
 fn segments_page_light_snapshot() {
     page(Theme::Light, "segments_page_light");
 }
+
+/// Controls that fill one width have segments of one width, whatever their words, so two under each other line up.
+#[test]
+fn segments_that_fill_a_width_are_equally_wide() {
+    let mut h = Harness::builder()
+        .with_size(vec2(400.0, 200.0))
+        .build_ui(|ui| {
+            for (id, words) in [
+                ("start", ["Below top", "Quietest area"]),
+                ("low", ["Bottom", "Top"]),
+            ] {
+                let items = words.map(|w| (w, Segment::text(w, w)));
+                Segments::new(id)
+                    .choice(&words[0], items)
+                    .fill_width()
+                    .show(ui);
+            }
+        });
+    ve_theme::setup(&h.ctx);
+    h.run();
+    let of = |name| h.get_by_role_and_label(Role::RadioButton, name).rect();
+    let widths = ["Below top", "Quietest area", "Bottom", "Top"].map(|name| of(name).width());
+    for width in widths {
+        assert!((width - widths[0]).abs() <= 1.0, "{widths:?}");
+    }
+    assert!((of("Quietest area").left() - of("Top").left()).abs() <= 1.0);
+}
+
+/// A segment with more words than its share keeps them whole; the others share what is left.
+#[test]
+fn a_long_segment_keeps_its_words_in_a_filled_width() {
+    let long = "A name of many words here";
+    let mut h = Harness::builder()
+        .with_size(vec2(320.0, 100.0))
+        .build_ui(move |ui| {
+            let items = [long, "One", "Two"].map(|w| (w, Segment::text(w, w)));
+            Segments::new("long")
+                .choice(&"One", items)
+                .fill_width()
+                .show(ui);
+        });
+    ve_theme::setup(&h.ctx);
+    h.run();
+    let of = |name| h.get_by_role_and_label(Role::RadioButton, name).rect();
+    assert!((of("One").width() - of("Two").width()).abs() <= 1.0);
+    assert!(of(long).width() > of("One").width());
+    assert!(of(long).right() <= of("One").left() + 1.0);
+}
