@@ -89,6 +89,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_terminal`: a terminal that fills its tile no longer takes 4 points too many and makes it scroll (TERM-2).
 - A window moved to a hidden workspace no longer freezes the app and its other windows (PLT-24).
 - A window goes on when the main one was moved to a hidden workspace while nothing moved in it (PLT-24).
 - `App::logic` goes on when the last seen windows are hidden shortly after each other (PLT-24).

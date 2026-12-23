@@ -212,8 +212,16 @@ fn board_led(h: &mut Harness<'_, Host<Shell>>) -> Option<Status> {
 
 /// A shell with only the widget of `make` open.
 fn shell_of<W: Widget + 'static>(make: fn() -> W) -> Harness<'static, Host<Shell>> {
+    shell_in(vec2(1100.0, 700.0), make)
+}
+
+/// The same in a window of `size`.
+fn shell_in<W: Widget + 'static>(
+    size: egui::Vec2,
+    make: fn() -> W,
+) -> Harness<'static, Host<Shell>> {
     let mut h = Harness::builder()
-        .with_size(vec2(1100.0, 700.0))
+        .with_size(size)
         // the default renderer gives eframe no GPU
         .wgpu()
         .build_eframe(move |cc| {
@@ -240,6 +248,25 @@ fn pop_out(h: &mut Harness<'_, Host<Shell>>) {
     h.run_steps(4);
     h.get_by_label("Own OS window").click();
     h.run_steps(4);
+}
+
+#[test]
+fn the_terminal_fills_its_tile_at_every_size() {
+    let _english = crate::LANGUAGE.lock();
+    let mut h = shell_in(vec2(1100.0, 700.0), Terminal::default);
+    // Down to a tile that is lower than its least height, and back.
+    for size in [vec2(460.0, 700.0), vec2(460.0, 220.0), vec2(460.0, 700.0)] {
+        h.set_size(size);
+        h.run_steps(8);
+        let rect = screen(&h).rect();
+        assert!(rect.width() > 380.0, "as wide as {size}: {rect}");
+        if size.y > 300.0 {
+            let is_whole = rect.height() > 400.0 && rect.bottom() <= size.y;
+            assert!(is_whole, "as high as {size}: {rect}");
+            let warning = h.query_by_label("overflow warning");
+            assert!(warning.is_none(), "it fits into {size}: {rect}");
+        }
+    }
 }
 
 #[test]

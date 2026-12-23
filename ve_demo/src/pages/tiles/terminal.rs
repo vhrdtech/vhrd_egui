@@ -15,11 +15,12 @@ const INFO: WidgetInfo = WidgetInfo {
 };
 inventory::submit!(INFO);
 
-/// The screen is at most this high, points: it fills a tile, and a floating window does not grow with it.
-const SCREEN_HEIGHT_MAX: f32 = 2000.0;
+/// The least height of the screen with its row of buttons, points.
+const SCREEN_HEIGHT_LEAST: f32 = 80.0;
 
+/// The width of min is fixed, so nom starts low: the terminal fills every tile that is wider.
 fn sizes() -> SizeHints {
-    SizeHints::new([240.0, 160.0], [480.0, 260.0], [720.0, 320.0]).tall(480.0)
+    SizeHints::new([240.0, 160.0], [280.0, 260.0], [720.0, 320.0]).tall(480.0)
 }
 
 /// A page whose terminal has an id that no other has.
@@ -68,15 +69,14 @@ impl Widget for Terminal {
         self.ui_sized(ui, cx, id, Size::Nom, Height::Nom);
     }
 
-    fn ui_sized(&mut self, ui: &mut Ui, _cx: &Context, _id: Id, size: Size, height: Height) {
-        let top = ui.cursor().top();
+    fn ui_sized(&mut self, ui: &mut Ui, _cx: &Context, _id: Id, size: Size, _height: Height) {
         self.rate.ui(ui);
         if size != Size::Min {
             self.project.ui(ui);
         }
-        let above = ui.cursor().top() - top;
-        let least = (sizes().height(size, height) - above).max(80.0);
-        let high = ui.available_height().clamp(least, SCREEN_HEIGHT_MAX);
+        // A body that scrolls has no end: then as high as what is seen of it, so that it fits again.
+        let seen = ui.clip_rect().bottom() - ui.cursor().top();
+        let high = ui.available_height().min(seen).max(SCREEN_HEIGHT_LEAST);
         let space = egui::vec2(ui.available_width(), high);
         ui.allocate_ui(space, |ui| self.page.ui(ui));
     }

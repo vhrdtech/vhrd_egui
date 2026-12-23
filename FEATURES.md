@@ -4020,6 +4020,7 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - The system's CJK font is found and read on a thread of its own; until then, and without one, a box stands there.
   - `TerminalView::moved` for a view that goes to another egui context (WID-24): letters are laid out anew, clocks and
     held keys and buttons go; the place in the scrollback, the selection and the search stay.
+  - It takes exactly the space it is given, so it fills a tile without making it scroll.
   - Code: `ve_terminal/src/paint.rs`, `paint/`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
 - ✅ **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
   - Every key of the shared encoding: application cursor and keypad modes, F1 to F12, modifiers, Alt as escape, control

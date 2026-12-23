@@ -1,8 +1,8 @@
 //! The widget: size, focus, input and painter around one terminal.
 
 use egui::{
-    Color32, CursorIcon, EventFilter, Id, Response, Sense, Stroke, Tooltip, Ui, Vec2, WidgetInfo,
-    WidgetType, vec2,
+    Color32, CursorIcon, EventFilter, Id, Response, Sense, Stroke, Tooltip, Ui, UiBuilder, Vec2,
+    WidgetInfo, WidgetType, vec2,
 };
 use ve_i18n::t;
 use ve_theme::{Tip, Tokens, UiExt as _};
@@ -185,13 +185,13 @@ impl TerminalView {
         let mut link = clicked;
         if let Some(shot) = &self.shot {
             link = link.or_else(|| link_at(shot, under?, links));
-            ui.scope(|ui| {
-                ui.set_clip_rect(ui.clip_rect().intersect(rect));
-                self.paint.show(ui, shot, &frame);
-                if let Some((target, _)) = &link {
-                    underline(ui, shot, &frame, target);
-                }
-            });
+            // Not `Ui::scope`: that takes a place under the screen, and a terminal that fills its tile overflows it.
+            let mut screen = ui.new_child(UiBuilder::new().max_rect(rect));
+            screen.set_clip_rect(ui.clip_rect().intersect(rect));
+            self.paint.show(&mut screen, shot, &frame);
+            if let Some((target, _)) = &link {
+                underline(&mut screen, shot, &frame, target);
+            }
             if let Some((target, chip)) = &link {
                 card(&response, target, chip.as_ref(), shot.modes);
             }

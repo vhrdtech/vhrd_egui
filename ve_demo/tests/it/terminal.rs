@@ -464,6 +464,25 @@ fn a_program_in_a_hidden_tab_hears_once_that_the_keyboard_went() {
 }
 
 #[test]
+fn a_terminal_takes_no_more_than_its_space() {
+    let space = vec2(400.0, 200.0);
+    let terminal = SharedTerminal::new(Size::CONSOLE, Access::PROGRAM);
+    let view = TerminalView::new("tile");
+    let mut h = Harness::builder().with_size(space).build_ui_state(
+        |ui, (terminal, view, taken): &mut (SharedTerminal, TerminalView, egui::Vec2)| {
+            ui.allocate_ui(vec2(300.0, 100.0), |ui| {
+                view.show(ui, terminal, &Names);
+                *taken = ui.min_size();
+            });
+        },
+        (terminal, view, egui::Vec2::ZERO),
+    );
+    h.run_steps(3);
+    let taken = h.state().2;
+    assert!(taken.x <= 300.0 && taken.y <= 100.0, "it took {taken}");
+}
+
+#[test]
 fn a_moved_terminal_is_drawn_with_the_letters_of_its_new_window() {
     const TEXT: &str =
         "\x1b[1mbold\x1b[0m \x1b[3mitalic\x1b[0m \x1b[32mgreen\x1b[0m\r\nThe quick brown fox";
