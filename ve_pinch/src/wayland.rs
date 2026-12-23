@@ -320,7 +320,8 @@ mod tests {
         // a fresh context asks for its first frames by itself
         for ctx in [&here, &there] {
             for _ in 0..4 {
-                let _out = ctx.run_ui(egui::RawInput::default(), |_| {});
+                ctx.run_ui(egui::RawInput::default(), |_| {})
+                    .drop_without_applying_deltas();
             }
             assert!(!ctx.has_requested_repaint());
         }

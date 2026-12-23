@@ -240,9 +240,18 @@ mod tests {
         }
 
         /// A frame of the other window with a text field in it and `events`; what the window's own widgets still see.
+        /// The keys go up in the frame before: egui takes a second press without that for a repeat.
         fn draw_other(&mut self, events: Vec<Event>, is_typing: bool) -> Vec<Event> {
             let seen = Rc::new(RefCell::new(Vec::new()));
-            for events in [Vec::new(), events] {
+            let mut released = events.clone();
+            released.retain_mut(|e| match e {
+                Event::Key { pressed, .. } => {
+                    *pressed = false;
+                    true
+                }
+                _ => false,
+            });
+            for events in [released, events] {
                 let input = RawInput {
                     events,
                     ..RawInput::default()
@@ -327,7 +336,8 @@ mod tests {
     fn what_a_focused_text_field_takes_stays_in_its_window() {
         let mut bench = Bench::new();
         let enter = press(Key::Enter, Modifiers::NONE);
-        assert_eq!(bench.draw_other(vec![enter.clone()], true), [enter.clone()]);
+        let seen = bench.draw_other(vec![enter.clone()], true);
+        assert_eq!(seen, std::slice::from_ref(&enter));
         assert_eq!(bench.draw_main(), [""; 0]);
         assert!(bench.draw_other(vec![enter], false).is_empty());
         assert_eq!(bench.draw_main(), [ENTER], "without the focus it is taken");

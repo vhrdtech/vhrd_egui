@@ -284,7 +284,7 @@ fn outline(ui: &Ui, rect: Rect, stroke: Stroke, radius: CornerRadius) {
 mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    use egui::{Event, Pos2, RawInput, pos2};
+    use egui::{Event, Pos2, RawInput};
 
     use super::*;
     use crate::RepaintOwner;
@@ -355,8 +355,10 @@ mod tests {
             self.frame(Vec::new());
         }
 
+        /// egui forgets the pointer one frame after it went, and its item is dark in the one after that.
         fn leave(&mut self) {
             self.frame(vec![Event::PointerGone]);
+            self.frame(Vec::new());
             self.frame(Vec::new());
         }
 
