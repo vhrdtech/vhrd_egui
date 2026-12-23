@@ -255,7 +255,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     its window hidden (`WindowEvent::Occluded`); the next one that comes marks it seen. While the main window is
     hidden, a seen window's redraw runs the main one's frame, unpainted; with all hidden only `App::logic` runs, at
     most ten times a second.
-  - `show_window` in place of `show_viewport_immediate`: a hidden window is neither run nor painted.
+  - `show_window` in place of `show_viewport_immediate`: a hidden window is neither run nor painted (`Dock` uses it).
     A window on `show_viewport_immediate` itself goes on too, and is still painted while hidden.
   - X11, Windows and macOS: `eframe::run_native` as it is.
   - Measured on a headless sway at 60 Hz, frames a second of the main and the other window, before → after: main
@@ -1561,7 +1561,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - `Dock<W>` owns the widgets (`Slot`) and keeps each value as it is on a move: `ids(viewport, floating)` lists a
     window's grid, `show_windows` shows the floating ones as chrome-less egui `Window`s, `show_viewports` the extra
     OS windows through `show_viewport_immediate` (embedded as windows where the backend has one viewport). An
-    extra window exists while it holds a widget; closing it sends its widgets back to the main grid.
+    extra window exists while it holds a widget; closing it closes them (FRM-25).
   - A floating frame has its own size and place: popping out (`FrameState::pluck_out`) opens it on the rectangle
     it had in the grid and lifts it 10 pt for `PLUCK_SECS` (0.3 s, THM-23 easing and slow motion). A rectangle resizes by its right edge, bottom
     edge and corner, a hexagon by its right vertex, bottom face and lower right face, never below what the frame
@@ -1787,6 +1787,16 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   `ve_app` passes on. A hexagon keeps its padding.
   - Code: `ve_frame/src/frame.rs` (`body_pad`), `ve_widget/src/lib.rs`, `ve_app/src/tiles.rs`.
   - Tests: `ve_demo/tests/it/frame.rs` (`a_flush_frame_gives_its_body_the_whole_place`).
+- ✅ **FRM-25 close-closes**: closing an extra OS window closes its widgets, each as from its own ☰ menu.
+  - `Dock::show_viewports` returns a `FrameAction::Close` per widget of the closed window, docked and floating; the
+    host applies them with its other picks, so its question or undo is the same. The window stays while one is kept.
+  - `ve_app`: a busy widget (`Widget::is_closeable`) stays with its window, and a message says why.
+  - Back into the grid: the ☰ menu, or `Dock::bring_back` for a host's own command. The tooltips of the ☰ entries
+    say what closing does.
+  - The app's quit closes nothing: the windows come back at the next start.
+  - Code: `ve_frame/src/dock.rs`, `ve_frame/src/menu.rs`, `ve_app/src/body.rs`.
+  - Tests: `dock::tests` (`closing_an_os_window_asks_to_close_each_of_its_widgets`); `ve_app/tests/ui.rs`
+    (`closing_an_os_window_closes_its_widget_unless_busy`).
 - 📋 **FRM-22 drag-between-windows**: drag a tile from one OS window's grid into another's. egui_tiles drags only
   inside one `Tree`, and each OS window has a tree and a pointer of its own: the drop needs a target that the
   other viewport sees while the drag runs in the first. Today the ☰ menu moves it (FRM-7, FRM-21).

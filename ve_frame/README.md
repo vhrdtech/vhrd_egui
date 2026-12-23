@@ -74,8 +74,8 @@ sandbox puts its pin there and "Pin in place" in the menu the same way (SETL-27)
 Two things behave differently there at runtime, not just at compile time:
 
 - **`Dock::show_viewports`**: egui's multi-viewport backend doesn't exist on the web (nor in tests), so each
-  "other OS window" is shown as an embedded window inside the main one instead of a real browser window; closing
-  it still puts its widgets back into the main grid.
+  "other OS window" is shown as an embedded window inside the main one instead of a real browser window. It has no
+  close button: its widgets leave by their own menus.
 - **`ViewportCommand::CursorPosition`**: the size-switch code warps the pointer back onto a window that couldn't
   follow all the way to a screen edge; on the web (and on Wayland) the platform can't warp the pointer, so the
   command is a silent no-op and the pointer just stays where it was.

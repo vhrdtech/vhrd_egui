@@ -289,8 +289,9 @@ impl<W> Dock<W> {
         Ok(())
     }
 
-    /// Put every widget of an extra OS window back into the main grid (the window was closed).
-    pub fn close_viewport(&mut self, viewport: ViewportSlot) {
+    /// Put every widget of an extra OS window back into the main grid, for a host's own command. Closing the
+    /// window does not do this: it closes the widgets ([`Dock::show_viewports`]).
+    pub fn bring_back(&mut self, viewport: ViewportSlot) {
         for slot in &mut self.slots {
             if slot.frame.placement.viewport == viewport {
                 slot.frame.placement = Placement::default();
@@ -414,15 +415,22 @@ impl<W> Dock<W> {
     /// The extra OS windows (egui viewports), each titled `app_title · Window N`. `add` draws one window's
     /// content: its grid and, through [`Dock::show_windows`], its floating widgets; or, in a window that holds a
     /// widget alone ([`Dock::alone_in`]), that widget filling it. Where the backend has no multi-viewport (web,
-    /// tests) egui shows them as windows inside the main one. Closing an OS window puts its widgets back into
-    /// the main grid. A lone widget's window opens at the size it was drawn, and its size and place are kept
-    /// with the widget's frame state.
+    /// tests) egui shows them as windows inside the main one. A lone widget's window opens at the size it was
+    /// drawn, and its size and place are kept with the widget's frame state. In an app on
+    /// [`ve_native::run_native`] a window nobody sees is not drawn.
+    ///
+    /// Returns a [`FrameAction::Close`] for every widget of a window that was asked to close: hand them to
+    /// [`Dock::apply`] with the other picks, so each closes as from its own menu, with the same question. The
+    /// window goes with its last widget and stays while one is kept. The app's own quit asks for none, so its
+    /// windows come back at the next start.
+    #[must_use = "a window whose widgets are not closed stays open"]
     pub fn show_viewports(
         &mut self,
         ctx: &egui::Context,
         app_title: &str,
         mut add: impl FnMut(&mut Self, &mut Ui, ViewportSlot),
-    ) {
+    ) -> Vec<(SlotId, FrameAction)> {
+        let mut picked = Vec::new();
         for slot in self.viewports() {
             if slot.is_main() {
                 continue;
@@ -437,7 +445,7 @@ impl<W> Dock<W> {
                 builder = builder.with_position(pos);
             }
             let id = self.viewport_id(slot);
-            let closed = ctx.show_viewport_immediate(id, builder, |ui, class| {
+            let closed = ve_native::show_window(ctx, id, builder, |ui, class| {
                 if class == egui::ViewportClass::EmbeddedWindow {
                     add(self, ui, slot);
                     false
@@ -453,10 +461,13 @@ impl<W> Dock<W> {
                     ui.ctx().input(|i| i.viewport().close_requested())
                 }
             });
-            if closed {
-                self.close_viewport(slot);
+            if closed == Some(true) {
+                let held = self.slots.iter();
+                let held = held.filter(|s| s.frame.placement.viewport == slot);
+                picked.extend(held.map(|s| (s.id, FrameAction::Close)));
             }
         }
+        picked
     }
 
     /// Keep the size and place of the OS window a widget is alone in, as the platform reports them.
@@ -707,9 +718,59 @@ mod tests {
             FrameAction::SendToViewport(ViewportTarget::Existing(second)),
         );
         assert_eq!(dock.viewports(), [ViewportSlot::MAIN, second]);
-        dock.close_viewport(second);
+        dock.bring_back(second);
         assert_eq!(dock.viewports(), [ViewportSlot::MAIN]);
         assert_eq!(dock.ids(ViewportSlot::MAIN, false), [a, b]);
+    }
+
+    /// Shows the dock's OS windows as eframe would; those in `closing` are asked to close.
+    fn show(dock: &mut Dock<&str>, closing: &[ViewportSlot]) -> Vec<(SlotId, FrameAction)> {
+        let ctx = egui::Context::default();
+        ctx.set_embed_viewports(false);
+        egui::Context::set_immediate_viewport_renderer(|ctx, mut window| {
+            let mut input = egui::RawInput {
+                viewport_id: window.ids.this,
+                ..Default::default()
+            };
+            input.viewports = ctx.input(|i| i.raw.viewports.clone());
+            ctx.run_ui(input, |ui| (window.viewport_ui_cb)(ui))
+                .drop_without_applying_deltas();
+        });
+        let mut input = egui::RawInput::default();
+        for slot in dock.viewports() {
+            let mut info = egui::ViewportInfo::default();
+            if closing.contains(&slot) {
+                info.events.push(egui::ViewportEvent::Close);
+            }
+            input.viewports.insert(dock.viewport_id(slot), info);
+        }
+        let mut picked = Vec::new();
+        ctx.run_ui(input, |ui| {
+            picked = dock.show_viewports(ui.ctx(), "app", |_, _, _| {});
+        })
+        .drop_without_applying_deltas();
+        picked
+    }
+
+    #[test]
+    fn closing_an_os_window_asks_to_close_each_of_its_widgets() {
+        let mut dock = Dock::new();
+        let [grid, floating, alone, _main] = ["a", "b", "c", "d"].map(|w| dock.add(w));
+        let shared = ViewportSlot(1);
+        dock.apply(grid, FrameAction::SendToViewport(ViewportTarget::New));
+        let there = ViewportTarget::Existing(shared);
+        dock.apply(floating, FrameAction::SendToViewport(there));
+        dock.apply(floating, FrameAction::PopOut);
+        dock.apply(alone, FrameAction::OwnWindow);
+        assert_eq!(show(&mut dock, &[]), [], "nothing closes by itself");
+
+        let close = |id| (id, FrameAction::Close);
+        let picked = show(&mut dock, &[shared]);
+        assert_eq!(picked, [close(grid), close(floating)]);
+        assert_eq!(dock.ids(shared, false), [grid], "the host closes them");
+        assert_eq!(show(&mut dock, &[ViewportSlot(2)]), [close(alone)]);
+        // quitting closes the main window: the others are for the next start
+        assert_eq!(show(&mut dock, &[ViewportSlot::MAIN]), []);
     }
 
     #[test]

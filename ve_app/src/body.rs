@@ -330,7 +330,7 @@ fn os_windows(
     let shell_scope = shared.behavior.scope.clone();
     let scope = widgets.scope().to_owned();
     let scope = scope.as_str();
-    widgets.show_viewports(ui.ctx(), title, |widgets, ui, viewport| {
+    let closed = widgets.show_viewports(ui.ctx(), title, |widgets, ui, viewport| {
         if let Some(id) = widgets.alone_in(viewport) {
             if let Some(slot) = widgets.get_mut(id) {
                 let drawn = Drawn {
@@ -387,6 +387,7 @@ fn os_windows(
         });
         picked.extend(floating);
     });
+    picked.extend(closed);
 }
 
 impl Tiles<'_> {
@@ -453,9 +454,16 @@ impl Tiles<'_> {
         match desk.widgets.apply(id, action) {
             Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
             Applied::Close => {
-                let closeable = desk.widgets.get(id).map(|s| s.widget.is_closeable());
-                if closeable == Some(true) {
+                let Some(slot) = desk.widgets.get(id) else {
+                    return;
+                };
+                if slot.widget.is_closeable() {
                     desk.widgets.remove(id);
+                } else {
+                    // its menu's Close is off and says so; its window's close button can't
+                    let title = self.behavior.views.title(slot.widget.as_ref());
+                    let text = format!("{} stays open: the widget is busy", title.text());
+                    self.messages.push(Message::new(Tone::Warn, text));
                 }
             }
             Applied::Send(machine) => {

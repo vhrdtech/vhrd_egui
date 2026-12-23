@@ -963,18 +963,20 @@ impl Playground {
             action
         };
         picked.extend(self.dock.show_windows(ui, ViewportSlot::MAIN, &mut float));
-        self.dock
-            .show_viewports(ui.ctx(), "Frame playground", |dock, ui, viewport| {
-                grid(
-                    ui,
-                    dock,
-                    viewport,
-                    &hidden,
-                    (&moves, room, (look, land), ghosts),
-                    (&mut picked, &mut Vec::new()),
-                );
-                picked.extend(dock.show_windows(ui, viewport, &mut float));
-            });
+        let closed =
+            self.dock
+                .show_viewports(ui.ctx(), "Frame playground", |dock, ui, viewport| {
+                    grid(
+                        ui,
+                        dock,
+                        viewport,
+                        &hidden,
+                        (&moves, room, (look, land), ghosts),
+                        (&mut picked, &mut Vec::new()),
+                    );
+                    picked.extend(dock.show_windows(ui, viewport, &mut float));
+                });
+        picked.extend(closed);
         self.floated = floated;
         for (id, action) in picked {
             self.apply(id, action);

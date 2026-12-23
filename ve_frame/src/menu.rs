@@ -92,7 +92,7 @@ pub(crate) fn ui(ui: &mut Ui, moves: &Moves, placement: Placement) -> Option<Fra
     if placement.alone {
         if ui
             .button("Back into the main grid")
-            .on_hover_text("Close this window and put the widget back among the others of the main window")
+            .on_hover_text("Put the widget back among the others of the main window; closing this window instead closes the widget")
             .clicked()
         {
             action = Some(FrameAction::DockBack);
@@ -117,7 +117,10 @@ pub(crate) fn ui(ui: &mut Ui, moves: &Moves, placement: Placement) -> Option<Fra
 
     let r = ui.add_enabled(!placement.alone, Button::new("Own OS window"));
     let r = r
-        .on_hover_text("Open the widget alone in a new window of this app, sized to it, e.g. for a second monitor")
+        .on_hover_text(
+            "Open the widget alone in a new window of this app, sized to it, e.g. for a second monitor. Closing \
+             that window closes the widget; \"Back into the main grid\" keeps it",
+        )
         .on_disabled_hover_text("The widget has this OS window to itself already");
     if r.clicked() {
         action = Some(FrameAction::OwnWindow);
@@ -127,7 +130,8 @@ pub(crate) fn ui(ui: &mut Ui, moves: &Moves, placement: Placement) -> Option<Fra
         if ui
             .button("New window")
             .on_hover_text(
-                "Open another window of this app with a grid, the widget in it, for more widgets to join",
+                "Open another window of this app with a grid, the widget in it, for more widgets to join. Closing \
+                 that window closes every widget in it",
             )
             .clicked()
         {

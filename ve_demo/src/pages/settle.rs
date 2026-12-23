@@ -1451,20 +1451,22 @@ impl Sandbox {
         }
         picked.extend(self.frames.show_windows(ui, &mut draw));
         // Another OS window has no world of its own here: its widgets sit in plain rows.
-        self.frames
-            .dock
-            .show_viewports(ui.ctx(), "ve_settle sandbox", |dock, ui, viewport| {
-                ui.horizontal_wrapped(|ui| {
-                    for id in dock.ids(viewport, false) {
-                        if let Some(slot) = dock.get_mut(id) {
-                            slot.frame.set_auto_pick(None);
-                            let action = ui.vertical(|ui| draw(ui, slot)).inner;
-                            picked.extend(action.map(|a| (id, a)));
+        let closed =
+            self.frames
+                .dock
+                .show_viewports(ui.ctx(), "ve_settle sandbox", |dock, ui, viewport| {
+                    ui.horizontal_wrapped(|ui| {
+                        for id in dock.ids(viewport, false) {
+                            if let Some(slot) = dock.get_mut(id) {
+                                slot.frame.set_auto_pick(None);
+                                let action = ui.vertical(|ui| draw(ui, slot)).inner;
+                                picked.extend(action.map(|a| (id, a)));
+                            }
                         }
-                    }
+                    });
+                    picked.extend(dock.show_windows(ui, viewport, &mut draw));
                 });
-                picked.extend(dock.show_windows(ui, viewport, &mut draw));
-            });
+        picked.extend(closed);
         let _ = draw;
         for id in toggles.into_iter().chain(menu_toggles) {
             if let Some(body) = self.frames.body(id) {

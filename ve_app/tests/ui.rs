@@ -472,6 +472,39 @@ fn widget_takes_an_os_window_of_its_own_and_comes_back() {
     assert_eq!(alone(&h), [(0, false), (0, false)]);
 }
 
+/// Closing a widget's OS window closes the widget as its menu does: a busy one stays, with the reason (FRM-25).
+#[test]
+fn closing_an_os_window_closes_its_widget_unless_busy() {
+    let mut h = harness(options());
+    // the OS windows are real ones, as eframe draws them, and asked to close in every pass
+    h.ctx.set_embed_viewports(false);
+    egui::Context::set_immediate_viewport_renderer(|ctx, mut window| {
+        let mut input = egui::RawInput {
+            viewport_id: window.ids.this,
+            ..Default::default()
+        };
+        let mut info = egui::ViewportInfo::default();
+        info.events.push(egui::ViewportEvent::Close);
+        input.viewports.insert(window.ids.this, info);
+        ctx.run_ui(input, |ui| (window.viewport_ui_cb)(ui))
+            .drop_without_applying_deltas();
+    });
+    // steps, not a run to rest: a window asked to close in every pass never rests
+    let open = |h: &mut Harness<'_, Shell>| {
+        pick(h, &[]);
+        h.get_by_label("Own OS window").click();
+        h.run_steps(4);
+    };
+    open(&mut h);
+    assert_eq!(alone(&h), [(0, false)], "the note went with its window");
+
+    h.get_by_label("Busy").click();
+    h.run();
+    open(&mut h);
+    assert_eq!(alone(&h), [(1, true)], "the busy level keeps its window");
+    h.get_by_label_contains("stays open: the widget is busy");
+}
+
 /// A transport that keeps what it was given.
 struct Wire(std::rc::Rc<std::cell::RefCell<Vec<ve_frame::Parcel>>>);
 

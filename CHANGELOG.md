@@ -14,6 +14,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - better_erc, zyablik, Portwright, Scopewright, eventfull: start with `ve_native::run_native` instead of `eframe::run_native` (PLT-24).
 - Work that goes on with every window hidden belongs in `App::logic`: `ui` does not run then (PLT-24).
+- **Breaking:** closing an OS window of widgets closes them, as their menus do; it no longer docks them back (FRM-25).
+- **Breaking:** `Dock::show_viewports` returns the picks of closed windows; hand them to `Dock::apply` (FRM-25).
+- **Breaking:** `Dock::close_viewport` is `Dock::bring_back` (FRM-25).
+- better_erc, zyablik, Portwright: apps on `ve_app::Shell` get the closing without a change; a busy widget stays (FRM-25).
 - `egui_app_skill`: generated apps start with `ve_native::run_native`; upgrade: replace `eframe::run_native` in `main.rs` (PLT-2).
 
 ### Fixed
