@@ -457,6 +457,9 @@ pub struct ShellOutput {
     /// the host of a second shell in an OS window of its own (CHR-39) stops drawing that viewport and drops
     /// the shell.
     pub closing: bool,
+    /// The person cancelled the quit dialog this frame: the window stays. An app that planned something for after
+    /// the close (`ve_update::Relaunch::cancel`) takes it back.
+    pub quit_cancelled: bool,
 }
 
 /// An entry of the app's own picked in the command palette.

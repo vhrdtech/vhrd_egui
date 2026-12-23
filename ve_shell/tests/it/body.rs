@@ -90,6 +90,8 @@ struct WithBody {
     centre: bool,
     /// What reached the app.
     fired: Vec<&'static str>,
+    /// Frames that said the quit dialog was cancelled.
+    cancels: u32,
 }
 
 fn harness() -> Harness<'static, WithBody> {
@@ -98,6 +100,7 @@ fn harness() -> Harness<'static, WithBody> {
         body: Parts::default(),
         centre: false,
         fired: Vec::new(),
+        cancels: 0,
     };
     let mut h = Harness::builder()
         .with_size(vec2(1200.0, 700.0))
@@ -118,6 +121,7 @@ fn harness() -> Harness<'static, WithBody> {
                 }
                 let out = shell.show_with(ui, slots, &mut app.body);
                 app.fired.extend(out.fired.iter().map(|f| f.id));
+                app.cancels += u32::from(out.quit_cancelled);
             },
             app,
         );
@@ -225,9 +229,11 @@ fn quit_asks_while_the_body_is_busy() {
     h.run();
     h.get_by_label("Quit Review?");
     h.get_by_label("• Recorder");
+    assert_eq!(h.state().cancels, 0, "not answered yet");
     h.key_press(Key::Escape);
     h.run();
     assert!(h.query_by_label("Quit Review?").is_none());
+    assert_eq!(h.state().cancels, 1, "the app hears of the cancel once");
 }
 
 #[test]

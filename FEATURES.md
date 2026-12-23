@@ -2962,6 +2962,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     check a person asked for, "New version VERSION available" with `DOWNLOAD`, downloading with a progress bar,
     verifying, "Update failed: REASON". The menu starts with `CHECK`, off while a check runs or updates are off, the
     last check and newest release seen, and what a check sends.
+  - A close the person cancels takes the plan back with `Relaunch::cancel`, called by the app after its own save ask
+    or on `ShellOutput::quit_cancelled` of the shell's quit dialog; else the next quit would restart.
   - `Relaunch` plans the restart and closes the window; `Relaunch::finish` gives `main`'s exit code. Under a
     watching launcher (`Relaunch::watched`) that is the launcher's restart code; otherwise it replaces the process on
     Unix. The window's `Placement` waits in a `PlacementStore` (`$XDG_RUNTIME_DIR/ve_update`) for

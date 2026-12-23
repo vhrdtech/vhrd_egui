@@ -11,8 +11,8 @@ use egui::{Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_update::{
-    CHECK, Channel, DOWNLOAD, RESTART, Relaunch, Release, Releases, Running, SWITCH, Tone,
-    UpdateBar, UpdateState, Updates, View,
+    CHECK, Channel, DOWNLOAD, PlacementStore, RESTART, Relaunch, Release, Releases, Running,
+    SWITCH, Tone, UpdateBar, UpdateState, Updates, View, Watcher,
 };
 
 mod badge;
@@ -160,6 +160,37 @@ fn a_newer_install_offers_restart_into_the_installed_program() {
         std::env::args_os().skip(1).collect::<Vec<_>>(),
         "the same arguments"
     );
+}
+
+/// The person presses Restart and cancels the close in the app's save ask: the next quit only quits, and Restart
+/// works again.
+#[test]
+fn a_restart_cancelled_in_the_save_ask_does_not_outlive_it() {
+    let dir = std::env::temp_dir().join(format!("ve_update-cancel-{}", std::process::id()));
+    let store = PlacementStore::in_dir(&dir);
+    let f = fake(view("b", "c"));
+    let relaunch = Relaunch::watched(Watcher {
+        pid: 4_000_002,
+        code: 75,
+    });
+    let mut h = harness(&f, &relaunch, None, BAR);
+    h.get_by_label(RESTART).click();
+    h.run();
+    let cancelled = relaunch.cancel().expect("Restart planned a relaunch");
+    assert_eq!(cancelled.program, PathBuf::from(PROGRAM));
+    assert_eq!(
+        relaunch.finish(&store).expect("nothing planned"),
+        std::process::ExitCode::SUCCESS,
+        "a normal quit after the cancel"
+    );
+    h.get_by_label(RESTART).click();
+    h.run();
+    assert_eq!(
+        relaunch.finish(&store).expect("finished"),
+        std::process::ExitCode::from(75),
+        "a second Restart restarts"
+    );
+    std::fs::remove_dir_all(&dir).expect("cleaned up");
 }
 
 /// Whether the node labelled `label` lies whole inside `h`'s window of `size`.

@@ -14,6 +14,15 @@ pub(crate) struct CloseDialog {
     confirmed: bool,
 }
 
+/// What came of the window's close this frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct CloseOutput {
+    /// The window closes: its close was asked for and nothing held it.
+    pub(crate) closing: bool,
+    /// The person cancelled the dialog.
+    pub(crate) cancelled: bool,
+}
+
 impl CloseDialog {
     /// Quit from the menu: close, or ask when `busy` is not empty.
     pub(crate) fn request(&mut self, ctx: &egui::Context, busy: Vec<String>) {
@@ -25,24 +34,26 @@ impl CloseDialog {
         }
     }
 
-    /// Catch the window's close button and draw the dialog, with the id `id`, when it is open. Returns whether
-    /// the window closes this frame: its close was asked for and not cancelled.
+    /// Catch the window's close button and draw the dialog, with the id `id`, when it is open.
     pub(crate) fn ui(
         &mut self,
         ctx: &egui::Context,
         id: Id,
         app_name: &str,
         busy: Vec<String>,
-    ) -> bool {
+    ) -> CloseOutput {
         let asked = ctx.input(|i| i.viewport().close_requested());
-        let mut closing = asked;
+        let mut out = CloseOutput {
+            closing: asked,
+            cancelled: false,
+        };
         if asked && !self.confirmed && !busy.is_empty() {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.asking = Some(busy);
-            closing = false;
+            out.closing = false;
         }
         let Some(names) = &self.asking else {
-            return closing;
+            return out;
         };
         // A second shell's window closes alone; the app goes on in the others.
         let verb = if ctx.viewport_id() == ViewportId::ROOT {
@@ -92,9 +103,12 @@ impl CloseDialog {
                 self.confirmed = true;
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
-            Some(false) => self.asking = None,
+            Some(false) => {
+                self.asking = None;
+                out.cancelled = true;
+            }
             None => {}
         }
-        closing
+        out
     }
 }

@@ -3,15 +3,16 @@
 use std::ffi::OsString;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// A restart asked for, done once the window has closed.
 ///
-/// Cloned into the app and the bar; the bar's Restart sets it once and closes the window. After
+/// Cloned into the app and the bar; the bar's Restart plans it and closes the window. An app that holds the close to
+/// ask about unsaved work calls [`Relaunch::cancel`] when the person stays, or the next quit would restart. After
 /// `eframe::run_native` returns, `main` returns [`Relaunch::finish`]'s exit code.
 #[derive(Clone, Debug, Default)]
 pub struct Relaunch {
-    planned: Arc<OnceLock<Planned>>,
+    planned: Arc<Mutex<Option<Planned>>>,
     watcher: Option<Watcher>,
 }
 
@@ -61,14 +62,32 @@ impl Relaunch {
             args: std::env::args_os().skip(1).collect(),
             placement: Placement::of(ctx),
         };
-        let first = self.planned.set(planned).is_ok();
+        let first = {
+            let mut plan = self.plan();
+            let first = plan.is_none();
+            plan.get_or_insert(planned);
+            first
+        };
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         first
     }
 
+    /// Takes the plan back: the person cancelled the close, so a later quit only quits. Gives what was planned.
+    ///
+    /// Call it when the app's own question before a close is cancelled, and when `ve_shell`'s quit dialog is
+    /// (`ShellOutput::quit_cancelled`). A plan the app keeps while it saves and closes stays.
+    pub fn cancel(&self) -> Option<Planned> {
+        self.plan().take()
+    }
+
     /// The restart planned, if any.
-    pub fn planned(&self) -> Option<&Planned> {
-        self.planned.get()
+    pub fn planned(&self) -> Option<Planned> {
+        self.plan().clone()
+    }
+
+    fn plan(&self) -> MutexGuard<'_, Option<Planned>> {
+        // Each write is one assignment, so a panic elsewhere cannot leave the plan half-written.
+        self.planned.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Carries out the planned restart after the window closed, and gives the exit code for `main`: success with
@@ -87,7 +106,7 @@ impl Relaunch {
     ///
     /// The placement could not be kept, or the program could not be started.
     pub fn finish(&self, store: &PlacementStore) -> std::io::Result<std::process::ExitCode> {
-        let Some(p) = self.planned.get() else {
+        let Some(p) = self.planned() else {
             return Ok(std::process::ExitCode::SUCCESS);
         };
         if let Some(w) = self.watcher {

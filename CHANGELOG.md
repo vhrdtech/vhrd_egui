@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_shell`: `ShellOutput::quit_cancelled`, the frame the person cancels the quit dialog (WID-9).
+
+### Changed
+
+- **Breaking:** `ve_update`: `Relaunch::planned` gives an owned `Planned` (CHR-9).
+
+### Fixed
+
+- `ve_update`: `Relaunch::cancel` takes a restart back, so a quit after a cancelled close no longer restarts (CHR-9).
+
 ## [0.80.0] - 2026-12-23
 
 ### Added

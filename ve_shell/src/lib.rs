@@ -1043,7 +1043,7 @@ impl Shell {
         // What the palette ran.
         fired.extend(self.run_fired(ui.ctx(), body, anchor));
         let close_id = self.salt("ve_shell_close_dialog").id();
-        let closing = self
+        let close = self
             .close
             .ui(ui.ctx(), close_id, &self.options.app_name, body.busy());
         self.shared.publish(ui.ctx(), &self.state);
@@ -1060,7 +1060,8 @@ impl Shell {
             right,
             right_clicked,
             palette_picked,
-            closing,
+            closing: close.closing,
+            quit_cancelled: close.cancelled,
         }
     }
 
