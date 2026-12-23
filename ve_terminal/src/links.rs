@@ -389,7 +389,10 @@ mod tests {
             ("(http://a.example/b)", "http://a.example/b"),
             ("[x](https://a.example/b), y", "https://a.example/b"),
             ("https://a.example/b_(c).", "https://a.example/b_(c)"),
-            ("<https://a.example/?q=1&r=2#s>", "https://a.example/?q=1&r=2#s"),
+            (
+                "<https://a.example/?q=1&r=2#s>",
+                "https://a.example/?q=1&r=2#s",
+            ),
             ("\"https://a.example\"", "https://a.example"),
             ("HTTPS://a.example!", "HTTPS://a.example"),
         ] {
@@ -399,7 +402,8 @@ mod tests {
 
     #[test]
     fn other_schemes_and_bare_names_stay_text() {
-        let text = "file:///etc/passwd ftp://a.example a.example https:// javascript:x xhttp://a.example";
+        let text =
+            "file:///etc/passwd ftp://a.example a.example https:// javascript:x xhttp://a.example";
         assert_eq!(targets(text), []);
     }
 
