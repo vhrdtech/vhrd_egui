@@ -5,6 +5,9 @@ use std::time::{Duration, Instant};
 
 use alacritty_terminal::tty;
 
+#[cfg(unix)]
+use crate::session;
+
 /// How long a program may take to end after the hang-up before it is killed.
 pub const GRACE: Duration = Duration::from_secs(3);
 
@@ -35,21 +38,25 @@ impl End {
     }
 }
 
-/// How often a group that was hung up is looked at after its program ended.
+/// How often the programs that were hung up are looked at after its program ended.
 const LOOK: Duration = Duration::from_millis(20);
 
-/// The process group of a program: itself and every child that did not leave it. On Windows the console holds the
-/// programs together, and closing it ends them.
+/// How often the kill looks for groups anew: a program may start one while the others are killed.
+#[cfg(unix)]
+const KILL_ROUNDS: usize = 3;
+
+/// The programs of a PTY: the first one and every child that did not leave its session, in whatever process group. On
+/// Windows the console holds the programs together, and closing it ends them.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Group {
+pub(crate) struct Programs {
     /// The program, which leads a session and a group of its own.
     #[cfg(unix)]
     leader: Option<rustix::process::Pid>,
 }
 
 #[cfg(unix)]
-impl Group {
-    /// The group of the program in `pty`.
+impl Programs {
+    /// The program in `pty` and its children.
     pub(crate) fn of(pty: &tty::Pty) -> Self {
         let leader = i32::try_from(pty.child().id())
             .ok()
@@ -58,31 +65,32 @@ impl Group {
     }
 
     fn signal(self, signal: rustix::process::Signal) {
-        if let Some(leader) = self.leader {
+        for group in self.leader.map(session::groups).into_iter().flatten() {
             // An error means that nobody is left, which is what every signal here is for.
-            rustix::process::kill_process_group(leader, signal).ok();
+            rustix::process::kill_process_group(group, signal).ok();
         }
     }
 
-    /// Tells the group that its terminal is gone. A stopped program goes on, so that it can hear it.
+    /// Tells them that their terminal is gone. A stopped program goes on, so that it can hear it.
     fn hang_up(self) {
         self.signal(rustix::process::Signal::HUP);
         self.signal(rustix::process::Signal::CONT);
     }
 
-    /// Ends whatever is left of the group; no program can refuse.
+    /// Ends whatever is left of them; no program can refuse.
     pub(crate) fn kill(self) {
-        self.signal(rustix::process::Signal::KILL);
+        for _ in 0..KILL_ROUNDS {
+            self.signal(rustix::process::Signal::KILL);
+        }
     }
 
     fn is_alive(self) -> bool {
-        self.leader
-            .is_some_and(|leader| rustix::process::test_kill_process_group(leader).is_ok())
+        self.leader.is_some_and(session::is_alive)
     }
 }
 
 #[cfg(windows)]
-impl Group {
+impl Programs {
     pub(crate) fn of(_: &tty::Pty) -> Self {
         Self {}
     }
@@ -118,14 +126,14 @@ enum Step {
 /// The steps that end a program: the hang-up, then after [`GRACE`] the kill.
 #[derive(Debug)]
 pub(crate) struct Ending {
-    group: Group,
+    programs: Programs,
     stage: Stage,
 }
 
 impl Ending {
-    pub(crate) fn new(group: Group) -> Self {
+    pub(crate) fn new(programs: Programs) -> Self {
         Self {
-            group,
+            programs,
             stage: Stage::Running,
         }
     }
@@ -160,11 +168,11 @@ impl Ending {
         match self.due(now) {
             None => return false,
             Some(Step::HangUp) => {
-                self.group.hang_up();
+                self.programs.hang_up();
                 self.stage = Stage::HungUp(now);
             }
             Some(Step::Kill) => {
-                self.group.kill();
+                self.programs.kill();
                 self.stage = Stage::Killed;
             }
         }
@@ -175,7 +183,7 @@ impl Ending {
     /// own thread may call it.
     pub(crate) fn clear(mut self) {
         self.begin();
-        while self.stage != Stage::Killed && self.group.is_alive() {
+        while self.stage != Stage::Killed && self.programs.is_alive() {
             self.press(Instant::now());
             std::thread::sleep(LOOK);
         }
@@ -188,7 +196,7 @@ mod tests {
 
     /// An ending that signals nobody.
     fn ending() -> Ending {
-        Ending::new(Group {
+        Ending::new(Programs {
             #[cfg(unix)]
             leader: None,
         })

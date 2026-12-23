@@ -15,7 +15,7 @@ use alacritty_terminal::event::WindowSize;
 use alacritty_terminal::tty::{self, ChildEvent, EventedPty as _, EventedReadWrite as _};
 use polling::{Event, Events, PollMode, Poller};
 
-use crate::end::{End, Ending, Group};
+use crate::end::{End, Ending, Programs};
 use crate::start::PtySize;
 
 /// Most bytes given to the sink at once.
@@ -225,7 +225,7 @@ impl Watched {
         if let Err(e) = registered {
             pty.deregister(&poller).ok();
             // The drop of `pty` waits for the program.
-            Group::of(&pty).kill();
+            Programs::of(&pty).kill();
             return Err(e);
         }
         Ok(Self {
@@ -327,7 +327,7 @@ struct Loop<S> {
 impl<S: Sink> Loop<S> {
     fn new(watched: Watched, sends: Receiver<Vec<u8>>, shared: Arc<Shared>, sink: S) -> Self {
         Self {
-            ending: Ending::new(Group::of(&watched.pty)),
+            ending: Ending::new(Programs::of(&watched.pty)),
             watched,
             sends,
             shared,
@@ -369,7 +369,7 @@ impl<S: Sink> Loop<S> {
     /// The end of a program that this thread can serve no more. Kills it: nobody can reach it now, and the drop of
     /// the PTY waits for it.
     fn lost(&self, why: String) -> End {
-        Group::of(&self.watched.pty).kill();
+        Programs::of(&self.watched.pty).kill();
         End::Lost(why)
     }
 

@@ -23,6 +23,8 @@
 
 mod end;
 mod reader;
+#[cfg(unix)]
+mod session;
 mod start;
 
 pub use end::{End, GRACE};
