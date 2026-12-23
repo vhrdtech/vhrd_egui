@@ -81,6 +81,18 @@ pub trait Widget: Send {
         true
     }
 
+    /// The person closes this widget: with the close button of its tile, tab or OS window, or its menu. `true`: the
+    /// widget takes the close over. It stays open, its tab comes to the front, and it asks what it has to ask in its
+    /// own [`Self::ui`]; the app closes it later, if at all (`ve_app::Shell::retain`). `false`, the default: it closes
+    /// now.
+    ///
+    /// Called once per press, also while the last question still stands, and never on a widget that is not
+    /// [closeable](Self::is_closeable), on quitting, or when the app itself closes it. `ctx` draws the widget's window.
+    fn close_asked(&mut self, ctx: &egui::Context) -> bool {
+        let _ = ctx;
+        false
+    }
+
     /// The key of the app view this widget stands for (`ve_app`'s views, WID-12): the host draws it from the
     /// app's own state each frame and never calls [`Self::ui`]. `None`, the default, for every other widget.
     fn app_view(&self) -> Option<&str> {

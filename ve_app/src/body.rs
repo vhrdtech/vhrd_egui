@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use egui::Ui;
+use egui::{Context as EguiContext, Ui};
 use egui_tiles::TileId;
 use ve_basics::perf::Recorder;
 use ve_basics::trim::{PartBytes, PartTrim, TrimLevel, TrimReport};
@@ -252,7 +252,7 @@ impl Body for Tiles<'_> {
         }
 
         for Picked { page, id, action } in std::mem::take(&mut self.picked) {
-            self.apply(&page, id, action);
+            self.apply(ui.ctx(), &page, id, action);
             if let Some(desk) = self.state.desks.get_mut(&page) {
                 desk.refresh();
             }
@@ -527,7 +527,7 @@ impl Tiles<'_> {
     }
 
     /// Carry out what a widget's menu on `page` picked.
-    fn apply(&mut self, page: &Page, id: SlotId, action: FrameAction) {
+    fn apply(&mut self, ctx: &EguiContext, page: &Page, id: SlotId, action: FrameAction) {
         let Some(desk) = self.state.desks.get_mut(page) else {
             return;
         };
@@ -539,7 +539,7 @@ impl Tiles<'_> {
                 }
             }
             Applied::Close => {
-                if let Err(why) = close(desk, id, self.behavior.views) {
+                if let Err(why) = close(desk, id, self.behavior.views, ctx) {
                     self.messages.push(Message::new(Tone::Warn, why));
                 }
             }
@@ -559,16 +559,27 @@ impl Tiles<'_> {
     }
 }
 
-/// Closes the widget `id`; `Err` says why it stays, which its window's close button can't tell.
-pub(crate) fn close(desk: &mut Desk, id: SlotId, views: ViewTable) -> Result<(), String> {
-    let Some(slot) = desk.widgets.get(id) else {
+/// Closes the widget `id`, unless it takes that over ([`ve_widget::Widget::close_asked`]): then it comes to the front
+/// to ask. `Err` says why a busy one stays, which its window's close button can't tell.
+pub(crate) fn close(
+    desk: &mut Desk,
+    id: SlotId,
+    views: ViewTable,
+    ctx: &EguiContext,
+) -> Result<(), String> {
+    let Some(slot) = desk.widgets.get_mut(id) else {
         return Ok(());
     };
     if !slot.widget.is_closeable() {
         let title = views.title(slot.widget.as_ref());
         return Err(format!("{} stays open: the widget is busy", title.text()));
     }
-    desk.widgets.remove(id);
+    if slot.widget.close_asked(ctx) {
+        bring_forward(desk, id);
+        ctx.request_repaint();
+    } else {
+        desk.widgets.remove(id);
+    }
     Ok(())
 }
 

@@ -17,6 +17,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_demo`: the Terminal page, a recorded screen and your shell (TERM-6).
 - `ve_app`: `Shell::in_window` gives each other OS window its own widgets, thread and context (WID-24).
 - `ve_app`: `can_leave_main_window` and `ViewInfo::can_leave_main_window` say whether a tile can move, and why not (WID-24).
+- `ve_widget`: `Widget::close_asked` lets a widget take its closing over, to ask first (WID-25).
 - `ve_widget`: `Widget::moved` tells a widget that it is drawn in another egui context (WID-24).
 - `ve_frame`: `Dock::share` and `DockWindows`, a dock per OS window; `Moves::leave` with a reason (FRM-26).
 - `ve_theme`: `copy_look` gives an egui context the look of another (WID-24).

@@ -639,7 +639,7 @@ impl DeskWindow {
             Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
             Applied::Opened(viewport) => self.share.open(viewport, None),
             Applied::Close => {
-                if let Err(why) = body::close(&mut self.desk, id, self.behavior.views) {
+                if let Err(why) = body::close(&mut self.desk, id, self.behavior.views, ctx) {
                     self.say(ctx, Tone::Warn, why);
                 }
             }

@@ -24,6 +24,8 @@ struct Pad {
 struct Calls {
     inits: AtomicU32,
     moves: AtomicU32,
+    /// The close requests of a pad named `asker`, which takes them all over.
+    closes: AtomicU32,
 }
 
 fn pad(name: &str) -> Box<Pad> {
@@ -45,6 +47,15 @@ impl Widget for Pad {
 
     fn base_title(&self) -> &'static str {
         "Pad"
+    }
+
+    fn widget_text(&self) -> egui::WidgetText {
+        self.name.as_str().into()
+    }
+
+    fn close_asked(&mut self, _ctx: &egui::Context) -> bool {
+        self.calls.closes.fetch_add(1, Ordering::Relaxed);
+        self.name == "asker"
     }
 
     fn ui(&mut self, ui: &mut Ui, _cx: &Context, _id: Id) {
@@ -308,4 +319,97 @@ fn a_widget_comes_back_from_another_window() {
     bench.h.run();
     assert!(bench.pads().iter().all(|(_, n)| *n == 0));
     assert!(bench.is_shown(&away) || bench.is_shown(other(&away)));
+}
+
+impl Bench {
+    /// Opens `asker` as a tab behind the pad `name`.
+    fn open_asker_behind(&mut self, name: &str) -> Arc<Calls> {
+        let asker = pad("asker");
+        let calls = asker.calls.clone();
+        let mut shell = self.shell.borrow_mut();
+        let opened = shell.open_widget_at(asker, is_named(name), At::Tab);
+        assert!(opened.is_ok());
+        drop(shell);
+        self.h.run();
+        let shown = self.shell.borrow_mut().reveal_widget(is_named(name));
+        assert!(shown.is_some(), "{name} is found");
+        self.h.run();
+        assert!(self.is_shown(name) && !self.is_shown("asker"));
+        calls
+    }
+
+    /// Presses the close button in the tab of the pad `name`.
+    fn close_tab(&mut self, name: &str) {
+        let tab = self.h.get_by_label(name).rect();
+        self.h.hover_at(tab.center());
+        self.h.run();
+        let close = self
+            .h
+            .query_all_by_label("Close")
+            .map(|n| n.rect().center())
+            .find(|p| tab.contains(*p))
+            .expect("the tab's close button");
+        self.h.click_at(close);
+        self.h.run();
+    }
+}
+
+/// A widget that takes its closing over stays and comes to the front; the app closes it later (WID-25).
+#[test]
+fn a_docked_widget_that_asks_first_stays_until_the_app_closes_it() {
+    let mut bench = Bench::new(None);
+    let calls = bench.open_asker_behind("left");
+    bench.close_tab("asker");
+    assert_eq!(calls.closes.load(Ordering::Relaxed), 1, "asked once");
+    assert!(bench.is_shown("asker"), "in front, to ask");
+    bench.close_tab("left");
+    assert_eq!(bench.pads().len(), 2, "one that does not ask goes at once");
+
+    let gone = is_named("asker");
+    bench.shell.borrow_mut().retain(move |w, _| !gone(w));
+    bench.h.run();
+    assert_eq!(bench.pads(), [("right".to_owned(), 0)]);
+    assert_eq!(
+        calls.closes.load(Ordering::Relaxed),
+        1,
+        "the app never asks"
+    );
+}
+
+/// The same in another OS window, for its tab and for the window's own close button (WID-25).
+#[test]
+fn a_widget_that_asks_first_keeps_its_os_window() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    let calls = bench.open_asker_behind(&away);
+    bench.close_tab("asker");
+    assert_eq!(calls.closes.load(Ordering::Relaxed), 1, "asked once");
+    assert!(bench.is_shown("asker"), "in front, to ask");
+
+    // from here on the other window is a real one, asked to close in every pass: steps, it never rests
+    bench.h.ctx.set_embed_viewports(false);
+    egui::Context::set_immediate_viewport_renderer(|ctx, mut window| {
+        let mut input = egui::RawInput {
+            viewport_id: window.ids.this,
+            ..Default::default()
+        };
+        let mut info = egui::ViewportInfo::default();
+        info.events.push(egui::ViewportEvent::Close);
+        input.viewports.insert(window.ids.this, info);
+        ctx.run_ui(input, |ui| (window.viewport_ui_cb)(ui))
+            .drop_without_applying_deltas();
+    });
+    bench.h.run_steps(4);
+    assert!(calls.closes.load(Ordering::Relaxed) > 1);
+    let left = [("asker".to_owned(), 1), (other(&away).to_owned(), 0)];
+    assert_eq!(
+        bench.pads(),
+        left,
+        "its neighbour went, it keeps the window"
+    );
+
+    let gone = is_named("asker");
+    bench.shell.borrow_mut().retain(move |w, _| !gone(w));
+    bench.h.run_steps(4);
+    assert_eq!(bench.pads(), left[1..], "gone with its window");
 }

@@ -489,6 +489,11 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - 📋 Left: pinch, shortcuts, the frame readout and the recorder in other windows; the demo and the app template on it.
   - Code: `ve_app/src/windows.rs`. Tests: `ve_app/tests/ui/windows.rs`; on threads, with a slow widget in the second
     window, `ve_native_fixture` (`src/shell.rs`).
+- ✅ **WID-25 ask-before-close**: a widget can take its closing over and ask first, such as one whose work still runs.
+  - `Widget::close_asked` is called by the X of its tile or tab, its menu's Close and its OS window's close button.
+    `true`: it stays, its tab comes to the front, and it asks in its own `ui`. The app closes it with `Shell::retain`.
+  - A widget that is not closeable is not asked. Quit asks as before (WID-9).
+  - Code: `body::close` in `ve_app/src/body.rs`. Tests: `ve_app/tests/ui/windows.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
