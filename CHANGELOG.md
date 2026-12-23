@@ -36,6 +36,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_shell`: `Shell::shortcuts` and `WindowShortcuts`, the shell's keys for another OS window (WID-24).
 - `ve_app`: `Shell::take_fired` returns actions fired from other windows while the main one is hidden (WID-24).
 - `ve_demo`'s tiles page: each widget shows its window's frame rate, *Sleep* makes the load slow, a 3D board (WID-24).
+- `ve_gpu::web`: one web bundle with WebGPU and WebGL2 (feature `webgl`); `?renderer=` or a setting picks (GPU-9).
 
 ### Changed
 

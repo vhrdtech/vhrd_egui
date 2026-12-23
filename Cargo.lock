@@ -4834,6 +4834,7 @@ dependencies = [
  "ve_alloc_count",
  "ve_basics",
  "ve_theme",
+ "wgpu",
 ]
 
 [[package]]

@@ -9,9 +9,11 @@ repository.workspace = true
 
 [features]
 default = ["wgpu", "glass"]
-# The shader path: an egui_wgpu paint callback. Without it (glow, a WebGL2 web build) only the CPU painter exists.
-# On wasm32 it also gives wgpu its WebGPU backend (BACK-3).
+# The shader path: an egui_wgpu paint callback. Without it (glow) only the CPU painter exists. On wasm32 it also gives
+# wgpu its WebGPU backend (BACK-3).
 wgpu = ["dep:egui-wgpu", "dep:bytemuck", "dep:wgpu", "dep:ve_gpu"]
+# On the web, wgpu's WebGL2 backend beside WebGPU in one bundle; `ve_gpu::web` picks (GPU-9).
+webgl = ["wgpu", "ve_gpu/webgl"]
 # Emulated transparency: find, decode and blur the desktop wallpaper, ask Hyprland where the window is.
 # Its pixels are a part of the trim registry (BAS-13).
 glass = ["dep:image", "dep:ve_basics", "dep:ve_os"]
@@ -33,7 +35,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 ve_os = { path = "../ve_os", version = "0.82", features = ["egui"], optional = true }
 
 # The workspace takes egui-wgpu without default features, so on the web wgpu would have no backend and egui-wgpu
-# would not compile: WebGPU only (no naga, no WebGL inside wgpu), as a dash's webgpu bundle has it (BACK-3).
+# would not compile: WebGPU (no naga), as a dash's webgpu bundle has it (BACK-3); feature `webgl` adds WebGL2.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { version = "30", default-features = false, features = [
     "fragile-send-sync-non-atomic-wasm",
