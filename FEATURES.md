@@ -265,6 +265,9 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Tests: unit tests there; `ve_native_fixture/tests/it/` on a sway of its own (skipped without sway or a GPU);
     `just hidden-windows` prints the rates, plain eframe first.
   - Left: work that must go on with every window hidden has to be in `App::logic`; `ui` does not run then.
+- 📋 **PLT-25 window-rates**: each OS window repaints at its own rate and only when it has something new, and a slow
+  one does not slow the others. Measured, with three designs and what is to decide:
+  [docs/design/window-threads.md](docs/design/window-threads.md).
 
 ## Widgets (`WID`)
 
