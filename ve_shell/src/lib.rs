@@ -68,7 +68,6 @@ mod memory;
 mod perf;
 mod process;
 mod rehearse;
-mod repainter;
 pub mod resume;
 mod scope;
 mod slots;
@@ -88,11 +87,11 @@ pub use process::{
     SWAP_GAUGE, Stall,
 };
 pub use rehearse::RehearsalOutcome;
-pub use repainter::Repainter;
 pub use resume::{ResumeGuard, ResumeSettings};
 pub use scope::{scoped_id, scoped_key};
 pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
+pub use ve_basics::Repainter;
 pub use ve_os::{RehearsalSettings, SwitchBack};
 /// An entry of an app's list in the command palette ([`Slots::palette_group`]).
 pub use ve_theme::command_palette::Item as PaletteItem;
@@ -109,7 +108,7 @@ use egui::{CentralPanel, Frame, Ui};
 use ve_basics::actions::{Action, Actions, Fired, Source};
 use ve_basics::perf::{Readout, Recorder, Shown};
 use ve_basics::trim::{self, Owned, PartBytes, TrimLevel, TrimReport};
-use ve_basics::{AppMenu, BuildInfo};
+use ve_basics::{AppMenu, BuildInfo, RepaintOwner};
 use ve_dash::{Jobs, Message, Messages};
 use ve_theme::Tone;
 use ve_theme::command_palette::{Anchor, CommandPalette, Group, PaletteState, Picked};
@@ -507,7 +506,6 @@ pub struct Shell {
     options: ShellOptions,
     state: State,
     close: CloseDialog,
-    repainter: Repainter,
     /// The fonts and styles, following the desktop theme while the setting says so.
     look: ve_theme::Look,
     actions: Actions,
@@ -526,6 +524,8 @@ pub struct Shell {
     logic_ran: Option<bool>,
     /// The appearance as this shell last shared it with the others in the context.
     shared: appearance::Shared,
+    /// Owns the context for every [`Repainter`] of the app. Last, so it goes after the threads above were ended.
+    repaint: RepaintOwner,
 }
 
 impl Shell {
@@ -577,7 +577,6 @@ impl Shell {
             options,
             state,
             close: CloseDialog::default(),
-            repainter: Repainter::new(ctx.clone()),
             look,
             actions,
             jobs: Jobs::default(),
@@ -589,6 +588,7 @@ impl Shell {
             resume,
             logic_ran: None,
             shared,
+            repaint: RepaintOwner::new(ctx),
         }
     }
 
@@ -703,9 +703,9 @@ impl Shell {
         &self.options
     }
 
-    /// A handle background tasks use to request a repaint.
+    /// A handle background tasks use to request a repaint; it never keeps the egui context alive.
     pub fn repainter(&self) -> Repainter {
-        self.repainter.clone()
+        self.repaint.repainter()
     }
 
     /// The recorder every frame goes into; also in the egui context (`ve_basics::perf::recorder`).
@@ -723,7 +723,7 @@ impl Shell {
     /// [`Self::rehearsal_finished`] gives the outcome; the Debug window shows it too.
     pub fn rehearse(&mut self) {
         self.rehearsal
-            .start(self.options.rehearsal, &self.repainter);
+            .start(self.options.rehearsal, self.repaint.repainter());
     }
 
     /// What the running rehearsal is doing; `None` while none runs.

@@ -69,6 +69,7 @@ fn at(at: f64) -> egui::RawInput {
 #[test]
 fn the_waker_asks_for_a_frame_of_the_viewport_drawn() {
     let ctx = egui::Context::default();
+    let _owner = crate::RepaintOwner::new(&ctx);
     let seen = wakes(&ctx);
     let child = egui::ViewportId::from_hash_of("child");
     let mut held = None;
@@ -84,6 +85,19 @@ fn the_waker_asks_for_a_frame_of_the_viewport_drawn() {
     seen.lock().expect("log").clear();
     held.expect("the frame ran").wake();
     assert_eq!(*seen.lock().expect("log"), [child]);
+}
+
+#[test]
+fn the_waker_never_keeps_the_context() {
+    let ctx = egui::Context::default();
+    let kept = std::sync::Arc::new(());
+    let context = std::sync::Arc::downgrade(&kept);
+    ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
+    let owner = crate::RepaintOwner::new(&ctx);
+    let held = waker(&ctx);
+    drop((ctx, owner));
+    assert!(context.upgrade().is_none());
+    held.wake();
 }
 
 #[test]

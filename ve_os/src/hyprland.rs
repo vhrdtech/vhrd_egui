@@ -15,6 +15,7 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -98,19 +99,34 @@ impl Shared {
     }
 }
 
-/// Stops the listener thread when the last handle goes.
+/// Stops the listener thread and joins it when the last handle goes.
 struct Owner {
     shared: Arc<Shared>,
+    /// The event socket the thread reads: shut down, it ends the thread's wait at once.
+    events: UnixStream,
+    thread: Option<JoinHandle<()>>,
+    /// The context the thread wakes, for [`for_context`].
+    #[cfg(feature = "egui")]
+    repaint: Option<ve_basics::RepaintOwner>,
 }
 
 impl Drop for Owner {
     fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Relaxed);
+        // It fails when Hyprland is gone; then the thread has ended or is about to.
+        let shut = self.events.shutdown(std::net::Shutdown::Both);
+        if let Some(thread) = self.thread.take()
+            && (shut.is_ok() || thread.is_finished())
+            && thread.thread().id() != std::thread::current().id()
+        {
+            // At most a request's timeout away; a panic of the thread was printed where it happened.
+            drop(thread.join());
+        }
     }
 }
 
 /// The window's place on a Hyprland desktop, kept up to date by a listener thread. Clones share the thread;
-/// dropping the last one stops it.
+/// dropping the last one stops and joins it.
 #[derive(Clone)]
 pub struct Hyprland {
     owner: Arc<Owner>,
@@ -119,18 +135,10 @@ pub struct Hyprland {
 impl Hyprland {
     /// Connect to the Hyprland this process runs under (`HYPRLAND_INSTANCE_SIGNATURE`,
     /// `XDG_RUNTIME_DIR`). `wake` is called from the listener thread whenever the window's place changed
-    /// (`ctx.request_repaint()`). `None` when this is not Hyprland or its sockets do not answer.
+    /// (a `ve_basics::Repainter`, never an egui context: BAS-20). `None` when this is not Hyprland or its sockets do not answer.
     pub fn connect(wake: impl Fn() + Send + 'static) -> Option<Self> {
-        let signature = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE")?;
-        let dir = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?)
-            .join("hypr")
-            .join(signature);
-        Self::with_sockets(
-            dir.join(".socket.sock"),
-            &dir.join(".socket2.sock"),
-            std::process::id(),
-            wake,
-        )
+        let [request, events] = sockets()?;
+        Self::with_sockets(request, &events, std::process::id(), wake)
     }
 
     /// Like [`Hyprland::connect`] with the request socket, the event socket and the window's process id
@@ -141,17 +149,44 @@ impl Hyprland {
         pid: u32,
         wake: impl Fn() + Send + 'static,
     ) -> Option<Self> {
-        let events = UnixStream::connect(events).ok()?;
-        let shared = Arc::new(Shared::default());
-        let thread_shared = shared.clone();
-        std::thread::Builder::new()
-            .name("ve_os hyprland".to_owned())
-            .spawn(move || listen(&thread_shared, &request, events, pid, &wake))
-            .ok()?;
+        let owner = Self::listener(request, events, pid, wake)?;
         Some(Self {
-            owner: Arc::new(Owner { shared }),
+            owner: Arc::new(owner),
         })
     }
+
+    /// The running listener, still without a context.
+    fn listener(
+        request: PathBuf,
+        events: &Path,
+        pid: u32,
+        wake: impl Fn() + Send + 'static,
+    ) -> Option<Owner> {
+        let events = UnixStream::connect(events).ok()?;
+        let read = events.try_clone().ok()?;
+        let shared = Arc::new(Shared::default());
+        let thread_shared = shared.clone();
+        let thread = std::thread::Builder::new()
+            .name("ve_os hyprland".to_owned())
+            .spawn(move || listen(&thread_shared, &request, read, pid, &wake))
+            .ok()?;
+        Some(Owner {
+            shared,
+            events,
+            thread: Some(thread),
+            #[cfg(feature = "egui")]
+            repaint: None,
+        })
+    }
+}
+
+/// The request and the event socket of the Hyprland this process runs under.
+fn sockets() -> Option<[PathBuf; 2]> {
+    let signature = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE")?;
+    let dir = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?)
+        .join("hypr")
+        .join(signature);
+    Some([dir.join(".socket.sock"), dir.join(".socket2.sock")])
 }
 
 impl Hyprland {
@@ -178,17 +213,56 @@ impl Hyprland {
 
 /// The listener of the egui context `ctx`, connected on the first call ([`Hyprland::connect`], waking `ctx`
 /// on every change); `None`, also on every later call, when this is not Hyprland. Everything that asks
-/// Hyprland in one app (presence, `ve_backdrop`'s glass) shares its thread.
+/// Hyprland in one app (presence, `ve_backdrop`'s glass) shares its thread, which ends with the last handle: the
+/// context keeps none. Drop the handles on the UI thread, before or with the app.
 #[cfg(feature = "egui")]
 pub fn for_context(ctx: &egui::Context) -> Option<Hyprland> {
+    for_context_on(ctx, sockets)
+}
+
+/// What a context knows of its listener.
+#[cfg(feature = "egui")]
+#[derive(Clone)]
+enum Known {
+    /// This is not Hyprland.
+    Absent,
+    /// The listener, while someone holds a handle.
+    Listener(std::sync::Weak<Owner>),
+}
+
+/// [`for_context`] on the request and event socket `sockets` gives.
+#[cfg(feature = "egui")]
+fn for_context_on(
+    ctx: &egui::Context,
+    sockets: impl FnOnce() -> Option<[PathBuf; 2]>,
+) -> Option<Hyprland> {
     let id = egui::Id::new("ve_os::hyprland");
-    if let Some(known) = ctx.data(|d| d.get_temp::<Option<Hyprland>>(id)) {
-        return known;
+    match ctx.data(|d| d.get_temp::<Known>(id)) {
+        Some(Known::Absent) => return None,
+        Some(Known::Listener(owner)) => {
+            if let Some(owner) = owner.upgrade() {
+                return Some(Hyprland { owner });
+            }
+        }
+        None => {}
     }
-    let wake = ctx.clone();
-    let hyprland = Hyprland::connect(move || wake.request_repaint());
-    ctx.data_mut(|d| d.insert_temp(id, hyprland.clone()));
-    hyprland
+    let repaint = ve_basics::RepaintOwner::new(ctx);
+    let repainter = repaint.repainter();
+    let owner = sockets()
+        .and_then(|[request, events]| {
+            Hyprland::listener(request, &events, std::process::id(), move || {
+                repainter.repaint();
+            })
+        })
+        .map(|mut owner| {
+            owner.repaint = Some(repaint);
+            Arc::new(owner)
+        });
+    let known = owner
+        .as_ref()
+        .map_or(Known::Absent, |o| Known::Listener(Arc::downgrade(o)));
+    ctx.data_mut(|d| d.insert_temp(id, known));
+    owner.map(|owner| Hyprland { owner })
 }
 
 /// One request on Hyprland's request socket: a connection per command, the answer is everything sent back.
@@ -631,6 +705,43 @@ mod tests {
 
         drop(provider);
         std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
+    /// BAS-20: neither the listener nor the context's own memory of it keeps the context.
+    #[cfg(feature = "egui")]
+    #[test]
+    fn the_listener_of_a_context_ends_with_its_last_handle() {
+        let dir = std::env::temp_dir().join(format!("ve_os_hypr_ctx_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        // Nothing answers requests: the window stays unknown, the thread waits on the event socket.
+        let sockets = [dir.join("requests"), dir.join("events")];
+        let events = UnixListener::bind(&sockets[1]).expect("event socket");
+
+        let ctx = egui::Context::default();
+        let kept = Arc::new(());
+        let context = Arc::downgrade(&kept);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
+        let first = for_context_on(&ctx, || Some(sockets.clone())).expect("connects");
+        let second = for_context_on(&ctx, || panic!("connected already")).expect("known");
+        assert!(Arc::ptr_eq(&first.owner, &second.owner));
+        let (mut stream, _) = events.accept().expect("the listener connects");
+
+        let state = Arc::downgrade(&first.owner.shared);
+        drop((ctx, first));
+        assert!(context.upgrade().is_some(), "the second handle wakes it");
+        drop(second);
+        assert!(context.upgrade().is_none());
+        assert!(state.upgrade().is_none(), "the thread was joined");
+        assert_eq!(stream.read(&mut [0]).expect("reads"), 0, "hung up");
+        std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
+    #[cfg(feature = "egui")]
+    #[test]
+    fn a_context_without_hyprland_is_asked_once() {
+        let ctx = egui::Context::default();
+        assert!(for_context_on(&ctx, || None).is_none());
+        assert!(for_context_on(&ctx, || panic!("known to be absent")).is_none());
     }
 
     #[test]

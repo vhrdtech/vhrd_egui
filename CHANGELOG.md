@@ -5,6 +5,20 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_basics`: `RepaintOwner` and `Repainter`, a thread's wake of the window that never keeps the egui context (BAS-20).
+
+### Changed
+
+- `Repainter` and `calls::waker` wake only while a shell or a `RepaintOwner` lives; without one, a warning is logged (BAS-20).
+- `ve_dash`: a `BottomBar` without a shell needs a `RepaintOwner` for its jobs and messages to wake the window (BAS-20).
+- `egui_app_skill`: generated apps are told to wake from threads with `shell.repainter()`; upgrade: replace `ctx` clones in threads (PLT-2).
+
+### Fixed
+
+- Closing an app no longer crashes in libEGL now and then: no thread keeps the egui context (BAS-20).
+
 ## [0.81.0] - 2026-12-23
 
 ### Added

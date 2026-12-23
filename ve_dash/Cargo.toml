@@ -17,6 +17,8 @@ serde = ["dep:serde"]
 [dependencies]
 serde = { workspace = true, optional = true }
 egui.workspace = true
+# wakes the window from a thread that never keeps the egui context (BAS-20)
+ve_basics = { path = "../ve_basics", version = "0.81" }
 ve_theme = { path = "../ve_theme", version = "0.81", default-features = false }
 web-time.workspace = true
 # how a number that changes in place is written: digits, prefix, unit, the width of each

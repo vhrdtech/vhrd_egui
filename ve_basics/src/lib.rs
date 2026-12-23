@@ -19,6 +19,7 @@
 //! - [`calls`]: a panel's calls as `im_promise` promises that run off the UI thread and wake a frame; its reads on a
 //!   timer and its commands in one [`calls::Feed`], one promise drawn by [`calls::status`] with Retry (BAS-17).
 //! - [`snapshot`]: a worker publishes an `Arc` snapshot that `ui()` takes each frame, with a repaint wake (BAS-12).
+//! - [`Repainter`] / [`RepaintOwner`]: wake the window from a thread that never keeps the egui context (BAS-20).
 //! - [`trim`]: parts holding memory they can rebuild register in the egui context; one call drops it and hands
 //!   the heap back to the kernel, with a report of each part's bytes (BAS-13).
 //!
@@ -35,6 +36,7 @@ mod hover_link;
 mod icon;
 mod labels;
 pub mod perf;
+mod repaint;
 mod scroll_strip;
 pub mod snapshot;
 mod startup_guard;
@@ -50,5 +52,6 @@ pub use fold_rest::{FoldRest, fold_rest};
 pub use hover_link::{hover_link, hover_link_outline};
 pub use icon::load_icon;
 pub use labels::{copyable, copyable_label, setup_labels};
+pub use repaint::{RepaintOwner, Repainter};
 pub use scroll_strip::{ScrollStrip, StripTexts};
 pub use startup_guard::StartupGuard;

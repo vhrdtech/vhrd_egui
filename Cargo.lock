@@ -4514,6 +4514,7 @@ dependencies = [
  "im_promise",
  "image",
  "inventory",
+ "log",
  "profiling",
  "toml",
  "tracing",
@@ -4549,6 +4550,7 @@ dependencies = [
  "egui_kittest",
  "exact_units",
  "serde",
+ "ve_basics",
  "ve_frame",
  "ve_theme",
  "web-time",
@@ -4739,6 +4741,7 @@ dependencies = [
  "egui",
  "rustix 1.1.4",
  "serde_json",
+ "ve_basics",
  "web-time",
 ]
 
@@ -4783,6 +4786,7 @@ dependencies = [
  "log",
  "raw-window-handle",
  "rustix 1.1.4",
+ "ve_basics",
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
@@ -4908,6 +4912,7 @@ dependencies = [
  "serde",
  "tempfile",
  "toml",
+ "ve_basics",
  "ve_theme",
 ]
 

@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use egui::Context;
+use ve_basics::Repainter;
 use ve_theme::Tone;
 
 /// Seconds since some fixed start, from any thread. The default is a monotonic wall clock; tests pass their own.
@@ -27,17 +28,17 @@ pub fn wall_clock() -> Clock {
     Arc::new(move || start.elapsed().as_secs_f32())
 }
 
-/// Wakes the UI when a handle changes: the bar hands its context over on every frame.
+/// Wakes the UI when a handle changes: the bar hands a repainter of its context over on every frame.
 #[derive(Default)]
-pub(super) struct Notifier(Mutex<Option<Context>>);
+pub(super) struct Notifier(Mutex<Option<Repainter>>);
 
 impl Notifier {
     pub(super) fn attach(&self, ctx: &Context) {
-        *lock(&self.0) = Some(ctx.clone());
+        *lock(&self.0) = Some(Repainter::new(ctx.clone()));
     }
     fn wake(&self) {
-        if let Some(ctx) = lock(&self.0).as_ref() {
-            ctx.request_repaint();
+        if let Some(repainter) = lock(&self.0).as_ref() {
+            repainter.repaint();
         }
     }
 }
@@ -59,6 +60,9 @@ struct JobShared {
 }
 
 /// Background jobs, shared between the threads that run them and the bar that shows them. Cloning shares.
+///
+/// A change wakes the window while a [`ve_basics::RepaintOwner`] of its context lives: a shell has one, a host that
+/// draws the bar without a shell keeps its own.
 #[derive(Clone)]
 pub struct Jobs {
     list: Arc<Mutex<Vec<Arc<JobShared>>>>,

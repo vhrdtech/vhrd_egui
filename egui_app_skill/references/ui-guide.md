@@ -428,7 +428,9 @@ let shown = if motion::blink_after(ui, arrived) { waiting } else { 0 }; // arriv
 
 - Keep the UI thread free: no blocking I/O or long computation inside `ui()`; workers send results and wake the
   UI. A worker that fails sends its error too. For what a screen shows, publish a snapshot (below); for events
-  that must each arrive, use a channel, call `ctx.request_repaint()` and drain it per frame. For an async API,
+  that must each arrive, use a channel, call `repaint()` on a `Repainter` and drain it per frame. A thread never holds an
+  `egui::Context` (BAS-20): it takes `shell.repainter()`, or without a shell the `repainter()` of a
+  `ve_basics::RepaintOwner` the app keeps. For an async API,
   poll its futures from the frames (below).
 - Three kinds of state: *settings* or *seed* (what the user configured, serialized), *visual* (layout, view
   state, serialized), *transient* (connections, caches, rebuilt at start, in `Widget::init` for a `ve_app`
@@ -486,7 +488,7 @@ for command in self.feed.commands_mut() {
 }
 ```
 
-- The app makes one `Runtime` at start (`Runtime::tokio(handle, Wake::egui(&ctx), Settings::default())`) and hands
+- The app makes one `Runtime` at start (`Runtime::tokio(handle, Wake::from_fn(move || repainter.repaint()), Settings::default())`) and hands
   it to `ShellOptions::calls`: the Debug window then lists every call in flight, and a slow frame's warning
   (`ui.frame.slow`) names the calls started in it.
 - Disk and other blocking work run on the runtime's blocking threads (`spawn_blocking`), never in `ui()`.

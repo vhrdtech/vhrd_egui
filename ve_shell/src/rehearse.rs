@@ -147,11 +147,10 @@ pub(crate) struct Rehearsing {
 
 impl Rehearsing {
     /// Start one unless one runs.
-    pub(crate) fn start(&mut self, settings: RehearsalSettings, repainter: &Repainter) {
+    pub(crate) fn start(&mut self, settings: RehearsalSettings, repainter: Repainter) {
         if self.running.is_some() {
             return;
         }
-        let repainter = repainter.clone();
         self.running = Some(Running {
             rehearsal: Rehearsal::start(settings, move || repainter.repaint()),
             recording: None,
@@ -259,7 +258,7 @@ impl Rehearsing {
                 )),
             };
             if button.clicked() {
-                self.start(settings, repainter);
+                self.start(settings, repainter.clone());
             }
             if let Some(doing) = self.running() {
                 ui.weak(format!("Running: {doing}"));
