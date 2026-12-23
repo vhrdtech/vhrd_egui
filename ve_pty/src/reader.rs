@@ -1,14 +1,17 @@
-//! The PTY's thread: output to the sink, commands to the program.
+//! The PTY's thread: output to the sink, bytes and sizes to the program.
 
 use std::collections::VecDeque;
 use std::fmt;
 use std::io::{self, ErrorKind, Read as _, Write as _};
-use std::sync::Arc;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+#[cfg(windows)]
 use alacritty_terminal::event::OnResize as _;
+use alacritty_terminal::event::WindowSize;
 use alacritty_terminal::tty::{self, ChildEvent, EventedPty as _, EventedReadWrite as _};
 use polling::{Event, Events, PollMode, Poller};
 
@@ -19,7 +22,7 @@ use crate::start::PtySize;
 pub const READ_MAX: usize = 64 * 1024;
 /// Most bytes in one [`Pty::send`].
 pub const SEND_MAX: usize = 1024 * 1024;
-/// Most commands waiting for the PTY's thread.
+/// Most sends waiting for the PTY's thread.
 pub const COMMANDS_MAX: usize = 256;
 /// Most bytes that wait for the program to take them, a few of the largest sends.
 const WAITING_MAX: usize = 4 * SEND_MAX;
@@ -29,12 +32,16 @@ const LAST_MAX: usize = 4 * 1024 * 1024;
 const REOPEN_LOOK: Duration = Duration::from_millis(100);
 
 /// Takes what a program does, on the PTY's thread.
+///
+/// It is dropped once the children in the program's process group are gone too, up to [`crate::GRACE`] after
+/// [`Sink::ended`]. An app that quits waits for the drop, so that it leaves nobody behind.
 pub trait Sink: Send + 'static {
     /// The next bytes, at most [`READ_MAX`]. Gives back what the terminal answers, which goes to the program; it is
     /// dropped when the program asks on and never reads.
     fn output(&mut self, bytes: &[u8]) -> Vec<u8>;
 
-    /// The program ended and all its output was given. The last call; what a child writes later is dropped.
+    /// The program ended and all its output was given. The last call; what a child writes later is dropped. A panic in
+    /// [`Sink::output`] ends the program, and comes here as [`End::Lost`].
     fn ended(&mut self, end: End);
 }
 
@@ -43,7 +50,7 @@ pub trait Sink: Send + 'static {
 pub enum SendError {
     /// The program has ended.
     Ended,
-    /// The program does not read: 4 MiB of bytes or [`COMMANDS_MAX`] commands wait already.
+    /// The program does not read: 4 MiB of bytes or [`COMMANDS_MAX`] sends wait already.
     Full,
     /// More than [`SEND_MAX`] bytes at once.
     TooLong,
@@ -61,19 +68,27 @@ impl fmt::Display for SendError {
 
 impl std::error::Error for SendError {}
 
-/// What the thread is asked to do.
-pub(crate) enum Command {
-    Send(Vec<u8>),
-    Resize(PtySize),
-}
-
 /// What both sides see at once.
 #[derive(Debug, Default)]
 struct Shared {
     /// The program shall end. No command, as a full queue must not stop it.
     is_told_to_end: AtomicBool,
     has_ended: AtomicBool,
+    /// The size to tell next. Only the latest counts, and a full queue must not lose it.
+    size: Mutex<Option<PtySize>>,
     waiting: Waiting,
+}
+
+impl Shared {
+    /// Notes `size` in place of one not told yet.
+    fn set_size(&self, size: PtySize) {
+        *self.size.lock().unwrap_or_else(PoisonError::into_inner) = Some(size);
+    }
+
+    fn take_size(&self) -> Option<PtySize> {
+        let mut size = self.size.lock().unwrap_or_else(PoisonError::into_inner);
+        size.take()
+    }
 }
 
 /// Counts the bytes that the program has not taken, in the queue and past it: at most [`WAITING_MAX`].
@@ -110,7 +125,7 @@ impl Waiting {
 /// the same time. The PTY's thread does all this, so an app that exits earlier leaves them with the hang-up alone.
 #[derive(Debug)]
 pub struct Pty {
-    commands: SyncSender<Command>,
+    sends: SyncSender<Vec<u8>>,
     shared: Arc<Shared>,
     poller: Arc<Poller>,
 }
@@ -130,19 +145,29 @@ impl Pty {
         if !self.shared.waiting.add(bytes.len()) {
             return Err(SendError::Full);
         }
-        let sent = self.command(Command::Send(bytes.to_vec()));
+        let sent = self.sends.try_send(bytes.to_vec()).map_err(|e| match e {
+            TrySendError::Full(_) => SendError::Full,
+            TrySendError::Disconnected(_) => SendError::Ended,
+        });
         if sent.is_err() {
             self.shared.waiting.remove(bytes.len());
         }
+        self.wake();
         sent
     }
 
-    /// Tells the program its new size.
+    /// Tells the program its new size, also while it does not read. Of several sizes in a row it may hear the last
+    /// one only.
     ///
     /// # Errors
-    /// When the program has ended, or [`COMMANDS_MAX`] commands wait.
+    /// When the program has ended.
     pub fn resize(&self, size: PtySize) -> Result<(), SendError> {
-        self.command(Command::Resize(size))
+        if self.shared.has_ended.load(Ordering::Acquire) {
+            return Err(SendError::Ended);
+        }
+        self.shared.set_size(size);
+        self.wake();
+        Ok(())
     }
 
     /// Hangs up, as closing a terminal does, and kills the program and its process group when they still run after
@@ -156,19 +181,14 @@ impl Pty {
             return Err(SendError::Ended);
         }
         self.shared.is_told_to_end.store(true, Ordering::Release);
-        // It fails only when the poller itself is broken, and then the loop ends on its own.
-        self.poller.notify().ok();
+        self.wake();
         Ok(())
     }
 
-    fn command(&self, command: Command) -> Result<(), SendError> {
-        let sent = self.commands.try_send(command).map_err(|e| match e {
-            TrySendError::Full(_) => SendError::Full,
-            TrySendError::Disconnected(_) => SendError::Ended,
-        });
-        // A failed wake leaves the command for the next event of the PTY.
+    /// Wakes the PTY's thread.
+    fn wake(&self) {
+        // It fails only when the poller itself is broken, and then the loop ends on its own.
         self.poller.notify().ok();
-        sent
     }
 }
 
@@ -230,6 +250,24 @@ impl Watched {
         self.interest = interest;
         Ok(())
     }
+
+    /// Tells the kernel the new size. An error is no matter: nobody is left to see the size. alacritty_terminal would
+    /// end the whole app on one.
+    #[cfg(unix)]
+    fn resize(&self, size: WindowSize) {
+        let size = rustix::termios::Winsize {
+            ws_row: size.num_lines,
+            ws_col: size.num_cols,
+            ws_xpixel: size.num_cols.saturating_mul(size.cell_width),
+            ws_ypixel: size.num_lines.saturating_mul(size.cell_height),
+        };
+        rustix::termios::tcsetwinsize(self.pty.file(), size).ok();
+    }
+
+    #[cfg(windows)]
+    fn resize(&mut self, size: WindowSize) {
+        self.pty.on_resize(size);
+    }
 }
 
 impl Drop for Watched {
@@ -247,7 +285,7 @@ pub(crate) fn run(
 ) -> io::Result<Pty> {
     let poller = Arc::new(Poller::new()?);
     let shared = Arc::new(Shared::default());
-    let (sender, commands) = sync_channel(COMMANDS_MAX);
+    let (sends, taken) = sync_channel(COMMANDS_MAX);
     let (opened, answer) = sync_channel(1);
     let theirs = (Arc::clone(&poller), Arc::clone(&shared));
     std::thread::Builder::new()
@@ -257,7 +295,7 @@ pub(crate) fn run(
             match open().and_then(|pty| Watched::new(pty, poller)) {
                 Ok(watched) => {
                     opened.send(Ok(())).ok();
-                    Loop::new(watched, commands, shared, sink).run();
+                    Loop::new(watched, taken, shared, sink).run();
                 }
                 Err(e) => {
                     opened.send(Err(e)).ok();
@@ -268,7 +306,7 @@ pub(crate) fn run(
         .recv()
         .map_err(|e| io::Error::other(format!("the PTY's thread stopped: {e}")))??;
     Ok(Pty {
-        commands: sender,
+        sends,
         shared,
         poller,
     })
@@ -276,7 +314,7 @@ pub(crate) fn run(
 
 struct Loop<S> {
     watched: Watched,
-    commands: Receiver<Command>,
+    sends: Receiver<Vec<u8>>,
     shared: Arc<Shared>,
     /// Bytes the program has not taken; counted in `shared`.
     waiting: VecDeque<u8>,
@@ -287,11 +325,11 @@ struct Loop<S> {
 }
 
 impl<S: Sink> Loop<S> {
-    fn new(watched: Watched, commands: Receiver<Command>, shared: Arc<Shared>, sink: S) -> Self {
+    fn new(watched: Watched, sends: Receiver<Vec<u8>>, shared: Arc<Shared>, sink: S) -> Self {
         Self {
             ending: Ending::new(Group::of(&watched.pty)),
             watched,
-            commands,
+            sends,
             shared,
             waiting: VecDeque::new(),
             is_closed: false,
@@ -300,31 +338,43 @@ impl<S: Sink> Loop<S> {
     }
 
     fn run(mut self) {
-        let end = self.turns().unwrap_or_else(|e| {
-            // Nobody can reach the program any more, and the drop of the PTY waits for it.
-            Group::of(&self.watched.pty).kill();
-            End::Lost(e.to_string())
-        });
+        // After a panic only the parts below are used again, and none of them is left half changed.
+        let turned = catch_unwind(AssertUnwindSafe(|| self.turns()));
+        let end = match turned {
+            Ok(Ok(end)) => end,
+            Ok(Err(e)) => self.lost(e.to_string()),
+            // The panic hook has told what it was.
+            Err(_) => self.lost("its thread panicked".to_owned()),
+        };
         let Self {
             watched,
-            commands,
+            sends,
             shared,
             ending,
             mut sink,
             ..
         } = self;
-        // Whoever hears of the end finds the PTY closed for commands.
+        // Whoever hears of the end finds the PTY closed for bytes.
         shared.has_ended.store(true, Ordering::Release);
-        drop(commands);
+        drop(sends);
         // Closes the console on Windows, which ends its programs.
         drop(watched);
-        sink.ended(end);
-        drop(sink);
+        // A panic here must not spare the children that are left.
+        catch_unwind(AssertUnwindSafe(|| sink.ended(end))).ok();
         ending.clear();
+        // Last: a quitting app waits for this, and the kill above needs the app.
+        drop(sink);
     }
 
-    /// Turns until the program ends. Each turn does all commands but reads one piece only, so commands pass in a flood
-    /// of output.
+    /// The end of a program that this thread can serve no more. Kills it: nobody can reach it now, and the drop of
+    /// the PTY waits for it.
+    fn lost(&self, why: String) -> End {
+        Group::of(&self.watched.pty).kill();
+        End::Lost(why)
+    }
+
+    /// Turns until the program ends. Each turn takes all that is asked but reads one piece only, so a send passes in a
+    /// flood of output.
     fn turns(&mut self) -> io::Result<End> {
         let mut events = Events::new();
         let mut buffer = vec![0; READ_MAX];
@@ -362,13 +412,13 @@ impl<S: Sink> Loop<S> {
         }
     }
 
-    /// Does the commands that wait.
+    /// Does what was asked since the last turn.
     fn obey(&mut self) {
-        while let Ok(command) = self.commands.try_recv() {
-            match command {
-                Command::Send(bytes) => self.waiting.extend(bytes),
-                Command::Resize(size) => self.watched.pty.on_resize(size.into()),
-            }
+        if let Some(size) = self.shared.take_size() {
+            self.watched.resize(size.into());
+        }
+        while let Ok(bytes) = self.sends.try_recv() {
+            self.waiting.extend(bytes);
         }
         if self.shared.is_told_to_end.load(Ordering::Acquire) {
             self.ending.begin();
