@@ -275,10 +275,10 @@ impl Transport<'_> {
         }
     }
 
-    /// Play or pause, play to the end of a recording, stop.
+    /// Play to the end of a recording or pause, play all the way, stop.
     fn play_keys(&self, pen: &Pen<'_>, plan: &Plan, ask: &mut Option<TransportAsk>) {
         let (state, words) = (self.state, &self.words);
-        let [play, stretch, stop, ..] = plan.keys.map(|k| pen.place(k));
+        let [play, through, stop, ..] = plan.keys.map(|k| pen.place(k));
         let dark = pen.lit("rest", false);
 
         let name = if state.playing {
@@ -297,15 +297,23 @@ impl Transport<'_> {
         );
         icons::play(pen.painter, play.center(), morph, ink, scale);
         if r.clicked() {
-            *ask = Some(TransportAsk::PlayPause);
+            *ask = Some(if state.playing {
+                TransportAsk::Pause
+            } else {
+                TransportAsk::Stretch
+            });
         }
 
-        let lit = pen.lit("stretch", state.stretch);
-        let key = ("stretch", info(&words.stretch, &state.stretch_key));
-        let (r, ink, scale) = pen.key(stretch, key, &state.stretch_key, lit, false);
-        icons::stretch(pen.painter, stretch.center(), ink, scale);
+        let lit = pen.lit("through", state.through);
+        let key = ("through", info(&words.through, &state.through_key));
+        let (r, ink, scale) = pen.key(through, key, &state.through_key, lit, false);
+        icons::through(pen.painter, through.center(), ink, scale);
         if r.clicked() {
-            *ask = Some(TransportAsk::Stretch);
+            *ask = Some(if state.through {
+                TransportAsk::Pause
+            } else {
+                TransportAsk::Through
+            });
         }
 
         let key = ("stop", info(&words.stop, &state.stop));

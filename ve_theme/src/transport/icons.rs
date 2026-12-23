@@ -1,4 +1,4 @@
-//! The transport's pictures: the record light, play turning into pause, play to an end, stop, the jumps, loop.
+//! The transport's pictures: the record light, play turning into pause, play all the way, stop, the jumps, loop.
 
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
 
@@ -19,7 +19,7 @@ const PAUSE_BARS: [[(f32, f32); 4]; 2] = [
     [(0.5, 0.5), (3.7, 0.5), (3.7, 11.5), (0.5, 11.5)],
     [(6.3, 0.5), (9.5, 0.5), (9.5, 11.5), (6.3, 11.5)],
 ];
-/// The second tip of play to an end: an edge of this width, this far right of play's own.
+/// The second tip of play all the way: an edge of this width, this far right of play's own.
 const TIP: (f32, f32) = (2.0, 1.6);
 /// How far a jump's triangle is pulled to its bar.
 const PULL: f32 = 2.4;
@@ -82,8 +82,8 @@ pub(super) fn stop(painter: &Painter, centre: Pos2, ink: Color32, scale: f32) {
     painter.rect(rect, 1.0, ink, Stroke::NONE, StrokeKind::Inside);
 }
 
-/// Play to the end of a recording: play's triangle with a second tip after it.
-pub(super) fn stretch(painter: &Painter, centre: Pos2, ink: Color32, scale: f32) {
+/// Play all the way: play's triangle with a second tip after it.
+pub(super) fn through(painter: &Painter, centre: Pos2, ink: Color32, scale: f32) {
     let (wide, gap) = TIP;
     let half = (10.0 + gap + wide) * 0.5;
     let at = |x: f32, y: f32| centre + vec2(x - half, y - 6.0) * scale;

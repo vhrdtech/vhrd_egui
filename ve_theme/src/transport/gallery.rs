@@ -131,14 +131,21 @@ impl Deck {
         ends.into_iter().find(|&b| b > self.at_s)
     }
 
+    /// Play from the playhead, from the selection's start at the session's end; playing already, it goes on.
+    fn begin(&mut self) {
+        if self.play == Play::Stopped {
+            if self.at_s >= self.length_s {
+                self.at_s = self.selection_s.map_or(0.0, |s| s.0);
+            }
+            self.from_s = self.at_s;
+        }
+        self.play = Play::Playing;
+    }
+
     fn take(&mut self, ask: TransportAsk) {
         match ask {
             TransportAsk::Record => self.sources = !self.sources,
-            TransportAsk::PlayPause if self.play == Play::Playing => {
-                self.play = Play::Paused;
-                self.stretch = false;
-            }
-            TransportAsk::Stretch if self.stretch => {
+            TransportAsk::Pause => {
                 self.play = Play::Paused;
                 self.stretch = false;
             }
@@ -146,20 +153,15 @@ impl Deck {
                 self.until_s = self.stop_s();
                 self.stretch = self.until_s.is_some();
                 if self.stretch {
-                    self.play = Play::Playing;
+                    self.begin();
                 }
+            }
+            TransportAsk::Through => {
+                self.stretch = false;
+                self.begin();
             }
             TransportAsk::Back => self.at_s = self.back_s().unwrap_or(self.at_s),
             TransportAsk::Next => self.at_s = self.next_s().unwrap_or(self.at_s),
-            TransportAsk::PlayPause => {
-                if self.play == Play::Stopped {
-                    if self.at_s >= self.length_s {
-                        self.at_s = self.selection_s.map_or(0.0, |s| s.0);
-                    }
-                    self.from_s = self.at_s;
-                }
-                self.play = Play::Playing;
-            }
             TransportAsk::Stop => {
                 self.play = Play::Stopped;
                 self.stretch = false;
@@ -200,13 +202,14 @@ impl Deck {
             (self.play == Play::Stopped).then_some("Nothing has played from the playhead yet");
         let back = (self.back_s().is_none()).then_some("The playhead is at the start");
         let next = (self.next_s().is_none()).then_some("Nothing starts or ends after the playhead");
-        let stretch = (!self.stretch && self.stop_s().is_none())
-            .then_some("No recording ends that way from the playhead");
         let no_range = self
             .selection_s
             .is_none()
             .then_some("Select a time range on the timeline first");
         let playing = self.play == Play::Playing;
+        let through = playing && !self.stretch && !self.looping;
+        let no_end = (!playing && self.stop_s().is_none())
+            .then_some("No recording ends that way from the playhead");
         TransportState {
             record: Some(RecordKey {
                 light: self.light,
@@ -227,18 +230,18 @@ impl Deck {
             play: KeyText::new(if playing {
                 "Pause playback"
             } else {
-                "Play from the playhead"
+                "Play this recording, or the next one, and pause at the end of the recording"
             })
-            .off_because(empty),
+            .off_because(empty.or(no_end)),
             stop: KeyText::new("Stop playback and put the playhead back where play began")
                 .off_because(empty.or(stop)),
-            stretch: self.stretch,
-            stretch_key: KeyText::new(if self.stretch {
+            through,
+            through_key: KeyText::new(if through {
                 "Pause playback"
             } else {
-                "Play to the end of this recording, or of the next one, and pause there"
+                "Play on through the gaps to the end of the project"
             })
-            .off_because(empty.or(stretch)),
+            .off_because(empty),
             back: KeyText::new(
                 "Go to the start or end of a recording before the playhead; with Shift, to the very start",
             )
@@ -354,7 +357,7 @@ fn states() -> Vec<(&'static str, Deck)> {
             },
         ),
         ("Stopped", rest()),
-        ("Playing", playing()),
+        ("Playing to the end of the project", playing()),
         (
             "Playing to the end of a recording",
             Deck {

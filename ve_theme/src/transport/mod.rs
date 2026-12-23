@@ -1,4 +1,5 @@
-//! The transport: record, play or pause, play to the end of a recording, stop, jumps between starts and ends, loop, speed and the playhead's place, one piece of a bar.
+//! The transport: record, play to the end of a recording or pause, play all the way, stop, jumps between starts and ends,
+//! loop, speed and the playhead's place, one piece of a bar.
 //!
 //! [`Transport`] draws a [`TransportState`] the host fills each frame and answers with a [`TransportAsk`]; it
 //! never plays anything itself. Its motion is its own: play turns into pause, a jump and a stop let the shown
@@ -10,7 +11,7 @@
 //! ```ignore
 //! let out = Transport::new("transport", &state).height(bar_height).show(ui);
 //! match out.ask {
-//!     Some(TransportAsk::PlayPause) => player.toggle(),
+//!     Some(TransportAsk::Pause) => player.pause(),
 //!     ..
 //! }
 //! ```
@@ -102,14 +103,14 @@ pub struct Playhead {
 pub struct TransportWords {
     /// The record key.
     pub record: String,
-    /// The play key while paused.
+    /// The first play key while paused: it plays to the end of a recording.
     pub play: String,
-    /// The play key while playing.
+    /// The first play key while anything plays.
     pub pause: String,
     /// The stop key.
     pub stop: String,
-    /// The key that plays to the end of a recording.
-    pub stretch: String,
+    /// The second play key: it plays all the way.
+    pub through: String,
     /// The key that jumps back.
     pub back: String,
     /// The key that jumps on.
@@ -133,7 +134,7 @@ impl Default for TransportWords {
             play: "Play".to_owned(),
             pause: "Pause".to_owned(),
             stop: "Stop".to_owned(),
-            stretch: "Play to the end of a recording".to_owned(),
+            through: "Play to the end of the project".to_owned(),
             back: "Back to a recording's start or end".to_owned(),
             next: "Forward to a recording's start or end".to_owned(),
             looping: "Loop the selection".to_owned(),
@@ -150,16 +151,16 @@ impl Default for TransportWords {
 pub struct TransportState {
     /// The record key; none in an app that does not record.
     pub record: Option<RecordKey>,
-    /// It plays.
+    /// It plays, to the end of a recording or all the way.
     pub playing: bool,
-    /// The play key in words.
+    /// The first play key in words: pause while it plays, else play to the end of a recording.
     pub play: KeyText,
     /// The stop key in words.
     pub stop: KeyText,
-    /// It plays to the end of a recording and pauses there.
-    pub stretch: bool,
-    /// The key that does so, in words.
-    pub stretch_key: KeyText,
+    /// It plays all the way, past the ends of recordings: lights the second play key.
+    pub through: bool,
+    /// The second play key in words.
+    pub through_key: KeyText,
     /// The key that jumps back, in words; a click with Shift asks for [`TransportAsk::Rewind`].
     pub back: KeyText,
     /// The key that jumps on, in words.
@@ -185,12 +186,14 @@ pub struct TransportState {
 pub enum TransportAsk {
     /// The record key.
     Record,
-    /// Play from the playhead, or pause.
-    PlayPause,
+    /// Play to the end of the recording under the playhead, or of the next one: the first play key while paused.
+    Stretch,
+    /// Play all the way; while it plays to the end of a recording, go on past it: the second play key.
+    Through,
+    /// Pause: the first play key while anything plays, the second while it plays all the way.
+    Pause,
     /// Stop and put the playhead back where play began.
     Stop,
-    /// Play to the end of the recording under the playhead, or of the next one; pause while it does.
-    Stretch,
     /// Put the playhead at the nearest start or end of a recording before it.
     Back,
     /// Put the playhead at the nearest start or end of a recording after it.

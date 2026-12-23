@@ -1510,9 +1510,11 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
 - ✅ **THM-68 equal-segments**: `Segments::fill_width` gives every segment one width, so two controls under each other
   line up. A segment whose words need more keeps them whole, and the others share the rest.
   - Code: `ve_theme/src/segments/layout.rs`. Tests: `ve_theme/tests/ui/segments.rs`.
-- ✅ **THM-69 transport-by-recordings**: the transport plays to the end of a recording and jumps between their starts and
-  ends.
-  - Play with a double tip asks `TransportAsk::Stretch`; it is green while such a play runs (`TransportState::stretch`).
+- ✅ **THM-69 transport-by-recordings**: one key plays to the end of a recording, one all the way, two jump between starts
+  and ends.
+  - The plain triangle asks `TransportAsk::Stretch`: play to the end of a recording. While anything plays it is pause.
+  - The triangle with a double tip asks `Through`: play all the way, also on from a play of the first kind. It is green
+    while that runs (`TransportState::through`), and a click then asks `Pause`.
   - Two jump keys take the place of rewind: `Back` and `Next`. `Back` clicked with Shift asks `Rewind`.
   - The host decides what a recording is and when a key is off; the pictures are as large as play's.
   - With less room than it needs, the display with no run gives up its spare width before it goes.
