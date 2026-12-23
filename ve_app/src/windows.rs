@@ -920,7 +920,9 @@ impl DeskWindow {
     fn pass(&mut self, ui: &mut Ui, window: &mut WindowFrame<'_>) {
         // Only the first pass of a frame sees the request, a discarded one too.
         let is_asked = ui.input(|i| i.viewport().close_requested());
-        self.shortcuts.take(ui.ctx());
+        if let Some(note) = self.shortcuts.take(ui.ctx()) {
+            self.said = Some((note, ui.input(|i| i.time) + SAY_SECS));
+        }
         let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
         let mut picked = egui::CentralPanel::default()
             .frame(panel)

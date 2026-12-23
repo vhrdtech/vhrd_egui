@@ -427,9 +427,14 @@ impl WindowHandle {
         }
     }
 
-    /// Asks for the focus. A Wayland compositor may decline.
+    /// Asks for the focus. On Wayland an app cannot take it: the window asks for attention there, and the compositor
+    /// focuses it or marks it as urgent.
     pub fn raise(&self) {
         self.command(ViewportCommand::Focus);
+        if crate::Session::detect() == crate::Session::Wayland {
+            let attention = egui::UserAttentionType::Critical;
+            self.command(ViewportCommand::RequestUserAttention(attention));
+        }
     }
 
     /// Tells the window to close, as its close button does: the app may decline.
