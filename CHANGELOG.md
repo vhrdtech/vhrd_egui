@@ -61,6 +61,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
   - `raw_input_hook` -> `raw_input`; `on_exit(gl)` -> `on_exit()`.
   - `save`, `auto_save_interval`, `clear_color`, `persist_egui_memory`: unchanged.
   - `Frame::wgpu_render_state()` -> `render_state()`; `info().cpu_usage` -> `cpu_usage()`; `storage_mut()` unchanged.
+  - `CreationContext::gl` and `Frame::gl()` have no counterpart: take the glow context in a paint callback.
+  - On Wayland with wgpu `event_loop_builder` and `centered` of the options do nothing.
   - `show_viewport_immediate`, `show_viewport_deferred`, `ve_native::show_window` -> `window.windows().open(key, builder, make)`.
   - `tests/ui.rs`: start the app with `ve_native::app_creator` in the `Host` wrapper; `h.state()` is no longer the `App`.
 

@@ -60,7 +60,7 @@ pub fn new(answers: &Answers, out: &Path, force: bool, dry_run: bool) -> Result<
             crate::TEMPLATE_COMMIT
         );
         println!(
-            "Next: cd {} && git init && just test && UPDATE_SNAPSHOTS=1 cargo test   # first image snapshot",
+            "Next: cd {} && git init && UPDATE_SNAPSHOTS=1 cargo test && just test   # the first run draws the image snapshot",
             root.display()
         );
         println!(

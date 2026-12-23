@@ -218,7 +218,6 @@ struct Opening {
 
 enum Host {
     Hosted {
-        ctx: Context,
         asked: Mutex<Vec<Opening>>,
     },
     #[cfg(all(
@@ -230,7 +229,8 @@ enum Host {
 }
 
 struct Inner {
-    /// The main window first.
+    /// The main window first; empty once the app has ended. Contexts are held nowhere else, so a thread that keeps a
+    /// [`WindowHandle`] keeps no context past the end (BAS-20).
     open: Mutex<Vec<Entry>>,
     host: Host,
 }
@@ -282,7 +282,11 @@ impl Windows {
             return handle;
         }
         match &self.0.host {
-            Host::Hosted { ctx, asked } => {
+            Host::Hosted { asked } => {
+                // no main window: the app has ended
+                let Some(ctx) = open.first().map(|main| main.ctx.clone()) else {
+                    return handle;
+                };
                 open.push(Entry {
                     key,
                     ctx: ctx.clone(),
@@ -337,6 +341,25 @@ impl Windows {
             .collect();
         for ctx in &contexts {
             change(ctx);
+        }
+    }
+
+    /// The app has ended: lets go of every context and of the windows still asked for.
+    fn end(&self) {
+        let open = std::mem::take(&mut *lock(&self.0.open));
+        // outside the lock: what drops with them may ask for a window
+        drop(open);
+        match &self.0.host {
+            Host::Hosted { asked } => {
+                let asked = std::mem::take(&mut *lock(asked));
+                drop(asked);
+            }
+            #[cfg(all(
+                feature = "wgpu",
+                unix,
+                not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+            ))]
+            Host::Threads(_) => {}
         }
     }
 

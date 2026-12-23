@@ -1,6 +1,8 @@
 //! `native_options` reads the real process environment: this test runs itself again as a child with
 //! `WAYLAND_DISPLAY` set and unset and checks what the child's options say.
 
+#![cfg(any(feature = "glow", feature = "wgpu"))]
+
 use std::process::Command;
 
 /// Set in the child: the session it must see, `wayland` or `other`.

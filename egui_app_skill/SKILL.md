@@ -44,9 +44,9 @@ Run it from a vhrd_egui checkout (`~/git/vhrd_egui`, or `cargo install --path ve
    - where vhrd_egui comes from `--vhrd-egui git|<path>` [git]: the GitHub repo over ssh, or a local checkout
      (path dependencies, for working on both at once)
 2. Run `new`. Show the file list.
-3. `cd <name> && git init && just lint && just test`, then `UPDATE_SNAPSHOTS=1 cargo test` once to create the
-   first image snapshot (`tests/snapshots/main_window.png`), look at it, commit it with the app. Every generated
-   app builds and passes out of the box; if one does not, fix the generated app **and** the template.
+3. `cd <name> && git init && UPDATE_SNAPSHOTS=1 cargo test`: it draws the first image snapshot
+   (`tests/snapshots/main_window.png`); look at it, commit it with the app. Then `just lint && just test`. Every
+   generated app builds and passes out of the box; if one does not, fix the generated app **and** the template.
 4. Point out: `assets/icon.svg` is a placeholder (replace, then `just icon` renders the PNG);
    `deploy/<name>.desktop` and `just install` give the launcher entry; `ve_app.json`, `AGENTS.md`, `CLAUDE.md`,
    `FEATURES.md` and `CHANGELOG.md` must stay committed (they let an agent upgrade the app and follow the repo

@@ -194,8 +194,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     group, with a light that is on once the page is made; the picked one fills the centre. The top bar and bottom
     bar pages drive the window's own bars; the side panels are the window's own two, the right one showing every
     row state. The tiles page is the
-    shell's own tiles of two small widgets (`pages/tiles/mod.rs`), each tile under the frame-header tab bar (WID-14). A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
-    take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them. The top bar holds
+    shell's own tiles of three small widgets (`pages/tiles/`), each tile under the frame-header tab bar (WID-14). A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
+    take their window's wgpu state (`ve_native::render_state`). The shell owns theme, density and the panel; pages follow them. The top bar holds
     the one theme switch and the one command palette: no page draws its own.
   - `ve_demo --page NAME` starts at a page, `--socket PATH` points the SpaceMouse pages at another spacenavd,
     `--version` names the commit; completion through `COMPLETE=bash ve_demo`. The 3D view's camera is saved.

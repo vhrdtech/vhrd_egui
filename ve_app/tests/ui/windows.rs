@@ -483,3 +483,43 @@ fn a_trim_counts_what_the_other_windows_gave_back() {
     assert_eq!(all[0], at_once[0]);
     assert!(all[1].0.starts_with("Pad (") && all[1].1 == 100, "{all:?}");
 }
+
+/// A main window that draws nothing.
+struct Blank;
+
+impl WindowApp for Blank {
+    fn ui(&mut self, _ui: &mut Ui, _window: &mut WindowFrame<'_>) {}
+}
+
+/// A thread may keep a handle for as long as it likes: egui's context goes with the app all the same (BAS-20).
+#[test]
+fn a_kept_handle_holds_no_context_after_the_app() {
+    let mark = Arc::new(());
+    let in_context = Arc::clone(&mark);
+    let kept = Rc::new(RefCell::new(None));
+    let keep = Rc::clone(&kept);
+    let mut h = Harness::builder().build_eframe(|cc| {
+        cc.egui_ctx
+            .data_mut(|d| d.insert_temp(egui::Id::new("mark"), in_context));
+        let start = ve_native::app_creator(move |window| {
+            let main = window.windows.handle(window.key);
+            *keep.borrow_mut() = Some((window.windows.clone(), main));
+            Ok(Box::new(Blank))
+        });
+        Host(start(cc).expect("starts"))
+    });
+    h.run_steps(2);
+    let (windows, main) = kept.borrow_mut().take().expect("the app was made");
+    assert!(main.is_open(), "while the app runs");
+
+    drop(h);
+    assert_eq!(Arc::strong_count(&mark), 1, "the context is gone");
+    assert!(!main.is_open());
+    main.wake();
+    let late = windows.open(
+        ve_native::WindowKey::new("late"),
+        egui::ViewportBuilder::default(),
+        |_| Box::new(Blank),
+    );
+    assert!(!late.is_open(), "nothing opens after the end");
+}

@@ -20,7 +20,6 @@ pub fn app_creator<'a>(
         let ctx = cc.egui_ctx.clone();
         ctx.add_plugin(NoteCancels);
         let host = Host::Hosted {
-            ctx: ctx.clone(),
             asked: Mutex::default(),
         };
         let windows = Windows::new(ctx.clone(), host);
@@ -40,7 +39,6 @@ pub fn app_creator<'a>(
             app,
             others: Vec::new(),
             windows,
-            #[cfg(feature = "wgpu")]
             ctx,
             #[cfg(feature = "wgpu")]
             render_state: cc.wgpu_render_state.clone(),
@@ -58,7 +56,6 @@ struct Hosted {
     app: Box<dyn WindowApp>,
     others: Vec<Other>,
     windows: Windows,
-    #[cfg(feature = "wgpu")]
     ctx: Context,
     #[cfg(feature = "wgpu")]
     render_state: Option<eframe::egui_wgpu::RenderState>,
@@ -67,8 +64,8 @@ struct Hosted {
 impl Hosted {
     /// Makes the apps of the windows asked for since the last pass.
     fn adopt(&mut self, storage: Option<&dyn Storage>) {
-        let (ctx, asked) = match &self.windows.0.host {
-            Host::Hosted { ctx, asked } => (ctx, asked),
+        let asked = match &self.windows.0.host {
+            Host::Hosted { asked } => asked,
             #[cfg(all(
                 feature = "wgpu",
                 unix,
@@ -79,7 +76,7 @@ impl Hosted {
         let asked = std::mem::take(&mut *lock(asked));
         for opening in asked {
             let app = (opening.make)(&WindowCx {
-                egui_ctx: ctx.clone(),
+                egui_ctx: self.ctx.clone(),
                 key: opening.key,
                 windows: self.windows.clone(),
                 storage,
@@ -193,6 +190,7 @@ impl Drop for Hosted {
         self.app.on_exit();
         #[cfg(feature = "wgpu")]
         super::gpu::forget(&self.ctx);
+        self.windows.end();
     }
 }
 
