@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-23
+
 ### Added
 
 - `ve-release sign`: `--key-database` or `--key-database-env`, `--key-entry` and `--key-attachment` read the key from KeePassXC (CHR-56).

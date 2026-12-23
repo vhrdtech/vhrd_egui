@@ -32,4 +32,4 @@ vc_prompt.workspace = true
 vc_release_key.workspace = true
 vc_steps.workspace = true
 vc_ui.workspace = true
-ve_release = { path = "../ve_release", version = "0.81" }
+ve_release = { path = "../ve_release", version = "0.82" }

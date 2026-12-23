@@ -21,7 +21,7 @@ fakes = []
 [dependencies]
 egui = { workspace = true, optional = true }
 # the listener wakes the window through a Repainter, which never keeps the egui context (BAS-20)
-ve_basics = { path = "../ve_basics", version = "0.81", optional = true }
+ve_basics = { path = "../ve_basics", version = "0.82", optional = true }
 # Instant in the types ve_shell keeps per frame: std on native, the browser's clock on the web
 web-time.workspace = true
 

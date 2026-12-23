@@ -13,19 +13,19 @@ workspace = true
 
 [dependencies]
 egui.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.81", default-features = false }
+ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
 # the age of a release, as the build label words it
-ve_basics = { path = "../ve_basics", version = "0.81" }
+ve_basics = { path = "../ve_basics", version = "0.82" }
 # the model the bar draws: the Releases trait and its view
-ve_release = { path = "../ve_release", version = "0.81" }
+ve_release = { path = "../ve_release", version = "0.82" }
 # the crash notes the launcher writes
-ve_launch = { path = "../ve_launch", version = "0.81" }
+ve_launch = { path = "../ve_launch", version = "0.82" }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
 egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
-ve_theme = { path = "../ve_theme", version = "0.81" }
+ve_theme = { path = "../ve_theme", version = "0.82" }
 
 [[test]]
 name = "it"
