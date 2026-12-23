@@ -12,6 +12,10 @@ const FPS: Field = Field::live(Decimals::Places(0)).sign(SignPlace::WhenNegative
 /// How far back frames count.
 const SPAN: Duration = Duration::from_secs(2);
 
+/// How long after [`SPAN`] a window at rest is woken to show a dash. egui wakes it a frame early: without this the wake
+/// falls into the span, counts as a frame and asks for the next one.
+const REST_MARGIN: Duration = Duration::from_millis(100);
+
 /// The frames a widget was drawn in, over the last 2 s of its window's clock.
 #[derive(Clone, Debug, Default)]
 pub struct Rate {
@@ -56,7 +60,7 @@ impl Rate {
         let fps = self.frame(ui.input(|i| i.time));
         if fps.is_some() {
             // a window that stops drawing would keep its last rate on the screen
-            ui.ctx().request_repaint_after(SPAN);
+            ui.ctx().request_repaint_after(SPAN + REST_MARGIN);
         }
         ui.horizontal(|ui| {
             ui.weak("This window");

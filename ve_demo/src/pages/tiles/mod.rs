@@ -210,7 +210,8 @@ impl Widget for Load {
         FrameSpec {
             led: Some(led),
             about: "A load meter with its slider; the LED warns above 80 %.\nTry it: pop it out with Own OS window \
-                    in its menu and make it slow with Sleep. The other windows keep their frame rate."
+                    in its menu and make it slow with Sleep. On \
+                    Wayland the other windows keep their frame rate."
                 .to_owned(),
             stats: vec![
                 ("load".to_owned(), format!("{:.0} %", self.load * 100.0)),
@@ -302,7 +303,7 @@ impl Widget for Wave {
         FrameSpec {
             led: Some((Status::Good, "running".to_owned())),
             about: "A moving sine as a sparkline: its window draws all the time.\nTry it: pop out the load and make \
-                    it slow, this one keeps its frame rate."
+                    it slow. On Wayland this one keeps its frame rate."
                 .to_owned(),
             stats: vec![("frequency".to_owned(), format!("{:.1} Hz", self.hz))],
             sizes: Some(SizeHints::new([160.0, 58.0], [240.0, 100.0], [400.0, 100.0]).tall(150.0)),
