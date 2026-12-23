@@ -141,15 +141,15 @@ fn cut_tree(tree: &mut Tree, kept: &BTreeSet<SlotId>) {
     });
 }
 
-/// Adds the widgets, tabs and extra OS windows of `from` to `desk` of `page` in the shell scoped `scope`, leaving
-/// those open as they are. The widgets get fresh slots, the OS windows fresh numbers; an app view open on `desk`
+/// Adds the widgets, tabs and extra OS windows of `from` to `desk`, named `name`, in the shell scoped `scope`,
+/// leaving those open as they are. The widgets get fresh slots, the OS windows fresh numbers; an app view open on `desk`
 /// already is not added again. Each added widget goes through `init` first. The main window's root becomes a tabs
 /// container when it is none, and the added tab active in `from` is the active one, else the first added.
 pub(crate) fn add_beside(
     desk: &mut Desk,
     mut from: Desk,
     scope: Option<&str>,
-    page: &str,
+    name: &str,
     mut init: impl FnMut(&mut dyn Widget),
 ) {
     let open_views: BTreeSet<String> = desk
@@ -221,7 +221,7 @@ pub(crate) fn add_beside(
                 }
             }
         }
-        reseat_tree(&mut tree, Desk::tree_id(scope, page, Some(*m)));
+        reseat_tree(&mut tree, Desk::tree_id(scope, name, Some(*m)));
         desk.extra.insert(*m, tree);
     }
 }

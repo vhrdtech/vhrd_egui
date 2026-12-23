@@ -1,0 +1,131 @@
+//! A layout per owner (WID-20): two projects with different splits each keep theirs over switches between them and
+//! over a save and reopen; one's layout taken out, closed and given back under another key, all its widgets there.
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use ve_app::ve_shell::MemoryStorage;
+use ve_app::{Layout, Shell};
+
+use crate::views::{Board, Host, harness_with, options};
+
+fn shell<'h>(h: &'h mut Harness<'_, Host>) -> &'h mut Shell {
+    h.state_mut().shell.as_mut().expect("built")
+}
+
+fn show(h: &mut Harness<'_, Host>, owner: &str) {
+    shell(h).show_owner(owner);
+    h.run();
+}
+
+/// Beta over Alpha in one column, without Gamma.
+fn column() -> serde_json::Value {
+    let options = options().default_layout(|| {
+        Layout::Vertical(vec![
+            (1.0, Layout::View("beta")),
+            (1.0, Layout::View("alpha")),
+        ])
+    });
+    let mut h = harness_with(options, Board::default(), None);
+    shell(&mut h)
+        .arrangement_of("", |_, _| true)
+        .expect("serializes")
+}
+
+/// P in the fresh layout (Alpha left of Beta, Gamma under both), Q in [`column`].
+fn two_owners() -> Harness<'static, Host> {
+    let mut h = harness_with(options(), Board::default(), None);
+    show(&mut h, "p");
+    shell(&mut h).arrange_beside("q", column()).expect("taken");
+    h.run();
+    h
+}
+
+#[track_caller]
+fn assert_fresh_splits(h: &Harness<'_, Host>) {
+    let at = |label| h.get_by_label(label).rect().center();
+    let (alpha, beta, gamma) = (at("Alpha body"), at("Beta body"), at("Gamma count 0"));
+    assert!(beta.x > alpha.x, "Beta right of Alpha");
+    assert!(gamma.y > alpha.y, "Gamma under both");
+}
+
+#[track_caller]
+fn assert_column(h: &Harness<'_, Host>) {
+    let at = |label| h.get_by_label(label).rect().center();
+    assert!(at("Alpha body").y > at("Beta body").y, "Alpha under Beta");
+    assert!(h.query_by_label("Gamma count 0").is_none(), "no Gamma");
+}
+
+#[test]
+fn two_owners_keep_their_splits_over_switches_and_a_reopen() {
+    let mut h = two_owners();
+    assert_fresh_splits(&h);
+    show(&mut h, "q");
+    assert_column(&h);
+    assert!(!h.state().shell().is_view_open("gamma"), "asked of q");
+    show(&mut h, "p");
+    assert_fresh_splits(&h);
+    assert!(h.state().shell().is_view_open("gamma"), "asked of p");
+
+    let mut store = MemoryStorage::new();
+    shell(&mut h).save(&mut store);
+    let mut h = harness_with(options(), Board::default(), Some(store));
+    show(&mut h, "q");
+    assert_column(&h);
+    show(&mut h, "p");
+    assert_fresh_splits(&h);
+}
+
+#[test]
+fn a_closed_owner_comes_back_under_another_key() {
+    let mut h = two_owners();
+    let q = shell(&mut h)
+        .arrangement_of("q", |_, _| true)
+        .expect("serializes");
+    shell(&mut h).close_owner("q");
+    let owners: Vec<&str> = h.state().shell().owners().collect();
+    assert_eq!(owners, ["", "p"], "q forgotten");
+    assert_eq!(
+        h.state().shell().widgets().count(),
+        6,
+        "p's and no one's stay"
+    );
+
+    shell(&mut h).arrange_beside("r", q).expect("taken");
+    show(&mut h, "r");
+    assert_column(&h);
+    show(&mut h, "p");
+    assert_fresh_splits(&h);
+}
+
+/// Two timelines of a project are two widgets of one type with equal seeds: closed and reopened beside a project
+/// that has one open, both are there.
+#[test]
+fn both_widgets_of_one_type_come_back_with_their_owner() {
+    let levels = |h: &Harness<'_, Shell>| {
+        let shown = h.state().page_widgets("");
+        shown.filter(|w| w.base_title() == "Level").count()
+    };
+    let mut h = crate::harness(crate::options());
+    h.state_mut().show_owner("p");
+    h.run();
+    crate::open_level(&mut h);
+    assert_eq!(levels(&h), 2, "the fresh one and the one opened");
+    let kept = h
+        .state()
+        .arrangement_of("p", |_, _| true)
+        .expect("serializes");
+
+    h.state_mut().close_owner("p");
+    h.state_mut().show_owner("q");
+    h.run();
+    assert_eq!(levels(&h), 1, "q's own");
+    h.state_mut()
+        .arrange_beside("p again", kept)
+        .expect("taken");
+    h.state_mut().show_owner("p again");
+    h.run();
+    assert_eq!(levels(&h), 2, "both of the reopened project");
+    h.state_mut().show_owner("q");
+    h.run();
+    assert_eq!(levels(&h), 1, "q's untouched");
+}

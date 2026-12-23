@@ -45,6 +45,10 @@ mod led;
 #[path = "ui/arrange.rs"]
 mod arrange;
 
+/// A layout per owner, such as a project (WID-20).
+#[path = "ui/desks.rs"]
+mod desks;
+
 /// Tab bars that hold widgets only (WID-18).
 #[path = "ui/nest.rs"]
 mod nest;

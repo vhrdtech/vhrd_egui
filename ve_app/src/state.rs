@@ -1,5 +1,5 @@
-//! What `ve_app` persists besides the chrome's state (`ve_shell`): per page a desk of widgets with their frame state
-//! and tile trees.
+//! What `ve_app` persists besides the chrome's state (`ve_shell`): per owner and page a desk of widgets with their
+//! frame state and tile trees.
 
 use std::collections::BTreeMap;
 
@@ -17,7 +17,8 @@ const KEY: &str = "ve_app_shell";
 /// Bump when [`State`] changes shape in a way old saves can't be read into.
 /// 2: widgets live in a dock with their frame state, the trees name them (FRM-7).
 /// 3: a desk of widgets and trees per page (WID-15).
-const SHELL_VERSION: u32 = 3;
+/// 4: a desk per owner and page (WID-20).
+const SHELL_VERSION: u32 = 4;
 
 /// What a fresh layout is made of ([`crate::ShellOptions::default_layout`]).
 pub(crate) type Defaults = Box<dyn Fn() -> Layout>;
@@ -41,6 +42,33 @@ impl Layouts {
     }
 }
 
+/// Which desk is meant: the owner it belongs to and the page it shows on.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Page {
+    /// The owner's key (`Owner::key`); `""` without one.
+    pub(crate) owner: String,
+    /// The page's place id; `""` in an app without pages.
+    pub(crate) id: String,
+    /// The page's title; `""` when it is not known here.
+    pub(crate) title: String,
+}
+
+impl Page {
+    /// The name the egui ids of the desk are made of ([`desk_name`]).
+    pub(crate) fn desk_name(&self) -> String {
+        desk_name(&self.owner, &self.id)
+    }
+}
+
+/// The name of the desk of `owner` on the page `page`: the page alone for the desk of no owner.
+pub(crate) fn desk_name(owner: &str, page: &str) -> String {
+    match owner {
+        "" => page.to_owned(),
+        // The length keeps an owner with a slash apart from another owner's page.
+        _ => format!("{}@{owner}/{page}", owner.len()),
+    }
+}
+
 /// A tile tree; its panes name widgets of [`State::widgets`].
 pub(crate) type Tree = egui_tiles::Tree<SlotId>;
 
@@ -60,7 +88,7 @@ pub(crate) fn reseat_tree(tree: &mut Tree, id: egui::Id) {
 pub(crate) type Widgets = Dock<Box<dyn Widget>>;
 
 /// The widgets of one page with their tile trees: the main window's grid, and those of the page's other OS
-/// windows. A session tab (one project per tab, each with its pages) keys its desks one level up.
+/// windows.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Desk {
     /// The page's title, for its OS windows' titles.
@@ -76,41 +104,42 @@ pub(crate) struct Desk {
 
 impl Desk {
     /// The fresh desk of `page`, its widgets not yet initialised.
-    pub(crate) fn new(page: &str, title: &str, layouts: &Layouts) -> Self {
-        let (widgets, tree) = layouts.of(page).build(layouts.scope.as_deref(), page);
+    pub(crate) fn new(page: &Page, layouts: &Layouts) -> Self {
+        let layout = layouts.of(&page.id);
+        let (widgets, tree) = layout.build(layouts.scope.as_deref(), &page.desk_name());
         Self {
-            title: title.to_owned(),
+            title: page.title.clone(),
             widgets,
             tree,
             extra: BTreeMap::new(),
         }
     }
 
-    /// Gives a desk of `page` restored from a save the ids of the shell scoped `scope`, whatever it was saved
-    /// with: its dock's scope and its trees' ids.
-    fn reseat(&mut self, scope: Option<&str>, page: &str) {
-        self.widgets.set_scope(Self::dock_scope(scope, page));
-        reseat_tree(&mut self.tree, Self::tree_id(scope, page, None));
+    /// Gives the desk restored from a save the ids of the desk `name` ([`desk_name`]) in the shell scoped `scope`,
+    /// whatever it was saved with: its dock's scope and its trees' ids.
+    pub(crate) fn reseat(&mut self, scope: Option<&str>, name: &str) {
+        self.widgets.set_scope(Self::dock_scope(scope, name));
+        reseat_tree(&mut self.tree, Self::tree_id(scope, name, None));
         for (n, tree) in &mut self.extra {
-            reseat_tree(tree, Self::tree_id(scope, page, Some(*n)));
+            reseat_tree(tree, Self::tree_id(scope, name, Some(*n)));
         }
     }
 
-    /// The egui id of a tile tree of `page` in the shell scoped `scope`: the main window's (`None`) or an
-    /// extra OS window's.
-    pub(crate) fn tree_id(scope: Option<&str>, page: &str, viewport: Option<u32>) -> egui::Id {
+    /// The egui id of a tile tree of the desk `name` in the shell scoped `scope`: the main window's (`None`) or
+    /// an extra OS window's.
+    pub(crate) fn tree_id(scope: Option<&str>, name: &str, viewport: Option<u32>) -> egui::Id {
         let base = match viewport {
-            None => format!("ve_app_tiles_{page}"),
-            Some(n) => format!("ve_app_tiles_{page}_{n}"),
+            None => format!("ve_app_tiles_{name}"),
+            Some(n) => format!("ve_app_tiles_{name}_{n}"),
         };
         ve_shell::scoped_id(egui::Id::new(base), scope)
     }
 
-    /// The scope of the dock of `page` in the shell scoped `scope`: the page alone in an unscoped shell.
-    pub(crate) fn dock_scope(scope: Option<&str>, page: &str) -> String {
+    /// The scope of the dock of the desk `name` in the shell scoped `scope`: the name alone in an unscoped shell.
+    pub(crate) fn dock_scope(scope: Option<&str>, name: &str) -> String {
         match scope {
-            None => page.to_owned(),
-            Some(scope) => format!("{}:{scope}/{page}", scope.len()),
+            None => name.to_owned(),
+            Some(scope) => format!("{}:{scope}/{name}", scope.len()),
         }
     }
 }
@@ -162,15 +191,67 @@ impl From<serde_json::Error> for ArrangementError {
 pub(crate) struct State {
     /// `SHELL_VERSION` and the app's `layout_version` this was saved with.
     pub(crate) version: (u32, u32),
-    /// The desk of each page seen, by its place id; `""` in an app without pages.
-    pub(crate) desks: BTreeMap<String, Desk>,
+    pub(crate) desks: Desks,
+}
+
+/// The desk of each page seen, by owner and then by page ([`Page`]).
+#[derive(Default, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct Desks(pub(crate) BTreeMap<String, BTreeMap<String, Desk>>);
+
+impl Desks {
+    pub(crate) fn get(&self, owner: &str, page: &str) -> Option<&Desk> {
+        self.0.get(owner)?.get(page)
+    }
+
+    pub(crate) fn get_mut(&mut self, page: &Page) -> Option<&mut Desk> {
+        self.0.get_mut(&page.owner)?.get_mut(&page.id)
+    }
+
+    pub(crate) fn remove(&mut self, page: &Page) {
+        if let Some(pages) = self.0.get_mut(&page.owner) {
+            pages.remove(&page.id);
+        }
+    }
+
+    /// Every desk, owner by owner and page by page.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &Desk> {
+        self.0.values().flat_map(BTreeMap::values)
+    }
+
+    /// [`Self::iter`], to change them.
+    pub(crate) fn iter_mut(&mut self) -> impl Iterator<Item = &mut Desk> {
+        self.0.values_mut().flat_map(BTreeMap::values_mut)
+    }
+
+    /// Which desks there are, in the order of [`Self::iter`], without their titles.
+    pub(crate) fn pages(&self) -> Vec<Page> {
+        let named = |owner: &String, id: &String| Page {
+            owner: owner.clone(),
+            id: id.clone(),
+            title: String::new(),
+        };
+        self.0
+            .iter()
+            .flat_map(|(owner, pages)| pages.keys().map(move |id| named(owner, id)))
+            .collect()
+    }
+
+    /// Gives every desk the ids of the shell scoped `scope`.
+    fn reseat(&mut self, scope: Option<&str>) {
+        for (owner, pages) in &mut self.0 {
+            for (page, desk) in pages {
+                desk.reseat(scope, &desk_name(owner, page));
+            }
+        }
+    }
 }
 
 impl State {
     pub(crate) fn new(layout_version: u32) -> Self {
         Self {
             version: (SHELL_VERSION, layout_version),
-            desks: BTreeMap::new(),
+            desks: Desks::default(),
         }
     }
 
@@ -186,9 +267,7 @@ impl State {
         };
         match Self::from_json(&json, layout_version) {
             Ok(mut state) => {
-                for (page, desk) in &mut state.desks {
-                    desk.reseat(scope, page);
-                }
+                state.desks.reseat(scope);
                 state
             }
             Err(e) => {
@@ -210,9 +289,7 @@ impl State {
         scope: Option<&str>,
     ) -> Result<Self, ArrangementError> {
         let mut state = serde_json::from_value::<Self>(arrangement)?.checked(layout_version)?;
-        for (page, desk) in &mut state.desks {
-            desk.reseat(scope, page);
-        }
+        state.desks.reseat(scope);
         Ok(state)
     }
 

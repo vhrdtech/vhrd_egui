@@ -37,12 +37,12 @@ impl Layout {
         Self::Tabs(widgets.into_iter().map(Self::Widget).collect())
     }
 
-    /// The dock and tile tree of this layout on `page` of the shell scoped `scope`.
-    pub(crate) fn build(self, scope: Option<&str>, page: &str) -> (Widgets, Tree) {
-        let mut widgets = Dock::scoped(crate::state::Desk::dock_scope(scope, page));
+    /// The dock and tile tree of this layout for the desk `name` of the shell scoped `scope`.
+    pub(crate) fn build(self, scope: Option<&str>, name: &str) -> (Widgets, Tree) {
+        let mut widgets = Dock::scoped(crate::state::Desk::dock_scope(scope, name));
         let mut tiles = Tiles::default();
         let root = self.insert(&mut widgets, &mut tiles);
-        let id = crate::state::Desk::tree_id(scope, page, None);
+        let id = crate::state::Desk::tree_id(scope, name, None);
         (widgets, Tree::new(id, root, tiles))
     }
 

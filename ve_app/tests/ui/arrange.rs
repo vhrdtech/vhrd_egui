@@ -83,14 +83,14 @@ fn an_open_widget_keeps_its_unsaved_state_beside_an_arrangement() {
     let other = crate::harness(crate::options());
     let level = other
         .state()
-        .arrangement_of(|w, _| w.base_title() == "Level")
+        .arrangement_of("", |w, _| w.base_title() == "Level")
         .expect("serializes");
 
     let mut h = crate::harness(crate::options());
     crate::type_note(&mut h, "hi");
     let edits = note_edits(&h);
     assert_ne!(edits, "0 edits since start", "edited");
-    h.state_mut().arrange_beside(level).expect("taken");
+    h.state_mut().arrange_beside("", level).expect("taken");
     h.run();
     let titles: Vec<&str> = h.state().widgets().map(|w| w.base_title()).collect();
     assert_eq!(titles, ["Note", "Level", "Level"], "the Level added");
@@ -128,14 +128,16 @@ fn of(who: &'static str) -> impl Fn(&dyn ve_widget::Widget, &[&dyn ve_widget::Wi
 #[test]
 fn a_mixed_split_cut_to_one_owner_comes_back_as_a_tab_of_its_own() {
     let mut h = harness_with(options(), Board::default(), None);
-    let p = shell(&mut h).arrangement_of(of("p")).expect("serializes");
+    let p = shell(&mut h)
+        .arrangement_of("", of("p"))
+        .expect("serializes");
     shell(&mut h).retain(of("q"));
     h.run();
     let s = h.state().shell();
     assert!(s.is_view_open("beta") && !s.is_view_open("alpha") && !s.is_view_open("gamma"));
     h.get_by_label("Beta body");
 
-    shell(&mut h).arrange_beside(p).expect("taken");
+    shell(&mut h).arrange_beside("", p).expect("taken");
     h.run();
     assert!(h.query_by_label("Beta body").is_none(), "q's tab behind");
     let (alpha, gamma) = (
@@ -163,17 +165,17 @@ fn two_arrangements_with_the_same_numbers_do_not_collide() {
     };
     let a = in_window()
         .state()
-        .arrangement_of(|_, _| true)
+        .arrangement_of("", |_, _| true)
         .expect("serializes");
     let b = in_window()
         .state()
-        .arrangement_of(|_, _| true)
+        .arrangement_of("", |_, _| true)
         .expect("serializes");
     assert_eq!(a, b, "the same numbers");
 
     let mut h = in_window();
-    h.state_mut().arrange_beside(a).expect("taken");
-    h.state_mut().arrange_beside(b).expect("taken");
+    h.state_mut().arrange_beside("", a).expect("taken");
+    h.state_mut().arrange_beside("", b).expect("taken");
     h.run();
     assert_eq!(
         crate::placements(&h),
@@ -188,7 +190,7 @@ fn two_arrangements_with_the_same_numbers_do_not_collide() {
         "each Note in an OS window of its own"
     );
     let all = h.state().arrangement().expect("serializes");
-    let slots: std::collections::BTreeSet<u64> = all["desks"][""]["widgets"]["slots"]
+    let slots: std::collections::BTreeSet<u64> = all["desks"][""][""]["widgets"]["slots"]
         .as_array()
         .expect("slots")
         .iter()
@@ -203,7 +205,7 @@ fn two_arrangements_with_the_same_numbers_do_not_collide() {
 
     let err = h
         .state_mut()
-        .arrange_beside(serde_json::json!({ "desks": 3 }))
+        .arrange_beside("", serde_json::json!({ "desks": 3 }))
         .expect_err("not an arrangement");
     assert!(matches!(err, ArrangementError::Json(_)), "{err}");
     assert_eq!(h.state().widgets().count(), 6, "nothing added");

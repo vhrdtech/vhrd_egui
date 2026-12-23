@@ -17,7 +17,7 @@ fn arrangement(h: &Harness<'_, Host>) -> Value {
 
 /// The tile tree of the one page of `arrangement`.
 fn tree(arrangement: &mut Value) -> &mut Value {
-    &mut arrangement["desks"][""]["tree"]
+    &mut arrangement["desks"][""][""]["tree"]
 }
 
 /// How many containers of `arrangement` sit in a tab bar.
@@ -114,7 +114,7 @@ fn an_arrangement_beside_an_open_tab_puts_no_split_in_a_tab_bar() {
     let one = options().default_layout(|| Layout::Tabs(vec![Layout::View("alpha")]));
     let mut h = harness_with(one, Board::default(), None);
     let shell = h.state_mut().shell.as_mut().expect("built");
-    shell.arrange_beside(split).expect("taken");
+    shell.arrange_beside("", split).expect("taken");
     h.run();
     assert_eq!(nested(arrangement(&h)), 0, "tab bars hold widgets only");
     assert_eq!(h.state().shell().widgets().count(), 3, "none closed");

@@ -1,8 +1,6 @@
-//! The widgets as the chrome's body (`ve_shell::Body`): a desk of tiles per page (WID-15), the page shown in the
-//! centre, the OS windows of every page, the frames' menu picks, the Debug window's tile sections, the widget
+//! The widgets as the chrome's body (`ve_shell::Body`): a desk of tiles per owner and page (WID-15,
+//! WID-20), the page shown in the centre, the OS windows of every desk, the frames' menu picks, the Debug window's tile sections, the widget
 //! actions.
-
-use std::collections::BTreeMap;
 
 use egui::Ui;
 use egui_tiles::TileId;
@@ -15,29 +13,22 @@ use ve_theme::Tone;
 use ve_widget::context::Context;
 
 use crate::owners::owner_of;
-use crate::state::{Desk, Layouts, State, Tree};
+use crate::state::{Desk, Desks, Layouts, Page, State, Tree};
 use crate::tiles::{self, Behavior, Drawn, Pass, Seat};
 use crate::views::{View, Views};
 use crate::widget_menu::Pick;
 use crate::{LOGIC_SCOPE, RESET_LAYOUT, actions, debug};
 
-/// The page the centre shows: its place id (`""` in an app without pages) and title.
-#[derive(Clone, Default)]
-pub(crate) struct Page {
-    pub(crate) id: String,
-    pub(crate) title: String,
-}
-
-/// A menu pick of this frame, with the page whose desk it belongs to.
+/// A menu pick of this frame, with the desk it belongs to.
 struct Picked {
-    page: String,
+    page: Page,
     id: SlotId,
     action: FrameAction,
 }
 
-/// An open-widget menu pick of this frame: what, on which page, in which tabs container and OS window.
+/// An open-widget menu pick of this frame: what, on which desk, in which tabs container and OS window.
 struct Opened {
-    page: String,
+    page: Page,
     pick: Pick,
     parent: Option<TileId>,
     viewport: ViewportSlot,
@@ -53,7 +44,7 @@ pub(crate) struct Tiles<'a> {
     pub(crate) remote: Option<&'a mut (dyn Remote + 'static)>,
     pub(crate) messages: Messages,
     pub(crate) app_name: &'a str,
-    /// The page shown; the place hook moves it.
+    /// The desk shown: the owner in front, which the app sets, and the page, which the place hook moves.
     pub(crate) page: &'a mut Page,
     picked: Vec<Picked>,
     opened: Vec<Opened>,
@@ -102,13 +93,14 @@ impl<'a> Tiles<'a> {
 
 /// The desk of `page`, made from its fresh layout the first time the page is seen, its widgets initialised.
 pub(crate) fn desk<'s>(
-    desks: &'s mut BTreeMap<String, Desk>,
+    desks: &'s mut Desks,
     layouts: &Layouts,
     cx: &Context,
     page: &Page,
 ) -> &'s mut Desk {
-    let desk = desks.entry(page.id.clone()).or_insert_with(|| {
-        let mut desk = Desk::new(&page.id, &page.title, layouts);
+    let pages = desks.0.entry(page.owner.clone()).or_default();
+    let desk = pages.entry(page.id.clone()).or_insert_with(|| {
+        let mut desk = Desk::new(page, layouts);
         for slot in desk.widgets.iter_mut() {
             slot.widget.init(cx);
         }
@@ -123,7 +115,7 @@ pub(crate) fn desk<'s>(
 impl Body for Tiles<'_> {
     fn logic(&mut self, rec: Option<&Recorder>) {
         let _g = rec.map(|r| r.scope(LOGIC_SCOPE));
-        for desk in self.state.desks.values_mut() {
+        for desk in self.state.desks.iter_mut() {
             for slot in desk.widgets.iter_mut() {
                 slot.widget.logic(self.cx);
             }
@@ -136,7 +128,7 @@ impl Body for Tiles<'_> {
         let seen: Vec<_> = self
             .state
             .desks
-            .values()
+            .iter()
             .flat_map(|d| d.widgets.iter())
             .filter_map(|s| owner_of(s.widget.as_ref(), views))
             .collect();
@@ -146,10 +138,8 @@ impl Body for Tiles<'_> {
     fn place(&mut self, place: Option<(&str, &str)>) {
         let (id, title) = place.unwrap_or_default();
         if self.page.id != id || self.page.title != title {
-            *self.page = Page {
-                id: id.to_owned(),
-                title: title.to_owned(),
-            };
+            id.clone_into(&mut self.page.id);
+            title.clone_into(&mut self.page.title);
         }
     }
 
@@ -193,14 +183,13 @@ impl Body for Tiles<'_> {
                 tiles::framed(ui, slot, drawn, Seat::Floating)
             });
         picked.extend(floating);
-        self.collect(&page.id, picked);
+        self.collect(&page, picked);
     }
 
     fn end(&mut self, ui: &mut Ui, rec: Option<&Recorder>) {
-        // The other OS windows of every page: each has tiles of its own or a widget alone, and lives while a
+        // The other OS windows of every desk: each has tiles of its own or a widget alone, and lives while a
         // widget is in it.
-        let pages: Vec<String> = self.state.desks.keys().cloned().collect();
-        for page in pages {
+        for page in self.state.desks.pages() {
             let Some(desk) = self.state.desks.get_mut(&page) else {
                 continue;
             };
@@ -255,7 +244,7 @@ impl Body for Tiles<'_> {
     }
 
     fn action(&mut self, id: &str) -> bool {
-        let page = self.page.id.clone();
+        let page = self.page.clone();
         if id == RESET_LAYOUT {
             self.reset_page();
             return true;
@@ -277,21 +266,21 @@ impl Body for Tiles<'_> {
         let views = self.behavior.views;
         self.state
             .desks
-            .values()
+            .iter()
             .flat_map(|d| d.widgets.iter())
             .filter(|s| !s.widget.is_closeable())
             .map(|s| views.title(s.widget.as_ref()).text().to_owned())
             .collect()
     }
 
-    /// Every page's widgets closed; the page shown opens its fresh layout again.
+    /// Every desk's widgets closed; the page shown opens its fresh layout again.
     fn reset(&mut self) {
-        self.state.desks.clear();
+        self.state.desks = Desks::default();
         desk(&mut self.state.desks, self.layouts, self.cx, self.page);
     }
 
     fn memory(&self, parts: &mut Vec<PartBytes>) {
-        for slot in self.state.desks.values().flat_map(|d| d.widgets.iter()) {
+        for slot in self.state.desks.iter().flat_map(|d| d.widgets.iter()) {
             let bytes = slot.widget.trim_bytes();
             if bytes > 0 {
                 parts.push(PartBytes {
@@ -306,7 +295,7 @@ impl Body for Tiles<'_> {
         for slot in self
             .state
             .desks
-            .values_mut()
+            .iter_mut()
             .flat_map(|d| d.widgets.iter_mut())
         {
             let before = slot.widget.trim_bytes();
@@ -323,10 +312,10 @@ impl Body for Tiles<'_> {
     }
 }
 
-/// The extra OS windows of one page's desk: a tile grid each, or the widget alone in it.
+/// The extra OS windows of one desk: a tile grid each, or the widget alone in it.
 fn os_windows(
     ui: &Ui,
-    page: &str,
+    page: &Page,
     desk: &mut Desk,
     title: &str,
     shared: &mut Shared<'_>,
@@ -354,9 +343,9 @@ fn os_windows(
             }
             return;
         }
-        let tree = extra
-            .entry(viewport.0)
-            .or_insert_with(|| Tree::empty(Desk::tree_id(scope, page, Some(viewport.0))));
+        let tree = extra.entry(viewport.0).or_insert_with(|| {
+            Tree::empty(Desk::tree_id(scope, &page.desk_name(), Some(viewport.0)))
+        });
         tiles::sync(tree, widgets, viewport);
         if !tree.is_empty() {
             let mut pass = Pass {
@@ -373,7 +362,7 @@ fn os_windows(
         }
         if let Some((pick, parent, viewport)) = shared.behavior.open_request.take() {
             opened.push(Opened {
-                page: page.to_owned(),
+                page: page.clone(),
                 pick,
                 parent,
                 viewport,
@@ -398,16 +387,16 @@ fn os_windows(
 
 impl Tiles<'_> {
     /// Keep this frame's menu picks of `page`, and an open-widget pick its tab bars made.
-    fn collect(&mut self, page: &str, picked: Vec<(SlotId, FrameAction)>) {
+    fn collect(&mut self, page: &Page, picked: Vec<(SlotId, FrameAction)>) {
         self.picked
             .extend(picked.into_iter().map(|(id, action)| Picked {
-                page: page.to_owned(),
+                page: page.clone(),
                 id,
                 action,
             }));
         if let Some((pick, parent, viewport)) = self.behavior.open_request.take() {
             self.opened.push(Opened {
-                page: page.to_owned(),
+                page: page.clone(),
                 pick,
                 parent,
                 viewport,
@@ -417,26 +406,19 @@ impl Tiles<'_> {
 
     /// The page shown back to its fresh layout: its widgets closed, the default ones opened again.
     fn reset_page(&mut self) {
-        self.state.desks.remove(&self.page.id);
+        self.state.desks.remove(self.page);
         desk(&mut self.state.desks, self.layouts, self.cx, self.page);
     }
 
     /// The desk of `page`, made when it is new.
-    fn desk_of(&mut self, page: &str) -> &mut Desk {
-        let page = match page == self.page.id {
-            true => self.page.clone(),
-            false => Page {
-                id: page.to_owned(),
-                title: String::new(),
-            },
-        };
-        desk(&mut self.state.desks, self.layouts, self.cx, &page)
+    fn desk_of(&mut self, page: &Page) -> &mut Desk {
+        desk(&mut self.state.desks, self.layouts, self.cx, page)
     }
 
     /// Open a registered widget on `page` in `viewport`, in the tabs container `parent` or next to the others.
     fn open_registered(
         &mut self,
-        page: &str,
+        page: &Page,
         info: &'static ve_widget::WidgetInfo,
         parent: Option<TileId>,
         viewport: ViewportSlot,
@@ -448,13 +430,19 @@ impl Tiles<'_> {
 
     /// Open the app's view `key` on `page` in `viewport`, in the tabs container `parent` or next to the others;
     /// when it is open on that page already, bring it forward where it is.
-    fn open_view(&mut self, page: &str, key: &str, parent: Option<TileId>, viewport: ViewportSlot) {
+    fn open_view(
+        &mut self,
+        page: &Page,
+        key: &str,
+        parent: Option<TileId>,
+        viewport: ViewportSlot,
+    ) {
         let desk = self.desk_of(page);
         open_view_in(desk, key, parent, viewport);
     }
 
     /// Carry out what a widget's menu on `page` picked.
-    fn apply(&mut self, page: &str, id: SlotId, action: FrameAction) {
+    fn apply(&mut self, page: &Page, id: SlotId, action: FrameAction) {
         let Some(desk) = self.state.desks.get_mut(page) else {
             return;
         };

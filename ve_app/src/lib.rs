@@ -106,6 +106,7 @@ pub use views::{ViewInfo, Views};
 pub use widget_menu::registered_widgets;
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::path::PathBuf;
 
 use egui::Ui;
@@ -120,9 +121,9 @@ use ve_theme::topbar::{Desktop, Logo};
 use ve_widget::Widget;
 use ve_widget::context::Context;
 
-use crate::body::{Page, Tiles};
+use crate::body::Tiles;
 use crate::host::{EframeLoad, EframeSave};
-use crate::state::{Layouts, State};
+use crate::state::{Desk, Layouts, Page, State};
 use crate::tiles::Behavior;
 use crate::views::{NoViews, ViewTable};
 
@@ -287,7 +288,7 @@ pub struct Shell {
     state: State,
     behavior: Behavior,
     layouts: Layouts,
-    /// The page shown; transient.
+    /// The desk shown: the owner in front and the page; transient.
     page: Page,
     remote: Option<Box<dyn Remote>>,
     /// The app's name, for the titles of the other OS windows.
@@ -344,6 +345,7 @@ impl Shell {
         let state = State::load(load, layout_version, scope.as_deref());
         let chrome = ve_shell::Shell::new(ctx, load, shell);
         let page = Page {
+            owner: String::new(),
             id: chrome.place().unwrap_or_default().to_owned(),
             title: String::new(),
         };
@@ -457,30 +459,57 @@ impl Shell {
         &self.page.id
     }
 
-    /// Whether `page` holds no widget: never shown and with an empty fresh layout, or all closed. An app shows
+    /// Bring `owner` (an [`Owner::key`](ve_widget::Owner::key), such as a project's path) to the front: every page
+    /// shows the widgets, tiles and floating windows of that owner, and what opens goes there (WID-20). `""` is the
+    /// desk of no owner, in front until the first call.
+    ///
+    /// Each owner keeps its own layout, saved with the shell's; which one is in front is the app's to say after a
+    /// start. A page the owner never showed gets its fresh layout. The other owners' OS windows stay open.
+    pub fn show_owner(&mut self, owner: &str) {
+        owner.clone_into(&mut self.page.owner);
+    }
+
+    /// The owner in front ([`Self::show_owner`]).
+    pub fn owner(&self) -> &str {
+        &self.page.owner
+    }
+
+    /// The owners with a layout here, open or restored from the last run; `""` is among them while the desk of no
+    /// owner was shown. An app closes those it does not open again ([`Self::close_owner`]).
+    pub fn owners(&self) -> impl Iterator<Item = &str> {
+        self.state.desks.0.keys().map(String::as_str)
+    }
+
+    /// Close every widget of `owner`'s layout, on every page and in every OS window, and forget the layout. Closing
+    /// does not ask, as [`Self::retain`]. An owner still in front starts again with the fresh layout.
+    pub fn close_owner(&mut self, owner: &str) {
+        self.state.desks.0.remove(owner);
+    }
+
+    /// Whether `page` of the owner in front holds no widget: never shown and with an empty fresh layout, or all closed. An app shows
     /// such a page's empty state by giving it as a place without `Tab::body`.
     pub fn is_page_empty(&self, page: &str) -> bool {
-        match self.state.desks.get(page) {
+        match self.state.desks.get(&self.page.owner, page) {
             Some(desk) => desk.widgets.is_empty(),
             None => matches!(self.layouts.of(page), Layout::Tabs(t) if t.is_empty()),
         }
     }
 
-    /// The open widgets of `page`, in the order they were opened: tiles, floating windows and other OS windows
+    /// The open widgets of `page` of the owner in front, in the order they were opened: tiles, floating windows and other OS windows
     /// alike. An app view is one too ([`Widget::app_view`]).
     pub fn page_widgets(&self, page: &str) -> impl Iterator<Item = &dyn Widget> {
         self.state
             .desks
-            .get(page)
+            .get(&self.page.owner, page)
             .into_iter()
             .flat_map(|d| d.widgets.iter().map(|s| s.widget.as_ref()))
     }
 
-    /// Every open widget of every page, page by page in the order they were opened.
+    /// Every open widget of every owner and page, page by page in the order they were opened.
     pub fn widgets(&self) -> impl Iterator<Item = &dyn Widget> {
         self.state
             .desks
-            .values()
+            .iter()
             .flat_map(|d| d.widgets.iter().map(|s| s.widget.as_ref()))
     }
 
@@ -499,7 +528,7 @@ impl Shell {
     pub fn frames(&self) -> impl Iterator<Item = &FrameState> {
         self.state
             .desks
-            .values()
+            .iter()
             .flat_map(|d| d.widgets.iter().map(|s| &s.frame))
     }
 
@@ -575,7 +604,7 @@ impl Shell {
         self.chrome.trim_with(ctx, level, &mut body)
     }
 
-    /// The shell's arrangement: every page's widgets with their seeds and frame state, and their tile trees in
+    /// The shell's arrangement: every owner's and page's widgets with their seeds and frame state, and their tile trees in
     /// the main and the other OS windows. Not the chrome (theme, panels, bars). It carries no scope: any shell of
     /// the app takes it with [`Self::arrange`].
     pub fn arrangement(&self) -> Result<serde_json::Value, ArrangementError> {
@@ -592,7 +621,9 @@ impl Shell {
         Ok(())
     }
 
-    /// [`Self::arrangement`] cut to the widgets `keep` keeps (CHR-66), such as one project's part of the shell.
+    /// The arrangement of `owner`'s layout alone (`""` for the desk of no owner), cut to the widgets `keep` keeps
+    /// (CHR-66). It does not name the owner: [`Self::arrange_beside`] gives it to any, such as the same project under
+    /// the key of its next session.
     ///
     /// A tab is a child of the root tabs container of a page's grid or of an extra OS window's grid; a root that
     /// is no tabs container is one tab; a floating widget, or one alone in its OS window, is a tab of its own.
@@ -601,58 +632,75 @@ impl Shell {
     /// widgets is not in it. The shell is not changed.
     pub fn arrangement_of(
         &self,
+        owner: &str,
         keep: impl Fn(&dyn Widget, &[&dyn Widget]) -> bool,
     ) -> Result<serde_json::Value, ArrangementError> {
-        let mut copy: State = serde_json::from_value(serde_json::to_value(&self.state)?)?;
-        copy.desks.retain(|page, desk| {
-            let kept = self
-                .state
-                .desks
-                .get(page)
-                .map(|open| arrange::kept(open, &keep))
-                .unwrap_or_default();
-            arrange::cut(desk, &kept);
-            !desk.widgets.is_empty()
-        });
-        Ok(serde_json::to_value(&copy)?)
+        let layout_version = self.chrome.options().layout_version;
+        let mut part = State::new(layout_version);
+        if let Some(open) = self.state.desks.0.get(owner) {
+            let mut pages: BTreeMap<String, Desk> =
+                serde_json::from_value(serde_json::to_value(open)?)?;
+            pages.retain(|page, desk| {
+                let kept = open
+                    .get(page)
+                    .map(|open| arrange::kept(open, &keep))
+                    .unwrap_or_default();
+                arrange::cut(desk, &kept);
+                !desk.widgets.is_empty()
+            });
+            part.desks.0.insert(String::new(), pages);
+        }
+        Ok(serde_json::to_value(&part)?)
     }
 
-    /// Add the tabs and extra OS windows of `arrangement` (from [`Self::arrangement_of`] or
-    /// [`Self::arrangement`]) to those open, page by page (CHR-66), such as a project's part beside another's.
+    /// Give `arrangement` (from [`Self::arrangement_of`] or [`Self::arrangement`]) to `owner`, page by page (CHR-66),
+    /// such as the layout a reopened project kept, beside the other owners'.
     ///
-    /// The open widgets are not touched: the same instances with their state, slots and OS windows. The added
+    /// A page `owner` has no layout of takes the arrangement's as it is, splits included, in place of the fresh one.
+    /// On a page it has, the tabs and extra OS windows are added to those open. Call [`Self::close_owner`] first to
+    /// replace them.
+    ///
+    /// There the open widgets are not touched: the same instances with their state, slots and OS windows. The added
     /// widgets get fresh slots and OS window numbers, so two arrangements made with the same numbers don't
     /// collide, and only they are initialised. An app view open on the page already is not added again. A page's
     /// root that is a split becomes the first tab of a tabs container. The added tab active in `arrangement` is the
     /// active one, the first added when that one is not added. Tabs that are splits last until the page is next
     /// drawn, for [`Self::retain`] to pick among: then the active one takes the page and the others' widgets become
     /// tabs of its first tile.
-    /// A page never shown gets its fresh layout first, as showing it would. A failed arrangement changes nothing.
+    /// A failed arrangement changes nothing.
     pub fn arrange_beside(
         &mut self,
+        owner: &str,
         arrangement: serde_json::Value,
     ) -> Result<(), ArrangementError> {
         let layout_version = self.chrome.options().layout_version;
         let from = State::from_arrangement(arrangement, layout_version, self.chrome.scope())?;
-        for (id, added) in from.desks {
-            let page = Page {
-                id,
-                title: added.title.clone(),
-            };
-            let desk = body::desk(&mut self.state.desks, &self.layouts, &self.cx, &page);
-            let cx = &self.cx;
-            arrange::add_beside(desk, added, self.layouts.scope.as_deref(), &page.id, |w| {
-                w.init(cx);
-            });
+        let scope = self.layouts.scope.as_deref();
+        let cx = &self.cx;
+        for (id, mut added) in from.desks.0.into_values().flatten() {
+            let name = state::desk_name(owner, &id);
+            let pages = self.state.desks.0.entry(owner.to_owned()).or_default();
+            match pages.entry(id) {
+                Entry::Occupied(open) => {
+                    arrange::add_beside(open.into_mut(), added, scope, &name, |w| w.init(cx));
+                }
+                Entry::Vacant(free) => {
+                    added.reseat(scope, &name);
+                    for slot in added.widgets.iter_mut() {
+                        slot.widget.init(cx);
+                    }
+                    free.insert(added);
+                }
+            }
         }
         Ok(())
     }
 
-    /// Close the widgets `keep` does not keep, on every page and in every OS window (CHR-66): `keep` as for
+    /// Close the widgets `keep` does not keep, of every owner, on every page and in every OS window (CHR-66): `keep` as for
     /// [`Self::arrangement_of`]. Closing does not ask: a widget that is busy ([`Widget::is_closeable`]) is closed
     /// too unless `keep` keeps it. Emptied containers and tabs go; a page left empty stays empty.
     pub fn retain(&mut self, keep: impl Fn(&dyn Widget, &[&dyn Widget]) -> bool) {
-        for desk in self.state.desks.values_mut() {
+        for desk in self.state.desks.iter_mut() {
             let kept = arrange::kept(desk, &keep);
             arrange::cut(desk, &kept);
         }
@@ -668,7 +716,7 @@ impl Shell {
     }
 
     /// The desk of the page shown, made when it is new.
-    fn desk(&mut self) -> &mut state::Desk {
+    fn desk(&mut self) -> &mut Desk {
         body::desk(&mut self.state.desks, &self.layouts, &self.cx, &self.page)
     }
 
@@ -676,7 +724,7 @@ impl Shell {
         for slot in self
             .state
             .desks
-            .values_mut()
+            .iter_mut()
             .flat_map(|d| d.widgets.iter_mut())
         {
             slot.widget.init(&self.cx);

@@ -8,9 +8,13 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_shell`: `ShellOutput::quit_cancelled`, the frame the person cancels the quit dialog (WID-9).
+- `ve_app`: each owner keeps its own tile layout: `Shell::show_owner`, `owner`, `owners`, `close_owner` (WID-20).
 
 ### Changed
 
+- **Breaking:** `ve_app`: `Shell::arrangement_of` and `arrange_beside` take the owner whose layout is meant (CHR-66).
+- **Breaking:** `ve_app`: a page without a layout takes the arrangement's as it is, without the fresh one (CHR-66).
+- `ve_app`: layouts saved by older versions are dropped, as desks are now saved per owner (WID-20).
 - **Breaking:** `ve_update`: `Relaunch::planned` gives an owned `Planned` (CHR-9).
 
 ### Fixed

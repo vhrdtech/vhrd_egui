@@ -383,8 +383,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     logic, quitting, memory and trims cover every page. `Shell::page_widgets(page)` lists a page's widgets.
   - `Shell::is_page_empty(page)`: the app gives such a page as a place without `Tab::body`, so its centre shows
     the app's empty state; once a widget opens there, the tiles take over.
-  - Saved per page (`SHELL_VERSION` 3: older layouts are dropped). A session tab (one project per tab, each with
-    its pages) is the same mechanism one level up: its desks keyed by tab and page.
+  - Saved per page and, one level up, per owner (WID-20).
   - Code: `ve_app/src/body.rs`, `ve_app/src/state.rs` (`Desk`, `Layouts`), `ve_app/src/lib.rs`,
     `ve_shell/src/lib.rs` (`Body::place`).
   - Tests: `ve_app/tests/ui/pages.rs`.
@@ -396,6 +395,17 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Splits left with one child go (`prune_single_child_containers`).
   - Code: `ve_app/src/nest.rs` (`flatten`), `ve_app/src/tiles.rs` (`show`). Tests: `ve_app/src/nest.rs`,
     `ve_app/tests/ui/nest.rs`.
+- ✅ **WID-20 layout-per-owner**: each owner (a project, a session) keeps its own tiles, floating windows and OS windows
+  on every page; the window shows those of the owner in front.
+  - The app calls `Shell::show_owner(key)` with an `Owner::key`; `""` is the desk of no owner, in front until then.
+    `open_widget`, `open_view`, `is_view_open`, `page_widgets`, `is_page_empty` and *Reset layout* act on the owner in
+    front. Logic, quitting, memory, trims, `widgets` and `retain` cover every owner.
+  - A widget without an owner of its own stays on the desk it was opened on; it is not shared between owners.
+  - The OS windows of every owner stay open. A page an owner never showed gets its fresh layout.
+  - Saved with the shell (`SHELL_VERSION` 4: older layouts are dropped). Which owner is in front is not saved: the app
+    says it after a start. `Shell::owners` lists the layouts kept, `Shell::close_owner` closes and forgets one.
+  - Code: `ve_app/src/state.rs` (`Desks`, `Page`), `ve_app/src/body.rs`, `ve_app/src/lib.rs`. Tests:
+    `ve_app/tests/ui/desks.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -2765,15 +2775,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - A tab is a child of the root tabs container of a page's grid or of an extra OS window's grid; a root that is
     no tabs container is one tab; a floating widget, or one alone in its OS window, is a tab of its own.
     `keep(widget, tab)` gets the widget and all widgets of its tab.
-  - `Shell::arrangement_of(keep)`: `arrangement()` cut to the widgets kept. Splits keep their shares, emptied
+  - `Shell::arrangement_of(owner, keep)`: one owner's layout (WID-20) cut to the widgets kept, without its key. Splits keep their shares, emptied
     containers and tabs go, extra OS windows keep only what is left, pages left empty are not in it. Reads only.
-  - `Shell::arrange_beside(value)`: adds the tabs and extra OS windows of an arrangement to those open, page by
-    page. Open widgets stay the same instances with their state, slots and OS windows; added ones get fresh slot
+  - `Shell::arrange_beside(owner, value)`: a page the owner has no layout of takes the arrangement's as it is, splits
+    included; on a page it has, the tabs and extra OS windows are added to those open. Open widgets stay the same instances with their state, slots and OS windows; added ones get fresh slot
     and OS window numbers and are the only ones initialised. A root split becomes the first tab of a tabs
     container until the page is drawn (WID-18); the added tab active in the arrangement is active, else the first
     added. An app view open on the
-    page already is not added again (views are one of each). A page never shown gets its fresh layout first. An
-    error changes nothing.
+    page already is not added again (views are one of each). An error changes nothing.
   - `Shell::retain(keep)`: closes the widgets not kept, without asking (a busy widget too, unless kept).
   - Code: `ve_app/src/arrange.rs`, `ve_app/src/lib.rs`. Tests: `ve_app/src/arrange.rs`,
     `ve_app/tests/ui/arrange.rs`.
