@@ -34,7 +34,7 @@
 //!   segmented choice, toggle chip, list view (THM-17).
 //! - [`segments`]: the segmented control: choice, toggles, actions, menus and values about one subject in one
 //!   piece, on its own or as a part of a bar (THM-58).
-//! - [`transport`]: record, play, stop, rewind, loop, speed and the playhead's place as one piece of a bar
+//! - [`transport`]: record, two plays, stop, jumps, loop, speed and the playhead's place as one piece of a bar
 //!   (THM-59).
 //! - [`menu`]: the parts of a settings menu (THM-55): header with icon buttons, group, tiles, sliders, colour rows,
 //!   footer; on them the flyout menu (THM-56) and tabs down a side (THM-57).

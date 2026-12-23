@@ -9,6 +9,8 @@ use ve_theme::transport::{
     gallery::TransportGallery,
 };
 
+/// The second play key's name.
+const THROUGH: &str = "Play to the end of the project";
 const NO_SELECTION: &str = "Needs a selection: drag over the time axis";
 
 fn stopped() -> TransportState {
@@ -21,8 +23,8 @@ fn stopped() -> TransportState {
         playing: false,
         play: KeyText::new("Play from here"),
         stop: KeyText::new("Stop"),
-        stretch: false,
-        stretch_key: KeyText::new("Play to the end of this one"),
+        through: false,
+        through_key: KeyText::new("Play to the very end"),
         back: KeyText::new("Go back to a start or end"),
         next: KeyText::new("Go on to a start or end"),
         looping: false,
@@ -77,9 +79,9 @@ fn each_key_asks_for_its_thing() {
     let mut h = bar(stopped(), f32::INFINITY);
     for (name, ask) in [
         ("Record", TransportAsk::Record),
-        ("Play", TransportAsk::PlayPause),
+        ("Play", TransportAsk::Stretch),
         ("Stop", TransportAsk::Stop),
-        ("Play to the end of a recording", TransportAsk::Stretch),
+        (THROUGH, TransportAsk::Through),
         ("Back to a recording's start or end", TransportAsk::Back),
         ("Forward to a recording's start or end", TransportAsk::Next),
     ] {
@@ -87,9 +89,26 @@ fn each_key_asks_for_its_thing() {
         h.run_steps(4);
         assert_eq!(h.state_mut().asked.split_off(0), [ask], "{name}");
     }
+}
+
+/// The first play key pauses whatever plays; the second goes on past the end of a recording, and pauses only what plays
+/// all the way.
+#[test]
+fn the_play_keys_pause_and_go_on() {
+    let mut h = bar(stopped(), f32::INFINITY);
     h.state_mut().state.playing = true;
-    h.run_steps(4);
-    h.get_by_role_and_label(Role::Button, "Pause");
+    for (through, name, ask) in [
+        (false, "Pause", TransportAsk::Pause),
+        (false, THROUGH, TransportAsk::Through),
+        (true, "Pause", TransportAsk::Pause),
+        (true, THROUGH, TransportAsk::Pause),
+    ] {
+        h.state_mut().state.through = through;
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::Button, name).click();
+        h.run_steps(4);
+        assert_eq!(h.state_mut().asked.split_off(0), [ask], "{name}, {through}");
+    }
 }
 
 /// Shift makes the jump back one to the very start.
@@ -147,7 +166,7 @@ fn little_room_drops_the_display_and_keeps_the_keys() {
     for name in [
         "Record",
         "Play",
-        "Play to the end of a recording",
+        THROUGH,
         "Stop",
         "Back to a recording's start or end",
         "Forward to a recording's start or end",

@@ -48,6 +48,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_gpu::web`: one web bundle with WebGPU and WebGL2 (feature `webgl`); `?renderer=` or a setting picks (GPU-9).
 - The transport plays to the end of a recording and jumps between their starts and ends (THM-69).
 - `ve_os`: `Hyprland::own_window` follows one window by its title (OS-5).
+- The transport's first play key stops at a recording's end; new keys play all the way and jump between ends (THM-69).
 
 ### Changed
 
@@ -86,6 +87,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_os`: `Hyprland::connect` and `with_sockets` take a `Sync` wake (OS-5).
 - **Breaking:** `ve_shell`: `Body::action` takes the egui context (WID-25).
 - `ve_app`: *Reset layout* and *Send to another machine* leave a widget that is busy or asks first (WID-25).
+- **Breaking:** `TransportState` and `TransportWords`: `rewind` is gone; `through`, `back` and `next` are new (THM-69).
+- **Breaking:** `TransportAsk`: `Stretch`, `Through` and `Pause` take the place of `PlayPause` (THM-69).
+- **Breaking:** `TransportAsk` gains `Back` and `Next`; `Rewind` is the jump back clicked with Shift (THM-69).
 
 ### Fixed
 
