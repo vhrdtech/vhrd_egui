@@ -102,7 +102,8 @@ impl Stall {
     }
 }
 
-/// One line: the window when it is not the main one, time, faults, swap before, whether it followed a pause, then its scopes, largest first.
+/// One line: the window when it is not the main one, time, faults, swap before, whether it followed a pause, then its
+/// scopes, largest first.
 impl std::fmt::Display for Stall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if let Some(window) = &self.window {

@@ -360,7 +360,7 @@ impl Body for Tiles<'_> {
 }
 
 /// Trims `widget` at the report's level; it is in the report when it has something to drop.
-pub(crate) fn trim_widget(widget: &mut dyn Widget, report: &mut TrimReport) {
+pub(crate) fn trim_widget(widget: &mut dyn ve_widget::Widget, report: &mut TrimReport) {
     let before = widget.trim_bytes();
     let freed = widget.trim(report.level);
     if before > 0 || freed > 0 {

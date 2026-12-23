@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_app::prelude::*;
-use ve_basics::trim::TrimLevel;
 use ve_app::{At, Layout, Side};
+use ve_basics::trim::{TrimLevel, TrimReport};
 use ve_native::{WindowApp, WindowFrame};
 
 /// Fills its tile with its name, and counts what the shell called.
@@ -365,7 +365,7 @@ fn a_trim_counts_what_the_other_windows_gave_back() {
     let mut bench = Bench::new(None);
     bench.send_one_away();
     let ctx = bench.h.ctx.clone();
-    let parts = |report: &ve_basics::trim::TrimReport| {
+    let parts = |report: &TrimReport| {
         let pads = report.parts.iter().filter(|p| p.name.starts_with("Pad"));
         pads.map(|p| (p.name.clone(), p.freed)).collect::<Vec<_>>()
     };
