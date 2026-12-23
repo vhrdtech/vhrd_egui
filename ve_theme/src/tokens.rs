@@ -13,7 +13,7 @@
 //!   stand off the panels.
 //! - `line` in light is the brand `line-strong` (#d0d0d0): the brand hairline #e6e6e6 vanishes on `surface`.
 //! - `text_muted` in light is #666666 (brand #6e6e6e) so it stays AA on `surface` too.
-//! - Brand red (`primary`, `focus`) marks what is picked and where the person is: a thin line, an
+//! - Brand red (`primary`) marks what is picked and where the person is: a thin line, an
 //!   edge, a ring; and it fills the one main action. It never fills a state: what is on or live is `good`, what is
 //!   under way is `status.info`, and what is picked stands on the neutral `wash` or `selection`, its text and icon in
 //!   the text colour. Links (`hyperlink_color`) are the one red text. `crit` / danger is a

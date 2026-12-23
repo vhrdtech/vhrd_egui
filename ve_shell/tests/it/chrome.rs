@@ -310,7 +310,9 @@ fn a_new_app_starts_on_the_red_brand() {
     );
     assert_eq!(primary(&h, Theme::Dark), vhrd::dark::RED);
     assert_eq!(primary(&h, Theme::Light), vhrd::brand::RED);
-    assert_eq!(hover_outline(&h), vhrd::dark::RED, "focus is the red too");
+    let focus = Tokens::of(&h.ctx, Theme::Dark).colors.focus;
+    assert_eq!(hover_outline(&h), focus, "a hovered edge has the colour of the focus");
+    assert_ne!(focus, vhrd::dark::RED, "the focus is neutral: red is for trouble");
 
     click(&mut h, "Settings…");
     h.get_by_label("Fixed accent").click();
