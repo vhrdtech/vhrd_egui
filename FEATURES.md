@@ -58,6 +58,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_device` | The controls of a device panel, each in every state: switch in a wire, value, limit, choice, dip, pin, lane, steps. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_diagram` | Layered diagram: nodes with rows and ports in nested frames, right-angled edges clear of them, switches, SVG export. |
+| `ve_terminal` | A terminal's screen: escape codes onto a grid with scrollback, painted in the theme's colours, with keys, selection, search and links. |
+| `ve_pty` | A program in a pseudoterminal on a thread of its own; one unsafe call. |
 | `ve_demo` | Every crate's demo in one app on the `ve_app` shell, one tab per crate; the kittests built on the demos. |
 | `ve_alloc_count` | A counting global allocator, process-wide; unsafe code, as in `ve_pinch` only. |
 | `ve_pinch` | A trackpad pinch on Wayland as egui's zoom, through the pointer gestures protocol on winit's own connection; one unsafe call. |
@@ -3900,6 +3902,73 @@ It stands on `ve_graph::canvas` and takes `ve_device`'s `State`. First user: bet
   away, switches that answer late, a list that lights nodes, 300 nodes; and the style book's page on diagrams.
   - Code: `ve_demo/src/pages/diagram.rs`, `style_book/diagrams.md`. Tests: `ve_demo/tests/it/diagram.rs`,
     `style_book/diagram.rs`.
+
+## Terminal (`TERM`)
+
+A terminal inside an app: `ve_terminal` draws bytes and gives back what the person types (a web crate), `ve_pty` runs a
+program behind it (not a web crate). First user: Scopewright, for agents and for a device's serial port.
+
+- 🚧 **TERM-1 terminal-model**: `Terminal` and `SharedTerminal`: bytes in, a `Snapshot` of the visible rows out.
+  - The grid, scrollback (`SCROLLBACK_MAX` 10,000 rows), reflow and escape codes are alacritty_terminal's; none of its
+    types is public.
+  - A reader thread feeds a `SharedTerminal` in pieces, so the UI gets its turn in a flood of output. While the thread
+    holds it, the view draws the last snapshot again and asks for a frame.
+  - A row that did not change is the same `Arc<Row>` as before; the painter keeps its layout.
+  - `Access` says what the program may do. `DEVICE`: no clipboard, title, status or app links. `PROGRAM`: the clipboard
+    up to `CLIPBOARD_MAX` (64 KiB, a longer text is refused whole), title and status. Reading the clipboard is always
+    refused.
+  - `Report`: answers for the program, title, bell, clipboard text, `Status`, notice; at most `ANSWERS_MAX` (64) per
+    `feed`.
+  - `Status` from OSC 7501: the phases idle, working, blocked, done, error, and clear; a `Notice` from OSC 9. Both are
+    found when cut between two reads, ended by BEL or ST, at most `SCAN_MAX` bytes; texts lose control characters and
+    are cut to `TEXT_MAX`.
+  - Missing: OSC 7501 and OSC 9; answers to colour and size requests; reading only the damaged rows; `clear` keeps the
+    program's modes.
+  - Code: `ve_terminal/src/model.rs`, `shared.rs`, `snapshot.rs`, `status.rs`. Tests: there.
+- 🚧 **TERM-2 terminal-painter**: `TerminalView` paints a snapshot in the theme's colours.
+  - The 16 ANSI colours are theme tokens, so they follow dark and light; exact colours stay as the program gave them.
+  - Bold, dim, italic, underline, strikeout and inverse; wide characters take two cells and never shift the rest of the
+    row; combining marks join their character.
+  - Lines, corners, blocks, shades and braille are shapes, so they join between cells whatever the font.
+  - The cursor as block, underline or beam, an outline without the keyboard; text being composed shows at the cursor.
+  - A bold and an italic face, and a font with CJK glyphs once one is needed.
+  - A new size goes out at most every 50 ms. The goal is a frame under 1 ms at 200 by 60 cells with every row changed.
+  - Missing: shapes for lines and blocks, faces, dim, italic, underline, strikeout, marks, wide characters on the grid,
+    the goal (4.9 ms on 23 Dec 2026, 0.2 ms with nothing changed).
+  - Code: `ve_terminal/src/paint.rs`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
+- 🚧 **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
+  - Every key of the shared encoding: application cursor and keypad modes, F1 to F12, modifiers, Alt as escape, control
+    characters. The kitty keyboard protocol when the program asks for it, with releases, repeats and alternate keys.
+  - The mouse in the SGR, UTF-8 and old encodings, as the program's modes say; Shift keeps it for selecting. The wheel
+    scrolls the history, and sends arrow keys on the alternate screen.
+  - A paste loses control characters and is put between marks when the program asked for them.
+  - Ctrl+C and Ctrl+V go to the program; Ctrl+Shift+C, V and F copy, paste and search, on macOS Cmd+C, V and F.
+  - Ctrl+V over a picture reaches the program as Ctrl+V: egui-winit swallows the press, the release tells of it.
+  - The keyboard's gain and loss are told to a program that asks.
+  - Missing: all but plain keys, control letters, pastes and the swallowed Ctrl+V.
+  - Code: `ve_terminal/src/input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`. Tests: there and
+    `ve_demo/tests/it/terminal.rs`.
+- ⬜ **TERM-4 terminal-selection-search-links**: select and copy, find, follow links.
+  - Drag selects characters, a double click words, a triple click lines, Alt a rectangle; a drag past the edge scrolls;
+    copied wrapped lines are joined.
+  - Search by regular expression through the scrollback, older and newer, the match selected and in view; a bad pattern
+    says why.
+  - Links: `http` and `https` addresses, hyperlinks of the program (OSC 8) with an allowed scheme, and the app's own
+    (`AppLinks`), drawn as chips with the name the app gives through `Links`. A gone target is grey. Hover and click come
+    back as `LinkUse`; the view opens nothing itself. Addresses are at most `URI_MAX` bytes.
+  - Code: `ve_terminal/src/select.rs`, `search.rs`, `links.rs`.
+- 🚧 **TERM-5 pty**: `ve_pty::start` runs a program in a PTY on a thread of its own; a `Sink` gets its output.
+  - Size, folder, variables; `TERM` and `COLORTERM` are set. `Debug` of a `Start` names variables without values.
+  - `Pty::send`, `resize` and `end` never wait. A full queue and an ended program are errors.
+  - All output comes before `Sink::ended`, which says the exit code or the signal.
+  - `Pty::end`, also on drop: a hang-up, then after `GRACE` (3 s) a kill of the program and its group.
+  - A `conpty.dll` in `PATH` outside the app's folder is refused by name (Windows).
+  - Missing: the kill after `GRACE`, the check of `conpty.dll`, a bound on bytes a program does not take, a run on macOS
+    and Windows (Windows compiles).
+  - Code: `ve_pty/src/`. Tests: `ve_pty/tests/it/programs.rs` (real shell scripts).
+- ✅ **TERM-6 terminal-demo**: the page `cargo run -p ve_demo -- --page terminal`: a recorded screen with every kind of
+  text, and on a click the person's shell.
+  - Code: `ve_demo/src/pages/terminal.rs`. Tests: `ve_demo/tests/it/terminal.rs`.
 
 ## OS facts (`OS`)
 

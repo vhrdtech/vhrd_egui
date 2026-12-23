@@ -1,0 +1,25 @@
+[package]
+name = "ve_pty"
+description = "A program in a pseudoterminal on a thread of its own: start, bytes both ways, resize, exit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+# One of the crates with unsafe code: one call registers the PTY with the poller. It cannot inherit the workspace's
+# forbid.
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+# opens the PTY and starts the program in it, on Linux, macOS and Windows (ConPTY)
+alacritty_terminal.workspace = true
+# waits for the PTY, the program's end and a command at once; the version alacritty_terminal takes
+polling = "3"
+
+[target.'cfg(unix)'.dependencies]
+# the hang-up and the kill of the program's process group
+rustix = { workspace = true, features = ["process"] }

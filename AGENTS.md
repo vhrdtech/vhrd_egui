@@ -113,9 +113,15 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_diagram/` — the layered diagram, on `ve_graph::canvas` and `ve_device`'s `State`: `Diagram` (`model.rs`), what a
   node looks like inside (`boxes.rs`), `Layout` (`layout/`: per frame `columns`, `order`, `place`, `route`), the shapes
   that canvas and SVG share (`picture.rs`, `svg.rs`), `DiagramView` (`view.rs`).
+- `ve_terminal/` — a terminal's screen, fed with bytes by its host: the grid on alacritty_terminal (`model.rs`,
+  `shared.rs`), the rows the painter reads (`snapshot.rs`, `status.rs`), the painter (`paint.rs`, `boxes.rs`,
+  `fonts.rs`), input as bytes (`input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`), `select.rs`, `search.rs`,
+  `links.rs`, the widget (`view.rs`). alacritty's types stay inside the crate.
+- `ve_pty/` — a program in a PTY on a thread of its own: `start.rs`, the loop in `reader.rs`, `end.rs`. Its one unsafe
+  call registers the PTY with the poller; one of the crates with unsafe code. Not a web crate (processes).
 - `ve_demo/` — every crate's demo in one app on the `ve_app` shell (`ve_demo --page NAME`): the crates' pages in
   `src/pages/`, grouped by crate in the shell's navigation list, made when first shown; the kittests in `tests/it/`
-  (bits, diagram, frame, graph, settle, pie). A crate's own example stays only where it needs its own window (backdrop
+  (bits, diagram, frame, graph, settle, pie, terminal). A crate's own example stays only where it needs its own window (backdrop
   transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
 - `style_book/` — the style book (`zensical.toml`, `just book`): pages on the parts, their pictures and code from
   `ve_demo/tests/it/style_book/`. A part that changes its look gets `just book-pictures` in the same commit.
@@ -187,7 +193,7 @@ just test        # nextest, the doctests, a short run of the fuzz targets; a pla
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just book        # the style book into site/, opens without a server; `just book-pictures` draws its pictures again
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_diagram, ve_settings, ve_i18n, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_diagram, ve_terminal, ve_settings, ve_i18n, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -196,7 +202,7 @@ run a GUI, say so and describe the manual check.
 ### Web crates
 
 A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls in `ve_dash`, `ve_theme`, `ve_basics`,
-`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH) and `ve_diagram` (DIAG): their code
+`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_diagram` (DIAG) and `ve_terminal` (TERM): their code
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
 `ve_settings` is one too: a web build shows its settings with every row off, since `vc_settings` writes the user's
 file only where one exists, and there is none on wasm32. So is `ve_i18n`: every app's texts go through it.
