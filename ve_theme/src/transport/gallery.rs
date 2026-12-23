@@ -11,6 +11,8 @@ use crate::{Tokens, UiExt};
 const BAR: f32 = 27.0;
 /// The speeds offered.
 const SPEEDS: [i8; 5] = [1, 2, 4, 8, -1];
+/// Where the simulated recordings lie, seconds; the last one goes on to the session's end.
+const RECORDED_S: [(f64, f64); 2] = [(1.0, 5.5), (7.5, 12.45)];
 /// The longest step of one frame, so a hidden window does not jump.
 const STEP_MAX_S: f64 = 0.1;
 
@@ -32,8 +34,12 @@ pub struct Deck {
     from_s: f64,
     length_s: f64,
     speed: i8,
+    /// It plays to the end of a recording.
+    stretch: bool,
     looping: bool,
     selection_s: Option<(f64, f64)>,
+    /// Where the play to the end of a recording stops.
+    until_s: Option<f64>,
 }
 
 impl Default for Deck {
@@ -46,8 +52,10 @@ impl Default for Deck {
             from_s: 4.0,
             length_s: 12.45,
             speed: 1,
+            stretch: false,
             looping: false,
             selection_s: Some((3.0, 9.0)),
+            until_s: None,
         }
     }
 }
@@ -74,16 +82,75 @@ impl Deck {
         {
             self.at_s = a;
         }
+        if self.stretch
+            && let Some(end) = self.until_s.filter(|end| self.passed(*end))
+        {
+            self.at_s = end;
+            self.play = Play::Paused;
+            self.stretch = false;
+        }
         if !(0.0..self.length_s).contains(&self.at_s) {
             self.at_s = self.at_s.clamp(0.0, self.length_s);
             self.play = Play::Paused;
         }
     }
 
+    /// Whether play reached `end`.
+    fn passed(&self, end: f64) -> bool {
+        if self.speed < 0 {
+            self.at_s <= end
+        } else {
+            self.at_s >= end
+        }
+    }
+
+    /// Where the recordings start and end, in order.
+    fn edges_s(&self) -> Vec<f64> {
+        let edges = RECORDED_S.into_iter().flat_map(|(a, b)| [a, b]);
+        edges.filter(|&t| t <= self.length_s).collect()
+    }
+
+    /// The nearest start or end before the playhead, else the session's start.
+    fn back_s(&self) -> Option<f64> {
+        let edge = self.edges_s().into_iter().rfind(|&t| t < self.at_s);
+        edge.or((self.at_s > 0.0).then_some(0.0))
+    }
+
+    /// The nearest start or end after the playhead.
+    fn next_s(&self) -> Option<f64> {
+        self.edges_s().into_iter().find(|&t| t > self.at_s)
+    }
+
+    /// Where a play to the end of a recording stops.
+    fn stop_s(&self) -> Option<f64> {
+        if self.speed < 0 {
+            let starts = RECORDED_S.into_iter().rev().map(|(a, _)| a);
+            return starts.into_iter().find(|&a| a < self.at_s);
+        }
+        let ends = RECORDED_S.into_iter().map(|(_, b)| b);
+        ends.into_iter().find(|&b| b > self.at_s)
+    }
+
     fn take(&mut self, ask: TransportAsk) {
         match ask {
             TransportAsk::Record => self.sources = !self.sources,
-            TransportAsk::PlayPause if self.play == Play::Playing => self.play = Play::Paused,
+            TransportAsk::PlayPause if self.play == Play::Playing => {
+                self.play = Play::Paused;
+                self.stretch = false;
+            }
+            TransportAsk::Stretch if self.stretch => {
+                self.play = Play::Paused;
+                self.stretch = false;
+            }
+            TransportAsk::Stretch => {
+                self.until_s = self.stop_s();
+                self.stretch = self.until_s.is_some();
+                if self.stretch {
+                    self.play = Play::Playing;
+                }
+            }
+            TransportAsk::Back => self.at_s = self.back_s().unwrap_or(self.at_s),
+            TransportAsk::Next => self.at_s = self.next_s().unwrap_or(self.at_s),
             TransportAsk::PlayPause => {
                 if self.play == Play::Stopped {
                     if self.at_s >= self.length_s {
@@ -95,6 +162,7 @@ impl Deck {
             }
             TransportAsk::Stop => {
                 self.play = Play::Stopped;
+                self.stretch = false;
                 self.at_s = if self.recording() {
                     self.length_s
                 } else {
@@ -130,7 +198,10 @@ impl Deck {
             .then_some("The session holds nothing yet: record, or open a file");
         let stop =
             (self.play == Play::Stopped).then_some("Nothing has played from the playhead yet");
-        let rewind = (self.at_s <= 0.0).then_some("The playhead is at the start");
+        let back = (self.back_s().is_none()).then_some("The playhead is at the start");
+        let next = (self.next_s().is_none()).then_some("Nothing starts or ends after the playhead");
+        let stretch = (!self.stretch && self.stop_s().is_none())
+            .then_some("No recording ends that way from the playhead");
         let no_range = self
             .selection_s
             .is_none()
@@ -161,8 +232,19 @@ impl Deck {
             .off_because(empty),
             stop: KeyText::new("Stop playback and put the playhead back where play began")
                 .off_because(empty.or(stop)),
-            rewind: KeyText::new("Rewind to the start; play goes on from there")
-                .off_because(empty.or(rewind)),
+            stretch: self.stretch,
+            stretch_key: KeyText::new(if self.stretch {
+                "Pause playback"
+            } else {
+                "Play to the end of this recording, or of the next one, and pause there"
+            })
+            .off_because(empty.or(stretch)),
+            back: KeyText::new(
+                "Go to the start or end of a recording before the playhead; with Shift, to the very start",
+            )
+            .off_because(empty.or(back)),
+            next: KeyText::new("Go to the start or end of a recording after the playhead")
+                .off_because(empty.or(next)),
             looping: self.looping,
             loop_key: KeyText::new(if self.looping {
                 "Looping the selection. Click to stop looping"
@@ -194,7 +276,7 @@ pub struct TransportGallery {
 impl TransportGallery {
     /// The page.
     pub fn ui(&mut self, ui: &mut Ui) {
-        ui.muted_label("A simulated session: record, play, stop, rewind, loop.");
+        ui.muted_label("A simulated session of two recordings: record, play, stop, jump, loop.");
         let dt = ui.input(|i| f64::from(i.stable_dt)).min(STEP_MAX_S);
         self.deck.step(dt);
         if self.deck.recording() || self.deck.play == Play::Playing {
@@ -273,6 +355,13 @@ fn states() -> Vec<(&'static str, Deck)> {
         ),
         ("Stopped", rest()),
         ("Playing", playing()),
+        (
+            "Playing to the end of a recording",
+            Deck {
+                stretch: true,
+                ..playing()
+            },
+        ),
         (
             "Paused",
             Deck {

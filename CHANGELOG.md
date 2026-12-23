@@ -37,6 +37,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: `Shell::take_fired` returns actions fired from other windows while the main one is hidden (WID-24).
 - `ve_demo`'s tiles page: each widget shows its window's frame rate, *Sleep* makes the load slow, a 3D board (WID-24).
 - `ve_gpu::web`: one web bundle with WebGPU and WebGL2 (feature `webgl`); `?renderer=` or a setting picks (GPU-9).
+- The transport plays to the end of a recording and jumps between their starts and ends (THM-69).
 
 ### Changed
 
@@ -66,6 +67,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
   - On Wayland with wgpu `event_loop_builder` and `centered` of the options do nothing.
   - `show_viewport_immediate`, `show_viewport_deferred`, `ve_native::show_window` -> `window.windows().open(key, builder, make)`.
   - `tests/ui.rs`: start the app with `ve_native::app_creator` in the `Host` wrapper; `h.state()` is no longer the `App`.
+- `egui_app_skill`: generated apps start with `ve_native::run_native`; upgrade: replace `eframe::run_native` in `main.rs` (PLT-2).
+- **Breaking:** `TransportState` and `TransportWords`: `rewind` is gone; `stretch`, `back` and `next` are new (THM-69).
+- **Breaking:** `TransportAsk` gains `Stretch`, `Back` and `Next`; `Rewind` is the jump back clicked with Shift (THM-69).
+- eventfull, Scopewright: give `back` where `rewind` was and handle the new asks (THM-69).
+- `Transport::room`: a display with no run narrows to its word before it goes (THM-69).
 
 ### Fixed
 

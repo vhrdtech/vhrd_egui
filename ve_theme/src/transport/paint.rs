@@ -22,7 +22,7 @@ use crate::segments::{
 const LINE: f32 = 1.0;
 /// The record key's width.
 const RECORD: f32 = 30.0;
-/// The width of play, stop, rewind and loop.
+/// The width of each key from play to loop.
 const KEY: f32 = 26.0;
 /// The speed key's least width.
 const SPEED_MIN: f32 = 46.0;
@@ -49,7 +49,7 @@ const LOOPED: f32 = 0.55;
 pub(super) struct Plan {
     pub width: f32,
     record: Option<(f32, f32)>,
-    keys: [(f32, f32); 4],
+    keys: [(f32, f32); 6],
     speed: (f32, f32),
     display: Option<Display>,
 }
@@ -76,7 +76,7 @@ impl Plan {
             (from, x)
         };
         let record = t.state.record.as_ref().map(|_| take(RECORD));
-        let keys = [take(KEY), take(KEY), take(KEY), take(KEY)];
+        let keys = [(); 6].map(|()| take(KEY));
         let widest = t.state.speeds.iter().chain([&t.state.speed]);
         let speed = widest.map(|&s| measure(speed_text(s))).fold(0.0, f32::max);
         let speed = take((speed + 3.0 + 8.0 + 2.0 * SPEED_PAD).max(SPEED_MIN).ceil());
@@ -86,7 +86,7 @@ impl Plan {
         );
         let padded = |text: f32| (text + 2.0 * DISPLAY_PAD).ceil() + LINE;
         let full = padded(text).max(DISPLAY_MIN + LINE);
-        let time = t.state.playhead.map_or(full, |p| {
+        let time = t.state.playhead.map_or(padded(text), |p| {
             padded(measure(player_clock(p.length_s.max(p.at_s))))
         });
         let room = t.room - speed.1;
@@ -214,7 +214,9 @@ impl Transport<'_> {
         let moves = memory.step(ui, state.playhead, light, state.looping);
         let mut ask = None;
         self.record_key(&pen, plan, &moves, &mut ask);
-        self.play_keys(&pen, plan, &moves, &mut ask);
+        self.play_keys(&pen, plan, &mut ask);
+        self.jump_keys(&pen, plan, &moves, &mut ask);
+        self.loop_key(&pen, plan, &mut ask);
         self.speed_key(&pen, plan, &mut ask);
         if let Some(display) = plan.display {
             self.display(&pen, display, &moves);
@@ -223,7 +225,8 @@ impl Transport<'_> {
         let now = ui.input(|i| i.time);
         match ask {
             Some(TransportAsk::Stop) => memory.stop(now),
-            Some(TransportAsk::Rewind) => memory.rewind(now),
+            Some(TransportAsk::Rewind | TransportAsk::Back) => memory.jump(now, false),
+            Some(TransportAsk::Next) => memory.jump(now, true),
             _ => {}
         }
         memory.store(ui, id);
@@ -272,9 +275,10 @@ impl Transport<'_> {
         }
     }
 
-    fn play_keys(&self, pen: &Pen<'_>, plan: &Plan, moves: &Moves, ask: &mut Option<TransportAsk>) {
+    /// Play or pause, play to the end of a recording, stop.
+    fn play_keys(&self, pen: &Pen<'_>, plan: &Plan, ask: &mut Option<TransportAsk>) {
         let (state, words) = (self.state, &self.words);
-        let [play, stop, rewind, looping] = plan.keys.map(|k| pen.place(k));
+        let [play, stretch, stop, ..] = plan.keys.map(|k| pen.place(k));
         let dark = pen.lit("rest", false);
 
         let name = if state.playing {
@@ -296,20 +300,55 @@ impl Transport<'_> {
             *ask = Some(TransportAsk::PlayPause);
         }
 
+        let lit = pen.lit("stretch", state.stretch);
+        let key = ("stretch", info(&words.stretch, &state.stretch_key));
+        let (r, ink, scale) = pen.key(stretch, key, &state.stretch_key, lit, false);
+        icons::stretch(pen.painter, stretch.center(), ink, scale);
+        if r.clicked() {
+            *ask = Some(TransportAsk::Stretch);
+        }
+
         let key = ("stop", info(&words.stop, &state.stop));
         let (r, ink, scale) = pen.key(stop, key, &state.stop, dark, false);
         icons::stop(pen.painter, stop.center(), ink, scale);
         if r.clicked() {
             *ask = Some(TransportAsk::Stop);
         }
+    }
 
-        let key = ("rewind", info(&words.rewind, &state.rewind));
-        let (r, ink, scale) = pen.key(rewind, key, &state.rewind, dark, false);
-        icons::rewind(pen.painter, rewind.center(), moves.pull, ink, scale);
-        if r.clicked() {
-            *ask = Some(TransportAsk::Rewind);
+    /// The jumps to a start or an end; with Shift the one back goes to the very start.
+    fn jump_keys(&self, pen: &Pen<'_>, plan: &Plan, moves: &Moves, ask: &mut Option<TransportAsk>) {
+        let (state, words) = (self.state, &self.words);
+        let [.., back, next, _] = plan.keys.map(|k| pen.place(k));
+        let rest = pen.lit("rest", false);
+        let back_ask = if pen.ui.input(|i| i.modifiers.shift) {
+            TransportAsk::Rewind
+        } else {
+            TransportAsk::Back
+        };
+        for (rect, id, name, text, on, does) in [
+            (back, "back", &words.back, &state.back, false, back_ask),
+            (
+                next,
+                "next",
+                &words.next,
+                &state.next,
+                true,
+                TransportAsk::Next,
+            ),
+        ] {
+            let (r, ink, scale) = pen.key(rect, (id, info(name, text)), text, rest, false);
+            let pull = if moves.next == on { moves.pull } else { 0.0 };
+            icons::jump(pen.painter, rect.center(), (on, pull), ink, scale);
+            if r.clicked() {
+                *ask = Some(does);
+            }
         }
+    }
 
+    fn loop_key(&self, pen: &Pen<'_>, plan: &Plan, ask: &mut Option<TransportAsk>) {
+        let (state, words) = (self.state, &self.words);
+        let [.., looping] = plan.keys.map(|k| pen.place(k));
         let on = state.loop_key.off.is_none();
         let info = WidgetInfo::selected(WidgetType::Checkbox, on, state.looping, &words.looping);
         let lit = pen.lit("loop", state.looping);
