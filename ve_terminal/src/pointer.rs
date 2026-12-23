@@ -83,7 +83,7 @@ pub(crate) enum Act {
     /// Rows, up when positive.
     Scroll(i32),
     /// A click that neither the program nor a selection took.
-    Click(At),
+    Click,
 }
 
 /// What holds for the mouse in a frame.
@@ -271,7 +271,7 @@ impl Pointer {
         match self.held {
             Held::Selecting { is_click } if button == PointerButton::Primary => {
                 self.held = Held::Nothing;
-                (is_click && self.last == Some(at)).then_some(Act::Click(at))
+                (is_click && self.last == Some(at)).then_some(Act::Click)
             }
             Held::Program(held) if held == button => {
                 self.held = Held::Nothing;
@@ -361,8 +361,10 @@ mod tests {
         let mut pointer = Pointer::default();
         pointer.down(pos2(12.0, 5.0), PRIMARY, now());
         assert_eq!(pointer.moved(pos2(13.0, 6.0), now()), None);
-        let click = Act::Click(At { row: 0, column: 1 });
-        assert_eq!(pointer.up(pos2(13.0, 6.0), PRIMARY, now()), Some(click));
+        assert_eq!(
+            pointer.up(pos2(13.0, 6.0), PRIMARY, now()),
+            Some(Act::Click)
+        );
     }
 
     #[test]

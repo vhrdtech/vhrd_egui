@@ -6,7 +6,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_demo::pages::terminal::Page;
 use ve_terminal::{
-    Access, AppLinks, Chip, LinkUse, Links, SharedTerminal, Size, Target, TerminalView,
+    Access, AppLinks, Chip, LinkUse, Links, Report, SharedTerminal, Size, Target, TerminalView,
 };
 
 fn page_on(theme: egui::Theme) -> Harness<'static, Page> {
@@ -79,6 +79,7 @@ struct Tile {
     terminal: SharedTerminal,
     view: TerminalView,
     bytes: Vec<u8>,
+    reports: Vec<Report>,
     copied: Vec<String>,
     /// The link under the pointer in the last frame.
     link: Option<LinkUse>,
@@ -118,6 +119,7 @@ fn tile(text: &str) -> Harness<'static, Tile> {
         terminal: SharedTerminal::new(Size::CONSOLE, access),
         view: TerminalView::new("tile"),
         bytes: Vec::new(),
+        reports: Vec::new(),
         copied: Vec::new(),
         link: None,
         clicked: Vec::new(),
@@ -131,6 +133,7 @@ fn tile(text: &str) -> Harness<'static, Tile> {
                 ve_theme::setup(ui.ctx());
                 let answer = tile.view.show(ui, &tile.terminal, &Names);
                 tile.bytes.extend(answer.bytes);
+                tile.reports.extend(answer.reports);
                 tile.link = answer.link;
                 let clicked = tile.link.iter().filter(|link| link.is_clicked);
                 tile.clicked.extend(clicked.map(|link| link.target.clone()));
@@ -320,4 +323,57 @@ fn the_card_shows_the_whole_address_before_a_click() {
     };
     assert_eq!(h.state().link, Some(under));
     assert!(h.query_by_label(&address).is_some(), "the card has it all");
+}
+
+#[test]
+fn a_click_opens_the_link_it_was_aimed_at_while_output_scrolls() {
+    let mut h = tile("one\r\ntwo\r\nhttps://a.example\r\nhttps://b.example");
+    let pos = cell(&h, 2, 2);
+    h.hover_at(pos);
+    h.drag_at(pos);
+    h.step();
+    // A line end in the last row moves the other address under the pointer.
+    let _none = h.state().terminal.feed(b"\x1b[999;1H\n");
+    h.run_steps(2);
+    h.drop_at(pos);
+    h.step();
+    let aimed = Target::Web("https://a.example".to_owned());
+    assert_eq!(h.state().clicked, [aimed]);
+}
+
+#[test]
+fn a_tile_squeezed_flat_keeps_the_size_of_its_screen() {
+    let mut h = tile("the rail dips at noon");
+    let size = |h: &Harness<'_, Tile>| h.state().terminal.with(|terminal| terminal.size());
+    let before = size(&h);
+    h.set_size(vec2(24.0, 200.0));
+    h.run_steps(10);
+    assert_eq!(size(&h), before);
+    h.set_size(vec2(300.0, 200.0));
+    h.run_steps(10);
+    assert!(
+        size(&h).columns < before.columns,
+        "it follows a usable size"
+    );
+}
+
+#[test]
+fn another_terminal_in_the_same_view_learns_its_colours() {
+    let mut h = tile("one");
+    let terminal = &h.state().terminal;
+    let (size, access) = terminal.with(|terminal| (terminal.size(), terminal.access()));
+    h.state_mut().terminal = SharedTerminal::new(size, access);
+    h.run_steps(10);
+    let said = h.state().terminal.feed(b"\x1b]11;?\x07");
+    assert!(matches!(said.as_slice(), [Report::Answer(_)]), "{said:?}");
+}
+
+#[test]
+fn a_program_stuck_in_an_update_gets_its_answer() {
+    let mut h = tile("");
+    let early = h.state().terminal.feed(b"\x1b[?2026h\x07\x1b[6n");
+    assert_eq!(early, [], "the update is still open");
+    h.run_steps(20);
+    assert_eq!(h.state().bytes, b"\x1b[1;1R");
+    assert_eq!(h.state().reports, [Report::Bell]);
 }
