@@ -47,6 +47,7 @@ members = [
     "ve_terminal",
     "ve_pty",
     "ve_graph",
+    "ve_picture",
     "ve_demo",
     "ve_i18n",
     "ve_i18n_ftl",

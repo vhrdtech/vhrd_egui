@@ -28,6 +28,8 @@ pub(crate) struct Behavior {
     pub(crate) tab_bar_height: f32,
     pub(crate) gap_width: f32,
     pub(crate) widget_filter: fn(&WidgetInfo) -> bool,
+    /// Draws over the widgets of each extra OS window (FRM-28).
+    pub(crate) over_windows: Option<fn(&egui::Context)>,
     /// The app's views (WID-12).
     pub(crate) views: ViewTable,
     /// Picked in a menu this frame: open it in that OS window, in that tabs container or next to the others.
@@ -60,10 +62,18 @@ impl Behavior {
             tab_bar_height: ve_frame::HEADER_H,
             gap_width: 2.0,
             widget_filter,
+            over_windows: None,
             views,
             open_request: None,
             scope,
             owners: Owners::default(),
+        }
+    }
+
+    /// What the app draws over the widgets of the extra OS window `ui` is in.
+    pub(crate) fn draw_over(&self, ui: &Ui) {
+        if let Some(draw) = self.over_windows {
+            draw(ui.ctx());
         }
     }
 

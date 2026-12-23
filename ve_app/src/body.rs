@@ -429,6 +429,7 @@ pub(crate) fn window_content(
             let drawn = shared.drawn(scope);
             picked.extend(tiles::framed(ui, slot, drawn, Seat::Alone).map(|a| (id, a)));
         }
+        shared.behavior.draw_over(ui);
         return;
     }
     let tree = tree_in(extra, page, shared.behavior.scope.as_deref(), viewport);
@@ -450,6 +451,7 @@ pub(crate) fn window_content(
         tiles::framed(ui, slot, shared.drawn(scope), Seat::Floating)
     });
     picked.extend(floating);
+    shared.behavior.draw_over(ui);
 }
 
 impl Tiles<'_> {

@@ -76,6 +76,36 @@ fn two_owners_keep_their_splits_over_switches_and_a_reopen() {
     assert_fresh_splits(&h);
 }
 
+/// The list of open widgets names the desk and the page of each, also of the owner not in front (WID-26).
+#[test]
+fn each_open_widget_names_its_desk() {
+    let mut h = two_owners();
+    let page = shell(&mut h).page().to_owned();
+    let ctx = h.ctx.clone();
+    let open: Vec<_> = shell(&mut h)
+        .open_widgets()
+        .map(|open| {
+            assert_eq!(open.page, page, "the only page");
+            let view = open.widget.app_view().expect("a view").to_owned();
+            (
+                open.owner.to_owned(),
+                view,
+                open.frame.place(&ctx).is_some(),
+            )
+        })
+        .collect();
+    let of = |owner: &str| {
+        let mut views: Vec<_> = open.iter().filter(|(o, ..)| o == owner).collect();
+        views.sort();
+        views
+            .iter()
+            .map(|(_, view, shown)| (view.as_str(), *shown))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(of("p"), [("alpha", true), ("beta", true), ("gamma", true)]);
+    assert_eq!(of("q"), [("alpha", false), ("beta", false)], "behind");
+}
+
 /// Shows the id the shell gave it.
 #[derive(Serialize, Deserialize)]
 struct ShowsId;

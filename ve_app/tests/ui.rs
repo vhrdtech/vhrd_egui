@@ -61,6 +61,9 @@ mod nest;
 #[path = "ui/pages.rs"]
 mod pages;
 
+#[path = "ui/pictures.rs"]
+mod pictures;
+
 /// Two scoped shells, one in a viewport of its own (CHR-39).
 #[path = "ui/scope.rs"]
 mod scope;
@@ -474,6 +477,28 @@ fn widget_takes_an_os_window_of_its_own_and_comes_back() {
     h.get_by_label("Back into the main grid").click();
     h.run();
     assert_eq!(alone(&h), [(0, false), (0, false)]);
+}
+
+/// The app draws over the widgets of an extra OS window, one with a widget alone in it too (FRM-28).
+#[test]
+fn the_app_draws_over_the_widgets_of_an_extra_os_window() {
+    fn over(ctx: &egui::Context) {
+        let at = egui::Area::new(egui::Id::new("over")).order(egui::Order::Foreground);
+        at.show(ctx, |ui| ui.label("over the window"));
+    }
+    for way in [
+        &["Own OS window"][..],
+        &["Send to OS window ⏵", "New window"],
+    ] {
+        let mut h = harness(options().over_windows(over));
+        assert!(
+            h.query_by_label("over the window").is_none(),
+            "no extra window"
+        );
+        pick(&mut h, way);
+        h.run();
+        h.get_by_label("over the window");
+    }
 }
 
 /// Closing a widget's OS window closes the widget as its menu does: a busy one stays, with the reason (FRM-25).

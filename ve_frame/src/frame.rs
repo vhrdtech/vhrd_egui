@@ -585,14 +585,18 @@ impl<'a> WidgetFrame<'a> {
             _ => None,
         };
         let status = self.led.as_ref().map(|(status, _)| *status);
+        let mut root = ui.unique_id();
         let draw = |ui: &mut Ui, state: &mut FrameState| {
-            ui.push_id(("ve_frame", salt), |ui| match shape {
-                Shape::Rect => {
-                    let mem = (mem, last_place);
-                    let sizes = (size, height, room, avail);
-                    self.show_rect(ui, &theme, state, sizes, (mem, learned), body)
+            ui.push_id(("ve_frame", salt), |ui| {
+                root = ui.unique_id();
+                match shape {
+                    Shape::Rect => {
+                        let mem = (mem, last_place);
+                        let sizes = (size, height, room, avail);
+                        self.show_rect(ui, &theme, state, sizes, (mem, learned), body)
+                    }
+                    Shape::Hex => self.show_hex(ui, &theme, state, (size, height), body),
                 }
-                Shape::Hex => self.show_hex(ui, &theme, state, (size, height), body),
             })
             .inner
         };
@@ -645,6 +649,7 @@ impl<'a> WidgetFrame<'a> {
             crate::edge::paint_glow(ui, id, (r.response.rect, shape), mode);
         }
         state.drawn = Some(r.response.rect);
+        state.place = Some(ve_picture::Place::of(ui, r.response.rect, root));
         state.body = Some(r.body_rect);
         if full.is_none() && !state.settling {
             state.open_size = Some(r.response.rect.size().into());

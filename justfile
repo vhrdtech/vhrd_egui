@@ -78,7 +78,7 @@ check-features:
 # as one bundle for every page has it (GPU-9), ve_backdrop's shader in that one. ve_shell and ve_app for a web app on the
 # shell (PLT-23), with eframe's wgpu renderer, which the app picks.
 check-wasm:
-    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_diagram -p ve_terminal -p ve_settings -p ve_i18n --features ve_settle/frame,ve_settle/serde -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_diagram -p ve_terminal -p ve_settings -p ve_i18n -p ve_picture --features ve_picture/png,ve_settle/frame,ve_settle/serde -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_shell -p ve_app --features eframe/wgpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --features wgpu -- -D warnings

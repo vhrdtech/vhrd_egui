@@ -87,6 +87,7 @@ mod debug;
 pub mod host;
 mod layout;
 mod nest;
+mod open;
 mod owners;
 pub mod prelude;
 mod state;
@@ -99,6 +100,7 @@ mod windows;
 pub use actions::RESET_LAYOUT;
 pub use at::At;
 pub use layout::{Layout, Side};
+pub use open::Open;
 pub use state::ArrangementError;
 pub use ve_shell;
 pub use ve_shell::{
@@ -151,6 +153,9 @@ pub struct ShellOptions {
     pub views: &'static [ViewInfo],
     /// Which registered widgets the open-widget menus offer, e.g. by [`ve_widget::WidgetInfo::tags`].
     pub widget_filter: fn(&ve_widget::WidgetInfo) -> bool,
+    /// Draws over the widgets of each extra OS window, last in its frame, in that window's context: a mark, a notice.
+    /// The app draws over the main window itself.
+    pub over_windows: Option<fn(&egui::Context)>,
     /// Contents of the left side panel (`ve_theme::panel::SidePanel`: docks left or right, floats, collapses to
     /// its rail, hides behind its top-bar toggle, resizes); [`Slots::left`] gives it per frame instead.
     pub side_panel: Option<UiFn>,
@@ -185,6 +190,7 @@ impl ShellOptions {
             page_layouts: BTreeMap::new(),
             views: &[],
             widget_filter: |_| true,
+            over_windows: None,
             side_panel: None,
             right_panel: None,
             settings: None,
@@ -235,6 +241,12 @@ impl ShellOptions {
     /// See [`Self::views`].
     pub fn views(mut self, views: &'static [ViewInfo]) -> Self {
         self.views = views;
+        self
+    }
+
+    /// See [`Self::over_windows`].
+    pub fn over_windows(mut self, draw: fn(&egui::Context)) -> Self {
+        self.over_windows = Some(draw);
         self
     }
 
@@ -374,6 +386,7 @@ impl Shell {
             page_layouts,
             views,
             widget_filter,
+            over_windows,
             side_panel,
             right_panel,
             settings,
@@ -398,7 +411,10 @@ impl Shell {
         };
         let mut app = Self {
             chrome,
-            behavior: Behavior::new(cx.clone(), widget_filter, ViewTable(views), scope.clone()),
+            behavior: Behavior {
+                over_windows,
+                ..Behavior::new(cx.clone(), widget_filter, ViewTable(views), scope.clone())
+            },
             cx,
             state,
             layouts: Layouts {

@@ -96,6 +96,8 @@ pub(crate) struct Common {
     pub(crate) windows: Windows,
     pub(crate) cx: Context,
     pub(crate) widget_filter: fn(&WidgetInfo) -> bool,
+    /// What the app draws over each window (FRM-28).
+    over_windows: Option<fn(&EguiContext)>,
     pub(crate) views: ViewTable,
     pub(crate) scope: Option<String>,
     pub(crate) app_name: String,
@@ -138,6 +140,7 @@ impl Common {
             windows: parts.windows.clone(),
             cx: parts.behavior.cx.clone(),
             widget_filter: parts.behavior.widget_filter,
+            over_windows: parts.behavior.over_windows,
             views: parts.behavior.views,
             scope: parts.behavior.scope.clone(),
             app_name: parts.app_name.to_owned(),
@@ -625,12 +628,15 @@ impl DeskWindow {
         ve_basics::share_hover_links(ctx, &common.main);
         let shortcuts = WindowShortcuts::new(common.shortcuts.clone(), ctx);
         let recorder = WindowRecorder::new(common.frames.clone());
-        let behavior = Behavior::new(
-            common.cx.clone(),
-            common.widget_filter,
-            common.views,
-            common.scope.clone(),
-        );
+        let behavior = Behavior {
+            over_windows: common.over_windows,
+            ..Behavior::new(
+                common.cx.clone(),
+                common.widget_filter,
+                common.views,
+                common.scope.clone(),
+            )
+        };
         let mut desk = Desk::empty();
         desk.widgets = share.0.docks.dock(here);
         let tree = lock(&share.0.rooms)
