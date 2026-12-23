@@ -1,10 +1,11 @@
-//! The window: a top bar with the app name and build info, the content below.
+//! The main window: a top bar with the app name and build info, the content below.
 //!
 //! State comes in three kinds (vhrd_egui AGENTS.md): *settings* the user configured (persisted),
 //! *visual* layout state (persisted), *transient* caches and connections (rebuilt at start, never saved).
 
 use eframe::egui;
 use ve_basics::{AppMenu, AppMenuAction, BuildInfo, StartupGuard, copyable_label, hover_link};
+use ve_native::{WindowApp, WindowCx, WindowFrame};
 use ve_shell::{ResumeGuard, ResumeSettings};
 
 use crate::DISPLAY_NAME;
@@ -17,7 +18,7 @@ pub struct Settings {
     pub clicks: u32,
 }
 
-/// The eframe app.
+/// The app's main window. It is made on the window's thread and stays there.
 pub struct App {
     settings: Settings,
     build: BuildInfo,
@@ -30,10 +31,10 @@ pub struct App {
 }
 
 impl App {
-    /// Build the app from eframe's creation context; `guard` is the startup crash guard from `main`
+    /// Build the app from its window's context and saved state; `guard` is the startup crash guard from `main`
     /// (`None` in tests).
-    pub fn new(cc: &eframe::CreationContext<'_>, guard: Option<StartupGuard>) -> Self {
-        let settings = cc
+    pub fn new(cx: &WindowCx<'_>, guard: Option<StartupGuard>) -> Self {
+        let settings = cx
             .storage
             .and_then(|s| eframe::get_value(s, eframe::APP_KEY))
             .unwrap_or_default();
@@ -102,15 +103,15 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    // eframe calls `logic` before every `ui`, and alone while the window is occluded or minimized.
-    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+impl WindowApp for App {
+    // Runs before every `ui`, and alone while the window is hidden and a repaint is asked for.
+    fn logic(&mut self, ctx: &egui::Context, _window: &mut WindowFrame<'_>) {
         // presence, the return's stages and the trim of a long hide (`ResumeSettings::trim_after`); parts that hold
         // rebuildable memory register a `ve_basics::trim::Trimmer` in the context
         self.resume.frame(ctx);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _window: &mut WindowFrame<'_>) {
         if let Some(guard) = self.guard.take() {
             guard.first_frame_done(); // this start reached its first frame: a good start
         }
@@ -118,7 +119,8 @@ impl eframe::App for App {
         egui::CentralPanel::default().show(ui, |ui| self.content(ui));
     }
 
-    fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        eframe::set_value(storage, eframe::APP_KEY, &self.settings);
+    // All windows share one store: another window saves under a key of its own.
+    fn save(&mut self, store: &mut dyn eframe::Storage) {
+        eframe::set_value(store, eframe::APP_KEY, &self.settings);
     }
 }

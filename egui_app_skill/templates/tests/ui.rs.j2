@@ -4,21 +4,69 @@
 //! After an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test` and commit the PNG under
 //! `tests/snapshots/`. More patterns: egui_app_skill/references/kittest.md in vhrd_egui.
 
-use egui::vec2;
+use std::collections::BTreeMap;
+
+use egui::{Context, Ui, vec2};
 use egui_kittest::{Harness, kittest::Queryable};
 
 use {{ name }}::{App, DISPLAY_NAME};
 
-/// The app at a fixed window size, with the same setup `main` does.
-fn harness() -> Harness<'static, App> {
+/// The app as eframe runs it: `app_creator` gives a boxed app, the harness wants a type.
+struct Host(Box<dyn eframe::App>);
+
+impl eframe::App for Host {
+    fn logic(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
+        self.0.logic(ctx, frame);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        self.0.ui(ui, frame);
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.0.save(storage);
+    }
+}
+
+/// Saved state in memory.
+#[derive(Default)]
+struct MemStorage(BTreeMap<String, String>);
+
+impl eframe::Storage for MemStorage {
+    fn get_string(&self, key: &str) -> Option<String> {
+        self.0.get(key).cloned()
+    }
+
+    fn set_string(&mut self, key: &str, value: String) {
+        self.0.insert(key.to_owned(), value);
+    }
+
+    fn remove_string(&mut self, key: &str) {
+        self.0.remove(key);
+    }
+
+    fn flush(&mut self) {}
+}
+
+/// The app at a fixed window size, with the same setup `main` does and nothing saved.
+fn harness() -> Harness<'static, Host> {
+    harness_with(None)
+}
+
+/// The app as it starts from what `storage` holds.
+fn harness_with(storage: Option<&'static MemStorage>) -> Harness<'static, Host> {
     Harness::builder()
         .with_size(vec2(900.0, 600.0))
-        .build_eframe(|cc| {
-            {% if theme -%}
-            ve_theme::setup(&cc.egui_ctx);
-            {% endif -%}
-            ve_basics::setup_labels(&cc.egui_ctx);
-            App::new(cc, None)
+        .build_eframe(move |cc| {
+            cc.storage = storage.map(|s| s as &dyn eframe::Storage);
+            let make = ve_native::app_creator(|cx| {
+                {% if theme -%}
+                ve_theme::setup(&cx.egui_ctx);
+                {% endif -%}
+                ve_basics::setup_labels(&cx.egui_ctx);
+                Ok(Box::new(App::new(cx, None)))
+            });
+            Host(make(cc).expect("the app starts"))
         })
 }
 
@@ -45,6 +93,19 @@ fn button_counts_clicks() {
     h.get_by_label("Click me").click();
     h.run();
     h.get_by_label("2 clicks");
+}
+
+#[test]
+fn clicks_come_back_after_a_restart() {
+    let mut h = harness();
+    h.run();
+    h.get_by_label("Click me").click();
+    h.run();
+    let mut storage = MemStorage::default();
+    eframe::App::save(h.state_mut(), &mut storage);
+    let mut h = harness_with(Some(Box::leak(Box::new(storage))));
+    h.run();
+    h.get_by_label("1 click");
 }
 
 #[test]

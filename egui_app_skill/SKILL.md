@@ -36,7 +36,7 @@ Run it from a vhrd_egui checkout (`~/git/vhrd_egui`, or `cargo install --path ve
    - crate name, snake_case (binary name, default app id)
    - display name ["Crate Name" from the crate name], shown in the title bar and launcher
    - app id [crate name]: window class and storage folder; must match the `.desktop` `StartupWMClass`
-   - layout `--layout plain|shell` [plain]: `plain` is one `eframe::App` with a top bar (name, build info) and a
+   - layout `--layout plain|shell` [plain]: `plain` is one window (a `ve_native::WindowApp`) with a top bar (name, build info) and a
      central panel; `shell` is the `ve_app` widget host (top bar, side panels, bottom bar, egui_tiles panes of `ve_widget::Widget`s, about /
      settings windows) — refused until ve_app (vhrd_egui WID-3) has landed
    - renderer `--renderer wgpu|glow` [wgpu]
@@ -61,9 +61,9 @@ Run it from a vhrd_egui checkout (`~/git/vhrd_egui`, or `cargo install --path ve
   src/lib.rs                   # APP_ID, DISPLAY_NAME, pub use App
   src/main.rs                  # --version (Windows: AttachConsole), tracing, StartupGuard, NativeOptions from
                                # ve_native::native_options (vsync off on Wayland), app id + icon,
-                               # ve_theme::setup, setup_labels, ve_native::run_native
-  src/app.rs                   # App: persisted Settings, top bar with the app menu badge, content with tooltip and
-                               # hover_link examples, save()
+                               # ve_theme::setup, setup_labels, ve_native::run_windows
+  src/app.rs                   # App, a WindowApp: persisted Settings, top bar with the app menu badge, content
+                               # with tooltip and hover_link examples, save()
   tests/ui.rs                  # egui_kittest: AccessKit queries, a click test, a wgpu snapshot of the window
   assets/icon.svg icon_256.png # launcher icon (placeholder) and the embedded window icon
   deploy/<name>.desktop        # StartupWMClass = app id, installed by `just install`
@@ -108,6 +108,9 @@ colours, spacing and type from `ve_theme` tokens, status colours always with a t
 Tests: `references/kittest.md`. egui_kittest runs the real app headless: it finds widgets by accessible label or
 role, clicks, types, drags, hovers, steps frames and compares wgpu image snapshots. Never open a real window to
 check UI behaviour, and never claim kittest cannot click or type: it can.
+
+Windows: `references/stack.md`, "Windows": open a second one, share state between them, what an egui context per
+window means.
 
 Versions: `references/stack.md`. One egui version for the whole stack, pinned in vhrd_egui
 `[workspace.dependencies]`; an app never bumps egui alone.

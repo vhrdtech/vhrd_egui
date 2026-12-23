@@ -1,6 +1,6 @@
 # Headless UI tests with egui_kittest
 
-egui_kittest runs egui or a whole `eframe::App` without a window. It **can click, type, drag, hover, scroll,
+egui_kittest runs egui or a whole app (`WindowApp`) without a window. It **can click, type, drag, hover, scroll,
 step frames, query widgets through AccessKit and compare wgpu-rendered image snapshots.** Never open a real window
 to check UI behaviour, and never say kittest cannot send clicks: the pattern below does.
 
@@ -10,16 +10,34 @@ egui_kittest = { version = "0.36", features = ["eframe", "snapshot", "wgpu"] }
 ```
 
 ```rust
-use egui::vec2;
+use egui::{Context, Ui, vec2};
 use egui_kittest::{Harness, kittest::Queryable};
 
-fn harness() -> Harness<'static, App> {
+/// `app_creator` gives a boxed app, the harness wants a type.
+struct Host(Box<dyn eframe::App>);
+
+impl eframe::App for Host {
+    fn logic(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
+        self.0.logic(ctx, frame);
+    }
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        self.0.ui(ui, frame);
+    }
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.0.save(storage);
+    }
+}
+
+fn harness() -> Harness<'static, Host> {
     Harness::builder()
         .with_size(vec2(900.0, 600.0))
-        .build_eframe(|cc| {            // the real App, same setup as main()
-            ve_theme::setup(&cc.egui_ctx);
-            ve_basics::setup_labels(&cc.egui_ctx);
-            App::new(cc, None)
+        .build_eframe(|cc| {
+            let make = ve_native::app_creator(|cx| { // the real App, same setup as main()
+                ve_theme::setup(&cx.egui_ctx);
+                ve_basics::setup_labels(&cx.egui_ctx);
+                Ok(Box::new(App::new(cx, None)))
+            });
+            Host(make(cc).expect("the app starts"))
         })
 }
 
@@ -30,7 +48,6 @@ fn counts_clicks() {
     h.get_by_label("Click me").click();         // AccessKit: by label, role, value; *_contains variants exist
     h.run();
     h.get_by_label("1 click");
-    h.state().settings.clicks;                  // the App is reachable: h.state() / h.state_mut()
 }
 
 #[test]
@@ -41,6 +58,14 @@ fn window_snapshot() {
 }
 ```
 
+- The app is behind `app_creator`, so `h.state()` is not the `App`. Read what the window shows through AccessKit; where
+  a test needs the state itself, the app and the test share an `Arc`.
+- Saved state: `cc.storage` takes an `eframe::Storage` in memory, `eframe::App::save(h.state_mut(), &mut storage)`
+  writes it. The template's `clicks_come_back_after_a_restart` shows both.
+- Other windows: a test has one `Context`, and a window from `Windows::open` is drawn inside the main one, as an egui
+  window. Click what opens it, `h.run()`, and query its labels like any other. Two windows with the same label need
+  `get_all_by_label`. That each window keeps its own rate, memory and textures on Wayland shows only on a real
+  compositor; vhrd_egui tests it in `ve_native_fixture`.
 - Queries: `get_by_label`, `get_by_label_contains`, `get_by_role`, `get_all_by_role`, `query_by_label` (Option).
   Nodes offer `click()`, `click_secondary()`, `type_text("..")`, `focus()`, `hover()`, `drag_to(..)`.
 - Pointer by position: `h.hover_at(pos2(x, y))`, `h.click_at`, `h.drag`; keys: `h.key_press(Key::Enter)`,

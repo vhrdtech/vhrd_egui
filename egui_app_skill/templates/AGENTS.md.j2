@@ -69,8 +69,11 @@ The rules every app on vhrd_egui follows (helpers in `ve_basics`, the full text 
 - State comes in three kinds: *settings* (what the user configured, serialized), *visual* (layout and view state,
   serialized) and *transient* (connections, caches, rebuilt at start). Never serialize transient state.
 - Keep the UI thread free: no blocking I/O inside `ui()`; long work runs elsewhere and is polled per frame
-  (`repaint()` on `shell.repainter()` from the worker when something arrived; a thread never holds an
-  `egui::Context`).
+  (`wake()` on the window's `WindowHandle`, `cx.windows.handle(cx.key)`, from the worker when something arrived; a
+  thread never holds an `egui::Context`).
+- Each OS window may have a thread and an `egui::Context` of its own (`ve_native::run_windows`). Open one with
+  `Windows::open`, share state through bounded channels and `Arc`s followed by `WindowHandle::wake`, never through
+  egui's memory. No window waits for another. How: vhrd_egui `egui_app_skill/references/stack.md`, "Windows".
 - No `unwrap` / `expect` on data from disk, the network or the user.
 - A start that fails before the first frame moves the saved state aside (`ve_basics::StartupGuard` in `main.rs`):
   keep that call when you restructure `main`.

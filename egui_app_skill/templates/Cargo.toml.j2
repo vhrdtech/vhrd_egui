@@ -20,8 +20,9 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # vhrd_egui: one egui version for the whole stack (vhrd_egui FEATURES.md PLT-1); bump egui here and there together
 ve_basics = { {{ dep("ve_basics") }} }
-# eframe options safe on Wayland: vsync off there, where a hidden window would block the event loop (vhrd_egui PLT-11)
-ve_native = { {{ dep("ve_native") }}, default-features = false, features = ["{{ renderer_feature }}"] }
+# the windows and their event loop: no window waits for another, a hidden one costs nothing (vhrd_egui PLT-11, PLT-25)
+# "persistence" saves Settings and "accesskit" serves screen readers where windows have threads of their own
+ve_native = { {{ dep("ve_native") }}, default-features = false, features = ["{{ renderer_feature }}", "persistence", "accesskit"] }
 # the return from hidden or swapped out: presence, prefetch, the warm gate (vhrd_egui CHR-32)
 ve_shell = { {{ dep("ve_shell") }} }
 {% if theme -%}
