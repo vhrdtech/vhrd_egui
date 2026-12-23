@@ -1,7 +1,9 @@
 //! The sandbox app: a `ve_settle::World` with real `ve_frame` widgets on
 //! its bodies (`ve_settle::frames`, SETL-7), the frame playground's demo
 //! widgets on the `ve_backdrop` grid, a slider on every parameter and a
-//! debug overlay (SETL-2). Two scenes: rectangles and hexagons.
+//! debug overlay (SETL-2). Two scenes: rectangles and hexagons. It has no
+//! shell: where every OS window runs by itself (Wayland), a frame sent to a
+//! new one stays inside the main window.
 //!
 //! The headless tests in `tests/it/settle.rs` drive it like a person, so everything they read is `pub`.
 //!

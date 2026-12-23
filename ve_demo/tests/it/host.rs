@@ -1,4 +1,4 @@
-//! The whole app in the harness, made as `ve_native::run_windows` makes it where eframe draws the windows.
+//! An app in the harness, the demo or a shell of the test's own, made as `ve_native::run_windows` makes it where eframe draws the windows.
 
 use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
@@ -40,17 +40,17 @@ impl<A: WindowApp> WindowApp for Shared<A> {
 }
 
 /// `make`'s app as `run_windows` starts it where eframe draws the windows.
-pub(crate) struct Host {
+pub(crate) struct Host<A = ve_demo::App> {
     window: Box<dyn eframe::App>,
-    app: Rc<RefCell<ve_demo::App>>,
+    app: Rc<RefCell<A>>,
 }
 
-impl Host {
+impl<A: WindowApp + 'static> Host<A> {
     pub(crate) fn new(
         cc: &eframe::CreationContext<'_>,
-        make: impl FnOnce(&WindowCx<'_>) -> ve_demo::App + 'static,
+        make: impl FnOnce(&WindowCx<'_>) -> A + 'static,
     ) -> Self {
-        let kept: Rc<RefCell<Option<Rc<RefCell<ve_demo::App>>>>> = Rc::default();
+        let kept: Rc<RefCell<Option<Rc<RefCell<A>>>>> = Rc::default();
         let made = Rc::clone(&kept);
         let start = ve_native::app_creator(move |window| {
             let app = Rc::new(RefCell::new(make(window)));
@@ -62,6 +62,13 @@ impl Host {
         Self { window, app }
     }
 
+    /// The app, to change it between two frames.
+    pub(crate) fn app_mut(&self) -> RefMut<'_, A> {
+        self.app.borrow_mut()
+    }
+}
+
+impl Host {
     /// The shell's chrome, to read the picked page.
     pub(crate) fn chrome(&self) -> Ref<'_, Chrome> {
         Ref::map(self.app.borrow(), ve_demo::App::chrome)
@@ -73,7 +80,7 @@ impl Host {
     }
 }
 
-impl eframe::App for Host {
+impl<A> eframe::App for Host<A> {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.window.logic(ctx, frame);
     }

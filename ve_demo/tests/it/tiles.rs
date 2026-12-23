@@ -1,0 +1,181 @@
+//! The tiles page's widgets (WID-24): the frame rate each shows, the load whose ui sleeps, and the 3D board that moves
+//! to another OS window (embedded here) with its picture, camera and selection.
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use egui::accesskit::Role;
+use egui::{Id, ViewportId, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use ve_app::prelude::{Context, Height, Size, Status, Widget};
+use ve_app::{Layout, Shell};
+use ve_demo::pages::tiles::{Board, Load, SLEEP_MAX_MS, Wave};
+use ve_view3d::{Item, ViewPreset};
+
+use crate::host::Host;
+use crate::shell::fixed;
+
+/// `widget` alone, its frames `dt_s` apart.
+fn alone<W: Widget + 'static>(mut widget: W, dt_s: f32) -> Harness<'static, W> {
+    let cx = Context::new(Box::new(()));
+    widget.init(&cx);
+    Harness::builder()
+        .with_size(vec2(400.0, 400.0))
+        .with_step_dt(dt_s)
+        .build_ui_state(
+            move |ui, w: &mut W| {
+                w.ui_sized(ui, &cx, Id::new("widget"), Size::Nom, Height::Nom);
+            },
+            widget,
+        )
+}
+
+fn rate<W>(h: &Harness<'_, W>) -> String {
+    h.get_by_label("frame rate").value().unwrap_or_default()
+}
+
+fn json(widget: &dyn Widget) -> serde_json::Value {
+    serde_json::to_value(widget).expect("a widget is saved as JSON")
+}
+
+#[test]
+fn each_widget_shows_the_rate_of_its_window() {
+    fn check<W: Widget + 'static>(widget: W) {
+        let name = widget.base_title();
+        let mut h = alone(widget, 0.1);
+        h.run_steps(5);
+        assert!(rate(&h).contains("10"), "{name}: {}", rate(&h));
+    }
+    check(Load::default());
+    check(Wave::default());
+    check(Board::default());
+}
+
+#[test]
+fn a_window_that_only_reacts_shows_no_rate() {
+    let mut h = alone(Load::default(), 3.0);
+    h.run_steps(3);
+    let rate = rate(&h);
+    assert!(!rate.contains(|c: char| c.is_ascii_digit()), "{rate}");
+}
+
+#[test]
+fn the_loads_ui_sleeps_and_its_window_draws_on() {
+    let slow = Load {
+        sleep_ms: SLEEP_MAX_MS,
+        ..Load::default()
+    };
+    let mut h = alone(slow, 3.0);
+    let began = Instant::now();
+    h.step();
+    assert!(began.elapsed() >= Duration::from_millis(SLEEP_MAX_MS));
+    let delay = |h: &Harness<'_, Load>| h.output().viewport_output[&ViewportId::ROOT].repaint_delay;
+    assert_eq!(delay(&h), Duration::ZERO);
+
+    h.state_mut().sleep_ms = 0;
+    h.run_steps(3);
+    assert!(delay(&h) > Duration::ZERO, "an idle load rests");
+}
+
+#[test]
+fn a_saved_sleep_over_the_limit_is_cut() {
+    let slow = Load {
+        sleep_ms: u64::MAX,
+        ..Load::default()
+    };
+    let h = alone(slow, 0.1);
+    assert_eq!(h.state().sleep_ms, SLEEP_MAX_MS);
+}
+
+#[test]
+fn the_slider_sets_the_sleep_and_it_is_saved() {
+    let mut h = alone(Load::default(), 0.1);
+    h.get_by_role_and_label(Role::Slider, "Sleep").focus();
+    h.step();
+    h.key_press(egui::Key::ArrowRight);
+    h.run_steps(2);
+    assert_eq!(h.state().sleep_ms, 10);
+    let (status, why) = h.state().frame_spec().led.expect("an LED");
+    assert_eq!(status, Status::Warn);
+    assert!(why.contains("sleeps 10 ms"), "{why}");
+    assert_eq!(json(h.state())["sleep_ms"], 10);
+}
+
+#[test]
+fn a_load_saved_before_it_could_sleep_opens() {
+    let saved = r#"{"type":"Load","load":0.25}"#;
+    let load: Box<dyn Widget> = serde_json::from_str(saved).expect("opens");
+    assert_eq!(json(&*load)["load"], 0.25);
+    assert_eq!(json(&*load)["sleep_ms"], 0);
+}
+
+#[test]
+fn the_board_keeps_its_view_over_a_move_and_a_restart() {
+    let mut h = alone(Board::default(), 0.1);
+    h.state_mut().view.view(ViewPreset::Top);
+    h.run_steps(2);
+    let picked = Item::Face { mesh: 0, face: 0 };
+    h.state_mut().view.selection.push(picked);
+    let camera = h.state().view.camera;
+    let triangles = h.state().view.scene().triangle_count();
+    assert!(triangles > 0);
+
+    let other = egui::Context::default();
+    h.state_mut().moved(&other);
+    h.run_steps(2);
+    let view = &h.state().view;
+    assert_eq!(view.camera, camera);
+    assert_eq!(view.selection, [picked]);
+    assert_eq!(view.scene().triangle_count(), triangles);
+
+    let saved = json(h.state());
+    let mut again: Box<dyn Widget> = serde_json::from_value(saved.clone()).expect("opens");
+    again.init(&Context::new(Box::new(())));
+    assert_eq!(json(&*again)["camera"], saved["camera"]);
+    let again: Board = serde_json::from_value(saved).expect("opens");
+    let h = alone(again, 0.1);
+    assert_eq!(h.state().view.camera, camera, "the view starts with it");
+}
+
+/// What the board's LED says, in whichever window it is.
+fn board_led(h: &mut Harness<'_, Host<Shell>>) -> Vec<Status> {
+    let seen: Arc<Mutex<Vec<Status>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    h.state().app_mut().retain(move |w, _| {
+        if w.base_title() == "Board" {
+            let led = w.frame_spec().led.map(|(status, _)| status);
+            sink.lock().expect("not poisoned").extend(led);
+        }
+        true
+    });
+    h.run_steps(2);
+    let seen = seen.lock().expect("not poisoned");
+    seen.clone()
+}
+
+#[test]
+fn the_board_is_drawn_by_the_gpu_in_every_window() {
+    let _english = crate::LANGUAGE.lock();
+    let mut h = Harness::builder()
+        .with_size(vec2(1100.0, 700.0))
+        .build_eframe(|cc| {
+            Host::new(cc, |window| {
+                let options = fixed().default_layout(|| Layout::Widget(Box::new(Board::default())));
+                Shell::in_window(window, Context::new(Box::new(())), options)
+            })
+        });
+    h.run_steps(4);
+    let good = |seen: &[Status]| !seen.is_empty() && seen.iter().all(|s| *s == Status::Good);
+    let seen = board_led(&mut h);
+    assert!(good(&seen), "{seen:?}");
+
+    let menu = h.query_all_by_label("☰").last().expect("the board's menu");
+    menu.click();
+    h.run_steps(4);
+    h.get_by_label("Own OS window").click();
+    h.run_steps(4);
+    let seen = board_led(&mut h);
+    assert!(good(&seen), "in its own window: {seen:?}");
+    h.get_by_label("frame rate");
+}

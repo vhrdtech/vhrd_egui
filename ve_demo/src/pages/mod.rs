@@ -221,7 +221,7 @@ pub const PAGES: &[PageInfo] = &[
         "tiles",
         CHROME,
         "Tiles",
-        "ve_app: the shell's tiles of widgets, the frame header as each tile's tab bar",
+        "ve_app: the shell's tiles of widgets. Pop one out, make it slow: the other windows keep their frame rate",
         ph::SQUARES_FOUR,
     ),
     page(
