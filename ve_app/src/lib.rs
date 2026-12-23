@@ -70,7 +70,8 @@
 //!   input (`ve_native::ImeEchoFilter`), which on Wayland would repaint a focused text field without end. An
 //!   app that wraps the shell in its own `eframe::App` forwards `raw_input_hook` to it.
 //! - Trackpad pinch (PLT-21): on Wayland, where winit makes none, the same hook adds a pinch as egui's zoom
-//!   (`ve_pinch::Pinch`), so `zoom_delta` sees it; [`Shell::new`] starts it on eframe's window.
+//!   (`ve_pinch::Pinch`), so `zoom_delta` sees it. [`Shell::new`] and [`Shell::in_window`] start it on their window,
+//!   and each of the widgets' other OS windows has its own: a pinch zooms only the window it is over.
 //! - [`prelude`]: what a widget implementation needs in one `use`.
 //!
 //! Persistence: with `persist` on (the default, [`ShellOptions::persist`]) the tile tree and the widgets go to
@@ -334,7 +335,7 @@ impl Shell {
             cx,
             options,
         );
-        app.pinch = ve_pinch::Pinch::start(cc);
+        app.pinch = ve_pinch::Pinch::start(&cc.egui_ctx, cc);
         app
     }
 
@@ -344,13 +345,16 @@ impl Shell {
         let load = window.storage.map(EframeLoad);
         let load = load.as_ref().map(|l| l as &dyn Load);
         let mut app = Self::with_load(&window.egui_ctx, load, cx, options);
-        app.windows = Some(Arc::new(Common::new(&Parts {
+        app.pinch = windows::pinch(window);
+        app.windows = Some(Arc::new(Common::new(Parts {
             main: &window.egui_ctx,
             windows: &window.windows,
             behavior: &app.behavior,
             app_name: &app.app_name,
             is_persisted: app.chrome.options().persist,
             messages: app.chrome.messages(),
+            shortcuts: app.chrome.shortcuts(),
+            frames: app.chrome.window_frames(),
         })));
         app
     }
@@ -702,6 +706,13 @@ impl Shell {
             &mut self.page,
         );
         self.chrome.logic_with(ctx, &mut body);
+    }
+
+    /// The app's actions fired since the last frame by keys pressed in the widgets' other OS windows
+    /// (`ve_shell::Shell::take_fired`): for an app that acts on them while its main window is hidden, after
+    /// [`Self::logic`]. Those it leaves are in the next [`ShellOutput::fired`].
+    pub fn take_fired(&mut self) -> Vec<ve_basics::actions::Fired> {
+        self.chrome.take_fired()
     }
 
     /// Trims the memory the app can rebuild at `level` (BAS-13): the context's trim registry, every widget's

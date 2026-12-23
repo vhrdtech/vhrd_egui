@@ -128,7 +128,10 @@ fn a_window_without_a_gpu_or_on_another_one_keeps_the_view() {
     view.moved(Some(other.0.render_state()));
     assert!(before == show(&mut other, &mut view), "from no GPU to one");
     view.moved(Some(old.0.render_state()));
-    assert!(before == show(&mut old, &mut view), "from one GPU to another");
+    assert!(
+        before == show(&mut old, &mut view),
+        "from one GPU to another"
+    );
     assert_eq!(view.selection, [FACE]);
 }
 

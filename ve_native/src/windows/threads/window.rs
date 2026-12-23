@@ -252,6 +252,7 @@ impl Running {
             storage,
             render_state: Some(&self.painter.render_state),
             cpu_usage: self.cpu_usage,
+            winit_window: Some(self.parts.window.clone()),
             is_kept_open: false,
         };
         (&mut *self.app, frame)

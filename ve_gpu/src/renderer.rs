@@ -531,7 +531,9 @@ impl CallbackTrait for BatchCallback {
             r.queue(queue, screen, &self.0);
         } else if resources.get::<ToldMissing>().is_none() {
             resources.insert(ToldMissing);
-            log::warn!("a ve_gpu::Batch draws nothing in a window where ve_gpu::install was not called");
+            log::warn!(
+                "a ve_gpu::Batch draws nothing in a window where ve_gpu::install was not called"
+            );
         }
         Vec::new()
     }

@@ -234,14 +234,13 @@ fn the_tiles_page_shows_the_shells_tiles() {
 fn the_tiles_page_bands_the_tabs_of_two_projects() {
     let mut h = app(Some(Key::Tiles));
     // The Beta wave sits alone at the right: its tab and its picker are the rightmost of their names.
-    let rightmost =
-        |h: &Harness<'_, Host>, label: &str, act: fn(&egui_kittest::Node<'_>)| {
-            let node = h
-                .query_all_by_label_contains(label)
-                .max_by(|a, b| a.rect().center().x.total_cmp(&b.rect().center().x))
-                .unwrap_or_else(|| panic!("no {label}"));
-            act(&node);
-        };
+    let rightmost = |h: &Harness<'_, Host>, label: &str, act: fn(&egui_kittest::Node<'_>)| {
+        let node = h
+            .query_all_by_label_contains(label)
+            .max_by(|a, b| a.rect().center().x.total_cmp(&b.rect().center().x))
+            .unwrap_or_else(|| panic!("no {label}"));
+        act(&node);
+    };
     rightmost(&h, "Wave", |n| n.hover());
     h.run_steps(4);
     h.get_by_label_contains("Belongs to project Beta");

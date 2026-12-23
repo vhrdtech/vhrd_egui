@@ -197,7 +197,10 @@ fn menus_hold_the_shell_and_the_app_actions() {
     click(&mut h, "Transport");
     click(&mut h, "Follow playhead");
     assert!(!h.state().demo().follow, "the toggle went off");
-    assert_eq!(h.state().demo().log.last().map(String::as_str), Some(FOLLOW));
+    assert_eq!(
+        h.state().demo().log.last().map(String::as_str),
+        Some(FOLLOW)
+    );
 }
 
 /// The app's key fires its action; while the action is off the key says why on the bottom bar.

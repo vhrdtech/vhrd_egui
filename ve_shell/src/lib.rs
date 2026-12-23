@@ -70,10 +70,12 @@ mod process;
 mod rehearse;
 pub mod resume;
 mod scope;
+mod shortcuts;
 mod slots;
 mod state;
 mod storage;
 mod view;
+mod window_frames;
 mod windows;
 
 ve_i18n::locales!();
@@ -89,6 +91,7 @@ pub use process::{
 pub use rehearse::RehearsalOutcome;
 pub use resume::{ResumeGuard, ResumeSettings};
 pub use scope::{scoped_id, scoped_key};
+pub use shortcuts::{Shortcuts, WindowShortcuts};
 pub use slots::{PalettePick, ShellOutput, Slots, Tab};
 pub use storage::{Load, MemoryStorage, Save};
 pub use ve_basics::Repainter;
@@ -101,11 +104,12 @@ pub use view::{
     TRACKPAD_SPEED_DEFAULT, ViewSettings, WHEEL_SPEED_DEFAULT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET,
     scale_label,
 };
+pub use window_frames::{WindowFrames, WindowRecorder};
 
 use std::time::Duration;
 
 use egui::{CentralPanel, Frame, Ui};
-use ve_basics::actions::{Action, Actions, Fired, Source};
+use ve_basics::actions::{Action, Actions, FIRED_MAX, Fired, Source};
 use ve_basics::perf::{Readout, Recorder, Shown};
 use ve_basics::trim::{self, Owned, PartBytes, TrimLevel, TrimReport};
 use ve_basics::{AppMenu, BuildInfo, RepaintOwner};
@@ -488,6 +492,10 @@ pub trait Body {
 
     /// Drops what `level` allows, adding a part to `report` per piece trimmed ([`Shell::trim_with`]).
     fn trim(&mut self, _level: TrimLevel, _report: &mut TrimReport) {}
+
+    /// Adds to `report`, the last trim's, what answered it since: the parts of windows that trim by themselves. Called
+    /// each frame before [`Self::logic`], so nothing waits for them.
+    fn trimmed_late(&mut self, _report: &mut TrimReport) {}
 }
 
 /// What a scoped shell found in the context as it began a frame ([`Shell::enter`]).
@@ -516,6 +524,14 @@ pub struct Shell {
     rehearsal: rehearse::Rehearsing,
     /// The command palette: open or closed, its query and selection.
     palette: PaletteState,
+    /// Where the palette opens, as of the last drawn frame.
+    palette_at: Option<Anchor>,
+    /// The keys of the app's other OS windows (WID-24).
+    shortcuts: Shortcuts,
+    /// The frames of the app's other OS windows (PLT-21).
+    frames: WindowFrames,
+    /// The app's actions fired outside [`Self::show_with`], for [`Self::take_fired`] or the next frame's output.
+    fired_apart: Vec<Fired>,
     /// The Debug window's Memory section: a trim asked for, the last report.
     memory: memory::Memory,
     /// Presence and pressure, and the trims they call for (CHR-29).
@@ -573,6 +589,8 @@ impl Shell {
         if let Some(pressure) = options.pressure_watcher.take() {
             resume.give_pressure(pressure, ctx);
         }
+        let repaint = RepaintOwner::new(ctx);
+        let frames = WindowFrames::new(&perf, options.process.clone(), repaint.repainter());
         Self {
             options,
             state,
@@ -584,11 +602,15 @@ impl Shell {
             perf,
             rehearsal: rehearse::Rehearsing::default(),
             palette: PaletteState::default(),
+            palette_at: None,
+            shortcuts: Shortcuts::new(repaint.repainter()),
+            frames,
+            fired_apart: Vec::new(),
             memory: memory::Memory::default(),
             resume,
             logic_ran: None,
             shared,
-            repaint: RepaintOwner::new(ctx),
+            repaint,
         }
     }
 
@@ -651,7 +673,83 @@ impl Shell {
             self.trim_with(ctx, level, body);
         }
         let rec = (drawn && self.perf.recording()).then(|| self.perf.recorder.clone());
+        if let Some(report) = &mut self.memory.last {
+            body.trimmed_late(report);
+        }
         body.logic(rec.as_ref());
+        self.frames.drain(&mut self.perf.process);
+        self.shortcuts.publish(&self.actions);
+        self.run_pressed(ctx, body);
+    }
+
+    /// Runs the actions whose keys were pressed in the app's other windows. The windows they open do so here, and this
+    /// one comes to the front for them; one that is open stays open, as the person did not see it.
+    fn run_pressed(&mut self, ctx: &egui::Context, body: &mut dyn Body) {
+        let pressed = self.shortcuts.take_pressed();
+        if pressed.is_empty() {
+            return;
+        }
+        let anchor = self.palette_at.unwrap_or_else(|| Anchor::window(ctx));
+        let mut is_wanted = false;
+        for id in pressed {
+            let is_open = match id {
+                SETTINGS => self.state.windows.settings,
+                ABOUT => self.state.windows.about,
+                DEBUG => self.state.windows.debug,
+                PALETTE_ACTION => self.palette.is_open(),
+                _ => false,
+            };
+            if is_open {
+                is_wanted = true;
+                continue;
+            }
+            if let Err(refused) = self.actions.trigger(id, Source::Key) {
+                self.messages
+                    .push(Message::new(Tone::Neutral, refused.to_string()));
+                continue;
+            }
+            // Each before the next, which may be the same key again.
+            let fired = self.run_fired(ctx, body, anchor);
+            self.keep_fired(fired);
+            is_wanted |= matches!(id, SETTINGS | ABOUT | DEBUG | PALETTE_ACTION)
+                || (id == QUIT && self.close.is_asking());
+        }
+        if is_wanted {
+            if ctx.input(|i| i.viewport().minimized == Some(true)) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            ctx.request_repaint();
+        }
+    }
+
+    /// Keeps the app's actions until it takes them, the newest [`FIRED_MAX`].
+    fn keep_fired(&mut self, fired: Vec<Fired>) {
+        self.fired_apart.extend(fired);
+        let over = self.fired_apart.len().saturating_sub(FIRED_MAX);
+        if over > 0 {
+            log::warn!("ve_shell: {over} fired actions are lost, the app takes none");
+            self.fired_apart.drain(..over);
+        }
+    }
+
+    /// The keys of the shell's actions for another OS window of the app with an egui context of its own: it makes a
+    /// [`WindowShortcuts`] of it on its thread.
+    pub fn shortcuts(&self) -> Shortcuts {
+        self.shortcuts.clone()
+    }
+
+    /// What the recorder of another OS window of the app follows and where it reports: the window makes a
+    /// [`WindowRecorder`] of it on its thread.
+    pub fn window_frames(&self) -> WindowFrames {
+        self.frames.clone()
+    }
+
+    /// The app's actions fired since the last frame by keys pressed in its other windows. They are in the next
+    /// [`ShellOutput::fired`] too, unless taken here: for an app that acts on them while its main window is hidden,
+    /// after [`Self::logic_with`].
+    pub fn take_fired(&mut self) -> Vec<Fired> {
+        std::mem::take(&mut self.fired_apart)
     }
 
     /// The return's guard (CHR-32): the stage, the prefetch, the frames over the budget.
@@ -686,7 +784,8 @@ impl Shell {
         self.memory.last.insert(report)
     }
 
-    /// What the last trim did, `None` before the first.
+    /// What the last trim did, `None` before the first. The body's other windows add their parts as they answer
+    /// ([`Body::trimmed_late`]).
     pub fn last_trim(&self) -> Option<&TrimReport> {
         self.memory.last.as_ref()
     }
@@ -713,7 +812,8 @@ impl Shell {
         &self.perf.recorder
     }
 
-    /// The frames that took [`ProcessSettings::stall_after`] or longer, oldest first (CHR-28).
+    /// The frames that took [`ProcessSettings::stall_after`] or longer, oldest first (CHR-28), those of the app's other
+    /// OS windows with their titles.
     pub fn stalls(&self) -> impl Iterator<Item = &Stall> {
         self.perf.process.stalls().iter()
     }
@@ -736,7 +836,7 @@ impl Shell {
         self.rehearsal.take_finished()
     }
 
-    /// The performance numbers to show, held at the readout's rate ([`ShellOptions::readout`]).
+    /// The performance numbers of the main window to show, held at the readout's rate ([`ShellOptions::readout`]).
     pub fn readout(&self) -> &Shown {
         self.perf.readout.shown()
     }
@@ -1038,7 +1138,9 @@ impl Shell {
         body.end(ui, rec.as_ref());
 
         let anchor = top.palette_anchor();
-        let mut fired = self.run_fired(ui.ctx(), body, anchor);
+        self.palette_at = Some(anchor);
+        let mut fired = self.take_fired();
+        fired.extend(self.run_fired(ui.ctx(), body, anchor));
         let palette_picked = self.palette(ui.ctx(), palette);
         // What the palette ran.
         fired.extend(self.run_fired(ui.ctx(), body, anchor));

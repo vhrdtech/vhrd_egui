@@ -123,7 +123,11 @@ mod tests {
         assert_eq!(at(Some("App")), Some(10.0), "not the one focused last");
         assert_eq!(at(Some("Scope")), Some(900.0));
         assert_eq!(at(Some("Not mapped yet")), None, "no other window's place");
-        assert_eq!(at(None), Some(900.0), "no title known: the one focused last");
+        assert_eq!(
+            at(None),
+            Some(900.0),
+            "no title known: the one focused last"
+        );
     }
 
     #[test]
@@ -139,8 +143,15 @@ mod tests {
         let before = [window("0xb", "Scope", 900.0), window("0xa", "App", 10.0)];
         assert_eq!(found(&mut own, Some("App"), &before), Some(10.0));
         assert_eq!(found(&mut own, Some("App · Bits"), &before), Some(10.0));
-        let moved = [window("0xb", "Scope", 900.0), window("0xa", "App · Bits", 50.0)];
+        let moved = [
+            window("0xb", "Scope", 900.0),
+            window("0xa", "App · Bits", 50.0),
+        ];
         assert_eq!(found(&mut own, Some("App · Bits"), &moved), Some(50.0));
-        assert_eq!(found(&mut own, Some("App · New"), &moved[..1]), None, "it closed");
+        assert_eq!(
+            found(&mut own, Some("App · New"), &moved[..1]),
+            None,
+            "it closed"
+        );
     }
 }

@@ -223,7 +223,11 @@ fn each_window_lists_its_own_buffers_and_frees_them_by_its_own_trim() {
     let batch = squares(4000, RED);
     let fresh = bytes(&new.1);
     let before = show(old, &batch);
-    assert_eq!(bytes(&new.1), fresh, "nothing is uploaded where it is not drawn");
+    assert_eq!(
+        bytes(&new.1),
+        fresh,
+        "nothing is uploaded where it is not drawn"
+    );
     let after = show(new, &batch);
     assert!(before == after, "the same picture in the new window");
 
@@ -235,12 +239,17 @@ fn each_window_lists_its_own_buffers_and_frees_them_by_its_own_trim() {
         "the new window keeps its own copy"
     );
     let still = show(new, &batch);
-    assert!(before == still, "the old window's trim changes nothing here");
+    assert!(
+        before == still,
+        "the old window's trim changes nothing here"
+    );
 
     let [(window, ctx), _] = windows;
     drop(window);
     assert!(
-        trim::parts(&ctx).iter().all(|p| p.name != ve_gpu::TRIM_NAME),
+        trim::parts(&ctx)
+            .iter()
+            .all(|p| p.name != ve_gpu::TRIM_NAME),
         "a closed window's buffers are in no list"
     );
 }
@@ -278,7 +287,9 @@ impl log::Log for Warnings {
     }
 
     fn log(&self, record: &log::Record<'_>) {
-        if record.level() == log::Level::Warn && record.args().to_string().contains("ve_gpu::install") {
+        if record.level() == log::Level::Warn
+            && record.args().to_string().contains("ve_gpu::install")
+        {
             self.0.fetch_add(1, Ordering::Relaxed);
         }
     }

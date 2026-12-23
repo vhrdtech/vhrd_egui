@@ -10,6 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_app::prelude::*;
 use ve_app::{At, Layout, Side};
+use ve_basics::trim::{TrimLevel, TrimReport};
 use ve_native::{WindowApp, WindowFrame};
 
 /// Fills its tile with its name, and counts what the shell called.
@@ -18,6 +19,9 @@ struct Pad {
     name: String,
     #[serde(skip)]
     calls: Arc<Calls>,
+    /// Bytes a trim drops.
+    #[serde(skip)]
+    cache: usize,
 }
 
 #[derive(Default)]
@@ -32,13 +36,31 @@ fn pad(name: &str) -> Box<Pad> {
     Box::new(Pad {
         name: name.to_owned(),
         calls: Arc::default(),
+        cache: 100,
     })
+}
+
+/// What a pad counts into its window's recorder each time it is drawn.
+fn counter(name: &str) -> &'static str {
+    match name {
+        "left" => "pad.left",
+        "right" => "pad.right",
+        _ => "pad.other",
+    }
 }
 
 #[typetag::serde]
 impl Widget for Pad {
     fn init(&mut self, _cx: &Context) {
         self.calls.inits.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn trim_bytes(&self) -> usize {
+        self.cache
+    }
+
+    fn trim(&mut self, _level: TrimLevel) -> usize {
+        std::mem::take(&mut self.cache)
     }
 
     fn moved(&mut self, _ctx: &egui::Context) {
@@ -62,6 +84,9 @@ impl Widget for Pad {
         let body = ui.allocate_response(ui.available_size(), egui::Sense::hover());
         let label = format!("{} body", self.name);
         body.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, &label));
+        if let Some(rec) = ve_basics::perf::recorder(ui.ctx()) {
+            rec.count(counter(&self.name), 1);
+        }
     }
 }
 
@@ -162,6 +187,16 @@ impl Bench {
 
     fn is_shown(&self, name: &str) -> bool {
         self.h.query_by_label(&format!("{name} body")).is_some()
+    }
+
+    /// How often the pad was drawn, as the main window's recorder knows.
+    fn drawn_in_main(&self, name: &str) -> u64 {
+        let shell = self.shell.borrow();
+        let rec = shell.recorder();
+        let mut counters = Vec::new();
+        rec.counters(rec.last(std::time::Duration::from_secs(60)), &mut counters);
+        let of = counters.iter().find(|c| *c.name == *counter(name));
+        of.map_or(0, |c| c.total)
     }
 
     fn save(&mut self) -> &'static crate::MemStorage {
@@ -412,4 +447,38 @@ fn a_widget_that_asks_first_keeps_its_os_window() {
     bench.shell.borrow_mut().retain(move |w, _| !gone(w));
     bench.h.run_steps(4);
     assert_eq!(bench.pads(), left[1..], "gone with its window");
+}
+
+/// They share the test's egui context, which holds the main window's recorder between their frames.
+#[test]
+fn each_window_s_frames_go_into_its_own_recorder() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    let stays = other(&away);
+    let before = [stays, &away].map(|n| bench.drawn_in_main(n));
+    for _ in 0..3 {
+        bench.h.step();
+    }
+    assert_eq!(bench.drawn_in_main(stays), before[0] + 3);
+    assert_eq!(bench.drawn_in_main(&away), before[1]);
+}
+
+/// The report has the main window's part at once and the other one's as it answers, named with its window.
+#[test]
+fn a_trim_counts_what_the_other_windows_gave_back() {
+    let mut bench = Bench::new(None);
+    bench.send_one_away();
+    let ctx = bench.h.ctx.clone();
+    let parts = |report: &TrimReport| {
+        let pads = report.parts.iter().filter(|p| p.name.starts_with("Pad"));
+        pads.map(|p| (p.name.clone(), p.freed)).collect::<Vec<_>>()
+    };
+    let at_once = parts(bench.shell.borrow_mut().trim(&ctx, TrimLevel::Pressure));
+    assert_eq!(at_once, [("Pad".to_owned(), 100)]);
+    bench.h.run();
+    let shell = bench.shell.borrow();
+    let all = parts(shell.chrome().last_trim().expect("trimmed"));
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert_eq!(all[0], at_once[0]);
+    assert!(all[1].0.starts_with("Pad (") && all[1].1 == 100, "{all:?}");
 }

@@ -4828,6 +4828,7 @@ dependencies = [
  "egui",
  "egui-wgpu",
  "egui_kittest",
+ "log",
  "naga",
  "pollster",
  "ve_alloc_count",
@@ -4993,7 +4994,6 @@ dependencies = [
 name = "ve_pinch"
 version = "0.82.0"
 dependencies = [
- "eframe",
  "egui",
  "log",
  "raw-window-handle",

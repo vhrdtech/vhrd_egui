@@ -62,6 +62,11 @@ impl Default for ProcessSettings {
 /// A frame that took [`ProcessSettings::stall_after`] or longer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stall {
+    /// Counts the stalls of the shell from 1, in the order they came into the log. Those of another window come after
+    /// its next frame, so [`Self::at_ns`] may go back between two of them.
+    pub seq: u64,
+    /// The title of the OS window it was in; `None` for the main one.
+    pub window: Option<Arc<str>>,
     /// When the frame began, on the recorder's clock.
     pub at_ns: u64,
     /// Its CPU time as the host measured it (eframe: without the wait for the display), else the shell's ui.
@@ -97,9 +102,13 @@ impl Stall {
     }
 }
 
-/// One line: time, faults, swap before, whether it followed a pause, then its scopes, largest first.
+/// One line: the window when it is not the main one, time, faults, swap before, whether it followed a pause, then its
+/// scopes, largest first.
 impl std::fmt::Display for Stall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(window) = &self.window {
+            write!(f, "{window}: ")?;
+        }
         f.write_str(&self.headline())?;
         for (i, (name, time)) in self.scopes.iter().enumerate() {
             let sep = if i == 0 { "; " } else { ", " };
@@ -121,6 +130,10 @@ pub(crate) struct Process {
     memory: Option<(ve_os::Status, u64)>,
     memory_error: Option<String>,
     stalls: VecDeque<Stall>,
+    /// How many stalls came into the log.
+    stall_seq: u64,
+    /// The title of the OS window whose frames these are; `None` for the main one.
+    pub(crate) window: Option<Arc<str>>,
     breakdown: Breakdown,
     /// The app's calls, for the calls a slow frame started.
     pub(crate) calls: Option<im_promise::Runtime>,
@@ -155,6 +168,8 @@ impl Process {
             memory: None,
             memory_error: None,
             stalls: VecDeque::new(),
+            stall_seq: 0,
+            window: None,
             breakdown: Breakdown::default(),
             calls: None,
         }
@@ -234,6 +249,8 @@ impl Process {
             .map(|s| (s.name.clone(), s.total))
             .collect();
         let stall = Stall {
+            seq: 0,
+            window: self.window.clone(),
             at_ns: frame.start_ns,
             cpu,
             faults,
@@ -250,13 +267,27 @@ impl Process {
                 .map(|rt| started_in(&rt.in_flight(), since_start));
             log::warn!(target: SLOW_FRAME_TARGET, "{}", slow_line(&stall, started.as_deref()));
         }
-        if !kept {
+        if kept {
+            self.keep(stall);
+        }
+    }
+
+    /// Puts `stall` into the log, dropping the oldest of a full one.
+    pub(crate) fn keep(&mut self, mut stall: Stall) {
+        if self.settings.stalls_kept == 0 {
             return;
         }
         if self.stalls.len() >= self.settings.stalls_kept {
             self.stalls.pop_front();
         }
+        self.stall_seq += 1;
+        stall.seq = self.stall_seq;
         self.stalls.push_back(stall);
+    }
+
+    /// The stalls kept, which leave this log for the main window's.
+    pub(crate) fn take_stalls(&mut self) -> VecDeque<Stall> {
+        std::mem::take(&mut self.stalls)
     }
 
     /// The stall log, oldest first.
@@ -327,9 +358,14 @@ impl Process {
         ));
         for s in self.stalls.iter().rev() {
             let ago = Duration::from_nanos(now.saturating_sub(s.at_ns)).as_secs_f64();
-            let header = format!("{ago:.0} s ago: {}", s.headline());
+            let window = s.window.as_ref().map(|w| format!(" in {w}"));
+            let header = format!(
+                "{ago:.0} s ago{}: {}",
+                window.unwrap_or_default(),
+                s.headline()
+            );
             egui::CollapsingHeader::new(header)
-                .id_salt(("stall", s.at_ns))
+                .id_salt(("stall", s.seq))
                 .show(ui, |ui| {
                     if s.scopes.is_empty() {
                         ui.weak("No scopes recorded in it");

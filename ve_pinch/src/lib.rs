@@ -4,17 +4,23 @@
 //! pinch. A compositor sends one only through the pointer gestures protocol (`zwp_pointer_gestures_v1`) and only to
 //! the client whose surface has the pointer. [`Pinch::start`] binds that protocol on the connection winit opened, on
 //! an event queue a thread of its own reads; [`Pinch::feed`] hands the zoom made since the last frame to egui's raw
-//! input as one [`egui::Event::Zoom`], from `eframe::App::raw_input_hook`.
+//! input as one [`egui::Event::Zoom`], from `eframe::App::raw_input_hook` or `ve_native`'s `WindowApp::raw_input`.
+//!
+//! Every reader on a connection hears every pinch on the app's surfaces, so each keeps only those over the surface of
+//! its own window: a pinch over one window does not zoom another.
 //!
 //! On other platforms, under X11 and where the compositor lacks the protocol, the [`Pinch`] feeds nothing: macOS
 //! gets its pinch from winit.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+
 #[cfg(target_os = "linux")]
 mod wayland;
 
-/// A pinch's zoom as egui takes it; owned by the app, fed into each frame's raw input.
+/// The zoom pinched over one window as egui takes it; owned by what runs in the window, fed into each frame's raw
+/// input.
 #[derive(Default)]
 pub struct Pinch {
     /// The zoom made since it was last fed.
@@ -25,15 +31,18 @@ pub struct Pinch {
 }
 
 impl Pinch {
-    /// Starts reading the pinches of the window eframe runs, from eframe's app creator. Keep the `Pinch` in the app:
-    /// eframe drops the app while the window's display is open, and the drop stops the reading.
+    /// Starts reading the pinches over `window`, each step waking `ctx`. `window` is eframe's `CreationContext` or a
+    /// winit `Window`.
+    ///
+    /// Keep the `Pinch` in what the window runs: eframe and `ve_native` drop that while the window and its display
+    /// are open, and the drop stops the reading. A `Pinch` that outlives the display reads a closed one.
     #[must_use]
-    pub fn start(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn start(ctx: &egui::Context, window: &(impl HasDisplayHandle + HasWindowHandle)) -> Self {
         let steps = Arc::new(Mutex::new(Steps::default()));
         #[cfg(target_os = "linux")]
-        let reader = wayland::Reader::start(cc, Arc::clone(&steps));
+        let reader = wayland::Reader::start(ctx, window, Arc::clone(&steps));
         #[cfg(not(target_os = "linux"))]
-        let _ = cc;
+        let _ = (ctx, window);
         Self {
             steps,
             #[cfg(target_os = "linux")]

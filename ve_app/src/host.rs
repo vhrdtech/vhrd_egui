@@ -46,8 +46,9 @@ pub fn host_frame(shell: &mut ve_shell::Shell, frame: &eframe::Frame) {
     shell.host_frame(cpu, None);
 }
 
-/// [`host_frame`] in a window of [`ve_native::run_windows`]: the previous frame's CPU time.
+/// [`host_frame`] in a window of [`ve_native::run_windows`]: the previous frame's CPU time and the monitor's
+/// refresh rate.
 pub fn window_frame(shell: &mut ve_shell::Shell, window: &ve_native::WindowFrame<'_>) {
     let cpu = window.cpu_usage().map(Duration::from_secs_f32);
-    shell.host_frame(cpu, None);
+    shell.host_frame(cpu, Some(&|| window.refresh_hz()));
 }

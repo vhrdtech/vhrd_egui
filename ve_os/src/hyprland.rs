@@ -315,7 +315,8 @@ fn read_event(
 }
 
 fn query(socket: &Path, pid: u32) -> Vec<Window> {
-    let answers = request(socket, "j/clients").and_then(|c| Ok((c, request(socket, "j/monitors")?)));
+    let answers =
+        request(socket, "j/clients").and_then(|c| Ok((c, request(socket, "j/monitors")?)));
     answers.map_or_else(|_| Vec::new(), |(c, m)| windows_from(&c, &m, pid))
 }
 

@@ -8,13 +8,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
-use egui::{Align2, Context as EguiContext, Ui, ViewportCommand};
+use egui::{Align2, Context as EguiContext, Ui, ViewportCommand, ViewportId};
 use serde_json::Value;
-use ve_basics::trim::TrimLevel;
+use ve_basics::RepaintOwner;
+use ve_basics::trim::{self, PartTrim, TrimLevel, TrimReport};
 use ve_dash::{Message, Messages};
 use ve_frame::{Applied, DockWindows, FrameAction, Slot, SlotId, ViewportSlot};
-use ve_native::{WindowApp, WindowFrame, WindowHandle, WindowKey, Windows};
+use ve_native::{
+    ImeEchoFilter, WindowApp, WindowCx, WindowFrame, WindowHandle, WindowKey, Windows,
+};
+use ve_pinch::Pinch;
+use ve_shell::{Shortcuts, WindowFrames, WindowRecorder, WindowShortcuts};
 use ve_theme::Tone;
 use ve_widget::context::Context;
 use ve_widget::{Widget, WidgetInfo};
@@ -62,6 +68,16 @@ impl Look {
     }
 }
 
+/// The trackpad pinches over `window` (PLT-21); none for a window eframe draws for another one.
+pub(crate) fn pinch(window: &WindowCx<'_>) -> Pinch {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(os) = window.winit_window() {
+        return Pinch::start(&window.egui_ctx, &**os);
+    }
+    let _ = window;
+    Pinch::default()
+}
+
 /// What one shell's windows have in common.
 pub(crate) struct Common {
     /// The main window's: its theme, fonts and zoom are every window's.
@@ -74,6 +90,9 @@ pub(crate) struct Common {
     pub(crate) app_name: String,
     pub(crate) is_persisted: bool,
     pub(crate) messages: Messages,
+    shortcuts: Shortcuts,
+    frames: WindowFrames,
+    pub(crate) trims: Trims,
     /// The main window's look, and how often it changed.
     seen: Mutex<Look>,
     look: AtomicU64,
@@ -97,10 +116,12 @@ pub(crate) struct Parts<'a> {
     pub(crate) app_name: &'a str,
     pub(crate) is_persisted: bool,
     pub(crate) messages: &'a Messages,
+    pub(crate) shortcuts: Shortcuts,
+    pub(crate) frames: WindowFrames,
 }
 
 impl Common {
-    pub(crate) fn new(parts: &Parts<'_>) -> Self {
+    pub(crate) fn new(parts: Parts<'_>) -> Self {
         Self {
             main: parts.main.clone(),
             windows: parts.windows.clone(),
@@ -111,6 +132,9 @@ impl Common {
             app_name: parts.app_name.to_owned(),
             is_persisted: parts.is_persisted,
             messages: parts.messages.clone(),
+            shortcuts: parts.shortcuts,
+            frames: parts.frames,
+            trims: Trims::default(),
             seen: Mutex::new(Look::of(parts.main)),
             look: AtomicU64::new(0),
             owners: Mutex::default(),
@@ -173,7 +197,8 @@ struct Room {
     told: u64,
     /// What the main window asks of it, for its next pass.
     rules: Vec<Rule>,
-    trim: Option<TrimLevel>,
+    /// The level, and the number of the trim ([`Trims`]).
+    trim: Option<(TrimLevel, u64)>,
 }
 
 struct Rooms {
@@ -189,6 +214,48 @@ struct Inner {
     page: Page,
     docks: DockWindows<Box<dyn Widget>>,
     rooms: Mutex<Rooms>,
+}
+
+/// What the other windows gave back for the last trim, until the main window adds it to that trim's report.
+#[derive(Default)]
+pub(crate) struct Trims(Mutex<LateTrims>);
+
+#[derive(Default)]
+struct LateTrims {
+    /// The number of the last trim.
+    serial: u64,
+    parts: Vec<PartTrim>,
+    /// The process's resident memory after the last answer.
+    rss: Option<u64>,
+}
+
+impl Trims {
+    /// Starts a trim: answers to an older one no longer count. Its number.
+    pub(crate) fn start(&self) -> u64 {
+        let mut late = lock(&self.0);
+        *late = LateTrims {
+            serial: late.serial + 1,
+            ..LateTrims::default()
+        };
+        late.serial
+    }
+
+    fn answer(&self, serial: u64, report: TrimReport) {
+        let mut late = lock(&self.0);
+        if late.serial == serial {
+            late.parts.extend(report.parts);
+            late.rss = report.rss_after;
+        }
+    }
+
+    /// Adds the answers since the last call to `report`, the last trim's.
+    pub(crate) fn take_into(&self, report: &mut TrimReport) {
+        let mut late = lock(&self.0);
+        report.parts.append(&mut late.parts);
+        if let Some(rss) = late.rss.take() {
+            report.rss_after = Some(rss);
+        }
+    }
 }
 
 /// What the windows of one desk share.
@@ -307,9 +374,10 @@ impl MainShare {
         self.wake_all();
     }
 
-    pub(crate) fn trim(&self, level: TrimLevel) {
+    /// Asks every other window to trim, for the trim numbered `serial`.
+    pub(crate) fn trim(&self, level: TrimLevel, serial: u64) {
         for room in lock(&self.0.0.rooms).by_number.values_mut() {
-            room.trim = Some(level);
+            room.trim = Some((level, serial));
         }
         self.wake_all();
     }
@@ -487,7 +555,7 @@ impl DeskShare {
         let builder = self.0.docks.dock(viewport).window_builder(viewport, &title);
         let share = self.clone();
         let handle = self.0.common.windows.open(key, builder, move |cx| {
-            Box::new(DeskWindow::new(share, viewport, &cx.egui_ctx))
+            Box::new(DeskWindow::new(share, viewport, cx))
         });
         let waker = handle.clone();
         self.0.docks.set_wake(viewport, move || waker.wake());
@@ -513,15 +581,27 @@ struct DeskWindow {
     told_at: f64,
     /// Why something did not happen, and until when it shows.
     said: Option<(String, f64)>,
+    ime: ImeEchoFilter,
+    pinch: Pinch,
+    shortcuts: WindowShortcuts,
+    recorder: WindowRecorder,
     /// Nothing is here any more, or all is saved: the window closes.
     is_done: bool,
+    /// Owns the context for what wakes this window: the [`ve_basics::Repainter`]s of its widgets, the hover links. Last,
+    /// so it goes after the widgets.
+    _repaint: RepaintOwner,
 }
 
 impl DeskWindow {
-    fn new(share: DeskShare, here: ViewportSlot, ctx: &EguiContext) -> Self {
+    fn new(share: DeskShare, here: ViewportSlot, cx: &WindowCx<'_>) -> Self {
+        let ctx = &cx.egui_ctx;
         let common = &share.0.common;
         let look = common.look.load(Ordering::Acquire);
         ve_theme::copy_look(&common.main, ctx);
+        let repaint = RepaintOwner::new(ctx);
+        ve_basics::share_hover_links(ctx, &common.main);
+        let shortcuts = WindowShortcuts::new(common.shortcuts.clone(), ctx);
+        let recorder = WindowRecorder::new(common.frames.clone());
         let behavior = Behavior::new(
             common.cx.clone(),
             common.widget_filter,
@@ -544,12 +624,23 @@ impl DeskWindow {
             told: Part::default(),
             told_at: f64::NEG_INFINITY,
             said: None,
+            ime: ImeEchoFilter::new(),
+            pinch: pinch(cx),
+            shortcuts,
+            recorder,
             is_done: false,
+            _repaint: repaint,
         }
     }
 
     fn common(&self) -> &Arc<Common> {
         &self.share.0.common
+    }
+
+    fn title(&self) -> String {
+        let common = self.common();
+        let app = state::window_title(&common.app_name, &lock(&self.share.0.rooms).title);
+        ve_frame::window_title(self.here, &app)
     }
 
     fn close(&mut self, window: &WindowFrame<'_>) {
@@ -578,7 +669,7 @@ impl DeskWindow {
         );
         self.share
             .receive(&mut self.desk, self.here, ctx, Some(&mut self.told));
-        self.obey();
+        self.obey(ctx);
         if let Some(id) = self.desk.widgets.take_front() {
             body::bring_forward(&mut self.desk, id);
             window.windows().handle(window.key()).raise();
@@ -596,7 +687,7 @@ impl DeskWindow {
     }
 
     /// Does what the main window asked of all windows.
-    fn obey(&mut self) {
+    fn obey(&mut self, ctx: &EguiContext) {
         let (rules, trim) = {
             let mut rooms = lock(&self.share.0.rooms);
             match rooms.by_number.get_mut(&self.here.0) {
@@ -608,11 +699,27 @@ impl DeskWindow {
             let kept = arrange::kept(&self.desk, &*rule);
             arrange::cut(&mut self.desk, &kept);
         }
-        if let Some(level) = trim {
-            for slot in self.desk.widgets.iter_mut() {
-                slot.widget.trim(level);
-            }
+        if let Some((level, serial)) = trim {
+            self.trim(ctx, level, serial);
         }
+    }
+
+    /// Trims this window's widgets, and its context when it has one of its own; the main window hears what that gave.
+    fn trim(&mut self, ctx: &EguiContext, level: TrimLevel, serial: u64) {
+        let mut report = if *ctx == self.common().main {
+            TrimReport::new(level)
+        } else {
+            trim::trim_parts(ctx, level)
+        };
+        for slot in self.desk.widgets.iter_mut() {
+            body::trim_widget(slot.widget.as_mut(), &mut report);
+        }
+        report.finish();
+        for part in &mut report.parts {
+            part.name = format!("{} ({})", part.name, self.here.label());
+        }
+        self.common().trims.answer(serial, report);
+        self.common().main.request_repaint_of(ViewportId::ROOT);
     }
 
     fn follow_look(&mut self, ctx: &EguiContext) {
@@ -634,7 +741,7 @@ impl DeskWindow {
     /// Carries out a pick of a widget's menu, or of this window's close button.
     fn apply(&mut self, ctx: &EguiContext, id: SlotId, action: FrameAction) {
         // What the main window asked goes first: a widget to be closed does not escape to another window.
-        self.obey();
+        self.obey(ctx);
         match self.desk.widgets.apply(id, action) {
             Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
             Applied::Opened(viewport) => self.share.open(viewport, None),
@@ -760,9 +867,11 @@ impl DeskWindow {
         let mut picked = Vec::new();
         let moves = self.desk.widgets.moves(None);
         let cx = self.common().cx.clone();
+        let rec = self.recorder.recorder();
+        self.behavior.recorder = rec.cloned();
         let mut shared = Shared {
             cx: &cx,
-            rec: None,
+            rec,
             behavior: &mut self.behavior,
             views: &mut NoViews,
             moves: &moves,
@@ -794,6 +903,42 @@ impl DeskWindow {
                 egui::Frame::popup(ui.style()).show(ui, |ui| ui.label(text));
             });
         ui.ctx().request_repaint_after_secs((until - now) as f32);
+    }
+
+    /// One pass of its ui.
+    fn pass(&mut self, ui: &mut Ui, window: &mut WindowFrame<'_>) {
+        // Only the first pass of a frame sees the request, a discarded one too.
+        let is_asked = ui.input(|i| i.viewport().close_requested());
+        self.shortcuts.take(ui.ctx());
+        let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
+        let mut picked = egui::CentralPanel::default()
+            .frame(panel)
+            .show(ui, |ui| self.draw(ui))
+            .inner;
+        self.draw_said(ui);
+        if let Some(id) = self.desk.widgets.alone_in(self.here) {
+            self.desk.widgets.keep_window(ui.ctx(), id);
+        }
+        if is_asked {
+            // Each closes as from its own menu, with the same question.
+            let held = self.desk.widgets.iter();
+            picked.extend(held.map(|s| (s.id, FrameAction::Close)));
+        }
+        for (id, action) in picked {
+            self.apply(ui.ctx(), id, action);
+        }
+        self.open_picked();
+        if self.leave() {
+            self.is_done = true;
+            if !is_asked {
+                self.close(window);
+            }
+            return;
+        }
+        if is_asked {
+            window.keep_open();
+        }
+        self.tell(ui.ctx());
     }
 }
 
@@ -830,40 +975,23 @@ impl WindowApp for DeskWindow {
     }
 
     fn ui(&mut self, ui: &mut Ui, window: &mut WindowFrame<'_>) {
-        // Only the first pass of a frame sees the request, a discarded one too.
-        let is_asked = ui.input(|i| i.viewport().close_requested());
         if self.is_done {
             return;
         }
-        let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
-        let mut picked = egui::CentralPanel::default()
-            .frame(panel)
-            .show(ui, |ui| self.draw(ui))
-            .inner;
-        self.draw_said(ui);
-        if let Some(id) = self.desk.widgets.alone_in(self.here) {
-            self.desk.widgets.keep_window(ui.ctx(), id);
-        }
-        if is_asked {
-            // Each closes as from its own menu, with the same question.
-            let held = self.desk.widgets.iter();
-            picked.extend(held.map(|s| (s.id, FrameAction::Close)));
-        }
-        for (id, action) in picked {
-            self.apply(ui.ctx(), id, action);
-        }
-        self.open_picked();
-        if self.leave() {
-            self.is_done = true;
-            if !is_asked {
-                self.close(window);
-            }
-            return;
-        }
-        if is_asked {
-            window.keep_open();
-        }
-        self.tell(ui.ctx());
+        let ctx = ui.ctx().clone();
+        self.recorder.begin(
+            &ctx,
+            &self.title(),
+            window.cpu_usage().map(Duration::from_secs_f32),
+            Some(&|| window.refresh_hz()),
+        );
+        self.pass(ui, window);
+        self.recorder.end(&ctx);
+    }
+
+    fn raw_input(&mut self, _ctx: &EguiContext, input: &mut egui::RawInput) {
+        self.ime.filter(input);
+        self.pinch.feed(input);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -875,5 +1003,45 @@ impl WindowApp for DeskWindow {
 
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
         visuals.panel_fill.to_normalized_gamma_f32()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn answer(name: &str, rss: u64) -> TrimReport {
+        let part = PartTrim {
+            name: name.to_owned(),
+            before: 10,
+            freed: 10,
+            after: 0,
+        };
+        TrimReport {
+            level: TrimLevel::Hidden,
+            parts: vec![part],
+            heap: None,
+            rss_before: None,
+            rss_after: Some(rss),
+        }
+    }
+
+    #[test]
+    fn only_answers_to_the_last_trim_count() {
+        let trims = Trims::default();
+        let old = trims.start();
+        trims.answer(old, answer("old", 3));
+        let new = trims.start();
+        trims.answer(old, answer("late", 2));
+        trims.answer(new, answer("new", 1));
+        let mut report = TrimReport::new(TrimLevel::Hidden);
+        trims.take_into(&mut report);
+        let names: Vec<_> = report.parts.iter().map(|p| &*p.name).collect();
+        assert_eq!(names, ["new"]);
+        assert_eq!((report.freed(), report.rss_after), (10, Some(1)));
+
+        trims.take_into(&mut report);
+        assert_eq!(report.parts.len(), 1, "once");
+        assert_eq!(report.rss_after, Some(1));
     }
 }
