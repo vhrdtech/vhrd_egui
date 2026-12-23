@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use alacritty_terminal::event::EventListener;
-use alacritty_terminal::grid::Dimensions as _;
+use alacritty_terminal::grid::{Dimensions as _, Grid};
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::selection::SelectionRange;
 use alacritty_terminal::term::cell::{self, Flags};
@@ -214,7 +214,11 @@ pub(crate) fn of<T: EventListener>(
         });
         let cells: Vec<Cell> = cells.collect();
         match before {
-            Some(before) if before.cells == cells => Arc::clone(before),
+            Some(before) if before.cells == cells => {
+                // The same text may lead to another address now, or to none.
+                are_same &= before.links.is_empty() && !has_hyperlink(grid, line);
+                Arc::clone(before)
+            }
             _ => {
                 are_same = false;
                 Arc::new(Row {
@@ -248,6 +252,11 @@ pub(crate) fn of<T: EventListener>(
         },
         selection: content.selection,
     }
+}
+
+/// Whether the program gave an address to text in `line` (OSC 8).
+fn has_hyperlink(grid: &Grid<cell::Cell>, line: Line) -> bool {
+    (0..grid.columns()).any(|column| grid[Point::new(line, Column(column))].hyperlink().is_some())
 }
 
 /// Whether each visible row may differ from `last`: alacritty's damage, and the rows of a selection that changed.
@@ -309,8 +318,10 @@ fn cursor(content: &RenderableContent<'_>, size: Size) -> Option<Cursor> {
 fn cell(from: &cell::Cell, is_selected: bool, colors: &Colors) -> Cell {
     let flags = from.flags;
     let has = |flag| flags.intersects(flag);
-    let marks = from.zerowidth().filter(|marks| !marks.is_empty());
     let is_blank = has(Flags::HIDDEN) || from.c.is_control();
+    let marks = from
+        .zerowidth()
+        .filter(|marks| !is_blank && !marks.is_empty());
     Cell {
         symbol: if is_blank { ' ' } else { from.c },
         marks: marks.map(|marks| marks.iter().collect::<String>().into()),
@@ -517,6 +528,31 @@ mod tests {
         assert!(Arc::ptr_eq(&before.rows[0], &after.rows[0]));
         assert!(!Arc::ptr_eq(&before.rows[1], &after.rows[1]));
         assert_eq!(after.rows[1].text(), "two!");
+    }
+
+    #[test]
+    fn hidden_text_hides_its_marks() {
+        let mut terminal = Terminal::new(Size::CONSOLE, Access::PROGRAM);
+        terminal.feed("\x1b[8me\u{301}".as_bytes());
+        let shot = terminal.snapshot();
+        assert_eq!(shot.rows[0].text(), "");
+        assert_eq!(shot.rows[0].cells[0].marks, None);
+    }
+
+    #[test]
+    fn the_same_text_leads_to_its_new_address() {
+        let mut terminal = Terminal::new(Size::CONSOLE, Access::PROGRAM);
+        let link = |address: &str| format!("\r\x1b]8;;{address}\x1b\\x\x1b]8;;\x1b\\");
+        let mut links_after = |bytes: String| {
+            terminal.feed(bytes.as_bytes());
+            terminal.snapshot().rows[0].links.clone()
+        };
+        let first = links_after(link("https://a.example"));
+        assert_eq!(first.len(), 1);
+        let second = links_after(link("https://b.example"));
+        assert_eq!(second.len(), 1);
+        assert_ne!(first, second, "the address on the screen is the new one");
+        assert_eq!(links_after(link("")), [], "and gone with the address");
     }
 
     #[test]

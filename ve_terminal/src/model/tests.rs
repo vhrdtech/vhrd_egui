@@ -66,7 +66,6 @@ fn rows(terminal: &mut Terminal) -> Vec<String> {
 #[test]
 fn a_program_learns_the_colours_of_the_view() {
     let mut terminal = small(Access::PROGRAM);
-    assert_eq!(terminal.feed(b"\x1b]11;?\x07"), [], "no view yet");
     terminal.set_view_facts(FACTS);
     let asked = b"\x1b]10;?\x07\x1b]11;?\x1b\\\x1b]12;?\x07\x1b]4;1;?;196;?\x07";
     let expected = [
@@ -77,6 +76,43 @@ fn a_program_learns_the_colours_of_the_view() {
         "\x1b]4;196;rgb:ffff/0000/0000\x07",
     ];
     assert_eq!(answers(&mut terminal, asked), expected);
+}
+
+#[test]
+fn a_program_that_asks_before_the_first_view_is_answered_then() {
+    let mut terminal = small(Access::PROGRAM);
+    let asked = b"\x1b]11;?\x07\x1b]11;#000000\x07\x1b[14t\x1b[16t";
+    assert_eq!(terminal.feed(asked), [], "no view yet");
+    terminal.set_view_facts(FACTS);
+    let expected = [
+        "\x1b]11;rgb:1010/2020/3030\x07",
+        "\x1b[4;60;90t",
+        "\x1b[6;20;9t",
+    ];
+    let expected = expected.map(|text| Report::Answer(text.into()));
+    assert_eq!(terminal.take_late(), expected);
+    terminal.set_view_facts(FACTS);
+    assert_eq!(terminal.take_late(), [], "answered once");
+}
+
+#[test]
+fn a_flood_before_the_first_view_is_bounded() {
+    let mut terminal = small(Access::PROGRAM);
+    terminal.feed(&b"\x1b[16t".repeat(2 * ANSWERS_MAX));
+    terminal.set_view_facts(FACTS);
+    assert_eq!(terminal.take_late().len(), ANSWERS_MAX);
+}
+
+#[test]
+fn a_colour_is_the_one_at_the_request() {
+    let mut terminal = small(Access::PROGRAM);
+    terminal.set_view_facts(FACTS);
+    for end in ["\x07", "\x1b\\"] {
+        let bytes = format!("\x1b]11;?{end}\x1b]11;#000000{end}");
+        let expected = format!("\x1b]11;rgb:1010/2020/3030{end}");
+        assert_eq!(answers(&mut terminal, bytes.as_bytes()), [expected]);
+        terminal.feed(b"\x1b]111\x07");
+    }
 }
 
 #[test]
@@ -164,6 +200,18 @@ fn a_clipboard_text_keeps_its_lines_and_loses_escapes() {
 }
 
 #[test]
+fn an_empty_text_or_the_primary_selection_leaves_the_clipboard_alone() {
+    let mut terminal = small(Access::PROGRAM);
+    assert_eq!(terminal.feed(b"\x1b]52;c;\x07"), []);
+    // Only an ESC, which is removed.
+    assert_eq!(terminal.feed(b"\x1b]52;c;Gw==\x07"), []);
+    assert_eq!(
+        terminal.feed(b"\x1b]52;p;aGVsbG8=\x07\x1b]52;s;aGVsbG8=\x07"),
+        []
+    );
+}
+
+#[test]
 fn the_clipboard_is_never_read() {
     assert_eq!(small(Access::PROGRAM).feed(b"\x1b]52;c;?\x07"), []);
 }
@@ -237,7 +285,9 @@ fn an_update_that_never_ends_shows_in_the_end() {
     }
     assert_eq!(rows(&mut terminal), ["new", "", ""]);
     assert!(!terminal.is_updating());
-    assert_eq!(answers(&mut terminal, b"!"), ["\x1b[0n"]);
+    // The program waits for the answer and sends nothing more.
+    assert_eq!(terminal.take_late(), [Report::Answer(b"\x1b[0n".to_vec())]);
+    assert_eq!(terminal.take_late(), []);
 }
 
 #[test]
@@ -248,4 +298,62 @@ fn an_update_that_still_gets_bytes_is_waited_for() {
         terminal.feed(b"n");
         assert_eq!(rows(&mut terminal), ["old", "", ""]);
     }
+}
+
+#[test]
+fn bells_and_titles_leave_room_for_a_status_and_an_answer() {
+    let status = Report::Status(Status {
+        phase: Some(crate::Phase::Blocked),
+        text: String::new(),
+    });
+    let mut bytes = b"\x07".repeat(2 * ANSWERS_MAX);
+    bytes.extend(b"\x1b]0;old\x07".repeat(2 * ANSWERS_MAX));
+    bytes.extend_from_slice(b"\x1b]0;new\x07\x1b]7501;state=blocked\x07\x1b[5n");
+    let expected = [
+        Report::Bell,
+        Report::Title(Some("new".to_owned())),
+        status,
+        Report::Answer(b"\x1b[0n".to_vec()),
+    ];
+    assert_eq!(small(Access::PROGRAM).feed(&bytes), expected);
+}
+
+#[test]
+fn bells_in_an_update_leave_room_for_its_answer() {
+    let mut bytes = b"\x1b[?2026h".to_vec();
+    bytes.extend(b"\x07".repeat(2 * ANSWERS_MAX));
+    bytes.extend_from_slice(b"\x1b[5n\x1b[?2026l");
+    let expected = [Report::Bell, Report::Answer(b"\x1b[0n".to_vec())];
+    assert_eq!(small(Access::PROGRAM).feed(&bytes), expected);
+}
+
+#[test]
+fn a_reset_takes_the_title_back() {
+    let reports = small(Access::PROGRAM).feed(b"\x1b]0;mine\x07\x1bc");
+    assert_eq!(reports, [Report::Title(None)], "the last title only");
+    assert_eq!(small(Access::DEVICE).feed(b"\x1bc"), []);
+}
+
+#[test]
+fn a_repeat_fills_at_most_a_screen() {
+    let mut terminal = small(Access::PROGRAM);
+    terminal.feed(b"a\x1b[4b");
+    assert_eq!(rows(&mut terminal), ["aaaaa", "", ""]);
+    // 31 letters in rows of 10: one of the four rows is above the screen.
+    let mut terminal = small(Access::PROGRAM);
+    terminal.feed(b"a\x1b[65535b");
+    assert_eq!(terminal.snapshot().scrolled.history, 1);
+}
+
+#[test]
+fn a_flood_of_repeats_is_cut_by_its_work() {
+    let bytes = b"a\x1b[65535b".repeat(1000);
+    let mut terminal = Terminal::new(Size::CONSOLE, Access::PROGRAM);
+    let rest = terminal.feed_some(&bytes, &mut Vec::new());
+    assert!(!rest.is_empty(), "the UI gets its turn first");
+    // An update would keep all of it for one go.
+    let mut terminal = Terminal::new(Size::CONSOLE, Access::PROGRAM);
+    terminal.feed(b"\x1b[?2026h");
+    terminal.feed(&bytes);
+    assert!(!terminal.is_updating());
 }
