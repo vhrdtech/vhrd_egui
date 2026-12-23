@@ -34,6 +34,11 @@ impl CloseDialog {
         }
     }
 
+    /// Whether the dialog is open.
+    pub(crate) fn is_asking(&self) -> bool {
+        self.asking.is_some()
+    }
+
     /// Catch the window's close button and draw the dialog, with the id `id`, when it is open.
     pub(crate) fn ui(
         &mut self,

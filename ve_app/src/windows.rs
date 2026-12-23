@@ -18,6 +18,7 @@ use ve_native::{
     ImeEchoFilter, WindowApp, WindowCx, WindowFrame, WindowHandle, WindowKey, Windows,
 };
 use ve_pinch::Pinch;
+use ve_shell::{Shortcuts, WindowShortcuts};
 use ve_theme::Tone;
 use ve_widget::context::Context;
 use ve_widget::{Widget, WidgetInfo};
@@ -87,6 +88,7 @@ pub(crate) struct Common {
     pub(crate) app_name: String,
     pub(crate) is_persisted: bool,
     pub(crate) messages: Messages,
+    shortcuts: Shortcuts,
     /// The main window's look, and how often it changed.
     seen: Mutex<Look>,
     look: AtomicU64,
@@ -110,10 +112,11 @@ pub(crate) struct Parts<'a> {
     pub(crate) app_name: &'a str,
     pub(crate) is_persisted: bool,
     pub(crate) messages: &'a Messages,
+    pub(crate) shortcuts: Shortcuts,
 }
 
 impl Common {
-    pub(crate) fn new(parts: &Parts<'_>) -> Self {
+    pub(crate) fn new(parts: Parts<'_>) -> Self {
         Self {
             main: parts.main.clone(),
             windows: parts.windows.clone(),
@@ -124,6 +127,7 @@ impl Common {
             app_name: parts.app_name.to_owned(),
             is_persisted: parts.is_persisted,
             messages: parts.messages.clone(),
+            shortcuts: parts.shortcuts,
             seen: Mutex::new(Look::of(parts.main)),
             look: AtomicU64::new(0),
             owners: Mutex::default(),
@@ -528,6 +532,7 @@ struct DeskWindow {
     said: Option<(String, f64)>,
     ime: ImeEchoFilter,
     pinch: Pinch,
+    shortcuts: WindowShortcuts,
     /// Nothing is here any more, or all is saved: the window closes.
     is_done: bool,
 }
@@ -538,6 +543,7 @@ impl DeskWindow {
         let common = &share.0.common;
         let look = common.look.load(Ordering::Acquire);
         ve_theme::copy_look(&common.main, ctx);
+        let shortcuts = WindowShortcuts::new(common.shortcuts.clone(), ctx);
         let behavior = Behavior::new(
             common.cx.clone(),
             common.widget_filter,
@@ -562,6 +568,7 @@ impl DeskWindow {
             said: None,
             ime: ImeEchoFilter::new(),
             pinch: pinch(cx),
+            shortcuts,
             is_done: false,
         }
     }
@@ -853,6 +860,7 @@ impl WindowApp for DeskWindow {
         if self.is_done {
             return;
         }
+        self.shortcuts.take(ui.ctx());
         let panel = egui::Frame::central_panel(ui.style()).inner_margin(0.0);
         let mut picked = egui::CentralPanel::default()
             .frame(panel)

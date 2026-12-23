@@ -346,13 +346,14 @@ impl Shell {
         let load = load.as_ref().map(|l| l as &dyn Load);
         let mut app = Self::with_load(&window.egui_ctx, load, cx, options);
         app.pinch = windows::pinch(window);
-        app.windows = Some(Arc::new(Common::new(&Parts {
+        app.windows = Some(Arc::new(Common::new(Parts {
             main: &window.egui_ctx,
             windows: &window.windows,
             behavior: &app.behavior,
             app_name: &app.app_name,
             is_persisted: app.chrome.options().persist,
             messages: app.chrome.messages(),
+            shortcuts: app.chrome.shortcuts(),
         })));
         app
     }
@@ -704,6 +705,13 @@ impl Shell {
             &mut self.page,
         );
         self.chrome.logic_with(ctx, &mut body);
+    }
+
+    /// The app's actions fired since the last frame by keys pressed in the widgets' other OS windows
+    /// (`ve_shell::Shell::take_fired`): for an app that acts on them while its main window is hidden, after
+    /// [`Self::logic`]. Those it leaves are in the next [`ShellOutput::fired`].
+    pub fn take_fired(&mut self) -> Vec<ve_basics::actions::Fired> {
+        self.chrome.take_fired()
     }
 
     /// Trims the memory the app can rebuild at `level` (BAS-13): the context's trim registry, every widget's
