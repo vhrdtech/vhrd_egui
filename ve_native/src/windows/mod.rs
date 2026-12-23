@@ -107,13 +107,13 @@ pub struct WindowCx<'a> {
     /// The GPU. All windows share the device; on threads each has its own renderer, so its own paint resources.
     #[cfg(feature = "wgpu")]
     pub render_state: Option<RenderState>,
-    #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
+    #[cfg(not(target_arch = "wasm32"))]
     winit_window: Option<Arc<winit::window::Window>>,
 }
 
 impl WindowCx<'_> {
     /// The OS window; `None` in a test and for a window that eframe has not made yet.
-    #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
+    #[cfg(not(target_arch = "wasm32"))]
     #[must_use]
     pub fn winit_window(&self) -> Option<&Arc<winit::window::Window>> {
         self.winit_window.as_ref()
@@ -128,6 +128,8 @@ pub struct WindowFrame<'a> {
     #[cfg(feature = "wgpu")]
     render_state: Option<&'a RenderState>,
     cpu_usage: Option<f32>,
+    #[cfg(not(target_arch = "wasm32"))]
+    winit_window: Option<Arc<winit::window::Window>>,
     is_kept_open: bool,
 }
 
@@ -159,16 +161,43 @@ impl WindowFrame<'_> {
         self.render_state
     }
 
-    /// Seconds the CPU took for the last frame, without waiting for the display.
+    /// Seconds the CPU took for the last frame, without waiting for the display. `None` for the other windows where
+    /// eframe draws them: its number is the main one's, with all the others in it.
     #[must_use]
     pub fn cpu_usage(&self) -> Option<f32> {
         self.cpu_usage
+    }
+
+    /// The refresh rate of the monitor the window is on, in hertz, asked of winit at each call. Where eframe draws the
+    /// windows, that of the main one: all are drawn at its pace. `None` in a test, on the web and where the platform
+    /// does not tell.
+    #[must_use]
+    pub fn refresh_hz(&self) -> Option<f32> {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self
+            .winit_window
+            .as_ref()?
+            .current_monitor()?
+            .refresh_rate_millihertz()
+            .map(hertz);
+        #[cfg(target_arch = "wasm32")]
+        None
     }
 
     /// Declines a request to close the window that this pass saw.
     pub fn keep_open(&mut self) {
         self.is_kept_open = true;
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn hertz(millihertz: u32) -> f32 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a refresh rate in millihertz fits an f32"
+    )]
+    let millihertz = millihertz as f32;
+    millihertz / 1000.0
 }
 
 type Make = Box<dyn FnOnce(&WindowCx<'_>) -> Box<dyn WindowApp> + Send>;

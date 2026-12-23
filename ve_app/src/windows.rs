@@ -14,7 +14,10 @@ use serde_json::Value;
 use ve_basics::trim::TrimLevel;
 use ve_dash::{Message, Messages};
 use ve_frame::{Applied, DockWindows, FrameAction, Slot, SlotId, ViewportSlot};
-use ve_native::{WindowApp, WindowFrame, WindowHandle, WindowKey, Windows};
+use ve_native::{
+    ImeEchoFilter, WindowApp, WindowCx, WindowFrame, WindowHandle, WindowKey, Windows,
+};
+use ve_pinch::Pinch;
 use ve_theme::Tone;
 use ve_widget::context::Context;
 use ve_widget::{Widget, WidgetInfo};
@@ -60,6 +63,16 @@ impl Look {
             && self.theme == other.theme
             && self.zoom == other.zoom
     }
+}
+
+/// The trackpad pinches over `window` (PLT-21); none for a window eframe draws for another one.
+pub(crate) fn pinch(window: &WindowCx<'_>) -> Pinch {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(os) = window.winit_window() {
+        return Pinch::start(&window.egui_ctx, &**os);
+    }
+    let _ = window;
+    Pinch::default()
 }
 
 /// What one shell's windows have in common.
@@ -487,7 +500,7 @@ impl DeskShare {
         let builder = self.0.docks.dock(viewport).window_builder(viewport, &title);
         let share = self.clone();
         let handle = self.0.common.windows.open(key, builder, move |cx| {
-            Box::new(DeskWindow::new(share, viewport, &cx.egui_ctx))
+            Box::new(DeskWindow::new(share, viewport, cx))
         });
         let waker = handle.clone();
         self.0.docks.set_wake(viewport, move || waker.wake());
@@ -513,12 +526,15 @@ struct DeskWindow {
     told_at: f64,
     /// Why something did not happen, and until when it shows.
     said: Option<(String, f64)>,
+    ime: ImeEchoFilter,
+    pinch: Pinch,
     /// Nothing is here any more, or all is saved: the window closes.
     is_done: bool,
 }
 
 impl DeskWindow {
-    fn new(share: DeskShare, here: ViewportSlot, ctx: &EguiContext) -> Self {
+    fn new(share: DeskShare, here: ViewportSlot, cx: &WindowCx<'_>) -> Self {
+        let ctx = &cx.egui_ctx;
         let common = &share.0.common;
         let look = common.look.load(Ordering::Acquire);
         ve_theme::copy_look(&common.main, ctx);
@@ -544,6 +560,8 @@ impl DeskWindow {
             told: Part::default(),
             told_at: f64::NEG_INFINITY,
             said: None,
+            ime: ImeEchoFilter::new(),
+            pinch: pinch(cx),
             is_done: false,
         }
     }
@@ -864,6 +882,11 @@ impl WindowApp for DeskWindow {
             window.keep_open();
         }
         self.tell(ui.ctx());
+    }
+
+    fn raw_input(&mut self, _ctx: &EguiContext, input: &mut egui::RawInput) {
+        self.ime.filter(input);
+        self.pinch.feed(input);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

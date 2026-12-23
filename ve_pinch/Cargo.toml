@@ -18,9 +18,7 @@ unsafe_code = "deny"
 egui = { workspace = true }
 # wakes the window from a thread that never keeps the egui context (BAS-20)
 ve_basics = { path = "../ve_basics", version = "0.82" }
-# CreationContext: the display of the window eframe runs, and the guarantee that it outlives the app
-eframe = { workspace = true, features = ["wayland"] }
-# the display handle eframe gives
+# the display and the surface of the window, as eframe and winit give them
 raw-window-handle = { version = "0.6", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]

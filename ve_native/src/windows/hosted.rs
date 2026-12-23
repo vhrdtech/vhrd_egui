@@ -33,7 +33,7 @@ pub fn app_creator<'a>(
             storage: cc.storage,
             #[cfg(feature = "wgpu")]
             render_state: cc.wgpu_render_state.clone(),
-            #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
+            #[cfg(not(target_arch = "wasm32"))]
             winit_window: cc.winit_window().cloned(),
         })?;
         Ok(Box::new(Hosted {
@@ -85,7 +85,7 @@ impl Hosted {
                 storage,
                 #[cfg(feature = "wgpu")]
                 render_state: self.render_state.clone(),
-                #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
+                #[cfg(not(target_arch = "wasm32"))]
                 winit_window: None,
             });
             self.others.push(Other {
@@ -103,7 +103,13 @@ macro_rules! frame {
         WindowFrame {
             key: $key,
             windows: &$hosted.windows,
-            cpu_usage: $frame.info().cpu_usage,
+            // eframe's number covers every window it draws
+            cpu_usage: $frame
+                .info()
+                .cpu_usage
+                .filter(|_| $key == WindowKey::MAIN),
+            #[cfg(not(target_arch = "wasm32"))]
+            winit_window: $frame.winit_window().cloned(),
             storage: $frame.storage_mut().map(|s| s as &mut dyn Storage),
             #[cfg(feature = "wgpu")]
             render_state: $hosted.render_state.as_ref(),

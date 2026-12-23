@@ -5,20 +5,20 @@ use std::os::fd::OwnedFd;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
-use raw_window_handle::{HasDisplayHandle as _, RawDisplayHandle};
+use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 use rustix::event::{EventfdFlags, PollFd, PollFlags};
 use ve_basics::{RepaintOwner, Repainter};
 use wayland_backend::client::{Backend, WaylandError};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_pointer, wl_registry, wl_seat};
-use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, WEnum};
+use wayland_client::{Connection, Dispatch, EventQueue, Proxy as _, QueueHandle, WEnum};
 use wayland_protocols::wp::pointer_gestures::zv1::client::{
     zwp_pointer_gesture_pinch_v1, zwp_pointer_gestures_v1,
 };
 
 use crate::Steps;
 
-/// The thread reading the window's pinches; dropped, it stops and is joined.
+/// The thread reading one window's pinches; dropped, it stops and is joined.
 pub(crate) struct Reader {
     /// Written once to stop the thread.
     stop: Arc<OwnedFd>,
@@ -29,28 +29,34 @@ pub(crate) struct Reader {
 }
 
 impl Reader {
-    /// Starts reading the pinches of the window of `cc` into `steps`, each step waking its context; none off Wayland or
-    /// where the thread did not start.
+    /// Starts reading the pinches over `window` into `steps`, each step waking `ctx`; none off Wayland or where the
+    /// thread did not start.
     pub(crate) fn start(
-        cc: &eframe::CreationContext<'_>,
+        ctx: &egui::Context,
+        window: &(impl HasDisplayHandle + HasWindowHandle),
         steps: Arc<Mutex<Steps>>,
     ) -> Option<Self> {
-        let RawDisplayHandle::Wayland(handle) = cc.display_handle().ok()?.as_raw() else {
+        let RawDisplayHandle::Wayland(display) = window.display_handle().ok()?.as_raw() else {
             return None;
         };
-        // SAFETY: the display is winit's. eframe keeps winit's event loop, which owns it, in a thread-local of the
-        // thread that runs eframe until that thread ends, and drops the app inside the loop; the app owns the
-        // `Pinch` and so this `Reader`, whose drop joins the thread.
+        let RawWindowHandle::Wayland(handle) = window.window_handle().ok()?.as_raw() else {
+            return None;
+        };
+        let surface = handle.surface.as_ptr().addr();
+        // SAFETY: the display is winit's. eframe and ve_native keep winit's event loop, which owns it, in a
+        // thread-local of the main thread until that thread ends, and drop what a window runs before; that owns the
+        // `Pinch` and so this `Reader`, whose drop joins the thread (`Pinch::start` asks for it).
         #[expect(
             unsafe_code,
             reason = "winit's display is shared by its raw pointer, the one way a second queue reaches it"
         )]
         unsafe {
-            Self::on_display(handle.display.as_ptr(), steps, &cc.egui_ctx)
+            Self::on_display(display.display.as_ptr(), surface, steps, ctx)
         }
     }
 
-    /// Starts reading the pinches on the libwayland display `display` (a `wl_display`), on a queue of its own.
+    /// Starts reading the pinches over the `wl_surface` at the address `surface`, on the libwayland display `display`
+    /// (a `wl_display`), on a queue of its own.
     ///
     /// # Safety
     ///
@@ -62,6 +68,7 @@ impl Reader {
     )]
     unsafe fn on_display(
         display: *mut std::ffi::c_void,
+        surface: usize,
         steps: Arc<Mutex<Steps>>,
         ctx: &egui::Context,
     ) -> Option<Self> {
@@ -78,13 +85,7 @@ impl Reader {
                 if let Err(why) = read(
                     &conn,
                     &stop_seen,
-                    State {
-                        steps,
-                        repainter,
-                        pointer: None,
-                        pinch: None,
-                        gestures: None,
-                    },
+                    State::new(surface, steps, repainter),
                 ) {
                     log::warn!("ve_pinch: no trackpad pinch: {why}");
                 }
@@ -159,6 +160,8 @@ fn read(conn: &Connection, stop: &OwnedFd, mut state: State) -> Result<(), Strin
 
 /// What the queue's events change: the pinch's steps, and the objects bound as the seat offers its pointer.
 struct State {
+    /// The address of the window's `wl_surface`; only compared, never read through.
+    surface: usize,
     /// The zoom made, shared with the [`crate::Pinch`].
     steps: Arc<Mutex<Steps>>,
     /// Woken by each step, so the frame that takes it comes.
@@ -172,6 +175,40 @@ struct State {
 }
 
 impl State {
+    /// Nothing bound yet, for the surface at the address `surface`.
+    fn new(surface: usize, steps: Arc<Mutex<Steps>>, repainter: Repainter) -> Self {
+        Self {
+            surface,
+            steps,
+            repainter,
+            pointer: None,
+            pinch: None,
+            gestures: None,
+        }
+    }
+
+    /// A pinch began over the surface at `surface`. Over another window's no pinch is open here, so its steps are
+    /// dropped and this window is not woken.
+    fn begin(&self, surface: usize) {
+        self.steps(if surface == self.surface {
+            Steps::begin
+        } else {
+            Steps::end
+        });
+    }
+
+    /// The pinch is at `scale`; wakes the window when the pinch is over it.
+    fn update(&self, scale: f64) {
+        let mut is_ours = false;
+        self.steps(|s| {
+            is_ours = s.last.is_some();
+            s.update(scale);
+        });
+        if is_ours {
+            self.repainter.repaint();
+        }
+    }
+
     /// Changes the steps under their lock.
     fn steps(&self, change: impl FnOnce(&mut Steps)) {
         change(&mut self.steps.lock().unwrap_or_else(PoisonError::into_inner));
@@ -254,11 +291,8 @@ impl Dispatch<zwp_pointer_gesture_pinch_v1::ZwpPointerGesturePinchV1, ()> for St
     ) {
         use zwp_pointer_gesture_pinch_v1::Event;
         match event {
-            Event::Begin { .. } => state.steps(Steps::begin),
-            Event::Update { scale, .. } => {
-                state.steps(|s| s.update(scale));
-                state.repainter.repaint();
-            }
+            Event::Begin { surface, .. } => state.begin(surface.id().as_ptr().addr()),
+            Event::Update { scale, .. } => state.update(scale),
             Event::End { .. } => state.steps(Steps::end),
             _ => {}
         }
@@ -270,6 +304,45 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
+
+    /// Two windows' readers hear the same pinch, as on one connection.
+    #[test]
+    fn a_pinch_zooms_only_the_window_it_is_over() {
+        let (here, there) = (egui::Context::default(), egui::Context::default());
+        let owners = [RepaintOwner::new(&here), RepaintOwner::new(&there)];
+        let states = [
+            State::new(0x10, Arc::default(), owners[0].repainter()),
+            State::new(0x20, Arc::default(), owners[1].repainter()),
+        ];
+        let taken = |i: usize| {
+            states[i]
+                .steps
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take()
+        };
+        // a fresh context asks for its first frames by itself
+        for ctx in [&here, &there] {
+            for _ in 0..4 {
+                let _out = ctx.run_ui(egui::RawInput::default(), |_| {});
+            }
+            assert!(!ctx.has_requested_repaint());
+        }
+        for (surface, scale) in [(0x10, 2.0), (0x20, 0.5)] {
+            for state in &states {
+                state.begin(surface);
+                state.update(scale);
+                state.steps(Steps::end);
+            }
+            if surface == 0x10 {
+                assert_eq!((taken(0), taken(1)), (Some(2.0), None), "over the first");
+                assert!(here.has_requested_repaint());
+                assert!(!there.has_requested_repaint(), "the other one sleeps on");
+            } else {
+                assert_eq!((taken(0), taken(1)), (None, Some(0.5)), "over the second");
+            }
+        }
+    }
 
     /// On the session's own compositor, as winit shares it: a libwayland connection of the test's, the reader on its
     /// display. Skipped off Wayland.
@@ -291,7 +364,7 @@ mod tests {
             reason = "the test shares its own connection's display, as winit's is shared"
         )]
         let reader =
-            unsafe { Reader::on_display(display, Arc::default(), &ctx) }.expect("a reader");
+            unsafe { Reader::on_display(display, 0, Arc::default(), &ctx) }.expect("a reader");
         drop(ctx);
         assert!(context.upgrade().is_some(), "the reader wakes it");
         std::thread::sleep(Duration::from_millis(300));
