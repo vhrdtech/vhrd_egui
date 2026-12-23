@@ -13,16 +13,21 @@ enum Said {
     Ended(End),
 }
 
-struct Collect(Sender<Said>);
+struct Collect<F> {
+    said: Sender<Said>,
+    /// Called after each piece of output was told.
+    then: F,
+}
 
-impl Sink for Collect {
+impl<F: FnMut() + Send + 'static> Sink for Collect<F> {
     fn output(&mut self, bytes: &[u8]) -> Vec<u8> {
-        self.0.send(Said::Bytes(bytes.to_vec())).ok();
+        self.said.send(Said::Bytes(bytes.to_vec())).ok();
+        (self.then)();
         Vec::new()
     }
 
     fn ended(&mut self, end: End) {
-        self.0.send(Said::Ended(end)).ok();
+        self.said.send(Said::Ended(end)).ok();
     }
 }
 
@@ -49,16 +54,22 @@ pub fn sh(script: &str) -> Start {
 
 impl Script {
     pub fn run(start: Start) -> Self {
+        Self::run_with(start, || ())
+    }
+
+    /// Runs `start`; the PTY's thread calls `then` after each piece of output was told here.
+    pub fn run_with(start: Start, then: impl FnMut() + Send + 'static) -> Self {
         let (sender, said) = channel();
+        let sink = Collect { said: sender, then };
         Self {
-            pty: ve_pty::start(start, Collect(sender)).expect("sh starts"),
+            pty: ve_pty::start(start, sink).expect("sh starts"),
             said,
             output: String::new(),
             end: None,
         }
     }
 
-    /// Takes what comes next; `false` once the program has ended.
+    /// Takes what comes next; `false` once the sink was dropped.
     fn step(&mut self, until: Instant) -> bool {
         let left = until.saturating_duration_since(Instant::now());
         match self.said.recv_timeout(left) {
@@ -85,5 +96,11 @@ impl Script {
             assert!(self.step(until), "no end was given");
         }
         self.end.clone().expect("just checked")
+    }
+
+    /// Waits until the PTY's thread drops the sink.
+    pub fn until_dropped(&mut self) {
+        let until = Instant::now() + PATIENCE;
+        while self.step(until) {}
     }
 }

@@ -5157,6 +5157,7 @@ name = "ve_terminal"
 version = "0.82.0"
 dependencies = [
  "alacritty_terminal",
+ "base64 0.22.1",
  "egui",
  "ve_i18n",
  "ve_theme",

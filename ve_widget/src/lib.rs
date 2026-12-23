@@ -82,12 +82,13 @@ pub trait Widget: Send {
     }
 
     /// The person takes this widget away: with the close button of its tile, tab or OS window, its menu's Close or Send
-    /// to another machine, or Reset layout. `true`: the widget takes that over. It stays open, its tab comes to the front, and it asks what it has to ask in its
-    /// own [`Self::ui`]; the app closes it later, if at all (`ve_app::Shell::retain`). `false`, the default: it goes
-    /// now.
+    /// to another machine, or Reset layout. `true`: the widget takes that over. It stays open, its tab comes to the
+    /// front, and it asks what it has to ask in its own [`Self::ui`]; the app closes it later, if at all
+    /// (`ve_app::Shell::retain`). `false`, the default: it goes now.
     ///
     /// Called once per press, also while the last question still stands, and never on a widget that is not
-    /// [closeable](Self::is_closeable), on quitting, on resetting the storage, or when the app itself closes it. `ctx` draws the widget's window.
+    /// [closeable](Self::is_closeable), on quitting, on resetting the storage, or when the app itself closes it. `ctx`
+    /// draws the widget's window.
     fn close_asked(&mut self, ctx: &egui::Context) -> bool {
         let _ = ctx;
         false

@@ -1,6 +1,6 @@
 //! A widget opened beside the open tiles (WID-22): a tile of its own at the side asked for, over the share asked for,
 //! while the tabs there stay as they were; no second tile for one that is open. One opened at another one's tile
-//! (WID-23) shares that tile's room alone.
+//! (WID-23) shares that tile's room alone. One that asks before it closes stays until the app closes it (WID-25).
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -206,4 +206,59 @@ fn without_the_tile_the_widget_comes_back() {
     let mut h = split_in_two();
     assert!(!open_at(&mut h, "third body", At::Tab));
     assert_eq!(h.state().widgets().count(), 2, "nothing opened");
+}
+
+/// Takes its closing over, to ask first.
+#[derive(Serialize, Deserialize)]
+struct Asker;
+
+#[typetag::serde]
+impl Widget for Asker {
+    fn init(&mut self, _cx: &Context) {}
+
+    fn base_title(&self) -> &'static str {
+        "Asker"
+    }
+
+    fn close_asked(&mut self, _ctx: &egui::Context) -> bool {
+        true
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _cx: &Context, _id: Id) {
+        fill(ui, "asker body");
+    }
+}
+
+/// Presses the close button in the tab titled `title`.
+fn close_tab(h: &mut Harness<'_, Shell>, title: &str) {
+    let tab = h.get_by_label(title).rect();
+    h.hover_at(tab.center());
+    h.run();
+    let mut buttons = h.query_all_by_label("Close").map(|n| n.rect().center());
+    let close = buttons.find(|p| tab.contains(*p));
+    drop(buttons);
+    let close = close.expect("the tab's close button");
+    // one frame: a longer press is no click
+    h.drag_at(close);
+    h.step();
+    h.drop_at(close);
+    h.run();
+}
+
+#[test]
+fn a_tab_that_asks_first_stays_in_front_until_the_app_closes_it() {
+    let mut h = harness(|| {
+        Layout::Tabs(vec![
+            Layout::Widget(Box::new(Plot)),
+            Layout::Widget(Box::new(Asker)),
+        ])
+    });
+    assert!(shown(&h, "plot body"));
+    close_tab(&mut h, "Asker");
+    assert!(shown(&h, "asker body"), "in front, to ask");
+    close_tab(&mut h, "Plot");
+    assert_eq!(h.state().widgets().count(), 1, "one that does not ask goes");
+    h.state_mut().retain(|w, _| w.base_title() != "Asker");
+    h.run();
+    assert_eq!(h.state().widgets().count(), 0);
 }

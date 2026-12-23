@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 # the grid behind the escape codes: scrollback, reflow, selection, search
 alacritty_terminal.workspace = true
+base64.workspace = true
 egui.workspace = true
 ve_i18n = { path = "../ve_i18n", version = "0.82" }
 ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }

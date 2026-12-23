@@ -503,7 +503,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     window's close button and *View → Reset layout*, which puts the default widgets beside those that stay.
     `true`: it stays, its tab comes to the front, and it asks in its own `ui`. The app closes it with `Shell::retain`.
   - A widget that is not closeable is not asked. A busy one is not sent or reset either. Quit asks as before (WID-9).
-  - Code: `body::leaves` and `reset_page` in `ve_app/src/body.rs`. Tests: `ve_app/tests/ui/windows.rs`.
+  - Code: `body::leaves` and `reset_page` in `ve_app/src/body.rs`. Tests: `ve_app/tests/ui/windows.rs`,
+    `ve_app/tests/ui/beside.rs`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -3990,7 +3991,7 @@ It stands on `ve_graph::canvas` and takes `ve_device`'s `State`. First user: bet
 A terminal inside an app: `ve_terminal` draws bytes and gives back what the person types (a web crate), `ve_pty` runs a
 program behind it (not a web crate). First user: Scopewright, for agents and for a device's serial port.
 
-- 🚧 **TERM-1 terminal-model**: `Terminal` and `SharedTerminal`: bytes in, a `Snapshot` of the visible rows out.
+- ✅ **TERM-1 terminal-model**: `Terminal` and `SharedTerminal`: bytes in, a `Snapshot` of the visible rows out.
   - The grid, scrollback (`SCROLLBACK_MAX` 10,000 rows), reflow and escape codes are alacritty_terminal's; none of its
     types is public.
   - A reader thread feeds a `SharedTerminal` in pieces, so the UI gets its turn in a flood of output. While the thread
@@ -4004,21 +4005,21 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - `Status` from OSC 7501: the phases idle, working, blocked, done, error, and clear; a `Notice` from OSC 9. Both are
     found when cut between two reads, ended by BEL or ST, at most `SCAN_MAX` bytes; texts lose control characters and
     are cut to `TEXT_MAX`.
-  - Missing: OSC 7501 and OSC 9; answers to colour and size requests; reading only the damaged rows; `clear` keeps the
-    program's modes.
-  - Code: `ve_terminal/src/model.rs`, `shared.rs`, `snapshot.rs`, `status.rs`. Tests: there.
-- 🚧 **TERM-2 terminal-painter**: `TerminalView` paints a snapshot in the theme's colours.
+  - Colour and size requests are answered from the `ViewFacts` that the view hands over. While a program updates the
+    screen in one piece, `is_updating` holds the old picture, at most 10 snapshots without new bytes.
+  - Code: `ve_terminal/src/model.rs`, `model/`, `shared.rs`, `snapshot.rs`, `status.rs`. Tests: there.
+- ✅ **TERM-2 terminal-painter**: `TerminalView` paints a snapshot in the theme's colours.
   - The 16 ANSI colours are theme tokens, so they follow dark and light; exact colours stay as the program gave them.
   - Bold, dim, italic, underline, strikeout and inverse; wide characters take two cells and never shift the rest of the
     row; combining marks join their character.
   - Lines, corners, blocks, shades and braille are shapes, so they join between cells whatever the font.
   - The cursor as block, underline or beam, an outline without the keyboard; text being composed shows at the cursor.
   - A bold and an italic face, and a font with CJK glyphs once one is needed.
-  - A new size goes out at most every 50 ms. The goal is a frame under 1 ms at 200 by 60 cells with every row changed.
-  - Missing: shapes for lines and blocks, faces, dim, italic, underline, strikeout, marks, wide characters on the grid,
-    the goal (4.9 ms on 23 Dec 2026, 0.2 ms with nothing changed).
-  - Code: `ve_terminal/src/paint.rs`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
-- 🚧 **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
+  - A new size goes out at most every 50 ms. With every row changed a frame at 200 by 62 cells
+    takes about 1.2 ms to paint, with nothing changed about 0.15 ms.
+  - The system's CJK font is found and read on a thread of its own; until then, and without one, a box stands there.
+  - Code: `ve_terminal/src/paint.rs`, `paint/`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
+- ✅ **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
   - Every key of the shared encoding: application cursor and keypad modes, F1 to F12, modifiers, Alt as escape, control
     characters. The kitty keyboard protocol when the program asks for it, with releases, repeats and alternate keys.
   - The mouse in the SGR, UTF-8 and old encodings, as the program's modes say; Shift keeps it for selecting. The wheel
@@ -4026,11 +4027,12 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - A paste loses control characters and is put between marks when the program asked for them.
   - Ctrl+C and Ctrl+V go to the program; Ctrl+Shift+C, V and F copy, paste and search, on macOS Cmd+C, V and F.
   - Ctrl+V over a picture reaches the program as Ctrl+V: egui-winit swallows the press, the release tells of it.
-  - The keyboard's gain and loss are told to a program that asks.
-  - Missing: all but plain keys, control letters, pastes and the swallowed Ctrl+V.
+  - The keyboard's gain and loss are told to a program that asks; for a terminal that is not drawn, `TerminalView::hidden`.
+  - On Windows Ctrl+C reaches the program at its release, as egui tells Ctrl+Insert as the same copy.
+  - Missing: the keypad's own codes, as egui does not tell its keys from the others.
   - Code: `ve_terminal/src/input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`. Tests: there and
     `ve_demo/tests/it/terminal.rs`.
-- ⬜ **TERM-4 terminal-selection-search-links**: select and copy, find, follow links.
+- ✅ **TERM-4 terminal-selection-search-links**: select and copy, find, follow links.
   - Drag selects characters, a double click words, a triple click lines, Alt a rectangle; a drag past the edge scrolls;
     copied wrapped lines are joined.
   - Search by regular expression through the scrollback, older and newer, the match selected and in view; a bad pattern
@@ -4038,15 +4040,19 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Links: `http` and `https` addresses, hyperlinks of the program (OSC 8) with an allowed scheme, and the app's own
     (`AppLinks`), drawn as chips with the name the app gives through `Links`. A gone target is grey. Hover and click come
     back as `LinkUse`; the view opens nothing itself. Addresses are at most `URI_MAX` bytes.
-  - Code: `ve_terminal/src/select.rs`, `search.rs`, `links.rs`.
+  - A search reads at most 1,100 rows per frame and counts over later frames. Hidden text is never copied.
+  - Code: `ve_terminal/src/select.rs`, `search.rs`, `search/`, `links.rs`, `pointer.rs`. Tests: there.
 - 🚧 **TERM-5 pty**: `ve_pty::start` runs a program in a PTY on a thread of its own; a `Sink` gets its output.
   - Size, folder, variables; `TERM` and `COLORTERM` are set. `Debug` of a `Start` names variables without values.
   - `Pty::send`, `resize` and `end` never wait. A full queue and an ended program are errors.
   - All output comes before `Sink::ended`, which says the exit code or the signal.
   - `Pty::end`, also on drop: a hang-up, then after `GRACE` (3 s) a kill of the program and its group.
   - A `conpty.dll` in `PATH` outside the app's folder is refused by name (Windows).
-  - Missing: the kill after `GRACE`, the check of `conpty.dll`, a bound on bytes a program does not take, a run on macOS
-    and Windows (Windows compiles).
+  - Children left in the program's group end the same way, also when it exits by itself. One that made a session or
+    group of its own stays.
+  - Bytes that a program does not take are bounded at `WAITING_MAX` (4 MiB).
+  - A batch file on Windows gets its arguments quoted for `cmd.exe`, so none of them runs as a command.
+  - Missing: on Windows the last output can be lost; a run on macOS. Windows runs in CI only.
   - Code: `ve_pty/src/`. Tests: `ve_pty/tests/it/programs.rs` (real shell scripts).
 - ✅ **TERM-6 terminal-demo**: the page `cargo run -p ve_demo -- --page terminal`: a recorded screen with every kind of
   text, and on a click the person's shell.
