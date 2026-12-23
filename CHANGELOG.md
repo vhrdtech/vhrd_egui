@@ -15,6 +15,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_terminal`: lines, blocks and braille as shapes, bold and italic faces, the system's CJK font (TERM-2).
 - `ve_terminal` sends every key, the kitty keyboard protocol, mouse and focus reports to the program (TERM-3).
 - `ve_terminal`: select and copy, search the scrollback, web and app links with a card (TERM-4).
+- `ve_terminal`: `TerminalView::hidden` tells a program of a terminal that is not drawn that the keyboard is gone (TERM-3).
 - `ve_pty`: a program in a pseudoterminal on a thread of its own (TERM-5).
 - `ve_pty` kills a program and its group 3 s after the hang-up, and bounds bytes it does not take (TERM-5).
 - `ve_app`: `Shell::open_widget_at` opens a widget beside, below or as a tab at another one's tile (WID-23).

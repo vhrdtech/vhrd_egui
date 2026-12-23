@@ -3945,7 +3945,7 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
     are cut to `TEXT_MAX`.
   - Colour and size requests are answered from the `ViewFacts` that the view hands over. While a program updates the
     screen in one piece, `is_updating` holds the old picture, at most 10 snapshots without new bytes.
-  - Code: `ve_terminal/src/model.rs`, `shared.rs`, `snapshot.rs`, `status.rs`. Tests: there.
+  - Code: `ve_terminal/src/model.rs`, `model/`, `shared.rs`, `snapshot.rs`, `status.rs`. Tests: there.
 - 🚧 **TERM-2 terminal-painter**: `TerminalView` paints a snapshot in the theme's colours.
   - The 16 ANSI colours are theme tokens, so they follow dark and light; exact colours stay as the program gave them.
   - Bold, dim, italic, underline, strikeout and inverse; wide characters take two cells and never shift the rest of the
@@ -3964,7 +3964,8 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - A paste loses control characters and is put between marks when the program asked for them.
   - Ctrl+C and Ctrl+V go to the program; Ctrl+Shift+C, V and F copy, paste and search, on macOS Cmd+C, V and F.
   - Ctrl+V over a picture reaches the program as Ctrl+V: egui-winit swallows the press, the release tells of it.
-  - The keyboard's gain and loss are told to a program that asks.
+  - The keyboard's gain and loss are told to a program that asks; for a terminal that is not drawn, `TerminalView::hidden`.
+  - On Windows Ctrl+C reaches the program at its release, as egui tells Ctrl+Insert as the same copy.
   - Missing: the keypad's own codes, as egui does not tell its keys from the others.
   - Code: `ve_terminal/src/input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`. Tests: there and
     `ve_demo/tests/it/terminal.rs`.
@@ -3976,7 +3977,8 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Links: `http` and `https` addresses, hyperlinks of the program (OSC 8) with an allowed scheme, and the app's own
     (`AppLinks`), drawn as chips with the name the app gives through `Links`. A gone target is grey. Hover and click come
     back as `LinkUse`; the view opens nothing itself. Addresses are at most `URI_MAX` bytes.
-  - Code: `ve_terminal/src/select.rs`, `search.rs`, `links.rs`.
+  - A search reads at most 1,100 rows per frame and counts over later frames. Hidden text is never copied.
+  - Code: `ve_terminal/src/select.rs`, `search.rs`, `search/`, `links.rs`, `pointer.rs`. Tests: there.
 - 🚧 **TERM-5 pty**: `ve_pty::start` runs a program in a PTY on a thread of its own; a `Sink` gets its output.
   - Size, folder, variables; `TERM` and `COLORTERM` are set. `Debug` of a `Start` names variables without values.
   - `Pty::send`, `resize` and `end` never wait. A full queue and an ended program are errors.
