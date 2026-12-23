@@ -84,6 +84,8 @@ struct Tile {
     /// The link under the pointer in the last frame.
     link: Option<LinkUse>,
     clicked: Vec<Target>,
+    /// In a hidden tab: not drawn.
+    is_hidden: bool,
 }
 
 /// `sw:12` has a name, `sw:13` is gone, no other number is known.
@@ -123,6 +125,7 @@ fn tile(text: &str) -> Harness<'static, Tile> {
         copied: Vec::new(),
         link: None,
         clicked: Vec::new(),
+        is_hidden: false,
     };
     let mut h = Harness::builder()
         .with_size(vec2(500.0, 200.0))
@@ -131,6 +134,10 @@ fn tile(text: &str) -> Harness<'static, Tile> {
         .build_ui_state(
             |ui, tile: &mut Tile| {
                 ve_theme::setup(ui.ctx());
+                if tile.is_hidden {
+                    tile.bytes.extend(tile.view.hidden());
+                    return;
+                }
                 let answer = tile.view.show(ui, &tile.terminal, &Names);
                 tile.bytes.extend(answer.bytes);
                 tile.reports.extend(answer.reports);
@@ -193,6 +200,23 @@ fn selected(h: &Harness<'_, Tile>) -> Option<String> {
     terminal.with(|terminal| terminal.selected_text())
 }
 
+/// How far the view is up in the scrollback.
+fn back(h: &Harness<'_, Tile>) -> usize {
+    let terminal = &h.state().terminal;
+    terminal.with(|terminal| terminal.snapshot().scrolled.back)
+}
+
+/// A tile with the keyboard, up in its scrollback, whose program printed `before` first.
+fn scrolled_back(before: &str) -> Harness<'static, Tile> {
+    let mut h = tile(&format!("{before}{}", "line\r\n".repeat(100)));
+    let pos = cell(&h, 2, 2);
+    click(&mut h, pos);
+    h.state().terminal.with(|terminal| terminal.scroll(5));
+    h.run_steps(2);
+    assert_eq!(back(&h), 5);
+    h
+}
+
 #[test]
 fn a_drag_selects_and_copy_puts_it_on_the_clipboard() {
     let mut h = tile("the rail dips\r\nat noon");
@@ -235,10 +259,6 @@ fn a_program_with_the_mouse_gets_it_and_shift_selects_all_the_same() {
 fn the_wheel_goes_up_the_scrollback_and_typing_comes_back() {
     let lines: Vec<String> = (0..100).map(|line| format!("line {line}")).collect();
     let mut h = tile(&lines.join("\r\n"));
-    let back = |h: &mut Harness<'_, Tile>| {
-        let terminal = &h.state().terminal;
-        terminal.with(|terminal| terminal.snapshot().scrolled.back)
-    };
     let pos = cell(&h, 2, 2);
     click(&mut h, pos);
     h.hover_at(pos);
@@ -249,10 +269,10 @@ fn the_wheel_goes_up_the_scrollback_and_typing_comes_back() {
         modifiers: Modifiers::NONE,
     });
     h.run_steps(30);
-    assert!(back(&mut h) > 0, "the view is up in the scrollback");
+    assert!(back(&h) > 0, "the view is up in the scrollback");
     h.event(Event::Text("x".to_owned()));
     h.run_steps(2);
-    assert_eq!(back(&mut h), 0, "typing shows the newest rows");
+    assert_eq!(back(&h), 0, "typing shows the newest rows");
     assert_eq!(h.state().bytes, b"x");
 }
 
@@ -376,4 +396,44 @@ fn a_program_stuck_in_an_update_gets_its_answer() {
     h.run_steps(20);
     assert_eq!(h.state().bytes, b"\x1b[1;1R");
     assert_eq!(h.state().reports, [Report::Bell]);
+}
+
+#[test]
+fn ctrl_c_for_the_program_shows_the_newest_rows() {
+    let mut h = scrolled_back("");
+    // What egui-winit makes of Ctrl+C.
+    h.event_modifiers(Event::Copy, Modifiers::CTRL);
+    h.run_steps(2);
+    assert_eq!(h.state().bytes, b"\x03");
+    assert_eq!(back(&h), 0);
+}
+
+#[test]
+fn a_modifier_alone_leaves_the_view_in_the_scrollback() {
+    let mut h = scrolled_back("\x1b[>8u");
+    h.event_modifiers(
+        Event::Key {
+            key: Key::ShiftLeft,
+            physical_key: Some(Key::ShiftLeft),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::SHIFT,
+        },
+        Modifiers::SHIFT,
+    );
+    h.run_steps(2);
+    assert_ne!(h.state().bytes, b"", "the program hears the key");
+    assert_eq!(back(&h), 5);
+}
+
+#[test]
+fn a_program_in_a_hidden_tab_hears_once_that_the_keyboard_went() {
+    let mut h = tile("\x1b[?1004h");
+    let pos = cell(&h, 2, 2);
+    click(&mut h, pos);
+    h.run_steps(2);
+    h.state_mut().bytes.clear();
+    h.state_mut().is_hidden = true;
+    h.run_steps(3);
+    assert_eq!(h.state().bytes, b"\x1b[O");
 }

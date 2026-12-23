@@ -1,8 +1,8 @@
 //! The widget: size, focus, input and painter around one terminal.
 
 use egui::{
-    Color32, CursorIcon, Event, EventFilter, Id, Response, Sense, Stroke, Tooltip, Ui, Vec2,
-    WidgetInfo, WidgetType, vec2,
+    Color32, CursorIcon, EventFilter, Id, Response, Sense, Stroke, Tooltip, Ui, Vec2, WidgetInfo,
+    WidgetType, vec2,
 };
 use ve_i18n::t;
 use ve_theme::{Tip, Tokens, UiExt as _};
@@ -111,6 +111,14 @@ impl TerminalView {
             .as_ref()
             .map(|shot| shot.modes)
             .unwrap_or_default()
+    }
+
+    /// The bytes for the program when this view is not drawn in a frame, such as in a hidden tab: it hears that the
+    /// keyboard went. Call it for each such frame.
+    #[must_use]
+    pub fn hidden(&mut self) -> Vec<u8> {
+        let modes = self.modes();
+        self.input.hide(modes)
     }
 
     /// Draws `terminal` into the space left in `ui`, with `links` as the names of the app's own links.
@@ -241,8 +249,7 @@ impl TerminalView {
         if typed.wants_search {
             self.search.open();
         }
-        // Bytes also come without a key: the program may hear that the keyboard came or went.
-        if self.is_scrolled() && !typed.bytes.is_empty() && has_typed(ui) {
+        if self.is_scrolled() && typed.is_typing {
             terminal.with(|terminal| terminal.scroll_to_end());
         }
         typed.bytes
@@ -295,17 +302,6 @@ fn keep_focus(ui: &Ui, response: &Response) -> bool {
     };
     ui.memory_mut(|memory| memory.set_focus_lock_filter(response.id, filter));
     response.has_focus()
-}
-
-/// Whether the person pressed a key or pasted in this frame.
-fn has_typed(ui: &Ui) -> bool {
-    let is_typed = |event: &Event| {
-        matches!(
-            event,
-            Event::Text(_) | Event::Paste(_) | Event::Ime(_) | Event::Key { pressed: true, .. }
-        )
-    };
-    ui.input(|input| input.events.iter().any(is_typed))
 }
 
 /// Takes what the program said outside a feed: answers go to `bytes`, the rest is for the app.

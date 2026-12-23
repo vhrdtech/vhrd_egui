@@ -99,6 +99,17 @@ struct Now {
     double_click: f64,
 }
 
+impl Now {
+    /// For a button that the program has: Shift pressed since does not take it away.
+    fn without_shift(self) -> Self {
+        let modifiers = Modifiers {
+            shift: false,
+            ..self.modifiers
+        };
+        Self { modifiers, ..self }
+    }
+}
+
 /// The pointer over the screen, between frames.
 #[derive(Debug, Default)]
 pub(crate) struct Pointer {
@@ -260,7 +271,7 @@ impl Pointer {
             }
             Held::Program(button) if !is_same_cell => {
                 self.last = Some(at);
-                Self::sent(MouseKind::Move(Some(button)), at, now)
+                Self::sent(MouseKind::Move(Some(button)), at, now.without_shift())
             }
             Held::Nothing if !is_same_cell && now.is_over && is_inside => {
                 self.last = Some(at);
@@ -291,13 +302,8 @@ impl Pointer {
         let Held::Program(button) = std::mem::take(&mut self.held) else {
             return None;
         };
-        // Also when Shift went down since.
-        let modifiers = Modifiers {
-            shift: false,
-            ..now.modifiers
-        };
         let at = self.last.unwrap_or_default();
-        Self::sent(MouseKind::Up(button), at, Now { modifiers, ..now })
+        Self::sent(MouseKind::Up(button), at, now.without_shift())
     }
 
     /// The wheel by `points`, up when positive, in whole rows; the rest is kept.
@@ -462,6 +468,24 @@ mod tests {
         };
         let act = pointer.down(pos, PRIMARY, shifted);
         assert!(matches!(act, Some(Act::Select(_))), "{act:?}");
+    }
+
+    #[test]
+    fn shift_during_a_drag_leaves_it_with_the_program() {
+        let taking = Now {
+            modes: Modes(TermMode::MOUSE_DRAG | TermMode::SGR_MOUSE),
+            ..now()
+        };
+        let shifted = Now {
+            modifiers: Modifiers::SHIFT,
+            ..taking
+        };
+        let mut pointer = Pointer::default();
+        pointer.down(pos2(12.0, 25.0), PRIMARY, taking);
+        let sent = |bytes: &[u8]| Some(Act::Send(bytes.to_vec()));
+        let there = pos2(32.0, 25.0);
+        assert_eq!(pointer.moved(there, shifted), sent(b"\x1b[<32;4;2M"));
+        assert_eq!(pointer.up(there, PRIMARY, shifted), sent(b"\x1b[<0;4;2m"));
     }
 
     #[test]
