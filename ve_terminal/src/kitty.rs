@@ -3,8 +3,6 @@
 //! The protocol: <https://sw.kovidgoyal.net/kitty/keyboard-protocol/>. egui tells neither the keypad nor Caps Lock and
 //! Num Lock, so a key of the keypad is reported as its twin and the two locks never are.
 
-use std::fmt::Write as _;
-
 use alacritty_terminal::term::TermMode;
 use egui::Key;
 
@@ -131,35 +129,33 @@ fn is_plain(stroke: &Stroke<'_>) -> bool {
 fn sequence(stroke: &Stroke<'_>, modes: Modes) -> Option<Vec<u8>> {
     let has = |flag| modes.0.contains(flag);
     let (code, end) = code(stroke, has(TermMode::REPORT_ALTERNATE_KEYS))?;
+    let has_kinds = has(TermMode::REPORT_EVENT_TYPES);
     let kind = match stroke.kind {
-        _ if !has(TermMode::REPORT_EVENT_TYPES) => "",
-        PressKind::Down => "",
-        PressKind::Repeat => ":2",
-        PressKind::Up => ":3",
+        PressKind::Repeat if has_kinds => ":2",
+        PressKind::Up if has_kinds => ":3",
+        _ => "",
     };
     let bits = held_bits(stroke);
     let has_modifiers = bits != 0 || !kind.is_empty();
-    let text = if has(TermMode::REPORT_ALL_KEYS_AS_ESC | TermMode::REPORT_ASSOCIATED_TEXT) {
-        associated_text(stroke)
+    let modifiers = if has_modifiers {
+        format!("{}{kind}", bits + 1)
     } else {
-        ""
+        String::new()
     };
-    let mut sequence = String::from("\x1b[");
-    if has_modifiers || !matches!(end, 'A'..='Z') {
-        sequence.push_str(&code);
-    }
-    if has_modifiers || !text.is_empty() {
-        sequence.push(';');
-    }
-    if has_modifiers {
-        // writing to a String cannot fail
-        let _ = write!(sequence, "{}{kind}", bits + 1);
-    }
-    if !text.is_empty() {
-        let _ = write!(sequence, ";{}", code_points(text));
-    }
-    sequence.push(end);
-    Some(sequence.into_bytes())
+    let text = if has(TermMode::REPORT_ALL_KEYS_AS_ESC | TermMode::REPORT_ASSOCIATED_TEXT) {
+        code_points(associated_text(stroke))
+    } else {
+        String::new()
+    };
+    let rest = match (has_modifiers, text.is_empty()) {
+        (false, true) => String::new(),
+        (true, true) => format!(";{modifiers}"),
+        (_, false) => format!(";{modifiers};{text}"),
+    };
+    // the 1 before a letter says nothing when it stands alone
+    let is_bare = rest.is_empty() && end.is_ascii_uppercase();
+    let code = if is_bare { "" } else { &code };
+    Some(format!("\x1b[{code}{rest}{end}").into_bytes())
 }
 
 /// The first parameter of the sequence and its last character.
@@ -227,10 +223,10 @@ fn code_points(text: &str) -> String {
 
 /// The code of F13 to F35.
 fn function_code(key: Key) -> Option<u32> {
-    let all = (F13..).zip(MORE_FUNCTION_KEYS);
-    all.into_iter()
-        .find(|(_, function)| *function == key)
-        .map(|(code, _)| code)
+    let found = (F13..)
+        .zip(MORE_FUNCTION_KEYS)
+        .find(|(_, function)| *function == key);
+    found.map(|(code, _)| code)
 }
 
 /// The code and the bit of a modifier key.

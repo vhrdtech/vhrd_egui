@@ -11,22 +11,24 @@ use egui::{Event, Key, Modifiers};
 pub(crate) struct PasteWatch {
     /// Ctrl went down while the terminal had the keyboard, and V has not come up since.
     is_armed: bool,
+    /// Shift was held with Ctrl: the person asked for a paste of text, not for Ctrl+V.
+    has_shift: bool,
     /// The press of V arrived, as a key or as a paste.
     was_seen: bool,
 }
 
 impl PasteWatch {
-    /// Takes the next event of a frame in which the terminal has the keyboard; `modifiers` are those held now. Says
-    /// whether a Ctrl+V was swallowed.
-    pub(crate) fn takes(&mut self, event: &Event, modifiers: Modifiers) -> bool {
-        self.is_armed |= modifiers.ctrl;
+    /// Takes the next event of a frame in which the terminal has the keyboard; `held` are the modifiers as of this
+    /// event. Says whether a Ctrl+V was swallowed.
+    pub(crate) fn takes(&mut self, event: &Event, held: Modifiers) -> bool {
+        if held.ctrl {
+            self.is_armed = true;
+            self.has_shift = held.shift;
+        }
         match event {
-            Event::ModifiersChanged(held) => {
-                self.is_armed |= held.ctrl;
-                false
-            }
+            // Windows also pastes on Shift+Insert, which no release of V follows
             Event::Paste(_) => {
-                self.was_seen = true;
+                self.was_seen |= held.ctrl;
                 false
             }
             Event::Key {
@@ -42,13 +44,13 @@ impl PasteWatch {
                 pressed: false,
                 ..
             } => {
-                let was_swallowed = self.is_armed && !self.was_seen;
+                let was_swallowed = self.is_armed && !self.was_seen && !self.has_shift;
                 *self = Self::default();
                 was_swallowed
             }
             // another key ends it: a Ctrl held long ago says nothing about the next V
             Event::Key { pressed: true, .. } | Event::Text(_) => {
-                self.is_armed = modifiers.ctrl;
+                self.is_armed = held.ctrl;
                 false
             }
             _ => false,
@@ -104,6 +106,37 @@ mod tests {
         ];
         assert_eq!(swallowed(&letter), 0);
         assert_eq!(swallowed(&[ctrl, up.clone(), up]), 2, "Ctrl held, V twice");
+    }
+
+    #[test]
+    fn ctrl_shift_v_over_a_picture_is_no_ctrl_v() {
+        let both = Modifiers::CTRL | Modifiers::SHIFT;
+        let held = Event::ModifiersChanged(both);
+        assert_eq!(swallowed(&[held, v(false, both)]), 0);
+        let shift_first = [
+            Event::ModifiersChanged(both),
+            Event::ModifiersChanged(Modifiers::CTRL),
+            v(false, Modifiers::CTRL),
+        ];
+        assert_eq!(swallowed(&shift_first), 1, "Shift came up before V");
+    }
+
+    #[test]
+    fn a_paste_without_ctrl_hides_no_later_picture() {
+        let events = [
+            Event::ModifiersChanged(Modifiers::SHIFT),
+            Event::Paste("text".to_owned()),
+            Event::ModifiersChanged(Modifiers::CTRL),
+            v(false, Modifiers::CTRL),
+        ];
+        assert_eq!(swallowed(&events), 1);
+    }
+
+    #[test]
+    fn ctrl_v_as_a_key_on_macos_is_not_seen_twice() {
+        let ctrl = Event::ModifiersChanged(Modifiers::CTRL);
+        let press = [ctrl, v(true, Modifiers::CTRL), v(false, Modifiers::CTRL)];
+        assert_eq!(swallowed(&press), 0);
     }
 
     #[test]

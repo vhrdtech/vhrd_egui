@@ -65,8 +65,8 @@ impl MouseAct {
             MouseKind::Up(button) => (code(button), true, 1),
             MouseKind::Move(held) => {
                 let has = |mode| modes.0.contains(mode);
-                let is_wanted = has(TermMode::MOUSE_MOTION)
-                    || (has(TermMode::MOUSE_DRAG) && held.is_some());
+                let is_wanted =
+                    has(TermMode::MOUSE_MOTION) || (has(TermMode::MOUSE_DRAG) && held.is_some());
                 if !is_wanted {
                     return None;
                 }
@@ -129,7 +129,7 @@ fn encoded(button: u8, is_up: bool, at: At, modes: Modes) -> Option<Vec<u8>> {
     }
     let button = if is_up {
         // which button came up is not told, the modifiers are
-        button & 0b1_1100 | NO_BUTTON
+        (button & 0b1_1100) | NO_BUTTON
     } else {
         button
     };
