@@ -18,6 +18,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_terminal`: `TerminalView::hidden` tells a program of a terminal that is not drawn that the keyboard is gone (TERM-3).
 - `ve_pty`: a program in a pseudoterminal on a thread of its own (TERM-5).
 - `ve_pty` kills a program and its group 3 s after the hang-up, and bounds bytes it does not take (TERM-5).
+- `ve_pty` gives batch files on Windows their arguments quoted, so none of them runs as a command (TERM-5).
 - `ve_app`: `Shell::open_widget_at` opens a widget beside, below or as a tab at another one's tile (WID-23).
 - `ve_demo`: the Terminal page, a recorded screen and your shell (TERM-6).
 - `ve_gpu::web`: one web bundle with WebGPU and WebGL2 (feature `webgl`); `?renderer=` or a setting picks (GPU-9).

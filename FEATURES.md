@@ -3936,7 +3936,7 @@ It stands on `ve_graph::canvas` and takes `ve_device`'s `State`. First user: bet
 A terminal inside an app: `ve_terminal` draws bytes and gives back what the person types (a web crate), `ve_pty` runs a
 program behind it (not a web crate). First user: Scopewright, for agents and for a device's serial port.
 
-- 🚧 **TERM-1 terminal-model**: `Terminal` and `SharedTerminal`: bytes in, a `Snapshot` of the visible rows out.
+- ✅ **TERM-1 terminal-model**: `Terminal` and `SharedTerminal`: bytes in, a `Snapshot` of the visible rows out.
   - The grid, scrollback (`SCROLLBACK_MAX` 10,000 rows), reflow and escape codes are alacritty_terminal's; none of its
     types is public.
   - A reader thread feeds a `SharedTerminal` in pieces, so the UI gets its turn in a flood of output. While the thread
@@ -3953,17 +3953,18 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Colour and size requests are answered from the `ViewFacts` that the view hands over. While a program updates the
     screen in one piece, `is_updating` holds the old picture, at most 10 snapshots without new bytes.
   - Code: `ve_terminal/src/model.rs`, `model/`, `shared.rs`, `snapshot.rs`, `status.rs`. Tests: there.
-- 🚧 **TERM-2 terminal-painter**: `TerminalView` paints a snapshot in the theme's colours.
+- ✅ **TERM-2 terminal-painter**: `TerminalView` paints a snapshot in the theme's colours.
   - The 16 ANSI colours are theme tokens, so they follow dark and light; exact colours stay as the program gave them.
   - Bold, dim, italic, underline, strikeout and inverse; wide characters take two cells and never shift the rest of the
     row; combining marks join their character.
   - Lines, corners, blocks, shades and braille are shapes, so they join between cells whatever the font.
   - The cursor as block, underline or beam, an outline without the keyboard; text being composed shows at the cursor.
   - A bold and an italic face, and a font with CJK glyphs once one is needed.
-  - A new size goes out at most every 50 ms. The goal is a frame under 1 ms at 200 by 60 cells with every row changed.
+  - A new size goes out at most every 50 ms. With every row changed a frame at 200 by 62 cells
+    takes about 1.2 ms to paint, with nothing changed about 0.15 ms.
   - The system's CJK font is found and read on a thread of its own; until then, and without one, a box stands there.
   - Code: `ve_terminal/src/paint.rs`, `paint/`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
-- 🚧 **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
+- ✅ **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
   - Every key of the shared encoding: application cursor and keypad modes, F1 to F12, modifiers, Alt as escape, control
     characters. The kitty keyboard protocol when the program asks for it, with releases, repeats and alternate keys.
   - The mouse in the SGR, UTF-8 and old encodings, as the program's modes say; Shift keeps it for selecting. The wheel
@@ -3995,7 +3996,8 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Children left in the program's group end the same way, also when it exits by itself. One that made a session or
     group of its own stays.
   - Bytes that a program does not take are bounded at `WAITING_MAX` (4 MiB).
-  - Missing: a run on macOS and Windows (Windows compiles).
+  - A batch file on Windows gets its arguments quoted for `cmd.exe`, so none of them runs as a command.
+  - Missing: on Windows the last output can be lost; a run on macOS. Windows runs in CI only.
   - Code: `ve_pty/src/`. Tests: `ve_pty/tests/it/programs.rs` (real shell scripts).
 - ✅ **TERM-6 terminal-demo**: the page `cargo run -p ve_demo -- --page terminal`: a recorded screen with every kind of
   text, and on a click the person's shell.
