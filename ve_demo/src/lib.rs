@@ -163,7 +163,7 @@ pub type StallSink = Box<dyn FnMut(&Stall)>;
 /// Where new stalls go, and the newest one handed on.
 struct StallLog {
     sink: StallSink,
-    seen_ns: Option<u64>,
+    seen_seq: Option<u64>,
 }
 
 /// A swap rehearsal the app runs as it starts (`--rehearse-swap`, OS-3).
@@ -245,7 +245,7 @@ impl App {
     pub fn log_stalls(mut self, sink: StallSink) -> Self {
         self.stall_log = Some(StallLog {
             sink,
-            seen_ns: None,
+            seen_seq: None,
         });
         self
     }
@@ -267,9 +267,10 @@ impl App {
             return;
         };
         for s in self.shell.chrome().stalls() {
-            if log.seen_ns.is_none_or(|seen| s.at_ns > seen) {
+            // by arrival: a stall of another window comes late, with an older time
+            if log.seen_seq.is_none_or(|seen| s.seq > seen) {
                 (log.sink)(s);
-                log.seen_ns = Some(s.at_ns);
+                log.seen_seq = Some(s.seq);
             }
         }
     }

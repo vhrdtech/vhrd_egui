@@ -60,17 +60,19 @@ pub(crate) fn saved(h: &mut Harness<'_, Host>) -> &'static Memory {
 }
 
 #[test]
-fn a_stall_reaches_the_sink_once() {
+fn each_stall_reaches_the_sink_once() {
     let mut options = fixed();
     options.shell.process.stall_after = Duration::ZERO;
     let seen: Rc<RefCell<Vec<u64>>> = Rc::default();
     let sink = Rc::clone(&seen);
     let mut h = host(options, Some(Key::Bits), None, move |app| {
-        app.log_stalls(Box::new(move |stall| sink.borrow_mut().push(stall.at_ns)))
+        app.log_stalls(Box::new(move |stall| sink.borrow_mut().push(stall.seq)))
     });
     h.run_steps(4);
-    // The recorder's clock stands still, so every frame begins at one time: one stall, handed on once.
-    assert_eq!(seen.borrow().len(), 1);
+    // The recorder's clock stands still, so all of them have one time: only the order of arrival tells them apart.
+    let logged: Vec<u64> = h.state().chrome().stalls().map(|s| s.seq).collect();
+    assert!(logged.len() > 1, "{logged:?}");
+    assert_eq!(*seen.borrow(), logged);
 }
 
 #[test]
