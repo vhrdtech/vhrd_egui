@@ -26,6 +26,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - A window goes on when the main one was moved to a hidden workspace while nothing moved in it (PLT-24).
 - `App::logic` goes on when the last seen windows are hidden shortly after each other (PLT-24).
 - A hidden window that is told to close goes while the main one is hidden too (PLT-24).
+- On OpenGL an app no longer stands still when a `show_window` window is hidden, as behind a tab (PLT-24).
 - `ve_native::run_native` returns an error when the graphics fail while the app runs, as eframe does (PLT-24).
 - Closing an OS window closes its widgets also when a widget discards that pass (FRM-25).
 - `ve-release sign` of a release signed before says so and stops; it no longer asks or uploads again (CHR-56).

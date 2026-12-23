@@ -1,4 +1,4 @@
-//! Windows on hidden workspaces, in a headless sway of the test's own (PLT-24).
+//! Windows on hidden workspaces, in a headless sway of the test's own, and as tabs in a Hyprland inside it (PLT-24).
 //!
 //! The compositor gets a runtime folder of its own and no input or output devices: nothing of the desktop the test
 //! runs on is touched. Without sway or a GPU to render on the tests say so and pass. `just hidden-windows` prints
@@ -6,11 +6,13 @@
 #![cfg(target_os = "linux")]
 
 use std::collections::BTreeMap;
-use std::io::{BufRead as _, BufReader};
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+mod hyprland;
 
 /// How long a state may take to be reached; a fast PC needs a second.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -19,21 +21,29 @@ const LIVELY: f64 = 40.0;
 /// Its highest: at the display's rate, not as fast as the CPU can.
 const PACED: f64 = 75.0;
 
+fn has(tool: &str) -> bool {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path).any(|dir| dir.join(tool).is_file())
+}
+
+/// The first entry of `dir` whose name fits.
+fn find(dir: &Path, fits: impl Fn(&str) -> bool) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut paths = entries.flatten().map(|e| e.path());
+    paths.find(|p| p.file_name().is_some_and(|n| fits(&n.to_string_lossy())))
+}
+
+/// Whether a file of a runtime folder is a compositor's socket.
+fn is_display(name: &str) -> bool {
+    name.starts_with("wayland-") && !name.ends_with(".lock")
+}
+
 /// Why the test can't run here.
 fn missing() -> Option<&'static str> {
-    let has = |tool: &str| {
-        let path = std::env::var_os("PATH").unwrap_or_default();
-        std::env::split_paths(&path).any(|dir| dir.join(tool).is_file())
-    };
     if !has("sway") || !has("swaymsg") {
         return Some("sway");
     }
-    let nodes = std::fs::read_dir("/dev/dri")
-        .into_iter()
-        .flatten()
-        .flatten();
-    let mut names = nodes.map(|n| n.file_name());
-    if !names.any(|n| n.to_string_lossy().starts_with("renderD")) {
+    if find(Path::new("/dev/dri"), |n| n.starts_with("renderD")).is_none() {
         return Some("a GPU render node");
     }
     None
@@ -105,18 +115,10 @@ impl Sway {
             .spawn()
             .expect("start sway");
         let process = Running(process);
-        let find = |fits: fn(&str) -> bool| {
-            let dir = std::fs::read_dir(runtime.path()).expect("list the runtime folder");
-            dir.flatten()
-                .find(|f| fits(&f.file_name().to_string_lossy()))
-                .map(|f| f.path())
-        };
         let socket = wait_for("sway's control socket", || {
-            find(|n| n.starts_with("sway-ipc."))
+            find(runtime.path(), |n| n.starts_with("sway-ipc."))
         });
-        let display = wait_for("sway's display", || {
-            find(|n| n.starts_with("wayland-") && !n.ends_with(".lock"))
-        });
+        let display = wait_for("sway's display", || find(runtime.path(), is_display));
         let display = display.file_name().expect("a socket's name");
         Self {
             _process: process,
@@ -147,21 +149,62 @@ impl Sway {
 /// The counts of `src/main.rs` as they come in.
 type Lines = Arc<Mutex<Vec<BTreeMap<String, f64>>>>;
 
-struct App {
-    _process: Running,
-    lines: Lines,
-    sway: Sway,
+/// A compositor for the app under test.
+trait Bed {
+    fn runtime(&self) -> &Path;
+    /// The name of its Wayland display.
+    fn display(&self) -> &str;
+    /// Its list of windows, with their titles as JSON strings.
+    fn windows(&self) -> String;
 }
 
-impl App {
+impl Bed for Sway {
+    fn runtime(&self) -> &Path {
+        self.runtime.path()
+    }
+
+    fn display(&self) -> &str {
+        &self.display
+    }
+
+    fn windows(&self) -> String {
+        self.msg(&["-t", "get_tree"]).1
+    }
+}
+
+struct App<B> {
+    // before the compositor, so that the app ends first
+    process: Running,
+    /// A line on it pops out one more window.
+    pops: ChildStdin,
+    lines: Lines,
+    bed: B,
+}
+
+impl App<Sway> {
     fn start(args: &[&str]) -> Self {
-        let sway = Sway::start();
-        let mut process = apart(env!("CARGO_BIN_EXE_two_windows"), sway.runtime.path())
+        Self::start_with(args, "vulkan,gl")
+    }
+
+    /// `backend`: the graphics to render with, as wgpu's `WGPU_BACKEND` names them.
+    fn start_with(args: &[&str], backend: &str) -> Self {
+        let app = Self::on(Sway::start(), args, backend);
+        app.wait_window("other 1");
+        app
+    }
+}
+
+impl<B: Bed> App<B> {
+    fn on(bed: B, args: &[&str], backend: &str) -> Self {
+        let mut process = apart(env!("CARGO_BIN_EXE_two_windows"), bed.runtime())
             .args(args)
-            .env("WAYLAND_DISPLAY", &sway.display)
+            .env("WAYLAND_DISPLAY", bed.display())
+            .env("WGPU_BACKEND", backend)
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
             .expect("start two_windows");
+        let pops = process.stdin.take().expect("its input is piped");
         let out = process.stdout.take().expect("its output is piped");
         let lines = Lines::default();
         let keep = Arc::clone(&lines);
@@ -173,15 +216,22 @@ impl App {
             }
         });
         let app = Self {
-            _process: Running(process),
+            process: Running(process),
+            pops,
             lines,
-            sway,
+            bed,
         };
-        wait_for("both windows", || {
-            let (_, tree) = app.sway.msg(&["-t", "get_tree"]);
-            (tree.contains("\"main\"") && tree.contains("\"other 1\"")).then_some(())
-        });
+        app.wait_window("main");
         app
+    }
+
+    fn wait_window(&self, title: &str) {
+        let quoted = format!("\"{title}\"");
+        wait_for(title, || self.bed.windows().contains(&quoted).then_some(()));
+    }
+
+    fn pop(&mut self) {
+        self.pops.write_all(b"\n").expect("the app reads its input");
     }
 
     fn total(&self, name: &str) -> f64 {
@@ -242,30 +292,39 @@ impl std::fmt::Display for Rates {
 }
 
 #[test]
-fn every_window_goes_on_while_another_is_hidden() {
+fn every_window_goes_on_while_another_is_hidden_on_opengl() {
+    hide_each_in_turn("gl");
+}
+
+#[test]
+fn every_window_goes_on_while_another_is_hidden_on_vulkan() {
+    hide_each_in_turn("vulkan");
+}
+
+fn hide_each_in_turn(backend: &str) {
     if let Some(what) = missing() {
         println!("skipped: {what} missing");
         return;
     }
-    let app = App::start(&[]);
+    let app = App::start_with(&[], backend);
     let paced = |rate: f64| (LIVELY..PACED).contains(&rate);
     let seen = |r: &Rates| paced(r.main) && paced(r.other) && r.took > LIVELY;
     app.until("both seen", seen);
 
-    app.sway.send("main", 2);
+    app.bed.send("main", 2);
     app.until("main hidden", |r| paced(r.other) && r.took > LIVELY);
 
-    app.sway.send("other 1", 2);
+    app.bed.send("other 1", 2);
     app.until("all hidden", |r| {
         r.main == 0.0 && r.other == 0.0 && (2.0..15.0).contains(&r.logic) && r.took > LIVELY
     });
 
-    app.sway.send("main", 1);
+    app.bed.send("main", 1);
     app.until("other hidden", |r| {
         paced(r.main) && r.other == 0.0 && r.took > LIVELY
     });
 
-    app.sway.send("other 1", 1);
+    app.bed.send("other 1", 1);
     app.until("both seen again", seen);
 }
 
@@ -278,9 +337,9 @@ fn a_window_goes_on_while_the_main_one_was_hidden_at_rest() {
     let app = App::start(&["--main-rests"]);
     let paced = |r: &Rates| (LIVELY..PACED).contains(&r.other);
     app.until("both seen", paced);
-    app.sway.send("main", 2);
+    app.bed.send("main", 2);
     app.until("main hidden", paced);
-    app.sway.send("main", 1);
+    app.bed.send("main", 1);
     app.until("both seen again", paced);
 }
 
@@ -298,16 +357,16 @@ fn a_key_reaches_a_window_while_the_main_one_is_hidden() {
             .args(["-s", "300", "a", "-s", "100"])
             .status()
     };
-    app.sway.send("main", 2);
+    app.bed.send("main", 2);
     app.until("main hidden", |r| r.other > LIVELY);
-    let (ok, text) = app.sway.msg(&["[title=\"^other 1$\"] focus"]);
+    let (ok, text) = app.bed.msg(&["[title=\"^other 1$\"] focus"]);
     assert!(ok, "{text}");
-    if typist(&app.sway).is_err() {
+    if typist(&app.bed).is_err() {
         println!("skipped: wtype missing");
         return;
     }
     wait_for("the key", || {
-        typist(&app.sway).expect("wtype ran before");
+        typist(&app.bed).expect("wtype ran before");
         (app.total("keys") > 0.0).then_some(())
     });
 }
@@ -319,13 +378,13 @@ fn a_hidden_window_closes_when_told() {
         return;
     }
     let mut app = App::start(&[]);
-    app.sway.send("main", 2);
-    app.sway.send("other 1", 2);
+    app.bed.send("main", 2);
+    app.bed.send("other 1", 2);
     app.until("all hidden", |r| r.main == 0.0 && r.other == 0.0);
-    let (ok, text) = app.sway.msg(&["[title=\"^main$\"] kill"]);
+    let (ok, text) = app.bed.msg(&["[title=\"^main$\"] kill"]);
     assert!(ok, "{text}");
     let status = wait_for("the app's end", || {
-        app._process.0.try_wait().expect("ask for its state")
+        app.process.0.try_wait().expect("ask for its state")
     });
     assert!(status.success(), "{status}");
 }
@@ -336,14 +395,15 @@ fn a_hidden_window_closes_while_the_main_one_is_hidden_too() {
         println!("skipped: {what} missing");
         return;
     }
-    let app = App::start(&[]);
-    app.sway.send("main", 2);
-    app.sway.send("other 1", 2);
+    // painting it for that would block on OpenGL
+    let app = App::start_with(&[], "gl");
+    app.bed.send("main", 2);
+    app.bed.send("other 1", 2);
     app.until("all hidden", |r| r.main == 0.0 && r.other == 0.0);
-    let (ok, text) = app.sway.msg(&["[title=\"^other 1$\"] kill"]);
+    let (ok, text) = app.bed.msg(&["[title=\"^other 1$\"] kill"]);
     assert!(ok, "{text}");
     wait_for("the window's end", || {
-        let (_, tree) = app.sway.msg(&["-t", "get_tree"]);
+        let (_, tree) = app.bed.msg(&["-t", "get_tree"]);
         (tree.contains("\"main\"") && !tree.contains("\"other 1\"")).then_some(())
     });
     app.until("logic goes on", |r| r.main == 0.0 && r.took > LIVELY);
@@ -362,10 +422,10 @@ fn measure_plain_eframe() {
         }
     };
     show("both seen");
-    app.sway.send("main", 2);
+    app.bed.send("main", 2);
     show("main hidden");
-    app.sway.send("other 1", 2);
+    app.bed.send("other 1", 2);
     show("all hidden");
-    app.sway.send("main", 1);
+    app.bed.send("main", 1);
     show("other hidden");
 }

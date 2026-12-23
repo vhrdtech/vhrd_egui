@@ -1,10 +1,12 @@
 //! A main window and windows drawn inside its frame, all moving, that count their frames (PLT-24).
 //!
-//! `two_windows [--eframe] [--windows N] [--main-rests]`: `--eframe` runs on `eframe::run_native` instead of
-//! `ve_native::run_native`; with `--main-rests` only the other windows ask for frames and no thread sends. A window
-//! told to close goes. Every 100 ms a line on stdout with the totals since the start: `ms` of time, passes of
-//! the main window's `ui` and of `logic`, passes of the `other` windows together, items a thread `sent` and the
-//! logic `took`, `keys` pressed in the other windows, `cpu_ms` of the event loop's thread.
+//! `two_windows [--eframe] [--immediate] [--windows N] [--main-rests]`: `--eframe` runs on `eframe::run_native`
+//! instead of `ve_native::run_native`; `--immediate` shows the other windows with egui's own
+//! `show_viewport_immediate`, as a library without `ve_native` does; with `--main-rests` only the other windows ask
+//! for frames and no thread sends. A line on stdin pops out one more window. A window told to close goes. Every 100 ms
+//! a line on stdout with the totals since the start: `ms` of time, passes of the main window's `ui` and of `logic`,
+//! passes of the `other` windows together, items a thread `sent` and the logic `took`, `keys` pressed in the other
+//! windows, `cpu_ms` of the event loop's thread.
 //! `tests/it/main.rs` moves the windows to hidden workspaces and reads the lines.
 
 use std::sync::Arc;
@@ -29,6 +31,10 @@ struct App {
     items: Receiver<u64>,
     /// The numbers of the open windows next to the main one.
     windows: Vec<usize>,
+    /// The number of the window opened last.
+    popped: usize,
+    /// Each message pops out one more window.
+    pops: Receiver<()>,
     /// Nothing asks for a frame of the main window.
     main_rests: bool,
     /// Through `ve_native::show_window`; else as an app on plain eframe does it.
@@ -47,6 +53,10 @@ impl eframe::App for App {
         ui.label(format!("main {passes}"));
         if !self.main_rests {
             ui.ctx().request_repaint();
+        }
+        for () in self.pops.try_iter() {
+            self.popped += 1;
+            self.windows.push(self.popped);
         }
         let mut closed = Vec::new();
         for &n in &self.windows {
@@ -102,6 +112,7 @@ fn main() -> eframe::Result {
     let windows = windows.and_then(|at| args.get(at + 1)?.parse().ok());
     let windows = windows.unwrap_or(1);
     let main_rests = args.iter().any(|a| a == "--main-rests");
+    let immediate = args.iter().any(|a| a == "--immediate");
 
     let counts = Arc::new(Counts::default());
     let start = Instant::now();
@@ -124,6 +135,16 @@ fn main() -> eframe::Result {
         if !main_rests {
             std::thread::spawn(send_items);
         }
+        let (pop, pops) = sync_channel(16);
+        let ctx = cc.egui_ctx.clone();
+        std::thread::spawn(move || {
+            for _ in std::io::stdin().lines().map_while(Result::ok) {
+                if pop.send(()).is_err() {
+                    return;
+                }
+                ctx.request_repaint();
+            }
+        });
         let reported = Arc::clone(&counts);
         std::thread::spawn(move || {
             loop {
@@ -135,8 +156,10 @@ fn main() -> eframe::Result {
             counts,
             items,
             windows: (1..=windows).collect(),
+            popped: windows,
+            pops,
             main_rests,
-            hides: !on_eframe,
+            hides: !on_eframe && !immediate,
         }))
     });
     if on_eframe {

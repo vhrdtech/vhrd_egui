@@ -3,13 +3,15 @@
 //! While the main window is hidden and another one is seen, eframe runs the main window's ui and paints only the
 //! other. The font glyphs and images of the main pass would wait for the main window's next paint, and the other
 //! window would draw with textures the GPU does not have yet. [`CarryTextures`] hands them to the next window
-//! that is painted.
+//! that is painted. The same goes for a hidden window that runs only to be closed.
 
 use egui::{Context, FullOutput, Plugin, TexturesDelta, Ui, ViewportId};
 
+use crate::window;
+
 /// Keeps the texture changes of the hidden main window for the next painted one.
 pub(crate) struct CarryTextures {
-    /// The pass that ends is the main window's, and nobody sees that window.
+    /// The pass that ends is not painted.
     unpainted: bool,
     held: TexturesDelta,
 }
@@ -37,11 +39,15 @@ impl Plugin for CarryTextures {
 
     fn on_end_pass(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx();
-        self.unpainted = ctx.viewport_id() == ViewportId::ROOT
+        let is_hidden = ctx.viewport_id() == ViewportId::ROOT
             && ctx.input(|i| i.viewport().visible() == Some(false));
+        self.unpainted = is_hidden || window::is_discarded(ctx);
     }
 
-    fn output_hook(&mut self, _ctx: &Context, output: &mut FullOutput) {
+    fn output_hook(&mut self, ctx: &Context, output: &mut FullOutput) {
+        if ctx.viewport_id() == ViewportId::ROOT {
+            window::note_windows(ctx, &output.viewport_output);
+        }
         self.held.append(std::mem::take(&mut output.textures_delta));
         if !self.unpainted {
             output.textures_delta = std::mem::take(&mut self.held);

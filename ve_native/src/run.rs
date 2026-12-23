@@ -12,6 +12,9 @@ use eframe::{AppCreator, NativeOptions};
 /// - a window that is seen goes on at its display's rate, whichever other one is hidden;
 /// - a hidden main window is not painted; its ui runs only for a seen window that is drawn inside it;
 /// - a hidden window shown through [`crate::show_window`] is neither run nor painted;
+/// - such a window is painted again only once its last frame was shown, so that no graphics driver makes the app wait
+///   for a hidden one. A window on [`egui::Context::show_viewport_immediate`] has no such guard: on OpenGL the app
+///   stands still while it is hidden and the main window is seen;
 /// - with every window hidden only [`eframe::App::logic`] runs, when a repaint is asked for and at most ten times
 ///   a second. Work that must go on then belongs in `logic`, not in `ui`.
 ///
@@ -40,6 +43,7 @@ pub fn run_native(
 ))]
 mod wayland {
     use std::cell::RefCell;
+    use std::collections::BTreeSet;
     use std::rc::Rc;
     use std::sync::{Arc, Weak};
     use std::time::Instant;
@@ -54,6 +58,7 @@ mod wayland {
 
     use crate::pace::{Act, Pace};
     use crate::textures::CarryTextures;
+    use crate::window;
 
     thread_local! {
         /// winit makes one event loop per process: kept for the next window, as eframe does.
@@ -83,7 +88,7 @@ mod wayland {
             match app_creator(cc) {
                 Ok(app) => {
                     if let Some(window) = window {
-                        crate::window::tell_hidden(&cc.egui_ctx);
+                        window::tell_hidden(&cc.egui_ctx);
                         cc.egui_ctx.add_plugin(CarryTextures::new());
                         *tell.borrow_mut() = Created::Running(cc.egui_ctx.clone(), window);
                     } else {
@@ -142,16 +147,22 @@ mod wayland {
     struct Windows {
         ctx: Context,
         pace: Pace<WindowId>,
+        /// Windows that eframe draws outside the main window's frame (`show_viewport_deferred`).
+        deferred: BTreeSet<WindowId>,
+        /// Told to close, and their ui has not run since.
+        closing: BTreeSet<WindowId>,
     }
 
     impl Windows {
-        /// The passes of all windows so far.
-        fn passes(&self) -> u64 {
+        /// The passes of each window so far.
+        fn passes(&self) -> Vec<(ViewportId, u64)> {
             let ids: Vec<ViewportId> = self
                 .ctx
                 .input(|i| i.raw.viewports.keys().copied().collect());
-            let passes = ids.iter().map(|id| self.ctx.cumulative_pass_nr_for(*id));
-            passes.sum()
+            let passes = ids
+                .into_iter()
+                .map(|id| (id, self.ctx.cumulative_pass_nr_for(id)));
+            passes.collect()
         }
     }
 
@@ -176,19 +187,31 @@ mod wayland {
             {
                 if let Some(window) = main.upgrade() {
                     let pace = Pace::new(window.id(), Instant::now());
-                    self.windows = Some(Windows { ctx, pace });
+                    self.windows = Some(Windows {
+                        ctx,
+                        pace,
+                        deferred: BTreeSet::new(),
+                        closing: BTreeSet::new(),
+                    });
                 }
                 self.main = main;
             }
         }
 
+        /// Tells eframe whether `window` is hidden, or painted and not shown yet. eframe asks for its redraw then,
+        /// which comes with the frame callback.
         fn occlude(&mut self, event_loop: &ActiveEventLoop, window: WindowId, hidden: bool) {
-            log::debug!(
-                "window {window:?} is {}",
-                if hidden { "hidden" } else { "seen" }
-            );
             self.eframe
                 .window_event(event_loop, window, WindowEvent::Occluded(hidden));
+        }
+
+        fn occlude_main(&mut self, event_loop: &ActiveEventLoop, hidden: bool) {
+            let Some(windows) = &self.windows else {
+                return;
+            };
+            let state = if hidden { "hidden" } else { "seen" };
+            log::debug!("the main window is {state}");
+            self.occlude(event_loop, windows.pace.main(), hidden);
         }
 
         /// Runs the main window's frame, and in it the windows drawn inside it.
@@ -198,86 +221,109 @@ mod wayland {
             };
             self.eframe
                 .window_event(event_loop, main, WindowEvent::RedrawRequested);
-            if let Some(windows) = &mut self.windows {
-                windows.pace.main_drew(Instant::now());
-            }
-        }
-
-        /// Asks for a redraw of every other window that is seen: it comes with the display's next frame.
-        fn ask_others(&mut self, event_loop: &ActiveEventLoop) {
-            let Some(windows) = &self.windows else {
+            let Some(windows) = &mut self.windows else {
                 return;
             };
-            let ctx = &windows.ctx;
-            let seen: Vec<_> = ctx.input(|i| {
-                let others = i.raw.viewports.iter();
-                others
-                    .filter(|(id, v)| **id != ViewportId::ROOT && v.visible() != Some(false))
-                    .map(|(id, _)| *id)
-                    .collect()
-            });
-            let asks: Vec<_> = seen
-                .into_iter()
-                .map(|viewport_id| UserEvent::RequestRepaint {
-                    viewport_id,
-                    when: Instant::now(),
-                    cumulative_pass_nr: ctx.cumulative_pass_nr_for(viewport_id),
-                })
-                .collect();
-            for ask in asks {
-                self.eframe.user_event(event_loop, ask);
+            if !windows.pace.is_main_hidden() {
+                windows.closing.clear();
+            }
+            for window in windows.pace.main_drew(Instant::now()) {
+                self.occlude(event_loop, window, true);
             }
         }
 
+        /// The redraw of `window` came.
         fn redraw(&mut self, event_loop: &ActiveEventLoop, window: WindowId) {
             let Some(windows) = &mut self.windows else {
                 return;
             };
-            let was_hidden = windows.pace.redraw(window);
-            let is_main = window == windows.pace.main();
-            if was_hidden {
-                self.occlude(event_loop, window, false);
+            if window == windows.pace.main() {
+                if windows.pace.redraw(window, Instant::now()) {
+                    self.occlude_main(event_loop, false);
+                }
+                return; // drawn by `about_to_wait`
             }
-            if is_main {
-                self.draw_main(event_loop);
+            if window::has_deferred(&windows.ctx) && self.draw_deferred(event_loop, window) {
                 return;
             }
-            if was_hidden {
-                // the main window's pass makes it a window with content again (`show_window`)
-                self.draw_main(event_loop);
+            // Drawn inside the main window's frame. eframe is not told of the redraw: it would paint the empty
+            // content that `show_window` gives a window it leaves out.
+            if let Some(windows) = &mut self.windows
+                && windows.pace.redraw(window, Instant::now())
+            {
+                self.occlude(event_loop, window, false);
             }
+        }
+
+        /// Hands the redraw to eframe if `window` may be one that draws itself; whether it is.
+        fn draw_deferred(&mut self, event_loop: &ActiveEventLoop, window: WindowId) -> bool {
             let before = self.windows.as_ref().map(Windows::passes);
             self.eframe
                 .window_event(event_loop, window, WindowEvent::RedrawRequested);
-            // no pass ran: the window is drawn inside the main window's frame
-            if let Some(windows) = &mut self.windows
-                && before == Some(windows.passes())
-            {
-                windows.pace.left_to_main(Instant::now());
+            let (Some(windows), Some(before)) = (&mut self.windows, before) else {
+                return false;
+            };
+            if windows.deferred.contains(&window) {
+                return true;
             }
+            // which window it is shows only in whose pass ran
+            let after = windows.passes();
+            let ran = after.iter().find(|pass| !before.contains(pass));
+            let draws_itself = ran.is_some_and(|(id, _)| !window::is_shown_here(&windows.ctx, *id));
+            if draws_itself {
+                windows.deferred.insert(window);
+                windows.pace.gone(window);
+            }
+            draws_itself
         }
 
         fn close(&mut self, event_loop: &ActiveEventLoop, window: WindowId) {
             let Some(windows) = &mut self.windows else {
                 return;
             };
-            let was_hidden = windows.pace.close(window);
-            let run = was_hidden || windows.pace.is_main_hidden();
-            let is_main = window == windows.pace.main();
-            if was_hidden {
-                self.occlude(event_loop, window, false);
+            if window == windows.pace.main() {
+                let was_hidden = windows.pace.close_main();
+                if was_hidden {
+                    self.occlude_main(event_loop, false);
+                }
+                self.eframe
+                    .window_event(event_loop, window, WindowEvent::CloseRequested);
+                if was_hidden {
+                    // the app answers the request in its ui, seen or not
+                    self.draw_main(event_loop);
+                }
+                return;
+            }
+            if !windows.deferred.contains(&window) {
+                windows.closing.insert(window);
+                windows.pace.main_wants(Instant::now());
             }
             self.eframe
                 .window_event(event_loop, window, WindowEvent::CloseRequested);
-            if run {
-                // the app answers the request in its ui, seen or not
-                self.draw_main(event_loop);
-                if !is_main {
-                    // eframe drops the window after a pass that no longer shows it, and with every window hidden
-                    // no pass comes by itself
-                    self.draw_main(event_loop);
-                }
+        }
+
+        /// Runs the ui for windows that were told to close while the main one is hidden. Nothing is painted: the
+        /// frame callbacks are out.
+        fn run_closing(&mut self, event_loop: &ActiveEventLoop) {
+            let Some(windows) = &mut self.windows else {
+                return;
+            };
+            if windows.closing.is_empty() || !windows.pace.is_main_hidden() {
+                return;
             }
+            let closing = std::mem::take(&mut windows.closing);
+            let ctx = windows.ctx.clone();
+            window::set_unpainted(&ctx, true);
+            for window in &closing {
+                self.occlude(event_loop, *window, false); // eframe runs no ui with every window hidden
+            }
+            self.draw_main(event_loop);
+            // eframe drops a window after a pass that no longer shows it
+            self.draw_main(event_loop);
+            for window in closing {
+                self.occlude(event_loop, window, true);
+            }
+            window::set_unpainted(&ctx, false);
         }
     }
 
@@ -294,15 +340,19 @@ mod wayland {
         fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
             if let Some(windows) = &mut self.windows
                 && let UserEvent::RequestRepaint {
-                    viewport_id: ViewportId::ROOT,
+                    viewport_id,
                     when,
                     cumulative_pass_nr,
                 } = &event
             {
-                // eframe drops a request the main window has been drawn since
-                let passes = windows.ctx.cumulative_pass_nr_for(ViewportId::ROOT);
+                // eframe drops a request the window has been drawn since
+                let passes = windows.ctx.cumulative_pass_nr_for(*viewport_id);
                 if passes == *cumulative_pass_nr || passes == *cumulative_pass_nr + 1 {
-                    windows.pace.main_wants(*when);
+                    if *viewport_id == ViewportId::ROOT {
+                        windows.pace.main_wants(*when);
+                    } else {
+                        windows.pace.others_want(*when);
+                    }
                 }
             }
             self.eframe.user_event(event_loop, event);
@@ -318,18 +368,29 @@ mod wayland {
                 self.eframe.window_event(event_loop, window, event);
                 return;
             };
-            windows.pace.seen(window);
+            let is_drawn_in_main =
+                window != windows.pace.main() && !windows.deferred.contains(&window);
+            if is_drawn_in_main {
+                windows.pace.seen(window, Instant::now());
+            }
             match event {
                 WindowEvent::RedrawRequested => self.redraw(event_loop, window),
                 WindowEvent::CloseRequested => self.close(event_loop, window),
                 WindowEvent::Destroyed => {
                     windows.pace.gone(window);
+                    windows.deferred.remove(&window);
+                    windows.closing.remove(&window);
                     if window == windows.pace.main() {
                         self.windows = None;
                     }
                     self.eframe.window_event(event_loop, window, event);
                 }
-                event => self.eframe.window_event(event_loop, window, event),
+                event => {
+                    if is_drawn_in_main {
+                        windows.pace.others_want(Instant::now());
+                    }
+                    self.eframe.window_event(event_loop, window, event);
+                }
             }
         }
 
@@ -347,15 +408,20 @@ mod wayland {
             if event_loop.exiting() {
                 return;
             }
+            self.run_closing(event_loop);
             let acts = match &mut self.windows {
                 Some(windows) => windows.pace.due(Instant::now()),
                 None => return,
             };
             for act in acts {
                 match act {
-                    Act::Occlude(window, hidden) => self.occlude(event_loop, window, hidden),
-                    Act::AskOthers => self.ask_others(event_loop),
-                    Act::DrawMain => self.draw_main(event_loop),
+                    Act::Hide => self.occlude_main(event_loop, true),
+                    Act::Ask => {
+                        if let Some(main) = self.main.upgrade() {
+                            main.request_redraw();
+                        }
+                    }
+                    Act::Draw => self.draw_main(event_loop),
                 }
             }
             let wake = self.windows.as_ref().and_then(|w| w.pace.wake());

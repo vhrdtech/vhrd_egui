@@ -1,9 +1,11 @@
-//! Which windows nobody sees, and when the main one runs all the same (PLT-24).
+//! Which windows nobody sees, which may be painted, and when the main one runs all the same (PLT-24).
 //!
-//! winit on Wayland holds a window's redraw until the compositor's frame callback, and a window on a hidden
-//! workspace gets none. So a redraw that was asked for and does not come within [`ANSWER`] means hidden, and the
-//! first one that comes means seen. [`Pace`] holds these rules without winit or eframe: the handler in `run.rs`
-//! tells it the events and carries out its [`Act`]s.
+//! A painted window gets a frame callback from the compositor once the frame is on the display; a hidden one gets
+//! none. Until it comes the window is not painted again: taking its next image or presenting it may block the event
+//! loop, on OpenGL for as long as the window stays hidden. winit holds a window's redraw until the callback, so the
+//! redraw is the sign. One that does not come within [`ANSWER`] means hidden, and the first one that comes means
+//! seen. [`Pace`] holds these rules without winit or eframe: the handler in `run.rs` tells it the events and carries
+//! out its [`Act`]s.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -14,18 +16,16 @@ const ANSWER: Duration = Duration::from_millis(150);
 const GRACE: Duration = Duration::from_millis(20);
 /// Between two runs of the app's logic with every window hidden, as eframe has it for minimized windows.
 const TICK: Duration = Duration::from_millis(100);
-/// The other windows are asked at most this often whether they are seen.
-const ASK_EVERY: Duration = Duration::from_millis(500);
 
-/// What the handler has to do.
+/// What the handler has to do with the main window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Act<W> {
-    /// Tell eframe whether this window is hidden.
-    Occlude(W, bool),
-    /// Ask for a redraw of every other window that is seen.
-    AskOthers,
-    /// Run the main window's frame now: winit holds its redraw.
-    DrawMain,
+pub(crate) enum Act {
+    /// Tell eframe that it is hidden.
+    Hide,
+    /// Ask winit for its redraw: another window waits to be drawn inside its frame.
+    Ask,
+    /// Run its frame now.
+    Draw,
 }
 
 /// A deadline that is extended once by [`GRACE`].
@@ -56,12 +56,15 @@ impl Wait {
     }
 }
 
-/// Another window than the main one.
-#[derive(Clone, Copy, Debug, Default)]
-struct Other {
-    hidden: bool,
-    /// Its redraw came since the windows were asked last.
-    answered: bool,
+/// Another window than the main one, drawn inside the main one's frame.
+#[derive(Clone, Copy, Debug)]
+enum Other {
+    /// Its last frame was shown: it may be painted.
+    Ready,
+    /// Painted, and the frame callback is still out.
+    Out(Wait),
+    /// The callback did not come.
+    Hidden,
 }
 
 /// The windows of an app and what is due next; `W` names a window.
@@ -73,17 +76,22 @@ pub(crate) struct Pace<W> {
     main_due: Option<Instant>,
     /// The main window's redraw is waited for.
     main_wait: Option<Wait>,
+    /// The main window's redraw came: it is drawn once every event that came with it is read, so that the windows
+    /// redrawn along with it are painted in the same frame.
+    main_redraw: bool,
+    main_asked: bool,
     main_drawn: Instant,
     others: BTreeMap<W, Other>,
-    /// The others were asked and not all of them have answered.
-    asked: Option<Wait>,
-    asked_last: Instant,
-    /// The others were asked in order to pace the hidden main window's next frame.
-    pacing: bool,
-    /// One of the others was redrawn: its frame is made inside the main window's.
-    other_redrawn: bool,
-    /// Frames of the main window since the others were asked.
-    frames: usize,
+    /// When one of the others wants its next frame.
+    others_due: Option<Instant>,
+}
+
+fn sooner(due: &mut Option<Instant>, when: Instant) -> bool {
+    let is_sooner = due.is_none_or(|due| when < due);
+    if is_sooner {
+        *due = Some(when);
+    }
+    is_sooner
 }
 
 impl<W: Copy + Ord> Pace<W> {
@@ -93,13 +101,11 @@ impl<W: Copy + Ord> Pace<W> {
             main_hidden: false,
             main_due: None,
             main_wait: None,
+            main_redraw: false,
+            main_asked: false,
             main_drawn: now,
             others: BTreeMap::new(),
-            asked: None,
-            asked_last: now,
-            pacing: false,
-            other_redrawn: false,
-            frames: 0,
+            others_due: None,
         }
     }
 
@@ -111,10 +117,11 @@ impl<W: Copy + Ord> Pace<W> {
         self.main_hidden
     }
 
-    /// An event of `window` came: it exists.
-    pub(crate) fn seen(&mut self, window: W) {
+    /// An event of `window` came: it exists, and eframe paints a window when it makes it.
+    pub(crate) fn seen(&mut self, window: W, now: Instant) {
         if window != self.main {
-            self.others.entry(window).or_default();
+            let out = Other::Out(Wait::new(now + ANSWER));
+            self.others.entry(window).or_insert(out);
         }
     }
 
@@ -124,123 +131,117 @@ impl<W: Copy + Ord> Pace<W> {
 
     /// The main window asked for a frame at `when`.
     pub(crate) fn main_wants(&mut self, when: Instant) {
-        if self.main_due.is_none_or(|due| when < due) {
-            self.main_due = Some(when);
+        if sooner(&mut self.main_due, when) {
             self.main_wait = Some(Wait::new(when + ANSWER));
         }
     }
 
-    /// The redraw of `window` came, so it is seen; whether it was hidden until now.
-    pub(crate) fn redraw(&mut self, window: W) -> bool {
+    /// One of the others asked for a frame at `when`, or has input to handle.
+    pub(crate) fn others_want(&mut self, when: Instant) {
+        sooner(&mut self.others_due, when);
+    }
+
+    /// The redraw of `window` came, so its last frame was shown; whether eframe took it for hidden until now.
+    pub(crate) fn redraw(&mut self, window: W, now: Instant) -> bool {
         if window == self.main {
+            self.main_redraw = true;
             return std::mem::take(&mut self.main_hidden);
         }
-        let other = self.others.entry(window).or_default();
-        other.answered = true;
-        self.other_redrawn = true;
-        std::mem::take(&mut other.hidden)
-    }
-
-    /// eframe left the redraw of another window to the main window's frame, which it asked winit for by itself: so
-    /// the main window is waited for even when nothing of the app wants its frame.
-    pub(crate) fn left_to_main(&mut self, now: Instant) {
-        self.other_redrawn = true;
-        self.main_wants(now);
-    }
-
-    /// `window` is told to close, so its ui has to run even if nobody sees it; whether it was hidden.
-    pub(crate) fn close(&mut self, window: W) -> bool {
-        if window == self.main {
-            return std::mem::take(&mut self.main_hidden);
+        match self.others.insert(window, Other::Ready) {
+            Some(Other::Ready) => return false,
+            Some(Other::Hidden) => self.others_want(now),
+            Some(Other::Out(_)) | None => {}
         }
-        let other = self.others.get_mut(&window);
-        other.is_some_and(|o| std::mem::take(&mut o.hidden))
+        true
     }
 
-    /// The main window's frame ran, with what the other windows draw inside it.
-    pub(crate) fn main_drew(&mut self, now: Instant) {
+    /// The main window is told to close, so its ui has to run even if nobody sees it; whether it was hidden.
+    pub(crate) fn close_main(&mut self) -> bool {
+        std::mem::take(&mut self.main_hidden)
+    }
+
+    /// The main window's frame ran; the windows painted inside it, which now wait for their callback.
+    pub(crate) fn main_drew(&mut self, now: Instant) -> Vec<W> {
         self.main_due = None;
         self.main_wait = None;
+        self.main_redraw = false;
+        self.main_asked = false;
         self.main_drawn = now;
-        self.pacing = false;
-        self.other_redrawn = false;
-        self.frames = self.frames.saturating_add(1);
+        // one that was left out is still to be drawn
+        if !self.others.values().any(|o| matches!(o, Other::Out(_))) {
+            self.others_due = None;
+        }
+        let mut painted = Vec::new();
+        for (window, other) in &mut self.others {
+            if matches!(other, Other::Ready) {
+                *other = Other::Out(Wait::new(now + ANSWER));
+                painted.push(*window);
+            }
+        }
+        painted
+    }
+
+    fn is_any_ready(&self) -> bool {
+        self.others.values().any(|o| matches!(o, Other::Ready))
+    }
+
+    fn are_all_hidden(&self) -> bool {
+        self.others.values().all(|o| matches!(o, Other::Hidden))
     }
 
     /// What is due, in order. Ask again after the acts are carried out.
-    pub(crate) fn due(&mut self, now: Instant) -> Vec<Act<W>> {
+    pub(crate) fn due(&mut self, now: Instant) -> Vec<Act> {
         let mut acts = Vec::new();
-        if !self.main_hidden && self.main_wait.as_mut().is_some_and(|w| w.is_over(now)) {
-            self.main_hidden = true;
-            acts.push(Act::Occlude(self.main, true));
-        }
-        self.close_round(now, &mut acts);
-        let seen = self.others.values().filter(|o| !o.hidden).count();
-        if self.main_hidden {
-            let due = self.main_due.is_some_and(|due| due <= now);
-            if self.other_redrawn {
-                acts.push(Act::DrawMain);
-            } else if due && seen == 0 {
-                if self.main_drawn + TICK <= now {
-                    acts.push(Act::DrawMain);
-                }
-            } else if due && !self.pacing {
-                self.pacing = true;
-                self.ask(now, &mut acts);
+        for other in self.others.values_mut() {
+            if let Other::Out(wait) = other
+                && wait.is_over(now)
+            {
+                *other = Other::Hidden;
             }
         }
-        // An answer draws the main window once or twice itself: more frames than that mean something moves. So
-        // an app at rest is never asked again and stays at rest.
-        let moving = self.frames > 4 + 2 * self.others.len();
-        if seen > 0 && moving && self.asked.is_none() && self.asked_last + ASK_EVERY <= now {
-            self.ask(now, &mut acts);
+        if self.main_redraw {
+            acts.push(Act::Draw);
+            return acts;
+        }
+        if !self.main_hidden && self.main_wait.as_mut().is_some_and(|w| w.is_over(now)) {
+            self.main_hidden = true;
+            acts.push(Act::Hide);
+        }
+        let ready = self.is_any_ready();
+        let other_due = ready && self.others_due.is_some_and(|due| due <= now);
+        if self.main_hidden {
+            // a window that is ready was shown since its last frame: that paces the main one
+            let due = other_due || self.main_due.is_some_and(|due| due <= now);
+            let tick = self.are_all_hidden() && self.main_drawn + TICK <= now;
+            if due && (ready || tick) {
+                acts.push(Act::Draw);
+            }
+        } else if other_due && !self.main_asked {
+            self.main_asked = true;
+            self.main_wants(now);
+            acts.push(Act::Ask);
         }
         acts
     }
 
-    fn ask(&mut self, now: Instant, acts: &mut Vec<Act<W>>) {
-        acts.push(Act::AskOthers);
-        if self.asked.is_some() {
-            return; // the windows that owe an answer keep their deadline
-        }
-        for other in self.others.values_mut() {
-            other.answered = false;
-        }
-        self.asked = Some(Wait::new(now + ANSWER));
-        self.asked_last = now;
-        self.frames = 0;
-    }
-
-    fn close_round(&mut self, now: Instant, acts: &mut Vec<Act<W>>) {
-        let Some(wait) = &mut self.asked else {
-            return;
-        };
-        let owes = |o: &Other| !o.hidden && !o.answered;
-        if self.others.values().any(owes) {
-            if !wait.is_over(now) {
-                return;
-            }
-            for (window, other) in self.others.iter_mut().filter(|(_, o)| owes(o)) {
-                other.hidden = true;
-                acts.push(Act::Occlude(*window, true));
-            }
-        }
-        self.asked = None;
-        // nobody is left to answer for the main window's frame: `due` asks again, or ticks with all hidden
-        self.pacing = false;
-    }
-
     /// When [`Pace::due`] has to be asked again, if no event comes before.
     pub(crate) fn wake(&self) -> Option<Instant> {
+        let outs = self.others.values().filter_map(|o| match o {
+            Other::Out(wait) => Some(wait.until),
+            Other::Ready | Other::Hidden => None,
+        });
+        let ready = self.is_any_ready();
         let main = if !self.main_hidden {
             self.main_wait.map(|w| w.until)
-        } else if self.others.values().any(|o| !o.hidden) {
-            // once asked, the answer or its deadline is what counts
-            self.main_due.filter(|_| !self.pacing)
-        } else {
+        } else if ready {
+            self.main_due
+        } else if self.are_all_hidden() {
             self.main_due.map(|due| due.max(self.main_drawn + TICK))
+        } else {
+            None // the callback that is out, or its deadline, is what counts
         };
-        main.into_iter().chain(self.asked.map(|w| w.until)).min()
+        let other = self.others_due.filter(|_| ready && !self.main_asked);
+        outs.chain(main).chain(other).min()
     }
 }
 
@@ -251,15 +252,16 @@ mod tests {
     const MAIN: u8 = 0;
     const A: u8 = 1;
     const B: u8 = 2;
+    const FRAME: Duration = Duration::from_millis(16);
 
     /// Lets the time run to each wake until `for_` is over; what was due, with no redraw coming.
-    fn run(pace: &mut Pace<u8>, now: &mut Instant, for_: Duration) -> Vec<Act<u8>> {
+    fn run(pace: &mut Pace<u8>, now: &mut Instant, for_: Duration) -> Vec<Act> {
         let end = *now + for_;
         let mut all = Vec::new();
         loop {
             let acts = pace.due(*now);
             for act in &acts {
-                if *act == Act::DrawMain {
+                if *act == Act::Draw {
                     pace.main_drew(*now);
                     pace.main_wants(*now); // the app moves without end
                 }
@@ -277,27 +279,34 @@ mod tests {
         all
     }
 
+    /// The main window asked for a frame that did not come; the others are ready.
     fn hidden_main(others: &[u8]) -> (Pace<u8>, Instant) {
         let mut now = Instant::now();
         let mut pace = Pace::new(MAIN, now);
         for w in others {
-            pace.seen(*w);
+            pace.seen(*w, now);
+            assert!(pace.redraw(*w, now), "painted when it was made");
         }
         pace.main_wants(now);
         now += ANSWER;
         assert!(pace.due(now).is_empty(), "one grace period first");
         now += GRACE;
-        let acts = pace.due(now);
-        assert_eq!(acts.first(), Some(&Act::Occlude(MAIN, true)));
+        assert_eq!(pace.due(now).first(), Some(&Act::Hide));
         (pace, now)
     }
 
     #[test]
     fn an_app_at_rest_is_left_alone() {
-        let now = Instant::now();
+        let mut now = Instant::now();
         let mut pace = Pace::new(MAIN, now);
-        pace.seen(A);
-        assert!(pace.due(now + Duration::from_secs(60)).is_empty());
+        pace.seen(A, now);
+        pace.redraw(A, now);
+        pace.redraw(MAIN, now);
+        assert_eq!(pace.due(now), [Act::Draw]);
+        assert_eq!(pace.main_drew(now), [A]);
+        now += FRAME;
+        assert!(pace.redraw(A, now), "its frame was shown");
+        assert!(pace.due(now).is_empty(), "and nothing is new");
         assert_eq!(pace.wake(), None);
     }
 
@@ -306,31 +315,70 @@ mod tests {
         let now = Instant::now();
         let mut pace = Pace::new(MAIN, now);
         pace.main_wants(now);
-        assert!(!pace.redraw(MAIN));
+        assert!(!pace.redraw(MAIN, now));
         pace.main_drew(now);
         assert!(pace.due(now + ANSWER * 3).is_empty());
+    }
+
+    #[test]
+    fn a_window_is_painted_once_per_callback() {
+        let mut now = Instant::now();
+        let mut pace = Pace::new(MAIN, now);
+        pace.seen(A, now);
+        pace.redraw(A, now);
+        assert_eq!(pace.main_drew(now), [A]);
+        now += FRAME;
+        pace.redraw(MAIN, now);
+        assert!(pace.main_drew(now).is_empty(), "A's callback is out");
+        pace.redraw(A, now);
+        assert_eq!(pace.main_drew(now), [A]);
+    }
+
+    /// Both redraws come together, in either order: one frame paints both.
+    #[test]
+    fn windows_redrawn_together_are_painted_together() {
+        let now = Instant::now();
+        let mut pace = Pace::new(MAIN, now);
+        pace.seen(A, now);
+        pace.redraw(MAIN, now);
+        pace.redraw(A, now);
+        assert_eq!(pace.due(now), [Act::Draw]);
+        assert_eq!(pace.main_drew(now), [A]);
+        assert!(pace.due(now).is_empty());
+    }
+
+    #[test]
+    fn a_window_with_something_new_asks_for_the_main_one() {
+        let now = Instant::now();
+        let mut pace = Pace::new(MAIN, now);
+        pace.seen(A, now);
+        pace.others_want(now);
+        assert!(pace.due(now).is_empty(), "its callback is out");
+        pace.redraw(A, now);
+        assert_eq!(pace.due(now), [Act::Ask]);
+        assert!(pace.due(now).is_empty(), "asked once");
+        pace.redraw(MAIN, now);
+        assert_eq!(pace.main_drew(now), [A]);
+        assert!(!pace.redraw(MAIN, now), "seen all along");
     }
 
     #[test]
     fn with_every_window_hidden_the_logic_ticks_slowly() {
         let (mut pace, mut now) = hidden_main(&[]);
         let acts = run(&mut pace, &mut now, Duration::from_secs(1));
-        let draws = acts.iter().filter(|a| **a == Act::DrawMain).count();
+        let draws = acts.iter().filter(|a| **a == Act::Draw).count();
         assert!((9..=11).contains(&draws), "{draws} ticks in a second");
     }
 
     #[test]
     fn a_seen_window_paces_the_hidden_main_one() {
         let (mut pace, now) = hidden_main(&[A]);
-        assert!(!pace.redraw(A), "seen all along");
-        assert_eq!(pace.due(now), [Act::DrawMain]);
-        pace.main_drew(now);
-        assert!(pace.due(now).is_empty(), "nothing wants a frame");
+        assert_eq!(pace.due(now), [Act::Draw]);
+        assert_eq!(pace.main_drew(now), [A]);
         pace.main_wants(now);
-        assert_eq!(pace.due(now), [Act::AskOthers]);
-        assert!(pace.due(now).is_empty(), "asked once a frame");
-        pace.redraw(A);
-        assert_eq!(pace.due(now), [Act::DrawMain]);
+        assert!(pace.due(now).is_empty(), "not before A's frame is shown");
+        pace.redraw(A, now);
+        assert_eq!(pace.due(now), [Act::Draw]);
     }
 
     #[test]
@@ -338,58 +386,54 @@ mod tests {
         let mut now = Instant::now();
         let mut pace = Pace::new(MAIN, now);
         pace.main_drew(now);
-        assert!(!pace.redraw(A));
-        pace.left_to_main(now);
+        pace.seen(A, now);
+        pace.redraw(A, now);
+        pace.others_want(now);
         let acts = run(&mut pace, &mut now, ANSWER + GRACE);
-        assert_eq!(acts[..2], [Act::Occlude(MAIN, true), Act::DrawMain]);
+        assert_eq!(acts[..3], [Act::Ask, Act::Hide, Act::Draw]);
     }
 
-    /// The round that finds B hidden was also to pace the main window, and A, which had answered it before, is
-    /// hidden by now.
     #[test]
     fn the_logic_goes_on_when_the_last_windows_hide_one_after_the_other() {
         let (mut pace, mut now) = hidden_main(&[A, B]);
-        pace.redraw(A);
-        assert_eq!(pace.due(now), [Act::DrawMain]);
-        pace.main_drew(now);
+        assert_eq!(pace.main_drew(now), [A, B]);
         pace.main_wants(now);
+        pace.redraw(A, now + FRAME);
         let acts = run(&mut pace, &mut now, Duration::from_secs(2));
-        assert!(acts.contains(&Act::Occlude(A, true)), "{acts:?}");
-        assert!(acts.contains(&Act::Occlude(B, true)), "{acts:?}");
-        let draws = acts.iter().filter(|a| **a == Act::DrawMain).count();
+        assert!(pace.are_all_hidden());
+        let draws = acts.iter().filter(|a| **a == Act::Draw).count();
         assert!((10..=20).contains(&draws), "{draws} ticks in two seconds");
     }
 
     #[test]
-    fn a_window_that_does_not_answer_is_hidden_and_comes_back() {
-        let (mut pace, mut now) = hidden_main(&[A, B]);
-        pace.redraw(A);
-        let acts = run(&mut pace, &mut now, ANSWER + GRACE);
-        assert!(acts.contains(&Act::Occlude(B, true)), "{acts:?}");
-        assert!(!acts.contains(&Act::Occlude(A, true)), "{acts:?}");
-        assert!(pace.redraw(B), "it was hidden and is seen again");
-        assert!(!pace.redraw(B));
-    }
-
-    #[test]
-    fn windows_are_asked_only_while_the_main_one_moves() {
-        let mut now = Instant::now();
-        let mut pace = Pace::new(MAIN, now);
-        pace.seen(A);
-        now += ASK_EVERY;
-        for _ in 0..6 {
-            pace.main_drew(now);
-        }
-        assert!(pace.due(now).is_empty(), "as many as an answer makes");
+    fn a_hidden_window_is_drawn_when_it_is_seen_again() {
+        let (mut pace, mut now) = hidden_main(&[A]);
         pace.main_drew(now);
-        assert_eq!(pace.due(now), [Act::AskOthers]);
+        assert!(run(&mut pace, &mut now, ANSWER + GRACE).is_empty());
+        assert!(pace.are_all_hidden());
+        assert!(pace.redraw(A, now));
+        assert_eq!(pace.due(now), [Act::Draw]);
     }
 
     #[test]
-    fn a_hidden_window_told_to_close_counts_as_seen() {
+    fn a_hidden_window_does_not_keep_the_others_busy() {
+        let (mut pace, mut now) = hidden_main(&[A, B]);
+        pace.main_drew(now);
+        pace.redraw(A, now);
+        run(&mut pace, &mut now, ANSWER + GRACE); // B is hidden from here on
+        pace.others_want(now);
+        pace.redraw(A, now);
+        pace.main_drew(now);
+        pace.main_due = None;
+        pace.redraw(A, now);
+        assert!(pace.due(now).is_empty(), "nothing is new");
+    }
+
+    #[test]
+    fn the_hidden_main_window_told_to_close_counts_as_seen() {
         let (mut pace, _) = hidden_main(&[]);
-        assert!(pace.close(MAIN));
+        assert!(pace.close_main());
         assert!(!pace.is_main_hidden());
-        assert!(!pace.close(MAIN));
+        assert!(!pace.close_main());
     }
 }

@@ -258,13 +258,18 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - A main window at rest is found hidden too: a redraw that eframe leaves to the main window's frame counts as a
     wish for that frame.
   - `show_window` in place of `show_viewport_immediate`: a hidden window is neither run nor painted (`Dock` uses it).
-    A window on `show_viewport_immediate` itself goes on too, and is still painted while hidden.
+  - A window is painted again only once the frame callback of its last frame came. On OpenGL (EGL) Mesa's present
+    waits for that callback without a limit, `AutoNoVsync` or not, so painting a window just hidden stopped the event
+    loop until it was seen again, and Hyprland called the app not responding.
+  - A window on `show_viewport_immediate` itself has no such guard: it is painted while hidden, and on OpenGL the app
+    then stands still while the main window is seen.
   - X11, Windows and macOS: `eframe::run_native` as it is.
   - Measured on a headless sway at 60 Hz, frames a second of the main and the other window, before → after: main
     hidden 0 → 57; other hidden 62 of both → 62 of the main one alone; all hidden 0 runs of `logic` → 10, 1 ms of CPU
     a second.
   - Code: `ve_native/src/run.rs`, `pace.rs` (the rules, without winit), `textures.rs`, `window.rs`.
-  - Tests: unit tests there; `ve_native_fixture/tests/it/` on a sway of its own (skipped without sway or a GPU);
+  - Tests: unit tests there; `ve_native_fixture/tests/it/` on a sway of its own (skipped without sway or a GPU), and on
+    a Hyprland nested in it whose windows are tabs of one group (`hyprland/`); on OpenGL and Vulkan;
     `just hidden-windows` prints the rates, plain eframe first.
   - An error of eframe while the app runs is only in the log; `run_native` tells it from a quit by the main window
     that is still open, and returns an error that names the log. No test makes the graphics fail.
