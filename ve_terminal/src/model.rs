@@ -1,27 +1,35 @@
 //! The grid behind the escape codes, and what the program said beside its text (TERM-1).
 
 use std::fmt;
-use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
+use std::sync::Arc;
 
-use alacritty_terminal::event::{Event, EventListener};
+use alacritty_terminal::event::Event;
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::index::Point;
 use alacritty_terminal::term::{Config, Osc52, Term, TermMode};
-use alacritty_terminal::vte::ansi::{NamedColor, Processor, Timeout};
+use alacritty_terminal::vte::ansi::{NamedColor, Processor, Rgb, Timeout};
 
+use self::kept::{Events, Kind};
 use crate::search::Search;
 use crate::snapshot::{self, Ink, Shown, Snapshot};
 use crate::status::{self, CAN, Found, Scan, Status};
 
+mod kept;
+
 /// Most lines kept above the screen.
 pub const SCROLLBACK_MAX: usize = 10_000;
-/// Most reports waiting to be read; later ones are dropped, so a program that floods queries gets no answer to each.
+/// Most answers waiting to be read; later ones are dropped, so a program that floods queries gets no answer to each.
+/// Also most statuses and most notices; of those the oldest are dropped. A title, a bell and a clipboard text wait once
+/// each, the last one.
 pub const ANSWERS_MAX: usize = 64;
 /// Most bytes a program may put on the clipboard at once; a longer text is refused whole.
 pub const CLIPBOARD_MAX: usize = 64 * 1024;
 /// Most snapshots in a row that show the screen from before a synchronized update which gets no more bytes; then the
 /// update is shown unfinished. At 60 frames per second this is about the 150 ms that terminals allow.
 const UPDATE_SNAPSHOTS_MAX: u8 = 10;
+/// Most cells filled by repeats (CSI b) while the terminal is held, and most that wait in a synchronized update: a few
+/// bytes ask for a whole screen of them.
+const REPEATED_MAX: usize = 256 * 1024;
 
 /// The size of the screen in cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,32 +157,14 @@ pub enum Report {
     Notice(String),
 }
 
-/// Takes alacritty's events; the terminal turns them into reports.
-pub(crate) struct Events {
-    sender: SyncSender<Event>,
-}
-
-impl EventListener for Events {
-    fn send_event(&self, event: Event) {
-        // The other events have no report; scrolling alone sends one each, which would fill the queue.
-        let is_told = matches!(
-            event,
-            Event::PtyWrite(_)
-                | Event::Bell
-                | Event::Title(_)
-                | Event::ResetTitle
-                | Event::ClipboardStore(..)
-                | Event::ColorRequest(..)
-                | Event::TextAreaSizeRequest(_)
-        );
-        if !is_told {
-            return;
-        }
-        // A full queue drops the event, as ANSWERS_MAX says; a dropped terminal needs none.
-        match self.sender.try_send(event) {
-            Ok(()) | Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => {}
-        }
-    }
+/// A request whose answer needs the [`ViewFacts`].
+enum Asked {
+    /// The view's colour with this number of alacritty's, written by the function.
+    Color(usize, Arc<dyn Fn(Rgb) -> String + Send + Sync>),
+    /// The size of the screen in pixels.
+    Screen,
+    /// The size of a cell in pixels.
+    Cell,
 }
 
 /// The state of a synchronized update (mode 2026), whose bytes the parser keeps until it ends. alacritty's own type
@@ -184,10 +174,15 @@ struct Update {
     is_open: bool,
     /// Goes up when an update begins or ends, and so whenever the screen may have changed around one.
     changes: u64,
+    /// Goes up when an update begins.
+    begun: u64,
 }
 
 impl Timeout for Update {
     fn set_timeout(&mut self, _duration: std::time::Duration) {
+        if !self.is_open {
+            self.begun = self.begun.wrapping_add(1);
+        }
         self.is_open = true;
         self.changes = self.changes.wrapping_add(1);
     }
@@ -213,14 +208,26 @@ struct Waited {
     snapshots: u8,
 }
 
+/// The repeats that wait in an update.
+#[derive(Clone, Copy, Debug, Default)]
+struct Repeated {
+    /// [`Update::begun`] of that update.
+    begun: u64,
+    /// The cells they fill.
+    cells: usize,
+}
+
 /// A terminal fed with the bytes of a program or a port.
 pub struct Terminal {
     pub(crate) term: Term<Events>,
     pub(crate) search: Search,
     parser: Processor<Update>,
-    events: Receiver<Event>,
-    /// Reports from the end of an update outside [`Self::feed`], for the next one.
+    events: Events,
+    /// Reports that came up outside [`Self::feed`].
     late: Vec<Report>,
+    /// Requests from before the first [`ViewFacts`], at most [`ANSWERS_MAX`].
+    asked: Vec<Asked>,
+    repeated: Repeated,
     scan: Scan,
     access: Access,
     size: Size,
@@ -257,13 +264,15 @@ impl Terminal {
     #[must_use]
     pub fn new(size: Size, access: Access) -> Self {
         let size = size.at_least_one();
-        let (sender, events) = sync_channel(ANSWERS_MAX);
+        let events = Events::default();
         Self {
-            term: Term::new(config(access, SCROLLBACK_MAX), &size, Events { sender }),
+            term: Term::new(config(access, SCROLLBACK_MAX), &size, events.clone()),
             search: Search::default(),
             parser: Processor::new(),
             events,
             late: Vec::new(),
+            asked: Vec::new(),
+            repeated: Repeated::default(),
             scan: Scan::default(),
             access,
             size,
@@ -273,39 +282,94 @@ impl Terminal {
         }
     }
 
-    /// Takes bytes of the program and gives what it said beside its text, at most [`ANSWERS_MAX`] at once.
+    /// Takes bytes of the program and gives what it said beside its text, at most as many of a kind as
+    /// [`ANSWERS_MAX`] says.
     pub fn feed(&mut self, bytes: &[u8]) -> Vec<Report> {
-        let mut reports = std::mem::take(&mut self.late);
+        let mut reports = Vec::new();
         let mut rest = bytes;
         while !rest.is_empty() {
-            let (step, after) = self.scan.step(rest);
-            rest = after;
-            self.parser.advance(&mut self.term, step.pass);
-            self.drain(&mut reports);
-            let said = match step.found {
-                Some(Found::Said(report)) if self.access.status => Some(report),
-                Some(Found::CellSize) => self.cell_size(),
-                Some(Found::TooLong) => {
-                    self.parser.advance(&mut self.term, &[CAN]);
-                    self.drain(&mut reports);
-                    None
-                }
-                Some(Found::Said(_)) | None => None,
-            };
-            add(&mut reports, said);
+            rest = self.feed_some(rest, &mut reports);
         }
         reports
     }
 
+    /// Takes bytes up to a bounded amount of work, adds what the program said to `reports` and gives the bytes that are
+    /// left.
+    pub(crate) fn feed_some<'a>(&mut self, bytes: &'a [u8], reports: &mut Vec<Report>) -> &'a [u8] {
+        add_all(reports, self.take_late());
+        let mut rest = bytes;
+        let mut repeated = 0;
+        while !rest.is_empty() && repeated < REPEATED_MAX {
+            let (step, after) = self.scan.step(rest);
+            rest = after;
+            self.parser.advance(&mut self.term, step.pass);
+            self.drain(reports);
+            match step.found {
+                Some(Found::Repeat(count)) => repeated += self.repeat(count, reports),
+                Some(found) => self.take_found(found, reports),
+                None => {}
+            }
+        }
+        rest
+    }
+
+    /// Does what alacritty does not do for `found`.
+    fn take_found(&mut self, found: Found, reports: &mut Vec<Report>) {
+        let report = match found {
+            Found::Said(report) => self.access.status.then_some(report),
+            // alacritty forgets the title without a word.
+            Found::Reset => self.access.status.then_some(Report::Title(None)),
+            Found::CellSize => self.ask(Asked::Cell),
+            Found::TooLong => {
+                self.parser.advance(&mut self.term, &[CAN]);
+                self.drain(reports);
+                None
+            }
+            Found::CommandEnd | Found::Repeat(_) => None,
+        };
+        add_all(reports, report);
+    }
+
+    /// Repeats the last character `count` times, at most a screen of it, in place of the request that the scan
+    /// withheld. Gives the cells that fills.
+    fn repeat(&mut self, count: u16, reports: &mut Vec<Report>) -> usize {
+        let screen = usize::from(self.size.columns) * usize::from(self.size.rows);
+        let cells = usize::from(count).min(screen);
+        // The parser has the request up to its last byte.
+        self.parser.advance(&mut self.term, &[CAN]);
+        let begun = self.parser.sync_timeout().begun;
+        if self.repeated.begun != begun {
+            self.repeated = Repeated { begun, cells: 0 };
+        }
+        if self.is_updating() {
+            self.repeated.cells += cells;
+            if self.repeated.cells > REPEATED_MAX {
+                self.parser.stop_sync(&mut self.term);
+                self.drain(reports);
+            }
+        }
+        let request = format!("\x1b[{cells}b");
+        self.parser.advance(&mut self.term, request.as_bytes());
+        cells
+    }
+
+    /// Takes the reports that came up outside [`Self::feed`]: from an update that a snapshot ended, and the answers
+    /// that waited for the first [`ViewFacts`]. The next feed gives those that nobody took.
+    #[must_use = "the program waits for the answers in it"]
+    pub fn take_late(&mut self) -> Vec<Report> {
+        std::mem::take(&mut self.late)
+    }
+
     /// Moves alacritty's waiting events into `reports`.
-    fn drain(&self, reports: &mut Vec<Report>) {
-        while let Ok(event) = self.events.try_recv() {
-            add(reports, self.report(event));
+    fn drain(&mut self, reports: &mut Vec<Report>) {
+        for event in self.events.take() {
+            let report = self.report(event);
+            add_all(reports, report);
         }
     }
 
     /// The report for `event`, when the access allows one.
-    fn report(&self, event: Event) -> Option<Report> {
+    fn report(&mut self, event: Event) -> Option<Report> {
         match event {
             Event::PtyWrite(text) => Some(Report::Answer(text.into_bytes())),
             Event::Bell => Some(Report::Bell),
@@ -313,49 +377,61 @@ impl Terminal {
                 Some(Report::Title(Some(status::clean(&title))))
             }
             Event::ResetTitle if self.access.status => Some(Report::Title(None)),
-            Event::ClipboardStore(_, text)
-                if self.access.clipboard && text.len() <= CLIPBOARD_MAX =>
-            {
+            Event::ClipboardStore(_, text) if self.access.clipboard => {
                 let is_kept = |c: &char| !c.is_control() || matches!(c, '\n' | '\r' | '\t');
-                Some(Report::Clipboard(text.chars().filter(is_kept).collect()))
+                let text: String = text.chars().filter(is_kept).collect();
+                (!text.is_empty()).then_some(Report::Clipboard(text))
             }
-            Event::ColorRequest(index, answer) => {
+            Event::ColorRequest(index, write) => {
                 // A colour the program has set itself goes before the view's.
                 let set = self.term.colors()[index];
-                let color = match set {
-                    Some(color) => color,
-                    None => {
-                        let [r, g, b] = self.facts?.color(index)?;
-                        alacritty_terminal::vte::ansi::Rgb { r, g, b }
-                    }
-                };
-                Some(Report::Answer(answer(color).into_bytes()))
+                match set {
+                    Some(color) => Some(Report::Answer(write(color).into_bytes())),
+                    None => self.ask(Asked::Color(index, write)),
+                }
             }
             // Not alacritty's own answer, which multiplies in 16 bits.
-            Event::TextAreaSizeRequest(_) => {
-                let [width, height] = self.facts?.cell_px.map(u32::from);
-                let width = width * u32::from(self.size.columns);
-                let height = height * u32::from(self.size.rows);
-                Some(Report::Answer(
-                    format!("\x1b[4;{height};{width}t").into_bytes(),
-                ))
-            }
+            Event::TextAreaSizeRequest(_) => self.ask(Asked::Screen),
             _ => None,
         }
     }
 
-    /// The answer to the request for the size of a cell.
-    fn cell_size(&self) -> Option<Report> {
-        let [width, height] = self.facts?.cell_px;
-        Some(Report::Answer(
-            format!("\x1b[6;{height};{width}t").into_bytes(),
-        ))
+    /// The answer to `asked`; without a view yet it waits for one.
+    fn ask(&mut self, asked: Asked) -> Option<Report> {
+        if let Some(facts) = self.facts {
+            return self.answer(&facts, &asked);
+        }
+        if self.asked.len() < ANSWERS_MAX {
+            self.asked.push(asked);
+        }
+        None
     }
 
-    /// Tells the terminal how the view shows it. Before that, requests for a colour or a size in pixels get no
-    /// answer.
+    fn answer(&self, facts: &ViewFacts, asked: &Asked) -> Option<Report> {
+        let [width, height] = facts.cell_px.map(u32::from);
+        let text = match asked {
+            Asked::Color(index, write) => {
+                let [r, g, b] = facts.color(*index)?;
+                write(Rgb { r, g, b })
+            }
+            Asked::Screen => {
+                let width = width * u32::from(self.size.columns);
+                let height = height * u32::from(self.size.rows);
+                format!("\x1b[4;{height};{width}t")
+            }
+            Asked::Cell => format!("\x1b[6;{height};{width}t"),
+        };
+        Some(Report::Answer(text.into_bytes()))
+    }
+
+    /// Tells the terminal how the view shows it. Requests for a colour or a size in pixels from before the first call
+    /// are answered now: [`Self::take_late`] has the answers.
     pub fn set_view_facts(&mut self, facts: ViewFacts) {
         self.facts = Some(facts);
+        for asked in std::mem::take(&mut self.asked) {
+            let answer = self.answer(&facts, &asked);
+            add_all(&mut self.late, answer);
+        }
     }
 
     /// Changes the size of the screen; the text reflows.
@@ -399,7 +475,7 @@ impl Terminal {
             self.term.set_options(config(self.access, 0));
             self.term.set_options(config(self.access, SCROLLBACK_MAX));
             // Each change of the options tells the title again.
-            self.events.try_iter().for_each(drop);
+            drop(self.events.take());
             return;
         }
         self.term.selection = None;
@@ -463,10 +539,10 @@ impl Terminal {
     }
 }
 
-/// Adds `report` while there is room.
-fn add(reports: &mut Vec<Report>, report: Option<Report>) {
-    if reports.len() < ANSWERS_MAX {
-        reports.extend(report);
+/// Adds `more` to `reports`, bounded per kind.
+pub(crate) fn add_all(reports: &mut Vec<Report>, more: impl IntoIterator<Item = Report>) {
+    for report in more {
+        kept::push(reports, report, Kind::of_report);
     }
 }
 

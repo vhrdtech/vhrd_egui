@@ -1,5 +1,6 @@
 //! What a program says it is doing: OSC 7501 and OSC 9, which alacritty's parser drops (TERM-1). The same scan bounds
-//! the sequences that parser keeps whole, and finds the one size request it does not know.
+//! the sequences that parser keeps whole and the characters it repeats, and finds the one size request it does not
+//! know.
 
 use base64::Engine as _;
 use base64::alphabet;
@@ -63,6 +64,12 @@ pub(crate) enum Found {
     CellSize,
     /// A command over [`OSC_MAX`]: the parser needs a [`CAN`] after this step.
     TooLong,
+    /// The end of any other command: its answer comes before what the next one changes.
+    CommandEnd,
+    /// The request to repeat the last character so often (CSI b). Its last byte is withheld from the parser.
+    Repeat(u16),
+    /// The reset of the whole terminal (ESC c).
+    Reset,
 }
 
 /// A piece of the bytes, cut where the scan found something, so that answers keep the order of their requests.
@@ -90,6 +97,29 @@ enum State {
     Skipped,
 }
 
+/// The first parameter of a control sequence, counted as alacritty's parser counts it.
+#[derive(Clone, Copy, Debug, Default)]
+struct First {
+    number: u16,
+    is_over: bool,
+    /// The sequence has a mark that gives its last byte another meaning.
+    is_marked: bool,
+}
+
+impl First {
+    fn take(&mut self, byte: u8) {
+        match byte {
+            b'0'..=b'9' if !self.is_over => {
+                let digit = u16::from(byte - b'0');
+                self.number = self.number.saturating_mul(10).saturating_add(digit);
+            }
+            b':' | b';' => self.is_over = true,
+            b' '..=b'/' | b'<'..=b'?' => self.is_marked = true,
+            _ => {}
+        }
+    }
+}
+
 /// Finds the sequences in bytes that arrive cut anywhere.
 #[derive(Debug, Default)]
 pub(crate) struct Scan {
@@ -98,6 +128,7 @@ pub(crate) struct Scan {
     open: Vec<u8>,
     /// How many bytes the command has, also those not kept.
     length: usize,
+    first: First,
 }
 
 impl Scan {
@@ -106,7 +137,9 @@ impl Scan {
         let bytes = self.skip(bytes);
         for (at, byte) in (1..).zip(bytes) {
             if let Some(found) = self.take(*byte) {
-                let (pass, rest) = bytes.split_at(at);
+                let (_, rest) = bytes.split_at(at);
+                let withheld = usize::from(matches!(found, Found::Repeat(_)));
+                let (pass, _) = bytes.split_at(at - withheld);
                 let found = Some(found);
                 return (Step { pass, found }, rest);
             }
@@ -159,6 +192,7 @@ impl Scan {
         self.state = state;
         self.open.clear();
         self.length = 0;
+        self.first = First::default();
     }
 
     fn after_escape(&mut self, byte: u8, ends_command: bool) -> Option<Found> {
@@ -166,6 +200,10 @@ impl Scan {
             b'[' => self.begin(State::Control),
             b']' => self.begin(State::Command),
             b'\\' if ends_command => return self.end_command(),
+            b'c' => {
+                self.state = State::Text;
+                return Some(Found::Reset);
+            }
             ESC => self.escape(false),
             CAN | SUB | b' '..=b'~' => self.state = State::Text,
             // alacritty's parser stays after the ESC, too.
@@ -178,21 +216,42 @@ impl Scan {
         match byte {
             ESC => self.escape(false),
             CAN | SUB => self.state = State::Text,
-            b' '..=b'?' if self.open.len() < PARAMETERS_MAX => self.open.push(byte),
+            b' '..=b'?' => {
+                self.first.take(byte);
+                if self.open.len() < PARAMETERS_MAX {
+                    self.open.push(byte);
+                }
+            }
             b'@'..=b'~' => {
                 self.state = State::Text;
-                return (byte == b't' && self.open == b"16").then_some(Found::CellSize);
+                return self.end_control(byte);
             }
             _ => {}
         }
         None
     }
 
+    /// What the control sequence is that ends with `last`.
+    fn end_control(&self, last: u8) -> Option<Found> {
+        match last {
+            b't' if self.open == b"16" => Some(Found::CellSize),
+            b'b' if !self.first.is_marked => Some(Found::Repeat(self.first.number.max(1))),
+            _ => None,
+        }
+    }
+
     fn in_command(&mut self, byte: u8) -> Option<Found> {
         match byte {
-            BEL => return self.end_command(),
-            ESC => self.escape(true),
-            CAN | SUB => self.state = State::Text,
+            BEL => return self.end_command().or(Some(Found::CommandEnd)),
+            // alacritty's parser carries the command out at each of these, whatever comes next.
+            ESC => {
+                self.escape(true);
+                return Some(Found::CommandEnd);
+            }
+            CAN | SUB => {
+                self.state = State::Text;
+                return Some(Found::CommandEnd);
+            }
             _ => {
                 self.length += 1;
                 if self.length > OSC_MAX {
@@ -271,9 +330,20 @@ fn phase(value: &str) -> Option<Phase> {
     })
 }
 
-/// `text` without control characters, at most [`TEXT_MAX`] characters of it.
+/// Whether `c` has no width and may make a text read other than it is: zero-width signs and those that turn the
+/// direction of the text.
+fn is_hidden_sign(c: char) -> bool {
+    matches!(
+        c,
+        '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}'
+    )
+}
+
+/// `text` without control characters and hidden signs, at most [`TEXT_MAX`] characters of it.
 pub(crate) fn clean(text: &str) -> String {
-    let kept = text.chars().filter(|c| !c.is_control());
+    let kept = text
+        .chars()
+        .filter(|c| !c.is_control() && !is_hidden_sign(*c));
     kept.take(TEXT_MAX).collect()
 }
 
@@ -281,13 +351,13 @@ pub(crate) fn clean(text: &str) -> String {
 mod tests {
     use super::*;
 
-    /// All that `scan` finds in `bytes`, and what it passes on.
+    /// All that `scan` finds in `bytes` but the ends of other commands, and what it passes on.
     fn run(scan: &mut Scan, mut bytes: &[u8]) -> (Vec<Found>, Vec<u8>) {
         let (mut found, mut passed) = (Vec::new(), Vec::new());
         while !bytes.is_empty() {
             let (step, rest) = scan.step(bytes);
             passed.extend_from_slice(step.pass);
-            found.extend(step.found);
+            found.extend(step.found.filter(|found| *found != Found::CommandEnd));
             bytes = rest;
         }
         (found, passed)
@@ -449,5 +519,46 @@ mod tests {
     fn only_the_cell_size_request_is_found_among_control_sequences() {
         assert_eq!(found(b"\x1b[16t"), [Found::CellSize]);
         assert_eq!(found(b"\x1b[14t\x1b[116t\x1b[1600t\x1b[16m16t"), []);
+    }
+    #[test]
+    fn a_repeat_is_counted_wherever_it_is_cut() {
+        let bytes = b"a\x1b[65535b";
+        for cut in 0..=bytes.len() {
+            let (first, second) = bytes.split_at(cut);
+            let mut scan = Scan::default();
+            let (mut all, mut passed) = run(&mut scan, first);
+            let (more, rest) = run(&mut scan, second);
+            all.extend(more);
+            passed.extend(rest);
+            assert_eq!(all, [Found::Repeat(65535)], "cut at {cut}");
+            assert_eq!(passed, b"a\x1b[65535", "cut at {cut}");
+        }
+        let counts = [
+            ("", 1),
+            ("0", 1),
+            ("007;9", 7),
+            (";9", 1),
+            ("99999999", 65535),
+        ];
+        for (count, expected) in counts {
+            let bytes = format!("\x1b[{count}b");
+            assert_eq!(found(bytes.as_bytes()), [Found::Repeat(expected)]);
+        }
+        assert_eq!(found(b"\x1b[?5b\x1b[5 b\x1b[5mb"), []);
+    }
+
+    #[test]
+    fn a_step_ends_with_each_command() {
+        let bytes: &[u8] = b"\x1b]11;?\x07\x1b]11;#000000\x07";
+        let (step, rest) = Scan::default().step(bytes);
+        assert_eq!(step.pass, b"\x1b]11;?\x07");
+        assert_eq!(step.found, Some(Found::CommandEnd));
+        assert_eq!(rest, b"\x1b]11;#000000\x07");
+    }
+
+    #[test]
+    fn texts_lose_signs_that_hide_or_turn_them() {
+        assert_eq!(clean("a\u{202e}b"), "ab");
+        assert_eq!(clean("\u{feff}a\u{200b}\u{2066}b\u{2069}"), "ab");
     }
 }
