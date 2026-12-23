@@ -10,6 +10,7 @@ use ve_theme::{Tokens, typography};
 
 mod design;
 mod device;
+mod diagram;
 mod panel;
 mod tooltip;
 

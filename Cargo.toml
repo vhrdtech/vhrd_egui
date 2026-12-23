@@ -42,6 +42,7 @@ members = [
     "ve_settings",
     "ve_bits",
     "ve_device",
+    "ve_diagram",
     "ve_graph",
     "ve_demo",
     "ve_i18n",

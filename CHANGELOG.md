@@ -10,6 +10,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_shell`: `ShellOutput::quit_cancelled`, the frame the person cancels the quit dialog (WID-9).
 - `ve_app`: each owner keeps its own tile layout: `Shell::show_owner`, `owner`, `owners`, `close_owner` (WID-20).
 - `ve_app`: `Shell::reveal_widget` brings an open widget's tab forward and says whose page holds it (WID-21).
+- `ve_graph`: `canvas`, its camera, calm hover and overlay for other canvases to stand on (GRAPH-7).
+- `ve_diagram`: a new crate, layered diagrams with rows, ports, nested frames, folding and edges around nodes (DIAG-1, DIAG-2).
+- `ve_diagram`: `DiagramView` with pan, zoom, selection, highlight and switches in edges (DIAG-3).
+- `ve_diagram`: `to_svg` exports the picture as drawn (DIAG-4).
+- `ve_device`: `Flow::tint`, and `State::is_dim`, `word` and `why` are public (DIAG-3).
+- `ve_demo`: a page of the layered diagram, and one in the style book (DIAG-5).
 
 ### Changed
 

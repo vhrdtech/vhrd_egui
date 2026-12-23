@@ -1,0 +1,22 @@
+[package]
+name = "ve_diagram"
+description = "A layered diagram for egui: boxes with rows and ports in nested frames, right-angled edges that keep clear of them, and SVG export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+egui.workspace = true
+ve_theme = { path = "../ve_theme", version = "0.80", default-features = false }
+# a state looks as on a device panel
+ve_device = { path = "../ve_device", version = "0.80" }
+# the camera, the calm hover and the overlay of a graph's canvas; node ids
+ve_graph = { path = "../ve_graph", version = "0.80" }
+ve_i18n = { path = "../ve_i18n", version = "0.80" }
+
+[lints]
+workspace = true
