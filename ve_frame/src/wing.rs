@@ -158,10 +158,10 @@ impl<W> DockWindows<W> {
             let mut shared = self.lock();
             for slot in slots {
                 let viewport = slot.frame.placement.viewport;
-                if !shared.posts.contains_key(&viewport) {
-                    shared.posts.insert(viewport, Post::default());
+                shared.posts.entry(viewport).or_insert_with(|| {
                     opened.push(viewport);
-                }
+                    Post::default()
+                });
                 wakes.extend(shared.leave_for(slot, false).wake);
             }
         }

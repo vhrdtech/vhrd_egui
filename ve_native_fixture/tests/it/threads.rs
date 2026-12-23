@@ -36,6 +36,84 @@ fn a_slow_window_does_not_slow_another_on_vulkan() {
     slow_neighbour("vulkan");
 }
 
+/// A resize makes winit let a redraw go while the window's ui still runs, before it knows of the frame that ui will
+/// present. Hidden by then, a window that paints on that redraw waits for the compositor for good, holding wgpu's OpenGL
+/// lock, and the next frame of the main window panics.
+#[test]
+fn a_window_resized_as_it_hides_does_not_block_opengl() {
+    need!();
+    let app = App::start_with(&["--threads", "--slow", "300"], "gl");
+    let sway = |command: &str| {
+        let (ok, text) = app.bed.msg(&[&format!("[title=\"^other 1$\"] {command}")]);
+        assert!(ok, "{command}: {text}");
+    };
+    sway("floating enable");
+    app.until("slow", |r| {
+        (LIVELY..PACED).contains(&r.main) && (1.0..4.0).contains(&r.other)
+    });
+    for round in 0..3 {
+        let drawn = app.total("other");
+        // just after a pass began, so both land inside its 300 ms
+        wait_for("a pass", || (app.total("other") > drawn).then_some(()));
+        sway(&format!("resize set {} 300", 400 + 20 * round));
+        sway("move container to workspace 2");
+        app.until("hidden", |r| {
+            (LIVELY..PACED).contains(&r.main) && r.other == 0.0
+        });
+        sway("move container to workspace 1");
+        app.until("back", |r| {
+            (LIVELY..PACED).contains(&r.main) && r.other > 1.0
+        });
+    }
+}
+
+/// A shell whose second OS window is slow: the main one keeps its rate, a widget opens beside the slow one there, and
+/// closing the window closes both.
+fn shell_apart(backend: &str) {
+    need!();
+    let args = ["--threads", "--shell", "--slow", "50"];
+    let mut app = App::on(Sway::start(), &args, backend);
+    app.wait_window(SHELL_WINDOW);
+    app.until("a slow widget", |r| {
+        (LIVELY..PACED).contains(&r.main) && (10.0..21.0).contains(&r.other)
+    });
+    app.pops.write_all(b"\n").expect("the app reads its input");
+    wait_for("the widget beside it", || {
+        (app.total("typed") > 0.0 && app.total("keys") == 3.0).then_some(())
+    });
+    app.bed.send("main", 2);
+    app.until("main hidden", |r| {
+        r.main == 0.0 && (10.0..21.0).contains(&r.other)
+    });
+    let (ok, text) = app
+        .bed
+        .msg(&[&format!("[title=\"^{SHELL_WINDOW}$\"] kill")]);
+    assert!(ok, "{text}");
+    wait_for("the window's end", || {
+        (!app.bed.windows().contains(SHELL_WINDOW)).then_some(())
+    });
+    app.bed.send("main", 1);
+    wait_for("its widgets' end", || {
+        (app.total("keys") == 1.0).then_some(())
+    });
+    app.until("alone", |r| {
+        (LIVELY..PACED).contains(&r.main) && r.other == 0.0
+    });
+}
+
+/// The title of the shell's second window.
+const SHELL_WINDOW: &str = "main · Window 2";
+
+#[test]
+fn a_slow_widget_in_a_shells_window_does_not_slow_the_main_one_on_opengl() {
+    shell_apart("gl");
+}
+
+#[test]
+fn a_slow_widget_in_a_shells_window_does_not_slow_the_main_one_on_vulkan() {
+    shell_apart("vulkan");
+}
+
 #[test]
 fn a_closed_window_opens_again_with_every_window_hidden() {
     need!();

@@ -288,8 +288,9 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     can wait for the compositor while it holds the OpenGL context, and wgpu panics in another window after 1 s.
   - ✅ `ve_app::Shell` and `ve_frame::Dock` on it (WID-24, FRM-26).
   - 📋 The demo on it. Until then its windows are drawn in the main one's frame.
-  - Tests: `ve_native_fixture` runs PLT-24's on each loop, and a slow neighbour, opening again, typing, pasting and a
-    screen reader on threads.
+  - ✅ `ve_native::render_state(ctx)`: the GPU of the window a context draws, for a widget that came from another one.
+  - Tests: `ve_native_fixture` runs PLT-24's on each loop, and a slow neighbour, opening again, typing, pasting, a
+    screen reader and a resize while hiding on threads.
 
 ## Widgets (`WID`)
 
@@ -486,7 +487,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - A busy widget keeps its window, and that window says why. At the app's end each window saves its own part.
   - The other windows take the main one's fonts, styles, tokens, theme and zoom (`ve_theme::copy_look`).
   - 📋 Left: pinch, shortcuts, the frame readout and the recorder in other windows; the demo and the app template on it.
-  - Code: `ve_app/src/windows.rs`. Tests: `ve_app/tests/ui/windows.rs`.
+  - Code: `ve_app/src/windows.rs`. Tests: `ve_app/tests/ui/windows.rs`; on threads, with a slow widget in the second
+    window, `ve_native_fixture` (`src/shell.rs`).
 
 ## Dashboard building blocks (`DASH`)
 

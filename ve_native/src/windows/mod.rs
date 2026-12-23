@@ -14,6 +14,8 @@ use eframe::Storage;
 use eframe::egui_wgpu::RenderState;
 use egui::{Context, RawInput, Ui, ViewportBuilder, ViewportCommand, ViewportId, Visuals};
 
+#[cfg(feature = "wgpu")]
+mod gpu;
 mod hosted;
 #[cfg(all(
     feature = "wgpu",
@@ -22,6 +24,8 @@ mod hosted;
 ))]
 mod threads;
 
+#[cfg(feature = "wgpu")]
+pub use gpu::render_state;
 pub use hosted::app_creator;
 
 /// Why an app could not be made.

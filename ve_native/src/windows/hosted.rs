@@ -24,20 +24,24 @@ pub fn app_creator<'a>(
             asked: Mutex::default(),
         };
         let windows = Windows::new(ctx.clone(), host);
+        #[cfg(feature = "wgpu")]
+        super::gpu::keep(&ctx, cc.wgpu_render_state.clone());
         let app = make(&WindowCx {
-            egui_ctx: ctx,
+            egui_ctx: ctx.clone(),
             key: WindowKey::MAIN,
             windows: windows.clone(),
             storage: cc.storage,
             #[cfg(feature = "wgpu")]
             render_state: cc.wgpu_render_state.clone(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
             winit_window: cc.winit_window().cloned(),
         })?;
         Ok(Box::new(Hosted {
             app,
             others: Vec::new(),
             windows,
+            #[cfg(feature = "wgpu")]
+            ctx,
             #[cfg(feature = "wgpu")]
             render_state: cc.wgpu_render_state.clone(),
         }))
@@ -54,6 +58,8 @@ struct Hosted {
     app: Box<dyn WindowApp>,
     others: Vec<Other>,
     windows: Windows,
+    #[cfg(feature = "wgpu")]
+    ctx: Context,
     #[cfg(feature = "wgpu")]
     render_state: Option<eframe::egui_wgpu::RenderState>,
 }
@@ -182,6 +188,8 @@ impl Drop for Hosted {
             other.app.on_exit();
         }
         self.app.on_exit();
+        #[cfg(feature = "wgpu")]
+        super::gpu::forget(&self.ctx);
     }
 }
 

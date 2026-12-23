@@ -47,6 +47,8 @@ pub use ime::ImeEchoFilter;
 #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
 pub use run::run_native;
 pub use window::show_window;
+#[cfg(all(feature = "windows", feature = "wgpu"))]
+pub use windows::render_state;
 #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
 pub use windows::run_windows;
 #[cfg(feature = "windows")]

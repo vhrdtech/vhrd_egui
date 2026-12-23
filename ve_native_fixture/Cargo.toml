@@ -17,6 +17,13 @@ eframe = { workspace = true, features = ["default_fonts", "wgpu", "wayland"] }
 log.workspace = true
 ve_native = { path = "../ve_native", version = "0.82", default-features = false, features = ["accesskit", "persistence", "wgpu"] }
 
+# a shell whose other OS window has a thread of its own (WID-24)
+serde.workspace = true
+serde_json.workspace = true
+typetag.workspace = true
+ve_app = { path = "../ve_app", version = "0.82" }
+ve_basics = { path = "../ve_basics", version = "0.82" }
+
 [dev-dependencies]
 tempfile.workspace = true
 # the accessibility bus a screen reader reads, played by the test; the version accesskit already brings

@@ -56,6 +56,8 @@ struct Other {
 
 impl WindowApp for Other {
     fn ui(&mut self, ui: &mut egui::Ui, _window: &mut WindowFrame<'_>) {
+        let gpu = ve_native::render_state(ui.ctx());
+        assert!(gpu.is_some(), "a context leads to its window's GPU");
         let passes = self.counts.other.fetch_add(1, Relaxed);
         let pressed = |e: &egui::Event| matches!(e, egui::Event::Key { pressed: true, .. });
         let keys = ui.input(|i| i.events.iter().filter(|e| pressed(e)).count());

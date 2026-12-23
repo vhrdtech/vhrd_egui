@@ -21,6 +21,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_frame`: `Dock::share` and `DockWindows`, a dock per OS window; `Moves::leave` with a reason (FRM-26).
 - `ve_theme`: `copy_look` gives an egui context the look of another (WID-24).
 - `ve_native`: feature `windows`, the windows' API without a renderer (PLT-25).
+- `ve_native::render_state` finds the GPU of a context's window, for a widget that moved there (PLT-25).
 
 ### Changed
 

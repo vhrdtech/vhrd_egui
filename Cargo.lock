@@ -4936,7 +4936,12 @@ version = "0.82.0"
 dependencies = [
  "eframe",
  "log",
+ "serde",
+ "serde_json",
  "tempfile",
+ "typetag",
+ "ve_app",
+ "ve_basics",
  "ve_native",
  "zbus",
 ]

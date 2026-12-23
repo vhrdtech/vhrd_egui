@@ -89,6 +89,7 @@ pub(super) fn run(
     let result = Running::new(parts, make).map(|running| running.go(inbox));
     // whoever still holds the context wakes nobody
     ctx.set_request_repaint_callback(|_| {});
+    super::super::gpu::forget(&ctx);
     result
 }
 
@@ -114,6 +115,7 @@ impl Running {
         let storage = parts.store.as_ref().map(|s| s as &dyn Storage);
         #[cfg(not(feature = "persistence"))]
         let storage = None;
+        super::super::gpu::keep(&parts.ctx, Some(painter.render_state.clone()));
         let app = make(&WindowCx {
             egui_ctx: parts.ctx.clone(),
             key: parts.key,

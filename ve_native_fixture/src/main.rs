@@ -2,7 +2,8 @@
 //!
 //! `two_windows [--threads | --hosted | --eframe] [--immediate] [--windows N] [--main-rests] [--slow MS]`: `--threads`
 //! runs on `ve_native::run_windows`, `--hosted` the same app inside eframe (`windows.rs`); in these the ui of the other
-//! windows takes `--slow` milliseconds and a line with a number opens that window (again). `--eframe` runs on `eframe::run_native`
+//! windows takes `--slow` milliseconds and a line with a number opens that window (again); with `--shell` they show a
+//! `ve_app::Shell` instead (`shell.rs`). `--eframe` runs on `eframe::run_native`
 //! instead of `ve_native::run_native`; `--immediate` shows the other windows with egui's own
 //! `show_viewport_immediate`, as a library without `ve_native` does; with `--main-rests` only the other windows ask
 //! for frames and no thread sends. A line on stdin pops out one more window. A window told to close goes. Every 100 ms
@@ -18,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
+mod shell;
 mod windows;
 
 #[derive(Default)]
@@ -164,7 +166,11 @@ fn main() -> eframe::Result {
             main_rests,
             slow: Duration::from_millis(number("--slow").unwrap_or(0)),
         };
-        let make = move |cx: &ve_native::WindowCx<'_>| Ok(crate::windows::make(cx, args, counts));
+        let with_shell = std::env::args().any(|a| a == "--shell");
+        let make = move |cx: &ve_native::WindowCx<'_>| match with_shell {
+            true => shell::make(cx, args.slow, counts),
+            false => Ok(windows::make(cx, args, counts)),
+        };
         return if on_threads {
             ve_native::run_windows("two_windows", options, make)
         } else {
