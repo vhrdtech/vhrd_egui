@@ -155,6 +155,8 @@ fn the_board_is_drawn_by_the_gpu_in_every_window() {
     let _english = crate::LANGUAGE.lock();
     let mut h = Harness::builder()
         .with_size(vec2(1100.0, 700.0))
+        // the default renderer gives eframe no GPU
+        .wgpu()
         .build_eframe(|cc| {
             Host::new(cc, |window| {
                 let options = fixed().default_layout(|| Layout::Widget(Box::new(Board::default())));

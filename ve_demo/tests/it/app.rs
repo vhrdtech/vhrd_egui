@@ -4,9 +4,11 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use egui::{Event, ImeEvent, RawInput, ViewportCommand, ViewportId, vec2};
+use egui::{Context, Event, FullOutput, ImeEvent, Plugin, RawInput, ViewportCommand, vec2};
 use egui_kittest::Harness;
 use ve_app::ShellOptions;
 use ve_app::ve_shell::RehearsalSettings;
@@ -75,6 +77,23 @@ fn each_stall_reaches_the_sink_once() {
     assert_eq!(*seen.borrow(), logged);
 }
 
+/// Counts how often a window was asked to close, in the frames the harness runs while it is built too.
+struct Closes(Arc<AtomicUsize>);
+
+impl Plugin for Closes {
+    fn debug_name(&self) -> &'static str {
+        "ve_demo::tests::Closes"
+    }
+
+    fn output_hook(&mut self, _ctx: &Context, output: &mut FullOutput) {
+        let commands = output.viewport_output.values().flat_map(|w| &w.commands);
+        let closes = commands
+            .filter(|c| matches!(c, ViewportCommand::Close))
+            .count();
+        self.0.fetch_add(closes, Ordering::Relaxed);
+    }
+}
+
 #[test]
 fn a_rehearsal_reports_its_outcome_and_closes_the_window() {
     let mut options = fixed();
@@ -85,18 +104,26 @@ fn a_rehearsal_reports_its_outcome_and_closes_the_window() {
     };
     let reported: Rc<RefCell<Vec<String>>> = Rc::default();
     let report = Rc::clone(&reported);
-    let mut h = host(options, Some(Key::Bits), None, move |app| {
-        app.rehearse_swap(Box::new(move |o| report.borrow_mut().push(o.to_string())))
-    });
+    let closes = Arc::new(AtomicUsize::new(0));
+    let counted = Closes(Arc::clone(&closes));
+    let mut h = Harness::builder()
+        .with_size(vec2(1400.0, 900.0))
+        .build_eframe(move |cc| {
+            cc.egui_ctx.add_plugin(counted);
+            Host::new(cc, move |window| {
+                App::with_options(window, options, Some(Key::Bits), no_socket()).rehearse_swap(
+                    Box::new(move |o| report.borrow_mut().push(o.to_string())),
+                )
+            })
+        });
     let deadline = Instant::now() + Duration::from_secs(30);
     while reported.borrow().is_empty() {
         assert!(Instant::now() < deadline, "the rehearsal never answered");
         std::thread::yield_now();
         h.step();
     }
-    let window = &h.output().viewport_output[&ViewportId::ROOT];
-    assert!(window.commands.contains(&ViewportCommand::Close));
     h.run_steps(4);
+    assert_eq!(closes.load(Ordering::Relaxed), 1);
     let reported = reported.borrow();
     assert_eq!(reported.len(), 1, "once: {reported:?}");
     assert!(reported[0].contains("refused"), "{reported:?}");
