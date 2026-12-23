@@ -592,9 +592,7 @@ impl Shell {
         }
         let repaint = RepaintOwner::new(ctx);
         let frames = WindowFrames::new(&perf, options.process.clone(), repaint.repainter());
-        let session = options
-            .session
-            .unwrap_or_else(ve_native::Session::detect);
+        let session = options.session.unwrap_or_else(ve_native::Session::detect);
         Self {
             options,
             state,
@@ -716,8 +714,8 @@ impl Shell {
             // Each before the next, which may be the same key again.
             let fired = self.run_fired(ctx, body, anchor);
             self.keep_fired(fired);
-            is_wanted |= matches!(id, SETTINGS | ABOUT | DEBUG)
-                || (id == QUIT && self.close.is_asking());
+            is_wanted |=
+                matches!(id, SETTINGS | ABOUT | DEBUG) || (id == QUIT && self.close.is_asking());
         }
         // What they switched is checked in the other windows' palettes, also while this one draws nothing.
         self.sync_actions(ctx);

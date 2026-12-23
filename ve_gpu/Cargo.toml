@@ -21,13 +21,13 @@ egui.workspace = true
 egui-wgpu.workspace = true
 bytemuck = { version = "1.25", features = ["derive"] }
 log.workspace = true
-# the renderer's buffers are a part of the trim registry (BAS-13)
-ve_basics = { path = "../ve_basics", version = "0.82" }
 ve_alloc_count = { path = "../ve_alloc_count", version = "0.82", optional = true }
 
-# The headless harness blocks on wgpu's adapter and device requests; native only.
+# Native only: the headless harness blocks on wgpu's adapter and device requests, and the renderer's buffers are a
+# part of the trim registry (BAS-13).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = "1"
+ve_basics = { path = "../ve_basics", version = "0.82" }
 
 # egui-wgpu comes without a backend, and wgpu does not compile on the web without one (GPU-9). Shaders are WGSL.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

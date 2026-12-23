@@ -209,10 +209,9 @@ impl WindowRecorder {
         heard.keep(&mut stalls, self.frames.0.process.stalls_kept);
         let is_told = |f: &Focused| f.window == self.window;
         if is_focused {
-            let is_same = heard
-                .focused
-                .as_ref()
-                .is_some_and(|f| is_told(f) && reads_same(&f.shown, &shown) && f.title == self.title);
+            let is_same = heard.focused.as_ref().is_some_and(|f| {
+                is_told(f) && reads_same(&f.shown, &shown) && f.title == self.title
+            });
             if !is_same {
                 heard.focused = Some(Focused {
                     window: self.window,

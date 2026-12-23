@@ -28,7 +28,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_view3d`: `View3d::moved` takes a view to another window with its scene, camera and selection (V3D-1).
 - `ve_os`: `Hyprland::windows` lists every window of the process; `Window` has `address` and `title` (OS-5).
 - `ve_app`: a trackpad pinch zooms in every OS window, only the one it is over (PLT-21).
-- `ve_app`: the shell's keys work in every OS window; palette, Settings and About open in the main one (WID-24).
+- `ve_app`: the shell's keys work in every OS window; the palette opens there, Settings and About in the main one (WID-24).
 - `ve_native`: `WindowFrame::refresh_hz`, the refresh rate of the window's monitor (PLT-25).
 - `ve_shell`: `WindowRecorder` gives each OS window a frame recorder; readout and stall log name it (CHR-28).
 - `ve_basics`: `share_hover_links` lights hover partners across windows (WID-24).

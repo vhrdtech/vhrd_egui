@@ -489,7 +489,9 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - A busy widget keeps its window, and that window says why. At the app's end each window saves its own part.
   - The other windows take the main one's fonts, styles, tokens, theme and zoom (`ve_theme::copy_look`).
   - The shell's keys work in every window and run in the main one, also while it is hidden: `Shell::take_fired`
-    (`ve_shell/src/shortcuts.rs`). The palette, Settings and About open in the main window.
+    (`ve_shell/src/shortcuts.rs`). The palette opens in the window that asked, without the
+    app's own groups. Settings, About and Debug open in the main window; on Wayland it asks for attention and the
+    asking window says so.
   - Each window has a frame recorder; the readout shows the focused window's, the stall log has all
     (`ve_shell/src/window_frames.rs`, CHR-28).
   - Hover partners light up across windows (`ve_basics::share_hover_links`); a trim's report counts every window.
