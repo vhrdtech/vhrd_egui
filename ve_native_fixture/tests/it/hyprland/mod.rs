@@ -122,7 +122,7 @@ impl Bed for Hyprland {
 }
 
 /// Pops a window out of an app whose window is a tab, and switches the tabs back and forth.
-fn switch_tabs(backend: &str) {
+pub(super) fn switch_tabs(args: &[&str], backend: &str) {
     let bed = match Hyprland::start() {
         Ok(bed) => bed,
         Err(what) => {
@@ -130,7 +130,7 @@ fn switch_tabs(backend: &str) {
             return;
         }
     };
-    let mut app = App::on(bed, &["--windows", "0"], backend);
+    let mut app = App::on(bed, &[args, &["--windows", "0"]].concat(), backend);
     let paced = |rate: f64| (LIVELY..PACED).contains(&rate);
     let main_seen = |r: &Rates| paced(r.main) && r.other == 0.0 && r.took > LIVELY;
     let other_seen = |r: &Rates| paced(r.other) && r.took > LIVELY;
@@ -145,14 +145,4 @@ fn switch_tabs(backend: &str) {
         app.bed.dispatch("hl.dsp.group.next()");
         app.until("tab of other", other_seen);
     }
-}
-
-#[test]
-fn tabs_of_one_group_go_on_when_switched_on_opengl() {
-    switch_tabs("gl");
-}
-
-#[test]
-fn tabs_of_one_group_go_on_when_switched_on_vulkan() {
-    switch_tabs("vulkan");
 }

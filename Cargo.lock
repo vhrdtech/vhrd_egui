@@ -4829,7 +4829,10 @@ version = "0.82.0"
 dependencies = [
  "eframe",
  "egui",
+ "egui-winit",
  "log",
+ "pollster",
+ "ron",
  "winit",
 ]
 
@@ -4838,8 +4841,10 @@ name = "ve_native_fixture"
 version = "0.82.0"
 dependencies = [
  "eframe",
+ "log",
  "tempfile",
  "ve_native",
+ "zbus",
 ]
 
 [[package]]

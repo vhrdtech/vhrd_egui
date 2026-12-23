@@ -161,8 +161,10 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu) and
   the event loop (`run_native` in `run.rs`, its rules in `pace.rs`: hidden windows neither freeze the others nor
   cost anything; `show_window` for the app's other windows). Apps and examples use both, never
-  `NativeOptions::default()`, `eframe::run_native` or `show_viewport_immediate`. `ve_native_fixture/` is its test-only
-  app of two windows, with the tests on a headless sway of their own.
+  `NativeOptions::default()`, `eframe::run_native` or `show_viewport_immediate`. `run_windows` (`windows/`) is the loop
+  of windows that do not wait for each other: `WindowApp`, `Windows`; a thread per window on Wayland (`threads/`:
+  `window.rs`, its rules in `pace.rs`, `painter.rs`, `store.rs`), eframe elsewhere (`hosted.rs`). `ve_native_fixture/`
+  is its test-only app of two windows, with the tests on a headless sway of their own.
 - `ve_os/` — process and OS facts from procfs, egui only behind the feature `egui`: UI-thread faults (`stat.rs`),
   VmRSS / VmSwap (`status.rs`), mappings (`smaps.rs`), the own cgroup and `memory.reclaim` (`cgroup.rs`), the swap
   rehearsal (`rehearse.rs`), the sampler of `watch` (`watch.rs`), PSI averages and triggers (`psi/`), the prefetch

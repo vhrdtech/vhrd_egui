@@ -11,11 +11,11 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 /// How long a redraw may take to come before its window counts as hidden: some frames of a slow display.
-const ANSWER: Duration = Duration::from_millis(150);
+pub(crate) const ANSWER: Duration = Duration::from_millis(150);
 /// Granted once more when [`ANSWER`] is over: after a long frame of the app the redraw may be waiting unread.
-const GRACE: Duration = Duration::from_millis(20);
+pub(crate) const GRACE: Duration = Duration::from_millis(20);
 /// Between two runs of the app's logic with every window hidden, as eframe has it for minimized windows.
-const TICK: Duration = Duration::from_millis(100);
+pub(crate) const TICK: Duration = Duration::from_millis(100);
 
 /// What the handler has to do with the main window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,20 +30,20 @@ pub(crate) enum Act {
 
 /// A deadline that is extended once by [`GRACE`].
 #[derive(Clone, Copy, Debug)]
-struct Wait {
-    until: Instant,
+pub(crate) struct Wait {
+    pub(crate) until: Instant,
     extended: bool,
 }
 
 impl Wait {
-    fn new(until: Instant) -> Self {
+    pub(crate) fn new(until: Instant) -> Self {
         Self {
             until,
             extended: false,
         }
     }
 
-    fn is_over(&mut self, now: Instant) -> bool {
+    pub(crate) fn is_over(&mut self, now: Instant) -> bool {
         if now < self.until {
             return false;
         }

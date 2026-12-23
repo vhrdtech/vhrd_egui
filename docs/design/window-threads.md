@@ -1,8 +1,8 @@
 # A window's cost to the other windows
 
 Goal: a heavy or slow window never lowers the frame rate of another, and a window repaints only when it has something
-new. This note measures what windows cost each other today, compares three designs and recommends one. Nothing of it
-is built yet; the runner of PLT-24, which every design needs, is.
+new. This note measures what windows cost each other in one frame, compares three designs and says which one is taken: design 3.
+Its state is PLT-25 in FEATURES.md.
 
 ## Measured in a running app
 
@@ -83,19 +83,34 @@ Read in the sources, not tried on Windows or macOS:
 
 Browsers keep one window and one thread.
 
-## Recommendation
+## Decision
 
-1. Take design 1 first, for the windows of a `Dock`, the inspector and project windows: `ve_native::show_window` becomes
-   deferred. It gives each window its own rate and stops still windows from repainting. Its closure must be
-   `Fn + Send + Sync + 'static`, so tile state leaves the app's `&mut self`. Design 3 needs the same, so none of it is
-   thrown away. It breaks the API of every app that shows windows.
-2. Leave design 2 out: it adds threads and saves 14 %.
-3. Then build design 3 behind the same `show_window`, as the goal asks for: of the three only it holds against a slow
-   tile, and it spreads four live ones over several cores. Start on Linux; Windows and macOS stay on design
-   1 until each is tested.
+Design 3, without design 1 as a step before. Of the three only it holds against a slow window, and it spreads live
+windows over several cores. Design 2 adds threads and saves 14 %.
 
-To decide:
+- `ve_native::run_windows` is the loop. On Wayland with wgpu each window has its thread; X11, Windows, macOS and the
+  glow renderer keep eframe, which draws all windows in one frame. An app is written once for both.
+- The main thread runs only winit's loop. It makes the windows and hands each its events.
+- Tiles do not sit behind locks: a window owns its tiles, and a tile that moves is sent to the other window.
+- All windows share one GPU device. Each has a renderer, so a font atlas, of its own.
 
-- **Q1**: design 1 now, with the break of the API?
-- **Q2**: design 3 after it, or only once a real tile is too slow? Until then a tile's `ui` has to stay short, with
-  long work on a thread, as the UX guide and AGENTS.md ask already.
+## Measured on the new loop
+
+`ve_native_fixture`: two windows of a few labels, on a headless sway at 60 Hz (it runs at about 62), Radeon 890M,
+4 s per case, once each, other work running on the PC. OpenGL ran on Mesa's software renderer, so its CPU time is
+mostly drawing. `threads` is `run_windows` on Wayland, `eframe` the same app with eframe drawing its windows.
+
+| Case | Way | OpenGL: main / other | Vulkan: main / other |
+|---|---|---|---|
+| The other window takes 50 ms | threads | 62 / 15 fps | 61 / 15 fps |
+| The other window takes 50 ms | eframe | 15 / 15 fps | 14 / 14 fps |
+
+| Windows | Way | OpenGL: memory | Vulkan: memory | Vulkan: GPU memory | Vulkan: CPU, all threads |
+|---|---|---|---|---|---|
+| 1 | threads | 75 MiB | 30 MiB | 219 MiB | 50 ms/s |
+| 5 | threads | 90 MiB | 42 MiB | 236 MiB | 312 ms/s |
+| 1 | eframe | 79 MiB | 32 MiB | 219 MiB | 90 ms/s |
+| 5 | eframe | 80 MiB | 32 MiB | 219 MiB | 382 ms/s |
+
+Memory is what the process holds alone. A window with a thread costs about 3 MiB, and 4 MiB on the GPU. A window with
+large fonts or its own GPU pipelines costs more: both exist once per window. `just hidden-windows` measures again.

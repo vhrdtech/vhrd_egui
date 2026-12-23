@@ -16,7 +16,11 @@ default = ["glow", "wgpu"]
 # native_options sets the glow renderer's vsync (turns on eframe's glow renderer)
 glow = ["dep:eframe", "dep:winit", "eframe/glow"]
 # native_options sets the wgpu renderer's present mode (turns on eframe's wgpu renderer; the app picks the wgpu backends)
-wgpu = ["dep:eframe", "dep:winit", "eframe/wgpu_no_default_features"]
+wgpu = ["dep:eframe", "dep:egui-winit", "dep:pollster", "dep:winit", "eframe/wgpu_no_default_features"]
+# what the app saves goes to eframe's file, also from windows on threads (PLT-25)
+persistence = ["dep:ron", "eframe?/persistence", "egui-winit?/serde"]
+# a screen reader sees the windows on threads too; eframe's own bridge comes with it (PLT-25)
+accesskit = ["eframe?/accesskit", "egui-winit?/accesskit"]
 
 [dependencies]
 # ImeEchoFilter works on egui's raw input
@@ -25,10 +29,18 @@ egui = { workspace = true }
 eframe = { workspace = true, features = ["wayland"], optional = true }
 # a window found hidden, a redraw winit holds: in the log
 log.workspace = true
+# the file eframe saves an app's state in
+ron = { version = "0.12", optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# run_native's handler around eframe's own (PLT-24), the loop of windows on threads (PLT-25): the version eframe takes
+winit = { version = "0.30", default-features = false, optional = true }
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
-# run_native's handler around eframe's own (PLT-24): the version eframe takes
-winit = { version = "0.30", default-features = false, optional = true }
+# a window on a thread of its own (PLT-25): its input, clipboard and cursor as eframe has them
+egui-winit = { workspace = true, features = ["clipboard", "links", "wayland"], optional = true }
+# wgpu's setup is async; it is done at once
+pollster = { version = "1", optional = true }
 
 [dev-dependencies]
 # the wgpu re-export the env test compares present modes with

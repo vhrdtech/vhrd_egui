@@ -1,12 +1,14 @@
 //! A main window and windows drawn inside its frame, all moving, that count their frames (PLT-24).
 //!
-//! `two_windows [--eframe] [--immediate] [--windows N] [--main-rests]`: `--eframe` runs on `eframe::run_native`
+//! `two_windows [--threads | --hosted | --eframe] [--immediate] [--windows N] [--main-rests] [--slow MS]`: `--threads`
+//! runs on `ve_native::run_windows`, `--hosted` the same app inside eframe (`windows.rs`); in these the ui of the other
+//! windows takes `--slow` milliseconds and a line with a number opens that window (again). `--eframe` runs on `eframe::run_native`
 //! instead of `ve_native::run_native`; `--immediate` shows the other windows with egui's own
 //! `show_viewport_immediate`, as a library without `ve_native` does; with `--main-rests` only the other windows ask
 //! for frames and no thread sends. A line on stdin pops out one more window. A window told to close goes. Every 100 ms
 //! a line on stdout with the totals since the start: `ms` of time, passes of the main window's `ui` and of `logic`,
 //! passes of the `other` windows together, items a thread `sent` and the logic `took`, `keys` pressed in the other
-//! windows, `cpu_ms` of the event loop's thread.
+//! windows, characters `typed` into one of them, `cpu_ms` of the event loop's thread.
 //! `tests/it/main.rs` moves the windows to hidden workspaces and reads the lines.
 
 use std::sync::Arc;
@@ -16,6 +18,8 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
+mod windows;
+
 #[derive(Default)]
 struct Counts {
     main: AtomicU64,
@@ -24,6 +28,7 @@ struct Counts {
     sent: AtomicU64,
     took: AtomicU64,
     keys: AtomicU64,
+    typed: AtomicU64,
 }
 
 struct App {
@@ -84,6 +89,23 @@ impl eframe::App for App {
     }
 }
 
+/// Warnings of the libraries, such as wgpu's, on stderr.
+struct Warnings;
+
+impl log::Log for Warnings {
+    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
+        metadata.level() <= log::Level::Warn
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        if self.enabled(record.metadata()) {
+            eprintln!("{} {}: {}", record.level(), record.target(), record.args());
+        }
+    }
+
+    fn flush(&self) {}
+}
+
 /// CPU time of the process's first thread, the event loop's.
 fn cpu_ms() -> u64 {
     let stat = std::fs::read_to_string("/proc/self/schedstat").unwrap_or_default();
@@ -93,7 +115,7 @@ fn cpu_ms() -> u64 {
 
 fn report(counts: &Counts, start: Instant) {
     println!(
-        "ms={} main={} logic={} other={} sent={} took={} keys={} cpu_ms={}",
+        "ms={} main={} logic={} other={} sent={} took={} keys={} typed={} cpu_ms={}",
         start.elapsed().as_millis(),
         counts.main.load(Relaxed),
         counts.logic.load(Relaxed),
@@ -101,16 +123,22 @@ fn report(counts: &Counts, start: Instant) {
         counts.sent.load(Relaxed),
         counts.took.load(Relaxed),
         counts.keys.load(Relaxed),
+        counts.typed.load(Relaxed),
         cpu_ms(),
     );
 }
 
 fn main() -> eframe::Result {
+    if log::set_logger(&Warnings).is_ok() {
+        log::set_max_level(log::LevelFilter::Warn);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let on_eframe = args.iter().any(|a| a == "--eframe");
-    let windows = args.iter().position(|a| a == "--windows");
-    let windows = windows.and_then(|at| args.get(at + 1)?.parse().ok());
-    let windows = windows.unwrap_or(1);
+    let number = |name: &str| -> Option<u64> {
+        let at = args.iter().position(|a| a == name)?;
+        args.get(at + 1)?.parse().ok()
+    };
+    let windows = number("--windows").map_or(1, |n| n as usize);
     let main_rests = args.iter().any(|a| a == "--main-rests");
     let immediate = args.iter().any(|a| a == "--immediate");
 
@@ -122,6 +150,27 @@ fn main() -> eframe::Result {
         persist_window: false,
         ..ve_native::native_options()
     };
+    let reported = Arc::clone(&counts);
+    std::thread::spawn(move || {
+        loop {
+            report(&reported, start);
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    });
+    let on_threads = args.iter().any(|a| a == "--threads");
+    if on_threads || args.iter().any(|a| a == "--hosted") {
+        let args = windows::Args {
+            windows,
+            main_rests,
+            slow: Duration::from_millis(number("--slow").unwrap_or(0)),
+        };
+        let make = move |cx: &ve_native::WindowCx<'_>| Ok(crate::windows::make(cx, args, counts));
+        return if on_threads {
+            ve_native::run_windows("two_windows", options, make)
+        } else {
+            ve_native::run_native("two_windows", options, ve_native::app_creator(make))
+        };
+    }
     let creator: eframe::AppCreator<'_> = Box::new(move |cc| {
         let (send, items) = sync_channel(1024);
         let (ctx, sent) = (cc.egui_ctx.clone(), Arc::clone(&counts));
@@ -143,13 +192,6 @@ fn main() -> eframe::Result {
                     return;
                 }
                 ctx.request_repaint();
-            }
-        });
-        let reported = Arc::clone(&counts);
-        std::thread::spawn(move || {
-            loop {
-                report(&reported, start);
-                std::thread::sleep(Duration::from_millis(100));
             }
         });
         Ok(Box::new(App {

@@ -6,6 +6,8 @@
 //!   `NativeOptions { viewport, renderer, ..ve_native::native_options() }`.
 //! - [`run_native`]: `eframe::run_native` with windows that go on while another one is hidden, and
 //!   [`show_window`] for the app's other windows (PLT-24).
+//! - [`run_windows`]: an app of [`WindowApp`]s, each window with a thread and an [`egui::Context`] of its own on
+//!   Wayland, so that a slow one does not slow the others (PLT-25).
 //! - [`Session`]: whether the app runs on Wayland, read from the environment the way winit picks its backend.
 //! - [`ImeEchoFilter`]: drops the input method's empty preedits from the raw input, which on Wayland would
 //!   repaint a window with a focused text field without end (PLT-17).
@@ -38,11 +40,19 @@ mod run;
 ))]
 mod textures;
 mod window;
+#[cfg(any(feature = "glow", feature = "wgpu"))]
+mod windows;
 
 pub use ime::ImeEchoFilter;
 #[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
 pub use run::run_native;
 pub use window::show_window;
+#[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
+pub use windows::run_windows;
+#[cfg(any(feature = "glow", feature = "wgpu"))]
+pub use windows::{
+    AppError, WindowApp, WindowCx, WindowFrame, WindowHandle, WindowKey, Windows, app_creator,
+};
 
 /// The display server the app's window lands on, as far as vsync is concerned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

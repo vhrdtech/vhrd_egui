@@ -1,4 +1,5 @@
-//! Windows on hidden workspaces, in a headless sway of the test's own, and as tabs in a Hyprland inside it (PLT-24).
+//! Windows on hidden workspaces, in a headless sway of the test's own, and as tabs in a Hyprland inside it (PLT-24),
+//! on each of the loops an app can run on (PLT-25: `threads.rs` has what only windows with threads do).
 //!
 //! The compositor gets a runtime folder of its own and no input or output devices: nothing of the desktop the test
 //! runs on is touched. Without sway or a GPU to render on the tests say so and pass. `just hidden-windows` prints
@@ -13,6 +14,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 mod hyprland;
+mod reader;
+mod threads;
 
 /// How long a state may take to be reached; a fast PC needs a second.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -156,6 +159,10 @@ trait Bed {
     fn display(&self) -> &str;
     /// Its list of windows, with their titles as JSON strings.
     fn windows(&self) -> String;
+    /// What else the app's environment needs.
+    fn env(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
 }
 
 impl Bed for Sway {
@@ -200,6 +207,8 @@ impl<B: Bed> App<B> {
             .args(args)
             .env("WAYLAND_DISPLAY", bed.display())
             .env("WGPU_BACKEND", backend)
+            .env("XDG_DATA_HOME", bed.runtime())
+            .envs(bed.env())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -291,22 +300,63 @@ impl std::fmt::Display for Rates {
     }
 }
 
-#[test]
-fn every_window_goes_on_while_another_is_hidden_on_opengl() {
-    hide_each_in_turn("gl");
+/// The tests every loop has to pass, for the fixture started with the arguments.
+macro_rules! on_loop {
+    ($name:ident, $args:expr) => {
+        mod $name {
+            #[test]
+            fn every_window_goes_on_while_another_is_hidden_on_opengl() {
+                super::hide_each_in_turn($args, "gl");
+            }
+
+            #[test]
+            fn every_window_goes_on_while_another_is_hidden_on_vulkan() {
+                super::hide_each_in_turn($args, "vulkan");
+            }
+
+            #[test]
+            fn a_window_goes_on_while_the_main_one_was_hidden_at_rest() {
+                super::hide_main_at_rest($args);
+            }
+
+            #[test]
+            fn a_key_reaches_a_window_while_the_main_one_is_hidden() {
+                super::press_a_key($args);
+            }
+
+            #[test]
+            fn a_hidden_window_closes_when_told() {
+                super::close_hidden_main($args);
+            }
+
+            #[test]
+            fn a_hidden_window_closes_while_the_main_one_is_hidden_too() {
+                super::close_hidden_other($args);
+            }
+
+            #[test]
+            fn tabs_of_one_group_go_on_when_switched_on_opengl() {
+                crate::hyprland::switch_tabs($args, "gl");
+            }
+
+            #[test]
+            fn tabs_of_one_group_go_on_when_switched_on_vulkan() {
+                crate::hyprland::switch_tabs($args, "vulkan");
+            }
+        }
+    };
 }
 
-#[test]
-fn every_window_goes_on_while_another_is_hidden_on_vulkan() {
-    hide_each_in_turn("vulkan");
-}
+on_loop!(eframe_app, &[]);
+on_loop!(on_threads, &["--threads"]);
+on_loop!(hosted, &["--hosted"]);
 
-fn hide_each_in_turn(backend: &str) {
+fn hide_each_in_turn(args: &[&str], backend: &str) {
     if let Some(what) = missing() {
         println!("skipped: {what} missing");
         return;
     }
-    let app = App::start_with(&[], backend);
+    let app = App::start_with(args, backend);
     let paced = |rate: f64| (LIVELY..PACED).contains(&rate);
     let seen = |r: &Rates| paced(r.main) && paced(r.other) && r.took > LIVELY;
     app.until("both seen", seen);
@@ -328,13 +378,12 @@ fn hide_each_in_turn(backend: &str) {
     app.until("both seen again", seen);
 }
 
-#[test]
-fn a_window_goes_on_while_the_main_one_was_hidden_at_rest() {
+fn hide_main_at_rest(args: &[&str]) {
     if let Some(what) = missing() {
         println!("skipped: {what} missing");
         return;
     }
-    let app = App::start(&["--main-rests"]);
+    let app = App::start(&[args, &["--main-rests"]].concat());
     let paced = |r: &Rates| (LIVELY..PACED).contains(&r.other);
     app.until("both seen", paced);
     app.bed.send("main", 2);
@@ -343,13 +392,12 @@ fn a_window_goes_on_while_the_main_one_was_hidden_at_rest() {
     app.until("both seen again", paced);
 }
 
-#[test]
-fn a_key_reaches_a_window_while_the_main_one_is_hidden() {
+fn press_a_key(args: &[&str]) {
     if let Some(what) = missing() {
         println!("skipped: {what} missing");
         return;
     }
-    let app = App::start(&[]);
+    let app = App::start(args);
     let typist = |sway: &Sway| {
         apart("wtype", sway.runtime.path())
             .env("WAYLAND_DISPLAY", &sway.display)
@@ -371,13 +419,12 @@ fn a_key_reaches_a_window_while_the_main_one_is_hidden() {
     });
 }
 
-#[test]
-fn a_hidden_window_closes_when_told() {
+fn close_hidden_main(args: &[&str]) {
     if let Some(what) = missing() {
         println!("skipped: {what} missing");
         return;
     }
-    let mut app = App::start(&[]);
+    let mut app = App::start(args);
     app.bed.send("main", 2);
     app.bed.send("other 1", 2);
     app.until("all hidden", |r| r.main == 0.0 && r.other == 0.0);
@@ -387,16 +434,23 @@ fn a_hidden_window_closes_when_told() {
         app.process.0.try_wait().expect("ask for its state")
     });
     assert!(status.success(), "{status}");
+    if !args.is_empty() {
+        let saved = app.bed.runtime().join("two_windows/app.ron");
+        let saved = std::fs::read_to_string(saved).expect("the app saved its state");
+        assert!(
+            saved.contains("\"main\"") && saved.contains("\"other 1\""),
+            "each window saves as it closes: {saved}"
+        );
+    }
 }
 
-#[test]
-fn a_hidden_window_closes_while_the_main_one_is_hidden_too() {
+fn close_hidden_other(args: &[&str]) {
     if let Some(what) = missing() {
         println!("skipped: {what} missing");
         return;
     }
     // painting it for that would block on OpenGL
-    let app = App::start_with(&[], "gl");
+    let app = App::start_with(args, "gl");
     app.bed.send("main", 2);
     app.bed.send("other 1", 2);
     app.until("all hidden", |r| r.main == 0.0 && r.other == 0.0);

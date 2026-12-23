@@ -274,9 +274,19 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - An error of eframe while the app runs is only in the log; `run_native` tells it from a quit by the main window
     that is still open, and returns an error that names the log. No test makes the graphics fail.
   - Left: work that must go on with every window hidden has to be in `App::logic`; `ui` does not run then.
-- 📋 **PLT-25 window-rates**: each OS window repaints at its own rate and only when it has something new, and a slow
-  one does not slow the others. Measured, with three designs and what is to decide:
-  [docs/design/window-threads.md](docs/design/window-threads.md).
+- 🚧 **PLT-25 window-rates**: each OS window repaints at its own rate and only when it has something new, and a slow
+  one does not slow the others. Why and the measurements: [docs/design/window-threads.md](docs/design/window-threads.md).
+  - ✅ `ve_native::run_windows` (`ve_native/src/windows/`): a window is a `WindowApp`, opened by `Windows::open` from any
+    thread. On Wayland with wgpu each has a thread and an egui `Context` (`threads/`); elsewhere eframe hosts them
+    (`hosted.rs`) and they keep one rate.
+  - ✅ The windows share one GPU device. wgpu refuses to fit a surface to its window while another thread submits, and
+    on OpenGL panics when a second painter lists the adapters: `threads/painter.rs` keeps the two apart and lists them
+    once.
+  - ✅ A window paints only on a redraw that winit let go after its last frame (`threads/pace.rs`). A paint before that
+    can wait for the compositor while it holds the OpenGL context, and wgpu panics in another window after 1 s.
+  - 📋 `ve_app::Shell`, `ve_frame::Dock` and the demo on it. Until then their windows are drawn in the main one's frame.
+  - Tests: `ve_native_fixture` runs PLT-24's on each loop, and a slow neighbour, opening again, typing, pasting and a
+    screen reader on threads.
 
 ## Widgets (`WID`)
 

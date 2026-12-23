@@ -96,7 +96,7 @@ install:
     # With tpm on PATH: tpm install (kept-releases stack, one copy on PATH); otherwise: cargo install
     if command -v tpm >/dev/null; then tpm install target/deploy/ve_template; else cargo install --locked --path ve_template; fi
 
-# Frame rates of windows on hidden workspaces, plain eframe first, then ve_native (PLT-24): needs sway and a GPU
+# Frame rates and memory of windows, hidden, slow and many, on each event loop (PLT-24, PLT-25): needs sway and a GPU
 hidden-windows:
     cargo test -p ve_native_fixture --test it -- --include-ignored --nocapture --test-threads 1
 

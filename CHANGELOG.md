@@ -9,6 +9,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_native::run_native`: on Wayland every window goes on while another one is hidden (PLT-24).
 - `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
+- `ve_native::run_windows`: on Wayland with wgpu each window has a thread; a slow one slows no other (PLT-25).
+- `ve_native`: features `persistence` and `accesskit`, for windows with threads of their own (PLT-25).
 
 ### Changed
 

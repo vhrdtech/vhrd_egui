@@ -13,10 +13,14 @@ test = false
 
 [dependencies]
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "wayland"] }
-ve_native = { path = "../ve_native", version = "0.82", default-features = false, features = ["wgpu"] }
+# what wgpu and ve_native warn of, on stderr
+log.workspace = true
+ve_native = { path = "../ve_native", version = "0.82", default-features = false, features = ["accesskit", "persistence", "wgpu"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+# the accessibility bus a screen reader reads, played by the test; the version accesskit already brings
+zbus = "5.18"
 
 [lints]
 workspace = true
