@@ -592,6 +592,9 @@ impl Shell {
         }
         let repaint = RepaintOwner::new(ctx);
         let frames = WindowFrames::new(&perf, options.process.clone(), repaint.repainter());
+        let session = options
+            .session
+            .unwrap_or_else(ve_native::Session::detect);
         Self {
             options,
             state,
@@ -604,7 +607,7 @@ impl Shell {
             rehearsal: rehearse::Rehearsing::default(),
             palette: PaletteState::default(),
             palette_at: None,
-            shortcuts: Shortcuts::new(repaint.repainter()),
+            shortcuts: Shortcuts::new(repaint.repainter(), session),
             frames,
             fired_apart: Vec::new(),
             memory: memory::Memory::default(),
@@ -659,6 +662,8 @@ impl Shell {
     fn logic_frame(&mut self, ctx: &egui::Context, body: &mut dyn Body, drawn: bool) {
         if drawn {
             self.perf.begin(ctx);
+        } else {
+            ve_basics::hide_hover_links(ctx, ctx.viewport_id());
         }
         let fresh_input = drawn && ctx.current_pass_index() == 0;
         if fresh_input && let Some(ended) = self.perf.ended() {
@@ -679,8 +684,8 @@ impl Shell {
         }
         body.logic(rec.as_ref());
         self.frames.drain(&mut self.perf.process);
-        self.shortcuts.publish(&self.actions);
         self.run_pressed(ctx, body);
+        self.shortcuts.publish(&self.actions);
     }
 
     /// Runs the actions whose keys were pressed in the app's other windows. The windows they open do so here, and this
@@ -692,19 +697,18 @@ impl Shell {
         }
         let anchor = self.palette_at.unwrap_or_else(|| Anchor::window(ctx));
         let mut is_wanted = false;
-        for id in pressed {
+        for (id, source) in pressed {
             let is_open = match id {
                 SETTINGS => self.state.windows.settings,
                 ABOUT => self.state.windows.about,
                 DEBUG => self.state.windows.debug,
-                PALETTE_ACTION => self.palette.is_open(),
                 _ => false,
             };
             if is_open {
                 is_wanted = true;
                 continue;
             }
-            if let Err(refused) = self.actions.trigger(id, Source::Key) {
+            if let Err(refused) = self.actions.trigger(id, source) {
                 self.messages
                     .push(Message::new(Tone::Neutral, refused.to_string()));
                 continue;
@@ -712,14 +716,22 @@ impl Shell {
             // Each before the next, which may be the same key again.
             let fired = self.run_fired(ctx, body, anchor);
             self.keep_fired(fired);
-            is_wanted |= matches!(id, SETTINGS | ABOUT | DEBUG | PALETTE_ACTION)
+            is_wanted |= matches!(id, SETTINGS | ABOUT | DEBUG)
                 || (id == QUIT && self.close.is_asking());
         }
+        // What they switched is checked in the other windows' palettes, also while this one draws nothing.
+        self.sync_actions(ctx);
         if is_wanted {
             if ctx.input(|i| i.viewport().minimized == Some(true)) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            if self.session() == ve_native::Session::Wayland {
+                // Focus does nothing there. This goes through xdg-activation, without an input serial, which winit
+                // does not give: some compositors focus the window for it, others mark it as urgent.
+                let attention = egui::UserAttentionType::Critical;
+                ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(attention));
+            }
             ctx.request_repaint();
         }
     }
@@ -1210,6 +1222,12 @@ impl Shell {
         }
     }
 
+    fn session(&self) -> ve_native::Session {
+        self.options
+            .session
+            .unwrap_or_else(ve_native::Session::detect)
+    }
+
     /// The toggles' checks follow what they switch: the windows, the theme, the panels.
     fn sync_actions(&mut self, ctx: &egui::Context) {
         use ve_theme::panel::Shown as PanelShown;
@@ -1233,11 +1251,9 @@ impl Shell {
             );
         }
         view::sync_actions(a, self.state.view.scale);
-        let session = self
-            .options
-            .session
-            .unwrap_or_else(ve_native::Session::detect);
-        a.set_enabled(CENTER, actions::center_reason(session).map_err(Into::into));
+        let center = actions::center_reason(self.session());
+        let a = &mut self.actions;
+        a.set_enabled(CENTER, center.map_err(Into::into));
     }
 
     /// The view settings: the scale and the scroll speeds.

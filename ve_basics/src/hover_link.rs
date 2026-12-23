@@ -96,6 +96,18 @@ pub fn share_hover_links(ctx: &Context, with: &Context) {
     others.wake();
 }
 
+/// Puts out what is hovered in the window `viewport` of `ctx`, for the partners in other windows: call it from the logic
+/// of a window nobody sees. It runs no pass then, so its item would stay hovered.
+pub fn hide_hover_links(ctx: &Context, viewport: ViewportId) {
+    let (light, context) = {
+        let links = ctx.plugin_or_default::<Links>();
+        let links = links.lock();
+        (links.light.clone(), links.context)
+    };
+    let others = lock(&light).hide(At { context, viewport });
+    others.wake();
+}
+
 /// One OS window: a viewport of one of the contexts that share a light.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct At {
@@ -207,6 +219,14 @@ impl Light {
         let lit = self.lit?;
         let is_held = lit.at != at || std::mem::take(&mut self.is_held);
         (!is_held || is_gone(lit.at)).then(|| self.set(None, at))
+    }
+
+    /// The light goes out when what is hovered is in the window at `at`.
+    fn hide(&mut self, at: At) -> Others {
+        match self.lit {
+            Some(lit) if lit.at == at => self.set(None, at),
+            _ => Others::default(),
+        }
     }
 
     /// Forgets the windows of a context, and what is hovered there.
@@ -435,6 +455,29 @@ mod tests {
         assert!(main.woken());
         main.settle();
         assert!(!main.is_lit);
+    }
+
+    #[test]
+    fn the_light_goes_out_when_its_window_is_hidden() {
+        let [mut main, mut partner, _] = windows();
+        partner.hover();
+        main.settle();
+        assert!(main.is_lit);
+        hide_hover_links(&main.ctx, ViewportId::ROOT);
+        main.frame(Vec::new());
+        assert!(main.is_lit, "the pointer is in the other window");
+        main.settle();
+
+        hide_hover_links(&partner.ctx, ViewportId::ROOT);
+        assert!(main.woken());
+        main.frame(Vec::new());
+        assert!(!main.is_lit);
+
+        // Seen again with the pointer still on its item.
+        partner.frame(Vec::new());
+        assert!(main.woken());
+        main.frame(Vec::new());
+        assert!(main.is_lit);
     }
 
     #[test]

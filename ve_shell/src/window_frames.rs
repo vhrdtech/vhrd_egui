@@ -43,6 +43,15 @@ struct Heard {
     stalls: VecDeque<Stall>,
 }
 
+impl Heard {
+    /// Queues `stalls`, dropping the oldest past `kept`.
+    fn keep(&mut self, stalls: &mut VecDeque<Stall>, kept: usize) {
+        self.stalls.append(stalls);
+        let over = self.stalls.len().saturating_sub(kept);
+        self.stalls.drain(..over);
+    }
+}
+
 /// The numbers of the focused window.
 #[derive(Clone)]
 pub(crate) struct Focused {
@@ -149,7 +158,10 @@ impl WindowRecorder {
         self.perf.begin(ctx);
         self.found = ve_basics::perf::recorder(ctx);
         ve_basics::perf::install(ctx, self.perf.recorder.clone());
-        let is_focused = ctx.input(|i| i.viewport().focused) == Some(true);
+        let is_focused = ctx.input(|i| {
+            let window = i.viewport();
+            window.focused == Some(true) && window.visible() != Some(false)
+        });
         self.tell(is_focused && self.perf.recorder.is_enabled());
     }
 
@@ -159,6 +171,12 @@ impl WindowRecorder {
         if let Some(found) = self.found.take() {
             ve_basics::perf::install(ctx, found);
         }
+    }
+
+    /// Call it from the window's logic while nobody sees the window: it runs no ui then, and may still have the focus.
+    /// The main window's readout goes back to its own numbers.
+    pub fn hidden(&mut self) {
+        self.tell(false);
     }
 
     /// Takes over the main recorder's settings and whether it records.
@@ -177,22 +195,24 @@ impl WindowRecorder {
 
     /// Tells the main window what changed: at most once per tick of the readout, and nothing while this window idles.
     fn tell(&mut self, is_focused: bool) {
+        if self.note(is_focused) {
+            self.frames.0.wake.repaint_of(ViewportId::ROOT);
+        }
+    }
+
+    /// Notes this window's numbers and stalls for the main one; whether any are new to it.
+    fn note(&mut self, is_focused: bool) -> bool {
         let shown = *self.perf.readout.shown();
         let mut stalls = self.perf.process.take_stalls();
         let mut heard = self.frames.heard();
         let mut is_news = !stalls.is_empty();
-        heard.stalls.append(&mut stalls);
-        let over = heard
-            .stalls
-            .len()
-            .saturating_sub(self.frames.0.process.stalls_kept);
-        heard.stalls.drain(..over);
+        heard.keep(&mut stalls, self.frames.0.process.stalls_kept);
         let is_told = |f: &Focused| f.window == self.window;
         if is_focused {
             let is_same = heard
                 .focused
                 .as_ref()
-                .is_some_and(|f| is_told(f) && f.shown == shown && f.title == self.title);
+                .is_some_and(|f| is_told(f) && reads_same(&f.shown, &shown) && f.title == self.title);
             if !is_same {
                 heard.focused = Some(Focused {
                     window: self.window,
@@ -204,17 +224,24 @@ impl WindowRecorder {
         } else if heard.focused.take_if(|f| is_told(f)).is_some() {
             is_news = true;
         }
-        drop(heard);
-        if is_news {
-            self.frames.0.wake.repaint_of(ViewportId::ROOT);
-        }
+        is_news
     }
+}
+
+/// Whether both read the same. How long a window idles grows without end and is not shown, only that it does.
+fn reads_same(a: &Shown, b: &Shown) -> bool {
+    let numbers = |s: &Shown| Shown { idle: None, ..*s };
+    a.idle.is_some() == b.idle.is_some() && numbers(a) == numbers(b)
 }
 
 impl Drop for WindowRecorder {
     fn drop(&mut self) {
+        // No frame comes that would check the last one.
+        self.perf.finish();
+        let mut stalls = self.perf.process.take_stalls();
         {
             let mut heard = self.frames.heard();
+            heard.keep(&mut stalls, self.frames.0.process.stalls_kept);
             heard.open -= 1;
             heard.focused.take_if(|f| f.window == self.window);
         }
@@ -338,6 +365,62 @@ mod tests {
             "{}",
             stalls[0]
         );
+    }
+
+    #[test]
+    fn the_last_frame_of_a_closing_window_reaches_the_main_log() {
+        let mut bench = Bench::new();
+        bench.frame(MS, |_| {});
+        let clock = bench.clock.clone();
+        bench.frame(MS, |_| clock.advance(250 * MS));
+        let Bench {
+            mut main,
+            frames,
+            window,
+            ..
+        } = bench;
+        frames.drain(&mut main.process);
+        assert!(main.process.stalls().is_empty(), "no frame came after it");
+        drop(window);
+        frames.drain(&mut main.process);
+        let stalls = main.process.stalls();
+        assert_eq!(stalls.len(), 1, "{stalls:?}");
+        assert_eq!(stalls[0].window.as_deref(), Some("Plot"));
+        assert_eq!(stalls[0].cpu, 250 * MS);
+    }
+
+    #[test]
+    fn a_hidden_window_s_numbers_are_not_shown() {
+        let mut bench = Bench::new();
+        bench.is_focused = true;
+        bench.frame(MS, |_| {});
+        assert!(bench.frames.focused().is_some());
+        // Hidden with the focus: its logic runs, its ui does not.
+        bench.window.hidden();
+        assert!(bench.frames.focused().is_none());
+        bench.frame(MS, |_| {});
+        assert!(bench.frames.focused().is_some(), "seen again");
+    }
+
+    #[test]
+    fn an_idle_window_is_news_once() {
+        let mut bench = Bench::new();
+        bench.is_focused = true;
+        for _ in 0..3 {
+            bench.frame(MS, |_| {});
+        }
+        let mut wait = || {
+            bench.clock.advance(Duration::from_secs(60));
+            let perf = &mut bench.window.perf;
+            perf.readout.update(&*perf.recorder);
+            let idle = perf.readout.shown().idle.expect("idle");
+            (idle, bench.window.note(true))
+        };
+        let (first, is_news) = wait();
+        assert!(is_news, "it went idle");
+        let (second, is_news) = wait();
+        assert!(second > first);
+        assert!(!is_news);
     }
 
     #[test]

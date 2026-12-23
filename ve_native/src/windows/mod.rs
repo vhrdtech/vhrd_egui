@@ -146,6 +146,25 @@ impl WindowFrame<'_> {
         self.windows
     }
 
+    /// The viewport of this window in its context, also in [`WindowApp::logic`], which eframe runs for all windows in
+    /// the main one's.
+    #[must_use]
+    pub fn viewport(&self) -> ViewportId {
+        self.windows
+            .find(self.key)
+            .map_or(ViewportId::ROOT, |(_, viewport)| viewport)
+    }
+
+    /// Whether nobody sees this window: it is minimized or covered, and only its logic runs.
+    #[must_use]
+    pub fn is_hidden(&self, ctx: &Context) -> bool {
+        let viewport = self.viewport();
+        ctx.input(|i| {
+            let window = i.raw.viewports.get(&viewport);
+            window.is_some_and(|w| w.visible() == Some(false))
+        })
+    }
+
     /// Where the app's state is saved; `None` without the feature `persistence`.
     pub fn storage_mut(&mut self) -> Option<&mut dyn Storage> {
         match &mut self.storage {
@@ -408,9 +427,14 @@ impl WindowHandle {
         }
     }
 
-    /// Asks for the focus. A Wayland compositor may decline.
+    /// Asks for the focus. On Wayland an app cannot take it: the window asks for attention there, and the compositor
+    /// focuses it or marks it as urgent.
     pub fn raise(&self) {
         self.command(ViewportCommand::Focus);
+        if crate::Session::detect() == crate::Session::Wayland {
+            let attention = egui::UserAttentionType::Critical;
+            self.command(ViewportCommand::RequestUserAttention(attention));
+        }
     }
 
     /// Tells the window to close, as its close button does: the app may decline.
