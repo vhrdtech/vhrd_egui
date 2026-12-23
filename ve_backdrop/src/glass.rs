@@ -124,8 +124,6 @@ mod imp {
     use ve_basics::trim::{self, TrimLevel, Trimmer};
 
     use super::*;
-    #[cfg(unix)]
-    use crate::position::OwnWindow;
     use crate::wallpaper::{self, Small};
 
     type Loaded = Result<(PathBuf, Small), GlassStatus>;
@@ -198,7 +196,7 @@ mod imp {
         /// The app said who.
         Given(Box<dyn PositionProvider>),
         #[cfg(unix)]
-        Hyprland(ve_os::hyprland::Hyprland, OwnWindow),
+        Hyprland(ve_os::hyprland::OwnWindow),
         /// No compositor that tells: what the window system reports is all there is.
         Nobody,
     }
@@ -208,7 +206,7 @@ mod imp {
         fn of(ctx: &Context) -> Self {
             #[cfg(unix)]
             if let Some(hyprland) = ve_os::hyprland::for_context(ctx) {
-                return Self::Hyprland(hyprland, OwnWindow::default());
+                return Self::Hyprland(hyprland.own_window());
             }
             let _ = ctx;
             Self::Nobody
@@ -221,7 +219,7 @@ mod imp {
             match self {
                 Self::Given(provider) => provider.placement(),
                 #[cfg(unix)]
-                Self::Hyprland(hyprland, own) => own.placement(ctx, &hyprland.windows()),
+                Self::Hyprland(own) => crate::position::own_place(ctx, own),
                 Self::Unasked | Self::Nobody => None,
             }
         }
@@ -783,6 +781,63 @@ mod frame_tests {
         assert!(!has_texture(&old), "the old window's is freed");
         assert!(listed(&new).is_some_and(|bytes| bytes > 0));
         assert_eq!(listed(&old), None, "the old window lists it no more");
+        std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
+    /// PLT-25: of two windows on Hyprland each glass gets its own one's place.
+    #[cfg(unix)]
+    #[test]
+    fn each_window_finds_its_own_place() {
+        use std::io::{Read as _, Write as _};
+        use std::os::unix::net::UnixListener;
+
+        const CLIENTS: &str = r#"[
+            {"address": "0xa", "title": "App", "pid": 42, "at": [10, 0], "size": [400, 300], "monitor": 0,
+             "focusHistoryID": 1},
+            {"address": "0xb", "title": "Scope", "pid": 42, "at": [900, 0], "size": [400, 300], "monitor": 0,
+             "focusHistoryID": 0}]"#;
+        const MONITORS: &str = r#"[{"id": 0, "width": 1920, "height": 1080, "x": 0, "y": 0, "scale": 1.0}]"#;
+
+        let dir = std::env::temp_dir().join(format!("ve_backdrop_own_{}", std::process::id()));
+        // one left by a run that was killed
+        drop(std::fs::remove_dir_all(&dir));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let (request, event) = (dir.join("requests"), dir.join("events"));
+        let requests = UnixListener::bind(&request).expect("request socket");
+        let _events = UnixListener::bind(&event).expect("event socket");
+        std::thread::spawn(move || {
+            for mut stream in requests.incoming().flatten() {
+                let mut command = [0; 64];
+                let n = stream.read(&mut command).unwrap_or(0);
+                let is_clients = command[..n] == *b"j/clients";
+                let answer = if is_clients { CLIENTS } else { MONITORS };
+                // the listener may have hung up
+                drop(stream.write_all(answer.as_bytes()));
+            }
+        });
+        let (woken, wakes) = std::sync::mpsc::sync_channel(8);
+        let hyprland = ve_os::hyprland::Hyprland::with_sockets(request, &event, 42, move || {
+            // full: it was woken already
+            woken.try_send(()).ok();
+        });
+        let hyprland = hyprland.expect("connects");
+        assert_eq!(wakes.recv_timeout(Duration::from_secs(5)), Ok(()));
+
+        let place = |title: Option<&str>| {
+            let ctx = Context::default();
+            let mut input = egui::RawInput::default();
+            input.viewports.entry(input.viewport_id).or_default().title = title.map(str::to_owned);
+            let own = hyprland.own_window();
+            let mut placement = None;
+            let mut output = ctx.run_ui(input, |ui| {
+                placement = crate::position::own_place(ui.ctx(), &own);
+            });
+            output.textures_delta.clear();
+            placement.map(|p| p.window.min.x)
+        };
+        assert_eq!(place(Some("App")), Some(10.0), "not the one focused last");
+        assert_eq!(place(Some("Scope")), Some(900.0));
+        assert_eq!(place(None), Some(900.0), "no title: the one focused last");
         std::fs::remove_dir_all(&dir).expect("clean up");
     }
 
