@@ -11,16 +11,16 @@ publish = false
 
 [dependencies]
 egui.workspace = true
-ve_theme = { path = "../ve_theme", version = "0.80", default-features = false, features = ["fonts"] }
+ve_theme = { path = "../ve_theme", version = "0.81", default-features = false, features = ["fonts"] }
 # widths that hold still under live numbers
-ve_dash = { path = "../ve_dash", version = "0.80" }
+ve_dash = { path = "../ve_dash", version = "0.81" }
 # what lights up together: the same value in a lane and on a panel
-ve_basics = { path = "../ve_basics", version = "0.80" }
+ve_basics = { path = "../ve_basics", version = "0.81" }
 # a number's digits, SI prefix and unit
 exact_units = { workspace = true, features = ["electrical", "time"] }
 # the outlines of a board, given as SVG paths
 svgtypes.workspace = true
-ve_i18n = { path = "../ve_i18n", version = "0.80" }
+ve_i18n = { path = "../ve_i18n", version = "0.81" }
 
 [dev-dependencies]
 # the snapshots draw in the fonts an app has
