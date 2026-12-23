@@ -10,10 +10,10 @@ Facts about the process and the OS around a vhrd egui app, for measuring what a 
 - `prefetch`: brings the process's swapped memory back on worker threads before the UI thread needs it. `Prefetch::start` returns at once and is meant for the first sign of a return; it reads the swapped pages of the private mappings (from `/proc/self/maps` and the swapped bit of `/proc/self/pagemap`) and the absent pages of mapped code through `/proc/self/mem`, safe code with no `madvise`. Pages of a `HotSet` captured before the app went away come first. It brings back at most `bytes_max`, never more than `MemAvailable` above a reserve, and is skipped while the machine thrashes (PSI `full avg10`). Progress, cancel and a wake at the end let the host draw a "coming back" frame meanwhile.
 - `psi`: memory pressure from the kernel's PSI: the averages of `/proc/pressure/memory` or a cgroup's `memory.pressure`, and a `Watcher` whose thread waits on a trigger in each file, counts each edge and wakes the UI.
 - `presence`: whether the person can see the app (shown, in the background, hidden), from the window system, the desktop and an idle rule, each saying how sure it is.
-- `hyprland`: the window's place and whether its workspace is shown, from Hyprland's IPC sockets, kept by a listener thread.
+- `hyprland`: the window's place and whether its workspace is shown, from Hyprland's IPC sockets, kept by one listener thread per process; a context wakes only for what it read.
 - `watch`: another process's main-thread faults, CPU and swap over time, without a change to that app. The `ve_os` command of `ve_os_cli` prints it.
 
-Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error. The crate does not depend on eframe, so `ve_shell` can take it; egui only with the feature `egui` (one Hyprland listener per egui context, facts from `egui::ViewportInfo`).
+Linux reads procfs and cgroupfs; elsewhere every read fails with an I/O error. The crate does not depend on eframe, so `ve_shell` can take it; egui only with the feature `egui` (the Hyprland listener shared by the process's egui contexts, facts from `egui::ViewportInfo`).
 
 ## Prefetch threads
 

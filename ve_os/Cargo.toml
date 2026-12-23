@@ -13,7 +13,7 @@ publish = false
 workspace = true
 
 [features]
-# Glue to egui: one Hyprland listener per egui context, presence facts from `egui::ViewportInfo` (no eframe)
+# Glue to egui: the Hyprland listener shared by the process's egui contexts, presence facts from `egui::ViewportInfo` (no eframe)
 egui = ["dep:egui", "dep:ve_basics"]
 # `Pressure::fake` and `FakePsi`: a pressure source tests fire by hand
 fakes = []

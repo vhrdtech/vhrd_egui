@@ -104,7 +104,8 @@ pub struct DesktopFacts {
 pub struct Facts {
     /// The window system's view.
     pub viewport: ViewportFacts,
-    /// The compositor's view, `None` without one that tells (not Hyprland, no window found yet).
+    /// The compositor's view, `None` without one that tells (not Hyprland, no window found yet, or one whose
+    /// place is not told).
     pub desktop: Option<DesktopFacts>,
     /// When the app last had input, `None` before any.
     pub last_input: Option<Instant>,
