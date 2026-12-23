@@ -59,7 +59,7 @@ ve_basics::hover_link(ui, ("node", &node.name), &r); // the same key on the node
 
 ### Theme and tokens
 
-`ve_theme::setup(&cc.egui_ctx)` once at startup installs the fonts and the dark and light styles; egui follows
+`ve_theme::setup(&cx.egui_ctx)` once at startup installs the fonts and the dark and light styles; egui follows
 the system preference. Colours, spacing, radii and type come from the tokens through `ve_theme::UiExt`:
 
 ```rust
@@ -72,7 +72,7 @@ A desktop app follows the desktop theme's colours (THM-18; `ve_app`'s Shell does
 `ColorSource` in the app's settings and show its control.
 
 ```rust
-let look = ve_theme::Look::setup(&cc.egui_ctx, settings.colors); // instead of ve_theme::setup
+let look = ve_theme::Look::setup(&cx.egui_ctx, settings.colors); // instead of ve_theme::setup
 // in the settings UI:
 if let Some(source) = look.ui(ui) {
     settings.colors = source; // save it
@@ -193,10 +193,28 @@ frame scrolls it anyway and warns). A `ve_app` widget returns these from `Widget
 and height in `Widget::ui_sized`; the shell adds the menu (pop out, other window, other machine). Try:
 `cargo run -p ve_demo -- --page frames`.
 
+### Widgets and OS windows
+
+Every widget can move to another OS window. One that cannot keeps the menu entries *Own OS window* and *Send to OS
+window*, off and with the reason. `ve_app`'s frames do this by themselves: an app view (WID-12) is drawn from the main
+window's state, so it stays there. An app's own menu or button for the same move asks the same function:
+
+```rust
+let stays = ve_app::can_leave_main_window(widget).err(); // for a view of the app: ViewInfo::can_leave_main_window
+let button = ve_theme::ActionButton::new("Own window", "Moves the widget to a window of its own");
+if ui.add(button.disabled_because(stays)).clicked() { /* move it */ }
+```
+
+A host without `ve_app` gives the frame its own reason: `Moves::new(viewports).leave(Err(why))`.
+
+A widget may be drawn by another thread with another egui `Context` after a move (WID-24). It is `Send`, and
+`Widget::moved(ctx)` drops its textures and paint resources and gives its threads wakers of the new `ctx`.
+Connections and caches stay. More on windows: `stack.md`, "Windows".
+
 ### Panels
 
 `egui::Panel::top(id).show(ui, ..)` / `Panel::left` and `CentralPanel::default().show(ui, ..)` inside
-`eframe::App::ui` (egui 0.34+; the old `TopBottomPanel` / `SidePanel` on a `Context` are gone, and 0.36
+`WindowApp::ui` (egui 0.34+; the old `TopBottomPanel` / `SidePanel` on a `Context` are gone, and 0.36
 deprecated `show_inside` in favour of `show` on a `Ui`).
 
 ### Property panels
@@ -559,7 +577,7 @@ let _scope = rec.as_ref().map(|r| r.scope("log.rows"));
 ### Coming back from swap: warm gate and trim
 
 The template's `App` keeps a `ve_shell::ResumeGuard` (presence, prefetch, return stages) and calls it in
-`eframe::App::logic`, which eframe also runs while the window is hidden (CHR-32, OS-9). A part that is costly to
+`WindowApp::logic`, which also runs while the window is hidden (CHR-32, OS-9). A part that is costly to
 draw goes through `ve_shell::resume::part`: while a return warms, parts are drawn one by one under the frame
 budget and the rest show "Coming back…".
 

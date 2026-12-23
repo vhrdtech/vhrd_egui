@@ -65,8 +65,8 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
 ## 3. Look: theme, colour, type
 
 - **Every app uses the shared theme.** [vhrd_egui AGENTS.md]
-  - `ve_theme::setup(&cc.egui_ctx)` at startup installs the IBM Plex fonts and the dark and light styles; egui follows the system preference.
-  - On the desktop, `ve_theme::Look::setup(&cc.egui_ctx, source)` instead: the colours follow the desktop theme (omarchy's accent, background and text) and change with it, with a setting for the brand colours or a fixed accent (THM-18). Every colour stays legible whatever the theme.
+  - `ve_theme::setup(&cx.egui_ctx)` at startup installs the IBM Plex fonts and the dark and light styles; egui follows the system preference.
+  - On the desktop, `ve_theme::Look::setup(&cx.egui_ctx, source)` instead: the colours follow the desktop theme (omarchy's accent, background and text) and change with it, with a setting for the brand colours or a fixed accent (THM-18). Every colour stays legible whatever the theme.
   - Colours, spacing, radii and type come from `Tokens` (`ui.tokens()`), never hex literals or `Color32` in app code. What `Style` can't express goes into a `UiExt` helper.
   - The look is tuned in the gallery (`cargo run -p ve_demo -- --page gallery`), and its snapshots are updated with it.
   - Why: one place to change the look, and apps that look like one family. [UX checklist "the same task done the same way in every app"]
@@ -181,10 +181,14 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Example: a 10-million-sample trace draws one min-max pair per pixel column.
 - 🔜 **Windows, tabs and layouts are the person's.** [vhrd_egui design notes, 8 Oct 2026]
   - A tab can become a window and back, and move to another monitor.
+  - A widget that can't leave its window keeps the menu entry, off, with the reason in its tooltip. An entry that is missing, or does nothing, leaves the person guessing.
+  - No window waits for another: one that is slow or hidden never slows the rest (on Wayland; elsewhere the windows still share a frame).
   - A widget can be maximized: menus, bars and tiling controls hide; with OS fullscreen it gets every pixel.
   - Multi-window, multi-monitor layouts are saved in a clear file a person can edit (window name and kind, position, screen UUID).
   - Why: lab benches have two or three screens, and a layout that took ten minutes to arrange must survive a restart.
   - Example: `layout.toml` with `[[window]] kind = "scope" screen = "DELL-U2723" x = 0 y = 0`.
+  - Example: a view that shows the main window's own state has "Own OS window" greyed; its tooltip says "This view shows the main window's own state, so it stays in the main window".
+  - Code: [ui-guide.md "Widgets and OS windows"](../egui_app_skill/references/ui-guide.md#widgets-and-os-windows).
 
 ## 7. Controls, menus and dialogs
 
