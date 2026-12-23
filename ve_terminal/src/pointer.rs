@@ -127,6 +127,9 @@ impl Pointer {
         modes: Modes,
     ) -> Vec<Act> {
         let is_over = response.hovered() || response.is_pointer_button_down_on();
+        let double_click = ui
+            .ctx()
+            .options(|options| options.input_options.max_double_click_delay);
         let mut acts = Vec::new();
         ui.input(|input| {
             let now = Now {
@@ -135,7 +138,7 @@ impl Pointer {
                 modifiers: input.modifiers,
                 is_over,
                 time: input.time,
-                double_click: input.options.max_double_click_delay,
+                double_click,
             };
             for event in &input.events {
                 acts.extend(self.event(event, now));

@@ -130,6 +130,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # ve_terminal (TERM-1) and ve_pty (TERM-5): the terminal grid behind the escape codes, and the PTY of three systems.
 # From git, as the kitty keyboard and the PTY changes since the last release are needed.
 alacritty_terminal = { git = "https://github.com/alacritty/alacritty", default-features = false }
+# the clipboard text a program sends to a terminal
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

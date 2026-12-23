@@ -9,7 +9,11 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_native::run_native`: on Wayland every window goes on while another one is hidden (PLT-24).
 - `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
-- `ve_terminal`: a terminal's screen in the theme's colours, fed with bytes; colours, scrollback and plain keys so far (TERM-1).
+- `ve_terminal`: a terminal's screen in the theme's colours, fed with bytes, with its scrollback (TERM-1).
+- `ve_terminal`: a program's status, notices, and answers to its colour and size requests (TERM-1).
+- `ve_terminal`: lines, blocks and braille as shapes, bold and italic faces, the system's CJK font (TERM-2).
+- `ve_terminal` sends every key, the kitty keyboard protocol, mouse and focus reports to the program (TERM-3).
+- `ve_terminal`: select and copy, search the scrollback, web and app links with a card (TERM-4).
 - `ve_pty`: a program in a pseudoterminal on a thread of its own (TERM-5).
 - `ve_pty` kills a program and its group 3 s after the hang-up, and bounds bytes it does not take (TERM-5).
 - `ve_app`: `Shell::open_widget_at` opens a widget beside, below or as a tab at another one's tile (WID-23).

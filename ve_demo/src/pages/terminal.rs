@@ -15,7 +15,7 @@ const RECORDED: &str = concat!(
     "\x1b[38;2;120;200;255mexact\x1b[0m\r\n",
     "\x1b[41m 1 \x1b[42m 2 \x1b[43m 3 \x1b[44m 4 \x1b[45m 5 \x1b[46m 6 \x1b[0m\r\n",
     "┌──────┬──────┐ ╭────╮ ░▒▓█ ▁▂▃▄▅▆▇ ⣀⣤⣶⣿\r\n",
-    "│ 3.3V │ 漢字 │ │ ok │ e\u{301} n\u{303}\r\n",
+    "│ 3.3V │ 12mA │ │ ok │ e\u{301} n\u{303}\r\n",
     "└──────┴──────┘ ╰────╯\r\n",
     "The rail falls at demo:12 and comes back at demo:13. See https://example.com/rail\r\n",
     "\x1b[32m>\x1b[0m ",

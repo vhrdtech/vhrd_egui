@@ -24,7 +24,7 @@ let answer = view.show(ui, &terminal, &NoLinks);
 port.send(&answer.bytes);
 ```
 
-A web crate: no clock, threads or files.
+A web crate: no clock, and natively one short thread that finds and reads the system's font for wide characters.
 
 ## Demo
 

@@ -17,7 +17,7 @@
 //! # }
 //! ```
 //!
-//! No clock, threads or files: a web crate. Run the demo: `cargo run -p ve_demo -- --page terminal`.
+//! A web crate: no clock, and natively one short thread that finds and reads the system's font for wide characters. Run the demo: `cargo run -p ve_demo -- --page terminal`.
 
 mod boxes;
 mod fonts;
@@ -29,6 +29,7 @@ mod model;
 mod mouse;
 mod paint;
 mod paste;
+mod pointer;
 mod search;
 mod select;
 mod shared;
@@ -42,7 +43,7 @@ pub use input::paste_bytes;
 pub use keys::{Press, PressKind};
 pub use links::{Chip, LinkSpan, LinkUse, Links, NAME_MAX, NoLinks, Target, URI_MAX};
 pub use model::{
-    ANSWERS_MAX, Access, AppLinks, CLIPBOARD_MAX, Report, SCROLLBACK_MAX, Size, Terminal,
+    ANSWERS_MAX, Access, AppLinks, CLIPBOARD_MAX, Report, SCROLLBACK_MAX, Size, Terminal, ViewFacts,
 };
 pub use mouse::{MouseAct, MouseKind};
 pub use search::{Found, PATTERN_MAX, Toward};

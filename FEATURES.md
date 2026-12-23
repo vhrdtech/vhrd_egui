@@ -3928,8 +3928,8 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - `Status` from OSC 7501: the phases idle, working, blocked, done, error, and clear; a `Notice` from OSC 9. Both are
     found when cut between two reads, ended by BEL or ST, at most `SCAN_MAX` bytes; texts lose control characters and
     are cut to `TEXT_MAX`.
-  - Missing: OSC 7501 and OSC 9; answers to colour and size requests; reading only the damaged rows; `clear` keeps the
-    program's modes.
+  - Colour and size requests are answered from the `ViewFacts` that the view hands over. While a program updates the
+    screen in one piece, `is_updating` holds the old picture, at most 10 snapshots without new bytes.
   - Code: `ve_terminal/src/model.rs`, `shared.rs`, `snapshot.rs`, `status.rs`. Tests: there.
 - 🚧 **TERM-2 terminal-painter**: `TerminalView` paints a snapshot in the theme's colours.
   - The 16 ANSI colours are theme tokens, so they follow dark and light; exact colours stay as the program gave them.
@@ -3939,8 +3939,7 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - The cursor as block, underline or beam, an outline without the keyboard; text being composed shows at the cursor.
   - A bold and an italic face, and a font with CJK glyphs once one is needed.
   - A new size goes out at most every 50 ms. The goal is a frame under 1 ms at 200 by 60 cells with every row changed.
-  - Missing: shapes for lines and blocks, faces, dim, italic, underline, strikeout, marks, wide characters on the grid,
-    the goal (4.9 ms on 23 Dec 2026, 0.2 ms with nothing changed).
+  - The system's CJK font is found and read on a thread of its own; until then, and without one, a box stands there.
   - Code: `ve_terminal/src/paint.rs`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
 - 🚧 **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
   - Every key of the shared encoding: application cursor and keypad modes, F1 to F12, modifiers, Alt as escape, control
@@ -3951,7 +3950,7 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Ctrl+C and Ctrl+V go to the program; Ctrl+Shift+C, V and F copy, paste and search, on macOS Cmd+C, V and F.
   - Ctrl+V over a picture reaches the program as Ctrl+V: egui-winit swallows the press, the release tells of it.
   - The keyboard's gain and loss are told to a program that asks.
-  - Missing: all but plain keys, control letters, pastes and the swallowed Ctrl+V.
+  - Missing: the keypad's own codes, as egui does not tell its keys from the others.
   - Code: `ve_terminal/src/input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`. Tests: there and
     `ve_demo/tests/it/terminal.rs`.
 - ⬜ **TERM-4 terminal-selection-search-links**: select and copy, find, follow links.
