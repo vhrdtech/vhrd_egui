@@ -972,6 +972,10 @@ impl WindowApp for DeskWindow {
             self.close(window);
             return;
         }
+        if window.is_hidden(ctx) {
+            self.recorder.hidden();
+            ve_basics::hide_hover_links(ctx, window.viewport());
+        }
         self.follow_look(ctx);
         self.take_in(ctx, window);
         let cx = self.common().cx.clone();

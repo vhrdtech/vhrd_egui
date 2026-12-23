@@ -658,6 +658,8 @@ impl Shell {
     fn logic_frame(&mut self, ctx: &egui::Context, body: &mut dyn Body, drawn: bool) {
         if drawn {
             self.perf.begin(ctx);
+        } else {
+            ve_basics::hide_hover_links(ctx, ctx.viewport_id());
         }
         let fresh_input = drawn && ctx.current_pass_index() == 0;
         if fresh_input && let Some(ended) = self.perf.ended() {

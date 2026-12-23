@@ -205,6 +205,21 @@ impl Perf {
         });
     }
 
+    /// Checks the last frame for a stall when no begin comes after it, by the shell's ui time: the host tells its own
+    /// number only with the next frame.
+    pub(crate) fn finish(&mut self) {
+        if self.recording {
+            return;
+        }
+        let Some(frame) = self.frame.take() else {
+            return;
+        };
+        let faults = self.process.faults(&self.recorder, self.booked);
+        self.booked = false;
+        self.process
+            .check_stall(&self.recorder, frame, self.ui_time, faults);
+    }
+
     /// At the end of the shell's ui; a pass egui will discard is not the end of the frame.
     pub(crate) fn end(&mut self, ctx: &egui::Context) {
         if !self.recording || ctx.will_discard() {
