@@ -114,13 +114,14 @@ pub(crate) fn unshifted(stroke: &Stroke<'_>) -> Option<char> {
 }
 
 /// Whether the key keeps its old bytes until the program asks for all keys as sequences: one that types text, and
-/// Enter, Tab and Backspace alone, so that a person can still type `reset` after a crash.
+/// Enter, Tab and Backspace alone, so that a person can still type `reset` after a crash. Text also repeats as text,
+/// but its release has no old bytes and is a sequence; that of the three keys is not told.
 fn is_plain(stroke: &Stroke<'_>) -> bool {
     let bits = keys::modifier_bits(stroke.modifiers);
     match stroke.key {
         Some(Key::Enter | Key::Tab | Key::Backspace) => bits == 0 || stroke.kind == PressKind::Up,
         Some(key) if !is_textual(key) => false,
-        _ => bits & !SHIFT == 0,
+        _ => bits & !SHIFT == 0 && stroke.kind != PressKind::Up,
     }
 }
 
@@ -227,6 +228,11 @@ fn function_code(key: Key) -> Option<u32> {
         .zip(MORE_FUNCTION_KEYS)
         .find(|(_, function)| *function == key);
     found.map(|(code, _)| code)
+}
+
+/// Whether `key` is Shift, Ctrl, Alt or Super itself.
+pub(crate) fn is_modifier(key: Key) -> bool {
+    modifier_key(key).is_some()
 }
 
 /// The code and the bit of a modifier key.
@@ -344,12 +350,17 @@ mod tests {
                 (Key::Enter, NONE, Up, "", ""),
                 (Key::Enter, SHIFT, Up, "", ""),
                 (Key::A, NONE, Repeat, "a", "a"),
-                (Key::A, NONE, Up, "", ""),
+                (Key::A, NONE, Up, "", "\x1b[97;1:3u"),
+                (Key::A, SHIFT, Up, "", "\x1b[97;2:3u"),
             ],
         );
         check(
             KINDS,
             &[
+                (Key::A, NONE, Down, "a", "a"),
+                (Key::A, NONE, Repeat, "a", "a"),
+                (Key::A, NONE, Up, "", "\x1b[97;1:3u"),
+                (Key::C, NONE, Up, "", "\x1b[99;1:3u"),
                 (Key::Escape, NONE, Down, "", "\x1b"),
                 (Key::C, CTRL, Down, "", "\x03"),
                 (Key::C, CTRL, Up, "", "\x1b[99;5:3u"),
