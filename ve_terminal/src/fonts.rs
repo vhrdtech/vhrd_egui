@@ -62,25 +62,37 @@ pub(crate) fn is_cjk(symbol: char) -> bool {
 /// browser, get none. egui draws with the font from the next frame on.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn is_loading_cjk(ctx: &Context) -> bool {
-    use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
-
     let Some(found) = system::cjk() else {
         return true;
     };
     if let Some(bytes) = found {
-        // A family that is not there must not come to exist with this font alone.
-        let families = [Some(FontFamily::Monospace), bold_family(ctx)];
-        let families = families
-            .into_iter()
-            .flatten()
-            .map(|family| InsertFontFamily {
-                family,
-                priority: FontPriority::Lowest,
-            });
-        let data = egui::FontData::from_static(bytes);
-        ctx.add_font(FontInsert::new(CJK_FONT, data, families.collect()));
+        install(ctx, bytes);
     }
     false
+}
+
+/// Adds the CJK font of `bytes` to `ctx` and asks for the frame that draws with it. Does nothing once it is there, so
+/// that a caller may ask in every frame without keeping the app awake.
+#[cfg(not(target_arch = "wasm32"))]
+fn install(ctx: &Context, bytes: &'static [u8]) {
+    use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
+
+    if ctx.fonts(|fonts| fonts.definitions().font_data.contains_key(CJK_FONT)) {
+        return;
+    }
+    // A family that is not there must not come to exist with this font alone.
+    let families = [Some(FontFamily::Monospace), bold_family(ctx)];
+    let families = families
+        .into_iter()
+        .flatten()
+        .map(|family| InsertFontFamily {
+            family,
+            priority: FontPriority::Lowest,
+        });
+    let data = egui::FontData::from_static(bytes);
+    ctx.add_font(FontInsert::new(CJK_FONT, data, families.collect()));
+    // egui adds it at the start of a frame and asks for none itself.
+    ctx.request_repaint();
 }
 
 /// The browser gives no font files.
@@ -397,5 +409,35 @@ mod tests {
         for symbol in ['a', 'é', 'Ж', '─', '⣿', '→', '😀'] {
             assert!(!is_cjk(symbol), "{symbol}");
         }
+    }
+
+    /// Runs one frame of `ctx`, and gives whether it asks for the next one at once.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn asks_for_a_frame(ctx: &Context, show: impl Fn(&Context)) -> bool {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| show(ui.ctx()));
+        output.textures_delta.clear();
+        output
+            .viewport_output
+            .values()
+            .any(|viewport| viewport.repaint_delay.is_zero())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_font_found_on_an_idle_screen_is_drawn_without_any_input() {
+        let ctx = Context::default();
+        ve_theme::setup(&ctx);
+        // egui asks for frames of its own at the start.
+        let is_idle = (0..10).any(|_| !asks_for_a_frame(&ctx, |_| {}));
+        assert!(is_idle, "egui comes to rest");
+        // Any font egui can read stands for the system's.
+        let bytes = ctx.fonts(|fonts| {
+            let mut data = fonts.definitions().font_data.values();
+            data.next().map(|data| data.font.to_vec())
+        });
+        let bytes: &'static [u8] = Vec::leak(bytes.expect("the theme has a font"));
+        assert!(asks_for_a_frame(&ctx, |ctx| install(ctx, bytes)));
+        let rests = (0..10).any(|_| !asks_for_a_frame(&ctx, |ctx| install(ctx, bytes)));
+        assert!(rests, "the font is there, so no more frames are asked for");
     }
 }

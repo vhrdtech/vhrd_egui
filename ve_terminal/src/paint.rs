@@ -20,10 +20,12 @@ use ve_theme::{Tokens, UiExt as _};
 
 use crate::fonts::{self, Font};
 use crate::links::{Chip, Links, Target};
-use crate::snapshot::{At, Cell, CursorShape, Ink, Row, Snapshot};
+use crate::snapshot::{At, Cell, CursorShape, Row, Snapshot};
 
+mod colors;
 mod glyphs;
 
+pub(crate) use colors::color;
 use glyphs::Glyphs;
 
 /// How often the painter looks whether the system's CJK font is there.
@@ -370,7 +372,7 @@ fn lay_out(ui: &Ui, text: String, font_id: FontId, italics: bool) -> Arc<Galley>
 /// that character.
 fn runs(
     cells: &[Cell],
-    of: impl Fn(&Cell) -> Option<Color32>,
+    mut of: impl FnMut(&Cell) -> Option<Color32>,
     mut put: impl FnMut(Range<u16>, Color32),
 ) {
     let mut run: Option<(u16, Color32)> = None;
@@ -394,81 +396,20 @@ fn runs(
     }
 }
 
-/// The colour under `cell`, the selection first; `None` for the view's own.
-fn ground(cell: &Cell, tokens: &Tokens) -> Option<Color32> {
-    if cell.is_selected {
-        Some(tokens.colors.selection)
-    } else if cell.look.inverse {
-        Some(plain_ink(cell, tokens))
-    } else {
-        color(cell.ground, tokens)
-    }
-}
-
-/// The colour of the text of `cell`. It is never see-through, so that shapes may lie over each other.
-fn ink(cell: &Cell, tokens: &Tokens) -> Color32 {
-    let full = if cell.is_selected && cell.ink == Ink::Default {
-        plain_ink(cell, tokens)
-    } else if cell.is_selected {
-        // The program chose this colour for another ground.
-        tokens.legible(plain_ink(cell, tokens), tokens.colors.selection)
-    } else if cell.look.inverse {
-        color(cell.ground, tokens).unwrap_or(tokens.colors.bg)
-    } else {
-        plain_ink(cell, tokens)
-    };
-    if cell.look.dim {
-        let ground = ground(cell, tokens).unwrap_or(tokens.colors.bg);
-        ground.lerp_to_gamma(full, 0.5)
-    } else {
-        full
-    }
-}
-
-/// The colour the program gave the text of `cell`, before inverse video.
-fn plain_ink(cell: &Cell, tokens: &Tokens) -> Color32 {
-    let plain = if cell.look.bold {
-        tokens.colors.title
-    } else {
-        tokens.colors.text
-    };
-    color(cell.ink, tokens).unwrap_or(plain)
-}
-
-/// The colour of `ink` in the theme of `tokens`: the ANSI colours as their nearest tokens, so that they follow dark
-/// and light; `None` for the view's own.
-pub(crate) fn color(ink: Ink, tokens: &Tokens) -> Option<Color32> {
-    let colors = &tokens.colors;
-    let ansi = |index: u8| match index % 8 {
-        0 => colors.text_muted,
-        1 => colors.crit,
-        2 => colors.good,
-        3 => colors.warn,
-        4 => colors.figure.blue.ink,
-        5 => colors.figure.purple.ink,
-        6 => colors.figure.teal.ink,
-        _ => colors.text,
-    };
-    match ink {
-        Ink::Default => None,
-        Ink::Ansi(index) => Some(ansi(index)),
-        Ink::Rgb([r, g, b]) => Some(Color32::from_rgb(r, g, b)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use super::colors::ground;
     use super::*;
-    use crate::snapshot::Look;
+    use crate::snapshot::{Ink, Look};
 
-    fn cell(width: u8, ink: Ink, ground: Ink, look: Look) -> Cell {
+    fn cell(width: u8, ground: Ink) -> Cell {
         Cell {
             symbol: 'x',
             marks: None,
             width,
-            ink,
+            ink: Ink::Default,
             ground,
-            look,
+            look: Look::default(),
             is_selected: false,
         }
     }
@@ -477,16 +418,15 @@ mod tests {
     fn cells_of_one_ground_are_one_run_and_a_wide_character_keeps_its_second_cell() {
         let tokens = Tokens::dark();
         let (red, blue) = (Ink::Rgb([200, 0, 0]), Ink::Rgb([0, 0, 200]));
-        let on = |width, ground| cell(width, Ink::Default, ground, Look::default());
         let cells = [
-            on(1, Ink::Default),
-            on(1, red),
-            on(2, red),
-            on(0, Ink::Default),
-            on(1, blue),
-            on(1, Ink::Default),
-            on(2, blue),
-            on(0, Ink::Default),
+            cell(1, Ink::Default),
+            cell(1, red),
+            cell(2, red),
+            cell(0, Ink::Default),
+            cell(1, blue),
+            cell(1, Ink::Default),
+            cell(2, blue),
+            cell(0, Ink::Default),
         ];
         let mut found = Vec::new();
         runs(
@@ -496,38 +436,5 @@ mod tests {
         );
         let (red, blue) = (Color32::from_rgb(200, 0, 0), Color32::from_rgb(0, 0, 200));
         assert_eq!(found, [(1..4, red), (4..5, blue), (6..8, blue)]);
-    }
-
-    #[test]
-    fn inverse_video_swaps_text_and_ground_also_the_views_own() {
-        let tokens = Tokens::dark();
-        let look = Look {
-            inverse: true,
-            ..Look::default()
-        };
-        let cell = cell(1, Ink::Default, Ink::Default, look);
-        assert_eq!(ground(&cell, &tokens), Some(tokens.colors.text));
-        assert_eq!(ink(&cell, &tokens), tokens.colors.bg);
-    }
-
-    #[test]
-    fn dim_text_lies_between_its_colour_and_its_ground_and_is_opaque() {
-        let tokens = Tokens::dark();
-        let look = Look {
-            dim: true,
-            ..Look::default()
-        };
-        let white = Ink::Rgb([255; 3]);
-        let dim = ink(&cell(1, white, Ink::Rgb([0; 3]), look), &tokens);
-        assert!((100..156).contains(&dim.r()), "{dim:?}");
-        assert_eq!(dim.a(), 255);
-    }
-
-    #[test]
-    fn a_selected_cell_shows_the_selection_over_its_own_ground() {
-        let tokens = Tokens::dark();
-        let mut cell = cell(1, Ink::Default, Ink::Ansi(1), Look::default());
-        cell.is_selected = true;
-        assert_eq!(ground(&cell, &tokens), Some(tokens.colors.selection));
     }
 }
