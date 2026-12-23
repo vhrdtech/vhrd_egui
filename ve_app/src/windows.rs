@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use egui::{Align2, Context as EguiContext, Ui, ViewportCommand};
+use egui::{Align2, Context as EguiContext, Ui, ViewportCommand, ViewportId};
 use serde_json::Value;
 use ve_basics::RepaintOwner;
-use ve_basics::trim::TrimLevel;
+use ve_basics::trim::{self, PartTrim, TrimLevel, TrimReport};
 use ve_dash::{Message, Messages};
 use ve_frame::{Applied, DockWindows, FrameAction, Slot, SlotId, ViewportSlot};
 use ve_native::{
@@ -92,6 +92,7 @@ pub(crate) struct Common {
     pub(crate) messages: Messages,
     shortcuts: Shortcuts,
     frames: WindowFrames,
+    pub(crate) trims: Trims,
     /// The main window's look, and how often it changed.
     seen: Mutex<Look>,
     look: AtomicU64,
@@ -133,6 +134,7 @@ impl Common {
             messages: parts.messages.clone(),
             shortcuts: parts.shortcuts,
             frames: parts.frames,
+            trims: Trims::default(),
             seen: Mutex::new(Look::of(parts.main)),
             look: AtomicU64::new(0),
             owners: Mutex::default(),
@@ -195,7 +197,8 @@ struct Room {
     told: u64,
     /// What the main window asks of it, for its next pass.
     rules: Vec<Rule>,
-    trim: Option<TrimLevel>,
+    /// The level, and the number of the trim ([`Trims`]).
+    trim: Option<(TrimLevel, u64)>,
 }
 
 struct Rooms {
@@ -211,6 +214,48 @@ struct Inner {
     page: Page,
     docks: DockWindows<Box<dyn Widget>>,
     rooms: Mutex<Rooms>,
+}
+
+/// What the other windows gave back for the last trim, until the main window adds it to that trim's report.
+#[derive(Default)]
+pub(crate) struct Trims(Mutex<LateTrims>);
+
+#[derive(Default)]
+struct LateTrims {
+    /// The number of the last trim.
+    serial: u64,
+    parts: Vec<PartTrim>,
+    /// The process's resident memory after the last answer.
+    rss: Option<u64>,
+}
+
+impl Trims {
+    /// Starts a trim: answers to an older one no longer count. Its number.
+    pub(crate) fn start(&self) -> u64 {
+        let mut late = lock(&self.0);
+        *late = LateTrims {
+            serial: late.serial + 1,
+            ..LateTrims::default()
+        };
+        late.serial
+    }
+
+    fn answer(&self, serial: u64, report: TrimReport) {
+        let mut late = lock(&self.0);
+        if late.serial == serial {
+            late.parts.extend(report.parts);
+            late.rss = report.rss_after;
+        }
+    }
+
+    /// Adds the answers since the last call to `report`, the last trim's.
+    pub(crate) fn take_into(&self, report: &mut TrimReport) {
+        let mut late = lock(&self.0);
+        report.parts.append(&mut late.parts);
+        if let Some(rss) = late.rss.take() {
+            report.rss_after = Some(rss);
+        }
+    }
 }
 
 /// What the windows of one desk share.
@@ -329,9 +374,10 @@ impl MainShare {
         self.wake_all();
     }
 
-    pub(crate) fn trim(&self, level: TrimLevel) {
+    /// Asks every other window to trim, for the trim numbered `serial`.
+    pub(crate) fn trim(&self, level: TrimLevel, serial: u64) {
         for room in lock(&self.0.0.rooms).by_number.values_mut() {
-            room.trim = Some(level);
+            room.trim = Some((level, serial));
         }
         self.wake_all();
     }
@@ -623,7 +669,7 @@ impl DeskWindow {
         );
         self.share
             .receive(&mut self.desk, self.here, ctx, Some(&mut self.told));
-        self.obey();
+        self.obey(ctx);
         if let Some(id) = self.desk.widgets.take_front() {
             body::bring_forward(&mut self.desk, id);
             window.windows().handle(window.key()).raise();
@@ -641,7 +687,7 @@ impl DeskWindow {
     }
 
     /// Does what the main window asked of all windows.
-    fn obey(&mut self) {
+    fn obey(&mut self, ctx: &EguiContext) {
         let (rules, trim) = {
             let mut rooms = lock(&self.share.0.rooms);
             match rooms.by_number.get_mut(&self.here.0) {
@@ -653,11 +699,27 @@ impl DeskWindow {
             let kept = arrange::kept(&self.desk, &*rule);
             arrange::cut(&mut self.desk, &kept);
         }
-        if let Some(level) = trim {
-            for slot in self.desk.widgets.iter_mut() {
-                slot.widget.trim(level);
-            }
+        if let Some((level, serial)) = trim {
+            self.trim(ctx, level, serial);
         }
+    }
+
+    /// Trims this window's widgets, and its context when it has one of its own; the main window hears what that gave.
+    fn trim(&mut self, ctx: &EguiContext, level: TrimLevel, serial: u64) {
+        let mut report = if *ctx == self.common().main {
+            TrimReport::new(level)
+        } else {
+            trim::trim_parts(ctx, level)
+        };
+        for slot in self.desk.widgets.iter_mut() {
+            body::trim_widget(slot.widget.as_mut(), &mut report);
+        }
+        report.finish();
+        for part in &mut report.parts {
+            part.name = format!("{} ({})", part.name, self.here.label());
+        }
+        self.common().trims.answer(serial, report);
+        self.common().main.request_repaint_of(ViewportId::ROOT);
     }
 
     fn follow_look(&mut self, ctx: &EguiContext) {
@@ -679,7 +741,7 @@ impl DeskWindow {
     /// Carries out a pick of a widget's menu, or of this window's close button.
     fn apply(&mut self, ctx: &EguiContext, id: SlotId, action: FrameAction) {
         // What the main window asked goes first: a widget to be closed does not escape to another window.
-        self.obey();
+        self.obey(ctx);
         match self.desk.widgets.apply(id, action) {
             Applied::Moved | Applied::Gone | Applied::Tidy(_) => {}
             Applied::Opened(viewport) => self.share.open(viewport, None),
@@ -941,5 +1003,45 @@ impl WindowApp for DeskWindow {
 
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
         visuals.panel_fill.to_normalized_gamma_f32()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn answer(name: &str, rss: u64) -> TrimReport {
+        let part = PartTrim {
+            name: name.to_owned(),
+            before: 10,
+            freed: 10,
+            after: 0,
+        };
+        TrimReport {
+            level: TrimLevel::Hidden,
+            parts: vec![part],
+            heap: None,
+            rss_before: None,
+            rss_after: Some(rss),
+        }
+    }
+
+    #[test]
+    fn only_answers_to_the_last_trim_count() {
+        let trims = Trims::default();
+        let old = trims.start();
+        trims.answer(old, answer("old", 3));
+        let new = trims.start();
+        trims.answer(old, answer("late", 2));
+        trims.answer(new, answer("new", 1));
+        let mut report = TrimReport::new(TrimLevel::Hidden);
+        trims.take_into(&mut report);
+        let names: Vec<_> = report.parts.iter().map(|p| &*p.name).collect();
+        assert_eq!(names, ["new"]);
+        assert_eq!((report.freed(), report.rss_after), (10, Some(1)));
+
+        trims.take_into(&mut report);
+        assert_eq!(report.parts.len(), 1, "once");
+        assert_eq!(report.rss_after, Some(1));
     }
 }

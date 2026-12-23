@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_app::prelude::*;
+use ve_basics::trim::TrimLevel;
 use ve_app::{At, Layout, Side};
 use ve_native::{WindowApp, WindowFrame};
 
@@ -18,6 +19,9 @@ struct Pad {
     name: String,
     #[serde(skip)]
     calls: Arc<Calls>,
+    /// Bytes a trim drops.
+    #[serde(skip)]
+    cache: usize,
 }
 
 #[derive(Default)]
@@ -30,6 +34,7 @@ fn pad(name: &str) -> Box<Pad> {
     Box::new(Pad {
         name: name.to_owned(),
         calls: Arc::default(),
+        cache: 100,
     })
 }
 
@@ -46,6 +51,14 @@ fn counter(name: &str) -> &'static str {
 impl Widget for Pad {
     fn init(&mut self, _cx: &Context) {
         self.calls.inits.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn trim_bytes(&self) -> usize {
+        self.cache
+    }
+
+    fn trim(&mut self, _level: TrimLevel) -> usize {
+        std::mem::take(&mut self.cache)
     }
 
     fn moved(&mut self, _ctx: &egui::Context) {
@@ -344,4 +357,24 @@ fn each_window_s_frames_go_into_its_own_recorder() {
     }
     assert_eq!(bench.drawn_in_main(stays), before[0] + 3);
     assert_eq!(bench.drawn_in_main(&away), before[1]);
+}
+
+/// The report has the main window's part at once and the other one's as it answers, named with its window.
+#[test]
+fn a_trim_counts_what_the_other_windows_gave_back() {
+    let mut bench = Bench::new(None);
+    bench.send_one_away();
+    let ctx = bench.h.ctx.clone();
+    let parts = |report: &ve_basics::trim::TrimReport| {
+        let pads = report.parts.iter().filter(|p| p.name.starts_with("Pad"));
+        pads.map(|p| (p.name.clone(), p.freed)).collect::<Vec<_>>()
+    };
+    let at_once = parts(bench.shell.borrow_mut().trim(&ctx, TrimLevel::Pressure));
+    assert_eq!(at_once, [("Pad".to_owned(), 100)]);
+    bench.h.run();
+    let shell = bench.shell.borrow();
+    let all = parts(shell.chrome().last_trim().expect("trimmed"));
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert_eq!(all[0], at_once[0]);
+    assert!(all[1].0.starts_with("Pad (") && all[1].1 == 100, "{all:?}");
 }

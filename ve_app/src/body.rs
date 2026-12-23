@@ -336,10 +336,11 @@ impl Body for Tiles<'_> {
         }
     }
 
-    /// The other OS windows' widgets trim too, after this returned: they are not in `report`.
+    /// The other OS windows trim too, after this returned: [`Self::trimmed_late`] adds what they gave back.
     fn trim(&mut self, level: TrimLevel, report: &mut TrimReport) {
+        let serial = self.windows.map_or(0, |common| common.trims.start());
         for share in self.state.desks.iter().filter_map(|d| d.share.as_ref()) {
-            share.trim(level);
+            share.trim(level, serial);
         }
         for slot in self
             .state
@@ -347,17 +348,28 @@ impl Body for Tiles<'_> {
             .iter_mut()
             .flat_map(|d| d.widgets.iter_mut())
         {
-            let before = slot.widget.trim_bytes();
-            let freed = slot.widget.trim(level);
-            if before > 0 || freed > 0 {
-                report.add(PartTrim {
-                    name: slot.widget.base_title().to_owned(),
-                    before,
-                    freed,
-                    after: slot.widget.trim_bytes(),
-                });
-            }
+            trim_widget(slot.widget.as_mut(), report);
         }
+    }
+
+    fn trimmed_late(&mut self, report: &mut TrimReport) {
+        if let Some(common) = self.windows {
+            common.trims.take_into(report);
+        }
+    }
+}
+
+/// Trims `widget` at the report's level; it is in the report when it has something to drop.
+pub(crate) fn trim_widget(widget: &mut dyn Widget, report: &mut TrimReport) {
+    let before = widget.trim_bytes();
+    let freed = widget.trim(report.level);
+    if before > 0 || freed > 0 {
+        report.add(PartTrim {
+            name: widget.base_title().to_owned(),
+            before,
+            freed,
+            after: widget.trim_bytes(),
+        });
     }
 }
 

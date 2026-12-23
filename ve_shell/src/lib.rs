@@ -492,6 +492,10 @@ pub trait Body {
 
     /// Drops what `level` allows, adding a part to `report` per piece trimmed ([`Shell::trim_with`]).
     fn trim(&mut self, _level: TrimLevel, _report: &mut TrimReport) {}
+
+    /// Adds to `report`, the last trim's, what answered it since: the parts of windows that trim by themselves. Called
+    /// each frame before [`Self::logic`], so nothing waits for them.
+    fn trimmed_late(&mut self, _report: &mut TrimReport) {}
 }
 
 /// What a scoped shell found in the context as it began a frame ([`Shell::enter`]).
@@ -669,6 +673,9 @@ impl Shell {
             self.trim_with(ctx, level, body);
         }
         let rec = (drawn && self.perf.recording()).then(|| self.perf.recorder.clone());
+        if let Some(report) = &mut self.memory.last {
+            body.trimmed_late(report);
+        }
         body.logic(rec.as_ref());
         self.frames.drain(&mut self.perf.process);
         self.shortcuts.publish(&self.actions);
@@ -777,7 +784,8 @@ impl Shell {
         self.memory.last.insert(report)
     }
 
-    /// What the last trim did, `None` before the first.
+    /// What the last trim did, `None` before the first. The body's other windows add their parts as they answer
+    /// ([`Body::trimmed_late`]).
     pub fn last_trim(&self) -> Option<&TrimReport> {
         self.memory.last.as_ref()
     }
