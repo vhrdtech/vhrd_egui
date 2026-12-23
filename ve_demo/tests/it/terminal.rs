@@ -1,10 +1,13 @@
 //! The terminal driven as a person would, on its demo page: a click gives it the keyboard, keys come out as bytes;
-//! and its look as snapshots in both themes.
+//! and its look as snapshots in both themes. Selecting, searching and links are on a tile of its own.
 
-use egui::{Event, Key, Modifiers, vec2};
+use egui::{Event, Key, Modifiers, MouseWheelUnit, OutputCommand, Pos2, TouchPhase, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_demo::pages::terminal::Page;
+use ve_terminal::{
+    Access, AppLinks, Chip, LinkUse, Links, SharedTerminal, Size, Target, TerminalView,
+};
 
 fn page_on(theme: egui::Theme) -> Harness<'static, Page> {
     let mut h = Harness::builder()
@@ -69,4 +72,252 @@ fn a_swallowed_paste_reaches_the_program_as_ctrl_v() {
     );
     h.run_steps(2);
     assert_eq!(h.state().typed, [0x16]);
+}
+
+/// A tile with a terminal, and what came out of it.
+struct Tile {
+    terminal: SharedTerminal,
+    view: TerminalView,
+    bytes: Vec<u8>,
+    copied: Vec<String>,
+    /// The link under the pointer in the last frame.
+    link: Option<LinkUse>,
+    clicked: Vec<Target>,
+}
+
+/// `sw:12` has a name, `sw:13` is gone, no other number is known.
+struct Names;
+
+impl Links for Names {
+    fn chip(&self, target: &str) -> Option<Chip> {
+        let is_gone = match target {
+            "12" => false,
+            "13" => true,
+            _ => return None,
+        };
+        Some(Chip {
+            name: "dip".to_owned(),
+            tooltip: "The dip on the rail".to_owned(),
+            is_gone,
+            is_lit: false,
+        })
+    }
+}
+
+/// A tile whose program printed `text`.
+fn tile(text: &str) -> Harness<'static, Tile> {
+    let app_links = AppLinks {
+        short: "sw",
+        scheme: "scopewright",
+    };
+    let access = Access {
+        app_links: Some(app_links),
+        ..Access::PROGRAM
+    };
+    let tile = Tile {
+        terminal: SharedTerminal::new(Size::CONSOLE, access),
+        view: TerminalView::new("tile"),
+        bytes: Vec::new(),
+        copied: Vec::new(),
+        link: None,
+        clicked: Vec::new(),
+    };
+    let mut h = Harness::builder()
+        .with_size(vec2(500.0, 200.0))
+        // Clicks one after the other count as a double click only within 0.3 s.
+        .with_step_dt(1.0 / 60.0)
+        .build_ui_state(
+            |ui, tile: &mut Tile| {
+                ve_theme::setup(ui.ctx());
+                let answer = tile.view.show(ui, &tile.terminal, &Names);
+                tile.bytes.extend(answer.bytes);
+                tile.link = answer.link;
+                let clicked = tile.link.iter().filter(|link| link.is_clicked);
+                tile.clicked.extend(clicked.map(|link| link.target.clone()));
+                ui.ctx().output(|output| {
+                    for command in &output.commands {
+                        if let OutputCommand::CopyText(text) = command {
+                            tile.copied.push(text.clone());
+                        }
+                    }
+                });
+            },
+            tile,
+        );
+    h.run_steps(10);
+    // Printed at the tile's own width.
+    let _none = h.state().terminal.feed(text.as_bytes());
+    h.run_steps(2);
+    h
+}
+
+/// The middle of a cell near the top left.
+fn cell(h: &Harness<'_, Tile>, column: u16, row: u16) -> Pos2 {
+    let screen = h.get_by_label("Terminal").rect();
+    let size = h.state().terminal.with(|terminal| terminal.size());
+    let cell = screen.size() / vec2(f32::from(size.columns), f32::from(size.rows));
+    screen.min + cell * vec2(f32::from(column) + 0.5, f32::from(row) + 0.5)
+}
+
+fn click(h: &mut Harness<'_, Tile>, pos: Pos2) {
+    h.hover_at(pos);
+    h.drag_at(pos);
+    h.drop_at(pos);
+    h.step();
+}
+
+/// Presses at `from`, moves to `to` and lets go, with `modifiers` held.
+fn drag(h: &mut Harness<'_, Tile>, (from, to): (Pos2, Pos2), modifiers: Modifiers) {
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers,
+    };
+    h.hover_at(from);
+    for event in [
+        button(from, true),
+        Event::PointerMoved(to),
+        button(to, false),
+    ] {
+        h.event_modifiers(event, modifiers);
+    }
+    h.step();
+}
+
+fn selected(h: &Harness<'_, Tile>) -> Option<String> {
+    let terminal = &h.state().terminal;
+    terminal.with(|terminal| terminal.selected_text())
+}
+
+#[test]
+fn a_drag_selects_and_copy_puts_it_on_the_clipboard() {
+    let mut h = tile("the rail dips\r\nat noon");
+    let ends = (cell(&h, 4, 0), cell(&h, 12, 0));
+    drag(&mut h, ends, Modifiers::NONE);
+    // What egui-winit makes of Ctrl+Shift+C.
+    h.event_modifiers(Event::Copy, Modifiers::CTRL | Modifiers::SHIFT);
+    h.run_steps(2);
+    let copied = h.state().copied.concat();
+    assert!(copied.contains("ail dip"), "{copied}");
+    assert_eq!(h.state().bytes, b"", "the program hears nothing of it");
+}
+
+#[test]
+fn a_double_click_takes_the_word_and_a_third_the_line() {
+    let mut h = tile("the rail dips\r\nat noon");
+    let word = cell(&h, 5, 0);
+    click(&mut h, word);
+    click(&mut h, word);
+    assert_eq!(selected(&h).as_deref(), Some("rail"));
+    click(&mut h, word);
+    assert_eq!(selected(&h).as_deref(), Some("the rail dips"));
+}
+
+#[test]
+fn a_program_with_the_mouse_gets_it_and_shift_selects_all_the_same() {
+    let mut h = tile("\x1b[?1000h\x1b[?1006hthe rail dips");
+    let ends = (cell(&h, 4, 0), cell(&h, 12, 0));
+    drag(&mut h, ends, Modifiers::NONE);
+    assert!(h.state().bytes.starts_with(b"\x1b[<0;5;1M"));
+    assert_eq!(selected(&h), None);
+    h.state_mut().bytes.clear();
+    drag(&mut h, ends, Modifiers::SHIFT);
+    assert_eq!(h.state().bytes, b"");
+    let text = selected(&h).unwrap_or_default();
+    assert!(text.contains("ail dip"), "{text}");
+}
+
+#[test]
+fn the_wheel_goes_up_the_scrollback_and_typing_comes_back() {
+    let lines: Vec<String> = (0..100).map(|line| format!("line {line}")).collect();
+    let mut h = tile(&lines.join("\r\n"));
+    let back = |h: &mut Harness<'_, Tile>| {
+        let terminal = &h.state().terminal;
+        terminal.with(|terminal| terminal.snapshot().scrolled.back)
+    };
+    let pos = cell(&h, 2, 2);
+    click(&mut h, pos);
+    h.hover_at(pos);
+    h.event(Event::MouseWheel {
+        unit: MouseWheelUnit::Line,
+        delta: vec2(0.0, 3.0),
+        phase: TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+    });
+    h.run_steps(30);
+    assert!(back(&mut h) > 0, "the view is up in the scrollback");
+    h.event(Event::Text("x".to_owned()));
+    h.run_steps(2);
+    assert_eq!(back(&mut h), 0, "typing shows the newest rows");
+    assert_eq!(h.state().bytes, b"x");
+}
+
+#[test]
+fn the_search_goes_to_older_matches_and_esc_gives_the_keyboard_back() {
+    let mut h = tile("dip 1\r\ndip 2\r\nrise\r\n");
+    let pos = cell(&h, 20, 3);
+    click(&mut h, pos);
+    h.key_press_modifiers(Modifiers::CTRL | Modifiers::SHIFT, Key::F);
+    h.run_steps(3);
+    assert!(h.query_by_label("Search the terminal").is_some());
+    h.event(Event::Text("dip .".to_owned()));
+    h.run_steps(3);
+    assert_eq!(selected(&h).as_deref(), Some("dip 2"));
+    h.key_press(Key::Enter);
+    h.run_steps(3);
+    assert_eq!(selected(&h).as_deref(), Some("dip 1"));
+    h.key_press_modifiers(Modifiers::SHIFT, Key::Enter);
+    h.run_steps(3);
+    assert_eq!(selected(&h).as_deref(), Some("dip 2"));
+    assert_eq!(
+        h.state().bytes,
+        b"",
+        "the program hears nothing of a search"
+    );
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    assert!(h.query_by_label("Search the terminal").is_none());
+    h.event(Event::Text("x".to_owned()));
+    h.run_steps(2);
+    assert_eq!(h.state().bytes, b"x");
+}
+
+#[test]
+fn a_click_on_a_link_comes_back_with_its_target() {
+    let mut h = tile("https://a.example/b.\r\nsw:12 and\r\nsw:13 and\r\nsw:99 and");
+    for row in 0..4 {
+        let pos = cell(&h, 2, row);
+        click(&mut h, pos);
+        // The next click is on its own, no double click.
+        h.run_steps(30);
+    }
+    let expected = [
+        Target::Web("https://a.example/b".to_owned()),
+        Target::App("12".to_owned()),
+    ];
+    assert_eq!(h.state().clicked, expected, "not the gone and the unknown");
+}
+
+#[test]
+fn a_drag_over_a_link_does_not_open_it() {
+    let mut h = tile("https://a.example/b");
+    let ends = (cell(&h, 2, 0), cell(&h, 9, 0));
+    drag(&mut h, ends, Modifiers::NONE);
+    assert_eq!(h.state().clicked, []);
+}
+
+#[test]
+fn the_card_shows_the_whole_address_before_a_click() {
+    let address = format!("https://a.example/{}", "b".repeat(100));
+    let mut h = tile(&address);
+    let pos = cell(&h, 2, 0);
+    h.hover_at(pos);
+    h.run_steps(60);
+    let under = LinkUse {
+        target: Target::Web(address.clone()),
+        is_clicked: false,
+    };
+    assert_eq!(h.state().link, Some(under));
+    assert!(h.query_by_label(&address).is_some(), "the card has it all");
 }
