@@ -31,6 +31,9 @@ impl Face {
     }
 }
 
+/// Whether a cell has a line of one kind.
+type HasLine = fn(&Cell) -> bool;
+
 /// Where a glyph lies in the font atlas: its first and last corner.
 type Place = ([u16; 2], [u16; 2]);
 
@@ -68,8 +71,9 @@ impl Glyphs {
         }
         let tokens = style.tokens;
         let mut mesh = Mesh::default();
-        mesh.reserve_vertices(4 * row.cells.len());
-        mesh.reserve_triangles(2 * row.cells.len());
+        // A quad per cell, and half as much for grounds, lines and box characters.
+        mesh.reserve_vertices(6 * row.cells.len());
+        mesh.reserve_triangles(3 * row.cells.len());
         let whole = Rangef::new(0.0, style.font.cell.y);
         runs(
             &row.cells,
@@ -84,7 +88,7 @@ impl Glyphs {
             }
         }
         if has_line {
-            let lines: [(fn(&Cell) -> bool, Rangef); 2] = [
+            let lines: [(HasLine, Rangef); 2] = [
                 (|cell| cell.look.underline, style.underline),
                 (|cell| cell.look.strikeout, style.strikeout),
             ];
@@ -263,7 +267,7 @@ mod tests {
         };
         // The fonts of the theme are there from the second frame on.
         for _ in 0..2 {
-            let _ = ctx.run_ui(RawInput::default(), |ui| {
+            let mut output = ctx.run_ui(RawInput::default(), |ui| {
                 let tokens = ui.tokens();
                 let font = Font::of(ui);
                 let sample = lay_out(ui, "M".to_owned(), font.id.clone(), false);
@@ -271,6 +275,8 @@ mod tests {
                 let mesh = Glyphs::new(ui, &font).row(&style, &row);
                 found = Some((mesh, font.cell));
             });
+            // No renderer takes the font atlas here, and egui panics on one dropped unseen.
+            output.textures_delta.clear();
         }
         found.expect("a frame ran")
     }
