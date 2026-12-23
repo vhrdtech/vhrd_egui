@@ -270,6 +270,21 @@ fn every_window_goes_on_while_another_is_hidden() {
 }
 
 #[test]
+fn a_window_goes_on_while_the_main_one_was_hidden_at_rest() {
+    if let Some(what) = missing() {
+        println!("skipped: {what} missing");
+        return;
+    }
+    let app = App::start(&["--main-rests"]);
+    let paced = |r: &Rates| (LIVELY..PACED).contains(&r.other);
+    app.until("both seen", paced);
+    app.sway.send("main", 2);
+    app.until("main hidden", paced);
+    app.sway.send("main", 1);
+    app.until("both seen again", paced);
+}
+
+#[test]
 fn a_key_reaches_a_window_while_the_main_one_is_hidden() {
     if let Some(what) = missing() {
         println!("skipped: {what} missing");
@@ -313,6 +328,25 @@ fn a_hidden_window_closes_when_told() {
         app._process.0.try_wait().expect("ask for its state")
     });
     assert!(status.success(), "{status}");
+}
+
+#[test]
+fn a_hidden_window_closes_while_the_main_one_is_hidden_too() {
+    if let Some(what) = missing() {
+        println!("skipped: {what} missing");
+        return;
+    }
+    let app = App::start(&[]);
+    app.sway.send("main", 2);
+    app.sway.send("other 1", 2);
+    app.until("all hidden", |r| r.main == 0.0 && r.other == 0.0);
+    let (ok, text) = app.sway.msg(&["[title=\"^other 1$\"] kill"]);
+    assert!(ok, "{text}");
+    wait_for("the window's end", || {
+        let (_, tree) = app.sway.msg(&["-t", "get_tree"]);
+        (tree.contains("\"main\"") && !tree.contains("\"other 1\"")).then_some(())
+    });
+    app.until("logic goes on", |r| r.main == 0.0 && r.took > LIVELY);
 }
 
 /// Not a check of our code: what plain eframe does, to compare with.

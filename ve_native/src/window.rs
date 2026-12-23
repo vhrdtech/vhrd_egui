@@ -27,7 +27,8 @@ pub(crate) fn tell_hidden(ctx: &Context) {
 ///
 /// Call it every pass while the window should exist, with the same `id` and `builder` as before. Only an app
 /// started with [`crate::run_native`] on Wayland knows its hidden windows; elsewhere every call draws. A window
-/// that was asked to close is drawn even when hidden, so `add` always sees the request.
+/// that was asked to close is drawn even when hidden, so `add` always sees the request. `add` runs once more when a
+/// widget asks egui to discard the pass, and only the first run sees the events: remember a close seen in any run.
 pub fn show_window<T>(
     ctx: &Context,
     id: ViewportId,

@@ -255,6 +255,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     its window hidden (`WindowEvent::Occluded`); the next one that comes marks it seen. While the main window is
     hidden, a seen window's redraw runs the main one's frame, unpainted; with all hidden only `App::logic` runs, at
     most ten times a second.
+  - A main window at rest is found hidden too: a redraw that eframe leaves to the main window's frame counts as a
+    wish for that frame.
   - `show_window` in place of `show_viewport_immediate`: a hidden window is neither run nor painted (`Dock` uses it).
     A window on `show_viewport_immediate` itself goes on too, and is still painted while hidden.
   - X11, Windows and macOS: `eframe::run_native` as it is.
@@ -264,6 +266,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_native/src/run.rs`, `pace.rs` (the rules, without winit), `textures.rs`, `window.rs`.
   - Tests: unit tests there; `ve_native_fixture/tests/it/` on a sway of its own (skipped without sway or a GPU);
     `just hidden-windows` prints the rates, plain eframe first.
+  - An error of eframe while the app runs is only in the log; `run_native` tells it from a quit by the main window
+    that is still open, and returns an error that names the log. No test makes the graphics fail.
   - Left: work that must go on with every window hidden has to be in `App::logic`; `ui` does not run then.
 - 📋 **PLT-25 window-rates**: each OS window repaints at its own rate and only when it has something new, and a slow
   one does not slow the others. Measured, with three designs and what is to decide:

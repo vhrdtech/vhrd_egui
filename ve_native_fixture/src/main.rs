@@ -1,7 +1,8 @@
 //! A main window and windows drawn inside its frame, all moving, that count their frames (PLT-24).
 //!
-//! `two_windows [--eframe] [--windows N]`: `--eframe` runs on `eframe::run_native` instead of
-//! `ve_native::run_native`. Every 100 ms a line on stdout with the totals since the start: `ms` of time, passes of
+//! `two_windows [--eframe] [--windows N] [--main-rests]`: `--eframe` runs on `eframe::run_native` instead of
+//! `ve_native::run_native`; with `--main-rests` only the other windows ask for frames and no thread sends. A window
+//! told to close goes. Every 100 ms a line on stdout with the totals since the start: `ms` of time, passes of
 //! the main window's `ui` and of `logic`, passes of the `other` windows together, items a thread `sent` and the
 //! logic `took`, `keys` pressed in the other windows, `cpu_ms` of the event loop's thread.
 //! `tests/it/main.rs` moves the windows to hidden workspaces and reads the lines.
@@ -26,7 +27,10 @@ struct Counts {
 struct App {
     counts: Arc<Counts>,
     items: Receiver<u64>,
-    windows: usize,
+    /// The numbers of the open windows next to the main one.
+    windows: Vec<usize>,
+    /// Nothing asks for a frame of the main window.
+    main_rests: bool,
     /// Through `ve_native::show_window`; else as an app on plain eframe does it.
     hides: bool,
 }
@@ -41,8 +45,11 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let passes = self.counts.main.fetch_add(1, Relaxed);
         ui.label(format!("main {passes}"));
-        ui.ctx().request_repaint();
-        for n in 1..=self.windows {
+        if !self.main_rests {
+            ui.ctx().request_repaint();
+        }
+        let mut closed = Vec::new();
+        for &n in &self.windows {
             let id = egui::ViewportId::from_hash_of(n);
             let builder = egui::ViewportBuilder::default().with_title(format!("other {n}"));
             let counts = &self.counts;
@@ -52,6 +59,9 @@ impl eframe::App for App {
                 let keys = ui.input(|i| i.events.iter().filter(|e| pressed(e)).count());
                 counts.keys.fetch_add(keys as u64, Relaxed);
                 ui.label(format!("other {n}: {passes}"));
+                if ui.input(|i| i.viewport().close_requested()) {
+                    closed.push(n);
+                }
                 ui.ctx().request_repaint();
             };
             if self.hides {
@@ -60,6 +70,7 @@ impl eframe::App for App {
                 ui.ctx().show_viewport_immediate(id, builder, draw);
             }
         }
+        self.windows.retain(|n| !closed.contains(n));
     }
 }
 
@@ -90,6 +101,7 @@ fn main() -> eframe::Result {
     let windows = args.iter().position(|a| a == "--windows");
     let windows = windows.and_then(|at| args.get(at + 1)?.parse().ok());
     let windows = windows.unwrap_or(1);
+    let main_rests = args.iter().any(|a| a == "--main-rests");
 
     let counts = Arc::new(Counts::default());
     let start = Instant::now();
@@ -102,13 +114,16 @@ fn main() -> eframe::Result {
     let creator: eframe::AppCreator<'_> = Box::new(move |cc| {
         let (send, items) = sync_channel(1024);
         let (ctx, sent) = (cc.egui_ctx.clone(), Arc::clone(&counts));
-        std::thread::spawn(move || {
+        let send_items = move || {
             while send.send(sent.sent.load(Relaxed)).is_ok() {
                 sent.sent.fetch_add(1, Relaxed);
                 ctx.request_repaint(); // as a recording or an agent's command wakes the app
                 std::thread::sleep(Duration::from_millis(10));
             }
-        });
+        };
+        if !main_rests {
+            std::thread::spawn(send_items);
+        }
         let reported = Arc::clone(&counts);
         std::thread::spawn(move || {
             loop {
@@ -119,7 +134,8 @@ fn main() -> eframe::Result {
         Ok(Box::new(App {
             counts,
             items,
-            windows,
+            windows: (1..=windows).collect(),
+            main_rests,
             hides: !on_eframe,
         }))
     });

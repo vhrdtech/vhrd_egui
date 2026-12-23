@@ -41,6 +41,7 @@ pub fn run_native(
 mod wayland {
     use std::cell::RefCell;
     use std::rc::Rc;
+    use std::sync::{Arc, Weak};
     use std::time::Instant;
 
     use eframe::{AppCreator, EframeWinitApplication, NativeOptions, UserEvent};
@@ -49,7 +50,7 @@ mod wayland {
     use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
     use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
     use winit::platform::run_on_demand::EventLoopExtRunOnDemand as _;
-    use winit::window::WindowId;
+    use winit::window::{Window, WindowId};
 
     use crate::pace::{Act, Pace};
     use crate::textures::CarryTextures;
@@ -64,7 +65,7 @@ mod wayland {
     enum Created {
         #[default]
         NotYet,
-        Running(Context, WindowId),
+        Running(Context, Weak<Window>),
         Failed(Box<dyn std::error::Error + Send + Sync>),
         /// Handed to the handler.
         Taken,
@@ -78,7 +79,7 @@ mod wayland {
         let created = Rc::new(RefCell::new(Created::NotYet));
         let tell = Rc::clone(&created);
         let creator: AppCreator<'_> = Box::new(move |cc| {
-            let window = cc.winit_window().map(|w| w.id());
+            let window = cc.winit_window().map(Arc::downgrade);
             match app_creator(cc) {
                 Ok(app) => {
                     if let Some(window) = window {
@@ -98,7 +99,7 @@ mod wayland {
                 }
             }
         });
-        EVENT_LOOP.with_borrow_mut(|kept| {
+        let failed = EVENT_LOOP.with_borrow_mut(|kept| {
             let event_loop = match kept {
                 Some(event_loop) => event_loop,
                 None => {
@@ -112,16 +113,26 @@ mod wayland {
             let mut handler = Handler {
                 eframe: eframe::create_native(app_name, options, creator, event_loop),
                 created: Rc::clone(&created),
+                main: Weak::new(),
+                failed: false,
                 windows: None,
             };
             event_loop.run_app_on_demand(&mut handler)?;
-            Ok::<_, eframe::Error>(())
+            Ok::<_, eframe::Error>(handler.failed)
         })?;
-        match created.take() {
+        outcome(created.take(), failed)
+    }
+
+    /// The app's result; `failed`: the event loop ended with the main window open. `create_native` keeps its errors
+    /// to itself, so only what they lead to is known here.
+    fn outcome(created: Created, failed: bool) -> eframe::Result {
+        match created {
             Created::Failed(error) => Err(eframe::Error::AppCreation(error)),
-            // `create_native` keeps such an error to itself
             Created::NotYet => Err(eframe::Error::AppCreation(
                 "the main window or its graphics could not be made, the log says why".into(),
+            )),
+            Created::Running(..) | Created::Taken if failed => Err(eframe::Error::AppCreation(
+                "the running app's graphics failed, the log says why".into(),
             )),
             Created::Running(..) | Created::Taken => Ok(()),
         }
@@ -133,10 +144,24 @@ mod wayland {
         pace: Pace<WindowId>,
     }
 
+    impl Windows {
+        /// The passes of all windows so far.
+        fn passes(&self) -> u64 {
+            let ids: Vec<ViewportId> = self
+                .ctx
+                .input(|i| i.raw.viewports.keys().copied().collect());
+            let passes = ids.iter().map(|id| self.ctx.cumulative_pass_nr_for(*id));
+            passes.sum()
+        }
+    }
+
     /// eframe's own handler, told which windows are hidden and handed the redraws winit holds.
     struct Handler<'a> {
         eframe: EframeWinitApplication<'a>,
         created: Rc<RefCell<Created>>,
+        /// The main window, which eframe drops when the app closes.
+        main: Weak<Window>,
+        failed: bool,
         /// `None` before the app is made and once its main window is gone.
         windows: Option<Windows>,
     }
@@ -149,8 +174,11 @@ mod wayland {
                 && let Created::Running(ctx, main) =
                     std::mem::replace(&mut *created, Created::Taken)
             {
-                let pace = Pace::new(main, Instant::now());
-                self.windows = Some(Windows { ctx, pace });
+                if let Some(window) = main.upgrade() {
+                    let pace = Pace::new(window.id(), Instant::now());
+                    self.windows = Some(Windows { ctx, pace });
+                }
+                self.main = main;
             }
         }
 
@@ -218,8 +246,15 @@ mod wayland {
                 // the main window's pass makes it a window with content again (`show_window`)
                 self.draw_main(event_loop);
             }
+            let before = self.windows.as_ref().map(Windows::passes);
             self.eframe
                 .window_event(event_loop, window, WindowEvent::RedrawRequested);
+            // no pass ran: the window is drawn inside the main window's frame
+            if let Some(windows) = &mut self.windows
+                && before == Some(windows.passes())
+            {
+                windows.pace.left_to_main(Instant::now());
+            }
         }
 
         fn close(&mut self, event_loop: &ActiveEventLoop, window: WindowId) {
@@ -228,6 +263,7 @@ mod wayland {
             };
             let was_hidden = windows.pace.close(window);
             let run = was_hidden || windows.pace.is_main_hidden();
+            let is_main = window == windows.pace.main();
             if was_hidden {
                 self.occlude(event_loop, window, false);
             }
@@ -236,6 +272,11 @@ mod wayland {
             if run {
                 // the app answers the request in its ui, seen or not
                 self.draw_main(event_loop);
+                if !is_main {
+                    // eframe drops the window after a pass that no longer shows it, and with every window hidden
+                    // no pass comes by itself
+                    self.draw_main(event_loop);
+                }
             }
         }
     }
@@ -332,6 +373,7 @@ mod wayland {
         }
 
         fn exiting(&mut self, event_loop: &ActiveEventLoop) {
+            self.failed = self.main.strong_count() > 0;
             // no egui context is kept past eframe's own (BAS-20)
             self.windows = None;
             self.eframe.exiting(event_loop);
@@ -339,6 +381,18 @@ mod wayland {
 
         fn memory_warning(&mut self, event_loop: &ActiveEventLoop) {
             self.eframe.memory_warning(event_loop);
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn an_app_that_ends_with_its_window_open_has_failed() {
+            assert!(outcome(Created::Taken, true).is_err());
+            assert!(outcome(Created::Taken, false).is_ok());
+            assert!(outcome(Created::NotYet, false).is_err());
         }
     }
 }

@@ -141,6 +141,13 @@ impl<W: Copy + Ord> Pace<W> {
         std::mem::take(&mut other.hidden)
     }
 
+    /// eframe left the redraw of another window to the main window's frame, which it asked winit for by itself: so
+    /// the main window is waited for even when nothing of the app wants its frame.
+    pub(crate) fn left_to_main(&mut self, now: Instant) {
+        self.other_redrawn = true;
+        self.main_wants(now);
+    }
+
     /// `window` is told to close, so its ui has to run even if nobody sees it; whether it was hidden.
     pub(crate) fn close(&mut self, window: W) -> bool {
         if window == self.main {
@@ -219,6 +226,8 @@ impl<W: Copy + Ord> Pace<W> {
             }
         }
         self.asked = None;
+        // nobody is left to answer for the main window's frame: `due` asks again, or ticks with all hidden
+        self.pacing = false;
     }
 
     /// When [`Pace::due`] has to be asked again, if no event comes before.
@@ -322,6 +331,33 @@ mod tests {
         assert!(pace.due(now).is_empty(), "asked once a frame");
         pace.redraw(A);
         assert_eq!(pace.due(now), [Act::DrawMain]);
+    }
+
+    #[test]
+    fn a_window_seen_finds_the_main_one_hidden_at_rest() {
+        let mut now = Instant::now();
+        let mut pace = Pace::new(MAIN, now);
+        pace.main_drew(now);
+        assert!(!pace.redraw(A));
+        pace.left_to_main(now);
+        let acts = run(&mut pace, &mut now, ANSWER + GRACE);
+        assert_eq!(acts[..2], [Act::Occlude(MAIN, true), Act::DrawMain]);
+    }
+
+    /// The round that finds B hidden was also to pace the main window, and A, which had answered it before, is
+    /// hidden by now.
+    #[test]
+    fn the_logic_goes_on_when_the_last_windows_hide_one_after_the_other() {
+        let (mut pace, mut now) = hidden_main(&[A, B]);
+        pace.redraw(A);
+        assert_eq!(pace.due(now), [Act::DrawMain]);
+        pace.main_drew(now);
+        pace.main_wants(now);
+        let acts = run(&mut pace, &mut now, Duration::from_secs(2));
+        assert!(acts.contains(&Act::Occlude(A, true)), "{acts:?}");
+        assert!(acts.contains(&Act::Occlude(B, true)), "{acts:?}");
+        let draws = acts.iter().filter(|a| **a == Act::DrawMain).count();
+        assert!((10..=20).contains(&draws), "{draws} ticks in two seconds");
     }
 
     #[test]
