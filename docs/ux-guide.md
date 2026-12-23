@@ -44,7 +44,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Example: "3 more subagents, not busy ▸" opens to all three rows (`ve_basics::fold_rest`, BAS-5); the bot ends a long list with a "Show all 14" button.
 - **Disabled things stay visible and say why.** [house rule, user 8 Oct 2026]
   - Never hide a control, row or action because it can't be used now. Show it disabled.
-  - Its tooltip says why it is disabled and what would enable it. Where there is no hover (a phone, a bot), a short line next to it says it.
+  - Its tooltip says why it is disabled and what would enable it, after "Off:", in place of what a click does. Where there is no hover (a phone, a bot), a short line next to it says it.
   - When the cause is on screen (a full login, a stopped node, a missing setting), hovering the disabled item highlights the cause.
   - Why: a UI that changes shape with state surprises people; they look for a button that vanished and don't learn when it comes back. [another in-house app "Minimize surprises"]
   - Example: a greyed "Open transcript" whose tooltip reads "not clickable: interactive session, no transcript served"; hovering a greyed "Deploy" lights up the stopped node it waits on (`hover_link`).
@@ -107,6 +107,10 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
 - **A tooltip adds to the label, it doesn't repeat it.** [GNOME HIG Tooltips]
   - Why: "Deploy" with the tooltip "Deploy" wastes the hover.
   - Example: "Deploy" → "Builds the release binary and installs it on this PC (just install); no server is touched".
+- **A button's card has its name, its key and what a click does now.** [eventfull tooltips design, approved 22 Dec 2026]
+  - The name is in the menu's words. A button that is off keeps its place, and the reason takes the text's place.
+  - Why: a person learns the key where they reach for the button.
+  - Example: "Loop the selection, Ctrl+L: Plays the selected stretch again and again." (`ve_theme::Tip`)
 - **Where there is no hover, the essential part is a visible line.** [GNOME HIG Tooltips "don't rely on tooltips to communicate essential information"; house rule "disabled things say why"]
   - On touch (the Mini Apps, phones) the reason a thing is disabled, or what a number means when it matters, is a short line or a tap-to-explain, not a tooltip.
   - Why: a tooltip doesn't exist on a phone.

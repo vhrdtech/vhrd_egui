@@ -77,7 +77,7 @@ impl<'a> ColorMapRow<'a> {
         let (id, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_HEIGHT));
         // Under the strips; off, it is their one response and says why.
         let line = self.say.place(ui, rect, id, Sense::hover());
-        let mut r = self.say.on(line.r);
+        let mut r = self.say.on(line.r, "");
         let before = *self.pick;
         let inside = rect.shrink2(vec2(OUTLINE_ROOM, 0.0));
         let count = self.maps.len().max(1) as f32;
@@ -277,6 +277,6 @@ impl Widget for LevelBar<'_> {
         } else {
             part.r
         };
-        self.say.on(r)
+        self.say.on(r, &self.name)
     }
 }

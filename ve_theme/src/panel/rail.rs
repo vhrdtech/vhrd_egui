@@ -2,15 +2,13 @@
 //! each with its light, its unread count and a hover card. Tool panels sit in a group at its foot, drawn
 //! pressed while open (CHR-37).
 
-use egui::{
-    CursorIcon, Id, Rect, Response, RichText, Sense, Ui, Vec2, WidgetInfo, WidgetType, pos2, vec2,
-};
+use egui::{CursorIcon, Id, Rect, Response, Sense, Ui, Vec2, WidgetInfo, WidgetType, pos2, vec2};
 
 use super::glide;
 use super::model::Icon;
-use super::paint::{self, Ink, fill, focus_ring, key_chip};
+use super::paint::{self, Ink, fill, focus_ring};
 use super::state::Side;
-use crate::{LightStyle, Tokens, Tone};
+use crate::{LightStyle, Tip, Tokens, Tone};
 
 /// One rail item.
 pub(crate) struct RailItem<'a> {
@@ -59,9 +57,8 @@ pub(crate) fn items(
         let name = item.name.to_owned();
         let on = item.active || item.pressed;
         r.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, on, &name));
-        let r = r
-            .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_ui(|ui| card(ui, t, item));
+        let r = r.on_hover_cursor(CursorIcon::PointingHand);
+        let r = card(item).show(r);
         if r.clicked() {
             clicked = Some(i);
         }
@@ -203,25 +200,16 @@ fn pressed_plate(p: &egui::Painter, t: &Tokens, rect: Rect) {
     fill(p, edge, 0, t.colors.line_strong);
 }
 
-/// The hover card: the item's name and its key, then its summary.
-fn card(ui: &mut Ui, t: &Tokens, item: &RailItem<'_>) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(item.name).strong().color(t.colors.text));
-        if let Some(key) = item.key {
-            ui.add_space(t.space.m);
-            key_chip(ui, t, key);
-        }
-    });
-    if let Some(s) = item.summary {
-        ui.label(RichText::new(s).color(t.colors.text_muted));
-    }
-    if let Some(why) = item.off {
-        ui.label(RichText::new(why).color(t.colors.warn));
-    }
+/// The hover card: the item's name and its key, then its summary or why it is off.
+fn card<'a>(item: &RailItem<'a>) -> Tip<'a> {
+    Tip::new(item.name)
+        .key(item.key.unwrap_or_default())
+        .text(item.summary.unwrap_or_default())
+        .off_because(item.off)
 }
 
 /// A square button at the rail's foot (expand); returns its response.
-pub(crate) fn foot(ui: &mut Ui, t: &Tokens, glyph: &str, name: &str, tip: &str) -> Response {
+pub(crate) fn foot(ui: &mut Ui, t: &Tokens, glyph: &str, tip: Tip<'_>) -> Response {
     let side = t.chrome.bar_button;
     let full = ui.max_rect();
     let rect = Rect::from_center_size(
@@ -229,5 +217,5 @@ pub(crate) fn foot(ui: &mut Ui, t: &Tokens, glyph: &str, name: &str, tip: &str) 
         Vec2::splat(side),
     );
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-    paint::bar_button(&mut child, t, glyph, name, tip)
+    paint::bar_button(&mut child, t, glyph, tip)
 }

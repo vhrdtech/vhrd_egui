@@ -99,8 +99,9 @@ impl<'a> ActionChip<'a> {
         let width = (content.size().x + 2.0 * PAD.x).max(self.min_width);
         let size = Vec2::new(width, content.size().y + 2.0 * PAD.y);
         let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+        let name = content.label().to_owned();
         response.widget_info(|| {
-            let label = content.label();
+            let label = name.as_str();
             let mut info =
                 egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label);
             info.current_text_value = content.value();
@@ -134,7 +135,7 @@ impl<'a> ActionChip<'a> {
         if self.hover.is_empty() {
             response
         } else {
-            response.on_hover_text(self.hover)
+            ve_theme::Tip::new(name).text(self.hover).show(response)
         }
     }
 }

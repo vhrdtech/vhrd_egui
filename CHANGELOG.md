@@ -11,12 +11,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `StatTile::reading` and `ActionChip::reading` show a `Reading` (DASH-28).
 - Screen readers get the name and value of a `StatTile` (DASH-28).
 - `ve_device::Number::from` takes any `ve_dash::Reading` (DEV-6).
+- `ve_theme::Tip`: the card a button shows on hover, with its name, key and text or reason (THM-64).
+- `ActionButton::key`, `Segment::key` and `KeyText::key`: the key shown on the card (THM-64).
 
 ### Changed
 
 - **Breaking:** `ve_device::Number::of` takes the unit by value, `Number::count` a `&str` (DEV-6).
 - A `ve_device::Number` changes its prefix with a margin, so it no longer flips at the limit (DEV-6).
 - exact_units comes from its `next` branch, for `Field` (DASH-28).
+- Buttons show one card on hover; the reason of one that is off follows "Off:" (THM-64).
+- **Breaking:** `ve_theme::transport::KeyText` has a field `key`; build it with `KeyText::new` (THM-64).
 
 ### Removed
 

@@ -175,8 +175,8 @@ impl<'a> ListEditor<'a> {
 /// A button that is off with `why` said on hover.
 fn button(ui: &mut Ui, why: Option<&str>, label: &str, tooltip: &str) -> Response {
     let r = ui.add_enabled(why.is_none(), Button::new(label));
-    match why {
-        Some(why) => r.on_disabled_hover_text(format!("{tooltip}\n\nOff: {why}")),
-        None => r.on_hover_text(tooltip),
-    }
+    crate::Tip::new(label)
+        .text(tooltip)
+        .off_because(why)
+        .show(r)
 }

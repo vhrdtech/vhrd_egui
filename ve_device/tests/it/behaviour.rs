@@ -124,7 +124,7 @@ fn the_reason_shows_on_hover() {
     let mut h = wire(Some(true), State::not_now("The PD source drives it"));
     h.get_by_label("Plug VBUS").hover();
     h.run_steps(80);
-    assert!(h.query_by_label("The PD source drives it").is_some());
+    assert!(h.query_by_label("Off: The PD source drives it").is_some());
     assert!(h.query_by_label("A click switches it off.").is_none());
 }
 

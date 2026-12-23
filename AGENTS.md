@@ -50,7 +50,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   transient).
 - `ve_theme/` — the design system: brand `Tokens` (colors, spacing, radii, strokes, shadows, type scale) applied
   as egui dark and light styles, IBM Plex fonts, `UiExt` helpers (primary / danger button, section header,
-  panel title bar, toolbar, muted label, badge), icons (`icons/`: the Phosphor font, SVG icons from
+  panel title bar, toolbar, muted label, badge), the card of a button on hover (`Tip` in `tip.rs`), icons (`icons/`: the Phosphor font, SVG icons from
   `ve_theme/icons/` with colour slots, rasterised by resvg into cached masks; `ve_theme_benchmarks/` times the
   raster), the property-panel widgets (`props.rs`: pane, sub-pane, group, property row, scalar and vec fields,
   toggle chip, list view), the segmented control behind every group of buttons (`segments/`), the transport

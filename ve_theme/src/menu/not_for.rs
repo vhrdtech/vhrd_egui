@@ -67,7 +67,7 @@ impl NotFor {
                         tooltip: None,
                         off: Some(why),
                     };
-                    say.on(r);
+                    say.on(r, &name);
                 }
             });
         });

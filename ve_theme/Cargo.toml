@@ -27,6 +27,7 @@ resvg = { workspace = true, optional = true }
 egui-phosphor = { workspace = true, optional = true }
 # the gallery shows its helpers (fold_rest)
 ve_basics = { path = "../ve_basics", version = "0.80" }
+ve_i18n = { path = "../ve_i18n", version = "0.80" }
 
 # build.rs reads the vhrd_brand export (brand/palette.json) into colour constants.
 [build-dependencies]

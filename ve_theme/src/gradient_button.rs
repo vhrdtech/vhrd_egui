@@ -168,10 +168,10 @@ impl Widget for GradientButton {
             );
             painter.galley(label_at, galley, t.colors.text_muted);
         }
-        match self.disabled_because {
-            Some(why) => response.on_hover_text(why),
-            None => response.on_hover_text(self.tooltip),
-        }
+        crate::Tip::new(self.text)
+            .text(self.tooltip)
+            .off_because(self.disabled_because)
+            .show(response)
     }
 }
 

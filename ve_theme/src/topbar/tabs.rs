@@ -560,7 +560,7 @@ fn tab(
         c.text_muted
     };
     cx.icon(ui, ph::X.into(), close, t.chrome.icon_small, ink);
-    let cr = cr.on_hover_text(&label);
+    let cr = crate::Tip::new(&label).show(cr);
     if cr.clicked() || r.clicked_by(PointerButton::Middle) {
         out.close = Some(d.id.to_owned());
     } else if r.clicked() && !focused {

@@ -17,11 +17,11 @@ use super::{
     BadgeExtra, Brand, FIELD_HINT, FIELD_LABEL, Logo, MENU_LABEL, MenuButton, PALETTE_ACTION,
     Problem,
 };
-use crate::Tokens;
 use crate::icons::{Icon, IconImage, ph};
 use crate::motion::Glide;
 use crate::segments::SegmentLook;
 use crate::segments::paint::{Touch, paint_focus, paint_line, paint_mark};
+use crate::{Tip, Tokens};
 
 /// The separator between the badge's parts.
 const BADGE_SEPARATOR: &str = " · ";
@@ -326,10 +326,10 @@ impl Ctx {
         }
         ui.painter().add(p.finish());
         self.icon(ui, ph::CARET_DOWN.into(), disc, s, c.text);
-        r.on_hover_text(format!(
-            "{name}: the menus, the folded items and the command palette"
-        ))
-        .on_hover_cursor(CursorIcon::PointingHand)
+        Tip::new(name)
+            .text(MENU_TIP)
+            .show(r)
+            .on_hover_cursor(CursorIcon::PointingHand)
     }
 
     /// The wordmark at `x`, cut to `width`; with a chevron and a click opening the menu when `button`.
@@ -370,10 +370,10 @@ impl Ctx {
         );
         self.paint_galley(ui, x, self.rect.center().y, g);
         self.icon(ui, ph::CARET_DOWN.into(), chevron, s, t.colors.text_muted);
-        r.on_hover_text(format!(
-            "{name}: the menus, the folded items and the command palette"
-        ))
-        .on_hover_cursor(CursorIcon::PointingHand)
+        Tip::new(name)
+            .text(MENU_TIP)
+            .show(r)
+            .on_hover_cursor(CursorIcon::PointingHand)
     }
 
     /// The menu button the row collapses into (when the name or the mark is not it).
@@ -405,7 +405,7 @@ impl Ctx {
             MenuButton::Dots => self.icon(ui, ph::DOTS_NINE.into(), rect, t.chrome.icon, c.text),
             _ => self.icon(ui, ph::LIST.into(), rect, t.chrome.icon, c.text),
         }
-        r.on_hover_text("The menus, the folded items and the command palette")
+        Tip::new(MENU_LABEL).text(MENU_TIP).show(r)
     }
 
     /// The build badge at `x`: a debug build as an orange pill, a release one as quiet mono text. The whole
@@ -593,6 +593,7 @@ impl Ctx {
         let tx = glass.right() + t.space.m;
         let room = rect.right() - t.space.s - chip_w - tx;
         let tip = palette_tip(&keys);
+        let r = r.on_hover_cursor(CursorIcon::Text);
         match doc {
             Some((name, path, dirty)) => {
                 let dot = if dirty {
@@ -601,14 +602,13 @@ impl Ctx {
                     0.0
                 };
                 self.document_name(ui, tx, rect.center().y, room - dot, name, dirty);
-                r.on_hover_text(format!("{}\n\n{tip}", document_whole(name, path, dirty)))
-                    .on_hover_cursor(CursorIcon::Text)
+                tip.foot(Some(document_whole(name, path, dirty))).show(r)
             }
             None => {
                 let hint = fit_middle(FIELD_HINT, room, |s| self.text_width(ui, s, self.font()));
                 let g = self.galley(ui, &hint, self.font(), c.text_muted);
                 self.paint_galley(ui, tx, rect.center().y, g);
-                r.on_hover_text(tip).on_hover_cursor(CursorIcon::Text)
+                tip.show(r)
             }
         }
     }
@@ -775,15 +775,15 @@ impl Ctx {
     /// The search button the field collapses into.
     pub(crate) fn search_button(&self, ui: &mut Ui, x: f32, keys: &[String]) -> Response {
         let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
-        self.icon_button(
+        let r = self.icon_button(
             ui,
             x,
             self.id.with("search"),
             Some(ph::MAGNIFYING_GLASS.into()),
             Pressable::Ready,
             FIELD_LABEL,
-        )
-        .on_hover_text(palette_tip(&keys))
+        );
+        palette_tip(&keys).show(r)
     }
 
     /// A global action's segment at `x`, with its icon, the `first` of them or not, `marked` while it is on; a missing or unknown icon is a
@@ -803,18 +803,10 @@ impl Ctx {
         let a = state.action;
         let title = a.title();
         let enabled = state.enabled.is_ok();
-        let mut tip = title.to_owned();
-        if let Some(k) = state.keys.first() {
-            tip.push_str(&format!(" ({})", k.label(ui.ctx())));
-        }
-        if !a.help_text().is_empty() {
-            tip.push('\n');
-            tip.push_str(a.help_text());
-        }
-        if let Err(why) = state.enabled {
-            tip.push('\n');
-            tip.push_str(why);
-        }
+        let tip = Tip::new(title.to_owned())
+            .key(first_key(ui, state.keys))
+            .text(a.help_text())
+            .off_because(state.enabled.as_ref().err().map(ToString::to_string));
         let pressable = if !enabled {
             Pressable::Disabled
         } else if marked && state.checked == Some(true) {
@@ -837,7 +829,7 @@ impl Ctx {
             Some(icon) => self.icon(ui, icon, r.rect, self.tokens.chrome.icon, ink),
             None => self.missing_icon(ui, r.rect),
         }
-        let r = r.on_hover_text(tip);
+        let r = tip.show(r);
         if r.clicked()
             && let Err(e) = actions.trigger(id, Source::Toolbar)
         {
@@ -862,15 +854,12 @@ impl Ctx {
         };
         let t = &self.tokens;
         let title = action.action.title().to_owned();
-        let mut tip = title.clone();
-        if let Some(k) = action.keys.first() {
-            tip.push_str(&format!(" ({})", k.label(ui.ctx())));
-        }
-        if !action.action.help_text().is_empty() {
-            tip.push('\n');
-            tip.push_str(action.action.help_text());
-        }
-        tip.push_str("\nRight-click: open, rail or hidden, dock, float, width");
+        let tip = Tip::new(title.clone())
+            .key(first_key(ui, action.keys))
+            .text(action.action.help_text())
+            .foot(Some(
+                "Right-click: open, rail or hidden, dock, float, width",
+            ));
         let shown = if toggle.state.shown == crate::panel::Shown::Hidden {
             Pressable::Ready
         } else {
@@ -881,7 +870,7 @@ impl Ctx {
         let (r, ink) = self.segment(ui, at, wid, (shown, true), true, &title);
         let glyph = self.id.with(("panel glyph", id));
         panel_glyph(ui, t, glyph, r.rect, toggle.state, ink);
-        let r = r.on_hover_text(tip);
+        let r = tip.show(r);
         if r.clicked()
             && let Err(e) = actions.trigger(id, Source::Toolbar)
         {
@@ -947,7 +936,7 @@ impl Ctx {
                 p.outline(rect, 0.0, c.focus);
             }
             icons.push((glyph, rect, ink));
-            let r = r.on_hover_text(label);
+            let r = Tip::new(label).show(r);
             if r.clicked() {
                 let cmd = match label {
                     "Close" => egui::ViewportCommand::Close,
@@ -993,13 +982,19 @@ pub(crate) fn palette_keys(ctx: &egui::Context, actions: Option<&Actions>) -> Ve
         .unwrap_or_default()
 }
 
-/// The field's and search button's tooltip, naming the palette's keys.
-fn palette_tip(keys: &[&str]) -> String {
-    if keys.is_empty() {
-        "Search, or run a command by its name".to_owned()
-    } else {
-        format!("Search, or run a command by its name ({})", keys.join(" "))
-    }
+/// What a click on the menu button, the logo or the name opens.
+const MENU_TIP: &str = "The menus, the folded items and the command palette";
+
+/// The key shown for an action bound to `keys`; empty without one.
+fn first_key(ui: &Ui, keys: &[Chord]) -> String {
+    keys.first().map_or_else(String::new, |k| k.label(ui.ctx()))
+}
+
+/// The card of the field and the search button, with the palette's keys.
+fn palette_tip(keys: &[&str]) -> Tip<'static> {
+    Tip::new(FIELD_LABEL)
+        .key(keys.join(" "))
+        .text("Search, or run a command by its name")
 }
 
 /// The document as an accessibility label.

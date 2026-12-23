@@ -173,7 +173,7 @@ fn off_it_does_not_arm_and_says_why() {
     for _ in 0..8 {
         h.step();
     }
-    h.get_by_label(BUSY);
+    h.get_by_label(&format!("Off: {BUSY}"));
 }
 
 /// The confirm is plain with its label in the crit tone, never filled: no `primary` or `crit` fill is painted

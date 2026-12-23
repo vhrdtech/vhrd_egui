@@ -113,7 +113,7 @@ fn off_buttons_ignore_clicks_and_say_why() {
     }
     assert_eq!(h.state().1, [0; 4]);
     for label in LABELS {
-        hover_shows(&mut h, label, WHY);
+        hover_shows(&mut h, label, &format!("Off: {WHY}"));
     }
     assert!(h.query_by_label("Writes the draft").is_none());
 }

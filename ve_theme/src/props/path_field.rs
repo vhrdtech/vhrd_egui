@@ -611,7 +611,11 @@ impl<'a> PathField<'a> {
         );
         r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, "Browse…"));
         let tip = self.browse.clone().unwrap_or_default();
-        self.hover_tip(r, &tip).clicked()
+        crate::Tip::new("Browse…")
+            .text(tip)
+            .off_because(self.disabled_because.as_deref())
+            .show(r)
+            .clicked()
     }
 }
 

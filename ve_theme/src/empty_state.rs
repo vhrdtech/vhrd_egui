@@ -126,11 +126,14 @@ impl EmptyState {
 fn action_ui(ui: &mut Ui, t: &Tokens, action: &EmptyAction) -> Response {
     let button = Button::new(&action.label).min_size(vec2(ui.max_rect().width(), t.chrome.row));
     let enabled = action.disabled_because.is_none();
-    let response = ui.add_enabled(enabled, button).on_hover_text(&action.help);
+    let response = ui.add_enabled(enabled, button);
+    let response = crate::Tip::new(&action.label)
+        .text(&action.help)
+        .off_because(action.disabled_because.as_deref())
+        .show(response);
     let Some(why) = &action.disabled_because else {
         return response;
     };
-    let response = response.on_disabled_hover_text(format!("{}\n\n{why}", action.help));
     ui.add_space(t.space.xs);
     ui.label(
         RichText::new(why)

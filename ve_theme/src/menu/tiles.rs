@@ -123,6 +123,6 @@ fn show_tile(ui: &Ui, look: &Look, tile: Tile, rect: Rect, id: egui::Id) -> bool
     part.r
         .widget_info(|| WidgetInfo::labeled(WidgetType::Button, part.on, &tile.name));
     let clicked = part.r.clicked();
-    tile.say.on(part.r);
+    tile.say.on(part.r, &tile.name);
     clicked && part.on
 }

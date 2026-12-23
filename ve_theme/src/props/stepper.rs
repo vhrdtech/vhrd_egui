@@ -107,14 +107,10 @@ fn button(ui: &mut Ui, rect: Rect, id: Id, plus: bool, why_off: Option<String>, 
     }
     let name = if plus { "Increase" } else { "Decrease" };
     response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, name));
-    match why_off {
-        Some(why) => {
-            response.on_hover_text(why);
-        }
-        None => {
-            response.on_hover_text(tip);
-        }
-    }
+    crate::Tip::new(name)
+        .text(tip)
+        .off_because(why_off)
+        .show(response);
     steps
 }
 

@@ -4924,6 +4924,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ve_basics",
+ "ve_i18n",
 ]
 
 [[package]]

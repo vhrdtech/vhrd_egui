@@ -286,15 +286,10 @@ impl<K: Clone + PartialEq> Segments<K> {
             Kind::Action | Kind::Menu | Kind::Value => touch.ink(look, look.ink_act),
         };
         paint_content(pen, rect, (cell, item), (ink, touch.scale()), enabled);
-        let hover = if cell.list && seg.off.is_none() {
-            format!("{}: {}", seg.label(), seg.tip)
+        let r = if seg.has_more(cell.text_dropped || cell.list) {
+            seg.card().show(r)
         } else {
-            seg.hover(cell.text_dropped)
-        };
-        let r = if hover.is_empty() {
             r
-        } else {
-            r.on_hover_text(hover)
         };
         if cell.list {
             if let Some(key) = choice_menu(&r, &section.items) {
@@ -377,10 +372,7 @@ fn choice_menu<K: Clone>(r: &Response, items: &[Item<K>]) -> Option<K> {
             for item in items {
                 let seg = &item.segment;
                 let entry = Button::selectable(item.on, seg.label());
-                let r = ui
-                    .add_enabled(seg.off.is_none(), entry)
-                    .on_hover_text(&seg.tip)
-                    .on_disabled_hover_text(seg.off.as_deref().unwrap_or_default());
+                let r = seg.card().show(ui.add_enabled(seg.off.is_none(), entry));
                 if r.clicked() && !item.on {
                     picked = Some(item.key.clone());
                 }
@@ -429,7 +421,7 @@ fn show_value<K>(
         .speed(value.per_point)
         .fixed_decimals(value.decimals)
         .suffix(&value.suffix);
-    let r = ui.put(rect, drag).on_hover_text(item.segment.hover(false));
+    let r = item.segment.card().show(ui.put(rect, drag));
     ui.ctx().accesskit_node_builder(r.id, |node| {
         node.set_label(item.segment.label().to_owned());
     });

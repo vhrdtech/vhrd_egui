@@ -37,6 +37,8 @@ mod motion;
 mod paint;
 #[path = "ui/segments.rs"]
 mod segments;
+#[path = "ui/tip.rs"]
+mod tip;
 #[cfg(feature = "icons")]
 #[path = "ui/topbar.rs"]
 mod topbar;

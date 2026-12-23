@@ -23,7 +23,9 @@ fn stopped() -> TransportState {
         stop: KeyText::new("Stop"),
         rewind: KeyText::new("Go to the start"),
         looping: false,
-        loop_key: KeyText::new("Loop").off_because(Some(NO_SELECTION)),
+        loop_key: KeyText::new("Loop")
+            .key("Ctrl+L")
+            .off_because(Some(NO_SELECTION)),
         speed: 1,
         speeds: vec![1, 2, -1],
         speed_key: KeyText::new("How fast it plays"),
@@ -93,7 +95,8 @@ fn loop_is_a_toggle_that_says_why_it_is_off() {
     assert!(key.accesskit_node().is_disabled());
     key.hover();
     h.run_steps(60);
-    h.get_by_label_contains(NO_SELECTION);
+    h.get_by_label(&format!("Off: {NO_SELECTION}"));
+    h.get_by_label("Ctrl+L");
 
     let state = &mut h.state_mut().state;
     state.loop_key = KeyText::new("Loop");

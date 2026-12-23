@@ -163,6 +163,6 @@ fn show_tab<T>(
         WidgetInfo::selected(WidgetType::SelectableLabel, part.on, shown, &tab.name)
     });
     let clicked = part.r.clicked() && part.on;
-    tab.say.on(part.r);
+    tab.say.on(part.r, &tab.name);
     clicked
 }

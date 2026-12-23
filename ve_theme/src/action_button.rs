@@ -48,6 +48,7 @@ pub struct ActionButton {
     tooltip: WidgetText,
     role: ButtonRole,
     tone: Option<Tone>,
+    key: String,
     disabled_because: Option<String>,
 }
 
@@ -60,6 +61,7 @@ impl ActionButton {
             tooltip: tooltip.into(),
             role: ButtonRole::Plain,
             tone: None,
+            key: String::new(),
             disabled_because: None,
         }
     }
@@ -100,6 +102,12 @@ impl ActionButton {
         self
     }
 
+    /// The key that does the same, as [`egui::Context::format_shortcut`] writes it; shown on hover.
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = key.into();
+        self
+    }
+
     /// Off while `why` is `Some`: what stops it and what would turn it on. The reason shows on hover in place of
     /// the tooltip.
     pub fn disabled_because(mut self, why: Option<impl Into<String>>) -> Self {
@@ -133,13 +141,11 @@ impl Widget for ActionButton {
         };
         let label = self.label().to_owned();
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &label));
-        match self.disabled_because {
-            Some(why) => response
-                .on_disabled_hover_text(why.as_str())
-                .on_hover_text(why),
-            None if enabled => response.on_hover_text(self.tooltip),
-            None => response.on_disabled_hover_text(self.tooltip),
-        }
+        crate::Tip::new(label)
+            .key(self.key)
+            .text(self.tooltip)
+            .off_because(self.disabled_because)
+            .show(response)
     }
 }
 

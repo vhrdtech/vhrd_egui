@@ -230,7 +230,7 @@ fn a_tile_starts_by_click_and_by_key_and_an_off_one_does_not() {
     click_at(&mut h, off);
     assert_eq!(h.state().len(), 2, "an off tile starts nothing");
     rest_at(&mut h, off);
-    h.get_by_label("One channel");
+    h.get_by_label("Off: One channel");
 }
 
 /// What every off part is held to: it says why under the pointer and with the keyboard on it, and does nothing.
@@ -252,11 +252,11 @@ fn an_off_row_says_why_by_pointer_and_by_keyboard() {
     click_at(&mut h, stacked);
     assert!(!*h.state(), "its control is off with it");
     rest_at(&mut h, stacked);
-    h.get_by_label("One value per sample");
+    h.get_by_label("Off: One value per sample");
 
     let mut h = part(false, draw);
     press(&mut h, Key::Tab);
-    h.get_by_label("One value per sample");
+    h.get_by_label("Off: One value per sample");
 }
 
 #[test]
@@ -269,7 +269,7 @@ fn what_never_applies_is_named_with_its_reason() {
     });
     h.get_by_label("Levels").hover();
     h.run_steps(60);
-    h.get_by_label("Only a heat map has levels");
+    h.get_by_label("Off: Only a heat map has levels");
     assert!(
         h.query_by_label("Only items that overlap take rows")
             .is_none()
@@ -388,7 +388,7 @@ fn an_off_row_opens_no_flyout_and_says_why() {
     rest_on(&mut h, "Axis");
     rest_on(&mut h, "Rows");
     h.run_steps(60);
-    assert!(shows(&h, "A series has no rows"));
+    assert!(shows(&h, "Off: A series has no rows"));
     assert!(!shows(&h, "never shown"));
     assert!(!shows(&h, "Fixed"), "the other row's flyout is gone");
 }
@@ -466,7 +466,10 @@ fn up_and_down_take_an_open_flyout_along() {
         .focus();
     h.run_steps(2);
     press(&mut h, Key::ArrowDown);
-    assert!(shows(&h, "A series has no rows"), "the off row is a stop");
+    assert!(
+        shows(&h, "Off: A series has no rows"),
+        "the off row is a stop"
+    );
     assert!(!shows(&h, "Fixed"));
 }
 
@@ -548,7 +551,7 @@ fn a_tabbed_panel_keeps_its_size_and_an_off_tab_is_not_shown() {
     click_at(&mut h, off);
     assert_eq!(*h.state(), 1);
     rest_at(&mut h, off);
-    assert!(shows(&h, "No settings"));
+    assert!(shows(&h, "Off: No settings"));
 }
 
 // ---- the page ----

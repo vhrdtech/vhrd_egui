@@ -164,7 +164,7 @@ impl Widget for DigitsPicker<'_> {
         look.focus_ring(&p, field, 0, &part.r);
         part.r
             .widget_info(|| WidgetInfo::slider(part.on, digits as f64, &self.name));
-        self.say.on(part.r)
+        self.say.on(part.r, &self.name)
     }
 }
 

@@ -100,7 +100,7 @@ impl<'a> ColorRow<'a> {
         let (id, rect) = ui.allocate_space(vec2(ui.available_width(), HEIGHT));
         // Under the dots; off, it is their one response and says why.
         let line = self.say.place(ui, rect, id, Sense::hover());
-        let mut r = self.say.on(line.r);
+        let mut r = self.say.on(line.r, "");
         let before = *self.pick;
         let bars = usize::from(self.divided.is_some()) + usize::from(self.own.is_some());
         let dots = self.palette.len() + usize::from(self.own.is_some());

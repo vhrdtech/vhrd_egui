@@ -121,6 +121,19 @@ ui.label(format!("{rtt:.1} ms"))
     .on_hover_text("Round trip to the node over the mesh, median of the last 10 pings");
 ```
 
+A button's card is a `ve_theme::Tip` (THM-64): name, key, what a click does now, or the reason after "Off:". The
+theme's own buttons make it from their arguments (`ActionButton::key` adds the key); a button of your own calls it:
+
+```rust
+let r = ui.add_enabled(selected, egui::Button::new("Loop"));
+let why_not = (!selected).then_some("nothing is selected. Drag on the ruler to select a stretch.");
+ve_theme::Tip::new("Loop the selection")
+    .key("Ctrl+L")
+    .text("Plays the selected stretch again and again.")
+    .off_because(why_not)
+    .show(r);
+```
+
 ### Build info and the app menu
 
 `ve_basics::build_info_label(ui, &build_info!())` at the right of the top bar shows `version · sha ·

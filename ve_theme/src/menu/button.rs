@@ -68,8 +68,9 @@ impl Widget for IconButton {
         look.focus_ring(&part.painter, rect, radius, &part.r);
         part.r
             .widget_info(|| toggle_info(self.on, part.on, &self.name));
-        self.say.tooltip.get_or_insert_with(|| self.name.into());
-        self.say.on(part.r)
+        // its picture is all it shows, so the name comes also without a tooltip
+        self.say.tooltip.get_or_insert_default();
+        self.say.on(part.r, &self.name)
     }
 }
 
@@ -154,6 +155,6 @@ impl Widget for LinkButton {
         look.focus_ring(&part.painter, rect, radius.nw, &part.r);
         part.r
             .widget_info(|| toggle_info(self.on, part.on, &self.text));
-        self.say.on(part.r)
+        self.say.on(part.r, &self.text)
     }
 }

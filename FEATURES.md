@@ -1387,6 +1387,18 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     the bottom bar.
   - Neutral (`wash`, `selection`): the picked segment, tab, card and row, a chip that is on, a count pill.
   - Code: `ve_theme/src/tokens.rs` and the widgets; the snapshots of both themes show it.
+- ✅ **THM-64 button-card**: `Tip`: the one card a button shows on hover: its name in the menu's words, its key, and
+  what a click does now. While the button is off the reason takes the text's place, after "Off:".
+  - Opens after half a second of rest; on a control that is off also with the keyboard on it. A text that only repeats
+    the name is left out; lines wrap at 302 points.
+  - Used by `ActionButton`, `GradientButton`, `Segments`, `Transport`, the menu parts, the panels and their rail, the top
+    bar and `EmptyState`; by `ve_device`'s parts, with the value in the key's place, and `ve_dash`'s `ActionChip`.
+  - `ActionButton::key`, `Segment::key` and `KeyText::key` give the key; the top bar and the panels take it from their
+    actions and bindings.
+  - Still with egui's plain tooltip: property rows, toggle chips, list rows, document tabs, plain labels, and the
+    buttons of ve_frame, ve_app, ve_update and ve_spacemouse that are egui's own.
+  - Code: `ve_theme/src/tip.rs`, its word in `ve_theme/locales/`. Tests: `ve_theme/tests/ui/tip.rs`. Design: eventfull
+    `docs/design/mockups/tooltips/`. Refs: P2605#22dec-1829.
 
 ## Widget frame (`FRM`)
 
