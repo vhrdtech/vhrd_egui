@@ -1,10 +1,11 @@
 //! A widget opened beside the open tiles (WID-22): a tile of its own at the side asked for, over the share asked for,
-//! while the tabs there stay as they were; no second tile for one that is open.
+//! while the tabs there stay as they were; no second tile for one that is open. One opened at another one's tile
+//! (WID-23) shares that tile's room alone.
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_app::prelude::*;
-use ve_app::{Layout, Side};
+use ve_app::{At, Layout, Side};
 
 /// Fills its tile.
 #[derive(Serialize, Deserialize)]
@@ -144,4 +145,65 @@ fn it_opens_alone_on_an_empty_page() {
     let mut h = harness(|| Layout::Tabs(Vec::new()));
     open(&mut h, Side::Right);
     assert!(shown(&h, "plot body"));
+}
+
+/// Opens a plot at the tile that shows `name`.
+fn open_at(h: &mut Harness<'_, Shell>, name: &str, at: At) -> bool {
+    let has = |w: &dyn Widget| serde_json::to_string(w).is_ok_and(|text| text.contains(name));
+    let opened = h
+        .state_mut()
+        .open_widget_at(Box::new(Plot), has, at)
+        .is_ok();
+    h.run();
+    opened
+}
+
+fn split_in_two() -> Harness<'static, Shell> {
+    harness(|| {
+        Layout::Horizontal(vec![
+            (1.0, lanes("first body")),
+            (1.0, lanes("second body")),
+        ])
+    })
+}
+
+#[test]
+fn at_a_tile_only_that_tile_gives_room() {
+    for side in [Side::Left, Side::Right, Side::Top, Side::Bottom] {
+        let mut h = split_in_two();
+        let before = ["first body", "second body"].map(|label| h.get_by_label(label).rect());
+        assert!(open_at(&mut h, "second body", At::Side(side, 0.5)));
+        let [first, second, plot] =
+            ["first body", "second body", "plot body"].map(|label| h.get_by_label(label).rect());
+        assert_eq!(first, before[0], "{side:?}: the other tile stays");
+        let is_there = match side {
+            Side::Left => plot.right() <= second.left(),
+            Side::Right => second.right() <= plot.left(),
+            Side::Top => plot.bottom() <= second.top(),
+            Side::Bottom => second.bottom() <= plot.top(),
+        };
+        assert!(is_there, "{side:?}: {second}, plot {plot}");
+        assert!(before[1].contains_rect(plot), "{side:?}: in its room");
+    }
+}
+
+#[test]
+fn at_a_tile_a_tab_covers_that_tile_alone() {
+    let mut h = split_in_two();
+    assert!(open_at(&mut h, "second body", At::Tab));
+    assert!(shown(&h, "plot body") && shown(&h, "first body"));
+    assert!(!shown(&h, "second body"), "behind the new tab");
+    assert!(open_at(&mut h, "first body", At::Side(Side::Bottom, 0.5)));
+    assert_eq!(
+        h.query_all_by_label("plot body").count(),
+        2,
+        "a second one of its type"
+    );
+}
+
+#[test]
+fn without_the_tile_the_widget_comes_back() {
+    let mut h = split_in_two();
+    assert!(!open_at(&mut h, "third body", At::Tab));
+    assert_eq!(h.state().widgets().count(), 2, "nothing opened");
 }

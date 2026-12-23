@@ -253,6 +253,9 @@ impl Body for Tiles<'_> {
 
         for Picked { page, id, action } in std::mem::take(&mut self.picked) {
             self.apply(&page, id, action);
+            if let Some(desk) = self.state.desks.get_mut(&page) {
+                desk.refresh();
+            }
         }
         for Opened {
             page,
@@ -385,6 +388,18 @@ fn os_windows(
     picked.extend(closed);
 }
 
+/// The tiles of the extra OS window `viewport`, empty at first.
+pub(crate) fn tree_in<'t>(
+    extra: &'t mut BTreeMap<u32, Tree>,
+    page: &Page,
+    shell_scope: Option<&str>,
+    viewport: ViewportSlot,
+) -> &'t mut Tree {
+    let id = || Desk::tree_id(shell_scope, &page.desk_name(), Some(viewport.0));
+    let tree = extra.entry(viewport.0);
+    tree.or_insert_with(|| Tree::empty(id()))
+}
+
 /// What fills one extra OS window: the widget alone in it, or its tiles and the widgets floating over them.
 pub(crate) fn window_content(
     ui: &mut Ui,
@@ -404,14 +419,7 @@ pub(crate) fn window_content(
         }
         return;
     }
-    let shell_scope = shared.behavior.scope.as_deref();
-    let tree = extra.entry(viewport.0).or_insert_with(|| {
-        Tree::empty(Desk::tree_id(
-            shell_scope,
-            &page.desk_name(),
-            Some(viewport.0),
-        ))
-    });
+    let tree = tree_in(extra, page, shared.behavior.scope.as_deref(), viewport);
     tiles::sync(tree, widgets, viewport);
     if !tree.is_empty() {
         let mut pass = Pass {
@@ -448,11 +456,7 @@ impl Tiles<'_> {
                 continue;
             };
             MainShare::spread(desk, &page, common);
-            for id in desk.widgets.receive() {
-                if let Some(slot) = desk.widgets.get_mut(id) {
-                    slot.widget.moved(&common.main);
-                }
-            }
+            MainShare::receive(desk);
             let Some(share) = &desk.share else {
                 continue;
             };
@@ -460,10 +464,10 @@ impl Tiles<'_> {
                 share.wake_all();
             }
             share.set_title(&desk.title);
-            share.refresh(&mut desk.copies);
             if !desk.copies.is_empty() {
                 share.docks().serve_remote(self.remote.as_deref_mut());
             }
+            desk.refresh();
         }
     }
 
@@ -652,7 +656,7 @@ pub(crate) fn bring_forward(desk: &mut Desk, id: SlotId) {
 }
 
 /// The tile tree of an OS window of `desk`, while it has one.
-fn tree_of(desk: &mut Desk, viewport: ViewportSlot) -> Option<&mut Tree> {
+pub(crate) fn tree_of(desk: &mut Desk, viewport: ViewportSlot) -> Option<&mut Tree> {
     match viewport.is_main() {
         true => Some(&mut desk.tree),
         false => desk.extra.get_mut(&viewport.0),

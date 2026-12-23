@@ -45,6 +45,9 @@ Layered diagram: `ve_diagram` draws what feeds what from left to right: nodes wi
 right-angled edges that keep clear of them, switches in edges, folding, and an SVG export. Try it with
 `cargo run -p ve_demo -- --page diagram` (README in the crate).
 
+Terminal: `ve_terminal` draws a program's or a serial port's bytes as a terminal in the theme's colours, and `ve_pty`
+runs a program behind it. Try them with `cargo run -p ve_demo -- --page terminal` (README in each crate).
+
 SpaceMouse: `ve_spacemouse` pans and zooms a view with a 3Dconnexion puck through spacenavd and opens a pie menu
 on its buttons (tap for one action, hold for a ring of eight); a calibrate step measures which way is which. Try it
 with `cargo run -p ve_demo -- --page spacemouse` (README in the crate).

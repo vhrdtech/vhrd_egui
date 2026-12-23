@@ -16,6 +16,7 @@ pub mod menus;
 pub mod puck;
 pub mod settle;
 pub mod spacemouse;
+pub mod terminal;
 pub mod tiles;
 pub mod view3d;
 
@@ -168,6 +169,8 @@ pub enum Key {
     Graph,
     /// ve_diagram: a bench's supplies, layered from left to right.
     Diagram,
+    /// ve_terminal and ve_pty: a recorded screen and a shell.
+    Terminal,
     /// ve_i18n: the language, the pseudo-language, plural forms and terms.
     I18n,
 }
@@ -340,6 +343,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::TREE_STRUCTURE,
     ),
     page(
+        "terminal",
+        "ve_terminal",
+        "Terminal",
+        "A recorded screen with every kind of text, and your shell on this PC through ve_pty",
+        ph::TERMINAL_WINDOW,
+    ),
+    page(
         "i18n",
         "ve_i18n",
         "Translations",
@@ -366,7 +376,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -388,6 +398,7 @@ impl Key {
         Self::Device,
         Self::Graph,
         Self::Diagram,
+        Self::Terminal,
         Self::I18n,
     ];
 
@@ -436,6 +447,7 @@ impl Key {
             Self::Device => Box::new(device::Page),
             Self::Graph => Box::new(graph::Page::new()),
             Self::Diagram => Box::new(diagram::Page::default()),
+            Self::Terminal => Box::new(terminal::Page::default()),
             Self::I18n => Box::new(i18n::Page::default()),
         }
     }

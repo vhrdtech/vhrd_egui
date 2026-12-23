@@ -44,6 +44,8 @@ members = [
     "ve_bits",
     "ve_device",
     "ve_diagram",
+    "ve_terminal",
+    "ve_pty",
     "ve_graph",
     "ve_demo",
     "ve_i18n",
@@ -52,7 +54,7 @@ members = [
     "ve_i18n_macros_compile_fail",
 ]
 
-# Crates that opt in with `[lints] workspace = true`; ve_alloc_count, ve_pinch and ve_launch hold the only unsafe
+# Crates that opt in with `[lints] workspace = true`; ve_alloc_count, ve_pinch, ve_pty and ve_launch hold the only unsafe
 # code, each with its own table.
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -126,6 +128,9 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # roots compiled in; no system TLS, no decompression.
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# ve_terminal (TERM-1) and ve_pty (TERM-5): the terminal grid behind the escape codes, and the PTY of three systems.
+# From git, as the kitty keyboard and the PTY changes since the last release are needed.
+alacritty_terminal = { git = "https://github.com/alacritty/alacritty", default-features = false }
 
 # Debug builds with many widgets were slow: our code a little optimised and still debuggable, the dependencies
 # (egui, wgpu, ...) near release speed. Tests use it too.

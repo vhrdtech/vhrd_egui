@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::dock::{Dock, Slot, SlotId};
 use crate::remote::{Machine, Parcel, Remote};
-use crate::state::{Placement, ViewportSlot};
+use crate::state::{FrameState, Placement, ViewportSlot};
 
 /// A widget of a shared dock, as the other windows know it.
 #[derive(Clone, Debug, PartialEq)]
@@ -321,6 +321,31 @@ impl<W> DockWindows<W> {
                 wake();
             }
         }
+    }
+
+    /// Leaves `widget` in the window of the widget `beside`, in its grid. Returns the new widget's id; gives `widget` back
+    /// when `beside` is in no other window's grid.
+    pub fn add_beside(&self, beside: SlotId, widget: W) -> Result<SlotId, W> {
+        let sent = {
+            let mut shared = self.lock();
+            let grids = shared.posts.iter().filter(|(v, _)| !v.is_main());
+            let is_there =
+                |r: &Resident| r.id == beside && !r.placement.floating && !r.placement.alone;
+            let viewport = grids
+                .filter(|(_, p)| p.residents.iter().any(is_there))
+                .map(|(v, _)| *v)
+                .next();
+            let Some(viewport) = viewport.filter(|_| !shared.is_closed) else {
+                return Err(widget);
+            };
+            let id = SlotId(shared.next_id);
+            shared.next_id += 1;
+            let mut frame = FrameState::default();
+            frame.placement.viewport = viewport;
+            (id, shared.leave_for(Slot { id, widget, frame }, false))
+        };
+        sent.1.wake();
+        Ok(sent.0)
     }
 
     pub(crate) fn machines(&self) -> Option<Vec<Machine>> {

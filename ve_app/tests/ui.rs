@@ -65,6 +65,10 @@ mod pages;
 #[path = "ui/scope.rs"]
 mod scope;
 
+/// The other OS windows as apps of their own (WID-24).
+#[path = "ui/windows.rs"]
+mod windows;
+
 /// Demo options with a fixed build info, so the snapshot doesn't change with every commit.
 fn options() -> ShellOptions {
     fixed(demo::options())

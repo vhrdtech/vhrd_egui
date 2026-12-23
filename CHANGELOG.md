@@ -11,6 +11,16 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
 - `ve_native::run_windows`: on Wayland with wgpu each window has a thread; a slow one slows no other (PLT-25).
 - `ve_native`: features `persistence` and `accesskit`, for windows with threads of their own (PLT-25).
+- `ve_terminal`: a terminal's screen in the theme's colours, fed with bytes; colours, scrollback and plain keys so far (TERM-1).
+- `ve_pty`: a program in a pseudoterminal on a thread of its own (TERM-5).
+- `ve_app`: `Shell::open_widget_at` opens a widget beside, below or as a tab at another one's tile (WID-23).
+- `ve_demo`: the Terminal page, a recorded screen and your shell (TERM-6).
+- `ve_app`: `Shell::in_window` gives each other OS window its own widgets, thread and context (WID-24).
+- `ve_app`: `can_leave_main_window` and `ViewInfo::can_leave_main_window` say whether a tile can move, and why not (WID-24).
+- `ve_widget`: `Widget::moved` tells a widget that it is drawn in another egui context (WID-24).
+- `ve_frame`: `Dock::share` and `DockWindows`, a dock per OS window; `Moves::leave` with a reason (FRM-26).
+- `ve_theme`: `copy_look` gives an egui context the look of another (WID-24).
+- `ve_native`: feature `windows`, the windows' API without a renderer (PLT-25).
 
 ### Changed
 
@@ -20,6 +30,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `Dock::show_viewports` returns the picks of closed windows; hand them to `Dock::apply` (FRM-25).
 - **Breaking:** `Dock::close_viewport` is `Dock::bring_back` (FRM-25).
 - better_erc, zyablik, Portwright: apps on `ve_app::Shell` get the closing without a change; a busy widget stays (FRM-25).
+- **Breaking:** `ve_widget::Widget` is `Send` (WID-24).
+- **Breaking:** `Shell::retain` takes a `Send + Sync + 'static` closure; other windows run it too (WID-24).
+- **Breaking:** app views stay in the main window; their menu entries for other OS windows are off with the reason (WID-24).
+- **Breaking:** `Applied::Opened`: the host opens that window; only a shared dock returns it (FRM-26).
 - `egui_app_skill`: generated apps start with `ve_native::run_native`; upgrade: replace `eframe::run_native` in `main.rs` (PLT-2).
 
 ### Fixed

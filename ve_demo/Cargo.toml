@@ -52,11 +52,13 @@ ve_i18n = { path = "../ve_i18n", version = "0.82" }
 ve_native = { path = "../ve_native", version = "0.82", default-features = false, features = [
   "wgpu",
 ] }
+ve_pty = { path = "../ve_pty", version = "0.82" }
 ve_settle = { path = "../ve_settle", version = "0.82", features = [
   "frame",
   "serde",
 ] }
 ve_spacemouse = { path = "../ve_spacemouse", version = "0.82" }
+ve_terminal = { path = "../ve_terminal", version = "0.82" }
 ve_theme = { path = "../ve_theme", version = "0.82" }
 ve_view3d = { path = "../ve_view3d", version = "0.82" }
 ve_widget = { path = "../ve_widget", version = "0.82" }

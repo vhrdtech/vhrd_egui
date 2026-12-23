@@ -80,6 +80,7 @@
 
 mod actions;
 mod arrange;
+mod at;
 mod body;
 mod debug;
 pub mod host;
@@ -95,6 +96,7 @@ mod widget_menu;
 mod windows;
 
 pub use actions::RESET_LAYOUT;
+pub use at::At;
 pub use layout::{Layout, Side};
 pub use state::ArrangementError;
 pub use ve_shell;
@@ -128,7 +130,7 @@ use crate::host::{EframeLoad, EframeSave};
 use crate::state::{Desk, Layouts, Page, State};
 use crate::tiles::Behavior;
 use crate::views::{NoViews, ViewTable};
-use crate::windows::{Common, Parts, Rule};
+use crate::windows::{Common, MainShare, Parts, Rule};
 
 /// Draws a part of the shell the app fills in (side panel, app settings), with the widgets' shared context.
 pub type UiFn = Box<dyn FnMut(&mut Ui, &Context)>;
@@ -488,6 +490,38 @@ impl Shell {
         body::open_beside_in(self.desk(), widget, side, share);
     }
 
+    /// Open `widget` on the page shown at the tile of the first widget there that `matches` (WID-23), in that one's OS
+    /// window; calls [`Widget::init`]. A window that runs by itself ([`Self::in_window`]) opens it on its own thread, in its
+    /// next frame. The other tiles stay as they are. It opens beside an open one of its type too.
+    ///
+    /// # Errors
+    ///
+    /// Gives `widget` back, not initialised, when no widget of the page matches, or the one that does floats or is alone
+    /// in its OS window.
+    ///
+    /// # Panics
+    ///
+    /// When the share of [`At::Side`] is not between 0 and 1.
+    pub fn open_widget_at(
+        &mut self,
+        widget: Box<dyn Widget>,
+        matches: impl Fn(&dyn Widget) -> bool,
+        at: At,
+    ) -> Result<(), Box<dyn Widget>> {
+        if let At::Side(_, share) = at {
+            assert!(
+                share > 0.0 && share < 1.0,
+                "a share of the tile, both visible: {share}"
+            );
+        }
+        let cx = self.cx.clone();
+        let init = |widget: &mut dyn Widget| widget.init(&cx);
+        let desk = self.desk();
+        at::open_at_in(desk, (widget, init), matches, at)?;
+        desk.refresh();
+        Ok(())
+    }
+
     /// Open a widget that another machine sent ([`ShellOptions::remote`] on that side) on the page shown: it is
     /// rebuilt from what was saved of it, [`Widget::init`] runs, and it shows up as a new tab with its size
     /// switch as it was. `Err` when this build doesn't know the widget type or can't read it.
@@ -799,6 +833,7 @@ impl Shell {
     ) {
         let keep: Rule = Arc::new(keep);
         for desk in self.state.desks.iter_mut() {
+            MainShare::receive(desk);
             let kept = arrange::kept(desk, &*keep);
             arrange::cut(desk, &kept);
             for copy in desk.copies.values_mut() {

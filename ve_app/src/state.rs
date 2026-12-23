@@ -1,7 +1,7 @@
 //! What `ve_app` persists besides the chrome's state (`ve_shell`): per owner and page a desk of widgets with their
 //! frame state and tile trees.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use ve_frame::{Dock, Placement, Slot, SlotId};
@@ -152,7 +152,17 @@ impl Desk {
     /// Every widget of the page: the main window's, then the copies of the others'.
     pub(crate) fn slots(&self) -> impl Iterator<Item = &Slot<Box<dyn Widget>>> {
         let copies = self.copies.values().flat_map(|c| c.desk.widgets.iter());
-        self.widgets.iter().chain(copies)
+        // One that moves is in the last word of two windows for a moment.
+        let mut seen = BTreeSet::new();
+        let all = self.widgets.iter().chain(copies);
+        all.filter(move |s| seen.insert(s.id))
+    }
+
+    /// Takes the news of the other OS windows into [`Self::copies`].
+    pub(crate) fn refresh(&mut self) {
+        if let Some(share) = &self.share {
+            share.refresh(&mut self.copies);
+        }
     }
 
     /// Puts the app views of other OS windows into the main grid, where they stay (WID-24).

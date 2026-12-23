@@ -5,7 +5,7 @@
 //! windows share is in [`DeskShare`]: what each window last told of its widgets, for the main one's saves and searches,
 //! and what the main one asks of it. Nobody waits for another window.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -13,13 +13,14 @@ use egui::{Align2, Context as EguiContext, Ui, ViewportCommand};
 use serde_json::Value;
 use ve_basics::trim::TrimLevel;
 use ve_dash::{Message, Messages};
-use ve_frame::{Applied, DockWindows, FrameAction, SlotId, ViewportSlot};
+use ve_frame::{Applied, DockWindows, FrameAction, Slot, SlotId, ViewportSlot};
 use ve_native::{WindowApp, WindowFrame, WindowHandle, WindowKey, Windows};
 use ve_theme::Tone;
 use ve_widget::context::Context;
 use ve_widget::{Widget, WidgetInfo};
 
 use crate::arrange;
+use crate::at::{self, Ask};
 use crate::body::{self, Shared};
 use crate::owners::Owners;
 use crate::state::{self, Desk, Page, Tree};
@@ -179,6 +180,8 @@ struct Rooms {
     /// The desk's page title.
     title: String,
     by_number: BTreeMap<u32, Room>,
+    /// Where new widgets go that wait for a window, not readied yet.
+    asks: BTreeMap<SlotId, Ask>,
 }
 
 struct Inner {
@@ -205,9 +208,10 @@ impl Drop for MainShare {
     }
 }
 
-/// The main window's copy of the widgets another window told of.
+/// The main window's copy of the widgets another window told of, and of those on their way to it.
 pub(crate) struct Copy {
     told: u64,
+    transit: Vec<Value>,
     pub(crate) desk: Desk,
 }
 
@@ -237,6 +241,7 @@ impl MainShare {
                 rooms: Mutex::new(Rooms {
                     title: desk.title.clone(),
                     by_number: BTreeMap::new(),
+                    asks: BTreeMap::new(),
                 }),
             })))
         });
@@ -250,12 +255,29 @@ impl MainShare {
         self.0.open(viewport, None);
     }
 
+    /// Leaves `widget` for the window of the widget `ask` names; gives it back when that is in no other window's grid.
+    pub(crate) fn open_at(&self, widget: Box<dyn Widget>, ask: Ask) -> Result<(), Box<dyn Widget>> {
+        // One lock over both: the window finds the widget with its ask.
+        let mut rooms = lock(&self.0.0.rooms);
+        let id = self.docks().add_beside(ask.beside, widget)?;
+        rooms.asks.insert(id, ask);
+        Ok(())
+    }
+
     pub(crate) fn docks(&self) -> &DockWindows<Box<dyn Widget>> {
         &self.0.0.docks
     }
 
     pub(crate) fn wake_all(&self) {
         self.0.wake_all();
+    }
+
+    /// Takes in what the other windows left for the main one.
+    pub(crate) fn receive(desk: &mut Desk) {
+        if let Some(share) = desk.share.as_ref().map(|s| s.0.clone()) {
+            let main = share.0.common.main.clone();
+            share.receive(desk, ViewportSlot::MAIN, &main, None);
+        }
     }
 
     pub(crate) fn set_title(&self, title: &str) {
@@ -302,15 +324,41 @@ impl MainShare {
             }
             is_open
         });
-        copies.retain(|n, _| rooms.by_number.contains_key(n));
-        for (n, room) in &rooms.by_number {
-            if copies.get(n).is_some_and(|c| c.told == room.told) {
+        let mut on_way: BTreeMap<u32, Vec<Value>> = BTreeMap::new();
+        let read = |s: &Slot<_>| (s.frame.placement.viewport.0, serde_json::to_value(s));
+        for (n, slot) in self.docks().in_transit(read) {
+            match slot {
+                Ok(slot) => on_way.entry(n).or_default().push(slot),
+                Err(e) => log::warn!("ve_app: a widget on its way is not readable: {e}"),
+            }
+        }
+        let known: BTreeSet<u32> = rooms
+            .by_number
+            .keys()
+            .chain(on_way.keys())
+            .copied()
+            .collect();
+        copies.retain(|n, _| known.contains(n));
+        for n in &known {
+            let room = rooms.by_number.get(n);
+            let told = room.map_or(0, |r| r.told);
+            let transit = on_way.remove(n).unwrap_or_default();
+            if copies
+                .get(n)
+                .is_some_and(|c| c.told == told && c.transit == transit)
+            {
                 continue;
             }
-            match room.part.desk(*n) {
+            let mut part = room.map(|r| r.part.clone()).unwrap_or_default();
+            add_slots(&mut part.slots, transit.clone());
+            match part.desk(*n) {
                 Ok(desk) => {
-                    let told = room.told;
-                    copies.insert(*n, Copy { told, desk });
+                    let copy = Copy {
+                        told,
+                        transit,
+                        desk,
+                    };
+                    copies.insert(*n, copy);
                 }
                 Err(e) => log::warn!("ve_app: the widgets of window {n} are not readable: {e}"),
             }
@@ -319,11 +367,12 @@ impl MainShare {
 
     /// Adds the other windows' widgets, and those on their way, to the saved form of the desk.
     pub(crate) fn complete(&self, desk: &mut Value) -> Result<(), serde_json::Error> {
+        let rooms = lock(&self.0.0.rooms);
         let transit = self.docks().in_transit(|s| serde_json::to_value(s));
         let transit: Vec<Value> = transit.into_iter().collect::<Result<_, _>>()?;
         let mut slots = take_slots(desk);
         add_slots(&mut slots, transit);
-        for (n, room) in &lock(&self.0.0.rooms).by_number {
+        for (n, room) in &rooms.by_number {
             add_slots(&mut slots, room.part.slots.clone());
             if let Some(tree) = &room.part.tree {
                 desk["extra"][n.to_string()] = tree.clone();
@@ -380,6 +429,47 @@ impl DeskShare {
         }
     }
 
+    /// Takes in what the other windows left for `desk`, the window `here`'s, readied for `ctx`. What the window told of
+    /// itself (`told`) changes under the same lock, so a widget is always on its way or in some window's word.
+    fn receive(
+        &self,
+        desk: &mut Desk,
+        here: ViewportSlot,
+        ctx: &EguiContext,
+        told: Option<&mut Part>,
+    ) {
+        let arrived: Vec<(SlotId, Option<Ask>)> = {
+            let mut rooms = lock(&self.0.rooms);
+            let ids = desk.widgets.receive();
+            if ids.is_empty() {
+                return;
+            }
+            if let Some((told, room)) = told.zip(rooms.by_number.get_mut(&here.0)) {
+                match Part::of(desk, here) {
+                    Ok(part) => {
+                        told.clone_from(&part);
+                        room.part = part;
+                        room.told += 1;
+                    }
+                    Err(e) => log::warn!("ve_app: the widgets of a window are not saved: {e}"),
+                }
+            }
+            let asks = &mut rooms.asks;
+            ids.into_iter().map(|id| (id, asks.remove(&id))).collect()
+        };
+        for (id, ask) in arrived {
+            if let Some(slot) = desk.widgets.get_mut(id) {
+                if ask.is_some() {
+                    slot.widget.init(&self.0.common.cx);
+                }
+                slot.widget.moved(ctx);
+            }
+            if let Some(ask) = ask {
+                at::place(desk, here, id, ask);
+            }
+        }
+    }
+
     /// Opens the window `viewport`, with the tiles it had.
     fn open(&self, viewport: ViewportSlot, tree: Option<Tree>) {
         /// Each opening has a key of its own: a number is used again while its last window still closes.
@@ -401,6 +491,8 @@ impl DeskShare {
         });
         let waker = handle.clone();
         self.0.docks.set_wake(viewport, move || waker.wake());
+        // For what was left since the window's first pass.
+        handle.wake();
         // The window can have left again by now.
         if let Some(room) = lock(&self.0.rooms).by_number.get_mut(&viewport.0) {
             room.handle = Some(handle);
@@ -477,11 +569,15 @@ impl DeskWindow {
 
     /// Takes what the other windows left here since the last pass.
     fn take_in(&mut self, ctx: &EguiContext, window: &WindowFrame<'_>) {
-        for id in self.desk.widgets.receive() {
-            if let Some(slot) = self.desk.widgets.get_mut(id) {
-                slot.widget.moved(ctx);
-            }
-        }
+        // Its tiles, for a widget that opens beside another before the window first drew.
+        body::tree_in(
+            &mut self.desk.extra,
+            &self.share.0.page,
+            self.behavior.scope.as_deref(),
+            self.here,
+        );
+        self.share
+            .receive(&mut self.desk, self.here, ctx, Some(&mut self.told));
         self.obey();
         if let Some(id) = self.desk.widgets.take_front() {
             body::bring_forward(&mut self.desk, id);
@@ -582,29 +678,29 @@ impl DeskWindow {
             return;
         }
         self.told_at = now;
-        if self.write_part() && is_news {
+        self.write_part();
+        if is_news {
             self.common().main.request_repaint();
         }
     }
 
-    /// Leaves what the widgets would save for the main window; `true` when it changed.
-    fn write_part(&mut self) -> bool {
+    /// Leaves what the widgets would save for the main window.
+    fn write_part(&mut self) {
         let part = match Part::of(&self.desk, self.here) {
             Ok(part) => part,
             Err(e) => {
                 log::warn!("ve_app: the widgets of a window are not saved: {e}");
-                return false;
+                return;
             }
         };
         if part == self.told {
-            return false;
+            return;
         }
         self.told.clone_from(&part);
         if let Some(room) = lock(&self.share.0.rooms).by_number.get_mut(&self.here.0) {
             room.part = part;
             room.told += 1;
         }
-        true
     }
 
     /// Puts this window's widgets into the saved layout. The main window saves them too, as they were told; at the app's
@@ -644,6 +740,15 @@ impl DeskWindow {
         let mut others = take_slots(desk);
         others.retain(|s| !here(s));
         add_slots(&mut slots, others);
+        // Those left for this window are nobody's yet.
+        let transit = self.share.0.docks.in_transit(|s| serde_json::to_value(s));
+        for slot in transit {
+            match slot {
+                Ok(slot) if here(&slot) => add_slots(&mut slots, vec![slot]),
+                Ok(_) => {}
+                Err(e) => log::warn!("ve_app: a widget on its way is not saved: {e}"),
+            }
+        }
         slots.sort_by_key(|s| s["id"].as_u64());
         desk["widgets"]["slots"] = Value::Array(slots);
         if let Some(tree) = &self.told.tree {

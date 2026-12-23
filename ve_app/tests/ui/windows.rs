@@ -1,0 +1,311 @@
+//! The shell in a window of `ve_native::run_windows` (WID-24): its widgets' other OS windows are apps of their own. Here
+//! they share the test's egui context, as on X11, Windows and macOS; `ve_native_fixture` has them on threads.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use ve_app::prelude::*;
+use ve_app::{At, Layout, Side};
+use ve_native::{WindowApp, WindowFrame};
+
+/// Fills its tile with its name, and counts what the shell called.
+#[derive(Serialize, Deserialize)]
+struct Pad {
+    name: String,
+    #[serde(skip)]
+    calls: Arc<Calls>,
+}
+
+#[derive(Default)]
+struct Calls {
+    inits: AtomicU32,
+    moves: AtomicU32,
+}
+
+fn pad(name: &str) -> Box<Pad> {
+    Box::new(Pad {
+        name: name.to_owned(),
+        calls: Arc::default(),
+    })
+}
+
+#[typetag::serde]
+impl Widget for Pad {
+    fn init(&mut self, _cx: &Context) {
+        self.calls.inits.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn moved(&mut self, _ctx: &egui::Context) {
+        self.calls.moves.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn base_title(&self) -> &'static str {
+        "Pad"
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _cx: &Context, _id: Id) {
+        let body = ui.allocate_response(ui.available_size(), egui::Sense::hover());
+        let label = format!("{} body", self.name);
+        body.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, &label));
+    }
+}
+
+/// The main window's app, with the shell in the test's hands too.
+struct Main(Rc<RefCell<Shell>>);
+
+impl WindowApp for Main {
+    fn logic(&mut self, ctx: &egui::Context, window: &mut WindowFrame<'_>) {
+        WindowApp::logic(&mut *self.0.borrow_mut(), ctx, window);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, window: &mut WindowFrame<'_>) {
+        WindowApp::ui(&mut *self.0.borrow_mut(), ui, window);
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        WindowApp::save(&mut *self.0.borrow_mut(), storage);
+    }
+}
+
+struct Host(Box<dyn eframe::App>);
+
+impl eframe::App for Host {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.0.logic(ctx, frame);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        self.0.ui(ui, frame);
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.0.save(storage);
+    }
+}
+
+struct Bench {
+    h: Harness<'static, Host>,
+    shell: Rc<RefCell<Shell>>,
+}
+
+impl Bench {
+    /// Pads `left` and `right` side by side, or what `storage` holds.
+    fn new(storage: Option<&'static crate::MemStorage>) -> Self {
+        let kept: Rc<RefCell<Option<Rc<RefCell<Shell>>>>> = Rc::default();
+        let made = kept.clone();
+        let h = Harness::builder()
+            .with_size(egui::vec2(1100.0, 600.0))
+            .build_eframe(move |cc| {
+                cc.storage = storage.map(|s| s as &dyn eframe::Storage);
+                let make = ve_native::app_creator(move |window| {
+                    let options = ShellOptions::new("Windows", ve_basics::build_info!());
+                    let options = crate::fixed(options).default_layout(|| {
+                        let sides = ["left", "right"].map(|n| (1.0, Layout::Widget(pad(n))));
+                        Layout::Horizontal(sides.into())
+                    });
+                    let shell = Shell::in_window(window, Context::new(Box::new(())), options);
+                    let shell = Rc::new(RefCell::new(shell));
+                    *made.borrow_mut() = Some(shell.clone());
+                    Ok(Box::new(Main(shell)))
+                });
+                Host(make(cc).expect("the app starts"))
+            });
+        let shell = kept.borrow_mut().take().expect("made with the app");
+        let mut bench = Self { h, shell };
+        bench.h.run();
+        bench
+    }
+
+    /// Moves one of the pads into a window of its own; its name.
+    fn send_one_away(&mut self) -> String {
+        let menu = self.h.query_all_by_label("☰").last().expect("a menu");
+        menu.click();
+        self.h.run();
+        for entry in ["Send to OS window ⏵", "New window"] {
+            self.h.get_by_label(entry).click();
+            self.h.run();
+        }
+        let away: Vec<_> = self.pads().into_iter().filter(|(_, n)| *n == 1).collect();
+        assert_eq!(away.len(), 1, "one in the second window: {away:?}");
+        away[0].0.clone()
+    }
+
+    /// Every pad the shell knows, with the number of its window.
+    fn pads(&self) -> Vec<(String, u32)> {
+        let shell = self.shell.borrow();
+        let names = shell.widgets().map(name_of);
+        let mut pads: Vec<_> = names
+            .zip(shell.frames().map(|f| f.placement.viewport.0))
+            .collect();
+        pads.sort();
+        pads
+    }
+
+    fn rect(&self, name: &str) -> egui::Rect {
+        self.h.get_by_label(&format!("{name} body")).rect()
+    }
+
+    fn is_shown(&self, name: &str) -> bool {
+        self.h.query_by_label(&format!("{name} body")).is_some()
+    }
+
+    fn save(&mut self) -> &'static crate::MemStorage {
+        let mut storage = crate::MemStorage::default();
+        eframe::App::save(self.h.state_mut(), &mut storage);
+        Box::leak(Box::new(storage))
+    }
+}
+
+fn name_of(widget: &dyn Widget) -> String {
+    let json = serde_json::to_value(widget).expect("a pad serializes");
+    json["name"].as_str().unwrap_or("?").to_owned()
+}
+
+fn is_named(name: &str) -> impl Fn(&dyn Widget) -> bool + Send + Sync + 'static {
+    let name = name.to_owned();
+    move |w| name_of(w) == name
+}
+
+fn other(name: &str) -> &'static str {
+    if name == "left" { "right" } else { "left" }
+}
+
+#[test]
+fn a_widget_in_another_window_is_drawn_found_and_restored() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    assert!(bench.is_shown(&away) && bench.is_shown(other(&away)));
+    let before = bench.pads();
+    assert_eq!(before.len(), 2);
+
+    let saved = bench.save();
+    let bench = Bench::new(Some(saved));
+    assert_eq!(bench.pads(), before, "back in the same windows");
+    assert!(bench.is_shown(&away) && bench.is_shown(other(&away)));
+}
+
+#[test]
+fn a_widget_opens_beside_one_in_another_window() {
+    for side in [Side::Left, Side::Right, Side::Top, Side::Bottom] {
+        let mut bench = Bench::new(None);
+        let away = bench.send_one_away();
+        let (stays, room) = (bench.rect(other(&away)), bench.rect(&away));
+
+        let new = pad("new");
+        let calls = new.calls.clone();
+        let opened =
+            bench
+                .shell
+                .borrow_mut()
+                .open_widget_at(new, is_named(&away), At::Side(side, 0.5));
+        assert!(opened.is_ok());
+        assert!(
+            bench.pads().contains(&("new".to_owned(), 1)),
+            "found at once, before that window's next frame"
+        );
+        bench.h.run();
+
+        let (by, new) = (bench.rect(&away), bench.rect("new"));
+        let is_there = match side {
+            Side::Left => new.right() <= by.left(),
+            Side::Right => by.right() <= new.left(),
+            Side::Top => new.bottom() <= by.top(),
+            Side::Bottom => by.bottom() <= new.top(),
+        };
+        assert!(is_there, "{side:?}: {by}, new {new}");
+        assert!(room.contains_rect(new), "{side:?}: in that window's room");
+        assert_eq!(bench.rect(other(&away)), stays, "the main window's stays");
+        assert_eq!(calls.inits.load(Ordering::Relaxed), 1);
+        assert_eq!(calls.moves.load(Ordering::Relaxed), 1);
+    }
+}
+
+#[test]
+fn a_tab_opens_in_front_of_one_in_another_window() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    let opened = bench
+        .shell
+        .borrow_mut()
+        .open_widget_at(pad("new"), is_named(&away), At::Tab);
+    assert!(opened.is_ok());
+    bench.h.run();
+    assert!(bench.is_shown("new") && !bench.is_shown(&away));
+    assert!(bench.is_shown(other(&away)));
+}
+
+/// What is saved right after the ask, before the other window's next frame, has the widget too.
+#[test]
+fn a_widget_on_its_way_is_saved() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    let opened = bench
+        .shell
+        .borrow_mut()
+        .open_widget_at(pad("new"), is_named(&away), At::Tab);
+    assert!(opened.is_ok());
+    let saved = bench.save();
+    let bench = Bench::new(Some(saved));
+    assert!(bench.pads().contains(&("new".to_owned(), 1)));
+}
+
+/// A widget alone in its window has no grid to open beside: the new one comes back, not readied.
+#[test]
+fn without_a_grid_the_widget_comes_back() {
+    let mut bench = Bench::new(None);
+    let menu = bench.h.query_all_by_label("☰").last().expect("a menu");
+    menu.click();
+    bench.h.run();
+    bench.h.get_by_label("Own OS window").click();
+    bench.h.run();
+    let pads = bench.pads();
+    let (away, _) = pads.iter().find(|(_, n)| *n == 1).expect("one away");
+    let new = pad("new");
+    let calls = new.calls.clone();
+    let opened = bench
+        .shell
+        .borrow_mut()
+        .open_widget_at(new, is_named(away), At::Tab);
+    assert!(opened.is_err());
+    assert_eq!(calls.inits.load(Ordering::Relaxed), 0);
+    assert_eq!(bench.pads(), pads, "nothing opened");
+}
+
+#[test]
+fn retain_reaches_the_other_windows() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    let gone = is_named(&away);
+    bench.shell.borrow_mut().retain(move |w, _| !gone(w));
+    assert_eq!(bench.pads().len(), 1, "gone from the search at once");
+    bench.h.run();
+    assert!(!bench.is_shown(&away));
+    assert_eq!(bench.pads(), [(other(&away).to_owned(), 0)]);
+}
+
+#[test]
+fn a_widget_comes_back_from_another_window() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    // its menu is the one nearest to its body
+    let body = bench.rect(&away).right_top();
+    let menus = bench.h.query_all_by_label("☰");
+    let menu = menus
+        .min_by(|a, b| {
+            let far = |r: egui::Rect| r.center().distance(body);
+            far(a.rect()).total_cmp(&far(b.rect()))
+        })
+        .expect("a menu");
+    menu.click();
+    bench.h.run();
+    bench.h.get_by_label("Send to OS window ⏵").click();
+    bench.h.run();
+    bench.h.get_by_label("Main window").click();
+    bench.h.run();
+    assert!(bench.pads().iter().all(|(_, n)| *n == 0));
+    assert!(bench.is_shown(&away) || bench.is_shown(other(&away)));
+}
