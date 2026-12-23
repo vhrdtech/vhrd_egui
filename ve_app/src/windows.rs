@@ -78,6 +78,17 @@ pub(crate) fn pinch(window: &WindowCx<'_>) -> Pinch {
     Pinch::default()
 }
 
+/// The trackpad pinches over the window eframe runs (PLT-21); none on the web, where it has no handles.
+pub(crate) fn eframe_pinch(cc: &eframe::CreationContext<'_>) -> Pinch {
+    #[cfg(not(target_arch = "wasm32"))]
+    return Pinch::start(&cc.egui_ctx, cc);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = cc;
+        Pinch::default()
+    }
+}
+
 /// What one shell's windows have in common.
 pub(crate) struct Common {
     /// The main window's: its theme, fonts and zoom are every window's.

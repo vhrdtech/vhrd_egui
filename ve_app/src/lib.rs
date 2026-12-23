@@ -335,7 +335,7 @@ impl Shell {
             cx,
             options,
         );
-        app.pinch = ve_pinch::Pinch::start(&cc.egui_ctx, cc);
+        app.pinch = windows::eframe_pinch(cc);
         app
     }
 
