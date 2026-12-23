@@ -91,6 +91,9 @@ pub struct View3dResponse {
 /// set a scene, then call [`View3d::show`] each frame. Without wgpu ([`View3d::without_gpu`]) it says so in the
 /// view, and the camera, picking and marks still work.
 ///
+/// A view that goes to another OS window with an egui renderer of its own needs [`View3d::moved`] there, before it is
+/// shown.
+///
 /// Pointer: drag turns the model, right or middle drag (or shift + drag) pans, scroll or pinch zooms about the
 /// point under the pointer, double-click centres the view on the point under it and turns about it from then on, click selects (ctrl or
 /// shift + click adds), click on empty space clears; right-click opens the view menu. The SpaceMouse goes through
@@ -165,6 +168,35 @@ impl View3d {
     /// Whether the view renders (it has a wgpu render state).
     pub fn has_gpu(&self) -> bool {
         self.gpu.is_some()
+    }
+
+    /// Take the view to another window: `render_state` is that window's (a widget calls it in `Widget::moved` with
+    /// `ve_native::render_state(ctx)`), `None` when it has no wgpu. The scene, camera, selection, marks and settings
+    /// stay, and on the same device so does everything uploaded; a finishing turn ends at once. In the window it is
+    /// in already it does nothing.
+    pub fn moved(&mut self, render_state: Option<&egui_wgpu::RenderState>) {
+        if let (Some(gpu), Some(rs)) = (&self.gpu, render_state)
+            && gpu.is_in(rs)
+        {
+            return;
+        }
+        // its clock is the old window's
+        if let Some(anim) = self.snap_anim.take() {
+            self.camera.rotation = anim.target();
+        }
+        self.hovered = None;
+        self.rect = None;
+        let stays = match (&mut self.gpu, render_state) {
+            (Some(gpu), Some(rs)) => gpu.move_to(rs),
+            (None, None) => true,
+            _ => false,
+        };
+        if !stays {
+            self.gpu = render_state.map(Gpu::new);
+            self.uploaded = false;
+            self.last = None;
+        }
+        self.texture = self.gpu.as_ref().and_then(Gpu::texture);
     }
 
     /// Show another scene: upload it, index it for picking, clear the selection and hover. The camera stays; call

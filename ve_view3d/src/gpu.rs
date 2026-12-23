@@ -306,6 +306,40 @@ impl Gpu {
         }
     }
 
+    /// Whether egui's renderer in `rs` is the one that shows the picture.
+    pub fn is_in(&self, rs: &egui_wgpu::RenderState) -> bool {
+        Arc::ptr_eq(&self.renderer, &rs.renderer)
+    }
+
+    /// Shows the picture in another window's renderer: its texture goes from the old one to the new one. `false`,
+    /// with nothing done: the window is on another device, where none of this exists.
+    pub fn move_to(&mut self, rs: &egui_wgpu::RenderState) -> bool {
+        if self.device != rs.device {
+            return false;
+        }
+        self.free_texture();
+        self.renderer = Arc::clone(&rs.renderer);
+        self.texture = self.target.as_ref().map(|target| {
+            self.renderer.write().register_native_texture(
+                &self.device,
+                &target.resolve,
+                wgpu::FilterMode::Linear,
+            )
+        });
+        true
+    }
+
+    /// The texture egui shows the picture by, `None` before the first [`Self::render`].
+    pub fn texture(&self) -> Option<egui::TextureId> {
+        self.texture
+    }
+
+    fn free_texture(&mut self) {
+        if let Some(id) = self.texture.take() {
+            self.renderer.write().free_texture(&id);
+        }
+    }
+
     /// Upload a scene's meshes (flattened to one vertex per corner, carrying its face's key and colour) and edges.
     pub fn upload(&mut self, scene: &Scene, keys: &Keys) {
         let mut verts = Vec::with_capacity(scene.triangle_count() * 3);
@@ -490,9 +524,7 @@ impl Gpu {
 
 impl Drop for Gpu {
     fn drop(&mut self) {
-        if let Some(id) = self.texture.take() {
-            self.renderer.write().free_texture(&id);
-        }
+        self.free_texture();
     }
 }
 
