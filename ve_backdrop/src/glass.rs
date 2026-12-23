@@ -8,6 +8,9 @@
 //! The copy and the texture are a part of the trim registry (`ve_basics::trim`, BAS-13), named [`TRIM_NAME`]: a
 //! hidden trim drops the decoded copy and keeps the texture (a blur change then decodes again), a pressure trim
 //! drops both and the next frame decodes again.
+//!
+//! All of it belongs to the window, that is to its context. A backdrop drawn in another one takes the decoded copy
+//! along and leaves the texture, the trim registry and the wake of the old one.
 
 use std::path::PathBuf;
 
@@ -121,6 +124,8 @@ mod imp {
     use ve_basics::trim::{self, TrimLevel, Trimmer};
 
     use super::*;
+    #[cfg(unix)]
+    use crate::position::OwnWindow;
     use crate::wallpaper::{self, Small};
 
     type Loaded = Result<(PathBuf, Small), GlassStatus>;
@@ -184,13 +189,60 @@ mod imp {
         }
     }
 
+    /// Who knows where the window is.
+    #[derive(Default)]
+    enum Locator {
+        /// The compositor was not looked for yet.
+        #[default]
+        Unasked,
+        /// The app said who.
+        Given(Box<dyn PositionProvider>),
+        #[cfg(unix)]
+        Hyprland(ve_os::hyprland::Hyprland, OwnWindow),
+        /// No compositor that tells: what the window system reports is all there is.
+        Nobody,
+    }
+
+    impl Locator {
+        /// The compositor `ctx`'s window is on, if it tells.
+        fn of(ctx: &Context) -> Self {
+            #[cfg(unix)]
+            if let Some(hyprland) = ve_os::hyprland::for_context(ctx) {
+                return Self::Hyprland(hyprland, OwnWindow::default());
+            }
+            let _ = ctx;
+            Self::Nobody
+        }
+
+        fn placement(&mut self, ctx: &Context) -> Option<Placement> {
+            if matches!(self, Self::Unasked) {
+                *self = Self::of(ctx);
+            }
+            match self {
+                Self::Given(provider) => provider.placement(),
+                #[cfg(unix)]
+                Self::Hyprland(hyprland, own) => own.placement(ctx, &hyprland.windows()),
+                Self::Unasked | Self::Nobody => None,
+            }
+        }
+    }
+
+    /// The mark of `ctx`, the same for as long as the context lives. A context itself is not kept to compare with:
+    /// that would keep a closed window's.
+    fn mark(ctx: &Context) -> Arc<()> {
+        let id = egui::Id::new("ve_backdrop glass context");
+        ctx.data_mut(|d| Arc::clone(d.get_temp_mut_or_insert_with(id, || Arc::new(()))))
+    }
+
     /// The wallpaper behind the backdrop: lookup, the worker thread, the texture.
     #[derive(Default)]
     pub(crate) struct Glass {
         wallpaper: Option<PathBuf>,
-        provider: Option<Box<dyn PositionProvider>>,
-        /// Whether the compositor's own provider was looked for already.
-        provider_tried: bool,
+        locator: Locator,
+        /// The window's place as of the last frame, `None` when only the window system may know.
+        placement: Option<Placement>,
+        /// The [`mark`] of the context the rest belongs to, `None` before the first frame.
+        home: Option<Arc<()>>,
         /// The monitor the wallpaper was looked up for.
         output: Option<String>,
         /// The working width ([`quantize_width`]-ed) of the job in flight or last loaded.
@@ -199,8 +251,6 @@ mod imp {
         loaded: Option<Meta>,
         failure: Option<GlassStatus>,
         pixels: Arc<Shared>,
-        /// Whether [`Self::pixels`] is in the context's trim registry.
-        registered: bool,
         /// Owns the context the decoding thread wakes: that thread cannot be woken, so it never keeps it.
         owner: Option<RepaintOwner>,
     }
@@ -217,9 +267,8 @@ mod imp {
             &mut self,
             provider: Option<Box<dyn PositionProvider>>,
         ) {
-            // `None` looks for the compositor's own again.
-            self.provider_tried = provider.is_some();
-            self.provider = provider;
+            // `None` looks for the compositor again.
+            self.locator = provider.map_or(Locator::Unasked, Locator::Given);
         }
 
         /// Forget what was loaded: the next frame looks for the wallpaper again.
@@ -237,14 +286,38 @@ mod imp {
             self.job.is_some()
         }
 
-        fn placement(&self) -> Option<Placement> {
-            self.provider.as_ref().and_then(|p| p.placement())
+        /// Makes `ctx`'s window the one everything here belongs to.
+        fn enter(&mut self, ctx: &Context) {
+            let here = mark(ctx);
+            if self.home.as_ref().is_some_and(|h| Arc::ptr_eq(h, &here)) {
+                return;
+            }
+            if self.home.replace(here).is_some() {
+                self.leave();
+            }
+            trim::register(ctx, &self.pixels);
+        }
+
+        /// Lets go of what is of the window drawn in before; the decoded copy comes along.
+        fn leave(&mut self) {
+            let small = self.pixels.0.lock().small.take();
+            let texture = None;
+            // the old registry holds the old one weakly: it is gone from there
+            self.pixels = Arc::new(Shared(Mutex::new(Pixels { small, texture })));
+            self.owner = None;
+            if self.job.take().is_some() {
+                // it would wake the old window: decode again for this one
+                self.requested_width = None;
+            }
+            if !matches!(self.locator, Locator::Given(_)) {
+                self.locator = Locator::Unasked;
+            }
         }
 
         /// The monitor's size and the window's content rectangle on it, in points, when known: from the
         /// provider (in its unit, brought to points by the content's width), else from the window system.
         fn placed(&self, ctx: &Context) -> Option<(Vec2, Rect)> {
-            if let Some(p) = self.placement() {
+            if let Some(p) = &self.placement {
                 let scale = ctx.content_rect().width() / p.window.width();
                 if scale.is_finite() && scale > 0.0 {
                     let window = Rect::from_min_size(
@@ -356,23 +429,15 @@ mod imp {
             rect: Rect,
             settings: &Settings,
         ) -> Option<Shape> {
-            #[cfg(unix)]
-            if !self.provider_tried {
-                self.provider_tried = true;
-                self.provider = ve_os::hyprland::for_context(ctx)
-                    .map(|hyprland| Box::new(hyprland) as Box<dyn PositionProvider>);
-            }
+            self.enter(ctx);
+            self.placement = self.locator.placement(ctx);
             // Another monitor may have another wallpaper: look again when the window changes monitors.
-            let output = self.placement().and_then(|p| p.output);
-            if output.is_some() && output != self.output {
-                self.output = output;
+            let output = self.placement.as_ref().and_then(|p| p.output.as_ref());
+            if output.is_some() && output != self.output.as_ref() {
+                self.output = output.cloned();
                 if self.wallpaper.is_none() && (self.loaded.is_some() || self.job.is_some()) {
                     self.reload();
                 }
-            }
-            if !self.registered {
-                self.registered = true;
-                trim::register(ctx, &self.pixels);
             }
             self.poll();
             let blur = (settings.glass_blur / BLUR_STEP).round() * BLUR_STEP;
@@ -589,61 +654,98 @@ mod tests {
         drop(writer);
         std::fs::remove_dir_all(&dir).expect("clean up");
     }
+}
 
-    /// A trim drops the decoded copy (hidden: the texture stays drawn) or both (pressure: decoded again).
-    #[cfg(all(feature = "glass", not(target_arch = "wasm32")))]
-    #[test]
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a native test: it writes a wallpaper file and waits for the decoder thread"
-    )]
-    fn a_trim_drops_the_pixels_and_the_wallpaper_comes_back() {
-        use ve_basics::trim::{self, TrimLevel};
+/// Whole frames of the glass with a wallpaper file of the test's own.
+#[cfg(all(test, feature = "glass", not(target_arch = "wasm32")))]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "native tests: they write wallpaper files and wait for the decoder thread"
+)]
+mod frame_tests {
+    use std::path::Path;
+    use std::time::Duration;
 
-        struct Nowhere;
-        impl PositionProvider for Nowhere {
-            fn placement(&self) -> Option<Placement> {
-                None
-            }
+    use egui::vec2;
+    use ve_basics::trim::{self, TrimLevel};
+
+    use super::*;
+
+    struct Nowhere;
+
+    impl PositionProvider for Nowhere {
+        fn placement(&self) -> Option<Placement> {
+            None
         }
+    }
 
-        let dir = std::env::temp_dir().join(format!("ve_backdrop_trim_{}", std::process::id()));
+    /// A folder of the test `name`, and a wallpaper in it.
+    fn wallpaper_in(name: &str) -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("ve_backdrop_{name}_{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temp dir");
         let path = dir.join("wall.png");
-        image::RgbImage::from_pixel(640, 360, image::Rgb([40, 90, 160]))
-            .save(&path)
-            .expect("write the test wallpaper");
+        write_wallpaper(&path);
+        (dir, path)
+    }
 
-        let ctx = Context::default();
+    fn write_wallpaper(path: &Path) {
+        image::RgbImage::from_pixel(640, 360, image::Rgb([40, 90, 160]))
+            .save(path)
+            .expect("write the test wallpaper");
+    }
+
+    fn glass(wallpaper: &Path) -> Glass {
         let mut glass = Glass::default();
         glass.set_position_provider(Some(Box::new(Nowhere)));
-        glass.set_wallpaper(Some(path));
+        glass.set_wallpaper(Some(wallpaper.to_owned()));
+        glass
+    }
+
+    fn frame(ctx: &Context, glass: &mut Glass) -> Option<Shape> {
         let settings = Settings::default();
         let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(320.0, 180.0));
-        let frame = |glass: &mut Glass| {
-            let mut shape = None;
-            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-                shape = glass.shape(ui.ctx(), rect, &settings);
-            });
-            out.textures_delta.clear();
-            shape
-        };
-        let shown = |glass: &mut Glass| {
-            for _ in 0..500 {
-                if frame(glass).is_some() {
-                    return true;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(10));
+        let mut shape = None;
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            shape = glass.shape(ui.ctx(), rect, &settings);
+        });
+        out.textures_delta.clear();
+        shape
+    }
+
+    /// Frames until the wallpaper is drawn; `false`: it never was.
+    fn shown(ctx: &Context, glass: &mut Glass) -> bool {
+        for _ in 0..500 {
+            if frame(ctx, glass).is_some() {
+                return true;
             }
-            false
-        };
-        assert!(shown(&mut glass), "the wallpaper loads");
-        let held = trim::parts(&ctx)
-            .into_iter()
-            .find(|p| p.name == TRIM_NAME)
-            .expect("listed")
-            .bytes;
-        assert!(held > 0);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        false
+    }
+
+    /// The bytes `ctx`'s trim registry lists for the wallpaper, `None` when it is not in it.
+    fn listed(ctx: &Context) -> Option<usize> {
+        let part = trim::parts(ctx).into_iter().find(|p| p.name == TRIM_NAME);
+        part.map(|p| p.bytes)
+    }
+
+    /// Whether `ctx` holds the blurred wallpaper's texture.
+    fn has_texture(ctx: &Context) -> bool {
+        let textures = ctx.tex_manager();
+        let textures = textures.read();
+        textures
+            .allocated()
+            .any(|(_, meta)| meta.name == "ve_backdrop_glass")
+    }
+
+    /// A trim drops the decoded copy (hidden: the texture stays drawn) or both (pressure: decoded again).
+    #[test]
+    fn a_trim_drops_the_pixels_and_the_wallpaper_comes_back() {
+        let (dir, path) = wallpaper_in("trim");
+        let ctx = Context::default();
+        let mut glass = glass(&path);
+        assert!(shown(&ctx, &mut glass), "the wallpaper loads");
+        assert!(listed(&ctx).expect("listed") > 0);
 
         let hidden = trim::run(&ctx, TrimLevel::Hidden);
         let part = hidden.part(TRIM_NAME).expect("in the report");
@@ -651,12 +753,98 @@ mod tests {
             part.freed > 0 && part.after > 0,
             "the copy goes, the texture stays: {part:?}"
         );
-        assert!(frame(&mut glass).is_some(), "drawn from the kept texture");
+        assert!(
+            frame(&ctx, &mut glass).is_some(),
+            "drawn from the kept texture"
+        );
         assert!(!glass.decoding(), "no decode while the texture fits");
 
         let pressure = trim::run(&ctx, TrimLevel::Pressure);
         assert_eq!(pressure.part(TRIM_NAME).expect("in the report").after, 0);
-        assert!(shown(&mut glass), "decoded again");
+        assert!(shown(&ctx, &mut glass), "decoded again");
+        std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
+    /// PLT-25: the decoded copy comes along, the texture and the place in the trim registry change windows.
+    #[test]
+    fn a_backdrop_in_another_window_leaves_nothing_in_the_old_one() {
+        let (dir, path) = wallpaper_in("moved");
+        let (old, new) = (Context::default(), Context::default());
+        let mut glass = glass(&path);
+        assert!(shown(&old, &mut glass), "the wallpaper loads");
+        assert!(has_texture(&old) && listed(&old).is_some());
+
+        assert!(
+            frame(&new, &mut glass).is_some(),
+            "drawn at once in the new window"
+        );
+        assert!(!glass.decoding(), "from the copy it had");
+        assert!(has_texture(&new), "by a texture of the new window");
+        assert!(!has_texture(&old), "the old window's is freed");
+        assert!(listed(&new).is_some_and(|bytes| bytes > 0));
+        assert_eq!(listed(&old), None, "the old window lists it no more");
+        std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
+    /// Makes `path` a pipe: whoever reads it waits for a writer.
+    #[cfg(unix)]
+    fn make_pipe(path: &Path) {
+        std::fs::remove_file(path).expect("the wallpaper was there");
+        let made = std::process::Command::new("mkfifo").arg(path).status();
+        assert!(made.expect("mkfifo runs").success());
+    }
+
+    /// Opens the pipe at `path` once a decoder reads it.
+    #[cfg(unix)]
+    fn writer(path: &Path) -> std::fs::File {
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .expect("the decoder opens it")
+    }
+
+    /// PLT-25: a decode for the old window would wake the old one, so the new window starts its own.
+    #[cfg(unix)]
+    #[test]
+    fn a_decode_under_way_starts_again_in_the_new_window() {
+        let (dir, path) = wallpaper_in("under_way");
+        make_pipe(&path);
+        let (old, new) = (Context::default(), Context::default());
+        let mut glass = glass(&path);
+        assert!(frame(&old, &mut glass).is_none());
+        // held to the end: the first decoder never gets its picture
+        let held = writer(&path);
+        std::fs::remove_file(&path).expect("the pipe was there");
+        write_wallpaper(&path);
+        assert!(shown(&new, &mut glass), "a decoder of the new window's own");
+        drop(held);
+        std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
+    /// PLT-25: after a move the decoder wakes the window the backdrop is in.
+    #[cfg(unix)]
+    #[test]
+    fn a_decode_wakes_the_window_the_backdrop_is_in() {
+        let (dir, path) = wallpaper_in("wake");
+        let (old, new) = (Context::default(), Context::default());
+        let mut glass = glass(&path);
+        assert!(shown(&old, &mut glass), "the wallpaper loads");
+        assert!(frame(&new, &mut glass).is_some());
+
+        make_pipe(&path);
+        glass.reload();
+        // until egui asks for no more frames of its own
+        for _ in 0..4 {
+            assert!(frame(&new, &mut glass).is_none());
+        }
+        let (woken, wakes) = std::sync::mpsc::sync_channel(8);
+        new.set_request_repaint_callback(move |_| {
+            // full: it was woken already
+            let _ = woken.try_send(());
+        });
+        // the decoder reads an empty file and gives up, which it reports too
+        drop(writer(&path));
+        assert_eq!(wakes.recv_timeout(Duration::from_secs(5)), Ok(()));
         std::fs::remove_dir_all(&dir).expect("clean up");
     }
 }

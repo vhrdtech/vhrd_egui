@@ -69,7 +69,7 @@ fn the_picture_is_the_same_in_the_window_the_view_moved_to() {
         before.pixels.iter().any(|p| *p != before.pixels[0]),
         "the cube is in the picture"
     );
-    let camera = view.camera.clone();
+    let camera = view.camera;
 
     view.moved(Some(new.0.render_state()));
     let after = show(&mut new, &mut view);

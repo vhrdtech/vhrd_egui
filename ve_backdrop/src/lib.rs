@@ -56,10 +56,13 @@
 //!   [`Backdrop::set_wallpaper`], the `VE_WALLPAPER` variable) and read on a worker thread;
 //!   [`Backdrop::glass_status`] says what is shown or why not. The copy lines up with the real wallpaper
 //!   where the window's position is known: X11, Windows and macOS report it, on Hyprland it is asked over
-//!   the compositor's sockets (`ve_os::hyprland::Hyprland`), and a [`PositionProvider`] can supply it elsewhere; on other
+//!   the compositor's sockets (`ve_os::hyprland::Hyprland`; of several windows the backdrop's own is found by its
+//!   title, so give each its own), and a [`PositionProvider`] can supply it elsewhere; on other
 //!   Wayland compositors the wallpaper is fitted to the window instead. Only the wallpaper is copied,
 //!   never other windows. The decoded copy and its texture are a part of the context's trim registry
 //!   (`ve_basics::trim`, [`TRIM_NAME`]).
+//!
+//! Each OS window has a backdrop of its own.
 //!
 //! Widgets deep in the tree can announce their frame without a reference to the [`Backdrop`]:
 //! [`light`] collects, [`take_lit`] hands the frame's collection to the app.
