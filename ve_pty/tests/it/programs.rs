@@ -127,6 +127,29 @@ fn a_child_does_not_outlive_the_program_that_was_ended() {
     until_gone(&pid);
 }
 
+/// Runs [`STUBBORN`] in a process group of its own, as a shell with job control runs its jobs.
+const JOB: &str = "set -m; sh -c 'trap \"\" HUP; echo $$; while :; do sleep 1; done' &";
+
+#[test]
+fn a_job_in_a_group_of_its_own_does_not_outlive_the_program_that_was_ended() {
+    let mut script = Script::run(sh(&format!("{JOB} wait")));
+    let pid = first_line(&mut script);
+    script.pty.end().expect("it runs");
+    script.end();
+    script.until_dropped();
+    assert!(is_gone_after(&pid, REAPED), "the job still runs");
+}
+
+#[test]
+fn a_job_in_a_group_of_its_own_does_not_outlive_the_program_that_ended_by_itself() {
+    let mut script = Script::run(sh(&format!("{JOB} read line; exit 5")));
+    let pid = first_line(&mut script);
+    script.pty.send(b"\r").expect("it runs");
+    assert_eq!(script.end(), End::Code(5));
+    script.until_dropped();
+    assert!(is_gone_after(&pid, REAPED), "the job still runs");
+}
+
 #[test]
 fn a_child_does_not_outlive_the_program_that_ended_by_itself() {
     let mut script = Script::run(sh(&format!("{STUBBORN} & read line; exit 5")));

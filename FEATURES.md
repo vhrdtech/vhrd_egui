@@ -3993,10 +3993,10 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Size, folder, variables; `TERM` and `COLORTERM` are set. `Debug` of a `Start` names variables without values.
   - `Pty::send`, `resize` and `end` never wait. A full queue and an ended program are errors.
   - All output comes before `Sink::ended`, which says the exit code or the signal.
-  - `Pty::end`, also on drop: a hang-up, then after `GRACE` (3 s) a kill of the program and its group.
+  - `Pty::end`, also on drop: a hang-up, then after `GRACE` (3 s) a kill of the program and its children.
   - A `conpty.dll` in `PATH` outside the app's folder is refused by name (Windows).
-  - Children left in the program's group end the same way, also when it exits by itself. One that made a session or
-    group of its own stays.
+  - Children end the same way, also when the program exits by itself and also a shell's jobs in process groups of their
+    own. One that made a session of its own stays.
   - Bytes that a program does not take are bounded at `WAITING_MAX` (4 MiB).
   - A batch file on Windows gets its arguments quoted for `cmd.exe`, so none of them runs as a command.
   - Missing: on Windows the last output can be lost; a run on macOS. Windows runs in CI only.
