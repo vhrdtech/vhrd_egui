@@ -259,10 +259,11 @@ impl Pen<'_> {
     /// The ring around a selected box, and the thinner one of the keyboard.
     fn ring(&mut self, part: Part, rect: Rect, radius: f32) {
         let stroke = &self.tokens.stroke;
-        let width = if self.emphasis.selected == Some(part) {
-            2.0 * stroke.medium
+        let c = &self.tokens.colors;
+        let line = if self.emphasis.selected == Some(part) {
+            (2.0 * stroke.medium, c.primary)
         } else if self.emphasis.focused == Some(part) {
-            stroke.medium
+            (stroke.medium, c.focus)
         } else {
             return;
         };
@@ -271,7 +272,7 @@ impl Pen<'_> {
             radius: radius + 3.0,
             round: Round::All,
             fill: None,
-            line: Some((width, self.tokens.colors.focus)),
+            line: Some(line),
         });
     }
 
@@ -366,7 +367,7 @@ impl Pen<'_> {
             rank[l] = i;
             let way = &layout.placing.ways[l];
             let halo = if is(self.emphasis.selected, l) {
-                Some((4.0, self.tokens.colors.focus))
+                Some((4.0, self.tokens.colors.primary))
             } else if is(self.emphasis.focused, l) {
                 Some((2.0, self.tokens.colors.focus))
             } else {

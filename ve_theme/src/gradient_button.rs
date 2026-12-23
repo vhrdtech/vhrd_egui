@@ -136,7 +136,7 @@ impl Widget for GradientButton {
             if response.is_pointer_button_down_on() {
                 painter.rect_filled(rect, radius, Color32::from_black_alpha(48));
             }
-            if response.has_focus() {
+            if crate::shows_focus(&response) {
                 painter.rect_stroke(
                     rect.expand(t.stroke.thin),
                     radius,

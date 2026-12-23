@@ -154,6 +154,9 @@ fn half_disc(centre: Pos2, radius: f32) -> Vec<Pos2> {
         .collect()
 }
 
+/// A caret's side.
+pub(crate) const CARET_SIDE: f32 = 8.0;
+
 /// The caret of a menu segment in an 8 by 8 square centred on `centre`, pointing to where the list opens.
 pub(crate) fn caret(painter: &Painter, centre: Pos2, ink: Color32) {
     // Lists open towards the window's far side.

@@ -11,7 +11,7 @@ pub(super) const LINE: f32 = 1.0;
 /// Room between a picture, a text and a caret.
 pub(super) const GAP: f32 = 5.0;
 /// A caret's side.
-pub(super) const CARET: f32 = 8.0;
+pub(super) const CARET: f32 = super::picture::CARET_SIDE;
 
 /// The measures of a [`SegmentSize`].
 #[derive(Clone, Copy, Debug)]
@@ -97,17 +97,33 @@ pub(super) struct Layout {
 }
 
 impl Layout {
-    /// Widen the cells evenly until the control is `width` wide.
+    /// Widen the cells until the control is `width` wide, all to one width. A cell whose content needs more keeps its
+    /// own width, and the others share the rest.
     pub fn stretch(&mut self, width: f32) {
         let extra = width.floor() - self.size.x;
         if extra <= 0.0 || self.cells.is_empty() {
             return;
         }
-        let n = self.cells.len() as f32;
-        for (i, cell) in self.cells.iter_mut().enumerate() {
-            let (before, after) = (extra * i as f32 / n, extra * (i as f32 + 1.0) / n);
-            cell.rect.min.x += before.round();
-            cell.rect.max.x += after.round();
+        let mut widths: Vec<f32> = self.cells.iter().map(|c| c.rect.width()).collect();
+        widths.sort_by(|a, b| b.total_cmp(a));
+        let mut room = widths.iter().sum::<f32>() + extra;
+        let mut sharing = widths.len();
+        for wide in widths {
+            if sharing == 1 || wide * sharing as f32 <= room {
+                break;
+            }
+            room -= wide;
+            sharing -= 1;
+        }
+        let share = room / sharing as f32;
+        // Where the cells end before and after: a cell keeps its distance to the one before it.
+        let (mut before, mut after) = (0.0, 0.0);
+        for cell in &mut self.cells {
+            let own = cell.rect.width();
+            cell.rect.min.x += f32::round(after - before);
+            before += own;
+            after += own.max(share);
+            cell.rect.max.x += f32::round(after - before);
         }
         self.size.x += extra;
     }

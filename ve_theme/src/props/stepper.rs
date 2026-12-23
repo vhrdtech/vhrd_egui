@@ -90,7 +90,7 @@ fn button(ui: &mut Ui, rect: Rect, id: Id, plus: bool, why_off: Option<String>, 
     };
     let painter = ui.painter_at(rect.expand(1.0));
     painter.rect_filled(square, CornerRadius::same(t.radius.s), fill);
-    if enabled && response.has_focus() {
+    if enabled && crate::shows_focus(&response) {
         painter.rect_stroke(
             square,
             CornerRadius::same(t.radius.s),

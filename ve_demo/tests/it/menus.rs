@@ -1,7 +1,7 @@
 //! The menu parts (THM-55), the flyout menu (THM-56) and the side tabs (THM-57), driven by pointer and by keyboard,
 //! and the menus page as snapshots in both themes.
 
-use egui::accesskit::Role;
+use egui::accesskit::{Role, Toggled};
 use egui::{Color32, Event, Frame, Key, PointerButton, Popup, Pos2, Rect, Ui, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _, by};
 use egui_kittest::{Harness, SnapshotResults};
@@ -78,6 +78,20 @@ fn click_at<S>(h: &mut Harness<'_, S>, pos: Pos2) {
     h.run_steps(2);
 }
 
+/// Drags from `from` to `to` in small steps and lets go there.
+fn drag<S>(h: &mut Harness<'_, S>, from: Pos2, to: Pos2) {
+    h.hover_at(from);
+    h.step();
+    h.drag_at(from);
+    h.step();
+    for i in 1..=8_u8 {
+        h.hover_at(from.lerp(to, f32::from(i) / 8.0));
+        h.step();
+    }
+    h.drop_at(to);
+    h.run_steps(2);
+}
+
 fn press<S>(h: &mut Harness<'_, S>, key: Key) {
     h.key_press(key);
     h.run_steps(3);
@@ -103,16 +117,50 @@ fn a_stop_slider_rests_on_stops_by_pointer_and_keys() {
             ["1 ms", "2 ms", "5 ms", "10 ms"],
         ));
     });
-    let start = along(&h, "Gap", 0.0);
-    click_at(&mut h, start);
-    assert_eq!(*h.state(), 0, "the left end is the first stop");
+    let rail = h.get(by().role(Role::Slider).label("Gap")).rect();
+    // The handle is 12 points wide; its middle stops that far inside the rail.
+    let stop = |i: f32| {
+        let (left, right) = (rail.left() + 6.0, rail.right() - 6.0);
+        Pos2::new(left + (right - left) * i / 3.0, rail.center().y)
+    };
+    for beside in [stop(0.0), stop(2.0), stop(3.0)] {
+        click_at(&mut h, beside);
+        assert_eq!(*h.state(), 1, "a press beside the handle moves nothing");
+    }
+    drag(&mut h, stop(1.0), stop(0.1));
+    assert_eq!(*h.state(), 0, "the handle rests on the nearest stop");
     press(&mut h, Key::ArrowRight);
     press(&mut h, Key::ArrowRight);
-    assert_eq!(*h.state(), 2, "a click gave it the keyboard");
+    assert_eq!(*h.state(), 2, "the drag gave it the keyboard");
     for _ in 0..3 {
         press(&mut h, Key::ArrowRight);
     }
     assert_eq!(*h.state(), 3, "the last stop is the end");
+}
+
+/// The value beside the rail opens the list of the stops: a pick takes that stop, one that is off says why.
+#[test]
+fn a_stop_slider_s_value_opens_the_list_of_its_stops() {
+    let mut h = part(1, |ui, stop| {
+        let off = [None, None, None, Some("Longer than the lane".to_owned())];
+        ui.add(StopSlider::new("Size", stop, ["256", "512", "1024", "2048"]).stops_off(off));
+    });
+    h.get_by_label("Size: 512").click();
+    h.run_steps(3);
+    assert_eq!(*h.state(), 1, "the click moves nothing");
+    let on = |h: &Harness<'_, usize>, label: &str| {
+        h.get_by_label(label).accesskit_node().toggled() == Some(Toggled::True)
+    };
+    assert!(on(&h, "512") && !on(&h, "256"), "the list marks the value");
+    assert!(h.get_by_label("2048").accesskit_node().is_disabled());
+    let off = h.get_by_label("2048").rect().center();
+    rest_at(&mut h, off);
+    h.get_by_label("Longer than the lane");
+    h.get_by_label("1024").click();
+    h.run_steps(3);
+    assert_eq!(*h.state(), 2);
+    assert!(h.query_by_label("256").is_none(), "a pick closes the list");
+    h.get_by_label("Size: 1024");
 }
 
 #[test]
@@ -179,9 +227,17 @@ fn a_level_bar_steps_along_the_scale_not_the_list() {
         let map = Gradient::even(&[Color32::BLACK, Color32::WHITE]);
         ui.add(LevelBar::new("Levels", pick, &levels, &map));
     });
-    let near = along(&h, "Levels", 0.28);
+    let on_scale = |h: &Harness<'_, usize>, at| along(h, "Levels", at) - vec2(0.0, 6.0);
+    let (from, near) = (on_scale(&h, 0.5), on_scale(&h, 0.28));
     click_at(&mut h, near);
-    assert_eq!(*h.state(), 1, "the nearest stop");
+    assert_eq!(*h.state(), 0, "a press on the scale moves nothing");
+    drag(&mut h, from, near);
+    assert_eq!(*h.state(), 1, "the handle rests on the nearest stop");
+    h.get_by_label("60").click();
+    h.run_steps(2);
+    assert_eq!(*h.state(), 0, "a stop's name picks it");
+    h.get_by_label("80").click();
+    h.run_steps(2);
     press(&mut h, Key::ArrowLeft);
     assert_eq!(*h.state(), 2);
     press(&mut h, Key::ArrowRight);

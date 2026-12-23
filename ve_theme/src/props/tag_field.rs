@@ -383,7 +383,7 @@ impl Look {
         let t = &self.t;
         let field = input_fill(t, self.theme);
         let (fill, edge, hue) = if armed {
-            (t.colors.selection, t.colors.focus, t.colors.text)
+            (t.colors.selection, t.colors.primary, t.colors.text)
         } else {
             let hue = cat.unwrap_or(t.colors.text);
             (

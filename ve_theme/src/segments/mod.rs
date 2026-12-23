@@ -400,7 +400,7 @@ impl<K: Clone + PartialEq> Segments<K> {
         self
     }
 
-    /// Stretch the segments evenly over the width on offer.
+    /// Stretch the segments over the width on offer, all to one width; one whose words need more keeps them whole.
     pub fn fill_width(mut self) -> Self {
         self.fill_width = true;
         self

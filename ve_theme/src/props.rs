@@ -1242,7 +1242,7 @@ impl Widget for ScalarField<'_> {
         }
 
         // Paint the box
-        let focused = response.has_focus() || editing.is_some();
+        let focused = crate::shows_focus(&response) || editing.is_some();
         let edge = if !enabled {
             t.colors.line
         } else if focused || response.dragged() {
@@ -1534,7 +1534,7 @@ impl Widget for ToggleChip<'_> {
             input_fill(&t, theme)
         };
         let stroke = if on && enabled {
-            t.colors.focus
+            t.colors.primary
         } else if r.hovered() && enabled {
             t.colors.line_strong
         } else {
@@ -1572,7 +1572,7 @@ impl Widget for ToggleChip<'_> {
             checked: on,
             indeterminate: false,
             enabled,
-            focused: r.has_focus(),
+            focused: crate::shows_focus(&r),
             hover: crate::motion::fade(ui, r.id.with("hover"), enabled && r.hovered()),
             press: switch::press(ui, &r, enabled),
         };
@@ -1813,7 +1813,7 @@ impl ListUi<'_> {
                 ui.painter().rect_filled(
                     Rect::from_min_max(rect.min, pos2(rect.left() + t.stroke.thick, rect.bottom())),
                     CornerRadius::same(t.radius.s),
-                    t.colors.focus,
+                    t.colors.primary,
                 );
             }
             let bg = if row.selected {

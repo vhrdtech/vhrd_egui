@@ -166,7 +166,8 @@ pub struct Palette {
     pub wash: Color32,
     /// One colour per kind of measured value, the same wherever the value shows (THM-60).
     pub kinds: Kinds,
-    /// Keyboard focus, hovered widget outline, text cursor, links.
+    /// The thin ring of the keyboard focus, the edge of a field being typed in, a hovered or dragged handle: neutral,
+    /// 3:1 on every ground. [`shows_focus`](crate::shows_focus) says when the ring shows.
     pub focus: Color32,
     /// Identifier text: an agent session's slug (`sajiv`). Distinct from every series, status and model color.
     pub slug: Color32,
@@ -576,7 +577,7 @@ impl Tokens {
                 hover: rgb(0x2c2c2e),
                 wash: Color32::from_rgba_premultiplied(20, 20, 20, 20), // white, 8 %
                 kinds: KINDS_DARK,
-                focus: vhrd::dark::RED,
+                focus: vhrd::grey::S400,
                 slug: rgb(0xa6e3c4),                   // pale mint
                 task: rgb(0xe8c44e),                   // gold
                 scrim: Color32::from_black_alpha(128), // 50 %
@@ -633,7 +634,7 @@ impl Tokens {
                 hover: vhrd::grey::S200,
                 wash: Color32::from_rgba_premultiplied(0, 0, 0, 18), // black, 7 %
                 kinds: KINDS_LIGHT,
-                focus: vhrd::brand::RED,
+                focus: vhrd::grey::S700,
                 slug: rgb(0x1f8a54),                  // deep mint
                 task: rgb(0xa48200),                  // deep gold
                 scrim: Color32::from_black_alpha(64), // 25 %
@@ -828,7 +829,7 @@ impl Tokens {
         // The text colour of a picked item as well as egui's own focus outline: neutral, red would read as trouble.
         v.selection.stroke = Stroke::new(st.thin, self.legible(c.text, c.selection));
 
-        v.hyperlink_color = self.legible(c.focus, c.bg);
+        v.hyperlink_color = self.legible(c.primary, c.bg);
         v.faint_bg_color = c.surface;
         v.extreme_bg_color = crate::props::input_fill(self, theme);
         v.text_edit_bg_color = Some(v.extreme_bg_color);
@@ -844,7 +845,7 @@ impl Tokens {
         v.panel_fill = c.bg;
         v.popup_shadow = self.shadow.popup;
 
-        v.text_cursor.stroke = Stroke::new(st.thick, c.focus);
+        v.text_cursor.stroke = Stroke::new(st.thick, c.primary);
         v.button_frame = true;
         v.collapsing_header_frame = false;
         v.indent_has_left_vline = true;
@@ -1075,7 +1076,7 @@ mod tests {
             let t = Tokens::for_theme(theme);
             let v = t.visuals(theme);
             assert_eq!(v.selection.stroke.color, t.colors.text, "{theme:?}");
-            let red = t.legible(t.colors.focus, t.colors.bg);
+            let red = t.legible(t.colors.primary, t.colors.bg);
             assert_eq!(v.hyperlink_color, red, "{theme:?}");
             assert_ne!(red, t.colors.text, "{theme:?}");
         }

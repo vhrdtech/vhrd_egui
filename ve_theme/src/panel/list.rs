@@ -442,7 +442,7 @@ fn head(ui: &mut Ui, t: &Tokens, id: Id, title: &str, count: &str, open: bool) -
         galley_at(p, g, ch.right(), inner.center().y, t.colors.title);
         let cw = cg.size().x;
         galley_at(p, cg, right - cw, inner.center().y, t.colors.text_muted);
-        if r.has_focus() {
+        if crate::shows_focus(&r) {
             focus_ring(p, t, inner);
         }
     }
@@ -513,7 +513,7 @@ fn row_ui<K: RowKey>(
             (true, false) => Ink::Normal,
         };
         elided = contents(ui, cx, row, inner, depth, fold, marks, ink);
-        if r.has_focus() {
+        if crate::shows_focus(&r) {
             focus_ring(ui.painter(), &t, inner);
         }
     }
@@ -553,7 +553,7 @@ fn background(ui: &Ui, t: &Tokens, rect: Rect, ground: Ground, flash: f32) {
             p,
             rect,
             t.radius.m,
-            t.colors.focus.gamma_multiply(t.chrome.flash * flash),
+            t.colors.primary.gamma_multiply(t.chrome.flash * flash),
         );
     }
 }

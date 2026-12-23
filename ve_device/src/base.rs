@@ -187,7 +187,7 @@ impl Said {
     }
 }
 
-/// The pale ground where the pointer or a linked value is, the thin red outline where the keyboard is.
+/// The pale ground where the pointer or a linked value is, the thin neutral outline where the keyboard is.
 pub(crate) fn ground(ui: &Ui, rect: Rect, response: &Response, linked: bool) {
     let look = Look::of(ui);
     let shown = shown(ui);
@@ -195,7 +195,7 @@ pub(crate) fn ground(ui: &Ui, rect: Rect, response: &Response, linked: bool) {
         let fill = look.ink().gamma_multiply(GROUND);
         ui.painter().rect_filled(rect, look.t.radius.s, fill);
     }
-    if response.has_focus() || shown == Shown::Focused {
+    if ve_theme::shows_focus(response) || shown == Shown::Focused {
         focus_outline(ui, rect, &look.t);
     }
 }

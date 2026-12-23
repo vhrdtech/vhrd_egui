@@ -161,7 +161,7 @@ pub(crate) fn bar_button(ui: &mut Ui, t: &Tokens, glyph: &str, tip: Tip<'_>) -> 
         );
         let pos = snap_pos(p, rect.center() - g.size() * 0.5);
         p.galley(pos, g, color);
-        if r.has_focus() {
+        if crate::shows_focus(&r) {
             focus_ring(p, t, rect);
         }
     }

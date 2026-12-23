@@ -2,19 +2,19 @@
 
 use egui::color_picker::{Alpha, color_picker_color32};
 use egui::{
-    Color32, Id, Popup, PopupCloseBehavior, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Color32, PopupCloseBehavior, Rect, Response, Sense, StrokeKind, Ui, WidgetInfo, WidgetType,
+    pos2, vec2,
 };
 
-use super::flyout::link_popup;
+use super::drop_down::drop_down;
 use super::look::Look;
 use super::say::{Say, says};
 use crate::paint::{self, HueRamp};
 
 const HEIGHT: f32 = 20.0;
-const DOT: f32 = 13.0;
-/// The outline of the chosen colour stands this far off it, points.
-const OUTLINE_GAP: f32 = 1.0;
+const DOT: f32 = 12.0;
+/// Room for the outline of a dot at the ends of the line, points.
+const OUTLINE_ROOM: f32 = 1.0;
 
 /// A colour of the palette.
 #[derive(Clone, Debug, PartialEq)]
@@ -104,67 +104,65 @@ impl<'a> ColorRow<'a> {
         let before = *self.pick;
         let bars = usize::from(self.divided.is_some()) + usize::from(self.own.is_some());
         let dots = self.palette.len() + usize::from(self.own.is_some());
-        let taken = dots as f32 * DOT + bars as f32 * look.tokens.stroke.thin;
-        // Half a gap at the ends keeps the outline of the first and the last inside the line.
-        let gap = (rect.width() - taken - 2.0 * OUTLINE_ROOM)
-            / (dots + bars).max(2).saturating_sub(1) as f32;
-        let mut x = rect.left() + OUTLINE_ROOM;
-        let place = |x: &mut f32| {
-            let at =
-                Rect::from_center_size(pos2(*x + DOT * 0.5, rect.center().y), Vec2::splat(DOT));
-            *x += DOT + gap;
+        // Whole pixels for the dots, the lines and one gap for all of them, or the gaps differ by a pixel.
+        let ppp = ui.pixels_per_point();
+        let whole = |points: f32| (points * ppp).round() / ppp;
+        let (dot_px, bar_px) = (whole(DOT), whole(look.tokens.stroke.thin).max(1.0 / ppp));
+        let taken = dots as f32 * dot_px + bars as f32 * bar_px + 2.0 * OUTLINE_ROOM;
+        let gaps = (dots + bars).max(2).saturating_sub(1) as f32;
+        let gap = ((rect.width() - taken) / gaps * ppp).floor().max(0.0) / ppp;
+        let mut x = whole(rect.left() + OUTLINE_ROOM);
+        let mut take = |width: f32, height: f32| {
+            let top = whole(rect.center().y - height * 0.5);
+            let at = Rect::from_min_size(pos2(x, top), vec2(width, height));
+            x += width + gap;
             at
         };
-        let bar = |x: &mut f32| {
-            let y = rect.center().y;
-            line.painter
-                .vline(*x, y - DOT * 0.5..=y + DOT * 0.5, look.thin(look.line));
-            *x += look.tokens.stroke.thin + gap;
-        };
+        let p = &line.painter;
+        let radius = f32::from(look.tokens.radius.s);
         for (i, swatch) in self.palette.iter().enumerate() {
             if self.divided == Some(i) {
-                bar(&mut x);
+                p.rect_filled(take(bar_px, dot_px), 0.0, look.line);
             }
-            let at = place(&mut x);
-            let radius = look.tokens.radius.s;
-            line.painter.rect_filled(at, radius, swatch.color);
-            if !line.on {
-                outline(
-                    &line.painter,
-                    &look,
-                    at,
-                    *self.pick == ColorPick::Listed(i),
-                    None,
-                );
-                continue;
-            }
-            let dot = ui.interact(at.expand(OUTLINE_GAP), id.with(i), Sense::click());
-            if dot.clicked() {
+            let at = take(dot_px, dot_px);
+            let dot = line
+                .on
+                .then(|| ui.interact(at.expand(gap * 0.5), id.with(i), Sense::click()));
+            if dot.as_ref().is_some_and(Response::clicked) {
                 *self.pick = ColorPick::Listed(i);
             }
             let chosen = *self.pick == ColorPick::Listed(i);
-            outline(&line.painter, &look, at, chosen, Some(&dot));
-            dot.widget_info(|| {
-                WidgetInfo::selected(WidgetType::RadioButton, line.on, chosen, &swatch.name)
-            });
-            dot.on_hover_text(&swatch.tooltip);
+            let (inside, mark) = look.swatch(at, gap, chosen, dot.as_ref());
+            p.rect_filled(inside, radius, swatch.color);
+            if let Some((around, stroke)) = mark {
+                p.rect_stroke(around, radius, stroke, StrokeKind::Inside);
+            }
+            if let Some(dot) = dot {
+                dot.widget_info(|| {
+                    WidgetInfo::selected(WidgetType::RadioButton, true, chosen, &swatch.name)
+                });
+                dot.on_hover_text(&swatch.tooltip);
+            }
         }
         if let Some(tooltip) = &self.own {
-            bar(&mut x);
-            let at = place(&mut x);
-            let wheel = paint::conic(HueRamp::turn_like(look.primary, 0.0), at.center(), 0.0);
-            paint::fill(&line.painter, at, DOT * 0.5, wheel);
+            p.rect_filled(take(bar_px, dot_px), 0.0, look.line);
+            let at = take(dot_px, dot_px);
+            let dot = line
+                .on
+                .then(|| ui.interact(at.expand(gap * 0.5), id.with("own"), Sense::click()));
             let chosen = matches!(self.pick, ColorPick::Own(_));
-            if line.on {
-                let dot = ui.interact(at.expand(OUTLINE_GAP), id.with("own"), Sense::click());
-                outline(&line.painter, &look, at, chosen, Some(&dot));
+            let (inside, mark) = look.swatch(at, gap, chosen, dot.as_ref());
+            let wheel = paint::conic(HueRamp::turn_like(look.primary, 0.0), at.center(), 0.0);
+            paint::fill(p, inside, inside.width() * 0.5, wheel);
+            if let Some((around, stroke)) = mark {
+                p.rect_stroke(around, around.width() * 0.5, stroke, StrokeKind::Inside);
+            }
+            if let Some(dot) = dot {
                 dot.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::RadioButton, line.on, chosen, tooltip)
+                    WidgetInfo::selected(WidgetType::RadioButton, true, chosen, tooltip)
                 });
                 pick_own(ui, &dot, self.pick, self.palette);
                 dot.on_hover_text(tooltip);
-            } else {
-                outline(&line.painter, &look, at, chosen, None);
             }
         }
         if *self.pick != before {
@@ -174,56 +172,15 @@ impl<'a> ColorRow<'a> {
     }
 }
 
-/// What the outline of a dot at the end of the line needs beside it, points.
-const OUTLINE_ROOM: f32 = 3.0;
-
-/// The outline of a dot: chosen, under the pointer, or with the keyboard.
-fn outline(p: &egui::Painter, look: &Look, dot: Rect, chosen: bool, r: Option<&Response>) {
-    let hot = r.is_some_and(Response::hovered);
-    let stroke = if r.is_some_and(Response::has_focus) {
-        Stroke::new(look.edge_width(), look.tokens.colors.focus)
-    } else if chosen {
-        Stroke::new(look.edge_width(), look.primary)
-    } else if hot {
-        look.thin(look.muted)
-    } else {
-        return;
-    };
-    p.rect_stroke(
-        dot.expand(OUTLINE_GAP),
-        look.tokens.radius.s,
-        stroke,
-        StrokeKind::Outside,
-    );
-}
-
 /// The colour picker under the wheel `dot`: a click takes the colour in use as one's own and opens it.
 fn pick_own(ui: &Ui, dot: &Response, pick: &mut ColorPick, palette: &[Swatch]) {
-    let open_id: Id = dot.id.with("open");
-    let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
     let mut color = pick.color(palette).unwrap_or(Color32::GRAY);
     if dot.clicked() {
-        open = !open;
         *pick = ColorPick::Own(color);
     }
-    let popup_id = dot.id.with("picker");
-    let was_open = open;
-    let shown = Popup::from_response(dot)
-        .id(popup_id)
-        .open_bool(&mut open)
-        .sense(Sense::hover()) // its ground is no stop for Tab
-        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .show(|ui| {
-            if color_picker_color32(ui, &mut color, Alpha::Opaque) {
-                *pick = ColorPick::Own(color);
-            }
-        });
-    if shown.is_some() {
-        link_popup(ui, popup_id);
-    }
-    if was_open && !open {
-        // Escape closed the picker: the panel under it stays.
-        ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-    }
-    ui.data_mut(|d| d.insert_temp(open_id, open));
+    drop_down(ui, dot, PopupCloseBehavior::CloseOnClickOutside, |ui| {
+        if color_picker_color32(ui, &mut color, Alpha::Opaque) {
+            *pick = ColorPick::Own(color);
+        }
+    });
 }

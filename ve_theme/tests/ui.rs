@@ -11,6 +11,8 @@ mod action_button;
 mod badge_extra;
 #[path = "ui/checklist.rs"]
 mod checklist;
+#[path = "ui/color_row.rs"]
+mod color_row;
 #[cfg(feature = "icons")]
 #[path = "ui/command_palette.rs"]
 mod command_palette;
@@ -24,6 +26,8 @@ mod doc_tabs;
 #[cfg(feature = "icons")]
 #[path = "ui/dynamic_menu.rs"]
 mod dynamic_menu;
+#[path = "ui/focus.rs"]
+mod focus;
 #[path = "ui/gradient_button.rs"]
 mod gradient_button;
 #[cfg(feature = "phosphor")]

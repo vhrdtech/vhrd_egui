@@ -78,6 +78,7 @@ pub mod contrast;
 mod desktop;
 mod dialog;
 mod empty_state;
+mod focus;
 #[cfg(feature = "fonts")]
 mod fonts;
 pub mod gallery;
@@ -113,6 +114,7 @@ pub use confirm_button::{CONFIRM_CANCEL, ConfirmButton, ConfirmResponse};
 pub use desktop::{ColorSource, DesktopColors, parse_hex, to_hex};
 pub use dialog::{Answers, DIALOG_WIDTH, Dialog, DialogOutcome};
 pub use empty_state::{EMPTY_STATE_WIDTH_MAX, EmptyAction, EmptyState, EmptyStateResponse};
+pub use focus::shows_focus;
 #[cfg(all(feature = "fonts", feature = "phosphor"))]
 pub use fonts::install_icon_font;
 #[cfg(feature = "fonts")]

@@ -101,8 +101,8 @@ pub(crate) fn paint_line(painter: &Painter, x: f32, (top, bottom): (f32, f32), c
 }
 
 /// The ring of the keyboard focus inside `rect`.
-pub(crate) fn paint_focus(painter: &Painter, rect: Rect, radius: CornerRadius, accent: Color32) {
-    painter.rect_stroke(rect, radius, Stroke::new(FOCUS, accent), StrokeKind::Inside);
+pub(crate) fn paint_focus(painter: &Painter, rect: Rect, radius: CornerRadius, color: Color32) {
+    painter.rect_stroke(rect, radius, Stroke::new(FOCUS, color), StrokeKind::Inside);
 }
 
 /// What a control being shown draws with.
@@ -181,8 +181,8 @@ impl<K: Clone + PartialEq> Segments<K> {
             let edge = Stroke::new(LINE, look.edge);
             painter.rect_stroke(rect, radius, edge, StrokeKind::Inside);
         }
-        for (_, r) in out.segments.iter().filter(|(_, r)| r.has_focus()) {
-            paint_focus(painter, r.rect, pen.corners(r.rect), look.accent);
+        for (_, r) in out.segments.iter().filter(|(_, r)| crate::shows_focus(r)) {
+            paint_focus(painter, r.rect, pen.corners(r.rect), look.focus);
         }
         out
     }

@@ -102,7 +102,7 @@ pub(crate) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Drawn {
     }
     if tab.active && !tab.alone {
         let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - ACTIVE_BAR), rect.max);
-        ui.painter().rect_filled(bar, 0.0, t.colors.focus);
+        ui.painter().rect_filled(bar, 0.0, t.colors.primary);
     }
     let mut x = rect.left() + PAD;
     if let Some((status, why)) = tab.led {

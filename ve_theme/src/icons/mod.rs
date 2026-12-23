@@ -74,7 +74,7 @@ pub enum Slot {
     Ink,
     /// Secondary detail: `colors.text_muted`.
     Muted,
-    /// The one accent: `colors.focus`, the desktop's accent when the colours follow it.
+    /// The one accent: `colors.primary`, the desktop's accent when the colours follow it.
     Accent,
     /// Healthy: `colors.good`.
     Good,
@@ -118,7 +118,7 @@ impl Slot {
         match self {
             Self::Ink => c.text,
             Self::Muted => c.text_muted,
-            Self::Accent => c.focus,
+            Self::Accent => c.primary,
             Self::Good => c.good,
             Self::Warn => c.warn,
             Self::Crit => c.crit,

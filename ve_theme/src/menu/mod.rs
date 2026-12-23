@@ -35,6 +35,7 @@ mod button;
 mod color_map;
 mod color_row;
 mod digits;
+mod drop_down;
 mod flyout;
 mod look;
 mod not_for;

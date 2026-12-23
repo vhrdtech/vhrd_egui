@@ -1412,7 +1412,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Picked text and icons take the text colour: `visuals.selection.stroke`, the menus' tool buttons, a picked panel row.
   - A list's scroll bar is grey, 3:1 on the list. A desktop accent no longer tints `selection`.
   - A Save is a plain button. `ActionButton::takes_enter` makes it the answer of Enter in a `Dialog`.
-  - `props::focus_edge` and `TextField::focus_edge` keep the thin red edge of the field that has the keyboard.
+  - `props::focus_edge` and `TextField::focus_edge` keep the thin edge of the field that has the keyboard, neutral since THM-65.
   - Not red any more: a changed setting's bar and word, a tag without a category, the palette's matched letters
     (`accent`), what `Segment::held_back` shows.
   - Tests: `ve_theme/tests/ui/red_marks.rs`, `enter_takes_a_plain_save_that_is_not_red`.
@@ -1428,6 +1428,23 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     buttons of ve_frame, ve_app, ve_update and ve_spacemouse that are egui's own.
   - Code: `ve_theme/src/tip.rs`, its word in `ve_theme/locales/`. Tests: `ve_theme/tests/ui/tip.rs`. Design: eventfull
     `docs/design/mockups/tooltips/`. Refs: P2605#22dec-1829.
+- ✅ **THM-65 keyboard-ring**: the ring of the keyboard focus is thin and neutral (`Palette::focus`), in every widget.
+  - `shows_focus` says when to draw it: a key that moves the focus or a value was the last thing used, not a press of the
+    pointer. A field being typed in keeps its edge either way.
+  - Marks of a pick, links and the text cursor take `primary`. A desktop accent leaves the ring neutral, 3:1 on every
+    ground.
+  - Code: `ve_theme/src/focus.rs`. Tests: `ve_theme/tests/ui/focus.rs`, `a_field_with_the_keyboard_has_a_neutral_edge`.
+- ✅ **THM-66 slider-by-its-handle**: a control of fixed steps moves only when its handle is dragged, or by the keys.
+  - `StopSlider`: a press on the rail does nothing. The value beside it opens the list of its stops, one click for any.
+    `stops_off` turns single stops off in that list, each with its reason.
+  - `LevelBar`: the names under the scale are what a click picks; the scale itself takes no press.
+  - Code: `ve_theme/src/menu/stop_slider.rs`, `drop_down.rs`, `color_map.rs`. Tests: `ve_demo/tests/it/menus.rs`.
+- ✅ **THM-67 even-colour-row**: dots, dividing lines and the wheel of a `ColorRow` stand on whole pixels with one gap.
+  - The picked colour, there and in a `ColorMapRow`, has a neutral outline with room to its colour, off its neighbours.
+  - Code: `ve_theme/src/menu/color_row.rs`, `Look::swatch`. Tests: `ve_theme/tests/ui/color_row.rs`.
+- ✅ **THM-68 equal-segments**: `Segments::fill_width` gives every segment one width, so two controls under each other
+  line up. A segment whose words need more keeps them whole, and the others share the rest.
+  - Code: `ve_theme/src/segments/layout.rs`. Tests: `ve_theme/tests/ui/segments.rs`.
 
 ## Widget frame (`FRM`)
 
