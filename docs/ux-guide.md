@@ -77,7 +77,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Why: colour-blind readers, grey screens and screenshots in a chat lose the colour. The two series accents in particular sit in the colour-vision band where labels are required to tell them apart.
   - Example: a red LED with "crit: disk 97 %" beside it, not the LED alone.
 - **Brand red marks, it never fills a state.** [style book, States]
-  - Brand red is a thin mark: the lower edge of the picked one of a few, the bar of the picked row, the ring of the keyboard focus. The one main action of a view keeps its red fill, and so does Record. Links are red.
+  - Brand red is a thin mark. It is the lower edge of the picked one of a few, the bar of the picked row, the ring of the keyboard focus. The one main action of a view keeps its red fill, and so does Record. Links are red.
   - The text and the icon of the picked one are neutral, and so is a scroll bar.
   - A Save is a plain button, also where it is the answer that Enter takes.
   - What is on or live is green. Work under way is blue: a spinner, a progress ring, a share done. The picked one of a few stands on a neutral ground.
