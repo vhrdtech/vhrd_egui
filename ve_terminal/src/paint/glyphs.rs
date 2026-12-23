@@ -7,7 +7,8 @@ use egui::emath::GuiRounding as _;
 use egui::epaint::Vertex;
 use egui::{Color32, FontId, Galley, Mesh, Pos2, Rangef, Rect, Ui, Vec2, pos2, vec2};
 
-use super::{Style, ground, ink, lay_out, runs};
+use super::colors::{Inks, ground};
+use super::{Style, lay_out, runs};
 use crate::boxes;
 use crate::fonts::{self, Font};
 use crate::snapshot::{Cell, Row};
@@ -44,6 +45,8 @@ pub(super) struct Glyphs {
     common: Vec<Option<Mesh>>,
     /// All others, with the marks that combine with them.
     others: HashMap<(Face, char, Option<Arc<str>>), Mesh>,
+    /// The colours of the text.
+    inks: Inks,
     /// What egui draws for a character no font has, in the regular and in the bold face.
     missing: [Option<Place>; 2],
     /// A CJK character was asked for and no font has it.
@@ -83,8 +86,9 @@ impl Glyphs {
         let mut has_line = false;
         for (column, cell) in (0u16..).zip(&row.cells) {
             has_line |= cell.look.underline || cell.look.strikeout;
-            if cell.width > 0 {
-                self.put(style, &mut mesh, (column, cell), ink(cell, tokens));
+            if cell.width > 0 && (cell.symbol != ' ' || cell.marks.is_some()) {
+                let ink = self.inks.of(cell, tokens);
+                self.put(style, &mut mesh, (column, cell), ink);
             }
         }
         if has_line {
@@ -95,7 +99,7 @@ impl Glyphs {
             for (has, y) in lines {
                 runs(
                     &row.cells,
-                    |cell| has(cell).then(|| ink(cell, tokens)),
+                    |cell| has(cell).then(|| self.inks.of(cell, tokens)),
                     |columns, color| mesh.add_colored_rect(style.span(&columns, y), color),
                 );
             }
@@ -141,6 +145,7 @@ impl Glyphs {
             others,
             missing: [regular, bold],
             wants_cjk,
+            ..
         } = self;
         let face = Face {
             is_bold: cell.look.bold,
