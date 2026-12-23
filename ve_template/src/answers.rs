@@ -10,7 +10,7 @@ use serde_json::Value;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "snake_case")]
 pub enum Layout {
-    /// One `eframe::App`: top bar with the build info, central panel.
+    /// One window (a `ve_native::WindowApp`): top bar with the build info, central panel.
     Plain,
     /// The `ve_app` shell: menu bar, egui_tiles widget host, about / settings windows (WID-3).
     Shell,

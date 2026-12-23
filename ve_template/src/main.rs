@@ -70,7 +70,7 @@ enum Cmd {
         /// Author for Cargo.toml, "Name <mail>"
         #[arg(long, default_value = "Roman Isaikin <romix.lab@gmail.com>")]
         author: String,
-        /// plain: one eframe::App with a top bar and a central panel; shell: the ve_app widget host (WID-3)
+        /// plain: one window with a top bar and a central panel; shell: the ve_app widget host (WID-3)
         #[arg(long, value_enum, default_value_t = Layout::Plain)]
         layout: Layout,
         /// eframe renderer feature

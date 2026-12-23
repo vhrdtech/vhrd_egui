@@ -210,6 +210,77 @@ mod tests {
         }
     }
 
+    /// The file `path` of an app generated with these answers.
+    fn rendered(path: &str, renderer: crate::answers::Renderer, theme: bool) -> String {
+        let a = Answers::new(
+            "demo_app".into(),
+            None,
+            None,
+            String::new(),
+            Layout::Plain,
+            renderer,
+            theme,
+            "git".into(),
+        );
+        let file = TEMPLATES
+            .get_file(format!("{path}.j2"))
+            .unwrap_or_else(|| panic!("no template for {path}"));
+        let src = std::str::from_utf8(file.contents()).expect("utf8");
+        environment(&a)
+            .expect("env")
+            .render_str(src, context_of(&a).expect("ctx"))
+            .unwrap_or_else(|e| panic!("{path}: {e}"))
+    }
+
+    /// Every renderer with and without the theme.
+    fn variants() -> [(crate::answers::Renderer, bool); 4] {
+        use crate::answers::Renderer::{Glow, Wgpu};
+        [(Wgpu, true), (Wgpu, false), (Glow, true), (Glow, false)]
+    }
+
+    #[test]
+    fn an_app_starts_on_windows_that_do_not_wait() {
+        for (renderer, theme) in variants() {
+            let main = rendered("src/main.rs", renderer, theme);
+            assert!(main.contains("ve_native::run_windows(APP_ID, options, move |cx| {"));
+            assert!(!main.contains("run_native("), "{main}");
+            assert!(main.contains("App::new(cx, Some(guard))"), "{main}");
+            assert_eq!(main.contains("ve_theme::setup(&cx.egui_ctx)"), theme);
+
+            let app = rendered("src/app.rs", renderer, theme);
+            assert!(app.contains("impl WindowApp for App {"), "{app}");
+            for old in ["eframe::App ", "eframe::Frame", "CreationContext"] {
+                assert!(!app.contains(old), "{old} in {app}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_tests_of_an_app_start_it_as_main_does() {
+        for (renderer, theme) in variants() {
+            let tests = rendered("tests/ui.rs", renderer, theme);
+            assert!(tests.contains("ve_native::app_creator(|cx| {"), "{tests}");
+            assert_eq!(tests.contains("ve_theme::setup(&cx.egui_ctx)"), theme);
+        }
+    }
+
+    #[test]
+    fn windows_on_threads_save_and_serve_screen_readers() {
+        for (renderer, theme) in variants() {
+            let manifest = rendered("Cargo.toml", renderer, theme);
+            let line = manifest
+                .lines()
+                .find(|l| l.starts_with("ve_native ="))
+                .expect("a dependency on ve_native");
+            let renderer = match renderer {
+                crate::answers::Renderer::Wgpu => "wgpu",
+                crate::answers::Renderer::Glow => "glow",
+            };
+            let features = format!("features = [\"{renderer}\", \"persistence\", \"accesskit\"]");
+            assert!(line.contains(&features), "{line}");
+        }
+    }
+
     #[test]
     fn git_and_path_dependency_sources() {
         let a = Answers::new(

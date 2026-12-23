@@ -1,4 +1,4 @@
-//! Entry point: `--version`, logging, the eframe window.
+//! Entry point: `--version`, logging, the main window.
 
 // Hide the console window on Windows in release; `--version` attaches to the parent console instead.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -46,17 +46,15 @@ fn main() -> eframe::Result {
         // vsync off on Wayland, where a hidden window would block the event loop (vhrd_egui PLT-11)
         ..ve_native::native_options()
     };
-    ve_native::run_native(
-        APP_ID,
-        options,
-        Box::new(move |cc| {
-            {% if theme -%}
-            ve_theme::setup(&cc.egui_ctx); // brand fonts, dark and light styles (vhrd_egui THM-1)
-            {% endif -%}
-            ve_basics::setup_labels(&cc.egui_ctx); // labels are not selectable; copyable_label opts in
-            Ok(Box::new(App::new(cc, Some(guard))))
-        }),
-    )
+    // Each window has a thread and an egui context of its own on Wayland with wgpu; elsewhere eframe draws all of them
+    // (vhrd_egui PLT-25). `cx.windows.open` opens another window.
+    ve_native::run_windows(APP_ID, options, move |cx| {
+        {% if theme -%}
+        ve_theme::setup(&cx.egui_ctx); // brand fonts, dark and light styles (vhrd_egui THM-1)
+        {% endif -%}
+        ve_basics::setup_labels(&cx.egui_ctx); // labels are not selectable; copyable_label opts in
+        Ok(Box::new(App::new(cx, Some(guard))))
+    })
 }
 
 /// Windows: the release build has no console, so attach to the terminal that started us before printing.
