@@ -53,7 +53,7 @@ impl Page {
 }
 
 /// A board with a chip on it (body and gull-wing leads, each lead its own face), a capacitor and a ball.
-fn demo_scene(big: bool) -> Scene {
+pub(super) fn demo_scene(big: bool) -> Scene {
     let board_color = Color32::from_rgb(0x2e, 0x5e, 0x3a);
     let mut meshes = vec![shapes::cuboid(
         Vec3::new(-12.0, -8.0, -1.6),

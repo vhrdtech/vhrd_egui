@@ -8,7 +8,8 @@
 //!
 //! Try the size switch (the *Auto room* slider is the width auto has to choose from), the ☰ menu (pop out as a
 //! window and back, send to a new OS window, send to the loopback "machine" and receive it again), and turn
-//! the transport off to see the disabled entry say why.
+//! the transport off to see the disabled entry say why. The page shows the frames without a shell: where every OS
+//! window runs by itself (Wayland), its new window stays inside the main one. The tiles page has windows apart.
 //!
 //! Behind everything is a `ve_backdrop` grid: every frame in view feeds it its rectangle as a `Lit`, so light
 //! gathers around the frames, more around the floating ones and the one on top. *backdrop* turns it off,

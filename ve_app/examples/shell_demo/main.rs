@@ -1,4 +1,4 @@
-//! The ve_app shell with two demo widgets. `cargo run -p ve_app --example shell_demo`
+//! The ve_app shell with two demo widgets, each of which can go to an OS window of its own (WID-24). `cargo run -p ve_app --example shell_demo`
 
 pub mod widgets;
 
@@ -31,14 +31,11 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([800.0, 500.0])
             .with_min_inner_size([300.0, 220.0]),
+        renderer: eframe::Renderer::Wgpu,
         ..ve_native::native_options()
     };
-    ve_native::run_native(
-        "ve_app shell demo",
-        native_options,
-        Box::new(|cc| {
-            let cx = Context::new(Box::new(()));
-            Ok(Box::new(Shell::new(cc, cx, options())))
-        }),
-    )
+    ve_native::run_windows("ve_app shell demo", native_options, |window| {
+        let cx = Context::new(Box::new(()));
+        Ok(Box::new(Shell::in_window(window, cx, options())))
+    })
 }

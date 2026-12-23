@@ -26,14 +26,15 @@ use std::time::Duration;
 
 use eframe::egui_wgpu::RenderState;
 use egui::Ui;
+use ve_native::WindowCx;
 use ve_spacemouse::{CalibrateSteps, SettingsPanel};
 use ve_theme::icons::ph;
 
 /// What a page is made from when it first shows.
 pub struct Start {
-    /// The app's egui context, for pages that repaint from a thread.
+    /// The main window's egui context, for pages that repaint from a thread.
     pub ctx: egui::Context,
-    /// eframe's wgpu state: the backdrop's shader, the 3D view. `None` makes them fall back to the CPU painter or
+    /// The main window's wgpu state: the backdrop's shader, the 3D view. `None` makes them fall back to the CPU painter or
     /// say they cannot draw.
     pub gpu: Option<RenderState>,
     /// spacenavd's socket, for the SpaceMouse and 3D view pages.
@@ -51,19 +52,19 @@ pub struct Start {
 }
 
 impl Start {
-    /// From eframe's creation context (its egui context, wgpu state and saved camera), the shell's `chrome`
+    /// From what the main window is made of (its egui context, wgpu state and saved camera), the shell's `chrome`
     /// (its jobs and messages) and the runtime for `calls`.
     pub fn new(
-        cc: &eframe::CreationContext<'_>,
+        window: &WindowCx<'_>,
         socket: PathBuf,
         chrome: &ve_app::ve_shell::Shell,
         calls: Result<ve_basics::calls::im_promise::Runtime, String>,
     ) -> Self {
         Self {
-            ctx: cc.egui_ctx.clone(),
-            gpu: cc.wgpu_render_state.clone(),
+            ctx: window.egui_ctx.clone(),
+            gpu: window.render_state.clone(),
             socket,
-            camera: cc
+            camera: window
                 .storage
                 .and_then(|s| eframe::get_value(s, view3d::CAMERA_KEY)),
             jobs: chrome.jobs().clone(),
@@ -220,7 +221,7 @@ pub const PAGES: &[PageInfo] = &[
         "tiles",
         CHROME,
         "Tiles",
-        "ve_app: the shell's tiles of widgets, the frame header as each tile's tab bar",
+        "ve_app: the shell's tiles of widgets. Pop one out, make it slow: the other windows keep their frame rate",
         ph::SQUARES_FOUR,
     ),
     page(

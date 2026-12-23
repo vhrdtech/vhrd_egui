@@ -1,9 +1,8 @@
-//! `ve_demo`: every vhrd_egui crate's demo in one window.
+//! `ve_demo`: every vhrd_egui crate's demo in one window; the tiles page's widgets can go to windows of their own.
 
-use std::cell::Cell;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::{CommandFactory, Parser};
@@ -60,36 +59,33 @@ fn main() -> ExitCode {
         renderer: eframe::Renderer::Wgpu,
         ..ve_native::native_options()
     };
-    // The rehearsal's outcome decides the exit code; `None` while none ran.
-    let rehearsed: Rc<Cell<Option<bool>>> = Rc::new(Cell::new(None));
-    let outcome = Rc::clone(&rehearsed);
-    let result = ve_native::run_native(
-        "ve_demo",
-        options,
-        Box::new(move |cc| {
-            let mut shell_options = ve_demo::options();
-            if let Some(ms) = args.stall_log {
-                shell_options.shell.process.stall_after = Duration::from_millis(ms);
+    // Whether the rehearsal went through decides the exit code; empty while none ran. The window sets it from its
+    // own thread.
+    let rehearsed: Arc<OnceLock<bool>> = Arc::default();
+    let outcome = Arc::clone(&rehearsed);
+    let result = ve_native::run_windows("ve_demo", options, move |window| {
+        let mut shell_options = ve_demo::options();
+        if let Some(ms) = args.stall_log {
+            shell_options.shell.process.stall_after = Duration::from_millis(ms);
+        }
+        let mut app = ve_demo::App::with_options(window, shell_options, args.page, args.socket);
+        if args.stall_log.is_some() {
+            app = app.log_stalls(Box::new(|s| eprintln!("stall at {}: {s}", unix_time())));
+        }
+        if !args.rehearse_swap {
+            return Ok(Box::new(app));
+        }
+        let report = move |o: &ve_app::ve_shell::RehearsalOutcome| {
+            let done = matches!(o, ve_app::ve_shell::RehearsalOutcome::Done(_));
+            if done {
+                println!("{o}");
+            } else {
+                eprintln!("{o}");
             }
-            let mut app = ve_demo::App::with_options(cc, shell_options, args.page, args.socket);
-            if args.stall_log.is_some() {
-                app = app.log_stalls(Box::new(|s| eprintln!("stall at {}: {s}", unix_time())));
-            }
-            if !args.rehearse_swap {
-                return Ok(Box::new(app));
-            }
-            let report = move |o: &ve_app::ve_shell::RehearsalOutcome| {
-                let done = matches!(o, ve_app::ve_shell::RehearsalOutcome::Done(_));
-                if done {
-                    println!("{o}");
-                } else {
-                    eprintln!("{o}");
-                }
-                outcome.set(Some(done));
-            };
-            Ok(Box::new(app.rehearse_swap(Box::new(report))))
-        }),
-    );
+            outcome.get_or_init(|| done);
+        };
+        Ok(Box::new(app.rehearse_swap(Box::new(report))))
+    });
     if let Err(e) = result {
         eprintln!("ve_demo: {e}");
         return ExitCode::FAILURE;

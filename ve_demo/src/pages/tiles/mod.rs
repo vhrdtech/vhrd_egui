@@ -1,12 +1,25 @@
 //! The tiles page (WID-14): the `ve_app` shell's own tiles of widgets in the centre, each tile with the frame
-//! header as its tab bar. Two small widgets fill them: a load meter (`ve_dash::Meter`) and a wave
-//! (`ve_dash::Sparkline`), each with an LED, an ⓘ and three sizes. Each belongs to a project, picked in its
-//! body: while widgets of both projects are open, each tab carries a band in its project's colour (CHR-64).
+//! header as its tab bar. Three small widgets fill them: a load meter (`ve_dash::Meter`), a wave
+//! (`ve_dash::Sparkline`) and a circuit board in 3D ([`Board`]), each with an LED, an ⓘ and three sizes. Each
+//! belongs to a project, picked in its body: while widgets of both projects are open, each tab carries a band in
+//! its project's colour (CHR-64).
+//!
+//! The page to try windows apart on (WID-24): each widget shows the frame rate of the window it is in, and the
+//! load's ui sleeps as long as its slider says. Pop the load out (*Own OS window* in its menu) and make it slow:
+//! on Wayland the other windows keep their rate.
 //!
 //! Run: `cargo run -p ve_demo -- --page tiles`
 
+use std::time::Duration;
+
 use ve_app::prelude::*;
 use ve_dash::{Meter, Sparkline};
+
+mod board;
+mod rate;
+
+pub use board::Board;
+pub use rate::Rate;
 
 /// The page itself draws nothing: picked, the shell shows its tiles in the centre.
 pub struct Page;
@@ -15,8 +28,8 @@ impl super::Page for Page {
     fn ui(&mut self, _ui: &mut egui::Ui) {}
 }
 
-/// The tiles a fresh start shows: two widgets of project Alpha as tabs of one tile, a third of project Beta alone
-/// beside them, so both forms of the tab bar and both owner bands show.
+/// The tiles a fresh start shows: two widgets of project Alpha as tabs of one tile, the board of Alpha and a wave of
+/// project Beta alone beside them, so both forms of the tab bar and both owner bands show.
 pub fn default_layout() -> ve_app::Layout {
     use ve_app::Layout;
     let beta = Wave {
@@ -28,6 +41,7 @@ pub fn default_layout() -> ve_app::Layout {
             1.0,
             Layout::tabs_of(vec![Box::new(Load::default()), Box::new(Wave::default())]),
         ),
+        (1.0, Layout::Widget(Box::new(Board::default()))),
         (1.0, Layout::Widget(Box::new(beta))),
     ])
 }
@@ -80,12 +94,20 @@ inventory::submit!(LOAD_INFO);
 /// How full a load is above which the LED warns.
 const LOAD_WARN: f32 = 0.8;
 
-/// A load meter with its slider: its LED warns above 80 %.
+/// The longest its ui sleeps in a frame, ms: slow enough to see, and the window still answers.
+pub const SLEEP_MAX_MS: u64 = 500;
+
+/// A load meter with its slider: its LED warns above 80 %. Its ui can sleep in each frame, to be a slow widget.
 #[derive(Serialize, Deserialize)]
 pub struct Load {
     load: f32,
     #[serde(default)]
     project: Project,
+    /// How long its ui sleeps in each frame, ms, at most [`SLEEP_MAX_MS`].
+    #[serde(default)]
+    pub sleep_ms: u64,
+    #[serde(skip)]
+    rate: Rate,
 }
 
 impl Default for Load {
@@ -93,7 +115,34 @@ impl Default for Load {
         Self {
             load: 0.42,
             project: Project::default(),
+            sleep_ms: 0,
+            rate: Rate::default(),
         }
+    }
+}
+
+impl Load {
+    /// Blocks the window's thread, which no widget should do: the page shows whom it holds up. The window draws on
+    /// without a pause meanwhile, so its rate shows.
+    fn sleep(&self, ctx: &egui::Context) {
+        let sleep_ms = self.sleep_ms.min(SLEEP_MAX_MS);
+        if sleep_ms > 0 {
+            std::thread::sleep(Duration::from_millis(sleep_ms));
+            ctx.request_repaint();
+        }
+    }
+
+    fn sleep_slider(&mut self, ui: &mut Ui) {
+        ui.add(
+            egui::Slider::new(&mut self.sleep_ms, 0..=SLEEP_MAX_MS)
+                .step_by(10.0)
+                .suffix(" ms")
+                .text("Sleep"),
+        )
+        .on_hover_text(
+            "How long this widget's ui sleeps in each frame, 0 to 500 ms.\nIn an OS window of its own it slows only \
+             that window; on X11, Windows and macOS the windows still wait for each other.",
+        );
     }
 }
 
@@ -103,6 +152,10 @@ impl Widget for Load {
 
     fn base_title(&self) -> &'static str {
         LOAD_INFO.base_title
+    }
+
+    fn moved(&mut self, _ctx: &egui::Context) {
+        self.rate.clear();
     }
 
     fn ui(&mut self, ui: &mut Ui, cx: &Context, id: Id) {
@@ -132,8 +185,13 @@ impl Widget for Load {
             }
         }
         if size != Size::Min {
+            self.sleep_slider(ui);
+        }
+        self.rate.ui(ui);
+        if size != Size::Min {
             self.project.ui(ui);
         }
+        self.sleep(ui.ctx());
     }
 
     fn owner(&self) -> Option<Owner> {
@@ -143,14 +201,22 @@ impl Widget for Load {
     fn frame_spec(&self) -> FrameSpec {
         let led = if self.load > LOAD_WARN {
             (Status::Warn, "over 80 % load".to_owned())
+        } else if self.sleep_ms > 0 {
+            let why = format!("its ui sleeps {} ms in each frame", self.sleep_ms);
+            (Status::Warn, why)
         } else {
             (Status::Good, "load fine".to_owned())
         };
         FrameSpec {
             led: Some(led),
-            about: "A load meter with its slider; the LED warns above 80 %.".to_owned(),
-            stats: vec![("load".to_owned(), format!("{:.0} %", self.load * 100.0))],
-            sizes: Some(SizeHints::new([160.0, 22.0], [220.0, 48.0], [360.0, 22.0])),
+            about: "A load meter with its slider; the LED warns above 80 %.\nTry it: pop it out with Own OS window \
+                    in its menu and make it slow with Sleep. The other windows keep their frame rate."
+                .to_owned(),
+            stats: vec![
+                ("load".to_owned(), format!("{:.0} %", self.load * 100.0)),
+                ("sleep".to_owned(), format!("{} ms", self.sleep_ms)),
+            ],
+            sizes: Some(SizeHints::new([160.0, 44.0], [240.0, 110.0], [360.0, 88.0])),
             ..FrameSpec::default()
         }
     }
@@ -173,6 +239,8 @@ pub struct Wave {
     hz: f32,
     #[serde(default)]
     project: Project,
+    #[serde(skip)]
+    rate: Rate,
 }
 
 impl Default for Wave {
@@ -180,6 +248,7 @@ impl Default for Wave {
         Self {
             hz: 0.5,
             project: Project::default(),
+            rate: Rate::default(),
         }
     }
 }
@@ -190,6 +259,10 @@ impl Widget for Wave {
 
     fn base_title(&self) -> &'static str {
         WAVE_INFO.base_title
+    }
+
+    fn moved(&mut self, _ctx: &egui::Context) {
+        self.rate.clear();
     }
 
     fn widget_text(&self) -> WidgetText {
@@ -213,6 +286,9 @@ impl Widget for Wave {
         if size != Size::Min {
             ui.add(egui::Slider::new(&mut self.hz, 0.1..=2.0).suffix(" Hz"))
                 .on_hover_text("The wave's frequency");
+        }
+        self.rate.ui(ui);
+        if size != Size::Min {
             self.project.ui(ui);
         }
         ui.ctx().request_repaint();
@@ -225,9 +301,11 @@ impl Widget for Wave {
     fn frame_spec(&self) -> FrameSpec {
         FrameSpec {
             led: Some((Status::Good, "running".to_owned())),
-            about: "A moving sine as a sparkline.".to_owned(),
+            about: "A moving sine as a sparkline: its window draws all the time.\nTry it: pop out the load and make \
+                    it slow, this one keeps its frame rate."
+                .to_owned(),
             stats: vec![("frequency".to_owned(), format!("{:.1} Hz", self.hz))],
-            sizes: Some(SizeHints::new([160.0, 40.0], [240.0, 64.0], [400.0, 40.0]).tall(110.0)),
+            sizes: Some(SizeHints::new([160.0, 58.0], [240.0, 100.0], [400.0, 100.0]).tall(150.0)),
             ..FrameSpec::default()
         }
     }

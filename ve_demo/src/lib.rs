@@ -2,6 +2,8 @@
 //! in its left panel (CHR-18) and the picked one in the centre, each page made the first time it shows. The
 //! pages are also a group of the command palette (`@`, CHR-22): picking one there shows it.
 //!
+//! It runs on `ve_native::run_windows`: a widget sent to another OS window keeps its own frame rate there (WID-24).
+//!
 //! Run: `cargo run -p ve_demo`, or `cargo run -p ve_demo -- --page bits` to start at one page. The pages are
 //! in [`pages`]; the kittests in `tests/it/` drive them one by one.
 
@@ -21,12 +23,14 @@ pub fn init_i18n() -> Result<(), ve_i18n::InitError> {
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use egui::Ui;
 use pages::puck::Puck;
 use pages::{Bottom, Key, PAGES, Page, Start};
 use ve_app::ve_shell::{PaletteItem, RehearsalOutcome, Stall, Tab};
 use ve_app::{Shell, ShellOptions, Slots};
+use ve_native::{WindowApp, WindowCx, WindowFrame};
 use ve_spacemouse::{CalibrateSteps, Config, SettingsPanel};
 use ve_theme::Tone;
 
@@ -159,7 +163,7 @@ pub type StallSink = Box<dyn FnMut(&Stall)>;
 /// Where new stalls go, and the newest one handed on.
 struct StallLog {
     sink: StallSink,
-    seen_ns: Option<u64>,
+    seen_seq: Option<u64>,
 }
 
 /// A swap rehearsal the app runs as it starts (`--rehearse-swap`, OS-3).
@@ -168,7 +172,7 @@ struct Rehearse {
     report: Report,
 }
 
-/// The app eframe runs: the shell around the pages.
+/// The main window's app: the shell around the pages.
 pub struct App {
     shell: Shell,
     demo: Demo,
@@ -182,18 +186,18 @@ pub struct App {
 
 impl App {
     /// The shell with every page, starting at `page` if given; the SpaceMouse pages read `socket`.
-    pub fn new(cc: &eframe::CreationContext<'_>, page: Option<Key>, socket: PathBuf) -> Self {
-        Self::with_options(cc, options(), page, socket)
+    pub fn new(window: &WindowCx<'_>, page: Option<Key>, socket: PathBuf) -> Self {
+        Self::with_options(window, options(), page, socket)
     }
 
     /// [`Self::new`] on the shell's `options`, such as [`options`] with a fixed build for a test.
     pub fn with_options(
-        cc: &eframe::CreationContext<'_>,
+        window: &WindowCx<'_>,
         mut options: ShellOptions,
         page: Option<Key>,
         socket: PathBuf,
     ) -> Self {
-        let calls = pages::calls::Session::start(&cc.egui_ctx);
+        let calls = pages::calls::Session::start(&window.egui_ctx);
         let runtime = match &calls {
             Ok(session) => {
                 options.shell.calls = Some(session.runtime().clone());
@@ -202,11 +206,11 @@ impl App {
             Err(e) => Err(e.to_string()),
         };
         let cx = ve_widget::context::Context::new(Box::new(()));
-        let mut shell = Shell::new(cc, cx, options);
+        let mut shell = Shell::in_window(window, cx, options);
         if let Some(page) = page {
             shell.chrome_mut().pick_place(page.key());
         }
-        let start = Start::new(cc, socket, shell.chrome(), runtime);
+        let start = Start::new(window, socket, shell.chrome(), runtime);
         Self {
             shell,
             demo: Demo::new(start),
@@ -241,7 +245,7 @@ impl App {
     pub fn log_stalls(mut self, sink: StallSink) -> Self {
         self.stall_log = Some(StallLog {
             sink,
-            seen_ns: None,
+            seen_seq: None,
         });
         self
     }
@@ -263,9 +267,10 @@ impl App {
             return;
         };
         for s in self.shell.chrome().stalls() {
-            if log.seen_ns.is_none_or(|seen| s.at_ns > seen) {
+            // by arrival: a stall of another window comes late, with an older time
+            if log.seen_seq.is_none_or(|seen| s.seq > seen) {
                 (log.sink)(s);
-                log.seen_ns = Some(s.at_ns);
+                log.seen_seq = Some(s.seq);
             }
         }
     }
@@ -288,14 +293,13 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        self.shell.host_frame(frame);
-        self.shell.logic(ctx);
+impl WindowApp for App {
+    fn logic(&mut self, ctx: &egui::Context, window: &mut WindowFrame<'_>) {
+        WindowApp::logic(&mut self.shell, ctx, window);
         self.follow_stalls();
     }
 
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, _window: &mut WindowFrame<'_>) {
         let picked = self.shell.chrome().place().map(str::to_owned);
         let mut bar = Bottom {
             settings: self.shell.chrome_mut().bottom_bar_settings_mut(),
@@ -342,19 +346,27 @@ impl eframe::App for App {
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        eframe::App::save(&mut self.shell, storage);
+        WindowApp::save(&mut self.shell, storage);
         self.demo.save(storage);
     }
 
     fn persist_egui_memory(&self) -> bool {
-        eframe::App::persist_egui_memory(&self.shell)
+        WindowApp::persist_egui_memory(&self.shell)
     }
 
-    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
-        eframe::App::raw_input_hook(&mut self.shell, ctx, raw_input);
+    fn raw_input(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        WindowApp::raw_input(&mut self.shell, ctx, input);
+    }
+
+    fn on_exit(&mut self) {
+        WindowApp::on_exit(&mut self.shell);
+    }
+
+    fn auto_save_interval(&self) -> Duration {
+        WindowApp::auto_save_interval(&self.shell)
     }
 
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
-        eframe::App::clear_color(&self.shell, visuals)
+        WindowApp::clear_color(&self.shell, visuals)
     }
 }
