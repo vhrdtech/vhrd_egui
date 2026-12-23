@@ -1447,7 +1447,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     settings of the backdrop and the 3D mouse.
   - Code: `ve_theme/src/segments/`; demo page *Segmented control*. Tests: `ve_theme/tests/ui/segments.rs`,
     snapshots `segments_page_*`. Refs: P2605#22dec-1056.
-- ✅ **THM-59 transport**: `ve_theme::transport::Transport`: record, play, stop, rewind, loop, speed and a playhead
+- ✅ **THM-59 transport**: `ve_theme::transport::Transport`: record, play, stop, jumps, loop, speed and a playhead
   display, one piece of a bar.
   - The host gives a `TransportState` and gets a `TransportAsk`; the widget keeps only its motion.
   - The record light is grey, breathes red while recording, and is a hollow ring while another place records.
@@ -1505,7 +1505,13 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
 - ✅ **THM-68 equal-segments**: `Segments::fill_width` gives every segment one width, so two controls under each other
   line up. A segment whose words need more keeps them whole, and the others share the rest.
   - Code: `ve_theme/src/segments/layout.rs`. Tests: `ve_theme/tests/ui/segments.rs`.
-
+- ✅ **THM-69 transport-by-recordings**: the transport plays to the end of a recording and jumps between their starts and
+  ends.
+  - Play with a double tip asks `TransportAsk::Stretch`; it is green while such a play runs (`TransportState::stretch`).
+  - Two jump keys take the place of rewind: `Back` and `Next`. `Back` clicked with Shift asks `Rewind`.
+  - The host decides what a recording is and when a key is off; the pictures are as large as play's.
+  - Code: `ve_theme/src/transport/`. Tests: `ve_theme/tests/ui/transport.rs`, snapshots `transport_page_*`.
+    Refs: P2482#23dec-1818.
 ## Widget frame (`FRM`)
 
 One frame every widget sits in, crate `ve_frame`: a header, the body, an optional footer and sides, size switches

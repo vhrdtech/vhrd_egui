@@ -13,6 +13,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_pty`: a program in a pseudoterminal on a thread of its own (TERM-5).
 - `ve_app`: `Shell::open_widget_at` opens a widget beside, below or as a tab at another one's tile (WID-23).
 - `ve_demo`: the Terminal page, a recorded screen and your shell (TERM-6).
+- The transport plays to the end of a recording and jumps between their starts and ends (THM-69).
 
 ### Changed
 
@@ -23,6 +24,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `Dock::close_viewport` is `Dock::bring_back` (FRM-25).
 - better_erc, zyablik, Portwright: apps on `ve_app::Shell` get the closing without a change; a busy widget stays (FRM-25).
 - `egui_app_skill`: generated apps start with `ve_native::run_native`; upgrade: replace `eframe::run_native` in `main.rs` (PLT-2).
+- **Breaking:** `TransportState` and `TransportWords`: `rewind` is gone; `stretch`, `back` and `next` are new (THM-69).
+- **Breaking:** `TransportAsk` gains `Stretch`, `Back` and `Next`; `Rewind` is the jump back clicked with Shift (THM-69).
+- eventfull, Scopewright: give `back` where `rewind` was and handle the new asks (THM-69).
 
 ### Fixed
 

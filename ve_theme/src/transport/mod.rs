@@ -1,8 +1,8 @@
-//! The transport: record, play or pause, stop, rewind, loop, speed and the playhead's place, one piece of a bar.
+//! The transport: record, play or pause, play to the end of a recording, stop, jumps between starts and ends, loop, speed and the playhead's place, one piece of a bar.
 //!
 //! [`Transport`] draws a [`TransportState`] the host fills each frame and answers with a [`TransportAsk`]; it
-//! never plays anything itself. Its motion is its own: play turns into pause, a rewind and a stop let the shown
-//! place run back, the record light breathes while recording and sends out a ring when it starts. Under
+//! never plays anything itself. Its motion is its own: play turns into pause, a jump and a stop let the shown
+//! place run to the new one, the record light breathes while recording and sends out a ring when it starts. Under
 //! reduced motion everything changes at once and the light glows steadily.
 //!
 //! Green is playback, red is only ever a recording. A key that cannot act stays, hatched, and says why.
@@ -108,8 +108,12 @@ pub struct TransportWords {
     pub pause: String,
     /// The stop key.
     pub stop: String,
-    /// The rewind key.
-    pub rewind: String,
+    /// The key that plays to the end of a recording.
+    pub stretch: String,
+    /// The key that jumps back.
+    pub back: String,
+    /// The key that jumps on.
+    pub next: String,
     /// The loop key.
     pub looping: String,
     /// The speed key, before its speed.
@@ -129,7 +133,9 @@ impl Default for TransportWords {
             play: "Play".to_owned(),
             pause: "Pause".to_owned(),
             stop: "Stop".to_owned(),
-            rewind: "Rewind to start".to_owned(),
+            stretch: "Play to the end of a recording".to_owned(),
+            back: "Back to a recording's start or end".to_owned(),
+            next: "Forward to a recording's start or end".to_owned(),
             looping: "Loop the selection".to_owned(),
             speed: "play speed".to_owned(),
             playhead: "playhead".to_owned(),
@@ -150,8 +156,14 @@ pub struct TransportState {
     pub play: KeyText,
     /// The stop key in words.
     pub stop: KeyText,
-    /// The rewind key in words.
-    pub rewind: KeyText,
+    /// It plays to the end of a recording and pauses there.
+    pub stretch: bool,
+    /// The key that does so, in words.
+    pub stretch_key: KeyText,
+    /// The key that jumps back, in words; a click with Shift asks for [`TransportAsk::Rewind`].
+    pub back: KeyText,
+    /// The key that jumps on, in words.
+    pub next: KeyText,
     /// It loops the selection.
     pub looping: bool,
     /// The loop key in words.
@@ -177,7 +189,13 @@ pub enum TransportAsk {
     PlayPause,
     /// Stop and put the playhead back where play began.
     Stop,
-    /// Put the playhead at the start.
+    /// Play to the end of the recording under the playhead, or of the next one; pause while it does.
+    Stretch,
+    /// Put the playhead at the nearest start or end of a recording before it.
+    Back,
+    /// Put the playhead at the nearest start or end of a recording after it.
+    Next,
+    /// Put the playhead at the start: the jump back clicked with Shift.
     Rewind,
     /// Loop the selection, or stop looping.
     Loop,
