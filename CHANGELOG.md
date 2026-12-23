@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-23
+
 ### Added
 
 - Style book: a page on composing a panel, with its line and its strip (BOOK-1).

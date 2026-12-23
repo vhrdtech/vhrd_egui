@@ -14,7 +14,7 @@ workspace = true
 
 [dependencies]
 # the manifest check, the release folders, the trial and the bar's model
-ve_release = { path = "../ve_release", version = "0.79", features = ["schemars"] }
+ve_release = { path = "../ve_release", version = "0.80", features = ["schemars"] }
 serde.workspace = true
 serde_json.workspace = true
 schemars = { workspace = true, features = ["derive"] }
