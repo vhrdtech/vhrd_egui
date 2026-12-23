@@ -17,6 +17,12 @@ pub const MINISIGN_REQUIRED: &str = "MINISIGN_REQUIRED";
 
 pub const PASSPHRASE: &str = "correct horse battery staple";
 pub const STRANGER_PASSPHRASE: &str = "a stranger's passphrase";
+pub const DATABASE_PASSWORD: &str = "the database's password";
+/// The stand-in database's entry and its attachment, the release key.
+pub const ENTRY: &str = "App signing key";
+pub const ATTACHMENT: &str = "app.key";
+/// A variable no run has.
+pub const UNSET_VARIABLE: &str = "VE_RELEASE_TEST_NO_KDBX";
 pub const APP: &str = "app";
 pub const REPO: &str = "owner/app";
 pub const TARGET: &str = "x86_64-unknown-linux-gnu";
@@ -145,13 +151,18 @@ impl Bench {
         .expect("a release state");
     }
 
-    /// Writes `NAME.sha256` for the asset `name` of `tag`, as `sha256sum` does.
-    pub fn write_checksum(&self, tag: &str, name: &str) {
+    /// The SHA-256 of the asset `name` of `tag`, in hex.
+    pub fn sha256(&self, tag: &str, name: &str) -> String {
         let bytes = fs::read(self.asset(tag, name)).expect("the asset");
-        let hex: String = Sha256::digest(&bytes)
+        Sha256::digest(&bytes)
             .iter()
             .map(|b| format!("{b:02x}"))
-            .collect();
+            .collect()
+    }
+
+    /// Writes `NAME.sha256` for the asset `name` of `tag`, as `sha256sum` does.
+    pub fn write_checksum(&self, tag: &str, name: &str) {
+        let hex = self.sha256(tag, name);
         fs::write(
             self.asset(tag, &format!("{name}.sha256")),
             format!("{hex}  {name}\n"),
@@ -159,77 +170,56 @@ impl Bench {
         .expect("a checksum");
     }
 
-    /// Runs `ve-release sign` for `version` with the owner key `key`, the passphrase piped on stdin.
-    pub fn sign(&self, version: &str, key: &str, passphrase: &str, extra: &[&str]) -> Run {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_sign-under-test"))
-            .args([
-                "sign",
-                "--app",
-                APP,
-                "--repo",
-                REPO,
-                "--version",
-                version,
-                "--passphrase-stdin",
-            ])
-            .arg("--keys")
-            .arg(self.path("keys"))
-            .arg("--secret-key")
-            .arg(self.secret_key(key))
-            .arg("--gh")
-            .arg(env!("CARGO_BIN_EXE_fake-gh"))
-            .args(extra)
-            .env("FAKE_GH_DIR", self.path("host"))
-            .env("TMPDIR", self.path("tmp"))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("ve-release sign starts");
-        let mut stdin = child.stdin.take().expect("its stdin");
-        writeln!(stdin, "{passphrase}").expect("the passphrase is written");
-        drop(stdin);
-        let out: Output = child.wait_with_output().expect("ve-release sign ends");
-        let run = Run {
-            ok: out.status.success(),
-            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
-            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-        };
-        self.assert_no_secret(&format!("{}{}", run.stdout, run.stderr), "its output");
-        run
+    /// The arguments every signing run of `version` has: all but the key's and how it ends.
+    pub fn sign_args(&self, version: &str) -> Vec<String> {
+        let keys = self.path("keys").display().to_string();
+        let gh = env!("CARGO_BIN_EXE_fake-gh");
+        [
+            "sign",
+            "--app",
+            APP,
+            "--repo",
+            REPO,
+            "--version",
+            version,
+            "--keys",
+            &keys,
+            "--gh",
+            gh,
+        ]
+        .map(str::to_owned)
+        .to_vec()
     }
 
-    /// Runs `ve-release sign` for `version` with `input` piped on stdin as the secret key (`--secret-key -`) and
-    /// `extra` arguments.
-    pub fn sign_key_on_stdin(&self, version: &str, input: &[u8], extra: &[&str]) -> Run {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_sign-under-test"))
-            .args([
-                "sign",
-                "--app",
-                APP,
-                "--repo",
-                REPO,
-                "--version",
-                version,
-                "--secret-key",
-                "-",
-            ])
-            .arg("--keys")
-            .arg(self.path("keys"))
-            .arg("--gh")
-            .arg(env!("CARGO_BIN_EXE_fake-gh"))
+    /// Runs `ve-release sign` as a script does, for `version` with the owner key `key`, the passphrase piped on
+    /// stdin. It publishes without a question unless `extra` holds `--dry-run`.
+    pub fn sign(&self, version: &str, key: &str, passphrase: &str, extra: &[&str]) -> Run {
+        let key = self.secret_key(key).display().to_string();
+        let mut args = vec!["--secret-key", &key, "--passphrase-stdin"];
+        if !extra.contains(&"--dry-run") {
+            args.push("--yes");
+        }
+        args.extend(extra);
+        self.sign_piped(version, format!("{passphrase}\n").as_bytes(), &args)
+    }
+
+    /// Runs `ve-release sign` for `version` without a terminal, with `input` piped on stdin and `extra` arguments.
+    pub fn sign_piped(&self, version: &str, input: &[u8], extra: &[&str]) -> Run {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sign-under-test"));
+        command
+            .args(self.sign_args(version))
             .args(extra)
             .env("FAKE_GH_DIR", self.path("host"))
             .env("TMPDIR", self.path("tmp"))
+            .env_remove(UNSET_VARIABLE)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("ve-release sign starts");
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().expect("ve-release sign starts");
         let mut stdin = child.stdin.take().expect("its stdin");
-        // a run refused before it reads the key closes its end first
+        // a run refused before it reads its stdin closes its end first
         if let Err(e) = stdin.write_all(input) {
-            assert_eq!(e.kind(), ErrorKind::BrokenPipe, "the key is written: {e}");
+            assert_eq!(e.kind(), ErrorKind::BrokenPipe, "stdin is written: {e}");
         }
         drop(stdin);
         let out: Output = child.wait_with_output().expect("ve-release sign ends");
@@ -242,10 +232,19 @@ impl Bench {
         run
     }
 
+    /// A stand-in KeePassXC database with the release key attached to [`ENTRY`] as [`ATTACHMENT`].
+    pub fn database(&self) -> PathBuf {
+        let key = fs::read_to_string(self.secret_key("release")).expect("the key file");
+        let path = self.path("owner").join("keys.kdbx");
+        let text = format!("{DATABASE_PASSWORD}\n{ENTRY}\n{ATTACHMENT}\n{key}");
+        fs::write(&path, text).expect("a database");
+        path
+    }
+
     /// Asserts neither the passphrases nor a secret key shows up in `text`.
     pub fn assert_no_secret(&self, text: &str, what: &str) {
-        for secret in [PASSPHRASE, STRANGER_PASSPHRASE] {
-            assert!(!text.contains(secret), "a passphrase in {what}");
+        for secret in [PASSPHRASE, STRANGER_PASSPHRASE, DATABASE_PASSWORD] {
+            assert!(!text.contains(secret), "a password in {what}");
         }
         for line in &self.secret_lines {
             assert!(!text.contains(line.as_str()), "a secret key in {what}");

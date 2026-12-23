@@ -3547,13 +3547,23 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `REOPEN` calls the hook the app fills with `CrashNotice::reopen` (its saved workspace), off with the reason
     without one. `CRASH_NOTE` lists release, exit, file and stderr tail, with Copy and Open file. `DISMISS` hides it.
   - Code: `ve_update/src/crash.rs`. Tests: `ve_update/tests/it/crash.rs` (snapshot `update_bar_crash`).
-- ✅ **CHR-56 release-signing**: `ve-release sign --app --repo --version --keys DIR --secret-key FILE
-  [--passphrase-stdin] [--workflow] [--wait] [--dry-run] [--gh]` signs a draft release on the owner's PC and
-  publishes it, through the `gh` command logged in as the owner.
-  - The key: a stock `minisign -G` secret key, encrypted; an unencrypted one is refused. The passphrase is typed
-    without echo or piped on stdin (`keepassxc-cli show -s -a Password`), held in zeroized memory, never an
-    argument, printed or written. The key must be `release.pub` or `backup.pub` of `--keys`, the files the app
-    embeds. It opens before any `gh` call.
+- ✅ **CHR-56 release-signing**: `ve-release sign --app --repo --version --keys DIR KEY [--workflow] [--wait]
+  [--yes | --dry-run] [--gh]` signs a draft release on the owner's PC and publishes it, through the `gh` command
+  logged in as the owner.
+  - KEY is one of: `--secret-key FILE` (`-` for stdin) with `--passphrase-stdin` or a typed passphrase;
+    `--key-database FILE` or `--key-database-env VARIABLE` with `--key-entry` and `--key-attachment`, read from
+    KeePassXC through `--keepassxc-cli` (`vc_release_key`).
+  - The key: a stock `minisign -G` secret key, encrypted; an unencrypted one is refused. Passwords and the key are
+    held in zeroized memory, never an argument, in the environment, printed or written. The key must be
+    `release.pub` or `backup.pub` of `--keys`, the files the app embeds.
+  - Whatever is missing is named before any `gh` call: the keys folder, the variable, the database, its program, the
+    key file, a terminal. A key with its passphrase on stdin opens there too.
+  - The person acts at yellow frames (`vc_prompt`): the database's password, the key's password, the question to
+    publish. The first shows app, release, repository, channel, serial and the manifest's SHA-256, after every check.
+    A typed character shows a `*`; a wrong password can be typed again, 3 tries in all.
+  - No is the default answer and exit 0: nothing is uploaded, and the command to go on later is printed. `--yes`
+    answers for a script. Without a terminal a run that would ask is refused.
+  - Each slow step is a `vc_steps` line with a spinner, then its duration.
   - The draft: `vVERSION`; a `-beta.N` version is the beta channel and must be a pre-release, any other pre-release
     part is refused. Every asset is downloaded (at most `ASSETS_MAX` 64, each `ASSET_MAX` 1 GiB, plain names only)
     and its size checked. `gh attestation verify` checks each but the `.sha256` files: built by the release workflow
@@ -3563,14 +3573,15 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - The serial rises above the channel's published manifest, which is checked as the app checks it; a newer
     published version is refused. The manifest is signed as `minisign -S` signs (pre-hashed, `timestamp` and
     `file` in the trusted comment) and checked with `ve_release::manifest::check` for every target.
-  - Then the signature (and the manifest when its serial rose) goes on the draft, the draft is published (the
-    latest release only on stable), and `CHANNEL.json` with its `.minisig` goes on the fixed `manifest` release
-    (created when missing, never the latest). A run stopped after the publish resumes there; an older published
-    release never rolls the channel's manifest back. `--wait` waits for the tag's workflow run first; `--dry-run`
-    stops before the upload.
-  - Code: `ve_release_cli/src/sign/` (`mod.rs` the flow, `check.rs` the draft's files, `secret.rs` keys and
-    passphrase, `forge.rs` the host's port, `gh.rs` it on `gh`). Tests: unit tests per module;
-    `ve_release_cli_fixture/tests/it/` runs the binary against a fake `gh` with throwaway keys in scratch folders:
+  - Then the signature (and the manifest when its serial rose) goes on the draft, the draft is published (the latest
+    release only on stable), and `CHANNEL.json` with its `.minisig` goes on the fixed `manifest` release (created
+    when missing, never the latest). A run stopped after the publish resumes there, without the key, after a yes; an
+    older published release never rolls the channel's manifest back. `--wait` waits for the tag's workflow run
+    first; `--dry-run` stops before the upload.
+  - Code: `ve_release_cli/src/sign/` (`mod.rs` the flow, `args.rs`, `check.rs` the draft's files, `secret.rs` the key's
+    sources, `person.rs` the frames and questions, `forge.rs` the host's port, `gh.rs` it on `gh`). Tests: unit tests per module;
+    `ve_release_cli_fixture/tests/it/` runs the binary against a fake `gh` and a fake `keepassxc-cli` with throwaway
+    keys in scratch folders, `typed.rs` in a pty with typed passwords and answers:
     stable, beta, a raised serial, the backup key, a dry run, a resume, `--wait`; refused: a failed attestation,
     a package against its checksum or the manifest, an older version, a rollback, a wrong passphrase, an
     untrusted or unencrypted key, a stable version on a pre-release, a missing release. No passphrase or key reaches the

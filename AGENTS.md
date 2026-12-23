@@ -138,7 +138,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   properties in `fuzz/props/`, seeds in `fuzz/seeds/TARGET`, replayed by `tests/it/seeds.rs`. `ve_release_cli/` is the
   `ve-release` command on it: `manifest` writes a release's unsigned manifest from its built packages; `sign` checks
   a draft's attestations and checksums, signs its manifest and publishes it through `gh`. `ve_release_cli_fixture/`
-  is its test-only fake `gh` with the integration tests, run with stock minisign by
+  is its test-only fake `gh` and `keepassxc-cli` with the integration tests, run with stock minisign by
   `.github/workflows/release-sign.yml`.
 - `ve_launch/` — the launcher's library, std only and without dependencies: the install's `state.toml` and
   `release.toml` (`install.rs`, `state.rs`, the flat TOML subset in `flat.rs`), the launcher's own update

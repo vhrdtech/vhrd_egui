@@ -9,13 +9,14 @@ mod hash;
 mod manifest;
 mod sign;
 
+use std::error::Error;
 use std::process::ExitCode;
 
-use anstyle::{AnsiColor, Style};
-use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, Parser, Subcommand};
+use vc_ui::{ColorFlag, Paint};
 
 use crate::manifest::ManifestArgs;
-use crate::sign::SignArgs;
+use crate::sign::{Ended, SignArgs};
 
 /// `--version`: `0.69.0 (a1b2c3d-dirty, commit 6 Dec 2026 18:20 UTC)`, stamped by `build.rs`.
 const VERSION_TEXT: &str = concat!(
@@ -27,9 +28,6 @@ const VERSION_TEXT: &str = concat!(
     ")"
 );
 
-const STEP: Style = AnsiColor::Cyan.on_default().bold();
-const ERROR: Style = AnsiColor::Red.on_default().bold();
-
 #[derive(Parser)]
 #[command(
     name = "ve-release",
@@ -38,19 +36,10 @@ const ERROR: Style = AnsiColor::Red.on_default().bold();
     after_help = "Completion: source <(COMPLETE=bash ve-release)"
 )]
 struct Args {
-    /// When to colour the output
-    #[arg(long, value_enum, default_value_t = Color::Auto, global = true)]
-    color: Color,
+    #[command(flatten)]
+    color: ColorFlag,
     #[command(subcommand)]
     command: Command,
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-enum Color {
-    /// When the output is a terminal and NO_COLOR is not set
-    Auto,
-    Always,
-    Never,
 }
 
 #[derive(Subcommand)]
@@ -64,34 +53,78 @@ enum Command {
     Manifest(ManifestArgs),
     /// Check a draft release, sign its manifest with a minisign key, publish it and move the channel's manifest
     #[command(
-        after_help = "Example:\n  keepassxc-cli show -s -a Password ~/keys.kdbx release | \\\n    \
-                      ve-release sign --app scopewright --repo owner/scopewright --version 0.28.0 \\\n    \
-                      --keys deploy/release-keys --secret-key ~/keys/release.key --passphrase-stdin --wait"
+        after_help = "Examples:\n  The key is attached to an entry of the KeePassXC database in $RELEASE_KDBX:\n    \
+                      ve-release sign --app scopewright --repo owner/scopewright --version 0.28.0 \\\n      \
+                      --keys deploy/release-keys --key-database-env RELEASE_KDBX \\\n      \
+                      --key-entry \"Scopewright signing key\" --key-attachment scopewright.key --wait\n\n  \
+                      The key is a file:\n    \
+                      ve-release sign --app scopewright --repo owner/scopewright --version 0.28.0 \\\n      \
+                      --keys deploy/release-keys --secret-key ~/keys/release.key"
     )]
     Sign(SignArgs),
 }
 
-/// The `ve-release` command: parses the arguments, runs the subcommand and prints its progress and error.
+/// The `ve-release` command: parses the arguments, runs the subcommand and prints how it ended.
 pub fn main() -> ExitCode {
     clap_complete::CompleteEnv::with_factory(Args::command).complete();
     let args = Args::parse();
-    match args.color {
-        Color::Auto => {}
-        Color::Always => anstream::ColorChoice::Always.write_global(),
-        Color::Never => anstream::ColorChoice::Never.write_global(),
-    }
-    let result = match &args.command {
-        Command::Manifest(a) => manifest::manifest(a).map_err(|e| e.to_string()),
-        Command::Sign(a) => sign::sign(a, &mut |step| {
-            anstream::eprintln!("{STEP}sign:{STEP:#} {step}")
-        })
-        .map_err(|e| e.to_string()),
+    args.color.apply();
+    let result: Result<(), Box<dyn Error>> = match &args.command {
+        Command::Manifest(a) => manifest::manifest(a).map_err(Into::into),
+        Command::Sign(a) => sign::sign(a).map(|e| say_end(&e)).map_err(Into::into),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            anstream::eprintln!("{ERROR}error:{ERROR:#} {e}");
+            eprintln!(
+                "{}",
+                vc_ui::error_line("ve-release", e.as_ref(), Paint::stderr())
+            );
             ExitCode::FAILURE
         }
+    }
+}
+
+/// What the steps of `ve-release sign` have not said yet.
+fn say_end(ended: &Ended) {
+    match ended {
+        Ended::Published => {}
+        Ended::DryRun => eprintln!("Dry run: nothing uploaded or published."),
+        Ended::Declined(left) => {
+            // no argument is a secret
+            let words: Vec<String> = std::env::args_os()
+                .map(|a| shell_word(&a.to_string_lossy()))
+                .collect();
+            let next = format!("next: to go on later, {}", words.join(" "));
+            eprintln!("{left}\n{}", Paint::stderr().next_hint(&next));
+        }
+    }
+}
+
+/// `word` as one word of a shell line.
+fn shell_word(word: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "/._-+=:@%,".contains(c);
+    if !word.is_empty() && word.chars().all(plain) {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_arguments_are_sound() {
+        Args::command().debug_assert();
+    }
+
+    #[test]
+    fn a_word_with_a_space_or_quote_is_quoted() {
+        assert_eq!(shell_word("--key-entry"), "--key-entry");
+        assert_eq!(shell_word("App signing key"), "'App signing key'");
+        assert_eq!(shell_word("it's"), r"'it'\''s'");
+        assert_eq!(shell_word(""), "''");
     }
 }

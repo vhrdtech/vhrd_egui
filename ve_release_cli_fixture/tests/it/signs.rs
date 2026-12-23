@@ -120,7 +120,12 @@ fn a_dry_run_checks_and_signs_but_changes_nothing() {
     let before = bench.assets("v0.28.0");
     let run = bench.sign("0.28.0", "release", PASSPHRASE, &["--dry-run"]);
     assert!(run.ok, "sign: {}", run.stderr);
-    assert!(run.stderr.contains("signed and checked"), "{}", run.stderr);
+    assert!(
+        run.stderr
+            .contains("Signed with the release key and checked"),
+        "{}",
+        run.stderr
+    );
     assert_eq!(bench.assets("v0.28.0"), before);
     assert_eq!(bench.state("v0.28.0")["isDraft"], true);
     let calls = bench.calls();

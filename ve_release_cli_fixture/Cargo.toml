@@ -26,3 +26,5 @@ ve_release = { path = "../ve_release" }
 sha2.workspace = true
 # scratch release hosts and key folders
 tempfile.workspace = true
+# types the passwords and the answer into the command in a pty
+vc_test.workspace = true

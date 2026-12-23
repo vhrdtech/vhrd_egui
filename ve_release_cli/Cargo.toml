@@ -20,16 +20,16 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
-anstream.workspace = true
-anstyle.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
 minisign.workspace = true
-rpassword.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
+vc_prompt.workspace = true
+vc_release_key.workspace = true
+vc_steps.workspace = true
+vc_ui.workspace = true
 ve_release = { path = "../ve_release", version = "0.81" }
-zeroize.workspace = true

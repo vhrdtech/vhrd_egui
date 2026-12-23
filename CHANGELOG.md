@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve-release sign`: `--key-database` or `--key-database-env`, `--key-entry` and `--key-attachment` read the key from KeePassXC (CHR-56).
+- `ve-release sign`: `--yes` publishes without the question, for scripts (CHR-56).
+
+### Changed
+
+- **Breaking:** `ve-release sign` asks before it publishes; without a terminal it needs `--yes` or `--dry-run` (CHR-56).
+- `ve-release sign`: frames show what is signed, typed passwords show stars and can be retried (CHR-56).
+- `ve-release sign`: each slow step shows a spinner, then its duration (CHR-56).
+
 ## [0.81.0] - 2026-12-23
 
 ### Added

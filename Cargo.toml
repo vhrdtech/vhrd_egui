@@ -83,7 +83,7 @@ egui-phosphor = { version = "0.14", default-features = false, features = ["regul
 # ve_demo's command line: `--page`, `--socket`, `--version` and shell completion.
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 clap_complete = { version = "4", default-features = false, features = ["unstable-dynamic"] }
-# ve_os_cli's and ve-release's colour: off when not a terminal, with NO_COLOR or `--color never`.
+# ve_os_cli's colour: off when not a terminal, with NO_COLOR or `--color never`.
 anstream = { version = "1", default-features = false, features = ["auto"] }
 anstyle = { version = "1", default-features = false, features = ["std"] }
 # ve_basics' phase timing (BAS-14): egui's and eframe's profiling scopes as tracing spans, into the recorder.
@@ -109,9 +109,13 @@ sha2 = { version = "0.11", default-features = false }
 # ve-release sign (CHR-56): signs as `minisign -S` does with a stock encrypted secret key; ve_release's tests make
 # keys and signatures with it.
 minisign = { version = "0.11", default-features = false }
-# ve-release sign: the key's passphrase typed without echo, and wiped from memory after use.
-rpassword = { version = "7", default-features = false }
-zeroize = { version = "1", default-features = false, features = ["alloc"] }
+# ve-release sign: frames, masked passwords, the key from a file or a KeePassXC database, steps with their duration,
+# and the colour of all that; its tests type into the command in a pty.
+vc_prompt = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+vc_release_key = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+vc_steps = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+vc_test = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+vc_ui = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
 # ve_release's unpack (CHR-48): tar.gz and zip in pure Rust (miniz_oxide), no extended attributes, decompress only.
 tar = { version = "0.4", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

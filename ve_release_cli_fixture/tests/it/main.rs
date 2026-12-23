@@ -4,3 +4,5 @@ mod drift;
 mod harness;
 mod refuses;
 mod signs;
+#[cfg(unix)]
+mod typed;

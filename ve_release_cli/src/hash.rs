@@ -12,7 +12,11 @@ const CHUNK_BYTES: usize = 64 << 10;
 
 /// The size and SHA-256 of the file at `path`.
 pub(crate) fn hash_file(path: &Path) -> io::Result<(Bytes, Sha256Digest)> {
-    let mut reader = BufReader::new(File::open(path)?);
+    hash_reader(BufReader::new(File::open(path)?))
+}
+
+/// The size and SHA-256 of what `reader` gives, up to its end.
+pub(crate) fn hash_reader(mut reader: impl Read) -> io::Result<(Bytes, Sha256Digest)> {
     let mut hasher = Sha256::new();
     let mut buf = [0u8; CHUNK_BYTES];
     let mut size: u64 = 0;
