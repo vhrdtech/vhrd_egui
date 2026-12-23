@@ -3722,7 +3722,7 @@ as clusters, channels as hyperedges). A web crate: no clock, threads or files.
   - The hovered item sticks while the pointer stays within `HOVER_STICK` (10 points) of a node or edge, so a moving
     layout or a pointer between two nodes does not flip it; a cluster gives way at once. `highlight` skips the delay.
   - `GraphView::dimming` reads the fade; `GraphResponse::animating` says whether a frame was asked for.
-  - Code: `ve_graph/src/view/hover.rs`. Tests: `view::hover::tests`, `ve_demo/tests/it/graph.rs`
+  - Code: `ve_graph/src/canvas/hover.rs`. Tests: `canvas::hover::tests`, `ve_demo/tests/it/graph.rs`
     (`the_hovered_item_holds_near_it_and_the_rest_dims_after_the_delay`).
 - ✅ **GRAPH-6 edge-flow**: `Edge::flow(per_minute)`: dots move along the edge from `from` to `to`, faster and
   denser as the rate grows (log scale, capped at `FLOW_RATE_CAP`, 1000); 0 draws a still edge.
@@ -3731,6 +3731,10 @@ as clusters, channels as hyperedges). A web crate: no clock, threads or files.
   - Demo: a rate per edge and a `flow` slider scaling them.
   - Code: `ve_graph/src/view/flow.rs`. Tests: `view::flow::tests`, `ve_demo/tests/it/graph.rs`
     (`the_flow_phase_moves_faster_with_a_higher_rate`, `a_still_graph_asks_for_no_frame_and_a_flowing_one_keeps_asking`).
+- ✅ **GRAPH-7 shared-canvas**: `ve_graph::canvas`, what a canvas of any graph shares: `Viewport` (zoom, pan, fit and
+  follow) on `Camera`, `Hover` over any item type, `Overlay` (controls and the problems' fold). `ve_diagram` stands on
+  it too (DIAG-3).
+  - Code: `ve_graph/src/canvas/`. Tests: `canvas::hover::tests`, `ve_demo/tests/it/graph.rs`.
 
 ## OS facts (`OS`)
 

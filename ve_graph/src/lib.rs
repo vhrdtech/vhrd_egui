@@ -31,10 +31,12 @@
 //!
 //! No clock, threads or files: a web crate. Run the demo: `cargo run -p ve_demo -- --page graph`.
 
+pub mod canvas;
 mod layout;
 mod model;
 mod view;
 
+pub use canvas::{Camera, FIT_ZOOM_MAX, HOVER_DELAY, HOVER_FADE, LABELS_ZOOM_MIN, ZOOM_RANGE};
 pub use layout::{
     Hull, Layout, PAIRS_PER_FRAME_MAX, Params, Phase, STEPS_MAX, STEPS_PER_FRAME_MAX,
 };
@@ -42,7 +44,4 @@ pub use model::{
     Cluster, ClusterId, EDGES_MAX, Edge, EdgeId, Graph, Member, NODES_MAX, Node, NodeId, NodeKind,
     Problem, RADIUS_DEFAULT, RADIUS_RANGE, STRENGTH_MAX,
 };
-pub use view::{
-    Camera, FIT_ZOOM_MAX, FLOW_RATE_CAP, GraphResponse, GraphView, HOVER_DELAY, HOVER_FADE, Item,
-    LABELS_ZOOM_MIN, ZOOM_RANGE, flow_motion,
-};
+pub use view::{FLOW_RATE_CAP, GraphResponse, GraphView, Item, flow_motion};

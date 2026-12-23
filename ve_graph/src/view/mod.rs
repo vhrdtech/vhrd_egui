@@ -1,95 +1,26 @@
 //! The canvas (GRAPH-3): the layout drawn in egui, with pan, zoom, hover, selection and node drags.
 
 mod flow;
-mod hover;
 mod paint;
 
 use std::hash::Hash;
-use std::ops::RangeInclusive;
 
-use egui::{
-    Id, Key, Pos2, Rect, Response, Sense, Ui, UiBuilder, Vec2, WidgetInfo, WidgetType, vec2,
-};
+use egui::{Id, Key, Rect, Response, Sense, Ui, Vec2, WidgetInfo, WidgetType, vec2};
 use ve_theme::Tokens;
 
+use crate::canvas::{
+    Camera, HOVER_DELAY, HOVER_FADE, HOVER_STICK, Hover, LABELS_ZOOM_MIN, Overlay, Viewport,
+};
 use crate::layout::{Layout, Phase};
 use crate::model::{ClusterId, EdgeId, Graph, NodeId, NodeKind, Resolved};
 
 use flow::Flow;
-use hover::{HOVER_STICK, Hover};
 use paint::{Geometry, Look};
 
 pub use flow::{FLOW_RATE_CAP, flow_motion};
-pub use hover::{HOVER_DELAY, HOVER_FADE};
-
-/// Where the canvas looks: the layout point at its centre and the zoom.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Camera {
-    /// The layout point drawn at the canvas's centre, in points at 100 % zoom.
-    pub center: Pos2,
-    /// Screen points per layout point, within [`ZOOM_RANGE`].
-    pub zoom: f32,
-}
-
-impl Default for Camera {
-    fn default() -> Self {
-        Self {
-            center: Pos2::ZERO,
-            zoom: 1.0,
-        }
-    }
-}
-
-impl Camera {
-    /// The screen position of layout point `p` on a canvas at `rect`.
-    pub fn to_screen(&self, rect: Rect, p: Pos2) -> Pos2 {
-        rect.center() + (p - self.center) * self.zoom
-    }
-
-    /// The layout point under screen position `p` on a canvas at `rect`.
-    pub fn to_layout(&self, rect: Rect, p: Pos2) -> Pos2 {
-        self.center + (p - rect.center()) / self.zoom
-    }
-
-    /// The camera that shows all of `bounds` on a canvas of `size`, at no more than [`FIT_ZOOM_MAX`].
-    pub fn fitting(bounds: Rect, size: Vec2) -> Self {
-        if !bounds.is_positive() {
-            return Self::default();
-        }
-        let b = bounds.expand(FIT_MARGIN);
-        let zoom = (size.x / b.width()).min(size.y / b.height());
-        Self {
-            center: b.center(),
-            zoom: zoom.clamp(*ZOOM_RANGE.start(), FIT_ZOOM_MAX),
-        }
-    }
-
-    /// Zooms by `factor` keeping layout point under screen position `at` where it is.
-    fn zoom_at(&mut self, rect: Rect, at: Pos2, factor: f32) {
-        let fixed = self.to_layout(rect, at);
-        self.zoom = (self.zoom * factor).clamp(*ZOOM_RANGE.start(), *ZOOM_RANGE.end());
-        self.center = fixed - (at - rect.center()) / self.zoom;
-    }
-}
-
-/// The zoom the canvas allows.
-pub const ZOOM_RANGE: RangeInclusive<f32> = 0.05..=8.0;
-
-/// Largest zoom a fit picks, so a small graph is not blown up.
-pub const FIT_ZOOM_MAX: f32 = 1.5;
-
-/// Room around the graph when it is fitted, in layout points: for labels under nodes.
-const FIT_MARGIN: f32 = 24.0;
-
-/// Zoom from which every node shows its label; below it only the lit ones do.
-pub const LABELS_ZOOM_MIN: f32 = 0.5;
 
 /// Distance from an edge, in screen points, within which the pointer is on it.
 const EDGE_HIT: f32 = 5.0;
-
-/// Screen points from its fit at which a following camera snaps onto it and stops repainting.
-const FOLLOW_NEAR: f32 = 0.25;
 
 /// Something on the canvas: a node, an edge or a cluster.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -128,21 +59,18 @@ pub struct GraphResponse {
 pub struct GraphView {
     id_salt: Id,
     layout: Layout,
-    camera: Camera,
-    follow: bool,
-    fitted_once: bool,
+    viewport: Viewport,
     selected: Option<Item>,
     highlight: Option<Item>,
     controls: bool,
     min_size: Vec2,
     dragging: Option<NodeId>,
-    /// Where the overlay was drawn last frame: the canvas under it takes no pointer.
-    overlay: Rect,
+    overlay: Overlay,
     /// Seconds the pointer rests on one item before the rest dims; [`HOVER_DELAY`] by default.
     pub hover_delay: f32,
     /// Seconds the dimming takes to fade in and out; [`HOVER_FADE`] by default.
     pub hover_fade: f32,
-    hover: Hover,
+    hover: Hover<Item>,
     flow: Flow,
 }
 
@@ -153,15 +81,13 @@ impl GraphView {
         Self {
             id_salt: Id::new(id_salt),
             layout: Layout::default(),
-            camera: Camera::default(),
-            follow: true,
-            fitted_once: false,
+            viewport: Viewport::default(),
             selected: None,
             highlight: None,
             controls: true,
             min_size: vec2(160.0, 120.0),
             dragging: None,
-            overlay: Rect::NOTHING,
+            overlay: Overlay::default(),
             hover_delay: HOVER_DELAY,
             hover_fade: HOVER_FADE,
             hover: Hover::default(),
@@ -196,27 +122,22 @@ impl GraphView {
 
     /// Where the canvas looks.
     pub fn camera(&self) -> Camera {
-        self.camera
+        self.viewport.camera()
     }
 
     /// Looks at `camera` and stops following the graph.
     pub fn set_camera(&mut self, camera: Camera) {
-        self.camera = Camera {
-            zoom: camera.zoom.clamp(*ZOOM_RANGE.start(), *ZOOM_RANGE.end()),
-            ..camera
-        };
-        self.follow = false;
-        self.fitted_once = true;
+        self.viewport.set_camera(camera);
     }
 
     /// Fits the graph into the canvas and follows it while it moves, until the user pans or zooms.
     pub fn fit(&mut self) {
-        self.follow = true;
+        self.viewport.fit();
     }
 
     /// Whether the camera follows the graph.
     pub fn is_following(&self) -> bool {
-        self.follow
+        self.viewport.is_following()
     }
 
     /// What is selected.
@@ -263,9 +184,12 @@ impl GraphView {
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, &summary));
         let dt = ui.input(|i| i.stable_dt);
         let steps = self.layout.advance(dt);
-        let camera_moving = self.move_camera(ui, rect, &response, dt);
+        let camera_moving = self
+            .viewport
+            .show(ui, rect, &response, dt, self.layout.bounds());
+        let camera = self.viewport.camera();
 
-        let geometry = Geometry::new(graph, &resolved, &self.layout, self.camera, rect);
+        let geometry = Geometry::new(graph, &resolved, &self.layout, camera, rect);
         let mut raw = None;
         let mut clicked = None;
         let mut changed = false;
@@ -289,8 +213,7 @@ impl GraphView {
             if resp.dragged()
                 && let Some(p) = resp.interact_pointer_pos()
             {
-                self.layout
-                    .pin(&node.id, Some(self.camera.to_layout(rect, p)));
+                self.layout.pin(&node.id, Some(camera.to_layout(rect, p)));
             }
             if resp.drag_stopped() {
                 self.layout.pin(&node.id, None);
@@ -338,7 +261,7 @@ impl GraphView {
             clicked.clone_from(&hovered);
         }
         if response.double_clicked() {
-            self.follow = true;
+            self.viewport.fit();
         }
         if (response.hovered() || hovered.is_some()) && ui.input(|i| i.key_pressed(Key::Escape)) {
             changed |= self.selected.is_some();
@@ -372,7 +295,7 @@ impl GraphView {
         );
         let (lit_item, level, repaint) = (lit.item.cloned(), lit.level, lit.repaint);
         let (phases, flowing) = self.flow.advance(dt, graph, &resolved, &geometry, rect);
-        let look = Look::new(&tokens, ui, self.camera.zoom);
+        let look = Look::new(&tokens, ui, camera.zoom);
         geometry.paint(
             ui.painter_at(rect),
             graph,
@@ -383,7 +306,7 @@ impl GraphView {
             &phases,
             self.selected.as_ref(),
         );
-        self.overlay(ui, rect, graph, &tokens);
+        self.overlay(ui, rect, graph);
         let animating = self.layout.is_moving() || camera_moving || flowing;
         if animating || repaint == Some(std::time::Duration::ZERO) {
             ui.ctx().request_repaint();
@@ -400,93 +323,30 @@ impl GraphView {
         }
     }
 
-    /// Zoom by scroll or pinch at the pointer, pan by dragging the background, or follow the graph. Returns
-    /// whether the camera is still on its way to the graph it follows.
-    fn move_camera(&mut self, ui: &Ui, rect: Rect, response: &Response, dt: f32) -> bool {
-        if response.hovered() {
-            let (scroll, zoom, at) =
-                ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.pointer.hover_pos()));
-            let factor = zoom * (scroll.y / 200.0).exp();
-            if (factor - 1.0).abs() > 1e-4
-                && let Some(at) = at
-            {
-                self.camera.zoom_at(rect, at, factor);
-                self.follow = false;
-                ui.ctx().input_mut(|i| i.smooth_scroll_delta = Vec2::ZERO);
-            }
-        }
-        if response.dragged() {
-            self.camera.center -= response.drag_delta() / self.camera.zoom;
-            self.follow = false;
-        }
-        if self.follow {
-            let target = Camera::fitting(self.layout.bounds(), rect.size());
-            let near = (self.camera.center - target.center).length() * target.zoom < FOLLOW_NEAR
-                && (self.camera.zoom / target.zoom - 1.0).abs()
-                    < FOLLOW_NEAR / rect.width().max(1.0);
-            if self.fitted_once && !near {
-                let t = 1.0 - (-dt * 8.0).exp();
-                self.camera.center = self.camera.center.lerp(target.center, t);
-                self.camera.zoom += (target.zoom - self.camera.zoom) * t;
-                return true;
-            }
-            self.camera = target;
-            self.fitted_once = true;
-        }
-        false
-    }
-
     /// Fit, Re-layout, the zoom and the layout's state at the top left, and the graph's problems under a fold.
-    fn overlay(&mut self, ui: &mut Ui, rect: Rect, graph: &Graph, tokens: &Tokens) {
-        let problems = graph.problems();
-        if !self.controls && problems.is_empty() {
-            self.overlay = Rect::NOTHING;
-            return;
-        }
-        let area = rect.shrink(tokens.space.m);
-        let mut child = ui.new_child(
-            UiBuilder::new()
-                .max_rect(area)
-                .layout(egui::Layout::top_down(egui::Align::Min)),
+    fn overlay(&mut self, ui: &mut Ui, rect: Rect, graph: &Graph) {
+        let problems: Vec<String> = graph.problems().iter().map(ToString::to_string).collect();
+        let header = format!(
+            "{} {} in the graph's data",
+            problems.len(),
+            if problems.len() == 1 {
+                "problem"
+            } else {
+                "problems"
+            }
         );
-        if self.overlay.is_positive() {
-            // Above the canvas and its nodes, under the controls: a click, drag or scroll on the overlay stays
-            // there.
-            let _blocker = child.interact(
-                self.overlay,
-                self.id_salt.with("overlay"),
-                Sense::click_and_drag(),
-            );
-        }
-        self.overlay = egui::Frame::new()
-            .fill(tokens.colors.surface.gamma_multiply(0.92))
-            .stroke(egui::Stroke::new(tokens.stroke.thin, tokens.colors.line))
-            .corner_radius(tokens.radius.l)
-            .inner_margin(tokens.space.s)
-            .show(&mut child, |ui| {
-                if self.controls {
-                    ui.horizontal(|ui| self.controls_row(ui));
-                }
-                if !problems.is_empty() {
-                    let header = egui::RichText::new(format!(
-                        "{} {} in the graph's data",
-                        problems.len(),
-                        if problems.len() == 1 {
-                            "problem"
-                        } else {
-                            "problems"
-                        }
-                    ))
-                    .color(tokens.colors.warn);
-                    ve_basics::fold_rest(ui, (self.id_salt, "problems"), header, |ui| {
-                        for p in &problems {
-                            ui.label(p.to_string());
-                        }
-                    });
-                }
-            })
-            .response
-            .rect;
+        // Taken out while the row draws with the rest of the view.
+        let mut overlay = std::mem::take(&mut self.overlay);
+        let row = self.controls;
+        overlay.show(
+            ui,
+            rect,
+            self.id_salt,
+            row.then_some(|ui: &mut Ui| self.controls_row(ui)),
+            header,
+            &problems,
+        );
+        self.overlay = overlay;
     }
 
     fn controls_row(&mut self, ui: &mut Ui) {
@@ -498,7 +358,7 @@ impl GraphView {
             )
             .clicked()
         {
-            self.follow = true;
+            self.viewport.fit();
         }
         if ui
             .small_button("Re-layout")
@@ -506,9 +366,9 @@ impl GraphView {
             .clicked()
         {
             self.layout.restart();
-            self.follow = true;
+            self.viewport.fit();
         }
-        ui.label(format!("{:.0} %", self.camera.zoom * 100.0)).on_hover_text(format!(
+        ui.label(format!("{:.0} %", self.viewport.camera().zoom * 100.0)).on_hover_text(format!(
             "Zoom: scroll or pinch over the canvas to change it, drag the background to pan. Labels show from \
              {:.0} %, and on the lit nodes below it.",
             LABELS_ZOOM_MIN * 100.0

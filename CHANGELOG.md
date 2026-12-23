@@ -10,6 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_shell`: `ShellOutput::quit_cancelled`, the frame the person cancels the quit dialog (WID-9).
 - `ve_app`: each owner keeps its own tile layout: `Shell::show_owner`, `owner`, `owners`, `close_owner` (WID-20).
 - `ve_app`: `Shell::reveal_widget` brings an open widget's tab forward and says whose page holds it (WID-21).
+- `ve_graph`: `canvas`, its camera, calm hover and overlay for other canvases to stand on (GRAPH-7).
 
 ### Changed
 

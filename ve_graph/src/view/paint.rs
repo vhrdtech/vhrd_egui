@@ -7,7 +7,8 @@ use egui::{
 };
 use ve_theme::Tokens;
 
-use super::{Camera, EDGE_HIT, Item, LABELS_ZOOM_MIN, flow};
+use super::{EDGE_HIT, Item, flow};
+use crate::canvas::{Camera, LABELS_ZOOM_MIN, distance_to_line};
 use crate::layout::Layout;
 use crate::model::{Cluster, Edge, Graph, NodeKind, Resolved};
 
@@ -380,23 +381,6 @@ fn arrow(painter: &Painter, before: Pos2, end: Pos2, width: f32, color: Color32)
     ));
 }
 
-/// The distance from `p` to the nearest point of a polyline.
-fn distance_to_line(line: &[Pos2], p: Pos2) -> f32 {
-    line.windows(2)
-        .map(|w| distance_to_segment(w[0], w[1], p))
-        .fold(f32::INFINITY, f32::min)
-}
-
-fn distance_to_segment(a: Pos2, b: Pos2, p: Pos2) -> f32 {
-    let ab = b - a;
-    let l2 = ab.length_sq();
-    if l2 < 1e-6 {
-        return a.distance(p);
-    }
-    let t = ((p - a).dot(ab) / l2).clamp(0.0, 1.0);
-    (a + ab * t).distance(p)
-}
-
 /// An edge's tooltip: its ends, the caller's text, what a click does.
 pub(super) fn edge_tooltip(ui: &mut Ui, graph: &Graph, e: &Edge) {
     let name = |id| {
@@ -443,13 +427,5 @@ mod tests {
             (middle.y.abs() - 14.0).abs() < 2.5,
             "the middle sits about the bend off the chord: {middle:?}"
         );
-    }
-
-    #[test]
-    fn the_distance_to_a_line_is_to_its_nearest_segment() {
-        let line = [pos2(0.0, 0.0), pos2(10.0, 0.0), pos2(10.0, 10.0)];
-        assert_eq!(distance_to_line(&line, pos2(5.0, 3.0)), 3.0);
-        assert_eq!(distance_to_line(&line, pos2(13.0, 5.0)), 3.0);
-        assert_eq!(distance_to_line(&line, pos2(-4.0, -3.0)), 5.0);
     }
 }
