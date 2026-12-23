@@ -23,7 +23,7 @@ fn main() -> eframe::Result {
         renderer: eframe::Renderer::Wgpu,
         ..ve_native::native_options()
     };
-    eframe::run_native(
+    ve_native::run_native(
         "ve_backdrop playground",
         options,
         Box::new(|cc| Ok(Box::new(App::new(cc)))),

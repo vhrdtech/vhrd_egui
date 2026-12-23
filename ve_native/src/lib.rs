@@ -1,8 +1,11 @@
-//! The eframe [`NativeOptions`](eframe::NativeOptions) every vhrd egui app starts from (PLT-11).
+//! The eframe [`NativeOptions`](eframe::NativeOptions) every vhrd egui app starts from (PLT-11), and the event
+//! loop it runs in (PLT-24).
 //!
 //! - [`native_options`]: eframe's defaults with vsync set per [`Session`], for each renderer the crate is built
 //!   with (features `glow`, `wgpu`). The app fills in its viewport and renderer on top:
 //!   `NativeOptions { viewport, renderer, ..ve_native::native_options() }`.
+//! - [`run_native`]: `eframe::run_native` with windows that go on while another one is hidden, and
+//!   [`show_window`] for the app's other windows (PLT-24).
 //! - [`Session`]: whether the app runs on Wayland, read from the environment the way winit picks its backend.
 //! - [`ImeEchoFilter`]: drops the input method's empty preedits from the raw input, which on Wayland would
 //!   repaint a window with a focused text field without end (PLT-17).
@@ -20,8 +23,26 @@
 use std::ffi::OsString;
 
 mod ime;
+#[cfg(all(
+    any(feature = "glow", feature = "wgpu"),
+    unix,
+    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+))]
+mod pace;
+#[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
+mod run;
+#[cfg(all(
+    any(feature = "glow", feature = "wgpu"),
+    unix,
+    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+))]
+mod textures;
+mod window;
 
 pub use ime::ImeEchoFilter;
+#[cfg(all(any(feature = "glow", feature = "wgpu"), not(target_arch = "wasm32")))]
+pub use run::run_native;
+pub use window::show_window;
 
 /// The display server the app's window lands on, as far as vsync is concerned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

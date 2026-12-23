@@ -13,6 +13,8 @@ serde.workspace = true
 # notices: a red frame out of view sends rings across the backdrop (FRM-16); the CPU side only, no wgpu
 ve_backdrop = { path = "../ve_backdrop", version = "0.82", default-features = false }
 ve_dash = { path = "../ve_dash", version = "0.82", default-features = false }
+# a hidden OS window is not drawn (PLT-24); no eframe
+ve_native = { path = "../ve_native", version = "0.82", default-features = false }
 ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
 
 [dev-dependencies]

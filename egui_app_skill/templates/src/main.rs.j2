@@ -46,7 +46,7 @@ fn main() -> eframe::Result {
         // vsync off on Wayland, where a hidden window would block the event loop (vhrd_egui PLT-11)
         ..ve_native::native_options()
     };
-    eframe::run_native(
+    ve_native::run_native(
         APP_ID,
         options,
         Box::new(move |cc| {

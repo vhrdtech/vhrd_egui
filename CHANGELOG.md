@@ -5,8 +5,20 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_native::run_native`: on Wayland every window goes on while another one is hidden (PLT-24).
+- `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
+
+### Changed
+
+- better_erc, zyablik, Portwright, Scopewright, eventfull: start with `ve_native::run_native` instead of `eframe::run_native` (PLT-24).
+- Work that goes on with every window hidden belongs in `App::logic`: `ui` does not run then (PLT-24).
+- `egui_app_skill`: generated apps start with `ve_native::run_native`; upgrade: replace `eframe::run_native` in `main.rs` (PLT-2).
+
 ### Fixed
 
+- A window moved to a hidden workspace no longer freezes the app and its other windows (PLT-24).
 - `ve-release sign` of a release signed before says so and stops; it no longer asks or uploads again (CHR-56).
 
 ## [0.82.0] - 2026-12-23

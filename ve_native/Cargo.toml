@@ -1,6 +1,6 @@
 [package]
 name = "ve_native"
-description = "The eframe NativeOptions every vhrd egui app starts from: vsync off on Wayland, where a hidden window would block the event loop"
+description = "The eframe NativeOptions and event loop every vhrd egui app starts from: on Wayland a hidden window neither blocks the app nor freezes its other windows"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,15 +14,21 @@ workspace = true
 [features]
 default = ["glow", "wgpu"]
 # native_options sets the glow renderer's vsync (turns on eframe's glow renderer)
-glow = ["dep:eframe", "eframe/glow"]
+glow = ["dep:eframe", "dep:winit", "eframe/glow"]
 # native_options sets the wgpu renderer's present mode (turns on eframe's wgpu renderer; the app picks the wgpu backends)
-wgpu = ["dep:eframe", "eframe/wgpu_no_default_features"]
+wgpu = ["dep:eframe", "dep:winit", "eframe/wgpu_no_default_features"]
 
 [dependencies]
 # ImeEchoFilter works on egui's raw input
 egui = { workspace = true }
 # Wayland support on, since the options exist for it; X11 and the rest stay the app's choice.
 eframe = { workspace = true, features = ["wayland"], optional = true }
+# a window found hidden, a redraw winit holds: in the log
+log.workspace = true
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+# run_native's handler around eframe's own (PLT-24): the version eframe takes
+winit = { version = "0.30", default-features = false, optional = true }
 
 [dev-dependencies]
 # the wgpu re-export the env test compares present modes with

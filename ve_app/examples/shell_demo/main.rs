@@ -33,7 +33,7 @@ fn main() -> eframe::Result {
             .with_min_inner_size([300.0, 220.0]),
         ..ve_native::native_options()
     };
-    eframe::run_native(
+    ve_native::run_native(
         "ve_app shell demo",
         native_options,
         Box::new(|cc| {

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 ///
 /// Cloned into the app and the bar; the bar's Restart plans it and closes the window. An app that holds the close to
 /// ask about unsaved work calls [`Relaunch::cancel`] when the person stays, or the next quit would restart. After
-/// `eframe::run_native` returns, `main` returns [`Relaunch::finish`]'s exit code.
+/// `ve_native::run_native` returns, `main` returns [`Relaunch::finish`]'s exit code.
 #[derive(Clone, Debug, Default)]
 pub struct Relaunch {
     planned: Arc<Mutex<Option<Planned>>>,

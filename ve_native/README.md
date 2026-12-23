@@ -1,6 +1,6 @@
 # ve_native
 
-The eframe `NativeOptions` every vhrd egui app starts from (PLT-11). Build the app's options on top of them:
+The eframe `NativeOptions` and the event loop every vhrd egui app starts from (PLT-11, PLT-24). Build the app's options on top of them:
 
 ```rust
 let options = eframe::NativeOptions {
@@ -8,7 +8,7 @@ let options = eframe::NativeOptions {
     renderer: eframe::Renderer::Wgpu,
     ..ve_native::native_options()
 };
-eframe::run_native("my_app", options, Box::new(|cc| Ok(Box::new(MyApp::new(cc)))))
+ve_native::run_native("my_app", options, Box::new(|cc| Ok(Box::new(MyApp::new(cc)))))
 ```
 
 ## Why
@@ -16,6 +16,12 @@ eframe::run_native("my_app", options, Box::new(|cc| Ok(Box::new(MyApp::new(cc)))
 Hyprland and other wlroots compositors stop sending frame callbacks to a window on a hidden workspace. A swap with vsync (glow with `vsync`, wgpu with `PresentMode::AutoVsync` or `Fifo`) waits for the next callback, so the event loop blocks until the workspace is shown again, and the compositor flags the app as not responding. eframe's defaults have vsync on.
 
 `native_options()` turns vsync off when the app runs on Wayland (`WAYLAND_DISPLAY` or `WAYLAND_SOCKET` set, the way winit picks its backend): glow swaps without waiting, wgpu presents `AutoNoVsync`. X11, Windows and macOS keep vsync. egui still paints only when asked, so an idle window costs nothing. With wgpu, winit still holds each redraw until the next frame callback, so a visible window keeps the display rate; glow has no such hold, so a glow app that repaints every frame paces itself with `request_repaint_after`.
+
+## Hidden windows
+
+eframe draws the app's other windows inside the main window's frame, and on Wayland that frame waits for the compositor to show the main window. `run_native` keeps them apart: a window that is seen goes on whichever other one is hidden, a hidden main window is not painted, and with every window hidden only `App::logic` runs, at most ten times a second. Put work that must go on, such as emptying queues, into `logic`.
+
+Open the app's other windows with `ve_native::show_window` instead of `Context::show_viewport_immediate`: a hidden one is then neither run nor painted. On X11, Windows and macOS both do what eframe does. `just hidden-windows` prints frame rates with and without the runner on a headless sway.
 
 ## Input method echoes
 

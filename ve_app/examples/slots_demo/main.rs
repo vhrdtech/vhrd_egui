@@ -185,7 +185,7 @@ fn main() -> eframe::Result {
             .with_min_inner_size([360.0, 240.0]),
         ..ve_native::native_options()
     };
-    eframe::run_native(
+    ve_native::run_native(
         "ve_app slots demo",
         native_options,
         Box::new(|cc| {

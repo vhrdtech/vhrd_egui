@@ -16,7 +16,7 @@ let viewport = match ve_update::PlacementStore::runtime().take_restarted(watcher
 ve_update::UpdateBar::new(&releases, &relaunch).busy(busy_reason).show(ui);
 // the person cancelled the close, in the app's save ask or the shell's quit dialog (`ShellOutput::quit_cancelled`):
 relaunch.cancel();
-// after eframe::run_native returns, main returns:
+// after ve_native::run_native returns, main returns:
 relaunch.finish(&ve_update::PlacementStore::runtime())
 ```
 

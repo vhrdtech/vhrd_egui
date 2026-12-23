@@ -148,7 +148,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - `egui_app_skill/references/ui-guide.md` holds the egui code per rule and links back; AGENTS.md "UI guide
     rules" points to both.
   - Refs: ops#3nov-0804b.
-- 🚧 **PLT-11 wayland-safe-native-options**: `ve_native::native_options()`, the eframe options every app starts
+- ✅ **PLT-11 wayland-safe-native-options**: `ve_native::native_options()`, the eframe options every app starts
   from, turns vsync off on Wayland.
   - Wayland (`WAYLAND_DISPLAY` or `WAYLAND_SOCKET` set and not empty, as winit picks): glow `vsync` off, wgpu
     `PresentMode::AutoNoVsync`; X11, Windows and macOS keep vsync.
@@ -159,8 +159,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Used by every example, the template (`main.rs.j2`) and `ve_phosphor`'s host. Code: `ve_native/src/lib.rs`.
   - Tests: unit tests per session in `ve_native/src/lib.rs`; `ve_native/tests/env.rs` reruns itself with
     `WAYLAND_DISPLAY` set and unset.
-  - Missing: a headless test that the loop keeps running without frame callbacks (needs a test compositor that
-    withholds them).
+  - The loop without frame callbacks: PLT-24's tests, on a headless compositor.
 - ✅ **PLT-12 requirements-follow-version**: every path dependency between members names the workspace version, so
   apps taking the crates from git resolve them.
   - Form: `ve_basics = { path = "../ve_basics", version = "0.41" }`; cargo resolves each requirement against the
@@ -246,6 +245,26 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - `just check-wasm` clippies both with `eframe/wgpu`, the renderer an app picks; both have the web crates'
     `clippy.toml`.
   - Left: no test runs the shell in a browser; `ve_os` reads procfs there and gets errors, not panics.
+
+- ✅ **PLT-24 hidden-windows**: `ve_native::run_native`, in place of `eframe::run_native`: on Wayland each window goes
+  on while another one is hidden.
+  - Cause: eframe draws a `show_viewport_immediate` window inside the main window's frame; winit holds that frame
+    until the compositor's frame callback, and a window on a hidden workspace gets none. With the main window
+    hidden plain eframe stood still: 0 frames of any window and 0 runs of `App::logic`.
+  - The runner wraps eframe's `create_native` handler, no fork. A redraw asked for that does not come in 170 ms marks
+    its window hidden (`WindowEvent::Occluded`); the next one that comes marks it seen. While the main window is
+    hidden, a seen window's redraw runs the main one's frame, unpainted; with all hidden only `App::logic` runs, at
+    most ten times a second.
+  - `show_window` in place of `show_viewport_immediate`: a hidden window is neither run nor painted.
+    A window on `show_viewport_immediate` itself goes on too, and is still painted while hidden.
+  - X11, Windows and macOS: `eframe::run_native` as it is.
+  - Measured on a headless sway at 60 Hz, frames a second of the main and the other window, before → after: main
+    hidden 0 → 57; other hidden 62 of both → 62 of the main one alone; all hidden 0 runs of `logic` → 10, 1 ms of CPU
+    a second.
+  - Code: `ve_native/src/run.rs`, `pace.rs` (the rules, without winit), `textures.rs`, `window.rs`.
+  - Tests: unit tests there; `ve_native_fixture/tests/it/` on a sway of its own (skipped without sway or a GPU);
+    `just hidden-windows` prints the rates, plain eframe first.
+  - Left: work that must go on with every window hidden has to be in `App::logic`; `ui` does not run then.
 
 ## Widgets (`WID`)
 

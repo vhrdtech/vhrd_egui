@@ -63,7 +63,7 @@ fn main() -> ExitCode {
     // The rehearsal's outcome decides the exit code; `None` while none ran.
     let rehearsed: Rc<Cell<Option<bool>>> = Rc::new(Cell::new(None));
     let outcome = Rc::clone(&rehearsed);
-    let result = eframe::run_native(
+    let result = ve_native::run_native(
         "ve_demo",
         options,
         Box::new(move |cc| {

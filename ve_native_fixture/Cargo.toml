@@ -1,0 +1,22 @@
+[package]
+name = "ve_native_fixture"
+description = "Test-only: an app of two windows that counts its frames, and ve_native's tests with windows on hidden workspaces"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "two_windows"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+eframe = { workspace = true, features = ["default_fonts", "wgpu", "wayland"] }
+ve_native = { path = "../ve_native", version = "0.82", default-features = false, features = ["wgpu"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

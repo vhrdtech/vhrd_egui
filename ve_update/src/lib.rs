@@ -11,7 +11,7 @@
 //!   the kept releases and the check first in its menu.
 //! - [`Releases`]: where the bar's data comes from. The app's installer implements it (which release runs, which is
 //!   installed, which are kept, how to switch); the crate knows no installer.
-//! - [`Relaunch`]: the restart itself. The bar asks for it and closes the window; after `eframe::run_native`
+//! - [`Relaunch`]: the restart itself. The bar asks for it and closes the window; after `ve_native::run_native`
 //!   returns, `main` returns [`Relaunch::finish`]'s code. Under a watching launcher ([`Watcher`]) that code asks
 //!   the launcher for the restart; otherwise `finish` starts the installed program with the same arguments (on Unix
 //!   in the same process, so its pid and parent stay). [`Placement`] carries the window's size and position over

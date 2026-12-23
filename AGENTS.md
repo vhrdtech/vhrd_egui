@@ -157,9 +157,12 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_i18n/` — translations (docs/i18n.md): `Domain` per crate (`domain.rs`), the language in use (`language.rs`),
   the check `locales!()` adds as a test (`check/`, native only); `ve_i18n_macros` (`locales!`, `t!`) and the
   runtime share the `.ftl` analysis in `ve_i18n_ftl`. Every text a person sees goes through `t!`.
-- `ve_native/` — the eframe `NativeOptions` every app starts from (`native_options()`: vsync off on Wayland, where
-  a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu).
-  Apps and examples build their options on it, never on `NativeOptions::default()`.
+- `ve_native/` — what every app starts with: the eframe `NativeOptions` (`native_options()`: vsync off on Wayland, where
+  a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu) and
+  the event loop (`run_native` in `run.rs`, its rules in `pace.rs`: hidden windows neither freeze the others nor
+  cost anything; `show_window` for the app's other windows). Apps and examples use both, never
+  `NativeOptions::default()`, `eframe::run_native` or `show_viewport_immediate`. `ve_native_fixture/` is its test-only
+  app of two windows, with the tests on a headless sway of their own.
 - `ve_os/` — process and OS facts from procfs, egui only behind the feature `egui`: UI-thread faults (`stat.rs`),
   VmRSS / VmSwap (`status.rs`), mappings (`smaps.rs`), the own cgroup and `memory.reclaim` (`cgroup.rs`), the swap
   rehearsal (`rehearse.rs`), the sampler of `watch` (`watch.rs`), PSI averages and triggers (`psi/`), the prefetch

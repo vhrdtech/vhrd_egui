@@ -4722,6 +4722,7 @@ dependencies = [
  "serde_json",
  "ve_backdrop",
  "ve_dash",
+ "ve_native",
  "ve_theme",
 ]
 
@@ -4828,6 +4829,17 @@ version = "0.82.0"
 dependencies = [
  "eframe",
  "egui",
+ "log",
+ "winit",
+]
+
+[[package]]
+name = "ve_native_fixture"
+version = "0.82.0"
+dependencies = [
+ "eframe",
+ "tempfile",
+ "ve_native",
 ]
 
 [[package]]
