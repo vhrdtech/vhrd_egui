@@ -4,7 +4,8 @@
 //! - The window system ([`ViewportFacts`], egui's `ViewportInfo`): minimized, occluded, focused. winit reports
 //!   occlusion on X11, macOS and iOS, so `occluded` is sure whenever it is known; on Wayland it stays unknown
 //!   until winit emits `Occluded` there too (winit PRs 4709 and 4710).
-//! - The desktop ([`DesktopFacts`], from [`crate::hyprland`]): whether the window's workspace is shown, and focus.
+//! - The desktop ([`DesktopFacts`], from [`crate::hyprland`]): whether any window of the app is on a shown
+//!   workspace, and focus.
 //! - The idle rule: no input for [`PresenceSettings::guess_hidden_after`] while unfocused is a guess of Hidden.
 //!
 //! [`Tracker::update`] combines them: a sure source saying Hidden wins; else a sure source saying shown gives
@@ -89,12 +90,12 @@ impl From<&egui::ViewportInfo> for ViewportFacts {
     }
 }
 
-/// What the compositor says of the window ([`crate::hyprland::Window`]).
+/// What the compositor says of the app's windows together ([`crate::hyprland::Hyprland::desktop`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DesktopFacts {
-    /// Its workspace is shown on a powered monitor.
+    /// The workspace of one of them at least is shown on a powered monitor.
     pub shown: bool,
-    /// It has the keyboard focus.
+    /// One of them has the keyboard focus.
     pub focused: bool,
 }
 
@@ -103,7 +104,7 @@ pub struct DesktopFacts {
 pub struct Facts {
     /// The window system's view.
     pub viewport: ViewportFacts,
-    /// The compositor's view, `None` without one that tells (not Hyprland, the window not found yet).
+    /// The compositor's view, `None` without one that tells (not Hyprland, no window found yet).
     pub desktop: Option<DesktopFacts>,
     /// When the app last had input, `None` before any.
     pub last_input: Option<Instant>,

@@ -48,6 +48,9 @@
 //!     view.marks = vec![Mark::point(pick.point, format!("{:.3}", pick.point.z))];
 //! }
 //! ```
+//!
+//! In an app whose windows each have an egui renderer of their own, a view that changes windows takes the new
+//! one's render state with [`View3d::moved`].
 
 mod camera;
 mod gpu;

@@ -1,12 +1,12 @@
-//! The window's place and whether it is shown, from Hyprland over its IPC sockets (no `hyprctl` process).
+//! The places of the process's windows and whether they are shown, from Hyprland over its IPC sockets (no `hyprctl` process).
 //!
 //! A thread listens on the event socket (`.socket2.sock`) and, whenever anything happens on the desktop,
-//! asks the request socket (`.socket.sock`) for `j/clients` (our window by pid: `at`, `size`, its monitor, its
-//! workspace, focus) and `j/monitors` (that monitor's position, size, scale, rotation, name, active workspaces
+//! asks the request socket (`.socket.sock`) for `j/clients` (the windows by pid: title, `at`, `size`, monitor,
+//! workspace, focus) and `j/monitors` (each monitor's position, size, scale, rotation, name, active workspaces
 //! and power). The UI thread only reads the last answer. Hyprland sends no event while a floating window is
-//! dragged, so while ours floats the thread also asks a few times per second.
+//! dragged, so while one of them floats the thread also asks a few times per second.
 //!
-//! Hyprland is the one source on Wayland that knows for sure whether the window's workspace is shown:
+//! Hyprland is the one source on Wayland that knows for sure whether a window's workspace is shown:
 //! [`Window::shown`] feeds [`crate::presence`] (OS-5), the place feeds `ve_backdrop`'s glass. One listener serves
 //! both: [`Hyprland`] is a cheap handle, and with the feature `egui` [`for_context`] keeps one per egui context.
 
@@ -14,7 +14,7 @@ use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -22,7 +22,7 @@ use serde_json::Value;
 
 /// Ask again this often even without an event (a missed one, an animation that ended).
 const REFRESH: Duration = Duration::from_secs(1);
-/// Ask this often while the window floats: dragging it sends no event.
+/// Ask this often while a window floats: dragging it sends no event.
 const REFRESH_FLOATING: Duration = Duration::from_millis(50);
 /// After an event, wait this long for the burst to end before asking.
 const SETTLE: Duration = Duration::from_millis(15);
@@ -33,9 +33,13 @@ const ANSWER_BYTES_MAX: u64 = 8 << 20;
 /// The most kept of one event line; only its end matters, so a longer one is dropped in pieces.
 const EVENT_LINE_BYTES_MAX: u64 = 64 << 10;
 
-/// Where Hyprland shows the window of a process.
+/// Where Hyprland shows one window of the process.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Window {
+    /// Hyprland's name for it, the same for as long as it is open.
+    pub address: String,
+    /// Its title. egui knows the title of its own window too, so this tells which of several is which.
+    pub title: String,
     /// Its top-left corner relative to its monitor's, in Hyprland's logical pixels.
     pub at: [f32; 2],
     /// Its size, in the same unit.
@@ -53,41 +57,44 @@ pub struct Window {
     pub focused: bool,
 }
 
-impl From<&Window> for crate::presence::DesktopFacts {
-    fn from(w: &Window) -> Self {
-        Self {
-            shown: w.shown,
-            focused: w.focused,
-        }
-    }
+/// What the windows of a process are together: shown while any of them is, focused while any is. `None`: none known.
+fn desktop_of(windows: &[Window]) -> Option<crate::presence::DesktopFacts> {
+    (!windows.is_empty()).then(|| crate::presence::DesktopFacts {
+        shown: windows.iter().any(|w| w.shown),
+        focused: windows.iter().any(|w| w.focused),
+    })
 }
 
-/// What runs on the listener thread when the window comes back into view.
+/// What runs on the listener thread when the app comes back into view.
 type OnShown = Arc<dyn Fn() + Send + Sync>;
 
 #[derive(Default)]
 struct Shared {
-    window: Mutex<Option<Window>>,
+    windows: Mutex<Arc<[Window]>>,
     on_shown: Mutex<Option<OnShown>>,
     stop: AtomicBool,
 }
 
 impl Shared {
-    fn get(&self) -> Option<Window> {
-        self.window.lock().ok().and_then(|w| w.clone())
+    fn get(&self) -> Arc<[Window]> {
+        // Each change is one assignment, so a poisoned list is still whole.
+        let windows = self.windows.lock();
+        Arc::clone(&windows.unwrap_or_else(PoisonError::into_inner))
     }
 
     /// Store a new answer; returns whether it differs from the last one. Runs the [`Hyprland::on_shown`] hook
-    /// when the window was known and not shown, and is shown now.
-    fn set(&self, window: Option<Window>) -> bool {
-        let shown_again = match self.window.lock() {
-            Ok(mut current) if *current != window => {
-                let was_hidden = current.as_ref().is_some_and(|w| !w.shown);
-                let shown = window.as_ref().is_some_and(|w| w.shown);
-                *current = window;
-                was_hidden && shown
+    /// when windows were known and none was shown, and one is shown now.
+    fn set(&self, windows: Vec<Window>) -> bool {
+        let shown_again = {
+            let current = self.windows.lock();
+            let mut current = current.unwrap_or_else(PoisonError::into_inner);
+            if **current == *windows {
+                return false;
             }
-            _ => return false,
+            let was_hidden = desktop_of(&current).is_some_and(|d| !d.shown);
+            let is_shown = desktop_of(&windows).is_some_and(|d| d.shown);
+            *current = windows.into();
+            was_hidden && is_shown
         };
         if shown_again {
             let hook = self.on_shown.lock().ok().and_then(|h| h.clone());
@@ -125,7 +132,7 @@ impl Drop for Owner {
     }
 }
 
-/// The window's place on a Hyprland desktop, kept up to date by a listener thread. Clones share the thread;
+/// The process's windows on a Hyprland desktop, kept up to date by a listener thread. Clones share the thread;
 /// dropping the last one stops and joins it.
 #[derive(Clone)]
 pub struct Hyprland {
@@ -134,15 +141,15 @@ pub struct Hyprland {
 
 impl Hyprland {
     /// Connect to the Hyprland this process runs under (`HYPRLAND_INSTANCE_SIGNATURE`,
-    /// `XDG_RUNTIME_DIR`). `wake` is called from the listener thread whenever the window's place changed
+    /// `XDG_RUNTIME_DIR`). `wake` is called from the listener thread whenever a window's place changed
     /// (a `ve_basics::Repainter`, never an egui context: BAS-20). `None` when this is not Hyprland or its sockets do not answer.
     pub fn connect(wake: impl Fn() + Send + 'static) -> Option<Self> {
         let [request, events] = sockets()?;
         Self::with_sockets(request, &events, std::process::id(), wake)
     }
 
-    /// Like [`Hyprland::connect`] with the request socket, the event socket and the window's process id
-    /// given (tests, a window of another process).
+    /// Like [`Hyprland::connect`] with the request socket, the event socket and the windows' process id
+    /// given (tests, the windows of another process).
     pub fn with_sockets(
         request: PathBuf,
         events: &Path,
@@ -190,12 +197,18 @@ fn sockets() -> Option<[PathBuf; 2]> {
 }
 
 impl Hyprland {
-    /// The window's place as last answered, `None` while it is not known (not found, Hyprland gone).
-    pub fn window(&self) -> Option<Window> {
+    /// Every mapped window of the process as last answered: focused last first, the hidden tabs of groups at the
+    /// end. Empty while they are not known (none found, Hyprland gone).
+    pub fn windows(&self) -> Arc<[Window]> {
         self.owner.shared.get()
     }
 
-    /// Run `hook` on the listener thread each time the window's workspace comes back into view, before the
+    /// The first of [`Hyprland::windows`]: with several windows the one focused last, not the caller's own.
+    pub fn window(&self) -> Option<Window> {
+        self.windows().first().cloned()
+    }
+
+    /// Run `hook` on the listener thread each time a window comes back into view after none was shown, before the
     /// wake: work that should not wait for the first frame starts there (a prefetch of swapped memory). It
     /// replaces the hook set before; clones share it.
     pub fn on_shown(&self, hook: impl Fn() + Send + Sync + 'static) {
@@ -204,10 +217,9 @@ impl Hyprland {
         }
     }
 
-    /// Whether the window is shown and focused, as last answered, without copying the rest: for every frame.
+    /// Whether any window of the process is shown, and any focused, as last answered: for every frame.
     pub fn desktop(&self) -> Option<crate::presence::DesktopFacts> {
-        let window = self.owner.shared.window.lock().ok()?;
-        window.as_ref().map(crate::presence::DesktopFacts::from)
+        desktop_of(&self.windows())
     }
 }
 
@@ -302,10 +314,9 @@ fn read_event(
     Ok(read)
 }
 
-fn query(socket: &Path, pid: u32) -> Option<Window> {
-    let clients = request(socket, "j/clients").ok()?;
-    let monitors = request(socket, "j/monitors").ok()?;
-    window_from(&clients, &monitors, pid)
+fn query(socket: &Path, pid: u32) -> Vec<Window> {
+    let answers = request(socket, "j/clients").and_then(|c| Ok((c, request(socket, "j/monitors")?)));
+    answers.map_or_else(|_| Vec::new(), |(c, m)| windows_from(&c, &m, pid))
 }
 
 /// The listener thread: ask, wait for an event (or the refresh time), ask again; ends when the provider is
@@ -315,7 +326,7 @@ fn listen(shared: &Shared, request_socket: &Path, events: UnixStream, pid: u32, 
     let mut line = Vec::new();
     loop {
         let answer = query(request_socket, pid);
-        let floating = answer.as_ref().is_some_and(|w| w.floating);
+        let floating = answer.iter().any(|w| w.floating);
         if shared.set(answer) {
             wake();
         }
@@ -327,7 +338,7 @@ fn listen(shared: &Shared, request_socket: &Path, events: UnixStream, pid: u32, 
             break;
         }
     }
-    if shared.set(None) {
+    if shared.set(Vec::new()) {
         wake();
     }
 }
@@ -341,7 +352,7 @@ fn wait_for_event(
     if reader.get_ref().set_read_timeout(Some(timeout)).is_err() {
         return false;
     }
-    // What the event says does not matter: anything may have moved the window.
+    // What the event says does not matter: anything may have moved a window.
     match read_event(reader, line, EVENT_LINE_BYTES_MAX) {
         Ok(0) => false,
         Ok(_) => true,
@@ -380,29 +391,42 @@ fn workspace_id(value: &Value, key: &str) -> Option<i64> {
     value.get(key)?.get("id")?.as_i64()
 }
 
-/// The place of the window of process `pid` from the answers to `j/clients` and `j/monitors`. With several
-/// windows of the process, the one focused last, a hidden tab of a group only when there is no other.
-pub(crate) fn window_from(clients: &str, monitors: &str, pid: u32) -> Option<Window> {
-    let clients: Value = serde_json::from_str(clients).ok()?;
-    let monitors: Value = serde_json::from_str(monitors).ok()?;
-    let flag = |c: &Value, key: &str| c.get(key).and_then(Value::as_bool);
-    let client = clients
-        .as_array()?
+fn flag(value: &Value, key: &str) -> Option<bool> {
+    value.get(key).and_then(Value::as_bool)
+}
+
+fn text(value: &Value, key: &str) -> Option<String> {
+    value.get(key).and_then(Value::as_str).map(str::to_owned)
+}
+
+/// The mapped windows of process `pid` from the answers to `j/clients` and `j/monitors`: focused last first, the
+/// hidden tabs of groups at the end. Empty when an answer makes no sense.
+pub(crate) fn windows_from(clients: &str, monitors: &str, pid: u32) -> Vec<Window> {
+    let parse = |answer: &str| match serde_json::from_str(answer) {
+        Ok(Value::Array(list)) => list,
+        _ => Vec::new(),
+    };
+    let (clients, monitors) = (parse(clients), parse(monitors));
+    let mut ours: Vec<&Value> = clients
         .iter()
         .filter(|c| c.get("pid").and_then(Value::as_u64) == Some(u64::from(pid)))
         .filter(|c| flag(c, "mapped") != Some(false))
-        .min_by_key(|c| {
-            let focus = c
-                .get("focusHistoryID")
-                .and_then(Value::as_i64)
-                .unwrap_or(i64::MAX);
-            (flag(c, "hidden") == Some(true), focus)
-        })?;
+        .collect();
+    ours.sort_by_key(|c| {
+        let focus = c.get("focusHistoryID").and_then(Value::as_i64);
+        (flag(c, "hidden") == Some(true), focus.unwrap_or(i64::MAX))
+    });
+    ours.iter()
+        .filter_map(|client| window_of(client, &monitors))
+        .collect()
+}
+
+/// The window `client` tells of, on its monitor among `monitors`.
+fn window_of(client: &Value, monitors: &[Value]) -> Option<Window> {
     let at = pair(client, "at")?;
     let size = pair(client, "size")?;
     let monitor_id = client.get("monitor")?.as_i64()?;
     let monitor = monitors
-        .as_array()?
         .iter()
         .find(|m| m.get("id").and_then(Value::as_i64) == Some(monitor_id))?;
     let origin = [number(monitor, "x")?, number(monitor, "y")?];
@@ -434,13 +458,12 @@ pub(crate) fn window_from(clients: &str, monitors: &str, pid: u32) -> Option<Win
         && flag(monitor, "disabled") != Some(true);
     let focused = shown && client.get("focusHistoryID").and_then(Value::as_i64) == Some(0);
     Some(Window {
+        address: text(client, "address").unwrap_or_default(),
+        title: text(client, "title").unwrap_or_default(),
         at: [at[0] - origin[0], at[1] - origin[1]],
         size,
         monitor: logical,
-        output: monitor
-            .get("name")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+        output: text(monitor, "name"),
         floating: flag(client, "floating") == Some(true),
         shown,
         focused,
@@ -492,6 +515,88 @@ mod tests {
               "floating": {floating}, "focusHistoryID": 1, "workspace": {{"id": 1}}}}
             ]"#
         )
+    }
+
+    fn window_from(clients: &str, monitors: &str, pid: u32) -> Option<Window> {
+        windows_from(clients, monitors, pid).into_iter().next()
+    }
+
+    /// Two windows of process 42, each on its workspace; the child had the focus last.
+    fn main_and_child(main_workspace: i64, child_workspace: i64) -> String {
+        format!(
+            r#"[
+            {{"address": "0xa", "title": "App", "pid": 42, "at": [0, 0], "size": [800, 600], "monitor": 0,
+              "mapped": true, "hidden": false, "floating": false, "focusHistoryID": 1,
+              "workspace": {{"id": {main_workspace}}}}},
+            {{"address": "0xb", "title": "App · Window 2", "pid": 42, "at": [900, 40], "size": [300, 200],
+              "monitor": 0, "mapped": true, "hidden": false, "floating": true, "focusHistoryID": 0,
+              "workspace": {{"id": {child_workspace}}}}}
+            ]"#
+        )
+    }
+
+    #[test]
+    fn every_window_of_the_process_is_listed_focused_last_first() {
+        let list = windows_from(&main_and_child(1, 1), &monitor(1, 0, true), 42);
+        let names: Vec<_> = list.iter().map(|w| (&*w.address, &*w.title)).collect();
+        assert_eq!(names, [("0xb", "App · Window 2"), ("0xa", "App")]);
+        assert_eq!(list[0].at, [900.0, 40.0]);
+        assert_eq!(list[1].at, [0.0, 0.0]);
+
+        let places: Vec<_> = windows_from(&clients(200, false), MONITORS, 42)
+            .iter()
+            .map(|w| w.at[0])
+            .collect();
+        assert_eq!(places, [200.0, 900.0, 5.0], "the hidden tab comes last");
+    }
+
+    /// OS-5: the app is shown while any of its windows is, whichever had the focus last.
+    #[test]
+    fn the_app_is_shown_while_any_window_is() {
+        let desktop = |clients: &str, active| {
+            let d = desktop_of(&windows_from(clients, &monitor(active, 0, true), 42));
+            d.map(|d| (d.shown, d.focused))
+        };
+        assert_eq!(
+            desktop(&main_and_child(1, 2), 1),
+            Some((true, false)),
+            "the child focused last is hidden, the main window is not"
+        );
+        assert_eq!(
+            desktop(&main_and_child(1, 2), 2),
+            Some((true, true)),
+            "the main window is hidden, the child is not"
+        );
+        assert_eq!(desktop(&main_and_child(1, 2), 3), Some((false, false)));
+        assert_eq!(desktop("[]", 1), None, "no window: unknown, not hidden");
+    }
+
+    /// OS-5: a second window shown beside one in view is no return.
+    #[test]
+    fn the_hook_runs_when_the_first_window_comes_back() {
+        let shared = Shared::default();
+        let runs = Arc::new(AtomicI32::new(0));
+        let count = Arc::clone(&runs);
+        let hook: OnShown = Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+        });
+        *shared.on_shown.lock().expect("free") = Some(hook);
+        for (active, main, child, expected) in [
+            (3, 1, 2, 0),
+            (1, 1, 2, 1),
+            (1, 1, 1, 1),
+            (1, 2, 1, 1),
+            (3, 2, 1, 1),
+            (1, 2, 1, 2),
+        ] {
+            let list = windows_from(&main_and_child(main, child), &monitor(active, 0, true), 42);
+            assert!(shared.set(list), "each step changes something");
+            assert_eq!(
+                runs.load(Ordering::Relaxed),
+                expected,
+                "workspace {active} shown, windows on {main} and {child}"
+            );
+        }
     }
 
     #[test]

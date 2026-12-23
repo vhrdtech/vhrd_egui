@@ -2,6 +2,7 @@
 //! frame's batches packed into one write per buffer, and the draws of each batch in egui's render pass.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use egui::mutex::Mutex;
 use egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor, wgpu};
@@ -45,6 +46,9 @@ struct Staging {
     moves: Vec<u8>,
 }
 
+/// The number of the next renderer. One count for all windows, whose batches go from one renderer to another.
+static NEXT_RENDERER: AtomicU64 = AtomicU64::new(0);
+
 /// Bytes of one paint's offset as the shaders read it (`Moved`): a vec4, its first two the offset in points.
 const MOVE_BYTES: u64 = 16;
 
@@ -70,8 +74,11 @@ pub(crate) struct Renderer {
     /// The offsets of the frame's moved paints, slot 0 all zero for every plain paint.
     moves: GrowBuffer,
     staging: Staging,
+    /// The batches queued since the last upload.
     pending: Vec<Arc<Mutex<Shared>>>,
-    /// The frame being prepared or drawn; a batch queued in it carries the same number.
+    /// This renderer among those of all windows.
+    id: u64,
+    /// The frame being prepared or drawn, counted by each renderer for itself.
     frame: u64,
     /// The frame's batches are on the GPU; the next prepare starts a new frame.
     uploaded: bool,
@@ -279,6 +286,7 @@ impl Renderer {
             moves,
             staging: Staging::default(),
             pending: Vec::new(),
+            id: NEXT_RENDERER.fetch_add(1, Ordering::Relaxed),
             frame: 0,
             uploaded: true,
             stats: FrameStats::default(),
@@ -347,19 +355,15 @@ impl Renderer {
         if self.uploaded {
             self.uploaded = false;
             self.frame += 1;
-            self.pending.clear();
             self.stats = FrameStats::default();
             self.screen.write(queue, screen, self.target.is_linear());
             self.stats.upload_bytes = ScreenUniform::bytes();
         }
         // wgpu's write above is its own work, not counted
         let before = allocations();
-        let mut s = shared.lock();
-        if s.frame != self.frame {
-            s.frame = self.frame;
+        if shared.lock().queue(self.id, self.frame) {
             self.pending.push(shared.clone());
         }
-        drop(s);
         self.count_allocations(before);
     }
 
@@ -376,12 +380,16 @@ impl Renderer {
         st.moves.resize(move_stride, 0);
         for shared in &self.pending {
             let mut s = shared.lock();
-            s.placed = Placed {
+            let placed = Placed {
                 shapes: st.shapes.len() as u64,
                 columns: st.columns.len() as u64,
                 runs: st.runs.len() as u64,
                 moves: (st.moves.len() / move_stride) as u64,
             };
+            // painted anew by another window since it was queued here: it left this one
+            if !s.place(self.id, self.frame, placed) {
+                continue;
+            }
             for m in s.moves.iter().skip(1) {
                 let at = st.moves.len();
                 st.moves
@@ -427,6 +435,8 @@ impl Renderer {
         self.stats.upload_bytes +=
             (st.shapes.len() + st.columns.len() + st.runs.len() + moved) as u64;
         self.uploaded = true;
+        // a batch that leaves for another window is not kept here
+        self.pending.clear();
         self.last_stats = self.stats;
     }
 
@@ -501,6 +511,9 @@ impl Renderer {
     }
 }
 
+/// In the callback resources of a renderer without ve_gpu once the log says so.
+struct ToldMissing;
+
 /// A batch's paint callback: queues the batch in prepare, uploads the frame's batches in the first finish, draws
 /// the batch in paint, moved by the offset of its paint (0 the plain one, see [`Shared::moves`]).
 pub(crate) struct BatchCallback(pub(crate) Arc<Mutex<Shared>>, pub(crate) u32);
@@ -516,6 +529,9 @@ impl CallbackTrait for BatchCallback {
     ) -> Vec<wgpu::CommandBuffer> {
         if let Some(r) = resources.get_mut::<Renderer>() {
             r.queue(queue, screen, &self.0);
+        } else if resources.get::<ToldMissing>().is_none() {
+            resources.insert(ToldMissing);
+            log::warn!("a ve_gpu::Batch draws nothing in a window where ve_gpu::install was not called");
         }
         Vec::new()
     }
@@ -545,10 +561,13 @@ impl CallbackTrait for BatchCallback {
             return;
         };
         let s = self.0.lock();
-        if s.frame != r.frame || !r.uploaded || self.1 as usize >= s.moves.len() {
+        if !r.uploaded || self.1 as usize >= s.moves.len() {
             return;
         }
-        let Some(moved) = r.move_offset(&s.placed, self.1) else {
+        let Some(placed) = s.placed(r.id, r.frame) else {
+            return;
+        };
+        let Some(moved) = r.move_offset(&placed, self.1) else {
             return;
         };
         let [w, h] = info.screen_size_px;
@@ -556,10 +575,10 @@ impl CallbackTrait for BatchCallback {
         pass.set_bind_group(0, r.screen.group(), &[]);
         for item in &s.data.items {
             match item {
-                Item::Shapes(range) => r.draw_shapes(pass, (&s.placed, moved), range),
+                Item::Shapes(range) => r.draw_shapes(pass, (&placed, moved), range),
                 Item::Columns(k) => {
                     if let Some(run) = s.data.runs.get(*k as usize) {
-                        r.draw_run(pass, (&s.placed, moved), *k, run);
+                        r.draw_run(pass, (&placed, moved), *k, run);
                     }
                 }
             }

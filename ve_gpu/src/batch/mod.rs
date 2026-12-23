@@ -97,6 +97,9 @@ impl BatchData {
 /// ui.painter().add(batch.paint(rect));
 /// # }
 /// ```
+///
+/// A batch may be painted in one window and then in another: it is uploaded where it is painted. Each of them needs
+/// [`crate::install`], else the batch draws nothing there and the log says so once.
 pub struct Batch {
     data: BatchData,
     /// The clip of shapes and runs added from now on.
@@ -108,14 +111,57 @@ pub struct Batch {
     callbacks: Vec<RetainedCallback>,
 }
 
-/// What the callback reads: the batch as last painted, where the renderer placed it, and the frame it was queued in.
+/// What the callback reads: the batch as last painted, and where each window's renderer placed it.
 #[derive(Debug, Default)]
 pub(crate) struct Shared {
     pub(crate) data: BatchData,
     /// The offset of each paint of the batch, points: 0 for [`Batch::paint`], then one per [`Batch::paint_moved`].
     pub(crate) moves: Vec<[f32; 2]>,
-    pub(crate) placed: Placed,
-    pub(crate) frame: u64,
+    /// One per renderer that queued the batch since it was last painted: two only while the batch moves to another
+    /// window and the old one still draws its last frame.
+    spots: Vec<Spot>,
+}
+
+/// A batch's place in the frame of one renderer.
+#[derive(Clone, Copy, Debug)]
+struct Spot {
+    renderer: u64,
+    frame: u64,
+    placed: Placed,
+}
+
+impl Shared {
+    /// Takes the batch into `frame` of `renderer`; `false`: it is in already.
+    pub(crate) fn queue(&mut self, renderer: u64, frame: u64) -> bool {
+        let spot = Spot {
+            renderer,
+            frame,
+            placed: Placed::default(),
+        };
+        match self.spots.iter_mut().find(|s| s.renderer == renderer) {
+            Some(s) if s.frame == frame => return false,
+            Some(s) => *s = spot,
+            None => self.spots.push(spot),
+        }
+        true
+    }
+
+    /// Where the batch is in `frame` of `renderer`; `None`: not queued there, or painted anew since, so what that
+    /// renderer has of it no longer fits [`Self::data`].
+    pub(crate) fn placed(&self, renderer: u64, frame: u64) -> Option<Placed> {
+        let spot = self.spots.iter().find(|s| s.renderer == renderer)?;
+        (spot.frame == frame).then_some(spot.placed)
+    }
+
+    /// Notes where `renderer` put the batch in `frame`; `false`: the batch is not in that frame.
+    pub(crate) fn place(&mut self, renderer: u64, frame: u64, placed: Placed) -> bool {
+        let spot = self.spots.iter_mut().find(|s| s.renderer == renderer);
+        let Some(spot) = spot.filter(|s| s.frame == frame) else {
+            return false;
+        };
+        spot.placed = placed;
+        true
+    }
 }
 
 /// Where a batch's data landed in the renderer's buffers this frame, bytes.
@@ -291,6 +337,8 @@ impl Batch {
         s.data.copy_from(&self.data);
         s.moves.clear();
         s.moves.extend_from_slice(&self.moves);
+        // another window may still draw what it had
+        s.spots.clear();
     }
 
     fn push(&mut self, shape: Option<ShapeInstance>) {
@@ -301,5 +349,31 @@ impl Batch {
             Some(Item::Shapes(r)) if r.end == k => r.end = k + 1,
             _ => self.data.items.push(Item::Shapes(k..k + 1)),
         }
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use crate::headless::{Headless, HeadlessOptions};
+
+    #[test]
+    fn a_window_lets_go_of_a_batch_once_it_is_uploaded() {
+        let mut window = Headless::new(HeadlessOptions::default()).expect("a wgpu adapter");
+        let mut batch = Batch::new();
+        batch.rect(
+            Rect::from_min_size(Pos2::ZERO, Vec2::splat(8.0)),
+            &RectStyle::filled(Color32::RED),
+        );
+        window
+            .frame(&egui::Context::default(), |ui| {
+                ui.painter().add(batch.paint(ui.max_rect()));
+            })
+            .expect("a frame");
+        assert_eq!(
+            Arc::strong_count(&batch.shared),
+            2,
+            "the batch and its own callback"
+        );
     }
 }
