@@ -498,21 +498,25 @@ pub(crate) fn open_view_in(
     parent: Option<TileId>,
     viewport: ViewportSlot,
 ) {
-    let open = desk
-        .widgets
-        .iter()
-        .find(|s| s.widget.app_view() == Some(key))
-        .map(|s| (s.id, s.frame.placement));
-    let Some((id, placement)) = open else {
+    if !reveal_in(desk, |w| w.app_view() == Some(key)) {
         open_in(desk, View::boxed(key), parent, viewport);
-        return;
+    }
+}
+
+/// Makes the tab of the first widget of `desk` that `matches` the active one of its tile; one that floats or is
+/// alone in its OS window stays as it is. Whether there is such a widget.
+pub(crate) fn reveal_in(desk: &mut Desk, matches: impl Fn(&dyn ve_widget::Widget) -> bool) -> bool {
+    let found = desk.widgets.iter().find(|s| matches(s.widget.as_ref()));
+    let Some((id, placement)) = found.map(|s| (s.id, s.frame.placement)) else {
+        return false;
     };
     if placement.floating || placement.alone {
-        return;
+        return true;
     }
     if let Some(tree) = tree_of(desk, placement.viewport) {
         tree.make_active(|_, tile| matches!(tile, egui_tiles::Tile::Pane(p) if *p == id));
     }
+    true
 }
 
 /// The tile tree of an OS window of `desk`, while it has one.

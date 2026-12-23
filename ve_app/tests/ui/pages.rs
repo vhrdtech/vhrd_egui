@@ -5,7 +5,7 @@ use egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_app::ve_shell::{Load, MemoryStorage, Tab};
-use ve_app::{Layout, Shell, ShellOptions, Slots, ViewInfo, Views};
+use ve_app::{Layout, Revealed, Shell, ShellOptions, Slots, ViewInfo, Views};
 use ve_theme::icons;
 use ve_widget::context::Context;
 
@@ -22,6 +22,12 @@ const VIEWS: &[ViewInfo] = &[
         key: "beta",
         title: "Beta",
         about: "The log page's view",
+        group_path: "",
+    },
+    ViewInfo {
+        key: "gamma",
+        title: "Gamma",
+        about: "Behind the log page's view",
         group_path: "",
     },
 ];
@@ -72,7 +78,11 @@ fn places(shell: &Shell) -> Vec<Tab> {
 }
 
 fn harness(load: Option<MemoryStorage>) -> Harness<'static, Host> {
-    let mut options = Some(options());
+    harness_with(options(), load)
+}
+
+fn harness_with(options: ShellOptions, load: Option<MemoryStorage>) -> Harness<'static, Host> {
+    let mut options = Some(options);
     let mut h = Harness::builder()
         .with_size(vec2(1100.0, 600.0))
         .build_ui_state(
@@ -163,4 +173,52 @@ fn pages_are_saved_and_restored_with_their_tiles() {
     assert!(shown(&h, "Nothing on log yet"), "still empty");
     go(&mut h, "Scope");
     assert!(shown(&h, "alpha body"), "the other page kept its view");
+}
+
+/// The scope page in front; the log page seen, its Gamma behind Beta.
+fn gamma_behind() -> Harness<'static, Host> {
+    let options = options().page_layout("log", || {
+        Layout::Tabs(vec![Layout::View("beta"), Layout::View("gamma")])
+    });
+    let mut h = harness_with(options, None);
+    go(&mut h, "Log");
+    assert!(shown(&h, "beta body") && !shown(&h, "gamma body"), "behind");
+    go(&mut h, "Scope");
+    h
+}
+
+fn reveal(h: &mut Harness<'_, Host>, view: &str) -> Option<Revealed> {
+    let shell = h.state_mut().shell.as_mut().expect("built");
+    shell.reveal_widget(|w| w.app_view() == Some(view))
+}
+
+/// A message's link leads to a widget behind another tab, on another page (WID-21).
+#[test]
+fn a_widget_behind_a_tab_of_another_page_is_revealed() {
+    let mut h = gamma_behind();
+    let found = reveal(&mut h, "gamma").expect("open");
+    assert_eq!((found.owner.as_str(), found.page.as_str()), ("", "log"));
+    h.run();
+    assert!(shown(&h, "alpha body"), "the page is the app's to change");
+
+    let shell = h.state_mut().shell.as_mut().expect("built");
+    shell.chrome_mut().pick_place(found.page);
+    h.run();
+    assert!(
+        shown(&h, "gamma body") && !shown(&h, "beta body"),
+        "in front"
+    );
+    assert_eq!(reveal(&mut h, "delta"), None, "not open anywhere");
+}
+
+/// The owner in front comes first; a widget only another owner has open names that owner (WID-21).
+#[test]
+fn a_widget_of_another_owner_is_revealed_with_its_owner() {
+    let mut h = gamma_behind();
+    let shell = h.state_mut().shell.as_mut().expect("built");
+    shell.show_owner("q");
+    h.run();
+    let owner = |found: Option<Revealed>| found.map(|r| r.owner);
+    assert_eq!(owner(reveal(&mut h, "alpha")).as_deref(), Some("q"));
+    assert_eq!(owner(reveal(&mut h, "gamma")).as_deref(), Some(""));
 }

@@ -407,6 +407,13 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     says it after a start. `Shell::owners` lists the layouts kept, `Shell::close_owner` closes and forgets one.
   - Code: `ve_app/src/state.rs` (`Desks`, `Page`), `ve_app/src/body.rs`, `ve_app/src/lib.rs`. Tests:
     `ve_app/tests/ui/desks.rs`.
+- ✅ **WID-21 reveal-widget**: a message's link leads to a widget that is open behind another tab, on another page or
+  of another owner.
+  - `Shell::reveal_widget(matches)` makes the tab of the first widget that matches the active one of its tile and
+    returns the `Revealed` owner and page; the app shows them with `show_owner` and `pick_place`.
+  - Searched in order: the page shown, the other pages of the owner in front, the other owners.
+  - A floating widget, or one alone in its OS window, stays where it is.
+  - Code: `ve_app/src/lib.rs`, `ve_app/src/body.rs` (`reveal_in`). Tests: `ve_app/tests/ui/pages.rs`.
 
 ## Dashboard building blocks (`DASH`)
 

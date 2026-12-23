@@ -280,6 +280,15 @@ fn with_context(ui: Option<UiFn>, cx: &Context) -> Option<ve_shell::UiFn> {
     Some(Box::new(move |u: &mut Ui| ui(u, &cx)))
 }
 
+/// Where [`Shell::reveal_widget`] found the widget.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Revealed {
+    /// The owner whose layout holds it, for [`Shell::show_owner`].
+    pub owner: String,
+    /// The page that holds it, a place of [`Slots::nav`]; empty in an app without pages.
+    pub page: String,
+}
+
 /// The app shell: `ve_shell`'s chrome with tiles of widgets. Implements [`eframe::App`]; apps with more around it
 /// call [`Shell::show`] (or [`Shell::ui`]) themselves.
 pub struct Shell {
@@ -445,6 +454,26 @@ impl Shell {
     /// bring its tab forward when it is open there.
     pub fn open_view(&mut self, key: &str) {
         body::open_view_in(self.desk(), key, None, ViewportSlot::MAIN);
+    }
+
+    /// Bring forward the tab of the first open widget that `matches` (WID-21), such as the one a message links to:
+    /// it becomes the active tab of its tile. Returns the desk that holds it, for the app to show:
+    /// [`Self::show_owner`] and [`ve_shell::Shell::pick_place`]; `None` when no open widget matches.
+    ///
+    /// The page shown is searched first, then the other pages of the owner in front, then the other owners. A widget
+    /// that floats or is alone in its OS window stays where it is.
+    pub fn reveal_widget(&mut self, matches: impl Fn(&dyn Widget) -> bool) -> Option<Revealed> {
+        let mut pages = self.state.desks.pages();
+        // Stable: false sorts first, the rest keeps its order.
+        pages.sort_by_key(|p| (p.owner != self.page.owner, p.id != self.page.id));
+        let found = pages.into_iter().find(|page| {
+            let desk = self.state.desks.get_mut(page);
+            desk.is_some_and(|desk| body::reveal_in(desk, &matches))
+        })?;
+        Some(Revealed {
+            owner: found.owner,
+            page: found.id,
+        })
     }
 
     /// Whether the app's view `key` is open on the page shown: in a tile, floating or in another OS window.
