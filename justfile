@@ -98,7 +98,7 @@ install:
 
 # Open the demo of every crate: just demo [--page NAME] [--socket PATH] (`just demo --help` lists the pages)
 demo *args:
-    cargo run -p ve_demo -- {{args}}
+    cargo run --release -p ve_demo -- {{args}}
 
 # Generate an app from the template: just new NAME [DIR]
 new NAME DIR=".":
