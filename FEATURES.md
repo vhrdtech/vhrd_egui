@@ -1434,6 +1434,11 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Marks of a pick, links and the text cursor take `primary`. A desktop accent leaves the ring neutral, 3:1 on every
     ground.
   - Code: `ve_theme/src/focus.rs`. Tests: `ve_theme/tests/ui/focus.rs`, `a_field_with_the_keyboard_has_a_neutral_edge`.
+- ✅ **THM-66 slider-by-its-handle**: a control of fixed steps moves only when its handle is dragged, or by the keys.
+  - `StopSlider`: a press on the rail does nothing. The value beside it opens the list of its stops, one click for any.
+    `stops_off` turns single stops off in that list, each with its reason.
+  - `LevelBar`: the names under the scale are what a click picks; the scale itself takes no press.
+  - Code: `ve_theme/src/menu/stop_slider.rs`, `drop_down.rs`, `color_map.rs`. Tests: `ve_demo/tests/it/menus.rs`.
 
 ## Widget frame (`FRM`)
 

@@ -3,8 +3,8 @@
 use std::ops::RangeInclusive;
 
 use egui::{
-    Align2, EventFilter, Id, Key, Rect, Response, Sense, StrokeKind, Ui, Vec2, Widget, WidgetInfo,
-    WidgetType, vec2,
+    Align2, CursorIcon, EventFilter, Id, Key, Rect, Response, Sense, StrokeKind, Ui, Vec2, Widget,
+    WidgetInfo, WidgetType, vec2,
 };
 
 use super::look::{Look, OFF_OPACITY};
@@ -44,6 +44,26 @@ pub(super) fn step_index(index: usize, steps: i32, count: usize) -> usize {
         index.saturating_add(by)
     };
     moved.min(count.saturating_sub(1))
+}
+
+/// The handle of the slider `r`, at `at`: where the pointer is across the screen while it drags the handle. A press on
+/// it gives the slider the keyboard and moves nothing.
+pub(super) fn drag_handle(ui: &Ui, r: &mut Response, at: Rect) -> Option<f32> {
+    // No stop of Tab: the slider is one.
+    let handle = ui
+        .interact(at, r.id.with("handle"), Sense::CLICK | Sense::DRAG)
+        .on_hover_cursor(CursorIcon::ResizeHorizontal);
+    // At the release too: egui takes the focus from what a click did not hit, and the handle lies over the slider.
+    if handle.is_pointer_button_down_on() || handle.clicked() {
+        r.request_focus();
+    }
+    let x = if handle.dragged() {
+        handle.interact_pointer_pos().map(|pos| pos.x)
+    } else {
+        None
+    };
+    *r |= handle;
+    x
 }
 
 /// Which way a step button goes.

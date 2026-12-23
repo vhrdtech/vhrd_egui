@@ -57,7 +57,7 @@ fn the_ring_is_there_for_the_keyboard_only() {
 fn tab_shows_the_ring() {
     for theme in [Theme::Dark, Theme::Light] {
         let mut h = harness(theme, 0, slider);
-        for name in ["FFT size", "Fit"] {
+        for name in ["FFT size", "FFT size: 256", "Fit"] {
             h.key_press(Key::Tab);
             h.run();
             assert!(h.get_by_label(name).accesskit_node().is_focused(), "{name}");

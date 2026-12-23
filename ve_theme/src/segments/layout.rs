@@ -11,7 +11,7 @@ pub(super) const LINE: f32 = 1.0;
 /// Room between a picture, a text and a caret.
 pub(super) const GAP: f32 = 5.0;
 /// A caret's side.
-pub(super) const CARET: f32 = 8.0;
+pub(super) const CARET: f32 = super::picture::CARET_SIDE;
 
 /// The measures of a [`SegmentSize`].
 #[derive(Clone, Copy, Debug)]

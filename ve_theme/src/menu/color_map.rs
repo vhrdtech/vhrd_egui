@@ -1,13 +1,13 @@
 //! [`ColorMapRow`]: one colour map out of a few; [`LevelBar`]: how far down the map reaches.
 
 use egui::{
-    Align2, CursorIcon, Rect, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo,
-    WidgetType, pos2, vec2,
+    Align2, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo, WidgetType,
+    pos2, vec2,
 };
 
 use super::look::Look;
 use super::say::{Say, says};
-use super::steps::{arrow_steps, step_index};
+use super::steps::{arrow_steps, drag_handle, step_index};
 use crate::paint::{self, ColorRamp as _, Gradient};
 
 const ROW_HEIGHT: f32 = 20.0;
@@ -25,6 +25,8 @@ const SCALE_HEIGHT: f32 = 9.0;
 /// The names under the scale start here, points.
 const NAME_TOP: f32 = 13.0;
 const HANDLE: egui::Vec2 = vec2(5.0, 15.0);
+/// How far beside the thin handle a press still takes it, points.
+const HANDLE_REACH: f32 = 3.0;
 /// The nearest a name's middle comes to the scale's left end, points.
 const NAME_INSET: f32 = 8.0;
 
@@ -147,7 +149,8 @@ impl Level {
 }
 
 /// Where a colour map starts on a scale of levels: left of the handle everything has the map's first colour, right of
-/// it the map runs to its last. Drag the handle, click a stop, or use the arrow keys.
+/// it the map runs to its last. Drag the handle, click a stop's name, or use the arrow keys; a press on the scale moves
+/// nothing.
 #[must_use = "pass it to ui.add()"]
 pub struct LevelBar<'a> {
     name: String,
@@ -197,13 +200,39 @@ impl<'a> LevelBar<'a> {
         (0..self.levels.len()).min_by(|a, b| far(a).total_cmp(&far(b)))
     }
 
+    /// Where the picked level stands on the scale.
+    fn low(&self) -> f32 {
+        self.levels.get(*self.pick).map_or(0.0, |l| l.at)
+    }
+
+    /// The level whose name under the scale was clicked. The arrow keys reach them all, so none is a stop of Tab.
+    fn name_clicked(&self, ui: &Ui, rect: Rect, id: Id) -> Option<usize> {
+        let mut clicked = None;
+        for (i, level) in self.levels.iter().enumerate() {
+            let top = name_at(rect, level.at);
+            let height = rect.bottom() - top.y;
+            let at = Rect::from_min_size(
+                pos2(top.x - NAME_INSET, top.y),
+                vec2(2.0 * NAME_INSET, height),
+            );
+            let r = ui.interact(at, id.with(("level", i)), Sense::CLICK);
+            if r.clicked() {
+                clicked = Some(i);
+            }
+            r.widget_info(|| {
+                WidgetInfo::selected(WidgetType::RadioButton, true, i == *self.pick, &level.name)
+            });
+        }
+        clicked
+    }
+
     fn paint(&self, look: &Look, p: &egui::Painter, rect: Rect, on: bool) {
         let scale = Rect::from_min_size(
             pos2(rect.left(), rect.top() + SCALE_TOP),
             vec2(rect.width(), SCALE_HEIGHT),
         );
         let x_of = |at: f32| scale.left() + scale.width() * at;
-        let low = self.levels.get(*self.pick).map_or(0.0, |l| l.at);
+        let low = self.low();
         let radius = look.tokens.radius.s;
         // The low part first and whole, the map over it from the handle on.
         p.rect_filled(scale, radius, self.map.at(0.0));
@@ -218,10 +247,7 @@ impl<'a> LevelBar<'a> {
             } else {
                 look.muted
             };
-            let at = pos2(
-                x_of(level.at).max(rect.left() + NAME_INSET),
-                rect.top() + NAME_TOP,
-            );
+            let at = name_at(rect, level.at);
             p.text(at, Align2::CENTER_TOP, &level.name, font.clone(), ink);
         }
         p.text(
@@ -231,9 +257,8 @@ impl<'a> LevelBar<'a> {
             font,
             look.muted,
         );
-        let handle = Rect::from_min_size(pos2(x_of(low) - HANDLE.x * 0.5, rect.top()), HANDLE);
         p.rect(
-            handle,
+            handle_rect(rect, low),
             radius,
             if on { look.ink } else { look.muted },
             look.thin(look.tokens.colors.surface),
@@ -242,17 +267,34 @@ impl<'a> LevelBar<'a> {
     }
 }
 
+/// The handle of a [`LevelBar`] at `rect`, for a level at `at` on its scale.
+fn handle_rect(rect: Rect, at: f32) -> Rect {
+    let x = rect.left() + rect.width() * at;
+    Rect::from_min_size(pos2(x - HANDLE.x * 0.5, rect.top()), HANDLE)
+}
+
+/// The top middle of the name of a level at `at` on the scale.
+fn name_at(rect: Rect, at: f32) -> egui::Pos2 {
+    let x = rect.left() + rect.width() * at;
+    pos2(x.max(rect.left() + NAME_INSET), rect.top() + NAME_TOP)
+}
+
 impl Widget for LevelBar<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let look = Look::of(ui);
         let (id, rect) = ui.allocate_space(vec2(ui.available_width(), LEVEL_HEIGHT));
-        let mut part = self.say.place(ui, rect, id, Sense::click_and_drag());
+        let sense = Sense::focusable_noninteractive();
+        let mut part = self.say.place(ui, rect, id, sense);
         let before = *self.pick;
         if part.on {
-            if let Some(pos) = part.r.interact_pointer_pos() {
-                part.r.request_focus();
-                let at = (pos.x - rect.left()) / rect.width().max(1.0);
+            let handle = handle_rect(rect, self.low()).expand2(vec2(HANDLE_REACH, 0.0));
+            if let Some(x) = drag_handle(ui, &mut part.r, handle) {
+                let at = (x - rect.left()) / rect.width().max(1.0);
                 *self.pick = self.nearest(at).unwrap_or(before);
+            }
+            if let Some(i) = self.name_clicked(ui, rect, id) {
+                part.r.request_focus();
+                *self.pick = i;
             }
             let steps = arrow_steps(ui, &part.r);
             let order = self.order();
@@ -272,11 +314,6 @@ impl Widget for LevelBar<'_> {
             info.current_text_value = self.levels.get(*self.pick).map(|l| l.name.clone());
             info
         });
-        let r = if part.on {
-            part.r.on_hover_cursor(CursorIcon::ResizeHorizontal)
-        } else {
-            part.r
-        };
-        self.say.on(r, &self.name)
+        self.say.on(part.r, &self.name)
     }
 }
