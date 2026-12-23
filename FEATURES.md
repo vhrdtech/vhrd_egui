@@ -88,12 +88,13 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - A generated app has ve_basics (build info, labels, hover link, startup guard, app menu), ve_native, ve_theme,
     app id, icon, `.desktop` file and `just install`, `build.rs` and `--version`, egui_kittest tests with a wgpu
     snapshot, a justfile and AGENTS / FEATURES / CHANGELOG skeletons.
-  - Comes back from swap: `ResumeGuard` in `App::logic`, content through `resume::part`, a trim after a long hide
+  - It starts with `ve_native::run_windows`, its `App` is a `WindowApp` (PLT-25).
+  - Comes back from swap: `ResumeGuard` in `WindowApp::logic`, content through `resume::part`, a trim after a long hide
     (`templates/src/app.rs.j2`; CHR-32, BAS-13).
   - `ve_app.json` records the template version and commit, the answers, upgrades, rejected changes and nuances,
     for upgrades and adoption.
   - Tests: unit tests in `ve_template/src/` (`every_template_renders`, `names_are_validated`,
-    `record_round_trips`); a generated app must pass `just lint && just test` (SKILL.md "Maintaining the
+    `record_round_trips`, `an_app_starts_on_windows_that_do_not_wait`); a generated app must pass `just lint && just test` (SKILL.md "Maintaining the
     template").
   - Missing: `--layout shell` on `ve_app` (WID-8; `ve_template/src/generate.rs` still refuses it), a run of the
     Windows console output (PLT-6).
@@ -193,7 +194,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     group, with a light that is on once the page is made; the picked one fills the centre. The top bar and bottom
     bar pages drive the window's own bars; the side panels are the window's own two, the right one showing every
     row state. The tiles page is the
-    shell's own tiles of two small widgets (`pages/tiles.rs`), each tile under the frame-header tab bar (WID-14). A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
+    shell's own tiles of two small widgets (`pages/tiles/mod.rs`), each tile under the frame-header tab bar (WID-14). A page is made the first time it shows: the SpaceMouse pages open their socket then, the GPU pages
     take eframe's wgpu state. The shell owns theme, density and the panel; pages follow them. The top bar holds
     the one theme switch and the one command palette: no page draws its own.
   - `ve_demo --page NAME` starts at a page, `--socket PATH` points the SpaceMouse pages at another spacenavd,
@@ -228,15 +229,16 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   `zoom_delta` sees it as on macOS.
   - Cause: winit 0.30 makes a pinch event only on macOS and iOS. A Wayland compositor sends a pinch only through
     `zwp_pointer_gestures_v1`, and only to the client whose surface has the pointer, so a second connection gets none.
-  - `Pinch::start(cc)` binds the gestures and the seat's pointer on winit's own display (`Backend::from_foreign_display`,
+  - `Pinch::start(ctx, window)` takes eframe's `CreationContext` or a winit `Window`. It binds the gestures and the seat's pointer on winit's own display (`Backend::from_foreign_display`,
     the crate's one unsafe call), on an event queue a thread of its own reads; each step wakes the context.
     `Pinch::feed` adds the zoom since the last frame to the raw input. eframe keeps the display open while the app
     lives; the drop stops and joins the thread.
-  - `ve_app::Shell` starts it in `new` and feeds it from `raw_input_hook`; an app on `ve_shell` alone does both itself.
+  - Each window has a `Pinch` that keeps only the pinches over its own surface.
+  - `ve_app::Shell` starts and feeds it in each of its windows; an app on `ve_shell` alone does both itself.
   - Code: `ve_pinch/src/lib.rs`, `ve_pinch/src/wayland.rs`, `ve_app/src/lib.rs`. Tests: unit tests in `lib.rs`; in
     `wayland.rs` the reader binds on a display shared with the test's own connection, on the session's compositor
-    (skipped off Wayland).
-  - Left: X11 (XInput 2.4 gestures) feeds nothing. No test drives a real pinch.
+    (skipped off Wayland); `a_pinch_zooms_only_the_window_it_is_over`.
+  - Left: X11 (XInput 2.4 gestures) feeds nothing, and neither do the other windows that eframe draws. No test drives a real pinch.
 - ✅ **PLT-23 wasm-shell-app**: `ve_shell` and `ve_app` build for `wasm32-unknown-unknown`, so a web app runs on the
   shell.
   - Cause: `ve_theme::Look` (THM-18) and `omarchy_colors_path` were cfg'd off on wasm32, and `ve_shell` keeps a
@@ -287,7 +289,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - ✅ A window paints only on a redraw that winit let go after its last frame (`threads/pace.rs`). A paint before that
     can wait for the compositor while it holds the OpenGL context, and wgpu panics in another window after 1 s.
   - ✅ `ve_app::Shell` and `ve_frame::Dock` on it (WID-24, FRM-26).
-  - 📋 The demo on it. Until then its windows are drawn in the main one's frame.
+  - ✅ `ve_demo`, the examples of `ve_app` and the app template on it (WID-24, PLT-2).
   - ✅ `ve_native::render_state(ctx)`: the GPU of the window a context draws, for a widget that came from another one.
   - Tests: `ve_native_fixture` runs PLT-24's on each loop, and a slow neighbour, opening again, typing, pasting, a
     screen reader and a resize while hiding on threads.
@@ -486,9 +488,14 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     `ViewInfo::can_leave_main_window` tell an app the same for its own menus.
   - A busy widget keeps its window, and that window says why. At the app's end each window saves its own part.
   - The other windows take the main one's fonts, styles, tokens, theme and zoom (`ve_theme::copy_look`).
-  - 📋 Left: pinch, shortcuts, the frame readout and the recorder in other windows; the demo and the app template on it.
+  - The shell's keys work in every window and run in the main one, also while it is hidden: `Shell::take_fired`
+    (`ve_shell/src/shortcuts.rs`). The palette, Settings and About open in the main window.
+  - Each window has a frame recorder; the readout shows the focused window's, the stall log has all
+    (`ve_shell/src/window_frames.rs`, CHR-28).
+  - Hover partners light up across windows (`ve_basics::share_hover_links`); a trim's report counts every window.
+  - To try it: the tiles page of `ve_demo` (`ve_demo/src/pages/tiles/`), with a frame rate per widget and a slow one.
   - Code: `ve_app/src/windows.rs`. Tests: `ve_app/tests/ui/windows.rs`; on threads, with a slow widget in the second
-    window, `ve_native_fixture` (`src/shell.rs`).
+    window, `ve_native_fixture` (`src/shell.rs`); the demo: `ve_demo/tests/it/tiles.rs`, `app.rs`.
 - ✅ **WID-25 ask-before-close**: a widget can take its closing over and ask first, such as one whose work still runs.
   - `Widget::close_asked` is called by the X of its tile or tab, its menu's Close and its OS window's close button.
     `true`: it stays, its tab comes to the front, and it asks in its own `ui`. The app closes it with `Shell::retain`.
@@ -2540,6 +2547,8 @@ backdrop_playground`.
     monitors are assumed to show the same picture scaled to each (except hyprpaper's per-output lines); the monitor's
     physical pixel count is an estimate (the position provider's or the viewport's monitor size times
     `pixels_per_point`).
+  - The glass belongs to its context (`Glass::enter`) and finds its window on Hyprland by title (`OwnWindow` in
+    `ve_backdrop/src/position.rs`); of two with one title it takes the one focused last.
 - ✅ **BACK-3 backdrop-on-web**: `ve_backdrop` builds for the web: the shader on WebGPU, the CPU painter on WebGL2, and a
   still mode for hosts that repaint on data.
   - A web crate (PLT-9): only its `glass` feature is native (wallpaper files, Hyprland sockets), and it is cfg'd off on
@@ -2771,6 +2780,8 @@ app's footprint review, which shows STEP models and measures their faces.
     `snapshot_of_the_iso_view`); `tests/puck_calibration.rs` (a calibration through a fake spacenavd turns the view as
     its prompts said, SPM-9).
   - Not checked with a real SpaceMouse or on the web.
+  - `View3d::moved` takes the view to another window: the texture changes renderers, buffers and pipelines stay. Tests:
+    `ve_view3d/tests/windows.rs`.
 - ✅ **V3D-2 measure-dx-dy-dz**: between two picks, the offset along X, Y and Z, the distance, and what the two faces
   say.
   - `Measurement::between(a, b, scene)` gives the signed offsets, the distance and a `Relation`.
@@ -2849,6 +2860,8 @@ no app's types. First user: eventfull's lanes (event glyphs, series envelopes). 
     adapter, `every_scene_draws_within_webgl2_limits`), `tests/it/shaders.rs` (naga GLSL ES 3.0, no storage buffers),
     `tests/it/snapshots.rs` (each primitive in both themes and at 2 pixels a point),
     `ve_gpu_benchmarks/tests/it/main.rs` (`a_warm_frame_allocates_nothing`).
+  - A batch may move to another window: it keeps its place per renderer (`Shared::spots` in `ve_gpu/src/batch/mod.rs`).
+    Each window with a renderer of its own needs `ve_gpu::install`. Tests: `ve_gpu/tests/it/windows.rs`.
 - ✅ **GPU-3 range-columns**: `Batch::columns` draws a run of `Column`s, each a value's lowest, highest and mean, as
   band, edges and mean line.
   - `Column` (`along`, `min`, `max`, `mean`) mapped by `ColumnStyle`: a linear value map (`value_lo`, `value_hi` onto
@@ -2866,6 +2879,7 @@ no app's types. First user: eventfull's lanes (event glyphs, series envelopes). 
     (`Rgba16Float`), read back with `read_f32`.
   - Native only. Code: `ve_gpu/src/headless.rs`.
   - Tests: `tests/it/render.rs` (`a_float_target_reads_back_values_past_white`).
+  - `Headless::another_window`: a second egui renderer on the same device, for tests of moves between windows.
 - ✅ **GPU-5 columns-down-y**: a column run along y with values across x, for timelines with time down.
   - `ColumnStyle::axis` (`Axis::X`, `Axis::Y`); values across it (`ColumnStyle::across_lo`, `across_hi`), position along
     it `Column::along`.
@@ -3385,6 +3399,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/process.rs`, `ve_shell/src/perf.rs`, `ve_demo/src/main.rs` (`--stall-log`).
   - Tests: `ve_shell/src/perf.rs` (`process_tests`), `ve_shell/tests/it/body.rs`
     (`the_body_adds_debug_sections_and_runs_its_actions`), `ve_demo/tests/it/cli.rs`.
+  - The log has the slow frames of other OS windows with their titles; `Stall::seq` counts them by arrival.
 - ✅ **CHR-61 shell-calls-watch**: the shell shows the app's calls in flight and warns of slow frames with the calls
   started in them.
   - `ShellOptions::calls` takes the app's `im_promise::Runtime`. The Debug window's *Calls* section lists
@@ -4068,6 +4083,7 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
     egui context for presence and ve_backdrop's glass; it ends with its last handle (BAS-20).
   - Code: `ve_os/src/presence.rs`, `ve_os/src/hyprland.rs`. Tests: unit tests on a fake clock in `presence.rs`;
     `hyprland.rs` (`shown_follows_the_workspace_power_and_group`, a fake Hyprland that switches workspaces).
+  - `Hyprland::desktop` speaks for all windows of the process; `on_shown` runs when the first of them comes back.
 - ✅ **OS-6 memory-pressure**: PSI triggers on `/proc/pressure/memory` and the own cgroup's `memory.pressure`
   (`psi::Trigger`: `some 150000 2000000` by default, the file kept open), watched by a thread on `POLLPRI` that
   counts each edge and wakes the UI (`psi::Watcher::set_wake`).

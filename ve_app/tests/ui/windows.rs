@@ -384,7 +384,8 @@ impl Bench {
             .map(|n| n.rect().center())
             .find(|p| tab.contains(*p))
             .expect("the tab's close button");
-        self.h.click_at(close);
+        self.h.drag_at(close);
+        self.h.drop_at(close);
         self.h.run();
     }
 }

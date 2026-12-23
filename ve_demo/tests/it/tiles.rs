@@ -62,10 +62,8 @@ fn a_window_that_only_reacts_shows_no_rate() {
 
 #[test]
 fn the_loads_ui_sleeps_and_its_window_draws_on() {
-    let slow = Load {
-        sleep_ms: SLEEP_MAX_MS,
-        ..Load::default()
-    };
+    let mut slow = Load::default();
+    slow.sleep_ms = SLEEP_MAX_MS;
     let mut h = alone(slow, 3.0);
     let began = Instant::now();
     h.step();
@@ -80,10 +78,8 @@ fn the_loads_ui_sleeps_and_its_window_draws_on() {
 
 #[test]
 fn a_saved_sleep_over_the_limit_is_cut() {
-    let slow = Load {
-        sleep_ms: u64::MAX,
-        ..Load::default()
-    };
+    let mut slow = Load::default();
+    slow.sleep_ms = u64::MAX;
     let h = alone(slow, 0.1);
     assert_eq!(h.state().sleep_ms, SLEEP_MAX_MS);
 }

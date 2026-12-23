@@ -23,6 +23,19 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_theme`: `copy_look` gives an egui context the look of another (WID-24).
 - `ve_native`: feature `windows`, the windows' API without a renderer (PLT-25).
 - `ve_native::render_state` finds the GPU of a context's window, for a widget that moved there (PLT-25).
+- `ve_gpu`: a `Batch` drawn in another window is uploaded there and leaves the old one (PLT-25, GPU-2).
+- `ve_gpu`: `Headless::another_window`, a second egui renderer on the same device for tests (GPU-4).
+- `ve_view3d`: `View3d::moved` takes a view to another window with its scene, camera and selection (V3D-1).
+- `ve_os`: `Hyprland::windows` lists every window of the process; `Window` has `address` and `title` (OS-5).
+- `ve_app`: a trackpad pinch zooms in every OS window, only the one it is over (PLT-21).
+- `ve_app`: the shell's keys work in every OS window; palette, Settings and About open in the main one (WID-24).
+- `ve_native`: `WindowFrame::refresh_hz`, the refresh rate of the window's monitor (PLT-25).
+- `ve_shell`: `WindowRecorder` gives each OS window a frame recorder; readout and stall log name it (CHR-28).
+- `ve_basics`: `share_hover_links` lights hover partners across windows (WID-24).
+- `ve_app`: a trim's report counts what the other OS windows gave back (BAS-13).
+- `ve_shell`: `Shell::shortcuts` and `WindowShortcuts`, the shell's keys for another OS window (WID-24).
+- `ve_app`: `Shell::take_fired` returns actions fired from other windows while the main one is hidden (WID-24).
+- `ve_demo`'s tiles page: each widget shows its window's frame rate, *Sleep* makes the load slow, a 3D board (WID-24).
 
 ### Changed
 
@@ -36,7 +49,20 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `Shell::retain` takes a `Send + Sync + 'static` closure; other windows run it too (WID-24).
 - **Breaking:** app views stay in the main window; their menu entries for other OS windows are off with the reason (WID-24).
 - **Breaking:** `Applied::Opened`: the host opens that window; only a shared dock returns it (FRM-26).
-- `egui_app_skill`: generated apps start with `ve_native::run_native`; upgrade: replace `eframe::run_native` in `main.rs` (PLT-2).
+- `ve_gpu`: a `Batch` in a window without `ve_gpu::install` logs one warning instead of nothing (GPU-2).
+- `ve_demo`, `shell_demo` and `slots_demo` run on `run_windows`: each OS window draws by itself on Wayland (WID-24).
+- **Breaking:** `ve_pinch::Pinch::start` takes the egui context and a window; pass `&cc.egui_ctx, cc` (PLT-21).
+- **Breaking:** `ve_shell::Stall` has `seq`, its number by arrival, and `window`, the other window's title (CHR-28).
+- `egui_app_skill`: generated apps start with `ve_native::run_windows`, their `App` is a `WindowApp`; upgrade notes below (PLT-2).
+  - `main.rs`: `ve_native::run_windows(APP_ID, options, move |cx| Ok(Box::new(App::new(cx, Some(guard)))))`, no `Box` around the closure. It must be `Send`.
+  - `Cargo.toml`: `ve_native` gets the features `persistence` and `accesskit`. Without `persistence` nothing is saved on Wayland.
+  - `eframe::CreationContext` -> `ve_native::WindowCx`: `egui_ctx` and `storage` as before, `wgpu_render_state` -> `render_state`.
+  - `impl eframe::App` -> `impl ve_native::WindowApp`; `&mut eframe::Frame` -> `&mut WindowFrame<'_>` in `logic` and `ui`.
+  - `raw_input_hook` -> `raw_input`; `on_exit(gl)` -> `on_exit()`.
+  - `save`, `auto_save_interval`, `clear_color`, `persist_egui_memory`: unchanged.
+  - `Frame::wgpu_render_state()` -> `render_state()`; `info().cpu_usage` -> `cpu_usage()`; `storage_mut()` unchanged.
+  - `show_viewport_immediate`, `show_viewport_deferred`, `ve_native::show_window` -> `window.windows().open(key, builder, make)`.
+  - `tests/ui.rs`: start the app with `ve_native::app_creator` in the `Host` wrapper; `h.state()` is no longer the `App`.
 
 ### Fixed
 
@@ -48,6 +74,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_native::run_native` returns an error when the graphics fail while the app runs, as eframe does (PLT-24).
 - Closing an OS window closes its widgets also when a widget discards that pass (FRM-25).
 - `ve-release sign` of a release signed before says so and stops; it no longer asks or uploads again (CHR-56).
+- `ve_backdrop`: with several windows on Hyprland each glass lines up with its own window (BACK-2).
+- `ve_os`: an app counts as shown while any of its windows is, not only the one focused last (OS-5).
 
 ## [0.82.0] - 2026-12-23
 

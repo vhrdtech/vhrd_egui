@@ -84,7 +84,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   side panels, bottom bar (`chrome.rs`), the shell's actions (`actions.rs`), `Slots` (`slots.rs`), Settings /
   About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest, faults,
   memory and stall log on `ve_os` (`process.rs`), trims on presence and memory pressure, the return part by
-  part under a frame budget (`resume/`: `ResumeGuard`, the warm gate `part`).
+  part under a frame budget (`resume/`: `ResumeGuard`, the warm gate `part`), the keys and frame recorders of other OS
+  windows (`shortcuts.rs`, `window_frames.rs`).
 - `ve_app/` — the shell of eframe apps: `Shell` (an `eframe::App`) on `ve_shell`'s chrome with egui_tiles of
   widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`; its other OS
   windows, each by itself (`windows.rs`, `Shell::in_window`);
@@ -100,7 +101,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_gpu/` — wgpu building blocks for egui widgets: `plumbing/` (`Target`, `ScreenUniform` with `COMMON_WGSL`,
   `GrowBuffer`, `RetainedCallback`), `Batch` (`batch/`: shapes and range columns, drawn in order through one
   callback), the GPU side in egui_wgpu's callback resources (`renderer.rs`, `shaders/`: within WebGL2's limits),
-  `headless.rs` (offscreen frames, readback, timings). `ve_gpu_benchmarks/` times 50 batches of 1000 shapes and
+  `headless.rs` (offscreen frames, readback, timings, a second window's renderer). `ve_gpu_benchmarks/` times 50 batches of 1000 shapes and
   checks that a warm frame allocates nothing.
 - `ve_bits/` — bit layouts: `Layout` of fields over a buffer (`layout/`: value read, write and parse), `BitStrip`,
   `BitRegister`, `FieldTable`, `Legend`, `BitFigure`; the shared look and hover link in `look.rs`.
@@ -121,7 +122,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `links.rs`, the widget (`view.rs`). alacritty's types stay inside the crate.
 - `ve_pty/` — a program in a PTY on a thread of its own: `start.rs`, the loop in `reader.rs`, `end.rs`. Its one unsafe
   call registers the PTY with the poller; one of the crates with unsafe code. Not a web crate (processes).
-- `ve_demo/` — every crate's demo in one app on the `ve_app` shell (`ve_demo --page NAME`): the crates' pages in
+- `ve_demo/` — every crate's demo in one app on the `ve_app` shell, run by `ve_native::run_windows` (`ve_demo --page NAME`): the crates' pages in
   `src/pages/`, grouped by crate in the shell's navigation list, made when first shown; the kittests in `tests/it/`
   (bits, diagram, frame, graph, settle, pie, terminal). A crate's own example stays only where it needs its own window (backdrop
   transparency, ve_phosphor) or is a test fixture (ve_app's shell and slots demos).
@@ -134,7 +135,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   frame recorder (`perf/`: the `FrameRecorder` trait, the ring behind it in `ring/`, its reads in `ring/read.rs`).
   `ve_basics_benchmarks/` measures what the recorder costs; `ve_alloc_count/` is the counting allocator, one of the
   crates with unsafe code (the workspace forbids it).
-- `ve_pinch/` — a trackpad pinch on Wayland as egui's zoom (`Pinch`): the pointer gestures protocol bound on winit's
+- `ve_pinch/` — a trackpad pinch on Wayland as egui's zoom (`Pinch`, one per window): the pointer gestures protocol bound on winit's
   own display, read by a thread of its own (`wayland.rs`). Its one unsafe call shares that display; one of the
   crates with unsafe code.
 - `ve_update/` — the update bar (`UpdateBar` in `bar.rs`): Restart into a newer installed release, the kept releases to
