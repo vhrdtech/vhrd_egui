@@ -446,10 +446,12 @@ let shown = if motion::blink_after(ui, arrived) { waiting } else { 0 }; // arriv
 
 - Keep the UI thread free: no blocking I/O or long computation inside `ui()`; workers send results and wake the
   UI. A worker that fails sends its error too. For what a screen shows, publish a snapshot (below); for events
-  that must each arrive, use a channel, call `repaint()` on a `Repainter` and drain it per frame. A thread never holds an
-  `egui::Context` (BAS-20): it takes `shell.repainter()`, or without a shell the `repainter()` of a
-  `ve_basics::RepaintOwner` the app keeps. For an async API,
-  poll its futures from the frames (below).
+  that must each arrive, use a channel, wake the window and drain it per frame. A thread never holds an
+  `egui::Context` (BAS-20). What wakes the window it works for ([stack.md](stack.md), "Shared state"):
+  - a window's app gives the thread the window's `WindowHandle`: `wake()`;
+  - a `ve_app` widget gives it `Repainter::new(ctx.clone())`: `repaint()`. It makes a new one in `Widget::moved`, for
+    the window it is in then. `shell.repainter()` wakes the main window only.
+- For an async API, poll its futures from the frames (below).
 - Three kinds of state: *settings* or *seed* (what the user configured, serialized), *visual* (layout, view
   state, serialized), *transient* (connections, caches, rebuilt at start, in `Widget::init` for a `ve_app`
   widget, never serialized). Saved structs carry `#[serde(default)]` so new fields load from old files;
