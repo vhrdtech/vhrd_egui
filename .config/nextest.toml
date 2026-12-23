@@ -1,0 +1,5 @@
+# The windows eframe hosts on OpenGL share one thread, which waits for each window's buffer swap: beside other tests that
+# keep the CPU and GPU busy they drop below the rate the test asks for (PLT-25). So nothing runs beside these.
+[[profile.default.overrides]]
+filter = 'package(ve_native_fixture) & test(/^(hosted|eframe_app)::every_window_goes_on_while_another_is_hidden_on_opengl$/)'
+threads-required = "num-test-threads"

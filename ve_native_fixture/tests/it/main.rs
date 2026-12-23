@@ -304,6 +304,7 @@ impl std::fmt::Display for Rates {
 macro_rules! on_loop {
     ($name:ident, $args:expr) => {
         mod $name {
+            // Hosted by eframe it runs alone, by `.config/nextest.toml`: beside other tests its rate drops.
             #[test]
             fn every_window_goes_on_while_another_is_hidden_on_opengl() {
                 super::hide_each_in_turn($args, "gl");
