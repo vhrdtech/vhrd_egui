@@ -57,6 +57,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_device` | The controls of a device panel, each in every state: switch in a wire, value, limit, choice, dip, pin, lane, steps. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
+| `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and a lasso to point at anything. |
 | `ve_diagram` | Layered diagram: nodes with rows and ports in nested frames, right-angled edges clear of them, switches, SVG export. |
 | `ve_terminal` | A terminal's screen: escape codes onto a grid with scrollback, painted in the theme's colours, with keys, selection, search and links. |
 | `ve_pty` | A program in a pseudoterminal on a thread of its own; one unsafe call. |
@@ -1832,6 +1833,10 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - Tests: `dock::tests` (`closing_an_os_window_asks_to_close_each_of_its_widgets`,
     `a_close_counts_when_a_widget_discards_the_pass`); `ve_app/tests/ui.rs`
     (`closing_an_os_window_closes_its_widget_unless_busy`).
+- ✅ **FRM-27 place**: `FrameState::place` says where a frame is on the screen now: window, visible rectangle, layer.
+  - `None` for a tab behind another one or a closed page. `ve_picture` cuts a tile's picture by it (PIC-1);
+    `ve_app::Shell::frames` has every open widget's.
+  - Code: `ve_frame/src/{state,frame}.rs`. Tests: `ve_app/tests/ui/pictures.rs`.
 - 📋 **FRM-22 drag-between-windows**: drag a tile from one OS window's grid into another's. egui_tiles drags only
   inside one `Tree`, and each OS window has a tree and a pointer of its own: the drop needs a target that the
   other viewport sees while the drag runs in the first. Today the ☰ menu moves it (FRM-7, FRM-21).
@@ -4004,6 +4009,28 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
 - ✅ **TERM-6 terminal-demo**: the page `cargo run -p ve_demo -- --page terminal`: a recorded screen with every kind of
   text, and on a click the person's shell.
   - Code: `ve_demo/src/pages/terminal.rs`. Tests: `ve_demo/tests/it/terminal.rs`.
+
+## Pictures (`PIC`)
+
+What the app shows, as a picture and as text, for an agent or a report: crate `ve_picture`. The app decides who gets
+one.
+
+- ✅ **PIC-1 pictures**: a window's own frame read back with the widgets on it.
+  - `take(ctx, window)` asks for a frame, `answer` gives it as a `Shot` or says why not: `Late` when the window drew
+    nothing in `WAIT_SECS` (hidden, minimised), `Busy` over `ASKED_MAX`. Nothing is focused or moved.
+  - `Shot::picture` cuts out the window, a `Place` (a tile or a part of it) or a lasso, at a scale and a pixel limit.
+    `Picture::png` (feature `png`) makes it smaller until it fits a byte limit.
+  - `Part`: each visible widget's role, name, value and rectangle, from the accessibility tree, which is on for
+    those frames only. A value of which the picture shows less than half is left out.
+  - Password fields are blanked and have no value. A place has its own widgets only; what floats over it is blanked.
+    The frames between asking and answer are all read, so a field that moved meanwhile is blanked in every place.
+  - Code: `ve_picture/src/{camera,shot,cut,place}.rs`. Tests: `ve_picture/tests/ui.rs`.
+- ✅ **PIC-2 lasso**: the person draws around anything in any window of the app.
+  - `arm_lasso` with a hint, `lasso_drawn` gives the `Outline`. Esc or a click without a drag gives it up.
+  - The app gets no pointer input meanwhile, so nothing is pressed and an open menu stays open.
+  - A line without an inside counts too: `MARGIN` around the line belongs to it.
+  - `Mark` keeps showing the outline faintly with its name, lit while hovered.
+  - Code: `ve_picture/src/{lasso,mark}.rs`. Tests: `ve_picture/tests/ui.rs`, snapshot `mark`.
 
 ## OS facts (`OS`)
 

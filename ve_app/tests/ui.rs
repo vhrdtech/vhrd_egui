@@ -61,6 +61,9 @@ mod nest;
 #[path = "ui/pages.rs"]
 mod pages;
 
+#[path = "ui/pictures.rs"]
+mod pictures;
+
 /// Two scoped shells, one in a viewport of its own (CHR-39).
 #[path = "ui/scope.rs"]
 mod scope;

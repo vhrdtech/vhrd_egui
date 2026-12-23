@@ -58,7 +58,7 @@ fn harness(layout: fn() -> Layout) -> Harness<'static, Shell> {
 }
 
 /// Two tabs, the first one open.
-fn tabbed() -> Harness<'static, Shell> {
+pub(crate) fn tabbed() -> Harness<'static, Shell> {
     harness(|| Layout::Tabs(vec![lanes("first body"), lanes("second body")]))
 }
 

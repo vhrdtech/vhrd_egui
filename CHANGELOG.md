@@ -24,6 +24,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_demo`: the Terminal page, a recorded screen and your shell (TERM-6).
 - `ve_gpu::web`: one web bundle with WebGPU and WebGL2 (feature `webgl`); `?renderer=` or a setting picks (GPU-9).
 - The transport's first play key stops at a recording's end; new keys play all the way and jump between ends (THM-69).
+- `ve_picture`: a window, a tile or a lasso's area as a picture with its widgets, passwords blanked (PIC-1).
+- `ve_picture`: a lasso the person draws around anything in any window of the app (PIC-2).
+- `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
 
 ### Changed
 

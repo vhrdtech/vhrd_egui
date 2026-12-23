@@ -4668,6 +4668,7 @@ dependencies = [
  "ve_frame",
  "ve_native",
  "ve_os",
+ "ve_picture",
  "ve_pinch",
  "ve_shell",
  "ve_theme",
@@ -4817,6 +4818,7 @@ dependencies = [
  "ve_backdrop",
  "ve_dash",
  "ve_native",
+ "ve_picture",
  "ve_theme",
 ]
 
@@ -4978,6 +4980,16 @@ dependencies = [
  "ve_theme",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "ve_picture"
+version = "0.82.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "png 0.18.1",
+ "ve_picture",
 ]
 
 [[package]]

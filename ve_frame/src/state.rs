@@ -139,6 +139,9 @@ pub struct FrameState {
     /// Where the frame was drawn last, in screen points: a pop-out opens there.
     #[serde(skip)]
     pub(crate) drawn: Option<egui::Rect>,
+    /// The same with its window, layer and `Ui`, for a picture of it.
+    #[serde(skip)]
+    pub(crate) place: Option<ve_picture::Place>,
     /// The pop-out animation ([`FrameState::pluck`]).
     #[serde(skip)]
     pub(crate) plucking: Landing,
@@ -290,6 +293,12 @@ impl FrameState {
     /// Where the frame was drawn last, in screen points.
     pub fn drawn_rect(&self) -> Option<egui::Rect> {
         self.drawn
+    }
+
+    /// Where the frame is on the screen now, for a picture of it (`ve_picture`): its window, visible rectangle and
+    /// layer. `None` when the last pass of its window did not draw it: a tab behind another one, a closed page.
+    pub fn place(&self, ctx: &egui::Context) -> Option<ve_picture::Place> {
+        self.place.filter(|place| place.is_shown(ctx))
     }
 
     /// Where the body was laid out last, in screen points. With [`Self::drawn_rect`] it tells a layout how much

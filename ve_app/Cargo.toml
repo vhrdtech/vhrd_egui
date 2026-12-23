@@ -42,6 +42,7 @@ ve_widget = { path = "../ve_widget", version = "0.82" }
 ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
 eframe = { workspace = true, features = ["default_fonts", "persistence", "wayland", "wgpu", "x11"] }
 egui_kittest = { workspace = true, features = ["eframe", "snapshot", "wgpu"] }
+ve_picture = { path = "../ve_picture" }
 ve_alloc_count = { path = "../ve_alloc_count" }
 ve_basics = { path = "../ve_basics", features = ["test-support"] }
 # resume::FakeProbe, Prefetcher::fake: no fault or swap of the test process starts a return (CHR-32)

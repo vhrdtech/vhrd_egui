@@ -1,0 +1,26 @@
+[package]
+name = "ve_picture"
+description = "Pictures of an egui app for its agents: a window's own frame with the widgets on it, passwords blanked, and a lasso to point at anything"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Picture::png: the picture as a PNG file's bytes.
+png = ["dep:png"]
+
+[dependencies]
+egui.workspace = true
+png = { version = "0.18", default-features = false, optional = true }
+
+[dev-dependencies]
+egui = { workspace = true, features = ["default_fonts"] }
+egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+ve_picture = { path = ".", features = ["png"] }
+
+[lints]
+workspace = true
