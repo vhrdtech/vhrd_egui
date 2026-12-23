@@ -45,6 +45,10 @@ mod led;
 #[path = "ui/arrange.rs"]
 mod arrange;
 
+/// A widget opened beside the open tiles (WID-22).
+#[path = "ui/beside.rs"]
+mod beside;
+
 /// A layout per owner, such as a project (WID-20).
 #[path = "ui/desks.rs"]
 mod desks;

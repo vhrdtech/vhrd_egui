@@ -415,6 +415,12 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Searched in order: the page shown, the other pages of the owner in front, the other owners.
   - A floating widget, or one alone in its OS window, stays where it is.
   - Code: `ve_app/src/lib.rs`, `ve_app/src/body.rs` (`reveal_in`). Tests: `ve_app/tests/ui/pages.rs`.
+- ✅ **WID-22 open-widget-beside**: an app opens a widget as a tile beside the open ones.
+  - `Shell::open_widget_beside(widget, side, share)`: a tile at the left, right, top or bottom of all the open tiles,
+    over `share` of the room. Their tabs, splits and open tabs stay; closing the widget gives them the room back.
+  - A widget of the same type, or the same app view, open on the page comes forward instead of a second tile.
+  - Code: `ve_app/src/tiles.rs` (`open_beside`), `ve_app/src/body.rs` (`open_beside_in`). Tests:
+    `ve_app/tests/ui/beside.rs`.
 
 ## Dashboard building blocks (`DASH`)
 

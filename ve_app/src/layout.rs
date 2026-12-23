@@ -31,6 +31,19 @@ pub enum Layout {
     Vertical(Vec<(f32, Layout)>),
 }
 
+/// The side of the open tiles a widget opens at ([`crate::Shell::open_widget_beside`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// Left of them.
+    Left,
+    /// Right of them.
+    Right,
+    /// Above them.
+    Top,
+    /// Below them.
+    Bottom,
+}
+
 impl Layout {
     /// Tabs of `widgets`, the first one active.
     pub fn tabs_of(widgets: Vec<Box<dyn Widget>>) -> Self {

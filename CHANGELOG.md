@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ## [Unreleased]
 
+### Added
+
+- `ve_app`: `Shell::open_widget_beside` opens a widget as a tile beside the open ones, which stay as they are (WID-22).
+
 ## [0.81.0] - 2026-12-23
 
 ### Added

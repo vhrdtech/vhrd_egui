@@ -1,13 +1,16 @@
 //! Widgets and the app's views as egui_tiles panes (WID-3, WID-12), each in its frame (FRM-7).
 
 use egui::{Color32, Id, Response, Sense, Stroke, Ui, UiKind, WidgetText, vec2};
-use egui_tiles::{SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse};
+use egui_tiles::{
+    Linear, LinearDir, SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse,
+};
 use ve_basics::perf::Recorder;
 use ve_frame::{FrameAction, Moves, Slot, SlotId, ViewportSlot, WidgetFrame};
 use ve_theme::{Tokens, UiExt};
 use ve_widget::context::Context;
 use ve_widget::{FrameSpec, Widget, WidgetInfo};
 
+use crate::layout::Side;
 use crate::nest;
 use crate::owners::{self, Owners};
 use crate::tab;
@@ -509,6 +512,26 @@ pub(crate) fn sync(tree: &mut Tree, widgets: &Widgets, viewport: ViewportSlot) {
             open(tree, id, None);
         }
     }
+}
+
+/// Insert `widget` as a tile of its own at `side` of everything `tree` shows, over `share` of the room: the tiles there
+/// keep their tabs, splits and open tabs, and share the rest.
+pub(crate) fn open_beside(tree: &mut Tree, widget: SlotId, side: Side, share: f32) {
+    let Some(shown) = tree.root() else {
+        return open(tree, widget, None);
+    };
+    let pane = tree.tiles.insert_pane(widget);
+    let beside = tree.tiles.insert_tab_tile(vec![pane]);
+    let (dir, children) = match side {
+        Side::Left => (LinearDir::Horizontal, vec![beside, shown]),
+        Side::Right => (LinearDir::Horizontal, vec![shown, beside]),
+        Side::Top => (LinearDir::Vertical, vec![beside, shown]),
+        Side::Bottom => (LinearDir::Vertical, vec![shown, beside]),
+    };
+    let mut split = Linear::new(dir, children);
+    split.shares.set_share(beside, share);
+    split.shares.set_share(shown, 1.0 - share);
+    tree.root = Some(tree.tiles.insert_container(split));
 }
 
 /// Insert `widget` as a tab of `parent` (a tabs container) or next to the root's tabs, and activate it.

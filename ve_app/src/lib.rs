@@ -94,7 +94,7 @@ mod views;
 mod widget_menu;
 
 pub use actions::RESET_LAYOUT;
-pub use layout::Layout;
+pub use layout::{Layout, Side};
 pub use state::ArrangementError;
 pub use ve_shell;
 pub use ve_shell::{
@@ -437,6 +437,22 @@ impl Shell {
     pub fn open_widget(&mut self, mut widget: Box<dyn Widget>) {
         widget.init(&self.cx);
         body::open_in(self.desk(), widget, None, ViewportSlot::MAIN);
+    }
+
+    /// Open `widget` on the page shown as a tile of its own at `side` of all the open tiles, over `share` of the room
+    /// (WID-22); calls [`Widget::init`]. The open tiles keep their tabs, splits and open tabs and share the rest. When
+    /// a widget of its type, or the same app view, is open on the page, that one comes forward and `widget` is dropped.
+    ///
+    /// # Panics
+    ///
+    /// When `share` is not between 0 and 1.
+    pub fn open_widget_beside(&mut self, mut widget: Box<dyn Widget>, side: Side, share: f32) {
+        assert!(
+            share > 0.0 && share < 1.0,
+            "a share of the room, both tiles visible: {share}"
+        );
+        widget.init(&self.cx);
+        body::open_beside_in(self.desk(), widget, side, share);
     }
 
     /// Open a widget that another machine sent ([`ShellOptions::remote`] on that side) on the page shown: it is
