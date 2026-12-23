@@ -309,7 +309,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - `Repainter` wakes the UI from background work; `ve_app::prelude` holds what widget code needs. Every control
     has a tooltip.
   - Code: `ve_app/src/lib.rs`, `ve_shell/src/windows.rs`, `ve_shell/src/actions.rs`,
-    `ve_shell/src/repainter.rs`; demo `cargo run -p ve_app --example shell_demo`.
+    `ve_basics/src/repaint.rs` (BAS-20); demo `cargo run -p ve_app --example shell_demo`.
   - Tests: `ve_app/tests/ui.rs` (`menus_have_their_entries`, `help_shows_name_description_and_build`,
     `reset_storage_from_the_badge_brings_back_the_defaults`, `shell_snapshot`), snapshot
     `ve_app/tests/snapshots/shell.png`.
@@ -865,6 +865,21 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
   - Code: `ve_basics/src/hover_link.rs`.
   - Tests: `ve_basics/tests/ui.rs` (`hover_link_outline_draws_the_callers_stroke_instead_of_the_default`).
   - Source: Scopewright `crates/ui/sw_actors_ui/src/actors.rs` (`link`: an accent outline around a linked actor).
+
+- ✅ **BAS-20 wake-without-context**: a thread wakes the window and never keeps its `egui::Context` alive. A thread that
+  was the last owner freed the renderer while the process exited, and the app crashed in libEGL on closing.
+  - `RepaintOwner` is the UI's end and owns the context; every `ve_shell` and `ve_app` shell keeps one, a host without
+    a shell keeps its own. `Repainter` is the thread's end; it does nothing once the last owner is gone.
+  - A wake without an owner logs a warning once per context and is made up for when an owner comes.
+    `Repainter::has_owner` is the check for a host's test.
+  - On it: `calls::waker`, `snapshot`, `Look` (THM-18), the Hyprland listener (OS-5), the pressure watcher (OS-6), the
+    swap rehearsal (OS-3), `SpaceMouse`, `Pinch`, the glass's decoder and the handles of `BottomBar`.
+  - Closing joins the threads that can be woken: `Look`, Hyprland, pressure, `SpaceMouse`, `Pinch`. The rehearsal and
+    the glass's decoder are not joined; they hold a `Repainter` only.
+  - Missing: `im_promise::Wake::egui` still stores a context; use `Wake::from_fn` with a `Repainter`.
+  - Code: `ve_basics/src/repaint.rs`.
+  - Tests: unit tests there and one per place; `ve_shell/tests/it/closing.rs` closes the shell 20 times while its
+    threads run.
 
 ## Theme (`THM`)
 
@@ -3857,7 +3872,7 @@ Linux procfs and cgroupfs; native only. No eframe, so `ve_shell` can take it; eg
     rule's guess; `Change` on an edge, `next_change_in` for a wake-up, `reports` per source for the Debug window.
   - Hyprland (`hyprland.rs`, moved from ve_backdrop): the listener also says whether the window's workspace is
     shown on a powered monitor (`Window::shown`, `focused`); `for_context` (feature `egui`) keeps one listener per
-    egui context for presence and ve_backdrop's glass.
+    egui context for presence and ve_backdrop's glass; it ends with its last handle (BAS-20).
   - Code: `ve_os/src/presence.rs`, `ve_os/src/hyprland.rs`. Tests: unit tests on a fake clock in `presence.rs`;
     `hyprland.rs` (`shown_follows_the_workspace_power_and_group`, a fake Hyprland that switches workspaces).
 - ✅ **OS-6 memory-pressure**: PSI triggers on `/proc/pressure/memory` and the own cgroup's `memory.pressure`
@@ -3950,7 +3965,7 @@ Code that lives in an app today and belongs here. Port the app in the same piece
     built on it.
   - Here: BAS-17 (`ve_basics::calls`: `Feed`, `status`) and CHR-61 (the shell's list of calls, slow frames).
   - Sources: a sibling app's `promise.rs` and `wire_weaver_client/src/client/promise.rs`; another sibling GUI app's
-    `src/promise.rs` with `UiRepainter` is older. `ve_shell::Repainter` replaces `UiRepainter`.
+    `src/promise.rs` with `UiRepainter` is older. `ve_basics::Repainter` (BAS-20) replaces `UiRepainter`.
 - 💡 **EXT-5 byte-array-editor**: a view and editor of byte arrays (`byte_array_ui`) from a sibling app.
   - Barely developed; it stays in the app until it grows.
 - 💡 **EXT-6 small-helpers**: small helpers from a sibling app's `util.rs`: `PersistentFileDialog`, `label_click_tooltip`

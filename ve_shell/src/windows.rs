@@ -49,7 +49,7 @@ pub(crate) fn show(
         look,
         perf,
         rehearsal,
-        repainter,
+        repaint,
         memory,
         resume,
         ..
@@ -80,7 +80,7 @@ pub(crate) fn show(
             crate::calls::section(ui, options.calls.as_ref());
             perf.process.debug(ui, &perf.recorder);
             resume.debug(ui, &state.coming_back.apply(options.resume));
-            rehearsal.debug(ui, &perf.recorder, options.rehearsal, repainter);
+            rehearsal.debug(ui, &perf.recorder, options.rehearsal, &repaint.repainter());
             ui.collapsing("egui", |ui| ui.ctx().clone().inspection_ui(ui));
         });
 }

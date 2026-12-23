@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ve_basics::Repainter;
 use ve_basics::calls::im_promise::{self, Progress, Promise, Runtime, Spec, Transient, Unit};
 use ve_basics::calls::{Feed, status};
 use ve_i18n::t;
@@ -336,7 +337,7 @@ pub struct Session {
 }
 
 impl Session {
-    /// Starts the worker; answers wake `ctx`.
+    /// Starts the worker; answers wake `ctx` while the app's shell lives.
     ///
     /// # Errors
     ///
@@ -347,9 +348,10 @@ impl Session {
             .thread_name("ve_demo-calls")
             .enable_time()
             .build()?;
+        let repainter = Repainter::new(ctx.clone());
         let runtime = Runtime::tokio(
             tokio.handle().clone(),
-            im_promise::Wake::egui(ctx),
+            im_promise::Wake::from_fn(move || repainter.repaint()),
             im_promise::Settings::default(),
         );
         Ok(Self { tokio, runtime })

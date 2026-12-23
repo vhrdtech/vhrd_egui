@@ -117,6 +117,7 @@ mod imp {
 
     use egui::mutex::Mutex;
     use egui::{ColorImage, Mesh, TextureHandle, TextureOptions};
+    use ve_basics::RepaintOwner;
     use ve_basics::trim::{self, TrimLevel, Trimmer};
 
     use super::*;
@@ -200,6 +201,8 @@ mod imp {
         pixels: Arc<Shared>,
         /// Whether [`Self::pixels`] is in the context's trim registry.
         registered: bool,
+        /// Owns the context the decoding thread wakes: that thread cannot be woken, so it never keeps it.
+        owner: Option<RepaintOwner>,
     }
 
     impl Glass {
@@ -283,12 +286,15 @@ mod imp {
 
         /// Start decoding the wallpaper at `width`, without disturbing what is already shown (if any):
         /// callers keep drawing the current texture, if there is one, until this job replaces it.
-        fn start(&mut self, ctx: &Context, width: u32, max_side: u32, max_alloc: u64) {
+        pub(super) fn start(&mut self, ctx: &Context, width: u32, max_side: u32, max_alloc: u64) {
             let (tx, rx) = channel();
             let explicit = self.wallpaper.clone();
             let output = self.output.clone();
             let dark = ctx.theme() == egui::Theme::Dark;
-            let ctx = ctx.clone();
+            let repainter = self
+                .owner
+                .get_or_insert_with(|| RepaintOwner::new(ctx))
+                .repainter();
             let work = move || {
                 let found = explicit.or_else(|| wallpaper::find(dark, output.as_deref()));
                 let loaded = match found {
@@ -300,7 +306,7 @@ mod imp {
                 };
                 // The backdrop may be gone by now; then nobody is listening and that is fine.
                 let _ = tx.send(loaded);
-                ctx.request_repaint();
+                repainter.repaint();
             };
             match std::thread::Builder::new()
                 .name("ve_backdrop wallpaper".to_owned())
@@ -548,6 +554,40 @@ mod tests {
         ] {
             assert!(!status.text().is_empty());
         }
+    }
+
+    /// BAS-20: a decode that is still reading its file never keeps the context.
+    #[cfg(all(feature = "glass", unix))]
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a native test: the decoder waits on a named pipe"
+    )]
+    fn a_running_decode_never_keeps_the_context() {
+        use std::sync::Arc;
+
+        let dir = std::env::temp_dir().join(format!("ve_backdrop_pipe_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let pipe = dir.join("wall.png");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.expect("mkfifo runs").success());
+
+        let ctx = Context::default();
+        let kept = Arc::new(());
+        let context = Arc::downgrade(&kept);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
+        let mut glass = Glass::default();
+        glass.set_wallpaper(Some(pipe.clone()));
+        glass.start(&ctx, 320, 4096, 1 << 20);
+        // Opening the pipe waits for its reader: from here the thread is in the decode.
+        let writer = std::fs::File::options()
+            .write(true)
+            .open(&pipe)
+            .expect("the decoder opens it");
+        drop((ctx, glass));
+        assert!(context.upgrade().is_none());
+        drop(writer);
+        std::fs::remove_dir_all(&dir).expect("clean up");
     }
 
     /// A trim drops the decoded copy (hidden: the texture stays drawn) or both (pressure: decoded again).

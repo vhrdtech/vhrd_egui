@@ -14,6 +14,8 @@ workspace = true
 [dependencies]
 egui.workspace = true
 web-time.workspace = true
+# a repainter without an owner says so (BAS-20)
+log.workspace = true
 # calls::Feed and calls::status hold im_promise promises; their answers wake egui (BAS-17)
 im_promise = { workspace = true, features = ["egui"] }
 # the texts of calls::status (BAS-17)

@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use ve_basics::{RepaintOwner, Repainter};
+
 use crate::event::{Axes, EVENT_SIZE, Event};
 
 /// Where spacenavd listens unless `/etc/spnavrc` says otherwise.
@@ -61,7 +63,7 @@ struct Shared {
     status: Mutex<Status>,
     /// The open connection, so dropping the client can shut it and end a blocked read.
     stream: Mutex<Option<UnixStream>>,
-    repaint: Mutex<Option<egui::Context>>,
+    repaint: Mutex<Option<Repainter>>,
     axes: Mutex<Axes>,
     held: Mutex<BTreeSet<i32>>,
 }
@@ -89,6 +91,8 @@ pub struct SpaceMouse {
     shared: Arc<Shared>,
     socket: PathBuf,
     thread: Option<JoinHandle<()>>,
+    /// Owns the context the thread wakes; the drop joins the thread first.
+    owner: Option<RepaintOwner>,
 }
 
 impl SpaceMouse {
@@ -121,12 +125,16 @@ impl SpaceMouse {
             shared,
             socket,
             thread,
+            owner: None,
         }
     }
 
     /// Ask egui for a repaint on every event, so the app sees the puck move without polling on a timer.
-    pub fn with_repaint(self, ctx: &egui::Context) -> Self {
-        *lock(&self.shared.repaint) = Some(ctx.clone());
+    /// The client then owns the context for its thread: drop it on the UI thread.
+    pub fn with_repaint(mut self, ctx: &egui::Context) -> Self {
+        let owner = RepaintOwner::new(ctx);
+        *lock(&self.shared.repaint) = Some(owner.repainter());
+        self.owner = Some(owner);
         self
     }
 
@@ -188,10 +196,8 @@ fn why_not(socket: &Path, e: &std::io::Error) -> String {
 
 fn run(options: Options, shared: Arc<Shared>, tx: Sender<Event>) {
     let send = |e: Event| {
-        if tx.send(e).is_ok()
-            && let Some(ctx) = lock(&shared.repaint).as_ref()
-        {
-            ctx.request_repaint();
+        if tx.send(e).is_ok() {
+            wake(&shared);
         }
     };
     while !shared.stop.load(Ordering::SeqCst) {
@@ -203,7 +209,7 @@ fn run(options: Options, shared: Arc<Shared>, tx: Sender<Event>) {
                     break;
                 }
                 *lock(&shared.status) = Status::Connected;
-                send_status_change(&shared);
+                wake(&shared);
                 let why = match reader {
                     Ok(mut reader) => read_events(&mut reader, &shared, &send),
                     Err(e) => format!("{}: {e}", options.socket.display()),
@@ -223,7 +229,7 @@ fn run(options: Options, shared: Arc<Shared>, tx: Sender<Event>) {
                     log::info!("ve_spacemouse: {why}");
                     *status = Status::Down(why);
                     drop(status);
-                    send_status_change(&shared);
+                    wake(&shared);
                 }
             }
         }
@@ -234,9 +240,9 @@ fn run(options: Options, shared: Arc<Shared>, tx: Sender<Event>) {
     }
 }
 
-fn send_status_change(shared: &Shared) {
-    if let Some(ctx) = lock(&shared.repaint).as_ref() {
-        ctx.request_repaint();
+fn wake(shared: &Shared) {
+    if let Some(repainter) = lock(&shared.repaint).as_ref() {
+        repainter.repaint();
     }
 }
 

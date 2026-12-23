@@ -139,3 +139,20 @@ fn dropping_the_client_while_connected_closes_the_connection() {
         fake.send(Event::button(0, true)) == 0
     });
 }
+
+/// BAS-20: the client's thread never keeps the egui context, also while it is connected.
+#[test]
+fn a_dropped_client_leaves_no_context() {
+    let path = socket("context");
+    let _fake = FakeSpacenavd::start(&path).expect("the fake serves");
+    let ctx = egui::Context::default();
+    let kept = std::sync::Arc::new(());
+    let context = std::sync::Arc::downgrade(&kept);
+    ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
+    let mouse = SpaceMouse::start(options(&path)).with_repaint(&ctx);
+    until("connected", || mouse.status() == Status::Connected);
+    drop(ctx);
+    assert!(context.upgrade().is_some(), "the client wakes it");
+    drop(mouse);
+    assert!(context.upgrade().is_none());
+}

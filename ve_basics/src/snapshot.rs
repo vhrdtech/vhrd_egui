@@ -41,6 +41,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use crate::{RepaintOwner, Repainter};
+
 /// A worker's end and a UI's end of one snapshot, empty until the first [`Publisher::publish`]. `ctx` is woken
 /// by each publish.
 pub fn channel<T>(ctx: &egui::Context) -> (Publisher<T>, Reader<T>) {
@@ -51,11 +53,16 @@ pub fn channel<T>(ctx: &egui::Context) -> (Publisher<T>, Reader<T>) {
         }),
         publisher_gone: AtomicBool::new(false),
     });
+    let owner = RepaintOwner::new(ctx);
     let publisher = Publisher {
         shared: Arc::clone(&shared),
-        ctx: ctx.clone(),
+        repainter: owner.repainter(),
     };
-    (publisher, Reader { shared })
+    let reader = Reader {
+        shared,
+        _owner: owner,
+    };
+    (publisher, reader)
 }
 
 struct Shared<T> {
@@ -80,7 +87,7 @@ impl<T> Shared<T> {
 /// [`Reader::is_closed`].
 pub struct Publisher<T> {
     shared: Arc<Shared<T>>,
-    ctx: egui::Context,
+    repainter: Repainter,
 }
 
 impl<T> Publisher<T> {
@@ -98,7 +105,7 @@ impl<T> Publisher<T> {
             (slot.value.replace(value), slot.viewport)
         };
         drop(replaced);
-        self.ctx.request_repaint_of(viewport);
+        self.repainter.repaint_of(viewport);
         true
     }
 
@@ -111,14 +118,18 @@ impl<T> Publisher<T> {
 impl<T> Drop for Publisher<T> {
     fn drop(&mut self) {
         self.shared.publisher_gone.store(true, Ordering::Release);
+        if self.is_closed() {
+            return; // nobody is left to look
+        }
         let viewport = self.shared.slot().viewport;
-        self.ctx.request_repaint_of(viewport);
+        self.repainter.repaint_of(viewport);
     }
 }
 
-/// The UI's end of [`channel`].
+/// The UI's end of [`channel`]; it owns the context for the worker's wakes, so drop it on the UI thread.
 pub struct Reader<T> {
     shared: Arc<Shared<T>>,
+    _owner: RepaintOwner,
 }
 
 impl<T> Reader<T> {
@@ -249,6 +260,19 @@ mod tests {
         assert!(worker.join().is_err());
         assert!(view.is_closed());
         assert_eq!(view.take(&ctx).as_deref(), Some(&1));
+    }
+
+    #[test]
+    fn the_publisher_never_keeps_the_context() {
+        let ctx = egui::Context::default();
+        let kept = Arc::new(());
+        let context = Arc::downgrade(&kept);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, kept));
+        let (out, view) = channel::<u32>(&ctx);
+        out.publish(1);
+        drop((ctx, view));
+        assert!(context.upgrade().is_none());
+        assert!(!out.publish(2));
     }
 
     #[test]

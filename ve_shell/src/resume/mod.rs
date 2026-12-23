@@ -15,6 +15,7 @@ mod warm;
 use std::time::Duration;
 
 use egui::{Grid, Ui};
+use ve_basics::Repainter;
 use ve_basics::trim::TrimLevel;
 use ve_os::PrefetchSettings;
 use ve_os::presence::{Presence, PresenceSettings};
@@ -95,8 +96,8 @@ impl Resume {
 
     /// A watcher the app made instead of the one the settings start.
     pub(crate) fn give_pressure(&mut self, pressure: Watcher, ctx: &egui::Context) {
-        let wake = ctx.clone();
-        pressure.set_wake(move || wake.request_repaint());
+        let repainter = Repainter::new(ctx.clone());
+        pressure.set_wake(move || repainter.repaint());
         self.pressure = Some(pressure);
         self.pressure_tried = true;
     }
@@ -125,8 +126,8 @@ impl Resume {
         if let (Some(p), false) = (settings.pressure, self.pressure_tried) {
             self.pressure_tried = true;
             let pressure = Watcher::start(&p);
-            let wake = ctx.clone();
-            pressure.set_wake(move || wake.request_repaint());
+            let repainter = Repainter::new(ctx.clone());
+            pressure.set_wake(move || repainter.repaint());
             self.pressure = Some(pressure);
         }
         self.guard.set_settings(settings);

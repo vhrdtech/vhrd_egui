@@ -16,6 +16,8 @@ unsafe_code = "deny"
 [dependencies]
 # the zoom event and the raw input it goes into, the repaint a pinch asks for
 egui = { workspace = true }
+# wakes the window from a thread that never keeps the egui context (BAS-20)
+ve_basics = { path = "../ve_basics", version = "0.80" }
 # CreationContext: the display of the window eframe runs, and the guarantee that it outlives the app
 eframe = { workspace = true, features = ["wayland"] }
 # the display handle eframe gives

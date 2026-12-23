@@ -25,6 +25,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_device::Number::from` takes any `ve_dash::Reading` (DEV-6).
 - `ve_theme::Tip`: the card a button shows on hover, with its name, key and text or reason (THM-64).
 - `ActionButton::key`, `Segment::key` and `KeyText::key`: the key shown on the card (THM-64).
+- `ve_basics`: `RepaintOwner` and `Repainter`, a thread's wake of the window that never keeps the egui context (BAS-20).
 
 ### Changed
 
@@ -43,6 +44,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_dash` and `ve_device` need exact_units 0.2.0, for `Field` (DASH-28).
 - Buttons show one card on hover; the reason of one that is off follows "Off:" (THM-64).
 - **Breaking:** `ve_theme::transport::KeyText` has a field `key`; build it with `KeyText::new` (THM-64).
+- `Repainter` and `calls::waker` wake only while a shell or a `RepaintOwner` lives; without one, a warning is logged (BAS-20).
+- `ve_dash`: a `BottomBar` without a shell needs a `RepaintOwner` for its jobs and messages to wake the window (BAS-20).
+- `egui_app_skill`: generated apps are told to wake from threads with `shell.repainter()`; upgrade: replace `ctx` clones in threads (PLT-2).
 
 ### Fixed
 
@@ -50,6 +54,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_update`: `Relaunch::cancel` takes a restart back, so a quit after a cancelled close no longer restarts (CHR-9).
 - `ve_device`: picked text in a `TextEntry` is readable, it had the colour of the field's edge (THM-62).
 - Two `ve_device::Value`s of one name in a row keep a width each (DEV-6).
+- Closing an app no longer crashes in libEGL now and then: no thread keeps the egui context (BAS-20).
 
 ### Removed
 

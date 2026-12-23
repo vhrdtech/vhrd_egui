@@ -17,6 +17,8 @@ icons = ["ve_theme/phosphor"]
 egui.workspace = true
 serde.workspace = true
 log.workspace = true
+# wakes the window from a thread that never keeps the egui context (BAS-20)
+ve_basics = { path = "../ve_basics", version = "0.80" }
 ve_theme = { path = "../ve_theme", version = "0.80", default-features = false }
 # spacemouse.toml: the shared settings files (SPM-5)
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse", "display"] }
