@@ -121,6 +121,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_dash`: a bottom-bar popover grows and shrinks with its content while it is open (CHR-5).
 - `ve_basics`: Ctrl+Shift with a digit fires its action on keyboards where Shift makes it a symbol (CHR-1).
 - `ve_terminal`: an open menu or dialog no longer shares its keys with the terminal under it (TERM-8).
 - `ve_terminal`: a terminal that fills its tile no longer takes 4 points too many and makes it scroll (TERM-2).
