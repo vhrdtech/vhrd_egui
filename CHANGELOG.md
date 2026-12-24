@@ -66,6 +66,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_report` shows variation selectors and format controls, which can hide text, as their numbers (PLT-26).
 - `ve_report` shows private use characters as their numbers: a report cannot draw the app's icons (PLT-26).
 - `ve_report` marks a line break inside a log line or a field, so it cannot pass for another one (PLT-26).
+- `ve_report::pack` refuses a PNG with text chunks or bytes after its end, which no window shows (PLT-26).
 
 ### Changed
 

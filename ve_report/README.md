@@ -56,6 +56,9 @@ All in `limits`. The writer refuses what is over one, the reader stops there whi
 | a picture | 1 MiB, 2.4 million pixels |
 | an app's own type | 1 MiB |
 
+The writer also refuses a PNG with more in it than its pixels: any chunk but `IHDR`, `PLTE`, `tRNS`, `IDAT` and `IEND`,
+or bytes after its end. The reader takes such a picture.
+
 ## The reader
 
 - It takes the entries from the front and never looks at the zip's directory, so what another program unpacks from the

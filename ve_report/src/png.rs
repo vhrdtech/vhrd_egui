@@ -1,6 +1,6 @@
 //! Pictures of a report: a PNG's size from its header, and its pixels within limits.
 
-use std::io::Cursor;
+use std::io::{self, Cursor};
 use std::{error, fmt};
 
 use png::{BitDepth, ColorType, Decoder, DecodingError, Limits, Transformations};
@@ -9,6 +9,18 @@ use crate::limits::{PNG_BYTES_MAX, PNG_PIXELS_MAX};
 
 /// The signature of a PNG file, then the length and name of its first chunk, always `IHDR`.
 const START: [u8; 16] = *b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR";
+
+/// Bytes of the signature alone.
+const SIGNATURE_BYTES: usize = 8;
+
+/// Bytes of a chunk's checksum, after its data.
+const CHECKSUM_BYTES: usize = 4;
+
+/// The last chunk, which has no data.
+const END: [u8; 4] = *b"IEND";
+
+/// The chunks that make the pixels; [`END`] follows them.
+const PIXEL_CHUNKS: [[u8; 4]; 4] = [*b"IHDR", *b"PLTE", *b"tRNS", *b"IDAT"];
 
 /// Most bytes the decoder may take for itself: a few rows of the widest picture at 16 bits a channel.
 const DECODER_BYTES_MAX: usize = 64 << 20;
@@ -43,6 +55,16 @@ pub enum PngError {
     NotPng,
     /// The picture has no pixel, or more than [`PNG_PIXELS_MAX`].
     Pixels(Size),
+    /// The file has a chunk that is no part of the pixels, as a text or a place. Only when a report is written.
+    Chunk {
+        /// The chunk's name.
+        name: [u8; 4],
+    },
+    /// The file goes on after its end. Only when a report is written.
+    AfterEnd {
+        /// The bytes there.
+        bytes: usize,
+    },
     /// The file is broken.
     Broken(DecodingError),
 }
@@ -65,6 +87,35 @@ pub fn size(bytes: &[u8]) -> Result<Size, PngError> {
         return Err(PngError::Pixels(size));
     }
     Ok(size)
+}
+
+/// Refuses a PNG with anything in it that no window shows: other chunks than the pixels', bytes after the end.
+///
+/// For the writer, after [`size`]. A chunk that is cut off is refused too.
+pub(crate) fn only_pixels(bytes: &[u8]) -> Result<(), PngError> {
+    let cut = || PngError::Broken(DecodingError::IoError(io::ErrorKind::UnexpectedEof.into()));
+    let mut rest = bytes.get(SIGNATURE_BYTES..).ok_or_else(cut)?;
+    loop {
+        let (&len, after) = rest.split_first_chunk().ok_or_else(cut)?;
+        let (&name, after) = after.split_first_chunk().ok_or_else(cut)?;
+        if name == END {
+            // its data, if it claims any, counts as after the end
+            let bytes = after.len().checked_sub(CHECKSUM_BYTES).ok_or_else(cut)?;
+            return if bytes == 0 {
+                Ok(())
+            } else {
+                Err(PngError::AfterEnd { bytes })
+            };
+        }
+        if !PIXEL_CHUNKS.contains(&name) {
+            return Err(PngError::Chunk { name });
+        }
+        rest = usize::try_from(u32::from_be_bytes(len))
+            .ok()
+            .and_then(|len| len.checked_add(CHECKSUM_BYTES))
+            .and_then(|len| after.get(len..))
+            .ok_or_else(cut)?;
+    }
 }
 
 /// The pixels of the PNG in `bytes`, the first image of an animation. Checks [`size`] first.
@@ -116,6 +167,14 @@ impl fmt::Display for PngError {
                 f,
                 "its picture is {width} x {height}, at most {PNG_PIXELS_MAX} pixels"
             ),
+            Self::Chunk { name } => write!(
+                f,
+                "its picture has a chunk {}, which is not part of its pixels",
+                name.escape_ascii()
+            ),
+            Self::AfterEnd { bytes } => {
+                write!(f, "its picture has {bytes} bytes after its end")
+            }
             Self::Broken(e) => write!(f, "its picture is broken: {e}"),
         }
     }
@@ -125,7 +184,11 @@ impl error::Error for PngError {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
             Self::Broken(e) => Some(e),
-            Self::Bytes { .. } | Self::NotPng | Self::Pixels(_) => None,
+            Self::Bytes { .. }
+            | Self::NotPng
+            | Self::Pixels(_)
+            | Self::Chunk { .. }
+            | Self::AfterEnd { .. } => None,
         }
     }
 }

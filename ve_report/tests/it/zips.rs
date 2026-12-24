@@ -174,3 +174,21 @@ pub fn with_size(png: &[u8], width: u32, height: u32) -> Vec<u8> {
     png[29..33].copy_from_slice(&crc.sum().to_be_bytes());
     png
 }
+
+/// `png` with a chunk of `name` and `data` before its end.
+pub fn with_chunk(png: &[u8], name: &[u8; 4], data: &[u8]) -> Vec<u8> {
+    let (before, end) = png.split_at(png.len() - 12);
+    let mut crc = flate2::Crc::new();
+    crc.update(name);
+    crc.update(data);
+    let len = u32::try_from(data.len()).expect("a small chunk");
+    [
+        before,
+        &len.to_be_bytes(),
+        name,
+        data,
+        &crc.sum().to_be_bytes(),
+        end,
+    ]
+    .concat()
+}

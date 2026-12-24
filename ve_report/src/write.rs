@@ -13,7 +13,7 @@ use crate::wire::{
     Entry, FieldsOwned, LinesOwned, MANIFEST, ManifestOwned, PartHeadOwned, REPORT, Shape,
     WireFieldOwned,
 };
-use crate::{Body, FORMAT_VERSION, LimitError, Part, Report, check, markdown};
+use crate::{Body, FORMAT_VERSION, LimitError, Part, PartError, Report, check, markdown, png};
 
 /// A report as the file it is saved and sent as; [`pack`] makes it, so every limit holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,9 +46,17 @@ pub enum WriteError {
 }
 
 /// Packs the parts of `report` that are on.
+///
+/// A picture with more in it than its pixels, such as a text chunk, is refused: no window shows that.
 pub fn pack(report: &Report) -> Result<Packed, WriteError> {
     check::report(report).map_err(WriteError::Limit)?;
     let on: Vec<&Part> = report.parts.iter().filter(|part| part.on).collect();
+    for part in &on {
+        if let Body::Png(bytes) = &part.body {
+            png::only_pixels(bytes)
+                .map_err(|e| WriteError::Limit(check::refused(&part.id, PartError::Png(e))))?;
+        }
+    }
     let manifest = manifest(report, &on).map_err(WriteError::Encode)?;
     let mut readable = markdown::head(report);
     let mut unpacked = manifest.len() + readable.len();

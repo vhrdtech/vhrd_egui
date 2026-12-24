@@ -6,7 +6,9 @@ use ve_report::limits::{
 use ve_report::png::{PngError, Size, rgba};
 use ve_report::{Body, Field, Kind, LimitError, Part, PartError, Report, WriteError, pack, read};
 
-use crate::zips::{all_parts, entries_of, png, report, text, with_size};
+use crate::zips::{
+    Entry, all_parts, entries_of, entries_with, png, report, text, with_chunk, with_size, zip_of,
+};
 
 fn round_trip(report: &Report) -> Report {
     read(pack(report).expect("it packs").bytes()).expect("it reads")
@@ -236,6 +238,57 @@ fn the_part_that_makes_the_report_too_large_is_named() {
         matches!(&refused, Err(WriteError::Zipped { part, .. }) if part == "heavy"),
         "{refused:?}"
     );
+}
+
+#[test]
+fn a_picture_with_more_than_its_pixels_is_refused_by_the_writer_only() {
+    let good = png(3, 2);
+    let with = |bytes: &[u8]| {
+        report(vec![
+            text("fine", ""),
+            Part::new(
+                "window",
+                "Window",
+                Kind::Recorded,
+                Body::Png(bytes.to_vec()),
+            ),
+        ])
+    };
+    let is_read = |bytes: &[u8]| {
+        let mut entries = entries_with(with(&good).parts);
+        let last = entries.len() - 1;
+        entries[last] = Entry::stored("parts/01.png", bytes);
+        read(&zip_of(&entries)).expect("the reader shows the rest") == with(bytes)
+    };
+
+    for name in [b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME", b"prVt"] {
+        let more = with_chunk(&good, name, b"/home/somebody");
+        let (id, source) = refusal(&with(&more));
+        assert_eq!(id, "window");
+        assert!(
+            matches!(source, PartError::Png(PngError::Chunk { name: found }) if found == *name),
+            "{source:?}"
+        );
+        assert!(is_read(&more));
+    }
+
+    let after = [good.as_slice(), b"more"].concat();
+    let (id, source) = refusal(&with(&after));
+    assert_eq!(id, "window");
+    assert!(matches!(
+        source,
+        PartError::Png(PngError::AfterEnd { bytes: 4 })
+    ));
+    assert!(is_read(&after));
+
+    // the chunks of a palette's picture are fine, and one that is cut off is not
+    for name in [b"PLTE", b"tRNS", b"IDAT"] {
+        pack(&with(&with_chunk(&good, name, &[0; 3]))).expect("it packs");
+    }
+    let cut = &good[..good.len() - 1];
+    let (_, source) = refusal(&with(cut));
+    assert!(matches!(source, PartError::Png(PngError::Broken(_))));
+    assert!(is_read(cut));
 }
 
 #[test]
