@@ -6,7 +6,8 @@ use std::fmt::Write as _;
 /// `text` of one line with every control and invisible character made visible, line breaks and tabs too.
 ///
 /// A control character becomes its picture (`␛`), any other one its number (`\u{202e}`): the ones that turn the
-/// direction of text around, joiners, tags and spaces without a width.
+/// direction of text around, joiners, tags, spaces without a width, and the private use areas, where icon fonts have
+/// their glyphs.
 pub fn visible_line(text: &str) -> Cow<'_, str> {
     visible(text, |_| false)
 }
@@ -17,7 +18,7 @@ pub fn visible_text(text: &str) -> Cow<'_, str> {
 }
 
 fn visible(text: &str, kept: impl Fn(char) -> bool) -> Cow<'_, str> {
-    let hidden = |c: char| !kept(c) && (c.is_control() || invisible(c));
+    let hidden = |c: char| !kept(c) && (c.is_control() || invisible(c) || private(c));
     if !text.contains(hidden) {
         return Cow::Borrowed(text);
     }
@@ -52,6 +53,11 @@ fn invisible(c: char) -> bool {
         | '\u{1bca0}'..='\u{1bca3}'
         | '\u{1d173}'..='\u{1d17a}'
         | '\u{e0000}'..='\u{e0fff}')
+}
+
+/// Whether `c` is in a private use area: there a text from outside could draw the icons of the app that shows it.
+fn private(c: char) -> bool {
+    matches!(c, '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{10ffff}')
 }
 
 #[cfg(test)]

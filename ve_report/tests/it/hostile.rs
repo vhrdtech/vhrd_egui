@@ -300,6 +300,26 @@ fn text_smuggled_in_invisible_characters_is_shown() {
 }
 
 #[test]
+fn a_stranger_cannot_draw_the_icons_of_the_app() {
+    // icon fonts have their glyphs in the private use areas
+    for icon in [
+        "\u{e000}",
+        "\u{e4e0}",
+        "\u{f8ff}",
+        "\u{f0000}",
+        "\u{10fffd}",
+    ] {
+        let mut part = text("words", icon);
+        part.title = icon.to_owned();
+        let packed = ve_report::pack(&report(vec![part])).expect("it packs");
+        let read = read(packed.bytes()).expect("it reads");
+        assert!(read.parts[0].title.is_ascii(), "{:?}", read.parts[0].title);
+        let shown = read.parts[0].body.text().expect("text").into_owned();
+        assert!(shown.is_ascii(), "{shown:?}");
+    }
+}
+
+#[test]
 fn a_huge_picture_is_refused_before_it_is_decoded() {
     let picture = Part::new("window", "Window", Kind::Recorded, Body::Png(png(1, 1)));
     let whole = entries_with(vec![picture]);
