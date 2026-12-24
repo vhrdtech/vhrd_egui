@@ -62,6 +62,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_report`: a bug report as one zip, with a reader for files from strangers that holds every limit (PLT-26).
 - `ve_report` saves a report whole or not at all, and sends it once over HTTPS for a receipt (PLT-26).
 - `ve_report`: the address of a GitHub issue filled in with title, text and versions (PLT-26).
+- `ve_report` sends no `User-Agent` and no `Accept` header, so the client's version stays private (PLT-26).
 
 ### Changed
 

@@ -45,6 +45,21 @@ fn a_report_arrives_and_gives_its_receipt() {
 }
 
 #[test]
+fn a_request_carries_the_report_and_nothing_about_the_sender() {
+    let server = Server::start(answer("201 Created", "aB3dE6gH9j\n"));
+    Sender::default()
+        .send(&packed(), &server.address())
+        .expect("a receipt");
+    let requests = server.requests();
+    let mut names: Vec<&str> = requests[0].head[1..]
+        .iter()
+        .filter_map(|line| line.split(':').next())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names, ["content-length", "content-type", "expect", "host"]);
+}
+
+#[test]
 fn a_server_that_is_not_there_is_offline() {
     // nothing can listen on port 0
     let address = Address::new("http://127.0.0.1:0/").expect("an address");

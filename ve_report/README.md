@@ -68,7 +68,9 @@ All in `limits`. The writer refuses what is over one, the reader stops there whi
 
 ## Sending
 
-The address comes from the app: HTTPS, or plain HTTP to the own machine for a test. A redirect is refused. The server
+The address comes from the app: HTTPS, or plain HTTP to the own machine for a test. HTTPS goes through the proxy that the
+environment names (`ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, not for hosts in `NO_PROXY`): the proxy sees the server's
+name and the size, never the report. The request has no `User-Agent`. A redirect is refused. The server
 answers `POST` with status 2xx and 10 letters and digits as the body, the receipt. 413 means too large; 429, 503 and
 507 mean it takes no more now. After `Silent` and `Broken` the report may still have arrived.
 

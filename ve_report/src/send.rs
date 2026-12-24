@@ -175,6 +175,9 @@ impl Sender {
             .max_redirects(0)
             .http_status_as_error(false)
             .max_idle_connections(0)
+            // no header the server has no use for: the client's name and version stay here
+            .user_agent("")
+            .accept("")
             .max_response_header_size(ANSWER_HEAD_BYTES_MAX)
             .timeout_global(Some(self.time_max))
             .timeout_resolve(silence)
