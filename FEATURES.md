@@ -4079,6 +4079,16 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
     held keys and buttons go; the place in the scrollback, the selection and the search stay.
   - It takes exactly the space it is given, so it fills a tile without making it scroll.
   - Code: `ve_terminal/src/paint.rs`, `paint/`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
+- ✅ **TERM-9 terminal-symbols**: the symbols of prompts and file lists, signs and emoji, without a font installed.
+  - Bundled in `ve_terminal`: Symbols Nerd Font Mono 3.5.1, Noto Emoji in one colour, part of Noto Sans Symbols 2.
+    They add 3.2 MB to a program, 2.1 MB compressed. Without the feature `symbols` (on by default) they are left out.
+  - A symbol of the private use area fills its cell, or two where a blank follows; centred, never cut, and the text
+    after it stays in place. Such a code never shows the app's own icon font.
+  - Powerline separators fill their cell and have the exact colour of the ground they carry on. U+E0B0 to U+E0BF, the
+    sextants (U+1FB00 to U+1FB3B) and U+23BF are shapes.
+  - Missing: the rest of the legacy computing symbols (U+1FB3C and up), a font of the person's choice.
+  - Code: `ve_terminal/src/symbols.rs`, `paint/glyphs.rs`, `boxes.rs`; `just symbol-fonts` makes the fonts. Tests: there,
+    `ve_demo/tests/it/terminal.rs` (`nerd_font_symbols_look_right_at_both_scales`).
 - ✅ **TERM-3 terminal-input**: keys, mouse, paste and input methods as the bytes a program expects.
   - Every key of the shared encoding: application cursor and keypad modes, F1 to F12, modifiers, Alt as escape, control
     characters. The kitty keyboard protocol when the program asks for it, with releases, repeats and alternate keys.

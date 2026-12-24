@@ -15,6 +15,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_terminal`: a terminal's screen in the theme's colours, fed with bytes, with its scrollback (TERM-1).
 - `ve_terminal`: a program's status, notices, and answers to its colour and size requests (TERM-1).
 - `ve_terminal`: lines, blocks and braille as shapes, bold and italic faces, the system's CJK font (TERM-2).
+- `ve_terminal`: Nerd Font symbols, signs and emoji from bundled fonts (3.2 MB, the default feature `symbols`) (TERM-9).
 - `ve_terminal` sends every key, the kitty keyboard protocol, mouse and focus reports to the program (TERM-3).
 - `ve_terminal`: select and copy, search the scrollback, web and app links with a card (TERM-4).
 - `ve_terminal`: `TerminalView::hidden` tells a program of a terminal that is not drawn that the keyboard is gone (TERM-3).

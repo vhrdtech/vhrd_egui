@@ -72,6 +72,7 @@ check-features:
     cargo check -p ve_theme --no-default-features --features fonts --all-targets
     cargo check -p ve_theme --no-default-features --features phosphor,serde --all-targets
     cargo check -p ve_spacemouse --no-default-features --all-targets
+    cargo check -p ve_terminal --no-default-features --all-targets
 
 # The crates a wasm32 dashboard build pulls in (PLT-7, PLT-9, BACK-3, BITS, GRAPH, DIAG, TERM): no std::time/fs/thread/process that
 # panics on the web; each crate's clippy.toml backs this with a disallowed-methods list. ve_backdrop twice:
@@ -125,6 +126,17 @@ emoji-font:
     curl -fsSL -o /tmp/NotoEmoji-var.ttf 'https://github.com/google/fonts/raw/main/ofl/notoemoji/NotoEmoji%5Bwght%5D.ttf'
     uv run --with fonttools python -m fontTools.varLib.instancer /tmp/NotoEmoji-var.ttf wght=400 -o /tmp/NotoEmoji-regular.ttf
     uv run --with fonttools pyftsubset /tmp/NotoEmoji-regular.ttf --unicodes-file=ve_theme/fonts/emoji-glyphs.txt --output-file=ve_theme/fonts/NotoEmoji-subset.ttf --layout-features= --no-hinting --desubroutinize
+
+# Regenerate ve_terminal's symbol fonts without hints (TERM-9): all of a Nerd Fonts release (MIT), the emoji of Noto Emoji and the signs of Noto Sans Symbols 2 (OFL), without U+25FB, egui's sign for a missing glyph
+symbol-fonts version="v3.5.1":
+    mkdir -p /tmp/ve-symbol-fonts
+    curl -fsSL 'https://github.com/ryanoasis/nerd-fonts/releases/download/{{ version }}/NerdFontsSymbolsOnly.tar.xz' | tar -xJ -C /tmp/ve-symbol-fonts
+    curl -fsSL -o /tmp/ve-symbol-fonts/emoji-var.ttf 'https://github.com/google/fonts/raw/main/ofl/notoemoji/NotoEmoji%5Bwght%5D.ttf'
+    curl -fsSL -o /tmp/ve-symbol-fonts/signs.ttf 'https://github.com/google/fonts/raw/main/ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf'
+    uv run --no-project --with fonttools python -m fontTools.varLib.instancer /tmp/ve-symbol-fonts/emoji-var.ttf wght=400 -o /tmp/ve-symbol-fonts/emoji.ttf
+    uv run --no-project --with fonttools pyftsubset /tmp/ve-symbol-fonts/SymbolsNerdFontMono-Regular.ttf --unicodes='*' --output-file=ve_terminal/fonts/SymbolsNerdFontMono.ttf --layout-features= --no-hinting
+    uv run --no-project --with fonttools pyftsubset /tmp/ve-symbol-fonts/emoji.ttf --unicodes='U+1F300-1F64F,U+1F680-1F6FF,U+1F900-1F9FF,U+1FA70-1FAFF' --output-file=ve_terminal/fonts/NotoEmoji.ttf --layout-features= --no-hinting --desubroutinize
+    uv run --no-project --with fonttools pyftsubset /tmp/ve-symbol-fonts/signs.ttf --unicodes='U+2300-23FF,U+25A0-25FA,U+25FC-27BF,U+2B00-2BFF,U+1F100-1F1FF' --output-file=ve_terminal/fonts/NotoSansSymbols2-subset.ttf --layout-features= --no-hinting --desubroutinize
 
 # The house book kit: Zensical, the code cards and the `vz` command; the first run of a new tag builds its Rust part
 book_kit := "vhrd-zensical[zensical] @ git+https://github.com/vhrdtech/vhrd_zensical@v0.12.1"

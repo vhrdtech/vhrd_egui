@@ -129,8 +129,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   that canvas and SVG share (`picture.rs`, `svg.rs`), `DiagramView` (`view.rs`).
 - `ve_terminal/` — a terminal's screen, fed with bytes by its host: the grid on alacritty_terminal (`model.rs`,
   `shared.rs`), the rows the painter reads (`snapshot.rs`, `status.rs`), the painter (`paint.rs`, `boxes.rs`,
-  `fonts.rs`), input as bytes (`input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`), `select.rs`, `search.rs`,
-  `links.rs`, the widget (`view.rs`). alacritty's types stay inside the crate.
+  `fonts.rs`, `symbols.rs`), input as bytes (`input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`), `select.rs`,
+  `search.rs`, `links.rs`, the widget (`view.rs`). alacritty's types stay inside the crate.
 - `ve_pty/` — a program in a PTY on a thread of its own: `start.rs`, the loop in `reader.rs`, `end.rs`. Its one unsafe
   call registers the PTY with the poller; one of the crates with unsafe code. Not a web crate (processes).
 - `ve_demo/` — every crate's demo in one app on the `ve_app` shell, run by `ve_native::run_windows` (`ve_demo --page NAME`): the crates' pages in

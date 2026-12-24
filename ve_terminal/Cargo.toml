@@ -9,6 +9,12 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+default = ["symbols"]
+# Embed the symbols of prompts and file lists (Symbols Nerd Font Mono), emoji and signs (Noto): 3.2 MB, 2.1 MB
+# compressed (TERM-9). A web build can leave them out: `default-features = false`.
+symbols = []
+
 [dependencies]
 # the grid behind the escape codes: scrollback, reflow, selection, search
 alacritty_terminal.workspace = true

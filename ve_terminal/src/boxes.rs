@@ -1,7 +1,8 @@
-//! Box, block and braille characters as shapes, so that lines join between cells whatever the font (TERM-2).
+//! Box, block, sextant and braille characters and powerline separators as shapes, so that they join between cells
+//! whatever the font (TERM-2, TERM-9).
 //!
-//! Every edge lies on a whole pixel of its cell, and two cells side by side compute the same edge. Only the round
-//! corners and the diagonals are smoothed.
+//! Every edge lies on a whole pixel of its cell, and two cells side by side compute the same edge. Only round
+//! and slanted edges are smoothed.
 
 use egui::{Color32, Mesh, Pos2, Rangef, Rect, Vec2, pos2, vec2};
 
@@ -38,6 +39,9 @@ const QUARTERS: [u8; 10] = [4, 8, 1, 13, 9, 7, 11, 2, 6, 14];
 /// Straight pieces in a round corner.
 const ARC_STEPS: u8 = 8;
 
+/// Straight pieces in the half circle of a separator.
+const HALF_CIRCLE_STEPS: u8 = 24;
+
 /// Draws `symbol` into `cell` when it is one of the characters drawn as shapes, and says whether it did.
 ///
 /// The shapes are untextured, so they may share `mesh` with the glyphs of a galley.
@@ -48,7 +52,13 @@ pub(crate) fn draw(
     ink: Color32,
     pixels_per_point: f32,
 ) -> bool {
-    if !matches!(symbol, '\u{2500}'..='\u{259F}' | '\u{2800}'..='\u{28FF}') {
+    if !matches!(symbol,
+        '\u{23BF}'
+            | '\u{2500}'..='\u{259F}'
+            | '\u{2800}'..='\u{28FF}'
+            | '\u{E0B0}'..='\u{E0BF}'
+            | '\u{1FB00}'..='\u{1FB3B}')
+    {
         return false;
     }
     let size = (cell.size() * pixels_per_point).round();
@@ -63,9 +73,12 @@ pub(crate) fn draw(
     // Every block below holds at most 256 characters, so an offset in it fits a byte.
     let from = |first: u32| u8::try_from(u32::from(symbol).saturating_sub(first)).unwrap_or(0);
     match symbol {
+        '\u{23BF}' => pen.foot(),
         '\u{2500}'..='\u{257F}' => pen.line(from(0x2500)),
         '\u{2580}'..='\u{259F}' => pen.block(from(0x2580)),
-        _ => pen.braille(from(0x2800)),
+        '\u{2800}'..='\u{28FF}' => pen.braille(from(0x2800)),
+        '\u{E0B0}'..='\u{E0BF}' => pen.separator(from(0xE0B0)),
+        _ => pen.sextant(from(0x1FB00)),
     }
     true
 }
@@ -262,6 +275,17 @@ impl Pen<'_> {
         self.fill(column, rest(centre.y, side.y, self.size.y));
     }
 
+    /// U+23BF: a line down the middle and along the bottom to the right.
+    fn foot(&mut self) {
+        let (width, height) = (self.size.x, self.size.y);
+        let [column, _] = lanes(1, width, self.light);
+        self.fill(column, Rangef::new(0.0, height));
+        self.fill(
+            Rangef::new(column.max, width),
+            Rangef::new(height - self.light, height),
+        );
+    }
+
     fn rising(&mut self) {
         self.diagonal(pos2(0.0, self.size.y), pos2(self.size.x, 0.0));
     }
@@ -341,6 +365,122 @@ impl Pen<'_> {
         }
     }
 
+    /// U+E0B0 to U+E0BF, the separators of powerline: a filled one is followed by its outline.
+    fn separator(&mut self, offset: u8) {
+        let (width, height) = (self.size.x, self.size.y);
+        let is_filled = offset.is_multiple_of(2);
+        match offset {
+            0x00..=0x03 => {
+                let is_left = offset < 2;
+                // The tip of an outline stays inside the cell.
+                let reach = if is_filled { width } else { width - self.light };
+                let across = |x: f32| if is_left { x } else { width - x };
+                let tip = pos2(across(reach), height / 2.0);
+                let ends = [pos2(across(0.0), 0.0), pos2(across(0.0), height)];
+                if is_filled {
+                    self.beside(&with_normals(&[ends[0], tip, ends[1]]), is_left);
+                } else {
+                    self.smooth(&with_normals(&[ends[0], tip]));
+                    self.smooth(&with_normals(&[tip, ends[1]]));
+                }
+            }
+            0x04..=0x07 => {
+                let is_left = offset < 6;
+                let edge =
+                    self.half_circle(is_left, if is_filled { 0.0 } else { self.light / 2.0 });
+                if is_filled {
+                    self.beside(&edge, is_left);
+                } else {
+                    self.smooth(&edge);
+                }
+            }
+            _ => {
+                let is_falling = matches!(offset, 0x08 | 0x09 | 0x0E | 0x0F);
+                let (top, bottom) = if is_falling {
+                    (0.0, width)
+                } else {
+                    (width, 0.0)
+                };
+                let edge = with_normals(&[pos2(top, 0.0), pos2(bottom, height)]);
+                if is_filled {
+                    self.beside(&edge, matches!(offset, 0x08 | 0x0C));
+                } else {
+                    self.smooth(&edge);
+                }
+            }
+        }
+    }
+
+    /// Half an ellipse from the top to the bottom of the cell, `inset` pixels inside it, with its flat side at the left
+    /// or the right edge.
+    fn half_circle(&self, is_left: bool, inset: f32) -> Vec<(Pos2, Vec2)> {
+        let radius = vec2(self.size.x - inset, self.size.y / 2.0 - inset);
+        let side = if is_left { 1.0 } else { -1.0 };
+        let flat = if is_left { 0.0 } else { self.size.x };
+        (0..=HALF_CIRCLE_STEPS)
+            .map(|step| {
+                let turn =
+                    (f32::from(step) / f32::from(HALF_CIRCLE_STEPS) - 0.5) * std::f32::consts::PI;
+                let (sin, cos) = turn.sin_cos();
+                let at = pos2(
+                    flat + side * radius.x * cos,
+                    self.size.y / 2.0 + radius.y * sin,
+                );
+                (at, vec2(side * cos / radius.x, sin / radius.y).normalized())
+            })
+            .collect()
+    }
+
+    /// Fills the cell from its left or right edge to `edge`, which runs from the top to the bottom, each point with its
+    /// direction across. The edge is smooth and stays in the cell.
+    fn beside(&mut self, edge: &[(Pos2, Vec2)], is_left: bool) {
+        let whole = Rect::from_min_size(Pos2::ZERO, self.size);
+        let flat = if is_left { 0.0 } else { self.size.x };
+        let mut last = None;
+        for (point, across) in edge {
+            let is_outward = (across.x > 0.0) == is_left;
+            let out = if is_outward { *across } else { -*across };
+            let inner = whole.clamp(*point - out * 0.5);
+            // A row's mesh is far from the end of u32.
+            let Ok(first) = u32::try_from(self.mesh.vertices.len()) else {
+                return;
+            };
+            for (pixel, color) in [
+                (pos2(flat, inner.y), self.ink),
+                (inner, self.ink),
+                (whole.clamp(*point + out * 0.5), Color32::TRANSPARENT),
+            ] {
+                self.mesh.colored_vertex(self.at(pixel), color);
+            }
+            if let Some(last) = last.replace(first) {
+                for side in 0..2 {
+                    let [a, b] = [last + side, first + side];
+                    self.mesh.add_triangle(a, a + 1, b);
+                    self.mesh.add_triangle(a + 1, b, b + 1);
+                }
+            }
+        }
+    }
+
+    /// U+1FB00 to U+1FB3B: two columns of three blocks, a bit each. The patterns that other blocks have are left out.
+    fn sextant(&mut self, offset: u8) {
+        const LEFT_HALF: u8 = 21;
+        const RIGHT_HALF: u8 = 42;
+        let mut blocks = offset + 1;
+        blocks += u8::from(blocks >= LEFT_HALF);
+        blocks += u8::from(blocks >= RIGHT_HALF);
+        let middle = part(self.size.x, 4);
+        let columns = [Rangef::new(0.0, middle), Rangef::new(middle, self.size.x)];
+        let third = |count: f32| (self.size.y * count / 3.0).round();
+        let rows = [0.0, 1.0, 2.0].map(|row| Rangef::new(third(row), third(row + 1.0)));
+        let cells = rows.into_iter().flat_map(|y| columns.map(|x| (x, y)));
+        for (bit, (x, y)) in (0u8..).zip(cells) {
+            if blocks & (1 << bit) != 0 {
+                self.fill(x, y);
+            }
+        }
+    }
+
     /// U+2800 to U+28FF: `dots` has a bit per dot, down the left column, down the right one, then the lowest two.
     fn braille(&mut self, dots: u8) {
         const PLACES: [(f32, f32); 8] = [
@@ -367,9 +507,41 @@ impl Pen<'_> {
     }
 }
 
+/// `points` of a line, each with the direction across it: the middle one of its two pieces at a bend.
+fn with_normals(points: &[Pos2]) -> Vec<(Pos2, Vec2)> {
+    let across: Vec<Vec2> = points
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]).normalized().rot90())
+        .collect();
+    let at = |index: usize| across.get(index).copied().unwrap_or_default();
+    (0..)
+        .zip(points)
+        .map(|(index, point)| {
+            let before = if index == 0 {
+                Vec2::ZERO
+            } else {
+                at(index - 1)
+            };
+            (*point, (before + at(index)).normalized())
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sextants_fill_the_blocks_of_their_number() {
+        let size = (vec2(8.0, 18.0), 1.0);
+        let block = |x: f32, y: f32| Rect::from_min_size(pos2(x, y), vec2(4.0, 6.0));
+        assert_eq!(fills('\u{1FB00}', size), [block(0.0, 0.0)]);
+        // The first after each pattern that is left out, and the last.
+        assert_eq!(fills('\u{1FB14}', size).len(), 3);
+        assert_eq!(fills('\u{1FB28}', size).len(), 4);
+        assert_eq!(fills('\u{1FB3B}', size).len(), 5);
+        assert!(!fills('\u{1FB3B}', size).contains(&block(0.0, 0.0)));
+    }
 
     /// Cells as fonts give them at the scales 1, 1.25, 1.5 and 2, in pixels.
     const CELLS: [(Vec2, f32); 5] = [

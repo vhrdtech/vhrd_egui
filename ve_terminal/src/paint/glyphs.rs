@@ -7,11 +7,12 @@ use egui::emath::GuiRounding as _;
 use egui::epaint::Vertex;
 use egui::{Color32, FontId, Galley, Mesh, Pos2, Rangef, Rect, Ui, Vec2, pos2, vec2};
 
-use super::colors::{Inks, ground};
+use super::colors::{Inks, ground, joined};
 use super::{Style, lay_out, runs};
 use crate::boxes;
 use crate::fonts::{self, Font};
 use crate::snapshot::{Cell, Row};
+use crate::symbols;
 
 /// How many characters outside [`COMMON`] are kept; a program can print any of them.
 const GLYPHS_MAX: usize = 8192;
@@ -38,6 +39,21 @@ type HasLine = fn(&Cell) -> bool;
 /// Where a glyph lies in the font atlas: its first and last corner.
 type Place = ([u16; 2], [u16; 2]);
 
+/// How many cells the character at `column` of `cells` may fill. A symbol of the private use area gets the blank after
+/// it too, which programs leave for it; a separator joins the cell beside it and stays in its own.
+pub(super) fn room(cells: &[Cell], column: usize) -> u8 {
+    let Some(cell) = cells.get(column) else {
+        return 1;
+    };
+    let is_blank = |cell: &Cell| cell.symbol == ' ' && cell.marks.is_none() && cell.width == 1;
+    let is_symbol = symbols::is_private(cell.symbol) && !symbols::is_separator(cell.symbol);
+    if cell.width == 1 && is_symbol && cells.get(column + 1).is_some_and(is_blank) {
+        2
+    } else {
+        cell.width.max(1)
+    }
+}
+
 /// The meshes of the characters drawn so far, each from the top left of its cell.
 #[derive(Debug, Default)]
 pub(super) struct Glyphs {
@@ -45,12 +61,18 @@ pub(super) struct Glyphs {
     common: Vec<Option<Mesh>>,
     /// All others, with the marks that combine with them.
     others: HashMap<(Face, char, Option<Arc<str>>), Mesh>,
+    /// Those of the symbol fonts, by the cells they fill; `None` for one they do not have.
+    symbols: HashMap<(char, u8), Option<Mesh>>,
+    /// Whether egui has the symbol fonts.
+    has_symbols: bool,
     /// The colours of the text.
     inks: Inks,
     /// What egui draws for a character no font has, in the regular and in the bold face.
     missing: [Option<Place>; 2],
     /// A CJK character was asked for and no font has it.
     pub(super) wants_cjk: bool,
+    /// A symbol was asked for and egui does not have the symbol fonts yet.
+    pub(super) wants_symbols: bool,
 }
 
 impl Glyphs {
@@ -63,6 +85,7 @@ impl Glyphs {
         Self {
             common,
             missing,
+            has_symbols: symbols::is_installed(ui.ctx()),
             ..Self::default()
         }
     }
@@ -71,6 +94,9 @@ impl Glyphs {
     pub(super) fn row(&mut self, style: &Style<'_>, row: &Row) -> Mesh {
         if self.others.len() > GLYPHS_MAX {
             self.others.clear();
+        }
+        if self.symbols.len() > GLYPHS_MAX {
+            self.symbols.clear();
         }
         let tokens = style.tokens;
         let mut mesh = Mesh::default();
@@ -84,11 +110,16 @@ impl Glyphs {
             |columns, color| mesh.add_colored_rect(style.span(&columns, whole), color),
         );
         let mut has_line = false;
-        for (column, cell) in (0u16..).zip(&row.cells) {
+        for (index, (column, cell)) in (0u16..).zip(&row.cells).enumerate() {
             has_line |= cell.look.underline || cell.look.strikeout;
             if cell.width > 0 && (cell.symbol != ' ' || cell.marks.is_some()) {
-                let ink = self.inks.of(cell, tokens);
-                self.put(style, &mut mesh, (column, cell), ink);
+                let ink = if symbols::is_filled_separator(cell.symbol) {
+                    joined(cell, tokens)
+                } else {
+                    self.inks.of(cell, tokens)
+                };
+                let room = room(&row.cells, index);
+                self.put(style, &mut mesh, (column, cell, room), ink);
             }
         }
         if has_line {
@@ -107,12 +138,12 @@ impl Glyphs {
         mesh
     }
 
-    /// Adds the character of `cell` to `mesh`, at `column` of its row.
+    /// Adds the character of `cell` to `mesh`, at `column` of its row, in as many cells as [`room`] gives it.
     pub(super) fn put(
         &mut self,
         style: &Style<'_>,
         mesh: &mut Mesh,
-        (column, cell): (u16, &Cell),
+        (column, cell, room): (u16, &Cell, u8),
         ink: Color32,
     ) {
         let corner = pos2(f32::from(column) * style.font.cell.x, 0.0);
@@ -127,7 +158,7 @@ impl Glyphs {
         let Ok(first) = u32::try_from(mesh.vertices.len()) else {
             return;
         };
-        let glyph = self.glyph(style, cell);
+        let glyph = self.glyph(style, cell, room);
         let vertices = glyph.vertices.iter().map(|vertex| Vertex {
             pos: vertex.pos + corner.to_vec2(),
             uv: vertex.uv,
@@ -138,25 +169,51 @@ impl Glyphs {
             .extend(glyph.indices.iter().map(|index| first + index));
     }
 
-    /// The mesh of the character of `cell`, made when it is not kept.
-    fn glyph(&mut self, style: &Style<'_>, cell: &Cell) -> &Mesh {
+    /// The mesh of the character of `cell`, made when it is not kept. The symbol fonts come first for a symbol of the
+    /// private use area, and last for any other character.
+    fn glyph(&mut self, style: &Style<'_>, cell: &Cell, room: u8) -> &Mesh {
         let Self {
+            symbols: kept,
             common,
             others,
             missing: [regular, bold],
             wants_cjk,
+            has_symbols,
+            wants_symbols,
             ..
         } = self;
+        if symbols::is_private(cell.symbol) {
+            *wants_symbols |= symbols::IS_BUNDLED && !*has_symbols;
+            let size = vec2(style.font.cell.x * f32::from(room), style.font.cell.y);
+            let make = || {
+                if symbols::IS_BUNDLED && !*has_symbols {
+                    // The fonts come with the next frame; until then nothing stands here, not another font's picture.
+                    Some(Mesh::default())
+                } else {
+                    has_symbols.then(|| symbol(style, cell.symbol, size))?
+                }
+            };
+            if let Some(mesh) = kept.entry((cell.symbol, room)).or_insert_with(make) {
+                return mesh;
+            }
+        }
         let face = Face {
             is_bold: cell.look.bold,
             is_italic: cell.look.italic,
         };
         let make = || {
             let missing = if face.is_bold { *bold } else { *regular };
-            glyph(style, cell, face, missing).unwrap_or_else(|| {
-                *wants_cjk |= fonts::is_cjk(cell.symbol);
-                hollow(style, style.size(cell))
-            })
+            let size = style.size(cell);
+            if let Some(glyph) = glyph(style, cell, face, missing) {
+                return glyph;
+            }
+            if !*has_symbols {
+                *wants_symbols |= symbols::IS_BUNDLED;
+            } else if let Some(symbol) = symbol(style, cell.symbol, size) {
+                return symbol;
+            }
+            *wants_cjk |= fonts::is_cjk(cell.symbol);
+            hollow(style, size)
         };
         let table = usize::from(face.is_bold) * 2 + usize::from(face.is_italic);
         let place = usize::try_from(u32::from(cell.symbol)).ok();
@@ -168,6 +225,62 @@ impl Glyphs {
         others
             .entry((face, cell.symbol, cell.marks.clone()))
             .or_insert_with(make)
+    }
+}
+
+/// The part of a cell that stays free at each side of a symbol in two cells, so that it does not touch the text after.
+const SPARE: f32 = 0.25;
+
+/// The mesh of `symbol` in the symbol fonts, in cells of `size`; `None` when none has it.
+fn symbol(style: &Style<'_>, symbol: char, size: Vec2) -> Option<Mesh> {
+    if !symbols::has(style.ui, symbol) {
+        return None;
+    }
+    let draw = |font_size| {
+        let font = symbols::font(font_size);
+        let galley = lay_out(style.ui, symbol.to_string(), font, false);
+        let mesh = galley.rows.first()?.visuals.mesh.clone();
+        let bounds = mesh.calc_bounds();
+        bounds.is_positive().then_some((mesh, bounds))
+    };
+    let cells = Rect::from_min_size(Pos2::ZERO, size);
+    if symbols::is_separator(symbol) {
+        let (mut mesh, bounds) = draw(size.y)?;
+        stretch(&mut mesh, bounds, cells);
+        // The outermost pixel of a glyph is half covered and would show as a line beside the ground it joins.
+        for vertex in &mut mesh.vertices {
+            vertex.uv -= {
+                let out = vertex.pos - cells.center();
+                vec2(out.x.signum(), out.y.signum())
+            };
+        }
+        return Some(mesh);
+    }
+    let is_wide = size.x > 1.5 * style.font.cell.x;
+    let spare = if is_wide {
+        SPARE * style.font.cell.x
+    } else {
+        0.0
+    };
+    let space = cells.shrink2(vec2(spare, 0.0)).size();
+    let scale = |bounds: Rect| (space / bounds.size()).min_elem().min(1.0);
+    let full = style.font.id.size;
+    let (_, bounds) = draw(full)?;
+    // Laid out at the size that fits: a picture made smaller afterwards is blurred.
+    let (mut mesh, bounds) = draw(full * scale(bounds))?;
+    // Its edge is on whole pixels, so it may still be a part of a pixel too large.
+    let fitted = bounds.size() * scale(bounds);
+    let corner = ((size - fitted) / 2.0).to_pos2();
+    let corner = corner.round_to_pixels(style.ui.pixels_per_point());
+    stretch(&mut mesh, bounds, Rect::from_min_size(corner, fitted));
+    Some(mesh)
+}
+
+/// Moves `mesh` from the rectangle `from` to `to`.
+fn stretch(mesh: &mut Mesh, from: Rect, to: Rect) {
+    for vertex in &mut mesh.vertices {
+        let part = (vertex.pos - from.min) / from.size();
+        vertex.pos = to.min + part * to.size();
     }
 }
 
@@ -265,6 +378,7 @@ mod tests {
     fn picture(cells: Vec<Cell>) -> (Mesh, Vec2) {
         let ctx = Context::default();
         ve_theme::setup(&ctx);
+        symbols::install(&ctx);
         let mut found = None;
         let row = Row {
             cells,
@@ -307,6 +421,71 @@ mod tests {
         assert_eq!(mesh.vertices.len(), 16, "four sides");
         let bounds = mesh.calc_bounds();
         assert!(Rect::from_min_size(Pos2::ZERO, size).contains_rect(bounds));
+    }
+
+    /// Where the ink of a row's only character is, and whether it is a glyph rather than the box.
+    #[cfg(feature = "symbols")]
+    fn bounds(cells: Vec<Cell>) -> (Rect, bool, Vec2) {
+        let (mesh, size) = picture(cells);
+        let is_glyph = mesh.vertices.iter().any(|v| v.uv != egui::epaint::WHITE_UV);
+        (mesh.calc_bounds(), is_glyph, size)
+    }
+
+    #[test]
+    #[cfg(feature = "symbols")]
+    fn a_symbol_fills_the_blank_after_it_and_only_that() {
+        // A folder, the logo of Rust, a file, a lock and a box of the plane above.
+        for symbol in ['\u{f115}', '\u{e7a8}', '\u{f0f6}', '\u{f023}', '\u{f03d7}'] {
+            let one = bounds(vec![cell(symbol, 1)]);
+            let two = bounds(vec![cell(symbol, 1), cell(' ', 1)]);
+            for ((ink, is_glyph, size), width) in [(one, 1.0), (two, 2.0)] {
+                assert!(is_glyph, "{symbol:?} is a box");
+                let cells = Rect::from_min_size(Pos2::ZERO, vec2(size.x * width, size.y));
+                assert!(cells.expand(0.01).contains_rect(ink), "{ink} in {cells}");
+                let off = (ink.center() - cells.center()).abs();
+                assert!(off.max_elem() <= 0.51, "{symbol:?} is {off} off the middle");
+            }
+            assert!(two.0.width() > one.0.width(), "{symbol:?} takes the blank");
+        }
+    }
+
+    #[test]
+    fn a_symbol_never_shifts_the_text_after_it() {
+        let (alone, _) = picture(vec![cell(' ', 1), cell(' ', 1), cell('x', 1)]);
+        let (after, _) = picture(vec![cell('\u{f115}', 1), cell(' ', 1), cell('x', 1)]);
+        let count = alone.vertices.len();
+        assert_eq!(last(&after, count), last(&alone, count));
+    }
+
+    #[test]
+    #[cfg(feature = "symbols")]
+    fn every_separator_fills_its_own_cell_from_top_to_bottom() {
+        for symbol in ('\u{e0b0}'..='\u{e0c8}').chain(['\u{e0cc}', '\u{e0d2}', '\u{e0d4}']) {
+            // Outlines are lines, not grounds.
+            if !symbols::is_filled_separator(symbol) {
+                continue;
+            }
+            let (ink, _, size) = bounds(vec![cell(symbol, 1), cell(' ', 1)]);
+            let whole = Rect::from_min_size(Pos2::ZERO, size);
+            assert!(
+                whole.expand(0.01).contains_rect(ink),
+                "{symbol:?}: {ink} in {whole}"
+            );
+            assert!((ink.height() - size.y).abs() < 1.0, "{symbol:?}: {ink}");
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "symbols")]
+    fn signs_and_emoji_that_the_theme_lacks_are_glyphs() {
+        for (symbol, width) in [('❯', 1), ('✘', 1), ('✗', 1), ('✻', 1), ('⬢', 1), ('🦀', 2)]
+        {
+            let (ink, is_glyph, size) = bounds(vec![cell(symbol, width)]);
+            assert!(is_glyph, "{symbol} is a box");
+            let cells = vec2(size.x * f32::from(width), size.y);
+            let cells = Rect::from_min_size(Pos2::ZERO, cells);
+            assert!(cells.expand(0.01).contains_rect(ink), "{symbol}: {ink}");
+        }
     }
 
     #[test]
