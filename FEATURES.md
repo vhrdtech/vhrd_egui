@@ -57,7 +57,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_device` | The controls of a device panel, each in every state: switch in a wire, value, limit, choice, dip, pin, lane, steps. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
-| `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and a lasso to point at anything. |
+| `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and tools to point at anything. |
 | `ve_diagram` | Layered diagram: nodes with rows and ports in nested frames, right-angled edges clear of them, switches, SVG export. |
 | `ve_terminal` | A terminal's screen: escape codes onto a grid with scrollback, painted in the theme's colours, with keys, selection, search and links. |
 | `ve_pty` | A program in a pseudoterminal on a thread of its own; one unsafe call. |
@@ -4107,19 +4107,32 @@ one.
 - ✅ **PIC-1 pictures**: a window's own frame read back with the widgets on it.
   - `take(ctx, window)` asks for a frame, `answer` gives it as a `Shot` or says why not: `Late` when the window drew
     nothing in `WAIT_SECS` (hidden, minimised), `Busy` over `ASKED_MAX`. Nothing is focused or moved.
-  - `Shot::picture` cuts out the window, a `Place` (a tile or a part of it) or a lasso, at a scale and a pixel limit.
+  - `Shot::picture` cuts out the window, a `Place` (a tile or a part of it) or an `Outline`, at a scale and a pixel limit.
     `Picture::png` (feature `png`) makes it smaller until it fits a byte limit.
   - `Part`: each visible widget's role, name, value and rectangle, from the accessibility tree, which is on for
     those frames only. A value of which the picture shows less than half is left out.
   - Password fields are blanked and have no value. A place has its own widgets only; what floats over it is blanked.
     The frames between asking and answer are all read, so a field that moved meanwhile is blanked in every place.
-  - Code: `ve_picture/src/{camera,shot,cut,place}.rs`. Tests: `ve_picture/tests/ui.rs`.
-- ✅ **PIC-2 lasso**: the person draws around anything in any window of the app.
-  - `arm_lasso` with a hint, `lasso_drawn` gives the `Outline`. Esc or a click without a drag gives it up.
-  - The app gets no pointer input meanwhile, so nothing is pressed and an open menu stays open.
-  - A line without an inside counts too: `MARGIN` around the line belongs to it.
+  - Code: `ve_picture/src/{camera,shot,cut,place}.rs`. Tests: `ve_picture/tests/ui/main.rs`.
+- ✅ **PIC-2 lasso**: the person draws around anything in any window of the app; armed as one of the tools (PIC-3).
+  - A line without an inside counts too: `MARGIN` around the line belongs to its picture.
   - `Mark` keeps showing the outline faintly with its name, lit while hovered.
-  - Code: `ve_picture/src/{lasso,mark}.rs`. Tests: `ve_picture/tests/ui.rs`, snapshot `mark`.
+  - Code: `ve_picture/src/{outline,mark}.rs`. Tests: `ve_picture/tests/ui/{outline,drawing}.rs`, snapshot `mark`.
+- ✅ **PIC-3 drawing-tools**: a rectangle, a lasso or a stroke, drawn once over any window of the app.
+  - `arm_tool` takes the next drag before the widgets see it: nothing is pressed, an open menu stays open. The crate
+    has no buttons; `Arm::by` keeps what armed the tool, `Arm::before` what the app had picked before.
+  - `tool_ended` tells once: `Drawn` with the `Outline` (tool, window, path in points), or `GivenBack` with the reason
+    and what was before. Esc, a click without a drag (`DRAG_MIN`) or the loss of the focus gives it back. Esc and its
+    release never reach the app.
+  - Going to another window of the app is no loss of the focus: it counts after `FOCUS_GRACE_SECS` without any.
+  - `Outline::touches`: a rectangle and a lasso pick what they touch inside, a stroke what its line touches. Exact.
+  - `beside` places a menu right, left, below or above the drawing, the first side with room, else in the window's
+    corner farthest from the drawing's centre.
+  - Windows on one egui context share the tool by themselves; those with a context each join one `Drawing`.
+  - Missing: `ve_app`'s extra windows with threads of their own do not join a `Drawing` by themselves; the app calls
+    `Drawing::join` for each context.
+  - Code: `ve_picture/src/{outline,beside}.rs`, `ve_picture/src/drawing/`. Tests:
+    `ve_picture/tests/ui/{outline,drawing,beside,windows}.rs`, snapshots `tool_*` and `marks`.
 
 ## OS facts (`OS`)
 

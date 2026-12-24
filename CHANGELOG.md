@@ -51,6 +51,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - The transport's first play key stops at a recording's end; new keys play all the way and jump between ends (THM-69).
 - `ve_picture`: a window, a tile or a lasso's area as a picture with its widgets, passwords blanked (PIC-1).
 - `ve_picture`: a lasso the person draws around anything in any window of the app (PIC-2).
+- `ve_picture`: `arm_tool` draws a rectangle, a lasso or a stroke once; `beside` places its menu (PIC-3).
+- `ve_picture`: `Drawing::join` shares the armed tool between windows with an egui context each (PIC-3).
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
 - `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).

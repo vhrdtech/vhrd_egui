@@ -1,6 +1,6 @@
 [package]
 name = "ve_picture"
-description = "Pictures of an egui app for its agents: a window's own frame with the widgets on it, passwords blanked, and a lasso to point at anything"
+description = "Pictures of an egui app for its agents: a window's own frame with the widgets on it, passwords blanked, and tools to point at anything"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

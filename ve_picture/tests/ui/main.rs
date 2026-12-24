@@ -1,10 +1,15 @@
-//! Headless tests: pictures of a small app read back from its own frame, and the lasso drawn over it.
+//! Headless tests: pictures of a small app read back from its own frame, and what is drawn over it.
 
 use egui::accesskit::Role;
-use egui::{Color32, Event, Id, Key, Modifiers, PointerButton, Pos2, Rect, ViewportId, pos2, vec2};
+use egui::{Color32, Event, Id, Pos2, Rect, ViewportId, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use ve_picture::{Outline, Picture, PictureError, Place, Shot, What, Why};
+use ve_picture::{Picture, PictureError, Place, Shot, What, Why};
+
+mod beside;
+mod drawing;
+mod outline;
+mod windows;
 
 const BLANK: Color32 = Color32::from_rgb(110, 110, 118);
 const PIXELS_MAX: usize = 4_000_000;
@@ -300,141 +305,4 @@ fn the_accessibility_tree_is_on_for_the_picture_only() {
         .expect("a picture");
     assert!(shot.parts().iter().any(|p| p.name == "Go"));
     assert!(!pass(vec![]).0, "off again");
-}
-
-fn drag<T>(h: &mut Harness<'_, T>, line: &[Pos2]) {
-    let button = |pos, pressed| Event::PointerButton {
-        pos,
-        button: PointerButton::Primary,
-        pressed,
-        modifiers: Modifiers::NONE,
-    };
-    h.event(Event::PointerMoved(line[0]));
-    h.step();
-    h.event(button(line[0], true));
-    h.step();
-    for at in line {
-        h.event(Event::PointerMoved(*at));
-        h.step();
-    }
-    let last = line[line.len() - 1];
-    h.event(button(last, false));
-    h.step();
-}
-
-#[test]
-fn a_lasso_gives_what_is_inside_it() {
-    let mut h = app();
-    ve_picture::arm_lasso(&h.ctx, "Draw around what you mean");
-    h.run();
-    assert!(ve_picture::lasso_armed(&h.ctx));
-    let red = [
-        pos2(230.0, 20.0),
-        pos2(330.0, 20.0),
-        pos2(330.0, 80.0),
-        pos2(230.0, 80.0),
-    ];
-    drag(&mut h, &red);
-    assert!(!ve_picture::lasso_armed(&h.ctx));
-    let outline = ve_picture::lasso_drawn(&h.ctx).expect("a lasso");
-    assert_eq!(ve_picture::lasso_drawn(&h.ctx), None, "given once");
-    let picture = shot(&mut h)
-        .picture(What::Lasso(&outline), 1.0, PIXELS_MAX)
-        .expect("its area");
-    let middle = pos2(50.0, 38.0);
-    assert_eq!(pixel(&picture, middle), Color32::RED);
-    assert_eq!(
-        pixel(&picture, pos2(0.0, 0.0)),
-        BLANK,
-        "the corner is outside"
-    );
-    let red_or_blank = |c: &Color32| *c == Color32::RED || *c == BLANK;
-    assert!(
-        picture.image.pixels.iter().all(red_or_blank),
-        "the drawn line is not on it"
-    );
-    assert!(!names(&picture).contains(&"Sign in"));
-}
-
-#[test]
-fn a_lasso_over_a_button_does_not_press_it_and_names_it() {
-    let mut h = app();
-    let button = h.get_by_label("Sign in").rect();
-    ve_picture::arm_lasso(&h.ctx, "Draw");
-    h.run();
-    drag(
-        &mut h,
-        &[button.left_center(), button.center(), button.right_center()],
-    );
-    let outline = ve_picture::lasso_drawn(&h.ctx).expect("a line is a lasso too");
-    let picture = shot(&mut h)
-        .picture(What::Lasso(&outline), 1.0, PIXELS_MAX)
-        .expect("its area");
-    assert!(
-        names(&picture).contains(&"Sign in"),
-        "{:?}",
-        names(&picture)
-    );
-}
-
-#[test]
-fn escape_and_a_click_give_the_lasso_up() {
-    let mut h = app();
-    ve_picture::arm_lasso(&h.ctx, "Draw");
-    h.run();
-    h.key_press(Key::Escape);
-    h.run();
-    assert!(!ve_picture::lasso_armed(&h.ctx));
-    ve_picture::arm_lasso(&h.ctx, "Draw");
-    h.run();
-    drag(&mut h, &[pos2(100.0, 100.0)]);
-    assert!(!ve_picture::lasso_armed(&h.ctx));
-    assert_eq!(ve_picture::lasso_drawn(&h.ctx), None);
-}
-
-#[test]
-fn a_mark_shows_the_lasso_with_its_name() {
-    let line: Vec<Pos2> = (0..=40_u8)
-        .map(|i| f32::from(i) / 40.0 * std::f32::consts::TAU)
-        .map(|a| pos2(200.0 + 80.0 * a.cos(), 150.0 + 50.0 * a.sin()))
-        .collect();
-    let outline = Outline::new(ViewportId::ROOT, &line).expect("a lasso");
-    let mut h = Harness::builder()
-        .with_size(vec2(400.0, 300.0))
-        .build_ui_state(
-            move |ui, clicked: &mut bool| {
-                let mark = ve_picture::Mark::new(Id::new("m"), &outline, "sw:31");
-                let shown = mark.show(ui.ctx(), |_, _| ()).expect("its window");
-                *clicked |= shown.response.clicked();
-            },
-            false,
-        );
-    h.run();
-    h.get_by_label("sw:31").click();
-    h.run();
-    assert!(*h.state());
-    h.snapshot("mark");
-}
-
-#[test]
-fn an_outline_knows_what_it_goes_around() {
-    let square = [
-        pos2(0.0, 0.0),
-        pos2(100.0, 0.0),
-        pos2(100.0, 100.0),
-        pos2(0.0, 100.0),
-    ];
-    let outline = Outline::new(ViewportId::ROOT, &square).expect("a lasso");
-    assert!(outline.contains(pos2(50.0, 50.0)));
-    assert!(!outline.contains(pos2(150.0, 50.0)));
-    let rect = |x, y| Rect::from_min_size(pos2(x, y), vec2(10.0, 10.0));
-    assert!(outline.touches(rect(40.0, 40.0)), "inside");
-    assert!(outline.touches(rect(95.0, 50.0)), "on the line");
-    assert!(!outline.touches(rect(150.0, 50.0)), "outside");
-    let long: Vec<Pos2> = (0..5_000_u16)
-        .map(|i| pos2(f32::from(i) * 4.0, 0.0))
-        .collect();
-    let long = Outline::new(ViewportId::ROOT, &long).expect("a lasso");
-    assert!(long.points().len() <= ve_picture::POINTS_MAX);
-    assert!(Outline::new(ViewportId::ROOT, &square[..1]).is_none());
 }

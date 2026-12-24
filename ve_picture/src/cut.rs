@@ -17,8 +17,8 @@ pub enum What<'a> {
     Window,
     /// One tile or a part of one: only its own widgets, and what floats over it is blanked.
     Place(&'a Place),
-    /// What a lasso went around: everything outside its shape is blanked.
-    Lasso(&'a Outline),
+    /// What a tool drew: everything outside its shape is blanked.
+    Outline(&'a Outline),
 }
 
 /// Why a spot of a picture is blanked.
@@ -59,7 +59,7 @@ impl Shot {
         let wanted = match what {
             What::Window => self.rect(),
             What::Place(place) => place.rect,
-            What::Lasso(outline) => outline.bounds(),
+            What::Outline(outline) => outline.bounds(),
         };
         let crop = Crop::of(self, wanted)?;
         let scale = crop.scale(scale, pixels_max);
@@ -85,7 +85,7 @@ impl Shot {
             })
             .collect();
         picture.parts = self.parts_of(what, &picture);
-        if let What::Lasso(outline) = what {
+        if let What::Outline(outline) = what {
             picture.mask(outline);
         }
         Some(picture)
@@ -95,7 +95,7 @@ impl Shot {
         let secrets = self.secrets.iter().map(|r| (r.expand(1.0), Why::Secret));
         let over = match what {
             What::Place(place) => self.above(place.layer),
-            What::Window | What::Lasso(_) => Vec::new(),
+            What::Window | What::Outline(_) => Vec::new(),
         };
         secrets
             .chain(over.into_iter().map(|r| (r, Why::Over)))
@@ -107,7 +107,7 @@ impl Shot {
             let is_of = match what {
                 What::Window => true,
                 What::Place(place) => self.is_in(part.id, place.root),
-                What::Lasso(outline) => outline.touches(part.rect),
+                What::Outline(outline) => outline.touches(part.rect),
             };
             is_of && !self.is_covered(part)
         };
@@ -147,7 +147,7 @@ impl Picture {
         vec2(float(w), float(h))
     }
 
-    /// Blanks everything outside the lasso's shape.
+    /// Blanks everything outside the drawn shape.
     fn mask(&mut self, outline: &Outline) {
         let [w, h] = self.image.size;
         let points_per = self.area.size() / self.pixels();

@@ -1,14 +1,17 @@
 # ve_picture
 
-Pictures of an egui app from its own frame, with the widgets on them as text, and a lasso with which the person
+Pictures of an egui app from its own frame, with the widgets on them as text, and tools with which the person
 points at anything. For an agent that has to see what the person sees, or a bug report. The desktop is never read.
 
 - `take(ctx, window)` asks for a window's next frame; `answer(ctx, ticket)` gives it as a `Shot`, or why there is none.
   A hidden window is not shown for it: the answer is `Late`.
-- `Shot::picture` cuts out the whole window, a `Place` (a tile, a part of one) or a lasso's shape, scaled down to a
+- `Shot::picture` cuts out the whole window, a `Place` (a tile, a part of one) or a drawn shape, scaled down to a
   limit. Password fields are blanked, and in a place's picture what floats over it.
 - `Picture::parts` names each visible widget: role, name, value, rectangle in the picture's pixels.
-- `arm_lasso` lets the person draw one line in any window; `lasso_drawn` gives its `Outline`. `Mark` keeps showing it.
+- `arm_tool` lets the person draw once over any window: a rectangle, a lasso or a stroke. `tool_ended` gives its
+  `Outline`, or the tool back after Esc, a click or the loss of the focus. `Outline::touches` tells what it picks.
+- `beside` places a menu next to the drawing, `Mark` keeps showing it. `Drawing::join` shares the armed tool between
+  windows with a context each.
 
 The crate blanks passwords only. Who may have a picture of what is for the app to decide.
 

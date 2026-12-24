@@ -1,9 +1,9 @@
 use egui::{Area, Button, Context, Id, InnerResponse, Order, Pos2, Response, Shape, Stroke, Ui};
 
 use crate::Outline;
-use crate::lasso::dashes;
+use crate::outline::dashes;
 
-/// A lasso that is over, still shown: its line, faint, and its name on it. Hovering the name lights it.
+/// A drawing that is over, still shown: its line, faint, and its name on it. Hovering the name lights it.
 pub struct Mark<'a> {
     id: Id,
     outline: &'a Outline,
@@ -12,7 +12,7 @@ pub struct Mark<'a> {
 }
 
 impl<'a> Mark<'a> {
-    /// `name` is short, as `sw:31`; `id` is the lasso's own.
+    /// `name` is short, as `sw:31`; `id` is the drawing's own.
     pub fn new(id: Id, outline: &'a Outline, name: &'a str) -> Self {
         Self {
             id,
@@ -55,7 +55,10 @@ impl<'a> Mark<'a> {
                 } else {
                     Stroke::new(1.0, accent.gamma_multiply(0.45))
                 };
-                whole.set(line, dashes(self.outline.points(), stroke, true));
+                whole.set(
+                    line,
+                    dashes(self.outline.points(), stroke, self.outline.is_closed()),
+                );
                 InnerResponse::new(inner, chip)
             });
         Some(area.inner)
