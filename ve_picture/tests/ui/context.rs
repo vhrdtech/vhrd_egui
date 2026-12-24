@@ -6,8 +6,8 @@ use std::rc::Rc;
 use egui::{Color32, Id, Pos2, Rect, Ui, ViewportId, pos2, vec2};
 use egui_kittest::Harness;
 use ve_picture::{
-    ANSWERS_MAX, ASKED_MAX, Answers, COLUMNS_MAX, Cells, FIELDS_MAX, Holds, PictureError, ROWS_MAX,
-    Region, TEXT_MAX, Told, ask_about, tell, told,
+    ANSWERS_MAX, ASKED_MAX, Answers, COLUMNS_MAX, Cells, FIELDS_MAX, Holds, Outline, PictureError,
+    ROWS_MAX, Region, TEXT_MAX, Told, Tool, ask_about, tell, told,
 };
 
 /// The app's own type in an answer.
@@ -265,4 +265,22 @@ fn only_so_many_widgets_answer() {
     h.run();
     let found = answers(&mut h, Region::rect(Rect::EVERYTHING));
     assert_eq!((found.list.len(), found.left_out), (ANSWERS_MAX, 3));
+}
+
+#[test]
+fn a_drawing_asks_about_what_it_picks() {
+    let line = [pos2(0.0, 0.0), pos2(100.0, 0.0), pos2(100.0, 100.0)];
+    let at = |x, y| Rect::from_min_size(pos2(x, y), vec2(4.0, 4.0));
+    // inside the rectangle only, inside the lasso too, on every line
+    let places = [at(20.0, 80.0), at(70.0, 30.0), at(98.0, 40.0)];
+    for (tool, picked) in [
+        (Tool::Rectangle, [true, true, true]),
+        (Tool::Lasso, [false, true, true]),
+        (Tool::Stroke, [false, false, true]),
+    ] {
+        let outline = Outline::new(ViewportId::ROOT, tool, &line).expect("a drawing");
+        let region = Region::from(&outline);
+        assert_eq!(places.map(|p| region.touches(p)), picked, "{tool:?}");
+        assert_eq!(places.map(|p| outline.touches(p)), picked, "{tool:?}");
+    }
 }

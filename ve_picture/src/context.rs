@@ -11,8 +11,9 @@ use std::sync::Arc;
 use egui::{Context, Id, LayerId, Pos2, Rect, Ui, UiStack, ViewportId, emath::TSTransform};
 
 use crate::blank;
+use crate::outline::{crosses, goes_around};
 use crate::shot::clip;
-use crate::{ASKED_MAX, PictureError, WAIT_SECS};
+use crate::{ASKED_MAX, Outline, PictureError, Tool, WAIT_SECS};
 
 /// The most calls of [`tell`] a window keeps per pass. With more of them nothing in it counts as told.
 pub const SPOTS_MAX: usize = 1024;
@@ -406,11 +407,11 @@ impl Region {
     pub fn touches(&self, rect: Rect) -> bool {
         match &self.0 {
             Form::Rect(own) => own.intersects(rect),
-            Form::Open(points) => crosses(points, rect),
+            Form::Open(points) => is_on(points, rect),
             Form::Closed(points) => {
                 let ends = points.last().copied().zip(points.first().copied());
-                crosses(points, rect)
-                    || ends.is_some_and(|(a, b)| is_cut(rect, a, b))
+                is_on(points, rect)
+                    || ends.is_some_and(|(a, b)| crosses(rect, a, b))
                     || goes_around(points, rect.center())
             }
         }
@@ -426,6 +427,17 @@ impl Region {
     }
 }
 
+/// What a drawing picks, as [`Outline::touches`] does.
+impl From<&Outline> for Region {
+    fn from(outline: &Outline) -> Self {
+        match outline.tool {
+            Tool::Rectangle => Self::rect(Rect::from_points(outline.points())),
+            Tool::Lasso => Self::closed(outline.points()),
+            Tool::Stroke => Self::open(outline.points()),
+        }
+    }
+}
+
 fn thinned(points: &[Pos2]) -> Arc<[Pos2]> {
     let step = points.len().div_ceil(REGION_POINTS_MAX).max(1);
     points
@@ -436,41 +448,10 @@ fn thinned(points: &[Pos2]) -> Arc<[Pos2]> {
         .collect()
 }
 
-fn crosses(points: &[Pos2], rect: Rect) -> bool {
+/// Whether the line through `points` touches `rect`.
+fn is_on(points: &[Pos2], rect: Rect) -> bool {
     points.iter().any(|at| rect.contains(*at))
-        || points.windows(2).any(|p| is_cut(rect, p[0], p[1]))
-}
-
-/// Whether any of the line from `a` to `b` is in `rect`: what is left of it after cutting it at each side.
-fn is_cut(rect: Rect, a: Pos2, b: Pos2) -> bool {
-    let along = b - a;
-    let (mut from, mut to) = (0.0_f32, 1.0_f32);
-    for axis in 0..2 {
-        let (low, high) = (rect.min[axis] - a[axis], rect.max[axis] - a[axis]);
-        if along[axis].abs() < f32::EPSILON {
-            if low > 0.0 || high < 0.0 {
-                return false;
-            }
-            continue;
-        }
-        let (one, other) = (low / along[axis], high / along[axis]);
-        from = from.max(one.min(other));
-        to = to.min(one.max(other));
-    }
-    from <= to
-}
-
-/// Whether the closed line goes around `at`; a line that crosses itself keeps what is inside both loops.
-fn goes_around(points: &[Pos2], at: Pos2) -> bool {
-    let next = points.iter().cycle().skip(1);
-    let turns: i32 = points
-        .iter()
-        .zip(next)
-        .filter(|(a, b)| (a.y <= at.y) != (b.y <= at.y))
-        .filter(|(a, b)| a.x + (at.y - a.y) / (b.y - a.y) * (b.x - a.x) > at.x)
-        .map(|(a, b)| if a.y < b.y { 1 } else { -1 })
-        .sum();
-    turns != 0
+        || points.windows(2).any(|p| crosses(rect, p[0], p[1]))
 }
 
 impl Told {

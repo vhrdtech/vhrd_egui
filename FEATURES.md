@@ -4155,6 +4155,8 @@ one.
     counts what it left out.
   - `Shot::picture_without(blank, ...)` covers the kinds in `Blank`, by default `Terminal`, and drops the names and
     texts of the widgets there. `Shot::picture` blanks passwords only.
+  - `Region::from(&outline)` asks about what a drawing (PIC-3) picks. A `Mark` tells `Plain` for itself; what lies under
+    it stays blanked.
   - What nobody told about counts as `Terminal`: `Picture::untold` says that some of it is blanked for that. An app
     tells `Plain` for its bars and panels to have them shown.
   - It goes by what was painted, layer by layer: something private is covered where it shows through a popup, and an

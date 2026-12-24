@@ -177,13 +177,7 @@ impl Outline {
         if !self.is_closed() {
             return Vec::new();
         }
-        self.lines()
-            .filter(|[a, b]| (a.y <= y) != (b.y <= y))
-            .map(|[a, b]| {
-                let x = a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x);
-                (x, if a.y < b.y { 1 } else { -1 })
-            })
-            .collect()
+        crossings(&self.points, y)
     }
 
     /// For each pixel of a picture, row by row, whether its centre is inside. `origin` is its first corner and
@@ -211,6 +205,25 @@ impl Outline {
     }
 }
 
+/// Where the path through `points`, closed, crosses the height `y`, and whether going down (1) or up (-1).
+fn crossings(points: &[Pos2], y: f32) -> Vec<(f32, i32)> {
+    let next = points.iter().cycle().skip(1);
+    points
+        .iter()
+        .zip(next)
+        .filter(|(a, b)| (a.y <= y) != (b.y <= y))
+        .map(|(a, b)| {
+            let x = a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x);
+            (x, if a.y < b.y { 1 } else { -1 })
+        })
+        .collect()
+}
+
+/// Whether the closed path through `points` goes around `at`; one that crosses itself keeps what is inside both loops.
+pub(crate) fn goes_around(points: &[Pos2], at: Pos2) -> bool {
+    turns(&crossings(points, at.y), at.x) != 0
+}
+
 /// How often a path with these `crossings` of a row goes around the point at `x` in it.
 fn turns(crossings: &[(f32, i32)], x: f32) -> i32 {
     let right = crossings.iter().filter(|(at, _)| *at > x);
@@ -225,7 +238,7 @@ fn distance(at: Pos2, a: Pos2, b: Pos2) -> f32 {
 }
 
 /// Whether any of the line between `a` and `b` is in `rect`: what is left of it after cutting it at each side.
-fn crosses(rect: Rect, a: Pos2, b: Pos2) -> bool {
+pub(crate) fn crosses(rect: Rect, a: Pos2, b: Pos2) -> bool {
     let along = b - a;
     let (mut from, mut to) = (0.0_f32, 1.0_f32);
     for axis in 0..2 {

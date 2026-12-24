@@ -7,9 +7,9 @@ use egui::emath::TSTransform;
 use egui::{
     Align2, Color32, CornerRadius, FontId, Frame, LayerId, Order, Shadow, Stroke, StrokeKind,
 };
-use egui::{Id, Painter, Rect, Ui, pos2, vec2};
+use egui::{Id, Painter, Rect, Ui, ViewportId, pos2, vec2};
 use egui_kittest::Harness;
-use ve_picture::{Blank, Holds, Picture, SPOTS_MAX, What, Why, tell};
+use ve_picture::{Blank, Holds, Mark, Outline, Picture, SPOTS_MAX, Tool, What, Why, tell};
 
 use super::{BLANK, PIXELS_MAX, names, pixel, shot};
 
@@ -495,4 +495,45 @@ fn a_password_in_a_scaled_layer_is_blanked() {
     };
     // the length of a password shows
     assert_eq!(run("a").image.pixels, run("abcdefgh").image.pixels);
+}
+
+#[test]
+fn a_mark_is_shown_on_what_is_plain_and_uncovers_nothing() {
+    let line = [pos2(30.0, 100.0), pos2(300.0, 60.0), pos2(300.0, 180.0)];
+    let outline = Outline::new(ViewportId::ROOT, Tool::Lasso, &line).expect("a lasso");
+    let pictures = [ONE, OTHER].map(|secret| {
+        let state = App {
+            secret,
+            ..App::new(None, Over::Nothing)
+        };
+        let outline = outline.clone();
+        let mut h = Harness::builder()
+            .with_size(vec2(400.0, 300.0))
+            .build_ui_state(
+                move |ui, app: &mut App| {
+                    app.ui(ui);
+                    Mark::new(Id::new("mark"), &outline, "sw:1").show(ui.ctx(), |_, _| ());
+                },
+                state,
+            );
+        h.run_steps(3);
+        shot(&mut h)
+            .picture_without(Blank::default(), What::Window, 1.0, PIXELS_MAX)
+            .expect("a window")
+    });
+    let [one, other] = &pictures;
+    assert_eq!(
+        one.image.pixels, other.image.pixels,
+        "what is private shows"
+    );
+    let tile = Rect::from_min_max(pos2(12.0, 12.0), pos2(148.0, 278.0));
+    let mut on_line = 0;
+    for y in 12..278 {
+        for x in 12..148 {
+            let color = one.image[(x, y)];
+            assert_ne!(color, BLANK, "{x} {y} of the plain tile {tile}");
+            on_line += usize::from(color != Color32::GREEN);
+        }
+    }
+    assert!(on_line > 100, "the line is on the tile: {on_line}");
 }

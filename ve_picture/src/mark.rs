@@ -1,7 +1,12 @@
-use egui::{Area, Button, Context, Id, InnerResponse, Order, Pos2, Response, Shape, Stroke, Ui};
+use egui::{
+    Area, Button, Context, Id, InnerResponse, Order, Pos2, Rect, Response, Shape, Stroke, Ui,
+};
 
-use crate::Outline;
 use crate::outline::dashes;
+use crate::{Holds, Outline, tell};
+
+/// The width of the lit line, in points.
+const LINE_WIDTH: f32 = 2.0;
 
 /// A drawing that is over, still shown: its line, faint, and its name on it. Hovering the name lights it.
 pub struct Mark<'a> {
@@ -51,7 +56,7 @@ impl<'a> Mark<'a> {
                 let is_lit = self.lit || chip.hovered();
                 let accent = ui.visuals().selection.stroke.color;
                 let stroke = if is_lit {
-                    Stroke::new(2.0, accent)
+                    Stroke::new(LINE_WIDTH, accent)
                 } else {
                     Stroke::new(1.0, accent.gamma_multiply(0.45))
                 };
@@ -59,6 +64,10 @@ impl<'a> Mark<'a> {
                     line,
                     dashes(self.outline.points(), stroke, self.outline.is_closed()),
                 );
+                // The app's own drawing. What it lies over stays blanked where that is private.
+                tell(ui, chip.rect, Holds::Plain, |_| None);
+                let line = Rect::from_points(self.outline.points()).expand(LINE_WIDTH);
+                tell(ui, line, Holds::Plain, |_| None);
                 InnerResponse::new(inner, chip)
             });
         Some(area.inner)
