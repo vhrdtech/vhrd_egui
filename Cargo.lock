@@ -3034,6 +3034,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pastey"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
+
+[[package]]
 name = "pbkdf2"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3835,6 +3841,28 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "shrink_wrap"
+version = "0.2.0"
+source = "git+https://github.com/romixlab/shrink_wrap#b51cc44dad90d8ab83f3ff67ef94729f14af8791"
+dependencies = [
+ "either",
+ "pastey",
+ "serde",
+ "shrink_wrap_derive",
+]
+
+[[package]]
+name = "shrink_wrap_derive"
+version = "0.2.0"
+source = "git+https://github.com/romixlab/shrink_wrap#b51cc44dad90d8ab83f3ff67ef94729f14af8791"
+dependencies = [
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.3",
+]
 
 [[package]]
 name = "signal-hook"
@@ -5074,6 +5102,19 @@ dependencies = [
  "vc_test",
  "ve_release",
  "ve_release_cli",
+]
+
+[[package]]
+name = "ve_report"
+version = "0.82.0"
+dependencies = [
+ "flate2",
+ "png 0.18.1",
+ "rustls",
+ "shrink_wrap",
+ "tempfile",
+ "ureq",
+ "zip",
 ]
 
 [[package]]
