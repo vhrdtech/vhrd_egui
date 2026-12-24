@@ -5,6 +5,7 @@
 use egui::{Event, Key, Modifiers, MouseWheelUnit, OutputCommand, Pos2, TouchPhase, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
+use ve_basics::actions::{Chord, is_grabbed};
 use ve_demo::pages::terminal::Page;
 use ve_terminal::{
     Access, AppLinks, Chip, LinkUse, Links, Report, SharedTerminal, Size, Target, TerminalView,
@@ -73,6 +74,42 @@ fn a_swallowed_paste_reaches_the_program_as_ctrl_v() {
     );
     h.run_steps(2);
     assert_eq!(h.state().typed, [0x16]);
+}
+
+#[test]
+fn an_open_menu_has_the_keys_and_the_terminal_none() {
+    let mut h = page_on(egui::Theme::Dark);
+    h.get_by_label("Terminal").click();
+    h.run_steps(3);
+    egui::Popup::open_id(&h.ctx, egui::Id::new("menu"));
+    h.key_press(Key::Enter);
+    h.step();
+    assert!(h.state().typed.is_empty());
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(2);
+    assert_eq!(h.state().typed, b"\r", "the menu is gone");
+}
+
+#[test]
+fn a_read_only_terminal_keeps_no_keys_and_still_copies() {
+    let mut h = tile("one two");
+    let pos = cell(&h, 1, 0);
+    click(&mut h, pos);
+    let ctrl_o = Chord::command(Key::O);
+    assert!(is_grabbed(&h.ctx, ctrl_o));
+    h.state_mut().view.set_read_only(true);
+    h.run_steps(2);
+    assert!(!is_grabbed(&h.ctx, ctrl_o));
+    h.event(Event::Text("ls".to_owned()));
+    h.key_press(Key::Enter);
+    h.run_steps(2);
+    assert!(h.state().bytes.is_empty());
+    // The second click on the word.
+    click(&mut h, pos);
+    h.event_modifiers(Event::Copy, Modifiers::CTRL | Modifiers::SHIFT);
+    h.run_steps(2);
+    assert_eq!(h.state().copied, ["one"]);
 }
 
 /// A tile with a terminal, and what came out of it.

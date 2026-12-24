@@ -54,6 +54,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
 - `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).
+- `ve_terminal`: a focused terminal gets its keys before the app's shortcuts; the app keeps Ctrl+Shift, on macOS Command (TERM-8).
+- `ve_terminal`: Ctrl+Shift+X reaches an action bound to Ctrl+X from a focused terminal (TERM-8).
+- `ve_terminal`: `TerminalView::set_read_only` for a screen whose program ended (TERM-8).
 - `ve_basics`: `KeyGrab` lets a focused widget keep keys from the actions; `is_grabbed`, `is_covered` tell of it (CHR-69).
 - `ve_basics`: `Actions::take_held_keys` hands the keys that are down to a new registry (CHR-69).
 
@@ -104,6 +107,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - `ve_basics`: Ctrl+Shift with a digit fires its action on keyboards where Shift makes it a symbol (CHR-1).
+- `ve_terminal`: an open menu or dialog no longer shares its keys with the terminal under it (TERM-8).
 - `ve_terminal`: a terminal that fills its tile no longer takes 4 points too many and makes it scroll (TERM-2).
 - A window moved to a hidden workspace no longer freezes the app and its other windows (PLT-24).
 - A window goes on when the main one was moved to a hidden workspace while nothing moved in it (PLT-24).

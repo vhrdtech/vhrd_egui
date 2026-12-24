@@ -5,12 +5,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use egui::accesskit::Role;
-use egui::{Id, ViewportId, vec2};
+use egui::{Id, Key, Modifiers, ViewportId, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::wgpu::{create_render_state, default_wgpu_setup};
 use ve_app::prelude::{Context, Height, Size, Status, Widget};
 use ve_app::{Layout, Shell};
+use ve_basics::actions::{Action, Fired};
 use ve_demo::pages::tiles::{Board, Load, SLEEP_MAX_MS, Terminal, Wave};
 use ve_view3d::{Item, ViewPreset};
 
@@ -212,12 +213,13 @@ fn board_led(h: &mut Harness<'_, Host<Shell>>) -> Option<Status> {
 
 /// A shell with only the widget of `make` open.
 fn shell_of<W: Widget + 'static>(make: fn() -> W) -> Harness<'static, Host<Shell>> {
-    shell_in(vec2(1100.0, 700.0), make)
+    shell_in(vec2(1100.0, 700.0), [], make)
 }
 
-/// The same in a window of `size`.
-fn shell_in<W: Widget + 'static>(
+/// The same in a window of `size`, with the app's `actions`.
+fn shell_in<W: Widget + 'static, const N: usize>(
     size: egui::Vec2,
+    actions: [Action; N],
     make: fn() -> W,
 ) -> Harness<'static, Host<Shell>> {
     let mut h = Harness::builder()
@@ -226,7 +228,9 @@ fn shell_in<W: Widget + 'static>(
         .wgpu()
         .build_eframe(move |cc| {
             Host::new(cc, move |window| {
-                let options = fixed().default_layout(move || Layout::Widget(Box::new(make())));
+                let options = fixed()
+                    .actions(actions)
+                    .default_layout(move || Layout::Widget(Box::new(make())));
                 Shell::in_window(window, Context::new(Box::new(())), options)
             })
         });
@@ -253,7 +257,7 @@ fn pop_out(h: &mut Harness<'_, Host<Shell>>) {
 #[test]
 fn the_terminal_fills_its_tile_at_every_size() {
     let _english = crate::LANGUAGE.lock();
-    let mut h = shell_in(vec2(1100.0, 700.0), Terminal::default);
+    let mut h = shell_in(vec2(1100.0, 700.0), [], Terminal::default);
     // Down to a tile that is lower than its least height, and back.
     for size in [vec2(460.0, 700.0), vec2(460.0, 220.0), vec2(460.0, 700.0)] {
         h.set_size(size);
@@ -286,6 +290,61 @@ fn the_terminal_goes_on_in_a_window_of_its_own() {
     assert!(text.contains("The rail falls at"), "{text}");
     typed(&mut h, "two");
     h.get_by_label("typed: onetwo");
+}
+
+#[test]
+fn a_focused_terminal_gets_its_keys_before_the_apps_actions() {
+    /// Ctrl as Linux and Windows send it.
+    const CTRL: Modifiers = Modifiers::CTRL.plus(Modifiers::COMMAND);
+    let _english = crate::LANGUAGE.lock();
+    let actions = [
+        Action::new("test.open", "Open").keys(&["Ctrl+O"]),
+        Action::new("test.bold", "Bold").keys(&["Ctrl+B"]),
+        Action::new("test.first", "First tab").keys(&["Ctrl+1"]),
+    ];
+    let mut h = shell_in(vec2(1100.0, 700.0), actions, Terminal::default);
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    for id in ["test.open", "test.bold", "test.first"] {
+        let seen = Arc::clone(&seen);
+        let note = move |_: &Fired| seen.lock().expect("not poisoned").push(id);
+        let mut shell = h.state().app_mut();
+        shell.actions_mut().on(id, note);
+    }
+    let fired = |h: &mut Harness<'_, Host<Shell>>| {
+        h.run_steps(3);
+        std::mem::take(&mut *seen.lock().expect("not poisoned"))
+    };
+    let bound = |h: &Harness<'_, Host<Shell>>| {
+        for key in [Key::O, Key::B, Key::Num1] {
+            h.key_press_modifiers(CTRL, key);
+        }
+    };
+    bound(&h);
+    assert_eq!(fired(&mut h), ["test.open", "test.bold", "test.first"]);
+
+    screen(&h).click();
+    h.run_steps(3);
+    bound(&h);
+    // The menu bar's own keys.
+    h.key_press(Key::F10);
+    h.key_press_modifiers(Modifiers::ALT, Key::F);
+    assert!(fired(&mut h).is_empty());
+    h.get_by_label(r"typed: \u{f}\u{2}1\u{1b}[21~\u{1b}f");
+
+    // As a US keyboard has it.
+    let held = CTRL | Modifiers::SHIFT;
+    for pressed in [true, false] {
+        let event = egui::Event::Key {
+            key: Key::Exclamationmark,
+            physical_key: Some(Key::Num1),
+            pressed,
+            repeat: false,
+            modifiers: held,
+        };
+        h.event_modifiers(event, held);
+    }
+    assert_eq!(fired(&mut h), ["test.first"]);
+    h.get_by_label(r"typed: \u{f}\u{2}1\u{1b}[21~\u{1b}f");
 }
 
 #[test]

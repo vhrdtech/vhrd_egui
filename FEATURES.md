@@ -4062,6 +4062,14 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Missing: the keypad's own codes, as egui does not tell its keys from the others.
   - Code: `ve_terminal/src/input.rs`, `keys.rs`, `kitty.rs`, `mouse.rs`, `paste.rs`. Tests: there and
     `ve_demo/tests/it/terminal.rs`.
+- ✅ **TERM-8 terminal-keys-first**: a focused terminal gets its keys before the app's shortcuts (CHR-69).
+  - All but Ctrl+Shift chords go to the program; of those the terminal has C, V and F. On macOS the app has the
+    Command chords but C, V and F.
+  - `TerminalView::set_read_only` for a screen whose program is gone: it sends nothing, its keys are the app's; copy,
+    search and scrolling stay.
+  - An open menu or dialog has the keyboard: the terminal reads no keys then.
+  - Code: `ve_terminal/src/view.rs`. Tests: `ve_demo/tests/it/terminal.rs`, `tiles.rs`
+    (`a_focused_terminal_gets_its_keys_before_the_apps_actions`).
 - ✅ **TERM-4 terminal-selection-search-links**: select and copy, find, follow links.
   - Drag selects characters, a double click words, a triple click lines, Alt a rectangle; a drag past the edge scrolls;
     copied wrapped lines are joined.

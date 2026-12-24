@@ -26,6 +26,22 @@ port.send(&answer.bytes);
 
 A web crate: no clock, and natively one short thread that finds and reads the system's font for wide characters.
 
+## Keys
+
+In an app with actions (`ve_basics::actions`) a focused terminal gets its keys first.
+
+| Keys | Linux and Windows | macOS |
+|---|---|---|
+| Copy, paste, search | Ctrl+Shift+C, V, F | Cmd+C, V, F |
+| The app's | every other Ctrl+Shift chord | every other Cmd chord |
+| The program's | all the rest, also Escape, Tab, F1 to F12, Ctrl and Alt chords | the same |
+
+- An action bound to Ctrl+O only is reached from the terminal with Ctrl+Shift+O, when nothing else has that chord. The
+  shortcut beside the action still reads Ctrl+O.
+- While a menu, the command palette or a dialog is open, the terminal gets no keys.
+- `TerminalView::set_read_only(true)` after the program ended: every key is the app's again; copy, search and scrolling
+  stay.
+
 ## Demo
 
 `cargo run -p ve_demo -- --page terminal`.
