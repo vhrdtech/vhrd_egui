@@ -2,6 +2,7 @@
 
 use super::doc::KeymapDoc;
 use super::dynamic::DynamicMenu;
+use super::held::Held;
 use super::keymap::{Origin, Problem, ProblemKind};
 use super::{Action, ActionState, Chord, Fired, Refused, Source};
 use std::borrow::Cow;
@@ -63,6 +64,8 @@ pub struct Actions {
     fired_dropped: usize,
     pub(super) menu_order: Vec<String>,
     pub(super) dynamic: Vec<DynamicMenu>,
+    /// The keys that are down and who got their press.
+    pub(super) held: Held,
 }
 
 impl fmt::Debug for Actions {
@@ -164,6 +167,7 @@ impl Actions {
             fired_dropped: 0,
             menu_order: DEFAULT_MENU_ORDER.iter().map(|&s| s.to_owned()).collect(),
             dynamic: Vec::new(),
+            held: Held::default(),
         };
         actions.bind();
         actions

@@ -1,9 +1,10 @@
 //! The widget: size, focus, input and painter around one terminal.
 
 use egui::{
-    Color32, CursorIcon, EventFilter, Id, Response, Sense, Stroke, Tooltip, Ui, UiBuilder, Vec2,
-    WidgetInfo, WidgetType, vec2,
+    Color32, CursorIcon, EventFilter, Id, Key, Response, Sense, Stroke, Tooltip, Ui, UiBuilder,
+    Vec2, WidgetInfo, WidgetType, vec2,
 };
+use ve_basics::actions::{Chord, KeyGrab, Platform, is_covered};
 use ve_i18n::t;
 use ve_theme::{Tip, Tokens, UiExt as _};
 
@@ -31,6 +32,25 @@ const COLUMNS_MAX: u16 = 1000;
 /// See [`COLUMNS_MAX`].
 const ROWS_MAX: u16 = 500;
 
+/// Ctrl+Shift with a letter, or ⌘ and Shift.
+const fn shifted(key: Key) -> Chord {
+    Chord {
+        shift: true,
+        ..Chord::command(key)
+    }
+}
+/// The keys that stay from the app's actions while the terminal has the keyboard: all but Ctrl+Shift, and of those
+/// copy, paste and search.
+const GRAB: KeyGrab = KeyGrab::new(&[shifted(Key::C), shifted(Key::V), shifted(Key::F)]);
+/// The same on macOS: all but ⌘, and of those copy, paste and search.
+const GRAB_MAC: KeyGrab = KeyGrab::new(&[
+    Chord::command(Key::C),
+    shifted(Key::C),
+    Chord::command(Key::V),
+    shifted(Key::V),
+    Chord::command(Key::F),
+]);
+
 /// What a frame of the terminal gives back.
 #[derive(Debug)]
 pub struct TerminalAnswer {
@@ -54,6 +74,7 @@ pub struct TerminalView {
     input: Input,
     search: SearchBar,
     pointer: Pointer,
+    is_read_only: bool,
     /// The link that the button went down on: a click opens it, also when output has moved the text since.
     aimed: Option<Link>,
     /// The terminal that the fields below are about.
@@ -86,6 +107,7 @@ impl TerminalView {
             input: Input::default(),
             search: SearchBar::default(),
             pointer: Pointer::default(),
+            is_read_only: false,
             aimed: None,
             shown: None,
             facts: None,
@@ -102,6 +124,12 @@ impl TerminalView {
     /// Opens the search bar, as Ctrl+Shift+F does: for a button of the app.
     pub fn open_search(&mut self) {
         self.search.open();
+    }
+
+    /// Whether nothing goes to the program, such as after it ended: the screen still scrolls, selects, copies and
+    /// searches, and the keys are the app's.
+    pub fn set_read_only(&mut self, is_read_only: bool) {
+        self.is_read_only = is_read_only;
     }
 
     /// The modes the program set as of the last frame, for [`crate::paste_bytes`].
@@ -158,10 +186,14 @@ impl TerminalView {
             cell: font.cell,
             size: fitting.or(kept).unwrap_or(Size::CONSOLE),
         };
-        let has_focus = keep_focus(ui, &response);
-        let mut bytes = self.keyboard(ui, terminal, has_focus);
+        let has_focus = keep_focus(ui, &response, self.is_read_only);
+        let has_keys = has_focus && !is_covered(&response);
+        let mut bytes = self.keyboard(ui, terminal, has_keys);
         let acts = self.pointer.take(ui, &response, area, self.modes());
         let clicked = self.act(acts, terminal, links, &mut bytes);
+        if self.is_read_only {
+            bytes.clear();
+        }
         match terminal.try_snapshot() {
             Some(shot) => self.shot = Some(shot),
             None => ui.request_repaint(),
@@ -255,8 +287,8 @@ impl TerminalView {
     }
 
     /// Takes the keyboard: the bytes for the program, a copy, the search bar. Typing goes back to the newest rows.
-    fn keyboard(&mut self, ui: &Ui, terminal: &SharedTerminal, has_focus: bool) -> Vec<u8> {
-        let typed = self.input.take(ui, has_focus, self.modes());
+    fn keyboard(&mut self, ui: &Ui, terminal: &SharedTerminal, has_keys: bool) -> Vec<u8> {
+        let typed = self.input.take(ui, has_keys, self.modes());
         if typed.wants_copy
             && let Some(text) = terminal.with(|terminal| terminal.selected_text())
         {
@@ -265,7 +297,7 @@ impl TerminalView {
         if typed.wants_search {
             self.search.open();
         }
-        if self.is_scrolled() && typed.is_typing {
+        if self.is_scrolled() && typed.is_typing && !self.is_read_only {
             terminal.with(|terminal| terminal.scroll_to_end());
         }
         typed.bytes
@@ -305,11 +337,20 @@ impl TerminalView {
     }
 }
 
-/// Takes the keyboard on a click and keeps Tab, the arrows and Esc for the program.
-fn keep_focus(ui: &Ui, response: &Response) -> bool {
+/// Takes the keyboard on a click and keeps the program's keys: Tab, the arrows and Esc from egui, all but a few from the
+/// app's actions. A read-only screen keeps none.
+fn keep_focus(ui: &Ui, response: &Response, is_read_only: bool) -> bool {
     if response.clicked() || response.drag_started() {
         response.request_focus();
     }
+    if is_read_only {
+        return response.has_focus();
+    }
+    let grab = match Platform::of(ui.ctx()) {
+        Platform::Mac => GRAB_MAC,
+        Platform::Other => GRAB,
+    };
+    grab.declare(response);
     let filter = EventFilter {
         tab: true,
         horizontal_arrows: true,

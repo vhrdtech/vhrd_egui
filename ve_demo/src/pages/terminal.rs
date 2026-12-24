@@ -1,6 +1,7 @@
 //! ve_terminal's demo: a recorded screen with every kind of text a program draws, and on a click a shell of this PC
 //! through ve_pty (TERM-6). The same as a widget that can have an OS window of its own is on the tiles page.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use egui::Ui;
@@ -81,6 +82,8 @@ impl Waker {
 struct Feed {
     terminal: SharedTerminal,
     waker: Waker,
+    /// Set once the program ended: its screen then takes no keys from the app.
+    has_ended: Arc<AtomicBool>,
 }
 
 impl Sink for Feed {
@@ -99,6 +102,7 @@ impl Sink for Feed {
         let text = format!("\r\nThe shell ended: {end:?}\r\n");
         // Text of the page's own asks nothing.
         let _none = self.terminal.feed(text.as_bytes());
+        self.has_ended.store(true, Ordering::Relaxed);
         self.waker.wake();
     }
 }
@@ -112,6 +116,7 @@ pub struct Page {
     pub typed: Vec<u8>,
     view: TerminalView,
     shell: Option<(SharedTerminal, Result<Pty, String>)>,
+    has_shell_ended: Arc<AtomicBool>,
     waker: Waker,
 }
 
@@ -140,13 +145,14 @@ impl Page {
             typed: Vec::new(),
             view: TerminalView::new(id),
             shell: None,
+            has_shell_ended: Arc::default(),
             waker: Waker::default(),
         }
     }
 }
 
 /// Starts the person's shell.
-fn start_shell(waker: Waker) -> (SharedTerminal, Result<Pty, String>) {
+fn start_shell(waker: Waker, has_ended: Arc<AtomicBool>) -> (SharedTerminal, Result<Pty, String>) {
     let terminal = SharedTerminal::new(Size::CONSOLE, Access::PROGRAM);
     let (name, other) = if cfg!(windows) {
         ("COMSPEC", "cmd.exe")
@@ -161,6 +167,7 @@ fn start_shell(waker: Waker) -> (SharedTerminal, Result<Pty, String>) {
     let feed = Feed {
         terminal: terminal.clone(),
         waker,
+        has_ended,
     };
     let pty = ve_pty::start(Start::new(program, size), feed).map_err(|e| {
         let cause = std::error::Error::source(&e);
@@ -210,6 +217,7 @@ impl Page {
         ui.add_space(4.0);
         match self.shown {
             Shown::Recorded => {
+                self.view.set_read_only(false);
                 let answer = self.view.show(ui, &self.recorded, &DemoLinks);
                 if !answer.bytes.is_empty() {
                     self.typed.extend(answer.bytes);
@@ -224,7 +232,7 @@ impl Page {
     fn shell(&mut self, ui: &mut Ui) {
         let (terminal, pty) = self.shell.get_or_insert_with(|| {
             self.waker.turn_to(ui.ctx());
-            start_shell(self.waker.clone())
+            start_shell(self.waker.clone(), Arc::clone(&self.has_shell_ended))
         });
         let pty = match pty {
             Ok(pty) => pty,
@@ -233,6 +241,8 @@ impl Page {
                 return;
             }
         };
+        self.view
+            .set_read_only(self.has_shell_ended.load(Ordering::Relaxed));
         let answer = self.view.show(ui, terminal, &DemoLinks);
         if let Some(Size { columns, rows }) = answer.resized {
             // An ended shell takes neither a size nor keys; its last line says so.
@@ -281,6 +291,7 @@ mod tests {
         let mut feed = Feed {
             terminal: page.recorded.clone(),
             waker: page.waker.clone(),
+            has_ended: Arc::default(),
         };
         asked();
         feed.output(b"one");

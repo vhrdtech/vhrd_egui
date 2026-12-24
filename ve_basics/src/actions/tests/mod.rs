@@ -5,6 +5,7 @@ mod declare;
 mod dispatch;
 mod dynamic;
 mod focus;
+mod grab;
 mod keymap;
 mod lookup;
 mod save;

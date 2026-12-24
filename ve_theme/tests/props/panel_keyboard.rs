@@ -6,9 +6,10 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers, Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{By, NodeT, Queryable};
+use ve_basics::actions::KeyGrab;
 use ve_theme::Density;
 use ve_theme::gallery::PanelGallery;
-use ve_theme::panel::{Shown, Side};
+use ve_theme::panel::{Shown, Side, SidePanel, SidePanelState};
 
 use crate::panel::{LOOKS, each_look, harness, settle};
 
@@ -236,4 +237,36 @@ fn a_nan_width_draws_the_default() {
     let plain = harness(Theme::Dark, Density::Comfortable, one_panel());
     let default = plain.get_by_label("Resize Tracks").rect().center().x;
     assert_eq!(edge, default);
+}
+
+/// Beside a focused widget that grabs its keys, such as a terminal, Ctrl+B is the widget's; Ctrl+Shift+B still hides
+/// the panel.
+#[test]
+fn a_widget_with_a_grab_keeps_the_panels_key() {
+    let mut h = Harness::builder()
+        .with_size(vec2(600.0, 300.0))
+        .build_ui_state(
+            |ui, state: &mut SidePanelState| {
+                ve_theme::setup(ui.ctx());
+                SidePanel::<u32>::new("grabbed", "Rows").show_ui(ui, state, |_| {});
+                let screen = ui.button("Screen");
+                KeyGrab::new(&[]).declare(&screen);
+            },
+            SidePanelState::default(),
+        );
+    h.run_steps(3);
+    let shown = |h: &mut Harness<'_, SidePanelState>, mods: Modifiers| {
+        h.key_press_modifiers(mods, Key::B);
+        h.run_steps(3);
+        h.state().shown
+    };
+    h.get_by_label("Screen").focus();
+    h.run_steps(3);
+    assert_eq!(shown(&mut h, Modifiers::COMMAND), Shown::Open);
+    let held = Modifiers::COMMAND | Modifiers::SHIFT;
+    assert_eq!(shown(&mut h, held), Shown::Hidden);
+    assert_eq!(shown(&mut h, held), Shown::Open);
+    h.ctx.memory_mut(egui::Memory::stop_text_input);
+    h.run_steps(2);
+    assert_eq!(shown(&mut h, Modifiers::COMMAND), Shown::Rail);
 }

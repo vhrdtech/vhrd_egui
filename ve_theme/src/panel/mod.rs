@@ -58,6 +58,8 @@ pub use model::{Count, GROUPS_MAX, Group, Icon, IconPainter, PanelBuilder, Row, 
 pub use reveal::RevealLink;
 pub use state::{FOLDS_MAX, Follow, PanelForm, PanelSettings, Shown, Side, SidePanelState};
 
+use ve_basics::actions::{Chord, Platform, is_grabbed};
+
 use crate::split::SplitState;
 use crate::{Tip, Tokens, Tone};
 use paint::key_text;
@@ -248,6 +250,13 @@ pub const COLLAPSE_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMM
 /// The key that hides a panel and brings it back, unless [`SidePanel::keys`] gives another.
 pub const HIDE_KEY: KeyboardShortcut =
     KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::B);
+
+/// Whether the focused widget grabs `key` ([`is_grabbed`]).
+fn is_kept(ui: &Ui, key: KeyboardShortcut) -> bool {
+    let platform = Platform::of(ui.ctx());
+    Chord::of_press(key.logical_key, key.modifiers, platform)
+        .is_some_and(|chord| is_grabbed(ui.ctx(), chord))
+}
 
 impl<'a, K: RowKey> SidePanel<'a, K> {
     /// A panel keyed by `id_salt` (unique per window), titled `title`.
@@ -512,9 +521,11 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
         out
     }
 
+    /// The panel's own keys, but for those that a focused widget grabs.
     fn handle_keys(&self, ui: &Ui, state: &mut SidePanelState) {
         let inside = focus_inside(ui, self.id);
         if let Some(k) = self.hide_key
+            && !is_kept(ui, k)
             && ui.input_mut(|i| i.consume_shortcut(&k))
         {
             if state.shown == Shown::Hidden {
@@ -530,6 +541,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
             }
         }
         if let Some(k) = self.collapse_key
+            && !is_kept(ui, k)
             && ui.input_mut(|i| i.consume_shortcut(&k))
         {
             if state.shown == Shown::Open {
