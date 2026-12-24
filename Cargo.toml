@@ -37,6 +37,7 @@ members = [
     "ve_release",
     "ve_release_cli",
     "ve_release_cli_fixture",
+    "ve_report",
     "ve_launch",
     "ve_launch_fixture",
     "ve_self_update",
@@ -129,6 +130,10 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # roots compiled in; no system TLS, no decompression.
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# ve_report (PLT-26): the manifest of a report, whose readers skip fields they do not know.
+shrink_wrap = { git = "https://github.com/romixlab/shrink_wrap", default-features = false, features = ["std"] }
+# ve_picture writes PNGs, ve_report decodes them.
+png = { version = "0.18", default-features = false }
 # ve_terminal (TERM-1) and ve_pty (TERM-5): the terminal grid behind the escape codes, and the PTY of three systems.
 # From git, as the kitty keyboard and the PTY changes since the last release are needed.
 alacritty_terminal = { git = "https://github.com/alacritty/alacritty", default-features = false }

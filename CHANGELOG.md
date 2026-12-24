@@ -61,6 +61,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_terminal`: `TerminalView::set_read_only` for a screen whose program ended (TERM-8).
 - `ve_basics`: `KeyGrab` lets a focused widget keep keys from the actions; `is_grabbed`, `is_covered` tell of it (CHR-69).
 - `ve_basics`: `Actions::take_held_keys` hands the keys that are down to a new registry (CHR-69).
+- `ve_report`: a bug report as one zip, with a reader for files from strangers that holds every limit (PLT-26).
+- `ve_report` saves a report whole or not at all, and sends it once over HTTPS for a receipt (PLT-26).
+- `ve_report`: the address of a GitHub issue filled in with title, text and versions (PLT-26).
+- `ve_report` sends no `User-Agent` and no `Accept` header, so the client's version stays private (PLT-26).
+- `ve_report` shows variation selectors and format controls, which can hide text, as their numbers (PLT-26).
+- `ve_report` shows private use characters as their numbers: a report cannot draw the app's icons (PLT-26).
 
 ### Changed
 

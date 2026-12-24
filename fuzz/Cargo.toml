@@ -2,7 +2,7 @@
 name = "ve_release_fuzz"
 version = "0.0.0"
 edition = "2024"
-description = "cargo-fuzz targets of ve_release: the manifest parser and check, archive unpacking"
+description = "cargo-fuzz targets: the manifest check and unpacking of ve_release, the reader of ve_report"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -10,7 +10,7 @@ publish = false
 cargo-fuzz = true
 
 # Built by cargo-fuzz on a nightly toolchain with its own flags: not a member of the root workspace.
-# The seeds in seeds/TARGET are replayed by ve_release's tests in `just test`.
+# The seeds in seeds/TARGET are replayed by the tests of ve_release and ve_report in `just test`.
 [workspace]
 
 [dependencies]
@@ -18,6 +18,9 @@ libfuzzer-sys = "0.4"
 # throwaway keys to sign what the fuzzer makes up
 minisign = { version = "0.11", default-features = false }
 ve_release = { path = "../ve_release" }
+ve_report = { path = "../ve_report" }
+# the right checksum on an entry the fuzzer changed
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # an empty folder per input to unpack into
 tempfile = { version = "3", default-features = false }
 
@@ -31,6 +34,13 @@ bench = false
 [[bin]]
 name = "unpack"
 path = "src/unpack.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "report"
+path = "src/report.rs"
 test = false
 doc = false
 bench = false

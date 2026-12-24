@@ -58,6 +58,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_device` | The controls of a device panel, each in every state: switch in a wire, value, limit, choice, dip, pin, lane, steps. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and tools to point at anything. |
+| `ve_report` | Bug reports: one zip with limits, a reader for files from strangers, saving, sending on a click, a prefilled GitHub issue; no egui. |
 | `ve_diagram` | Layered diagram: nodes with rows and ports in nested frames, right-angled edges clear of them, switches, SVG export. |
 | `ve_terminal` | A terminal's screen: escape codes onto a grid with scrollback, painted in the theme's colours, with keys, selection, search and links. |
 | `ve_pty` | A program in a pseudoterminal on a thread of its own; one unsafe call. |
@@ -294,6 +295,17 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - ✅ `ve_native::render_state(ctx)`: the GPU of the window a context draws, for a widget that came from another one.
   - Tests: `ve_native_fixture` runs PLT-24's on each loop, and a slow neighbour, opening again, typing, pasting, a
     screen reader and a resize while hiding on threads.
+- 🚧 **PLT-26 bug-report**: a report of any app as one file that a person sees whole before it is saved or sent.
+  - ✅ The file: a zip, `manifest.ww` first, a readable `report.md`, then the parts that are on. `pack` names the part
+    that is over a limit; `Packed::save` writes whole or not at all.
+  - ✅ The reader takes every byte as an attacker's: limits hold while unpacking, sizes and names of the file are not
+    trusted, a newer format is an error, hidden characters are made visible, pictures are measured before decoding.
+  - ✅ `Sender::send` posts once over HTTPS, refuses redirects, gives up after 20 s of silence; typed errors.
+  - ✅ `Issue::address`: a GitHub issue filled in with title, text and versions, at most 6 KiB.
+  - Code: `ve_report/src/`: `limits.rs`, `wire.rs` (the entries), `write.rs`, `read.rs`, `png.rs`, `send.rs`, `issue.rs`.
+  - Tests: `ve_report/tests/it/`: hostile files, a server for each way sending ends; `just fuzz report`.
+  - No test sends over TLS: the server of the tests is on the loopback address.
+  - Left: the window that shows the parts and switches them.
 
 ## Widgets (`WID`)
 
