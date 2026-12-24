@@ -93,7 +93,9 @@ impl egui::Plugin for Pen {
                 let stroke = Stroke::new(LINE_WIDTH, ui.visuals().selection.stroke.color);
                 painter.add(match armed.tool() {
                     Tool::Rectangle => dashes(&corners(&line.points), stroke, true),
-                    Tool::Lasso | Tool::Stroke => dashes(&line.points, stroke, false),
+                    // closed while it is drawn, so it is seen what is inside
+                    Tool::Lasso => dashes(&line.points, stroke, true),
+                    Tool::Stroke => dashes(&line.points, stroke, false),
                 });
             }
             Some(_) => {}
