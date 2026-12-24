@@ -81,7 +81,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_widget::FrameSpec` has a field `icon`; a literal without `..FrameSpec::default()` names it (FRM-29).
 - `ve_dash`: `StatusLight` draws `Status::Off` as a hollow ring, not a filled grey dot (DASH-5).
 - `ve_app`: a tab's tooltip says its LED's state first, how to drag it as a quiet last line (WID-14).
-- `ve_app`: a tab wider than its bar cuts its title with an ellipsis; LED and icon stay, the × goes last (WID-14).
+- `ve_app`: a tab wider than its bar cuts its title; LED and icon stay, the × goes last (WID-14).
 - better_erc, zyablik, Portwright, Scopewright, eventfull: start with `ve_native::run_native` instead of `eframe::run_native` (PLT-24).
 - Work that goes on with every window hidden belongs in `App::logic`: `ui` does not run then (PLT-24).
 - **Breaking:** closing an OS window of widgets closes them, as their menus do; it no longer docks them back (FRM-25).
