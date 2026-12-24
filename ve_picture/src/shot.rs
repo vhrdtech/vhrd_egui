@@ -84,7 +84,7 @@ pub struct Shot {
 impl Pass {
     pub(crate) fn read(ctx: &Context) -> Self {
         let marked = blank::mark(ctx);
-        let floats: Vec<Float> = ctx.memory(|m| {
+        let mut floats: Vec<Float> = ctx.memory(|m| {
             let visible = m.areas().visible_layer_ids();
             m.layer_ids()
                 .filter(|layer| visible.contains(layer))
@@ -94,13 +94,21 @@ impl Pass {
                 })
                 .collect()
         });
-        let rects: HashMap<_, _> = ctx.viewport(|v| {
+        let mut rects: HashMap<_, _> = ctx.viewport(|v| {
             let layers = v.this_pass.widgets.layers();
             layers
                 .flat_map(|(layer, widgets)| widgets.iter().map(move |w| (*layer, w)))
                 .map(|(layer, w)| (w.id.accesskit_id(), (w.interact_rect, layer)))
                 .collect()
         });
+        // a layer can be moved and scaled as a whole
+        let floats_in = floats.iter_mut().map(|f| (&mut f.rect, f.layer));
+        let rects_in = rects.values_mut().map(|(rect, layer)| (rect, *layer));
+        for (rect, layer) in rects_in.chain(floats_in) {
+            if let Some(to_global) = ctx.layer_transform_to_global(layer) {
+                *rect = to_global * *rect;
+            }
+        }
         Self {
             pixels_per_point: ctx.pixels_per_point(),
             rects,

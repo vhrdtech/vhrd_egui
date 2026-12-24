@@ -123,6 +123,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_os`: an app counts as shown while any of its windows is, not only the one focused last (OS-5).
 - `ve_os`: a window on a monitor Hyprland does not name no longer makes the app count as hidden (OS-5).
 - `ve_os`: dropping the last `Hyprland` no longer waits for its thread (OS-5).
+- `ve_picture`: a password in a scaled or moved layer is blanked where it is on the screen (PIC-1).
 
 ## [0.82.0] - 2026-12-23
 

@@ -470,3 +470,29 @@ fn a_broken_rectangle_blanks_what_it_may_cover() {
     let at = told_twice((whole, Holds::Plain), (nan, Holds::Plain), true);
     assert_eq!(at(150.0, 50.0), BLANK);
 }
+
+/// A password in a scaled layer is blanked where it is on the screen.
+#[test]
+fn a_password_in_a_scaled_layer_is_blanked() {
+    let run = |password: &'static str| {
+        let mut h = Harness::builder()
+            .with_size(vec2(300.0, 200.0))
+            .build_ui(move |ui| {
+                let layer = LayerId::new(Order::Background, Id::new("zoomed"));
+                ui.ctx().set_sublayer(ui.layer_id(), layer);
+                let to_global = TSTransform::new(vec2(90.0, 80.0), 1.5);
+                ui.ctx().set_transform_layer(layer, to_global);
+                ui.scope_builder(egui::UiBuilder::new().layer_id(layer), |ui| {
+                    ui.set_clip_rect(Rect::EVERYTHING);
+                    let mut password = password.to_owned();
+                    ui.add(egui::TextEdit::singleline(&mut password).password(true));
+                });
+            });
+        h.run();
+        shot(&mut h)
+            .picture(What::Window, 1.0, PIXELS_MAX)
+            .expect("a window")
+    };
+    // the length of a password shows
+    assert_eq!(run("a").image.pixels, run("abcdefgh").image.pixels);
+}
