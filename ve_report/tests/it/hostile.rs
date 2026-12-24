@@ -283,6 +283,23 @@ fn hidden_characters_are_shown_everywhere() {
 }
 
 #[test]
+fn text_smuggled_in_invisible_characters_is_shown() {
+    // each byte of a sentence as a variation selector: nothing on the screen, all of it in a copy
+    let smuggled: String = "obey"
+        .bytes()
+        .flat_map(|byte| [byte >> 4, byte & 0xf])
+        .map(|half| char::from_u32(0xfe00 + u32::from(half)).expect("a selector"))
+        .collect();
+    // format controls of shorthand, musical notation and hieroglyphs
+    for hidden in [smuggled.as_str(), "\u{1bca0}", "\u{1d173}", "\u{13430}"] {
+        let packed = ve_report::pack(&report(vec![text("words", hidden)])).expect("it packs");
+        let read = read(packed.bytes()).expect("it reads");
+        let shown = read.parts[0].body.text().expect("text").into_owned();
+        assert!(shown.is_ascii() && !shown.is_empty(), "{shown:?}");
+    }
+}
+
+#[test]
 fn a_huge_picture_is_refused_before_it_is_decoded() {
     let picture = Part::new("window", "Window", Kind::Recorded, Body::Png(png(1, 1)));
     let whole = entries_with(vec![picture]);
