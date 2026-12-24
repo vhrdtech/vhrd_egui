@@ -4113,13 +4113,30 @@ one.
     those frames only. A value of which the picture shows less than half is left out.
   - Password fields are blanked and have no value. A place has its own widgets only; what floats over it is blanked.
     The frames between asking and answer are all read, so a field that moved meanwhile is blanked in every place.
-  - Code: `ve_picture/src/{camera,shot,cut,place}.rs`. Tests: `ve_picture/tests/ui.rs`.
+  - Code: `ve_picture/src/{camera,shot,cut,place}.rs`. Tests: `ve_picture/tests/ui/main.rs`.
 - ✅ **PIC-2 lasso**: the person draws around anything in any window of the app.
   - `arm_lasso` with a hint, `lasso_drawn` gives the `Outline`. Esc or a click without a drag gives it up.
   - The app gets no pointer input meanwhile, so nothing is pressed and an open menu stays open.
   - A line without an inside counts too: `MARGIN` around the line belongs to it.
   - `Mark` keeps showing the outline faintly with its name, lit while hovered.
-  - Code: `ve_picture/src/{lasso,mark}.rs`. Tests: `ve_picture/tests/ui.rs`, snapshot `mark`.
+  - Code: `ve_picture/src/{lasso,mark}.rs`. Tests: `ve_picture/tests/ui/main.rs`, snapshot `mark`.
+- ✅ **PIC-4 widget-context**: a widget says while it draws what it holds; pictures are blanked by that.
+  - `tell(ui, rect, holds, answer)` with `Holds::{Plain, Recorded, Terminal}`. Without a question a call is one push into
+    a list. `SPOTS_MAX` per window and pass: past it nothing counts as told.
+  - `ask_about(ctx, window, region)` runs the closures of the widgets a `Region` (rectangle, closed or open path)
+    touches, `told` gives the `Answers`, or `Late` and `Busy` as for a picture. A widget wholly under something opaque
+    is left out.
+  - `Told`: kind, title, one line, fields, `Cells` and a value of the app's own type. Each list has a named limit and
+    counts what it left out.
+  - `Shot::picture_without(blank, ...)` covers the kinds in `Blank`, by default `Terminal`, and drops the names and
+    texts of the widgets there. `Shot::picture` blanks passwords only.
+  - What nobody told about counts as `Terminal`: `Picture::untold` says that some of it is blanked for that. An app
+    tells `Plain` for its bars and panels to have them shown.
+  - It goes by what was painted, layer by layer: something private is covered where it shows through a popup, and an
+    opaque popup over it is shown. A pixel that is private in any frame between asking and answer is covered. What
+    cannot be read for sure is blanked.
+  - Code: `ve_picture/src/{context,blank}.rs`. Tests: `ve_picture/tests/ui/{context,blank}.rs`; the leak tests draw an
+    app with two different secrets at five scales and compare the pictures byte for byte.
 
 ## OS facts (`OS`)
 

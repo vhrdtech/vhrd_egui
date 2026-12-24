@@ -1,5 +1,8 @@
 //! Headless tests: pictures of a small app read back from its own frame, and the lasso drawn over it.
 
+mod blank;
+mod context;
+
 use egui::accesskit::Role;
 use egui::{Color32, Event, Id, Key, Modifiers, PointerButton, Pos2, Rect, ViewportId, pos2, vec2};
 use egui_kittest::Harness;

@@ -114,7 +114,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_graph/` — the graph canvas: `Graph` of nodes, edges, hyperedges and clusters (`model.rs`), the
   force-directed `Layout` in own code (`layout/`), `GraphView` with pan, zoom, hover and selection (`view/`).
 - `ve_picture/` — pictures of the app from its own frame: `take` and `answer` (`camera.rs`), the frame with its widgets
-  (`shot.rs`), crop, blanks and PNG (`cut.rs`), the lasso (`lasso.rs`, `mark.rs`), where a tile is (`place.rs`).
+  (`shot.rs`), crop, blanks and PNG (`cut.rs`), the lasso (`lasso.rs`, `mark.rs`), where a tile is (`place.rs`),
+  what the widgets say they hold (`context.rs`) and the blanking by it (`blank.rs`).
 - `ve_diagram/` — the layered diagram, on `ve_graph::canvas` and `ve_device`'s `State`: `Diagram` (`model.rs`), what a
   node looks like inside (`boxes.rs`), `Layout` (`layout/`: per frame `columns`, `order`, `place`, `route`), the shapes
   that canvas and SVG share (`picture.rs`, `svg.rs`), `DiagramView` (`view.rs`).

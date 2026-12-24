@@ -10,7 +10,12 @@ points at anything. For an agent that has to see what the person sees, or a bug 
 - `Picture::parts` names each visible widget: role, name, value, rectangle in the picture's pixels.
 - `arm_lasso` lets the person draw one line in any window; `lasso_drawn` gives its `Outline`. `Mark` keeps showing it.
 
-The crate blanks passwords only. Who may have a picture of what is for the app to decide.
+- `tell(ui, rect, holds, answer)`: a widget says while it draws what it holds (`Plain`, `Recorded`, `Terminal`).
+  `ask_about(ctx, window, region)` runs the closures of those the area touches; `told` gives their answers.
+- `Shot::picture_without(blank, ...)` covers the kinds in `Blank`, by default `Terminal`. A widget that told nothing
+  counts as `Terminal`: an app that wants its bars and panels on such a picture tells `Plain` for them.
+
+`Shot::picture` blanks passwords only. Who may have a picture of what is for the app to decide.
 
 ## Use
 

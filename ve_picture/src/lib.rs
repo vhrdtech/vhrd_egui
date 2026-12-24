@@ -6,10 +6,14 @@
 //!   Password fields are blanked, and what floats over a tile is blanked in the tile's picture.
 //! - [`arm_lasso`] lets the person draw around anything in any window of the app; [`lasso_drawn`] gives the
 //!   [`Outline`]. [`Mark`] keeps showing it faintly with its name.
+//! - [`tell`]: a widget says while it draws where it is, what it [`Holds`] and, when [`ask_about`] asks for an area,
+//!   what is in there. [`Shot::picture_without`] blanks by it.
 //!
 //! No OS clock, thread or file: it runs in the browser too.
 
+mod blank;
 mod camera;
+mod context;
 mod cut;
 mod error;
 mod lasso;
@@ -17,7 +21,12 @@ mod mark;
 mod place;
 mod shot;
 
+pub use blank::Blank;
 pub use camera::{ASKED_MAX, Ticket, WAIT_SECS, answer, take};
+pub use context::{
+    ANSWERS_MAX, Answer, Answers, COLUMNS_MAX, Cells, FIELDS_MAX, Holds, Question,
+    REGION_POINTS_MAX, ROWS_MAX, Region, SPOTS_MAX, Told, ask_about, tell, told,
+};
 pub use cut::{Blanked, Picture, What, Why};
 pub use error::PictureError;
 pub use lasso::{MARGIN, Outline, POINTS_MAX, arm_lasso, cancel_lasso, lasso_armed, lasso_drawn};

@@ -4,8 +4,9 @@ use egui::{Color32, ColorImage, Pos2, Rect, Vec2, pos2, vec2};
 
 #[cfg(feature = "png")]
 use crate::PictureError;
+use crate::blank::Grid;
 use crate::shot::Part;
-use crate::{Outline, Place, Shot};
+use crate::{Blank, Holds, Outline, Place, Shot};
 
 /// What a blanked spot is filled with: a grey no theme uses for a surface of its own.
 const BLANK: Color32 = Color32::from_rgb(110, 110, 118);
@@ -28,6 +29,8 @@ pub enum Why {
     Secret,
     /// Something that is not part of the tile floats over it.
     Over,
+    /// A widget that told it holds this ([`crate::tell`]), of a kind that was to be blanked.
+    Holds(Holds),
 }
 
 /// A blanked spot of a [`Picture`], in its pixels.
@@ -48,6 +51,9 @@ pub struct Picture {
     /// How many widgets of the frame are not looked at ([`crate::PARTS_MAX`]).
     pub left_out: usize,
     pub blanked: Vec<Blanked>,
+    /// Whether some of it is blanked because no widget told what it holds ([`crate::tell`]). It has no entry in
+    /// [`Self::blanked`].
+    pub untold: bool,
     /// The picture's area in the window, in points.
     area: Rect,
 }
@@ -55,7 +61,25 @@ pub struct Picture {
 impl Shot {
     /// Cuts `what` out, scaled down by `scale` (0 to 1) and further until it has at most `pixels_max` pixels.
     /// `None` when nothing of it is inside the window.
+    ///
+    /// Only passwords are blanked. For a picture that leaves the person's hands take [`Self::picture_without`].
     pub fn picture(&self, what: What<'_>, scale: f32, pixels_max: usize) -> Option<Picture> {
+        self.picture_without(Blank::NOTHING, what, scale, pixels_max)
+    }
+
+    /// As [`Self::picture`], with everything of the kinds in `blank` covered, and without the names and texts of
+    /// the widgets there.
+    ///
+    /// It goes by what the widgets told with [`crate::tell`]; a widget that told nothing holds
+    /// [`Holds::Terminal`]. Something private is covered where it shows through what lies over it, and what is
+    /// over it is shown where that is opaque.
+    pub fn picture_without(
+        &self,
+        blank: Blank,
+        what: What<'_>,
+        scale: f32,
+        pixels_max: usize,
+    ) -> Option<Picture> {
         let wanted = match what {
             What::Window => self.rect(),
             What::Place(place) => place.rect,
@@ -68,6 +92,17 @@ impl Shot {
         for (rect, _) in &blanks {
             crop.blank(&mut image, *rect);
         }
+        let mask = self.grounds.mask(crop.grid(), self.image.size, blank);
+        for (pixel, is_blank) in image.pixels.iter_mut().zip(mask.bits()) {
+            if *is_blank {
+                *pixel = BLANK;
+            }
+        }
+        let told = self.grounds.told(blank).into_iter();
+        let told = told.filter(|(rect, _)| mask.hits(*rect));
+        let blanks = blanks
+            .into_iter()
+            .chain(told.map(|(rect, holds)| (rect, Why::Holds(holds))));
         let image = shrink(&image, scale);
         let mut picture = Picture {
             image,
@@ -75,16 +110,16 @@ impl Shot {
             parts: Vec::new(),
             left_out: self.left_out(),
             blanked: Vec::new(),
+            untold: mask.untold,
             area: crop.area(self.pixels_per_point()),
         };
         picture.blanked = blanks
-            .into_iter()
             .filter_map(|(rect, why)| {
                 let rect = picture.at(rect)?;
                 Some(Blanked { rect, why })
             })
             .collect();
-        picture.parts = self.parts_of(what, &picture);
+        picture.parts = self.parts_of(what, blank, &picture);
         if let What::Lasso(outline) = what {
             picture.mask(outline);
         }
@@ -102,14 +137,14 @@ impl Shot {
             .collect()
     }
 
-    fn parts_of(&self, what: What<'_>, picture: &Picture) -> Vec<Part> {
+    fn parts_of(&self, what: What<'_>, blank: Blank, picture: &Picture) -> Vec<Part> {
         let is_on = |part: &&Part| {
             let is_of = match what {
                 What::Window => true,
                 What::Place(place) => self.is_in(part.id, place.root),
                 What::Lasso(outline) => outline.touches(part.rect),
             };
-            is_of && !self.is_covered(part)
+            is_of && !self.is_covered(part) && !self.is_private(part, blank)
         };
         let cut = |part: &Part| {
             let rect = picture.at(part.rect)?;
@@ -244,6 +279,14 @@ impl Crop {
         })
     }
 
+    fn grid(&self) -> Grid {
+        Grid {
+            min: self.min,
+            end: [0, 1].map(|axis| self.min[axis] + self.size[axis]),
+            pixels_per_point: self.pixels_per_point,
+        }
+    }
+
     /// Its area in the window, in points.
     fn area(&self, pixels_per_point: f32) -> Rect {
         let min = pos2(float(self.min[0]), float(self.min[1])) / pixels_per_point;
@@ -329,11 +372,11 @@ fn float(n: usize) -> f32 {
     clippy::cast_sign_loss,
     reason = "a float cast saturates, and the sign is cut off first"
 )]
-fn down(x: f32, max: usize) -> usize {
+pub(crate) fn down(x: f32, max: usize) -> usize {
     (x.max(0.0).floor() as usize).min(max)
 }
 
 /// `x` rounded up to a pixel, 0 to `max`.
-fn up(x: f32, max: usize) -> usize {
+pub(crate) fn up(x: f32, max: usize) -> usize {
     down(x.ceil(), max)
 }

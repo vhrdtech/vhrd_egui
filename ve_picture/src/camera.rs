@@ -142,10 +142,11 @@ impl egui::Plugin for Camera {
         }
     }
 
-    fn output_hook(&mut self, _ctx: &Context, output: &mut FullOutput) {
-        let Some((window, pass)) = self.ended.take() else {
+    fn output_hook(&mut self, ctx: &Context, output: &mut FullOutput) {
+        let Some((window, mut pass)) = self.ended.take() else {
             return;
         };
+        let ground = pass.ground(ctx, &mut output.shapes);
         let update = &mut output.platform_output.accesskit_update;
         let tree = if self.switched_on {
             update.take()
@@ -156,7 +157,7 @@ impl egui::Plugin for Camera {
         let page = Arc::new(pass.page(&tree));
         for asked in &mut self.asked {
             if asked.window == window && asked.sent && asked.shot.is_none() {
-                asked.seen.add(&page);
+                asked.seen.add(&page, ground.clone());
             }
         }
     }
