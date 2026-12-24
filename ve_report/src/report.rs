@@ -103,13 +103,16 @@ impl Report {
 
 impl Body {
     /// The whole body as text; `None` for a picture.
+    ///
+    /// A line or a field is one line of it: a line break inside one becomes `␊`, as
+    /// [`visible_line`](crate::visible_line) shows it, so that it cannot pass for another. A text keeps its line breaks.
     pub fn text(&self) -> Option<Cow<'_, str>> {
         match self {
             Self::Text(text) | Self::Own { text, .. } => Some(Cow::Borrowed(text)),
             Self::Lines(lines) => {
                 let mut text = String::with_capacity(self.text_bytes());
                 for line in lines {
-                    text.push_str(line);
+                    push_row(&mut text, line);
                     text.push('\n');
                 }
                 Some(Cow::Owned(text))
@@ -117,9 +120,9 @@ impl Body {
             Self::Fields(fields) => {
                 let mut text = String::with_capacity(self.text_bytes());
                 for Field { name, value } in fields {
-                    text.push_str(name);
+                    push_row(&mut text, name);
                     text.push_str(": ");
-                    text.push_str(value);
+                    push_row(&mut text, value);
                     text.push('\n');
                 }
                 Some(Cow::Owned(text))
@@ -132,12 +135,25 @@ impl Body {
     pub(crate) fn text_bytes(&self) -> usize {
         match self {
             Self::Text(text) | Self::Own { text, .. } => text.len(),
-            Self::Lines(lines) => lines.iter().map(|line| line.len() + 1).sum(),
+            Self::Lines(lines) => lines.iter().map(|line| row_bytes(line) + 1).sum(),
             Self::Fields(fields) => fields
                 .iter()
-                .map(|field| field.name.len() + field.value.len() + 3)
+                .map(|field| row_bytes(&field.name) + row_bytes(&field.value) + 3)
                 .sum(),
             Self::Png(_) => 0,
         }
     }
+}
+
+/// What a line break inside a row is shown as.
+const ROW_BREAK: char = '\u{240a}';
+
+/// Appends `row` to `text` with its line breaks marked.
+fn push_row(text: &mut String, row: &str) {
+    text.extend(row.chars().map(|c| if c == '\n' { ROW_BREAK } else { c }));
+}
+
+/// The bytes [`push_row`] appends for `row`.
+fn row_bytes(row: &str) -> usize {
+    row.len() + row.matches('\n').count() * (ROW_BREAK.len_utf8() - 1)
 }

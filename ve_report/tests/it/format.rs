@@ -98,6 +98,56 @@ fn a_part_that_is_off_leaves_no_trace() {
 }
 
 #[test]
+fn a_line_break_in_a_row_makes_no_second_row() {
+    let field = Field {
+        name: "os\nver".to_owned(),
+        value: "Linux\napp: 9.9".to_owned(),
+    };
+    let parts = vec![
+        text("words", "one\ntwo"),
+        Part::new(
+            "log",
+            "Log",
+            Kind::Plain,
+            Body::Lines(vec!["a\nERROR forged".to_owned(), "b\tc".to_owned()]),
+        ),
+        Part::new("system", "System", Kind::Plain, Body::Fields(vec![field])),
+    ];
+    let shown = [
+        "one\ntwo",
+        "a\u{240a}ERROR forged\nb\tc\n",
+        "os\u{240a}ver: Linux\u{240a}app: 9.9\n",
+    ];
+    for (part, shown) in parts.iter().zip(shown) {
+        assert_eq!(part.body.text().as_deref(), Some(shown));
+    }
+
+    let packed = pack(&report(parts.clone())).expect("it packs");
+    let entries = entries_of(packed.bytes());
+    let readable = str::from_utf8(&entries[1].packed).expect("text");
+    for shown in shown {
+        assert!(readable.contains(shown), "{readable}");
+    }
+    let read = read(packed.bytes()).expect("it reads");
+    for (part, shown) in read.parts.iter().zip(shown) {
+        assert_eq!(part.body.text().as_deref(), Some(shown));
+    }
+}
+
+#[test]
+fn the_limit_of_a_text_counts_its_marked_line_breaks() {
+    // a break takes 1 byte in the row and 3 as its mark
+    let breaks = |count: usize| {
+        let lines = Body::Lines(vec!["\n".repeat(count)]);
+        report(vec![Part::new("log", "Log", Kind::Plain, lines)])
+    };
+    let most = (TEXT_BYTES_MAX - 1) / 3;
+    assert_eq!(round_trip(&breaks(most)), breaks(most));
+    let (_, source) = refusal(&breaks(most + 1));
+    assert!(matches!(source, PartError::Text { bytes } if bytes == 3 * (most + 1) + 1));
+}
+
+#[test]
 fn the_limits_themselves_are_allowed() {
     let mut parts: Vec<Part> = (0..PARTS_MAX - 3)
         .map(|index| text(&format!("p{index}"), ""))
