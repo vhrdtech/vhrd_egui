@@ -344,10 +344,20 @@ fn a_broken_picture_leaves_the_rest_readable() {
     let good = png(40, 30);
     let broken = good[..good.len() / 2].to_vec();
     let parts = vec![
-        Part::new("window", "Window", Kind::Recorded, Body::Png(broken)),
+        Part::new(
+            "window",
+            "Window",
+            Kind::Recorded,
+            Body::Png(broken.clone()),
+        ),
         text("log", "still here"),
     ];
-    let read = read(&zip_of(&entries_with(parts.clone()))).expect("it reads");
+    // no writer packs it, so it takes the place of a good one
+    let mut whole = parts.clone();
+    whole[0].body = Body::Png(good.clone());
+    let mut entries = entries_with(whole);
+    entries[PART] = Entry::stored("parts/00.png", &broken);
+    let read = read(&zip_of(&entries)).expect("it reads");
     assert_eq!(read.parts, parts);
     let Body::Png(bytes) = &read.parts[0].body else {
         panic!("not a picture");
