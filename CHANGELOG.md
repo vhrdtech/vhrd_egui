@@ -77,6 +77,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- `ve_dash`: `StatusLight` draws `Status::Off` as a hollow ring, not a filled grey dot (DASH-5).
 - better_erc, zyablik, Portwright, Scopewright, eventfull: start with `ve_native::run_native` instead of `eframe::run_native` (PLT-24).
 - Work that goes on with every window hidden belongs in `App::logic`: `ui` does not run then (PLT-24).
 - **Breaking:** closing an OS window of widgets closes them, as their menus do; it no longer docks them back (FRM-25).

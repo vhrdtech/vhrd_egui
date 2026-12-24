@@ -2079,12 +2079,16 @@ pub fn title_font() -> FontId {
 }
 
 /// The header's LED, for a place that shows it in place of the header (a tab): its dot, `why` as its tooltip
-/// and its accessible name, and the help cursor over it.
+/// and its accessible name, and the help cursor over it. The ring of [`Status::Off`] is as strong as muted text: a
+/// thin line in the colour of `off` gets lost on the header's band.
 pub fn header_led(ui: &mut Ui, theme: &Theme, status: Status, why: &str) -> Response {
     let r = ui.add(
         StatusLight::dot_only(status)
             .diameter(LED_DOT)
-            .theme(theme.clone()),
+            .theme(Theme {
+                off: theme.text_muted,
+                ..theme.clone()
+            }),
     );
     let label = format!("status: {why}");
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label.clone()));
