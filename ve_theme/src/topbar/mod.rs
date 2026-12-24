@@ -51,7 +51,7 @@ pub use settings::{
 pub use tabs::{DocMenuEntry, DocMenuPick, DocRename, DocTab, DocTabs, DocTabsOutput, close_label};
 
 use egui::{Align, Id, Key, Layout, Modifiers, Rect, Response, Sense, Ui, UiBuilder, pos2, vec2};
-use ve_basics::actions::{Action, Actions, MenuNode, Refused, Source};
+use ve_basics::actions::{Action, Actions, Chord, MenuNode, Refused, Source, is_grabbed};
 use ve_basics::{AppMenuAction, BuildInfo};
 
 use crate::Tokens;
@@ -870,9 +870,12 @@ impl<'a> TopBar<'a> {
 }
 
 /// F10 focuses the first menu or the menu button; Alt with a menu's letter opens that menu, or, folded, the
-/// menu button's menu at that menu's entry. Keys are taken only when they do that.
+/// menu button's menu at that menu's entry. Keys are taken only when they do that, and none from a widget that
+/// grabs them ([`is_grabbed`]).
 fn keyboard(ui: &mut Ui, cx: &Ctx, menus: &[MenuNode], plan: &Plan) {
-    if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F10)) {
+    if !is_grabbed(ui.ctx(), Chord::key(Key::F10))
+        && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F10))
+    {
         let first = if plan.menu_row {
             menus.first().map(|m| cx.menu_title_id(&m.name))
         } else {
@@ -889,7 +892,11 @@ fn keyboard(ui: &mut Ui, cx: &Ctx, menus: &[MenuNode], plan: &Plan) {
         let Some(key) = Key::from_name(&letter.to_string()) else {
             continue;
         };
-        if !ui.input_mut(|i| i.consume_key(Modifiers::ALT, key)) {
+        let chord = Chord {
+            alt: true,
+            ..Chord::key(key)
+        };
+        if is_grabbed(ui.ctx(), chord) || !ui.input_mut(|i| i.consume_key(Modifiers::ALT, key)) {
             continue;
         }
         if plan.menu_row {

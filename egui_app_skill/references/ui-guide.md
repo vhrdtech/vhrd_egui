@@ -314,6 +314,24 @@ for fired in actions.take_fired() {
 }
 ```
 
+### A widget that needs most keys (a terminal, a remote screen)
+
+A focused widget keeps its keys from the app's actions with a `KeyGrab` (CHR-69), declared each frame while it wants
+them. The app keeps Ctrl+Shift chords (on macOS Command chords), so the keyboard always gets out; name the ones the
+widget uses itself. Read no keys while `is_covered`: a menu or a dialog has them then.
+
+```rust
+use ve_basics::actions::{Chord, KeyGrab, is_covered};
+
+const COPY: Chord = Chord { shift: true, ..Chord::command(egui::Key::C) };
+KeyGrab::new(&[COPY]).declare(&response);
+if response.has_focus() && !is_covered(&response) {
+    send(ui.input(|i| i.events.clone()));
+}
+```
+
+`ve_terminal` does this by itself. Code that reads a key without an action asks `is_grabbed(ctx, chord)` first.
+
 ### Buttons, confirms and notices
 
 A button is a `ve_theme::ActionButton` (THM-49): its tooltip is an argument, `.primary()` makes it the prominent

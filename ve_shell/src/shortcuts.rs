@@ -233,7 +233,11 @@ impl WindowShortcuts {
     }
 
     fn bind(&mut self, offered: &[Offered]) {
-        self.actions = Actions::from_list(offered.iter().map(|o| o.action));
+        let mut last = std::mem::replace(
+            &mut self.actions,
+            Actions::from_list(offered.iter().map(|o| o.action)),
+        );
+        self.actions.take_held_keys(&mut last);
         // All free first, so two actions that swapped their keys do not refuse each other.
         let free = offered.iter().map(|o| (o.action.id(), Vec::new()));
         let clipboard = [egui::Key::C, egui::Key::X, egui::Key::V].map(Chord::command);

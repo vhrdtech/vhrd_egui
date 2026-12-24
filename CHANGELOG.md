@@ -54,6 +54,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
 - `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).
+- `ve_basics`: `KeyGrab` lets a focused widget keep keys from the actions; `is_grabbed`, `is_covered` tell of it (CHR-69).
+- `ve_basics`: `Actions::take_held_keys` hands the keys that are down to a new registry (CHR-69).
 
 ### Changed
 
@@ -95,9 +97,13 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `TransportState` and `TransportWords`: `rewind` is gone; `through`, `back` and `next` are new (THM-69).
 - **Breaking:** `TransportAsk`: `Stretch`, `Through` and `Pause` take the place of `PlayPause` (THM-69).
 - **Breaking:** `TransportAsk` gains `Back` and `Next`; `Rewind` is the jump back clicked with Shift (THM-69).
+- **Breaking:** `ve_basics::actions::Focus` gains `Grab` (CHR-69).
+- `ve_basics`: a key's release and repeats go where its press went, also when the focus moves meanwhile (CHR-69).
+- `ve_theme`: F10, Alt+letter and the side panels' Ctrl+B stay with a focused widget that grabs them (CHR-69).
 
 ### Fixed
 
+- `ve_basics`: Ctrl+Shift with a digit fires its action on keyboards where Shift makes it a symbol (CHR-1).
 - `ve_terminal`: a terminal that fills its tile no longer takes 4 points too many and makes it scroll (TERM-2).
 - A window moved to a hidden workspace no longer freezes the app and its other windows (PLT-24).
 - A window goes on when the main one was moved to a hidden workspace while nothing moved in it (PLT-24).

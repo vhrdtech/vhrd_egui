@@ -28,6 +28,11 @@
 //!   arrows without Ctrl or Alt ([`Chord::is_navigation`]). Escape leaves the field or popup only: the focus
 //!   that counts is the one before egui handled the frame's input ([`Focus::before_input`], recorded once
 //!   [`Actions::attach`] or the first [`Actions::handle_input`] ran), since egui drops a focus on Escape there.
+//! - A focused widget that hands its keys on, to a program for one, declares a [`KeyGrab`]: it keeps every chord but
+//!   those with Ctrl and Shift (on macOS ⌘), and of those the few it names. From it, Ctrl+Shift+X reaches an action
+//!   bound to Ctrl+X only, when nothing else is bound to that. While a popup, a menu or a dialog is open over it, it
+//!   keeps nothing.
+//! - Repeats and the release of a key go the way of its press, wherever the focus is by then.
 //! - Everything else goes to the action bound in the innermost active scope, else to the global one.
 //!
 //! A chord is one key with modifiers: sequences (`Ctrl+K Ctrl+S`) are not supported. `Actions` holds handlers
@@ -38,6 +43,8 @@ mod chord;
 mod doc;
 mod dynamic;
 mod find;
+mod grab;
+mod held;
 mod input;
 mod keymap;
 mod registry;
@@ -51,6 +58,7 @@ pub use chord::{CHORD_CHARS_MAX, Chord, ChordError, Platform};
 pub use doc::KeymapSaveError;
 pub use dynamic::{DYNAMIC_ENTRIES_MAX, DynamicEntry, DynamicMenu};
 pub use find::{Found, MenuItem, MenuNode, QUERY_CHARS_MAX, match_query};
+pub use grab::{KeyGrab, is_covered, is_grabbed};
 pub use input::{Focus, PASTED_BYTES_MAX};
 pub use keymap::{
     KEYMAP_BYTES_MAX, KEYMAP_CHORDS_PER_ACTION_MAX, KEYMAP_ENTRIES_MAX, KEYMAP_PROBLEMS_MAX,

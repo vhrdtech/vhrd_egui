@@ -2958,8 +2958,9 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `Refused::PasteTooLarge`) and runs `on` handlers or queues `Fired` for `take_fired` (at most `FIRED_MAX`, drops
     counted); `trigger` for menus and buttons.
   - `Focus` (recorded before egui handles the frame's input, `attach`) leaves typing, editing chords and clipboard keys
-    to a text field, and Enter, Space, Escape, Tab and arrows to a focused widget or popup. Scoped chords win inside
-    their scope.
+    to a text field, Enter, Space, Escape, Tab and arrows to a focused widget or popup, and most keys to a widget with a
+    grab (CHR-69). Scoped chords win inside their scope.
+  - A chord with Shift on a digit or a symbol is found by the key's place too: Ctrl+Shift+1 is Ctrl+! on a US keyboard.
   - `Chord` parses `Ctrl+Shift+S` in any case, `Ctrl` being the platform's command key (`Platform`, `of_press`,
     `label`); one key per chord, no sequences.
   - Keymap: `apply_keymap(text, file)` (problems with file and line, the rest applies; sizes bounded by
@@ -2970,6 +2971,19 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `by_chord_in`, `bound_to`, `get`, `iter`.
   - Code: `ve_basics/src/actions/`. Tests: `ve_basics/src/actions/tests/` (`chords.rs`, `declare.rs`, `dispatch.rs`,
     `focus.rs`, `keymap.rs`, `lookup.rs`, `save.rs`).
+- ✅ **CHR-69 key-grab**: a focused widget gets its keys before the app's actions, as a terminal needs it.
+  - `KeyGrab::declare(&response)` each frame: while the widget has the focus it keeps every chord but Ctrl+Shift ones
+    (on macOS: but Command ones), and of those the ones named in `KeyGrab::new`.
+  - An action bound to Ctrl+X only is reached there with Ctrl+Shift+X, when neither an action nor the widget has that
+    chord. The shortcut shown beside the action stays the same.
+  - The grab ends with the declaration, and while a popup, a menu, the palette or a dialog is open (`is_covered`).
+  - A release and the repeats of a key go where its press went, also when the focus moves meanwhile;
+    `Actions::take_held_keys` hands the keys that are down to a new registry.
+  - `is_grabbed(ctx, chord)` is for code that reads keys without an action: the top bar's F10 and Alt+letter, the side
+    panels' Ctrl+B. egui's own Ctrl+Q does not close the window either.
+  - Left: on Windows Ctrl+Shift+Delete arrives as a cut, so it can reach an action bound to Ctrl+X.
+  - Code: `ve_basics/src/actions/` (`grab.rs`, `held.rs`, `input.rs`). Tests: `ve_basics/src/actions/tests/grab.rs`,
+    `ve_theme/tests/props/panel_keyboard.rs`, `ve_demo/tests/it/tiles.rs`.
 - ✅ **CHR-64 owner-band**: each tile's tab or header carries a band in its owner's colour while tiles of more than one
   owner (project, session) are open; with one owner, none.
   - A widget names its owner with `Widget::owner` (per instance, so two projects' widgets of one type differ), an
