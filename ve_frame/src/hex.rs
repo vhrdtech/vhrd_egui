@@ -1,7 +1,7 @@
 //! Hexagon geometry and the items on its slanted faces (FRM-3).
 
 use egui::{FontId, Pos2, Rangef, Rect, Sense, Ui, Vec2, pos2, vec2};
-use ve_dash::{Status, Theme};
+use ve_dash::{Status, StatusLight, Theme};
 
 /// One of the four slanted faces of a flat-topped hexagon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -433,11 +433,16 @@ pub(crate) fn bar_ui(
             }
             Kind::Led(status) => {
                 let c = turned.at(at + DOT / 2.0, 0.0);
-                let color = status.color(theme);
-                if *status != Status::Off {
+                if *status == Status::Off {
+                    StatusLight::dot_only(*status)
+                        .diameter(DOT)
+                        .theme(theme.clone())
+                        .paint_at(&painter, c);
+                } else {
+                    let color = status.color(theme);
                     painter.circle_filled(c, DOT * 0.5 + 2.5, color.gamma_multiply(0.2));
+                    painter.circle_filled(c, DOT * 0.5, color);
                 }
-                painter.circle_filled(c, DOT * 0.5, color);
                 let r = ui.interact(aabb(at, DOT, DOT), id, Sense::hover());
                 let label = format!("status: {}", item.hover);
                 r.widget_info(|| {

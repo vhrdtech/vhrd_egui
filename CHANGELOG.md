@@ -58,6 +58,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_picture`: `Shot::picture_without` blanks what is private, by default terminals and what nobody told about (PIC-4).
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
+- `FrameSpec::icon` and `WidgetFrame::icon`: an icon the app draws between the LED and the title, tabs too (FRM-29).
 - `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).
 - `ve_terminal`: a focused terminal gets its keys before the app's shortcuts; the app keeps Ctrl+Shift, on macOS Command (TERM-8).
 - `ve_terminal`: Ctrl+Shift+X reaches an action bound to Ctrl+X from a focused terminal (TERM-8).
@@ -77,6 +78,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- **Breaking:** `ve_widget::FrameSpec` has a field `icon`; a literal without `..FrameSpec::default()` names it (FRM-29).
+- `ve_dash`: `StatusLight` draws `Status::Off` as a hollow ring, not a filled grey dot (DASH-5).
+- `ve_app`: a tab's tooltip says its LED's state first, how to drag it as a quiet last line (WID-14).
+- `ve_app`: a tab wider than its bar cuts its title with an ellipsis; LED and icon stay, the × goes last (WID-14).
 - better_erc, zyablik, Portwright, Scopewright, eventfull: start with `ve_native::run_native` instead of `eframe::run_native` (PLT-24).
 - Work that goes on with every window hidden belongs in `App::logic`: `ui` does not run then (PLT-24).
 - **Breaking:** closing an OS window of widgets closes them, as their menus do; it no longer docks them back (FRM-25).

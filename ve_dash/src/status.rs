@@ -1,4 +1,4 @@
-//! Status LED with a soft glow.
+//! Status LED with a soft glow; a hollow ring without one for [`Status::Off`].
 //!
 //! Color never carries the state alone: [`StatusLight`] pairs the dot with a
 //! text label by default. Use [`StatusLight::dot_only`] only where the label
@@ -14,6 +14,8 @@ use crate::theme::{DARK, Theme};
 
 /// The glow around the dot, as a share of its diameter.
 const GLOW: f32 = 0.9;
+/// The width of the ring of a light that is off, as a share of its diameter.
+const RING: f32 = 0.2;
 /// The radius of a pie, as a share of the dot's diameter: a little wider than the dot, its ring included.
 const PIE_RADIUS: f32 = 0.56;
 /// The width of a pie's ring, points.
@@ -27,6 +29,7 @@ pub enum Status {
     Crit,
     /// Going on, nothing to do about it (working, landing, queued): the info blue, not a warning.
     Info,
+    /// Offline, not connected, no data yet: nothing to judge. A hollow ring, so it differs from the others in shape too.
     Off,
 }
 
@@ -112,7 +115,12 @@ impl StatusLight {
             }
         }
         if matches!(self.form, Form::Dot) {
-            painter.circle_filled(centre, d * 0.5, color);
+            if self.status == Status::Off {
+                let ring = Stroke::new(d * RING, color);
+                painter.circle_stroke(centre, (d - ring.width) * 0.5, ring);
+            } else {
+                painter.circle_filled(centre, d * 0.5, color);
+            }
             return;
         }
         let radius = d * PIE_RADIUS;
