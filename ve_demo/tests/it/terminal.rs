@@ -182,8 +182,14 @@ impl Tile {
 
 /// A window of `size` with an egui context of its own, and `tile` in it.
 fn window(tile: Tile, size: egui::Vec2) -> Harness<'static, Tile> {
+    window_at(tile, size, 1.0)
+}
+
+/// As [`window`], at `scale` pixels per point.
+fn window_at(tile: Tile, size: egui::Vec2, scale: f32) -> Harness<'static, Tile> {
     Harness::builder()
         .with_size(size)
+        .with_pixels_per_point(scale)
         // Clicks one after the other count as a double click only within 0.3 s.
         .with_step_dt(1.0 / 60.0)
         .build_ui_state(
@@ -608,4 +614,42 @@ fn the_program_hears_what_a_move_lets_go_of() {
     let bytes = String::from_utf8_lossy(&second.state().bytes).into_owned();
     assert!(bytes.contains("\x1b[I"), "a click gives it back: {bytes:?}");
     assert!(bytes.ends_with('x'), "and keys arrive: {bytes:?}");
+}
+
+/// A line of a starship prompt, then `eza --icons -l`, then a powerline prompt: what a shell with a Nerd Font prints.
+const SYMBOLS: &str = concat!(
+    "\x1b[1;36mterm-fonts\x1b[0m on \x1b[1;35m\u{e0a0} main\x1b[0m is \x1b[1;33m\u{f03d7} v0.82\x1b[0m via \x1b[1;31m\u{e7a8} v1.92\x1b[0m\r\n",
+    "\x1b[1;32m❯\x1b[0m eza --icons\r\n",
+    "\x1b[34m\u{f115} src\x1b[0m  \x1b[33m\u{e7a8} lib.rs\x1b[0m  \u{f48a} README.md  \u{e615} Cargo.toml  \u{f023} Cargo.lock\r\n",
+    "\u{f024b}x\u{f115}x\u{e7a8}x\u{f0f6}\u{f0f6}x \x1b[7m\u{f115} inverse\x1b[0m \x1b[3m\u{f115} italic\x1b[0m\r\n",
+    "\x1b[44;30m \u{f31b} \x1b[0;34;42m\u{e0b0}\x1b[30m ~/git \x1b[0;32;43m\u{e0b0}\x1b[30m \u{e0a0} main \x1b[0;33m\u{e0b0}\x1b[0m ",
+    "\x1b[35m\u{e0b6}\x1b[45;30mround\x1b[0;35m\u{e0b4}\x1b[0m a\u{e0b1}b\u{e0b3}c\u{e0b5}d\u{e0b7}e\r\n",
+    "\x1b[31m\u{e0b8}\u{e0b9}\u{e0ba}\u{e0bb}\u{e0bc}\u{e0bd}\u{e0be}\u{e0bf}\x1b[0m \x1b[33m█\u{e0c0} \u{e0c2}█\u{e0c8}█\u{e0cc}█\u{e0d2}\u{e0d4}\x1b[0m ",
+    "\u{23fb} \u{23fe} \u{2b58} \u{276c}\u{276d} ⣀⣤⣶⣿ ├─┤ ╭╮ \u{1fb00}\u{1fb0f}\u{1fb1c}\u{1fb3b}\r\n",
+    "🦀 🐍 🚀 ✨ 📦 🔥 ✅ ❌ ⚡ ☕ 🐳 💎 🎉 🌐 🔒 ⚠️ ❄️ ✔ ✖ ➜ λ ★\r\n",
+    "⎿ ✘ ✗ ✻ ✽ ✶ ✢ ⬢ ⏺ 🦕 🩹 🤖 🛠️ 🥳\r\n",
+);
+
+/// A window with `text` in a terminal, at `scale` pixels per point.
+fn printed(text: &str, scale: f32) -> Harness<'static, Tile> {
+    let terminal = SharedTerminal::new(Size::CONSOLE, Access::PROGRAM);
+    let space = vec2(560.0, 180.0);
+    let mut h = window_at(Tile::new(terminal), space, scale);
+    h.run_steps(10);
+    let _none = h.state().terminal.feed(text.as_bytes());
+    h.run_steps(5);
+    h
+}
+
+#[test]
+fn nerd_font_symbols_look_right_at_both_scales() {
+    let mut results = SnapshotResults::new();
+    for (scale, name) in [(1.0, "1x"), (2.0, "2x")] {
+        let mut h = printed(SYMBOLS, scale);
+        h.snapshot_options(
+            format!("terminal_symbols_{name}"),
+            &SnapshotOptions::new().max_failed_pixels(40),
+        );
+        results.extend(h.take_snapshot_results());
+    }
 }

@@ -26,6 +26,14 @@ port.send(&answer.bytes);
 
 A web crate: no clock, and natively one short thread that finds and reads the system's font for wide characters.
 
+## Symbols
+
+The feature `symbols`, on by default, bundles the fonts for the symbols of prompts and file lists (Nerd Fonts), signs and
+emoji. It adds 3.2 MB to a program, 2.1 MB compressed. `default-features = false` leaves them out, for a small web build;
+those characters are then empty boxes, or icons of the app's own icon font.
+
+The fonts and their licenses (MIT and OFL) are in `fonts/`.
+
 ## Keys
 
 In an app with actions (`ve_basics::actions`) a focused terminal gets its keys first.

@@ -35,6 +35,7 @@ mod select;
 mod shared;
 mod snapshot;
 mod status;
+mod symbols;
 mod view;
 
 ve_i18n::locales!();

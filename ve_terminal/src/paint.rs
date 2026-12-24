@@ -21,6 +21,7 @@ use ve_theme::{Tokens, UiExt as _};
 use crate::fonts::{self, Font};
 use crate::links::{Chip, Links, Target};
 use crate::snapshot::{At, Cell, CursorShape, Row, Snapshot};
+use crate::symbols;
 
 mod colors;
 mod glyphs;
@@ -116,6 +117,9 @@ impl Paint {
             chips(ui.painter(), frame, (at, row), &tokens);
         }
         self.cursor(&style, shot, frame);
+        if std::mem::take(&mut self.glyphs.wants_symbols) {
+            symbols::install(ui.ctx());
+        }
         if self.glyphs.wants_cjk {
             self.glyphs.wants_cjk = fonts::is_loading_cjk(ui.ctx());
             if self.glyphs.wants_cjk {
@@ -170,7 +174,8 @@ impl Paint {
         }
         let at = self.wrote_at;
         let row = shot.rows.get(usize::from(at.row));
-        let cell = row.and_then(|row| row.cells.get(usize::from(at.column)));
+        let cells = row.map_or(&[][..], |row| &row.cells);
+        let cell = cells.get(usize::from(at.column));
         let rect = frame.cell(at, cell.map_or(1, |cell| cell.width.max(1)));
         let (ui, colors) = (style.ui, &style.tokens.colors);
         if frame.has_focus {
@@ -204,8 +209,11 @@ impl Paint {
         {
             // The character again, in a colour that reads on the block.
             let ink = style.tokens.on(colors.accent);
-            self.glyphs.put(style, &mut mesh, (0, cell), ink);
+            let room = glyphs::room(cells, usize::from(at.column));
+            self.glyphs.put(style, &mut mesh, (0, cell, room), ink);
         }
+        // A symbol may fill the cell after the cursor's too; only its part on the block changes its colour.
+        let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
         painter.add(Shape::galley(
             rect.min,
             style.galley(mesh, whole),

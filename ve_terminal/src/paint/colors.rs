@@ -91,6 +91,16 @@ fn ink(cell: &Cell, tokens: &Tokens) -> Color32 {
     }
 }
 
+/// The colour of a separator in `cell` that carries on the ground of its neighbour: the same as that ground, also where
+/// it would be hard to read as text.
+pub(super) fn joined(cell: &Cell, tokens: &Tokens) -> Color32 {
+    if cell.look.inverse {
+        ground_color(cell.ground, tokens).unwrap_or(tokens.colors.bg)
+    } else {
+        ground_color(cell.ink, tokens).unwrap_or(tokens.colors.text)
+    }
+}
+
 /// The colour the program gave the text of `cell`, before inverse video.
 fn plain_ink(cell: &Cell, tokens: &Tokens) -> Color32 {
     let plain = if cell.look.bold {
@@ -218,6 +228,18 @@ mod tests {
             let cell = cell(Ink::Default, Ink::Ansi(0), Look::default());
             let black = ground(&cell, &tokens).expect("a ground");
             assert!(contrast(black, tokens.colors.bg) < 1.5, "{black:?}");
+        }
+    }
+
+    #[test]
+    fn a_separator_has_the_colour_of_the_ground_it_carries_on() {
+        for tokens in [Tokens::dark(), Tokens::light()] {
+            for index in 0..16 {
+                let beside = cell(Ink::Default, Ink::Ansi(index), Look::default());
+                let separator = cell(Ink::Ansi(index), Ink::Ansi(2), Look::default());
+                let found = Some(joined(&separator, &tokens));
+                assert_eq!(found, ground(&beside, &tokens), "{index}");
+            }
         }
     }
 
