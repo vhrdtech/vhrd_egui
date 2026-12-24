@@ -13,6 +13,7 @@ use ve_theme::segments::{Segment, Segments, picture};
 
 use crate::edge::Edge;
 use crate::hex::{self, HexFace, SideItem, Wing};
+use crate::icon::TitleIcon;
 use crate::menu::{self, Moves};
 use crate::size::{Height, HeightMode, Size, SizeHints, SizeMode, auto_height};
 use crate::state::{AWAY_SECS, FrameAction, FrameState, GLOW_SECS, LandMode, Landing, Placement};
@@ -111,7 +112,8 @@ impl<R> FrameResponse<R> {
 
 /// The frame a widget sits in. Everything but the title is optional:
 ///
-/// - header: an LED ([`Self::led`]), the title, an ⓘ whose tooltip says what the widget is and shows its stats
+/// - header: an LED ([`Self::led`]), an icon ([`Self::icon`]), the title,
+///   an ⓘ whose tooltip says what the widget is and shows its stats
 ///   ([`Self::about`], [`Self::info`]), the pair of size switches, width and height ([`Self::sizes`]), and the
 ///   ☰ menu ([`Self::moves`], [`Self::menu`]);
 /// - the body, told which [`Size`] (and, through [`Self::show_area`], which [`Height`]) to arrange itself
@@ -146,6 +148,7 @@ pub struct WidgetFrame<'a> {
     title: String,
     id_salt: Option<Id>,
     led: Option<(Status, String)>,
+    icon: Option<TitleIcon>,
     band: Option<(Color32, String)>,
     about: String,
     info: Option<UiFn<'a>>,
@@ -190,6 +193,7 @@ impl<'a> WidgetFrame<'a> {
             title: title.into(),
             id_salt: None,
             led: None,
+            icon: None,
             band: None,
             about: String::new(),
             info: None,
@@ -235,6 +239,12 @@ impl<'a> WidgetFrame<'a> {
     /// carries it.
     pub fn led(mut self, status: Status, why: impl Into<String>) -> Self {
         self.led = Some((status, why.into()));
+        self
+    }
+
+    /// The icon between the LED and the title (FRM-29). A narrow header cuts the title and keeps the icon.
+    pub fn icon(mut self, icon: TitleIcon) -> Self {
+        self.icon = Some(icon);
         self
     }
 
@@ -1339,6 +1349,9 @@ impl<'a> WidgetFrame<'a> {
         if self.led.is_some() {
             width += LED + GAP;
         }
+        if let Some(icon) = &self.icon {
+            width += icon.side() + GAP;
+        }
         if self.has_info() {
             width += INFO + GAP;
         }
@@ -1390,6 +1403,9 @@ impl<'a> WidgetFrame<'a> {
         }
         if let Some((status, why)) = self.led {
             header_led(&mut h, theme, status, &why);
+        }
+        if let Some(icon) = &self.icon {
+            icon.show(&mut h, theme.text);
         }
         if let Some((color, why)) = &self.band {
             crate::paint_band(ui, ui.id(), rect, *color, why);

@@ -135,23 +135,20 @@ impl Pass<'_> {
         band(&self.behavior.owners, &*self.views, ui, widget)
     }
 
-    /// The tab's tooltip: what dragging does, whether it can close, and the owner it belongs to.
+    /// The tab's tooltip: `says`, what the widget tells of itself, then what dragging does and whether it can close.
     fn tab_hover(
         &self,
         tiles: &Tiles<SlotId>,
         tile_id: TileId,
         response: Response,
-        owner: Option<&str>,
+        says: &[&str],
     ) -> Response {
-        let text = if self.busy(tiles, tile_id) {
+        let drag = if self.busy(tiles, tile_id) {
             "Drag to move or split. Busy: can't be closed right now."
         } else {
-            "Drag to move it or onto an edge to split the view"
+            "Drag to move it or onto an edge to split the view. A middle click closes it"
         };
-        match owner {
-            Some(owner) => response.on_hover_text(format!("{owner}. {text}")),
-            None => response.on_hover_text(text),
-        }
+        tab::hover(response, says, drag)
     }
 
     fn busy(&self, tiles: &Tiles<SlotId>, tile_id: TileId) -> bool {
@@ -201,7 +198,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         tile_id: TileId,
         response: Response,
     ) -> Response {
-        self.tab_hover(tiles, tile_id, response, None)
+        self.tab_hover(tiles, tile_id, response, &[])
     }
 
     fn is_tab_closable(&self, tiles: &Tiles<SlotId>, tile_id: TileId) -> bool {
@@ -232,18 +229,17 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
             Some(Tile::Pane(slot)) => self.widgets.get(*slot).map(|s| s.widget.as_ref()),
             _ => None,
         };
-        let led = widget.and_then(|w| {
-            let spec = match w.app_view() {
-                Some(key) => self.views.frame_spec(key),
-                None => w.frame_spec(),
-            };
-            spec.led
+        let spec = widget.map(|w| match w.app_view() {
+            Some(key) => self.views.frame_spec(key),
+            None => w.frame_spec(),
         });
+        let (led, icon) = spec.map_or((None, None), |spec| (spec.led, spec.icon));
         let band = widget.and_then(|w| self.band(ui, w));
         let title = self.tab_title_for_tile(tiles, tile_id).text().to_owned();
         let look = tab::Tab {
             title: &title,
             led: led.as_ref().map(|(s, why)| (*s, why.as_str())),
+            icon: icon.as_ref(),
             band: band.as_ref().map(|(c, why)| (*c, why.as_str())),
             active: state.active,
             alone: self.bar_tabs <= 1,
@@ -258,8 +254,11 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         if drawn.on_part {
             return drawn.response;
         }
-        let why = band.map(|(_, why)| why);
-        self.tab_hover(tiles, tile_id, drawn.response, why.as_deref())
+        let whole = drawn.is_cut.then_some(title.as_str());
+        let state = led.as_ref().map(|(_, why)| why.as_str());
+        let owner = band.as_ref().map(|(_, why)| why.as_str());
+        let says: Vec<&str> = [whole, state, owner].into_iter().flatten().collect();
+        self.tab_hover(tiles, tile_id, drawn.response, &says)
     }
 
     fn drag_ui(&mut self, tiles: &Tiles<SlotId>, ui: &mut Ui, tile_id: TileId) {
@@ -413,6 +412,9 @@ impl Spec {
             .flush(spec.flush);
         if let Some((status, why)) = &spec.led {
             f = f.led(*status, why);
+        }
+        if let Some(icon) = &spec.icon {
+            f = f.icon(icon.clone());
         }
         if let Some(sizes) = spec.sizes {
             f = f.sizes(sizes);

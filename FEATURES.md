@@ -442,7 +442,10 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Right of the tabs: the active widget's header items, ⓘ, size switches, overflow warning and ☰
     (`WidgetFrame::show_controls`), then the ➕ open-widget menu in the header's button look.
   - Under the pointer the LED shows its text and the help cursor, the × its "Close"; the tab's own tooltip and grab
-    cursor show on the rest of the tab only.
+    cursor show on the rest of the tab only. That tooltip says the LED's text and the owner, then how to drag the tab as
+    a quiet last line.
+  - A tab is never wider than its bar's strip: the title is cut with an ellipsis, and the tooltip then starts with the
+    whole one. LED and icon (FRM-29) stay; the × goes once the title has no room beside it, a middle click still closes.
   - In a tile the frame leaves its header out (`WidgetFrame::header_shown`); floating, it keeps it.
   - Code: `ve_app/src/tab.rs`, `ve_app/src/tiles.rs` (`Spec`, `Pass::tab_ui`, `top_bar_right_ui`).
   - Tests: `ve_app/tests/ui.rs` (`a_tiled_widget_has_one_row_of_chrome`), `ve_app/tests/ui/led.rs`, snapshots
@@ -1918,6 +1921,11 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
 - ✅ **FRM-28 over-windows**: an app draws over the widgets of each extra OS window, as over the main one.
   - `ShellOptions::over_windows`: called last in the frame of each, in its context, for a grid and for a lone widget.
   - Code: `draw_over` in `ve_app/src/tiles.rs`. Tests: `ve_app/tests/ui.rs`.
+- ✅ **FRM-29 title-icon**: an icon between the LED and the title, in a frame's header and on a tab.
+  - `TitleIcon::new(side, paint)`: the app draws it into a square of at most 18 points and gets the title's colour.
+    Given with `WidgetFrame::icon` or `FrameSpec::icon`.
+  - In a narrow place the title is cut; the LED and the icon stay.
+  - Code: `ve_frame/src/icon.rs`, `ve_app/src/tab.rs`. Tests: `ve_app/tests/ui/led.rs`, snapshots `tab_icons_*`.
 - 📋 **FRM-22 drag-between-windows**: drag a tile from one OS window's grid into another's. egui_tiles drags only
   inside one `Tree`, and each OS window has a tree and a pointer of its own: the drop needs a target that the
   other viewport sees while the drag runs in the first. Today the ☰ menu moves it (FRM-7, FRM-21).

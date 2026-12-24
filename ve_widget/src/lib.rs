@@ -10,7 +10,7 @@ use egui::{Id, Ui, WidgetText};
 use erased_serde::{Deserializer, Serialize};
 
 pub use ve_frame::Owner;
-use ve_frame::{Height, Size, SizeHints, Status};
+use ve_frame::{Height, Size, SizeHints, Status, TitleIcon};
 
 use crate::context::Context;
 
@@ -19,8 +19,10 @@ use crate::context::Context;
 /// builds it and adds the menu.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrameSpec {
-    /// The LED left of the title and its state in words (the LED's tooltip).
+    /// The LED left of the title and its state in words: the LED's tooltip, and the first line of the tab's.
     pub led: Option<(Status, String)>,
+    /// The icon between the LED and the title. The app draws it.
+    pub icon: Option<TitleIcon>,
     /// What the widget is, in a sentence: the first part of the ⓘ tooltip.
     pub about: String,
     /// The widget's own stats in the ⓘ tooltip, as label and value rows ("samples", "1204").

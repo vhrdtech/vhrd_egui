@@ -52,6 +52,16 @@ impl Default for Terminal {
     }
 }
 
+/// A shell's prompt as an icon: an arrow head and a line under what is typed.
+fn prompt_sign(ui: &Ui, rect: egui::Rect, ink: egui::Color32) {
+    let at = |x: f32, y: f32| rect.lerp_inside(egui::vec2(x, y));
+    let stroke = egui::Stroke::new(1.5, ink);
+    let head = vec![at(0.1, 0.15), at(0.5, 0.5), at(0.1, 0.85)];
+    ui.painter().line(head, stroke);
+    ui.painter()
+        .line_segment([at(0.55, 0.85), at(0.95, 0.85)], stroke);
+}
+
 #[typetag::serde]
 impl Widget for Terminal {
     fn init(&mut self, _cx: &Context) {}
@@ -96,6 +106,7 @@ impl Widget for Terminal {
         };
         FrameSpec {
             led: Some(led),
+            icon: Some(TitleIcon::new(12.0, prompt_sign)),
             about: "A terminal with a recorded screen or your shell.\nPop it out with Own OS window in its menu: the \
                     shell goes on there, with what it printed."
                 .to_owned(),

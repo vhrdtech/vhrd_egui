@@ -15,7 +15,7 @@ use ve_app::{Layout, Shell, ShellOptions, Slots, ViewInfo, Views};
 use ve_basics::perf::{ManualClock, Recorder, RingRecorder, Settings};
 use ve_widget::FrameSpec;
 use ve_widget::context::Context;
-use ve_widget::ve_frame::Status;
+use ve_widget::ve_frame::{Status, TitleIcon};
 
 use crate::{click, fixed, hover};
 
@@ -70,6 +70,8 @@ pub(crate) struct Board {
     pub(crate) owners: BTreeMap<&'static str, Owner>,
     /// The LED of each view, by key.
     pub(crate) leds: BTreeMap<&'static str, (Status, String)>,
+    /// The icon of each view, by key.
+    pub(crate) icons: BTreeMap<&'static str, TitleIcon>,
 }
 
 impl Views for Board {
@@ -97,6 +99,7 @@ impl Views for Board {
     fn frame_spec(&self, key: &str) -> FrameSpec {
         FrameSpec {
             led: self.leds.get(key).cloned(),
+            icon: self.icons.get(key).cloned(),
             ..FrameSpec::default()
         }
     }
