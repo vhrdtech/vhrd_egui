@@ -23,7 +23,7 @@ mod paint;
 
 use std::hash::Hash;
 
-use egui::{Color32, Id, Painter, Pos2, Response, Ui};
+use egui::{Color32, Id, Modifiers, Painter, Pos2, Response, Ui};
 
 use crate::segments::SegmentLook;
 
@@ -74,6 +74,60 @@ impl KeyText {
     }
 }
 
+/// A jump key: what a click does, and what one with a modifier does. It is off only while none of them goes anywhere.
+///
+/// The hover text has a line for each, which names the click, such as "Shift+Click: ", and says what it does, or why it
+/// goes nowhere now.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JumpKey {
+    /// A plain click: to the nearest place where recording starts or ends as a whole.
+    pub click: KeyText,
+    /// A click with Shift: to the nearest start or end on any one track.
+    pub shift: KeyText,
+    /// A click with Ctrl, Cmd on macOS: to the very start; none does as a plain click.
+    pub command: Option<KeyText>,
+}
+
+impl JumpKey {
+    /// A key whose plain click does `click` and whose click with Shift does `shift`.
+    pub fn new(click: KeyText, shift: KeyText) -> Self {
+        Self {
+            click,
+            shift,
+            command: None,
+        }
+    }
+
+    /// With what a click with Ctrl does, Cmd on macOS.
+    #[must_use]
+    pub fn command(mut self, command: KeyText) -> Self {
+        self.command = Some(command);
+        self
+    }
+
+    /// The whole key in words: a line for each click, and off only while none of them goes anywhere.
+    /// `word` is a click's.
+    fn text(&self, ctx: &egui::Context, word: &str) -> KeyText {
+        let held = |modifiers| format!("{}+{word}", ctx.format_modifiers(modifiers));
+        // the plain click's key stands beside the name
+        let plain = (word.to_owned(), &self.click, "");
+        let shift = (held(Modifiers::SHIFT), &self.shift, self.shift.key.as_str());
+        let command = self.command.iter();
+        let command = command.map(|c| (held(Modifiers::COMMAND), c, c.key.as_str()));
+        let clicks: Vec<_> = [plain, shift].into_iter().chain(command).collect();
+        let all_off = clicks.iter().all(|(_, text, _)| text.off.is_some());
+        let line = |(name, text, key): &(String, &KeyText, &str)| match &text.off {
+            Some(why) => format!("{name}: {why}"),
+            None if key.is_empty() => format!("{name}: {}", text.tip),
+            None => format!("{name}: {} ({key})", text.tip),
+        };
+        let lines: Vec<String> = clicks.iter().map(line).collect();
+        KeyText::new(lines.join("\n"))
+            .key(self.click.key.clone())
+            .off_because(self.click.off.clone().filter(|_| all_off))
+    }
+}
+
 /// The record key.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordKey {
@@ -115,6 +169,8 @@ pub struct TransportWords {
     pub back: String,
     /// The key that jumps on.
     pub next: String,
+    /// A click, at the start of a jump key's lines on hover, after its modifier.
+    pub click: String,
     /// The loop key.
     pub looping: String,
     /// The speed key, before its speed.
@@ -137,6 +193,7 @@ impl Default for TransportWords {
             through: "Play to the end of the project".to_owned(),
             back: "Back to a recording's start or end".to_owned(),
             next: "Forward to a recording's start or end".to_owned(),
+            click: "Click".to_owned(),
             looping: "Loop the selection".to_owned(),
             speed: "play speed".to_owned(),
             playhead: "playhead".to_owned(),
@@ -161,10 +218,11 @@ pub struct TransportState {
     pub through: bool,
     /// The second play key in words.
     pub through_key: KeyText,
-    /// The key that jumps back, in words; a click with Shift asks for [`TransportAsk::Rewind`].
-    pub back: KeyText,
-    /// The key that jumps on, in words.
-    pub next: KeyText,
+    /// The key that jumps back: [`TransportAsk::Back`], with Shift [`TransportAsk::BackFine`], with Ctrl
+    /// [`TransportAsk::Rewind`].
+    pub back: JumpKey,
+    /// The key that jumps on: [`TransportAsk::Next`], with Shift [`TransportAsk::NextFine`].
+    pub next: JumpKey,
     /// It loops the selection.
     pub looping: bool,
     /// The loop key in words.
@@ -198,7 +256,11 @@ pub enum TransportAsk {
     Back,
     /// Put the playhead at the nearest start or end of a recording after it.
     Next,
-    /// Put the playhead at the start: the jump back clicked with Shift.
+    /// Put the playhead at the nearest start or end on any one track before it: the jump back clicked with Shift.
+    BackFine,
+    /// Put the playhead at the nearest start or end on any one track after it: the jump on clicked with Shift.
+    NextFine,
+    /// Put the playhead at the start: the jump back clicked with Ctrl, Cmd on macOS.
     Rewind,
     /// Loop the selection, or stop looping.
     Loop,

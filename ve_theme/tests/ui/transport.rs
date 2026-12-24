@@ -1,16 +1,19 @@
 //! The transport (THM-59) driven through egui_kittest as a person would, and every state in both themes.
 
 use egui::accesskit::{Role, Toggled};
-use egui::{Theme, vec2};
+use egui::{Modifiers, Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use ve_theme::transport::{
-    KeyText, Playhead, RecordKey, RecordLight, Transport, TransportAsk, TransportState,
+    JumpKey, KeyText, Playhead, RecordKey, RecordLight, Transport, TransportAsk, TransportState,
     gallery::TransportGallery,
 };
 
 /// The second play key's name.
 const THROUGH: &str = "Play to the end of the project";
+/// The jump keys' names.
+const BACK: &str = "Back to a recording's start or end";
+const NEXT: &str = "Forward to a recording's start or end";
 const NO_SELECTION: &str = "Needs a selection: drag over the time axis";
 
 fn stopped() -> TransportState {
@@ -25,8 +28,15 @@ fn stopped() -> TransportState {
         stop: KeyText::new("Stop"),
         through: false,
         through_key: KeyText::new("Play to the very end"),
-        back: KeyText::new("Go back to a start or end"),
-        next: KeyText::new("Go on to a start or end"),
+        back: JumpKey::new(
+            KeyText::new("Go back to a start or end").key("Shift+["),
+            KeyText::new("on any track").key("Ctrl+Shift+["),
+        )
+        .command(KeyText::new("to the very start")),
+        next: JumpKey::new(
+            KeyText::new("Go on to a start or end"),
+            KeyText::new("on any track"),
+        ),
         looping: false,
         loop_key: KeyText::new("Loop")
             .key("Ctrl+L")
@@ -82,8 +92,8 @@ fn each_key_asks_for_its_thing() {
         ("Play", TransportAsk::Stretch),
         ("Stop", TransportAsk::Stop),
         (THROUGH, TransportAsk::Through),
-        ("Back to a recording's start or end", TransportAsk::Back),
-        ("Forward to a recording's start or end", TransportAsk::Next),
+        (BACK, TransportAsk::Back),
+        (NEXT, TransportAsk::Next),
     ] {
         h.get_by_role_and_label(Role::Button, name).click();
         h.run_steps(4);
@@ -111,14 +121,78 @@ fn the_play_keys_pause_and_go_on() {
     }
 }
 
-/// Shift makes the jump back one to the very start.
+/// Shift asks for the fine jumps, Ctrl on the jump back for the very start; Ctrl means nothing on the jump on.
 #[test]
-fn a_jump_back_with_shift_rewinds() {
+fn a_modifier_changes_what_a_jump_asks_for() {
     let mut h = bar(stopped(), f32::INFINITY);
-    let back = h.get_by_role_and_label(Role::Button, "Back to a recording's start or end");
-    back.click_modifiers(egui::Modifiers::SHIFT);
+    let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
+    for (name, held, ask) in [
+        (BACK, Modifiers::NONE, TransportAsk::Back),
+        (BACK, Modifiers::SHIFT, TransportAsk::BackFine),
+        (BACK, Modifiers::COMMAND, TransportAsk::Rewind),
+        (BACK, ctrl_shift, TransportAsk::Rewind),
+        (NEXT, Modifiers::NONE, TransportAsk::Next),
+        (NEXT, Modifiers::SHIFT, TransportAsk::NextFine),
+        (NEXT, Modifiers::COMMAND, TransportAsk::Next),
+    ] {
+        h.get_by_role_and_label(Role::Button, name)
+            .click_modifiers(held);
+        h.run_steps(4);
+        assert_eq!(
+            h.state_mut().asked.split_off(0),
+            [ask],
+            "{name} with {held:?}"
+        );
+    }
+}
+
+/// With nothing for a plain click but something with Shift, a jump key stays on: the plain click does nothing, and the
+/// hover text says why beside what Shift does.
+#[test]
+fn a_jump_key_stays_on_for_shift_alone() {
+    let mut state = stopped();
+    let none = "Nothing ends after the playhead";
+    state.next.click = state.next.click.off_because(Some(none));
+    let mut h = bar(state, f32::INFINITY);
+    let next = h.get_by_role_and_label(Role::Button, NEXT);
+    assert!(!next.accesskit_node().is_disabled());
+    next.click();
     h.run_steps(4);
-    assert_eq!(h.state().asked, [TransportAsk::Rewind]);
+    assert_eq!(h.state().asked, []);
+    h.get_by_role_and_label(Role::Button, NEXT)
+        .click_modifiers(Modifiers::SHIFT);
+    h.run_steps(4);
+    assert_eq!(h.state().asked, [TransportAsk::NextFine]);
+    h.get_by_role_and_label(Role::Button, NEXT).hover();
+    h.run_steps(60);
+    h.get_by_label(&format!("Click: {none}\nShift+Click: on any track"));
+}
+
+/// A jump key is off, with the reason, only when no click on it goes anywhere.
+#[test]
+fn a_jump_key_is_off_when_no_click_goes_anywhere() {
+    let mut state = stopped();
+    let none = Some("Nothing ends after the playhead");
+    state.next.click = state.next.click.off_because(none);
+    state.next.shift = state.next.shift.off_because(none);
+    let mut h = bar(state, f32::INFINITY);
+    let next = h.get_by_role_and_label(Role::Button, NEXT);
+    assert!(next.accesskit_node().is_disabled());
+    next.hover();
+    h.run_steps(60);
+    h.get_by_label("Off: Nothing ends after the playhead");
+}
+
+/// The hover text of a jump has a line for each click, with the key of the fine jump.
+#[test]
+fn a_jump_key_tells_each_click() {
+    let mut h = bar(stopped(), f32::INFINITY);
+    h.get_by_role_and_label(Role::Button, BACK).hover();
+    h.run_steps(60);
+    h.get_by_label("Shift+[");
+    h.get_by_label(
+        "Click: Go back to a start or end\nShift+Click: on any track (Ctrl+Shift+[)\nCtrl+Click: to the very start",
+    );
 }
 
 /// Loop without a selection is off and says why; with one it is a toggle that shows its state.
@@ -163,14 +237,7 @@ fn little_room_drops_the_display_and_keeps_the_keys() {
     assert!(mid < wide, "the length stays in {mid} of {wide} points");
     let h = bar(stopped(), mid - 1.0);
     assert!(h.state().width < mid, "the display stays");
-    for name in [
-        "Record",
-        "Play",
-        THROUGH,
-        "Stop",
-        "Back to a recording's start or end",
-        "Forward to a recording's start or end",
-    ] {
+    for name in ["Record", "Play", THROUGH, "Stop", BACK, NEXT] {
         h.get_by_role_and_label(Role::Button, name);
     }
 }

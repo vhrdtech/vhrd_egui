@@ -3,7 +3,8 @@
 use egui::{Rect, Sense, Ui, pos2, vec2};
 
 use super::{
-    KeyText, Playhead, RecordKey, RecordLight, Transport, TransportAsk, TransportState, speed_text,
+    JumpKey, KeyText, Playhead, RecordKey, RecordLight, Transport, TransportAsk, TransportState,
+    speed_text,
 };
 use crate::{Tokens, UiExt};
 
@@ -13,6 +14,8 @@ const BAR: f32 = 27.0;
 const SPEEDS: [i8; 5] = [1, 2, 4, 8, -1];
 /// Where the simulated recordings lie, seconds; the last one goes on to the session's end.
 const RECORDED_S: [(f64, f64); 2] = [(1.0, 5.5), (7.5, 12.45)];
+/// Where a second track records inside the first recording, seconds: a jump with Shift stops there too.
+const SECOND_TRACK_S: (f64, f64) = (2.0, 3.5);
 /// The longest step of one frame, so a hidden window does not jump.
 const STEP_MAX_S: f64 = 0.1;
 
@@ -110,15 +113,24 @@ impl Deck {
         edges.filter(|&t| t <= self.length_s).collect()
     }
 
-    /// The nearest start or end before the playhead, else the session's start.
-    fn back_s(&self) -> Option<f64> {
-        let edge = self.edges_s().into_iter().rfind(|&t| t < self.at_s);
+    /// Where the recordings of any one track start and end, in order.
+    fn fine_edges_s(&self) -> Vec<f64> {
+        let (from, to) = SECOND_TRACK_S;
+        let mut edges = self.edges_s();
+        edges.extend([from, to].into_iter().filter(|&t| t <= self.length_s));
+        edges.sort_by(f64::total_cmp);
+        edges
+    }
+
+    /// The nearest of `edges` before the playhead, else the session's start.
+    fn back_s(&self, edges: Vec<f64>) -> Option<f64> {
+        let edge = edges.into_iter().rfind(|&t| t < self.at_s);
         edge.or((self.at_s > 0.0).then_some(0.0))
     }
 
-    /// The nearest start or end after the playhead.
-    fn next_s(&self) -> Option<f64> {
-        self.edges_s().into_iter().find(|&t| t > self.at_s)
+    /// The nearest of `edges` after the playhead.
+    fn next_s(&self, edges: Vec<f64>) -> Option<f64> {
+        edges.into_iter().find(|&t| t > self.at_s)
     }
 
     /// Where a play to the end of a recording stops.
@@ -142,6 +154,11 @@ impl Deck {
         self.play = Play::Playing;
     }
 
+    /// Put the playhead at `to`, if there is such a place.
+    fn jump(&mut self, to: Option<f64>) {
+        self.at_s = to.unwrap_or(self.at_s);
+    }
+
     fn take(&mut self, ask: TransportAsk) {
         match ask {
             TransportAsk::Record => self.sources = !self.sources,
@@ -160,8 +177,10 @@ impl Deck {
                 self.stretch = false;
                 self.begin();
             }
-            TransportAsk::Back => self.at_s = self.back_s().unwrap_or(self.at_s),
-            TransportAsk::Next => self.at_s = self.next_s().unwrap_or(self.at_s),
+            TransportAsk::Back => self.jump(self.back_s(self.edges_s())),
+            TransportAsk::Next => self.jump(self.next_s(self.edges_s())),
+            TransportAsk::BackFine => self.jump(self.back_s(self.fine_edges_s())),
+            TransportAsk::NextFine => self.jump(self.next_s(self.fine_edges_s())),
             TransportAsk::Stop => {
                 self.play = Play::Stopped;
                 self.stretch = false;
@@ -200,8 +219,10 @@ impl Deck {
             .then_some("The session holds nothing yet: record, or open a file");
         let stop =
             (self.play == Play::Stopped).then_some("Nothing has played from the playhead yet");
-        let back = (self.back_s().is_none()).then_some("The playhead is at the start");
-        let next = (self.next_s().is_none()).then_some("Nothing starts or ends after the playhead");
+        let at_start = "The playhead is at the start";
+        let back = |edges| empty.or(self.back_s(edges).is_none().then_some(at_start));
+        let at_end = "Nothing starts or ends after the playhead";
+        let next = |edges| empty.or(self.next_s(edges).is_none().then_some(at_end));
         let no_range = self
             .selection_s
             .is_none()
@@ -242,12 +263,19 @@ impl Deck {
                 "Play on through the gaps to the end of the project"
             })
             .off_because(empty),
-            back: KeyText::new(
-                "Go to the start or end of a recording before the playhead; with Shift, to the very start",
+            back: JumpKey::new(
+                KeyText::new("to where recording starts or ends before the playhead")
+                    .off_because(back(self.edges_s())),
+                KeyText::new("to a start or end on any one track")
+                    .off_because(back(self.fine_edges_s())),
             )
-            .off_because(empty.or(back)),
-            next: KeyText::new("Go to the start or end of a recording after the playhead")
-                .off_because(empty.or(next)),
+            .command(KeyText::new("to the very start").off_because(back(Vec::new()))),
+            next: JumpKey::new(
+                KeyText::new("to where recording starts or ends after the playhead")
+                    .off_because(next(self.edges_s())),
+                KeyText::new("to a start or end on any one track")
+                    .off_because(next(self.fine_edges_s())),
+            ),
             looping: self.looping,
             loop_key: KeyText::new(if self.looping {
                 "Looping the selection. Click to stop looping"

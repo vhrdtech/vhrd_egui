@@ -225,8 +225,10 @@ impl Transport<'_> {
         let now = ui.input(|i| i.time);
         match ask {
             Some(TransportAsk::Stop) => memory.stop(now),
-            Some(TransportAsk::Rewind | TransportAsk::Back) => memory.jump(now, false),
-            Some(TransportAsk::Next) => memory.jump(now, true),
+            Some(TransportAsk::Rewind | TransportAsk::Back | TransportAsk::BackFine) => {
+                memory.jump(now, false);
+            }
+            Some(TransportAsk::Next | TransportAsk::NextFine) => memory.jump(now, true),
             _ => {}
         }
         memory.store(ui, id);
@@ -324,31 +326,28 @@ impl Transport<'_> {
         }
     }
 
-    /// The jumps to a start or an end; with Shift the one back goes to the very start.
+    /// The jumps to a start or an end: with Shift on any one track, with Ctrl to the very start.
     fn jump_keys(&self, pen: &Pen<'_>, plan: &Plan, moves: &Moves, ask: &mut Option<TransportAsk>) {
         let (state, words) = (self.state, &self.words);
         let [.., back, next, _] = plan.keys.map(|k| pen.place(k));
         let rest = pen.lit("rest", false);
-        let back_ask = if pen.ui.input(|i| i.modifiers.shift) {
-            TransportAsk::Rewind
-        } else {
-            TransportAsk::Back
-        };
-        for (rect, id, name, text, on, does) in [
-            (back, "back", &words.back, &state.back, false, back_ask),
-            (
-                next,
-                "next",
-                &words.next,
-                &state.next,
-                true,
-                TransportAsk::Next,
-            ),
+        let held = pen.ui.input(|i| i.modifiers);
+        let back_asks = (TransportAsk::Back, TransportAsk::BackFine);
+        let next_asks = (TransportAsk::Next, TransportAsk::NextFine);
+        for (rect, id, name, key, on, (coarse, fine)) in [
+            (back, "back", &words.back, &state.back, false, back_asks),
+            (next, "next", &words.next, &state.next, true, next_asks),
         ] {
-            let (r, ink, scale) = pen.key(rect, (id, info(name, text)), text, rest, false);
+            let text = key.text(pen.ui.ctx(), &words.click);
+            let (r, ink, scale) = pen.key(rect, (id, info(name, &text)), &text, rest, false);
             let pull = if moves.next == on { moves.pull } else { 0.0 };
             icons::jump(pen.painter, rect.center(), (on, pull), ink, scale);
-            if r.clicked() {
+            let (click, does) = match &key.command {
+                Some(command) if held.command => (command, TransportAsk::Rewind),
+                _ if held.shift => (&key.shift, fine),
+                _ => (&key.click, coarse),
+            };
+            if r.clicked() && click.off.is_none() {
                 *ask = Some(does);
             }
         }

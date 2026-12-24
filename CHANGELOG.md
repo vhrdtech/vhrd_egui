@@ -114,6 +114,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `TransportState` and `TransportWords`: `rewind` is gone; `through`, `back` and `next` are new (THM-69).
 - **Breaking:** `TransportAsk`: `Stretch`, `Through` and `Pause` take the place of `PlayPause` (THM-69).
 - **Breaking:** `TransportAsk` gains `Back` and `Next`; `Rewind` is the jump back clicked with Shift (THM-69).
+- **Breaking:** transport jumps are `JumpKey`s: Shift+click stops at any track's start or end, Ctrl+click rewinds (THM-69).
 - **Breaking:** `ve_basics::actions::Focus` gains `Grab` (CHR-69).
 - `ve_basics`: a key's release and repeats go where its press went, also when the focus moves meanwhile (CHR-69).
 - `ve_theme`: F10, Alt+letter and the side panels' Ctrl+B stay with a focused widget that grabs them (CHR-69).

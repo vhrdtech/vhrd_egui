@@ -1584,7 +1584,10 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - The plain triangle asks `TransportAsk::Stretch`: play to the end of a recording. While anything plays it is pause.
   - The triangle with a double tip asks `Through`: play all the way, also on from a play of the first kind. It is green
     while that runs (`TransportState::through`), and a click then asks `Pause`.
-  - Two jump keys take the place of rewind: `Back` and `Next`. `Back` clicked with Shift asks `Rewind`.
+  - Two jump keys take the place of rewind: `Back` and `Next`. With Shift they ask `BackFine` and `NextFine`, the next
+    start or end on any one track. `Back` clicked with Ctrl (Cmd on macOS) asks `Rewind`.
+  - A `JumpKey` says each click in words, on a line that names it ("Shift+Click: "); it is off only when none of them
+    goes anywhere.
   - The host decides what a recording is and when a key is off; the pictures are as large as play's.
   - With less room than it needs, the display with no run gives up its spare width before it goes.
   - Code: `ve_theme/src/transport/`. Tests: `ve_theme/tests/ui/transport.rs`, snapshots `transport_page_*`.
