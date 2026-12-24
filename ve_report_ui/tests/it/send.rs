@@ -1,0 +1,122 @@
+//! The private send against a server on the loopback address.
+
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::TcpListener;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use egui::accesskit::Role;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use ve_basics::RepaintOwner;
+use ve_report::Address;
+use ve_report_ui::Request;
+
+use crate::support::{Window, click, draft, holds, save, tall};
+
+/// How long a test waits for the sending thread before it fails.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// Takes one report, answers with a receipt once told to, and gives the report's bytes.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a native test server, never on the web"
+)]
+fn server() -> (Address, Sender<()>, JoinHandle<Vec<u8>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+    let port = listener.local_addr().expect("its address").port();
+    let (go, told) = channel();
+    let thread = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("a client");
+        let mut reader = BufReader::new(stream.try_clone().expect("a second handle"));
+        let mut length = 0;
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).expect("a header");
+            let line = line.trim_end().to_lowercase();
+            if line.is_empty() {
+                break;
+            }
+            if let Some(bytes) = line.strip_prefix("content-length: ") {
+                length = bytes.parse().expect("a length");
+            }
+        }
+        stream
+            .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
+            .expect("the client waits");
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body).expect("the report");
+        told.recv().expect("the test says when");
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\naB3dE6gH9j")
+            .expect("the client waits");
+        body
+    });
+    let address = Address::new(&format!("http://127.0.0.1:{port}/")).expect("an address");
+    (address, go, thread)
+}
+
+/// Presses Send and carries the request out as an app does. The receiver hears every wake of the window.
+fn send(h: &mut Window, address: Address) -> (RepaintOwner, Receiver<()>) {
+    let owner = RepaintOwner::new(&h.ctx);
+    click(h, Role::Button, "Send privately");
+    let Some(Request::Send(report)) = h.state_mut().requests.pop() else {
+        panic!("a report to send");
+    };
+    assert!(holds(&report, b"log three"));
+    let (wake, woken) = channel();
+    h.ctx.set_request_repaint_callback(move |_| {
+        // the test may be over
+        let _ = wake.send(());
+    });
+    let repainter = owner.repainter();
+    h.state_mut().draft.send(report, address, repainter);
+    (owner, woken)
+}
+
+/// Draws frames as the window is woken, until the report is no longer on its way.
+fn finish(h: &mut Window, woken: &Receiver<()>) {
+    h.step();
+    while h.state().draft.is_sending() {
+        woken
+            .recv_timeout(PATIENCE)
+            .expect("the thread wakes the window");
+        h.step();
+    }
+    h.run_steps(2);
+}
+
+#[test]
+fn a_report_is_sent_once_and_its_receipt_shown() {
+    let (address, go, server) = server();
+    let mut h = tall(draft());
+    let shown = save(&mut h);
+    let (_owner, woken) = send(&mut h, address);
+    h.run_steps(3);
+    let button = h.get_by_role_and_label(Role::Button, "Sending…");
+    assert!(button.accesskit_node().is_disabled(), "not twice");
+    h.get_by_label_contains("Off: the report is on its way");
+    click(&mut h, Role::Button, "Sending…");
+    assert!(h.state().requests.is_empty());
+    go.send(()).expect("the server waits");
+    finish(&mut h, &woken);
+    h.get_by_label("Sent. Receipt number aB3dE6gH9j");
+    h.get_by_label_contains("Off: this report is sent");
+    assert_eq!(server.join().expect("the server"), shown.bytes());
+}
+
+#[test]
+fn a_failure_keeps_everything_and_points_at_the_file() {
+    let closed = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+    let port = closed.local_addr().expect("its address").port();
+    drop(closed);
+    let address = Address::new(&format!("http://127.0.0.1:{port}/")).expect("an address");
+    let mut h = tall(draft());
+    let before = h.state().draft.report();
+    let (_owner, woken) = send(&mut h, address);
+    finish(&mut h, &woken);
+    h.get_by_label_contains("Not sent: no connection. Nothing is lost; save it as a file");
+    assert_eq!(h.state().draft.report(), before);
+    click(&mut h, Role::Button, "Send privately");
+    assert_eq!(h.state().requests.len(), 1, "it can be pressed again");
+}

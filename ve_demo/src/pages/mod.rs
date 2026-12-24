@@ -14,6 +14,7 @@ pub mod graph;
 pub mod i18n;
 pub mod menus;
 pub mod puck;
+pub mod report;
 pub mod settle;
 pub mod spacemouse;
 pub mod terminal;
@@ -172,6 +173,8 @@ pub enum Key {
     Diagram,
     /// ve_terminal and ve_pty: a recorded screen and a shell.
     Terminal,
+    /// ve_report_ui: the window of a bug report, and a report from outside.
+    Report,
     /// ve_i18n: the language, the pseudo-language, plural forms and terms.
     I18n,
 }
@@ -351,6 +354,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::TERMINAL_WINDOW,
     ),
     page(
+        "report",
+        "ve_report_ui",
+        "Bug report",
+        "Every part of a report whole with its switch, three ways out, and a saved report read as one from outside",
+        ph::BUG,
+    ),
+    page(
         "i18n",
         "ve_i18n",
         "Translations",
@@ -377,7 +387,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -400,6 +410,7 @@ impl Key {
         Self::Graph,
         Self::Diagram,
         Self::Terminal,
+        Self::Report,
         Self::I18n,
     ];
 
@@ -449,6 +460,7 @@ impl Key {
             Self::Graph => Box::new(graph::Page::new()),
             Self::Diagram => Box::new(diagram::Page::default()),
             Self::Terminal => Box::new(terminal::Page::default()),
+            Self::Report => Box::new(report::Page::default()),
             Self::I18n => Box::new(i18n::Page::default()),
         }
     }

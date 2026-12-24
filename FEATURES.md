@@ -59,6 +59,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and a lasso to point at anything. |
 | `ve_report` | Bug reports: one zip with limits, a reader for files from strangers, saving, sending on a click, a prefilled GitHub issue; no egui. |
+| `ve_report_ui` | The window of a bug report: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
 | `ve_diagram` | Layered diagram: nodes with rows and ports in nested frames, right-angled edges clear of them, switches, SVG export. |
 | `ve_terminal` | A terminal's screen: escape codes onto a grid with scrollback, painted in the theme's colours, with keys, selection, search and links. |
 | `ve_pty` | A program in a pseudoterminal on a thread of its own; one unsafe call. |
@@ -295,7 +296,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - ✅ `ve_native::render_state(ctx)`: the GPU of the window a context draws, for a widget that came from another one.
   - Tests: `ve_native_fixture` runs PLT-24's on each loop, and a slow neighbour, opening again, typing, pasting, a
     screen reader and a resize while hiding on threads.
-- 🚧 **PLT-26 bug-report**: a report of any app as one file that a person sees whole before it is saved or sent.
+- ✅ **PLT-26 bug-report**: a report of any app as one file that a person sees whole before it is saved or sent.
   - ✅ The file: a zip, `manifest.ww` first, a readable `report.md`, then the parts that are on. `pack` names the part
     that is over a limit; `Packed::save` writes whole or not at all.
   - ✅ The reader takes every byte as an attacker's: limits hold while unpacking, sizes and names of the file are not
@@ -305,7 +306,19 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Code: `ve_report/src/`: `limits.rs`, `wire.rs` (the entries), `write.rs`, `read.rs`, `png.rs`, `send.rs`, `issue.rs`.
   - Tests: `ve_report/tests/it/`: hostile files, a server for each way sending ends; `just fuzz report`.
   - No test sends over TLS: the server of the tests is on the loopback address.
-  - Left: the window that shows the parts and switches them.
+  - Its window is PLT-27.
+- ✅ **PLT-27 bug-report-window**: the window of a bug report for every app, on PLT-26.
+  - `Draft`: every part with its switch, shown to its last line; a click takes a log line out, another brings it back.
+  - The picture has switches of the app. A changed switch drops the picture and asks for a new one
+    (`Request::Picture`); nothing can leave until it is there.
+  - Three ways out side by side: a GitHub issue, a private send, a file. Each gives a `Request` with the report packed
+    from what is shown; the app carries it out. A way that is off says why below it and in its tooltip.
+  - `Draft::send` sends on a thread, once; the window shows the receipt, or the failure with what to do.
+  - `Outside`: a report from a stranger, read only: plain text without links, hidden characters visible, version and
+    time as claims.
+  - In a browser the private way is always off.
+  - Code: `ve_report_ui/src/`; the demo page `ve_demo/src/pages/report.rs`.
+  - Tests: `ve_report_ui/tests/it/`, `ve_demo/tests/it/report.rs`.
 
 ## Widgets (`WID`)
 
