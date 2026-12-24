@@ -38,6 +38,7 @@ members = [
     "ve_release_cli",
     "ve_release_cli_fixture",
     "ve_report",
+    "ve_report_ui",
     "ve_launch",
     "ve_launch_fixture",
     "ve_self_update",

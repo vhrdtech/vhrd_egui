@@ -1,0 +1,36 @@
+[package]
+name = "ve_report_ui"
+description = "The window of a bug report: every part whole with its switch, three ways out, and a read-only view of a report from outside"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+egui.workspace = true
+# the wake of the window when a report was sent; a copyable receipt
+ve_basics = { path = "../ve_basics", version = "0.82" }
+ve_i18n = { path = "../ve_i18n", version = "0.82" }
+# the report: its parts, limits, file, reader and sender
+ve_report = { path = "../ve_report", version = "0.82" }
+ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
+
+[dev-dependencies]
+# egui's fallback fonts, as in every app
+egui = { workspace = true, features = ["default_fonts"] }
+egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+# the pictures of the tests
+png.workspace = true
+# every entry of a packed report, unpacked, to look for what must not be there
+zip.workspace = true
+ve_theme = { path = "../ve_theme", version = "0.82" }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

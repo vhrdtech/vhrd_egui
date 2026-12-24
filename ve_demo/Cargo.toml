@@ -54,6 +54,10 @@ ve_native = { path = "../ve_native", version = "0.82", default-features = false,
   "wgpu",
 ] }
 ve_pty = { path = "../ve_pty", version = "0.82" }
+# the bug report page (PLT-27); png draws its made-up picture
+png.workspace = true
+ve_report = { path = "../ve_report", version = "0.82" }
+ve_report_ui = { path = "../ve_report_ui", version = "0.82" }
 ve_settle = { path = "../ve_settle", version = "0.82", features = [
   "frame",
   "serde",

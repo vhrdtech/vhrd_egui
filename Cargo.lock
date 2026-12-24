@@ -4785,6 +4785,7 @@ dependencies = [
  "exact_units",
  "im_promise",
  "image",
+ "png 0.18.1",
  "serde",
  "serde_json",
  "tempfile",
@@ -4802,6 +4803,8 @@ dependencies = [
  "ve_native",
  "ve_os",
  "ve_pty",
+ "ve_report",
+ "ve_report_ui",
  "ve_settle",
  "ve_spacemouse",
  "ve_terminal",
@@ -5114,6 +5117,20 @@ dependencies = [
  "shrink_wrap",
  "tempfile",
  "ureq",
+ "zip",
+]
+
+[[package]]
+name = "ve_report_ui"
+version = "0.82.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "png 0.18.1",
+ "ve_basics",
+ "ve_i18n",
+ "ve_report",
+ "ve_theme",
  "zip",
 ]
 

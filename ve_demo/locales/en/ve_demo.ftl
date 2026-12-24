@@ -56,3 +56,19 @@ calls-download-cancel = Cancel
 calls-downloaded = Downloaded { $mib } MiB
 calls-warm-failed = Warming failed: { $reason }. Send it again with the button.
 calls-unavailable = No runtime for calls: { $reason }
+
+## The report page (PLT-27).
+
+report-draft = Report a bug
+    .tooltip = The window of a bug report on a made-up capture
+report-outside = From outside
+    .tooltip = The file saved last, opened as a report that somebody else sent
+report-recorded = Recorded data in the picture
+    .tooltip = Off: the wave is blank in the picture
+report-terminal = Terminal text in the picture
+    .tooltip = On: the terminal is in the picture as it is on the screen
+report-context = Context
+report-samples = Recorded data as text
+report-log = Last log lines
+report-issue = An app opens this address in the browser now: { $address }
+report-saved = An app saves { $name } now. "From outside" shows it read back.

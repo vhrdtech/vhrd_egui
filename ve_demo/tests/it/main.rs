@@ -21,6 +21,7 @@ mod i18n;
 mod menus;
 mod motion;
 mod pie;
+mod report;
 mod settle;
 mod shell;
 mod spacemouse;
