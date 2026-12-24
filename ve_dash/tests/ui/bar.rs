@@ -716,6 +716,54 @@ fn an_uncancellable_job_shows_no_cancel() {
     drop(job);
 }
 
+/// An app's popover follows its content: rows that come after it opened are all shown, more rows than fit scroll
+/// inside the window, and it shrinks again when they go.
+#[test]
+fn a_popover_grows_and_shrinks_with_its_content() {
+    let mut h = Harness::builder()
+        .with_size(vec2(600.0, 400.0))
+        .build_ui_state(
+            |ui, rows: &mut usize| {
+                ui.add_space(ui.available_height() - Tokens::of_ui(ui).chrome.bottom_bar);
+                let (jobs, messages) = (Jobs::default(), Messages::default());
+                BottomBar::new(&mut BarSettings::default(), &jobs, &messages)
+                    .left(Item::popover("states", "States"))
+                    .content("states", |ui| {
+                        for i in 0..*rows {
+                            ui.label(format!("row {i}"));
+                        }
+                    })
+                    .show(ui);
+            },
+            1,
+        );
+    ve_theme::setup(&h.ctx);
+    h.run();
+    h.get_by_label_contains("States").click();
+    h.run();
+    let first = h.get_by_label("row 0").rect();
+    let last = |h: &Harness<'_, usize>, i: usize| h.get_by_label(&format!("row {i}")).rect();
+    *h.state_mut() = 10;
+    h.run();
+    assert!(last(&h, 0).min.y < first.min.y, "the popover grew upwards");
+    assert!(
+        (last(&h, 9).max.y - first.max.y).abs() < 2.0,
+        "row 9 stands where row 0 stood alone: {:?}, {first:?}",
+        last(&h, 9)
+    );
+    *h.state_mut() = 100;
+    h.run();
+    assert!(last(&h, 0).min.y >= 0.0, "the popover stays in the window");
+    assert!(last(&h, 99).min.y > 400.0, "the rest is scrolled to");
+    *h.state_mut() = 1;
+    h.run();
+    assert!(
+        (last(&h, 0).min.y - first.min.y).abs() < 2.0,
+        "the popover shrank: {:?}, {first:?}",
+        last(&h, 0)
+    );
+}
+
 /// A job starting does not close an open popover or drop the focus: item ids do not depend on their place.
 #[test]
 fn a_job_starting_keeps_the_popover_and_the_focus() {

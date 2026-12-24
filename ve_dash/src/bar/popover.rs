@@ -1,6 +1,8 @@
 //! The popovers an item opens and the bar's context menu.
 
-use egui::{Popup, PopupCloseBehavior, RectAlign, Response, RichText, Sense, Shape, Ui, vec2};
+use egui::{
+    AreaState, Popup, PopupCloseBehavior, RectAlign, Response, RichText, Sense, Shape, Ui, vec2,
+};
 use ve_theme::Tone;
 use ve_theme::UiExt;
 
@@ -39,6 +41,8 @@ pub(super) fn show(
     let room = (resp.rect.min.y - 2.0 * m.tokens.space.m).max(m.tokens.space.xl);
     let was_open = Popup::is_id_open(&ctx, id);
     let mut first: First = None;
+    let size = |ctx: &egui::Context| AreaState::load(ctx, id).and_then(|area| area.size);
+    let last_size = size(&ctx);
     Popup::from_toggle_button_response(resp)
         .id(id)
         .align(RectAlign::TOP_START)
@@ -50,6 +54,8 @@ pub(super) fn show(
             ui.set_width(width);
             egui::ScrollArea::vertical()
                 .max_height(room)
+                // The popup offers the height it had last frame: without a minimum, content that grows stays cut
+                .min_scrolled_height(room)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     let own = Own {
@@ -60,6 +66,10 @@ pub(super) fn show(
                 });
         });
     let open = Popup::is_id_open(&ctx, id);
+    // egui places the popup by the size it had last frame: a new size takes one more frame to stand above the item
+    if open && size(&ctx) != last_size {
+        ctx.request_repaint();
+    }
     if open
         && !was_open
         && let Some(f) = first

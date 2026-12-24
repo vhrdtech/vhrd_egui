@@ -3114,6 +3114,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Left items (`Item::link`, `recording` / `paused`, `text`, then the bar's messages and jobs); right readouts
     (`Item::readout(id, label, value, chars)`: a right-aligned mono cell `chars` wide, so a value never moves its
     neighbours; `tone` for a frame time over budget).
+  - A popover follows its content while it is open, up to the room above the item, then it scrolls
+    (`bar/popover.rs`; test `a_popover_grows_and_shrinks_with_its_content`).
   - Progress strip (`ProgressStrip`, S8): a plain line by default, a vernier, or off. The vernier is the plain
     line with a main scale (the ruler) hanging from it, every `space.m`, a long tick every `long_tick_every`, lit
     where done, fixed to the bar. Ahead of the fill only the unlit scale shows (`bar/paint.rs` `ruler`; tests
