@@ -4145,6 +4145,23 @@ one.
     `Drawing::join` for each context.
   - Code: `ve_picture/src/{outline,beside}.rs`, `ve_picture/src/drawing/`. Tests:
     `ve_picture/tests/ui/{outline,drawing,beside,windows}.rs`, snapshots `tool_*` and `marks`.
+- ✅ **PIC-4 widget-context**: a widget says while it draws what it holds; pictures are blanked by that.
+  - `tell(ui, rect, holds, answer)` with `Holds::{Plain, Recorded, Terminal}`. Without a question a call is one push into
+    a list. `SPOTS_MAX` per window and pass: past it nothing counts as told.
+  - `ask_about(ctx, window, region)` runs the closures of the widgets a `Region` (rectangle, closed or open path)
+    touches, `told` gives the `Answers`, or `Late` and `Busy` as for a picture. A widget wholly under something opaque
+    is left out.
+  - `Told`: kind, title, one line, fields, `Cells` and a value of the app's own type. Each list has a named limit and
+    counts what it left out.
+  - `Shot::picture_without(blank, ...)` covers the kinds in `Blank`, by default `Terminal`, and drops the names and
+    texts of the widgets there. `Shot::picture` blanks passwords only.
+  - What nobody told about counts as `Terminal`: `Picture::untold` says that some of it is blanked for that. An app
+    tells `Plain` for its bars and panels to have them shown.
+  - It goes by what was painted, layer by layer: something private is covered where it shows through a popup, and an
+    opaque popup over it is shown. A pixel that is private in any frame between asking and answer is covered. What
+    cannot be read for sure is blanked.
+  - Code: `ve_picture/src/{context,blank}.rs`. Tests: `ve_picture/tests/ui/{context,blank}.rs`; the leak tests draw an
+    app with two different secrets at five scales and compare the pictures byte for byte.
 
 ## OS facts (`OS`)
 

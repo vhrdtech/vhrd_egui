@@ -13,7 +13,12 @@ points at anything. For an agent that has to see what the person sees, or a bug 
 - `beside` places a menu next to the drawing, `Mark` keeps showing it. `Drawing::join` shares the armed tool between
   windows with a context each.
 
-The crate blanks passwords only. Who may have a picture of what is for the app to decide.
+- `tell(ui, rect, holds, answer)`: a widget says while it draws what it holds (`Plain`, `Recorded`, `Terminal`).
+  `ask_about(ctx, window, region)` runs the closures of those the area touches; `told` gives their answers.
+- `Shot::picture_without(blank, ...)` covers the kinds in `Blank`, by default `Terminal`. A widget that told nothing
+  counts as `Terminal`: an app that wants its bars and panels on such a picture tells `Plain` for them.
+
+`Shot::picture` blanks passwords only. Who may have a picture of what is for the app to decide.
 
 ## Use
 

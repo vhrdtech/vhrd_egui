@@ -53,6 +53,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_picture`: a lasso the person draws around anything in any window of the app (PIC-2).
 - `ve_picture`: `arm_tool` draws a rectangle, a lasso or a stroke once; `beside` places its menu (PIC-3).
 - `ve_picture`: `Drawing::join` shares the armed tool between windows with an egui context each (PIC-3).
+- `ve_picture`: `tell` lets a widget say what it holds, `ask_about` asks the widgets of an area (PIC-4).
+- `ve_picture`: `Shot::picture_without` blanks what is private, by default terminals and what nobody told about (PIC-4).
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
 - `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).
@@ -131,6 +133,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_os`: an app counts as shown while any of its windows is, not only the one focused last (OS-5).
 - `ve_os`: a window on a monitor Hyprland does not name no longer makes the app count as hidden (OS-5).
 - `ve_os`: dropping the last `Hyprland` no longer waits for its thread (OS-5).
+- `ve_picture`: a password in a scaled or moved layer is blanked where it is on the screen (PIC-1).
 
 ## [0.82.0] - 2026-12-23
 

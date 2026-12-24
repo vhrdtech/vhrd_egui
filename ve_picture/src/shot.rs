@@ -2,7 +2,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::accesskit::{Node, NodeId, Role, TreeUpdate};
+use egui::epaint::ClippedShape;
 use egui::{ColorImage, Context, Id, LayerId, Rect, ViewportId};
+
+use crate::Blank;
+use crate::blank::{self, Grounds, Marked, Sheet};
 
 /// The most widgets a [`Shot`] names; the rest is counted ([`crate::Picture::left_out`]).
 pub const PARTS_MAX: usize = 4000;
@@ -40,6 +44,7 @@ pub(crate) struct Pass {
     /// Visible rectangle and layer of every widget.
     rects: HashMap<NodeId, (Rect, LayerId)>,
     floats: Vec<Float>,
+    marked: Option<Marked>,
 }
 
 /// One frame's widgets.
@@ -48,6 +53,7 @@ pub(crate) struct Page {
     parts: Vec<Part>,
     left_out: usize,
     parents: HashMap<NodeId, NodeId>,
+    rects: HashMap<NodeId, (Rect, LayerId)>,
     secrets: Vec<Rect>,
     floats: Vec<Float>,
 }
@@ -59,6 +65,7 @@ pub(crate) struct Seen {
     secrets: Vec<Rect>,
     /// What floated, back to front, once per arrangement.
     floats: Vec<Vec<Float>>,
+    grounds: Grounds,
 }
 
 /// A window's frame: its pixels, and the widgets on it.
@@ -71,11 +78,13 @@ pub struct Shot {
     pub(crate) page: Arc<Page>,
     pub(crate) secrets: Vec<Rect>,
     floats: Vec<Vec<Float>>,
+    pub(crate) grounds: Grounds,
 }
 
 impl Pass {
     pub(crate) fn read(ctx: &Context) -> Self {
-        let floats = ctx.memory(|m| {
+        let marked = blank::mark(ctx);
+        let mut floats: Vec<Float> = ctx.memory(|m| {
             let visible = m.areas().visible_layer_ids();
             m.layer_ids()
                 .filter(|layer| visible.contains(layer))
@@ -85,18 +94,36 @@ impl Pass {
                 })
                 .collect()
         });
-        let rects = ctx.viewport(|v| {
+        let mut rects: HashMap<_, _> = ctx.viewport(|v| {
             let layers = v.this_pass.widgets.layers();
             layers
                 .flat_map(|(layer, widgets)| widgets.iter().map(move |w| (*layer, w)))
                 .map(|(layer, w)| (w.id.accesskit_id(), (w.interact_rect, layer)))
                 .collect()
         });
+        // a layer can be moved and scaled as a whole
+        let floats_in = floats.iter_mut().map(|f| (&mut f.rect, f.layer));
+        let rects_in = rects.values_mut().map(|(rect, layer)| (rect, *layer));
+        for (rect, layer) in rects_in.chain(floats_in) {
+            if let Some(to_global) = ctx.layer_transform_to_global(layer) {
+                *rect = to_global * *rect;
+            }
+        }
         Self {
             pixels_per_point: ctx.pixels_per_point(),
             rects,
             floats,
+            marked: Some(marked),
         }
+    }
+
+    /// The layers of the pass, once its shapes are out; `None` when they cannot be told apart for sure.
+    pub(crate) fn ground(
+        &mut self,
+        ctx: &Context,
+        shapes: &mut Vec<ClippedShape>,
+    ) -> Option<Vec<Sheet>> {
+        self.marked.take()?.read(ctx, shapes)
     }
 
     pub(crate) fn page(self, tree: &TreeUpdate) -> Page {
@@ -105,13 +132,14 @@ impl Pass {
             parts: Vec::new(),
             left_out: 0,
             parents: HashMap::new(),
+            rects: self.rects,
             secrets: Vec::new(),
             floats: self.floats,
         };
         for (id, node) in &tree.nodes {
             page.parents
                 .extend(node.children().iter().map(|child| (*child, *id)));
-            let known = self.rects.get(id);
+            let known = page.rects.get(id).copied();
             let bounds = node.bounds().map(points);
             if node.role() == Role::PasswordInput {
                 page.secrets.extend(known.map(|k| k.0).or(bounds));
@@ -167,7 +195,7 @@ fn part(id: NodeId, node: &Node, rect: Rect, layer: Option<LayerId>) -> Option<P
     })
 }
 
-fn clip(text: &str) -> String {
+pub(crate) fn clip(text: &str) -> String {
     match text.char_indices().nth(TEXT_MAX) {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text.to_owned(),
@@ -175,7 +203,8 @@ fn clip(text: &str) -> String {
 }
 
 impl Seen {
-    pub(crate) fn add(&mut self, page: &Arc<Page>) {
+    pub(crate) fn add(&mut self, page: &Arc<Page>, ground: Option<Vec<Sheet>>) {
+        self.grounds.add(ground);
         for secret in &page.secrets {
             if !self.secrets.contains(secret) {
                 self.secrets.push(*secret);
@@ -194,6 +223,7 @@ impl Seen {
             page: self.newest?,
             secrets: self.secrets,
             floats: self.floats,
+            grounds: self.grounds,
         })
     }
 }
@@ -239,6 +269,26 @@ impl Shot {
         part.layer.is_some_and(|layer| {
             above(&self.page.floats, layer).any(|rect| rect.contains_rect(part.rect))
         })
+    }
+
+    /// Whether the texts of `part` belong to something `blank` covers.
+    pub(crate) fn is_private(&self, part: &Part, blank: Blank) -> bool {
+        // a line of a text has no rectangle of its own: it is as private as the widget it is in
+        match self.owner(part.id) {
+            Some((rect, layer)) => self.grounds.is_private(layer, rect, blank),
+            None => blank != Blank::NOTHING,
+        }
+    }
+
+    /// Visible rectangle and layer of the widget `id`, or of the one it is in.
+    fn owner(&self, mut id: NodeId) -> Option<(Rect, LayerId)> {
+        for _ in 0..=self.page.parents.len() {
+            if let Some(known) = self.page.rects.get(&id) {
+                return Some(*known);
+            }
+            id = *self.page.parents.get(&id)?;
+        }
+        None
     }
 
     /// Whether the widget `id` sits in the `Ui` `root`.

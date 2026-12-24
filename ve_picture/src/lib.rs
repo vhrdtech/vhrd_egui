@@ -7,11 +7,15 @@
 //! - [`arm_tool`] lets the person draw a rectangle, a lasso or a stroke over any window of the app; [`tool_ended`]
 //!   gives the [`Outline`] or the tool back. [`beside`] places its menu, [`Mark`] keeps showing it faintly with its
 //!   name. An app with a context per window shares one [`Drawing`].
+//! - [`tell`]: a widget says while it draws where it is, what it [`Holds`] and, when [`ask_about`] asks for an area,
+//!   what is in there. [`Shot::picture_without`] blanks by it.
 //!
 //! No OS clock, thread or file: it runs in the browser too.
 
 mod beside;
+mod blank;
 mod camera;
+mod context;
 mod cut;
 mod drawing;
 mod error;
@@ -21,7 +25,12 @@ mod place;
 mod shot;
 
 pub use beside::{GAP, beside};
+pub use blank::Blank;
 pub use camera::{ASKED_MAX, Ticket, WAIT_SECS, answer, take};
+pub use context::{
+    ANSWERS_MAX, Answer, Answers, COLUMNS_MAX, Cells, FIELDS_MAX, Holds, Question,
+    REGION_POINTS_MAX, ROWS_MAX, Region, SPOTS_MAX, Told, ask_about, tell, told,
+};
 pub use cut::{Blanked, Picture, What, Why};
 pub use drawing::{
     Arm, Drawing, Drawn, Ended, FOCUS_GRACE_SECS, GivenBack, Reason, arm_tool, armed_tool,

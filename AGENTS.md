@@ -115,7 +115,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   force-directed `Layout` in own code (`layout/`), `GraphView` with pan, zoom, hover and selection (`view/`).
 - `ve_picture/` — pictures of the app from its own frame: `take` and `answer` (`camera.rs`), the frame with its widgets
   (`shot.rs`), crop, blanks and PNG (`cut.rs`), the drawing tools (`drawing/`,
-  `outline.rs`, `mark.rs`), a menu's place (`beside.rs`), where a tile is (`place.rs`).
+  `outline.rs`, `mark.rs`), a menu's place (`beside.rs`), where a tile is (`place.rs`), what the widgets say they hold
+  (`context.rs`) and the blanking by it (`blank.rs`).
 - `ve_report/` — a bug report as a file, no egui: the parts (`report.rs`), the limits (`limits.rs`, checked in `check.rs`),
   the zip's entries (`wire.rs`), `pack` (`write.rs`, `markdown.rs`), `read` for files from strangers (`read.rs`,
   `png.rs`, `visible.rs`), and on native `save.rs` and `send.rs`; `issue.rs`: a prefilled GitHub issue. The reader's fuzz
