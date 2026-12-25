@@ -11,12 +11,13 @@ use egui::{Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_update::{
-    CHECK, Channel, DOWNLOAD, PlacementStore, RESTART, Relaunch, Release, Releases, Running,
+    CHECK, Channel, DOWNLOAD, Line, PlacementStore, RESTART, Relaunch, Release, Releases, Running,
     SWITCH, Tone, UpdateBar, UpdateState, Updates, View, Watcher,
 };
 
 mod badge;
 mod crash;
+mod progress;
 
 /// The clock every age here is counted to.
 const NOW: i64 = 1_800_000_000;
@@ -30,6 +31,8 @@ struct Fake {
     program: Result<PathBuf, String>,
     checks: Cell<u32>,
     downloads: Cell<u32>,
+    pauses: Cell<u32>,
+    follows: Cell<u32>,
 }
 
 impl Releases for Fake {
@@ -51,6 +54,14 @@ impl Releases for Fake {
 
     fn download(&self) {
         self.downloads.set(self.downloads.get() + 1);
+    }
+
+    fn pause(&self) {
+        self.pauses.set(self.pauses.get() + 1);
+    }
+
+    fn follow(&self) {
+        self.follows.set(self.follows.get() + 1);
     }
 }
 
@@ -101,6 +112,8 @@ fn fake(v: View) -> Rc<Fake> {
         program: Ok(PathBuf::from(PROGRAM)),
         checks: Cell::new(0),
         downloads: Cell::new(0),
+        pauses: Cell::new(0),
+        follows: Cell::new(0),
     })
 }
 
@@ -336,6 +349,8 @@ fn checking(state: UpdateState, checked_s: i64) -> View {
             state,
             last_checked_unix: Some(NOW - checked_s),
             newest_seen: Some("0.4.2".to_owned()),
+            newest: None,
+            held: None,
             check: Ok(()),
             about: "Checks the stable channel once a day; sends one request and nothing else."
                 .to_owned(),
@@ -392,13 +407,17 @@ fn a_download_shows_its_progress_then_the_check() {
             version: "0.4.3".to_owned(),
             done: 12 << 20,
             total: 31 << 20,
+            line: Line::Moving {
+                bytes_per_s: 25 << 10,
+                left_s: 780,
+            },
         },
         60,
     ));
     let relaunch = Relaunch::new();
-    let mut h = harness(&f, &relaunch, None, BAR);
+    let mut h = harness(&f, &relaunch, None, egui::vec2(BAR.x, 72.0));
     h.get_by_label("Downloading 0.4.3");
-    h.get_by_label("38%");
+    h.get_by_label("38 % · 25 KiB/s · about 15 min left");
     h.snapshot("update_bar_downloading");
     *f.view.borrow_mut() = Arc::new(checking(
         UpdateState::Verifying {
@@ -444,6 +463,7 @@ fn the_menu_checks_for_updates_and_says_when_it_last_did() {
             version: "0.4.3".to_owned(),
             done: 0,
             total: 1,
+            line: Line::Starting,
         },
         60,
     ));

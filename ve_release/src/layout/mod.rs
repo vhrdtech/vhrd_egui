@@ -295,10 +295,27 @@ impl Layout {
     ///
     /// No release `id` is kept, or the state could not be written.
     pub fn switch(&self, id: &ReleaseId) -> Result<(), LayoutError> {
+        self.switch_if(id, || true).map(|_| ())
+    }
+
+    /// [`Layout::switch`] when `allowed` says so, asked while the state is locked: no other switch comes between
+    /// the answer and this one. Returns whether it switched.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Layout::switch`].
+    pub fn switch_if(
+        &self,
+        id: &ReleaseId,
+        allowed: impl FnOnce() -> bool,
+    ) -> Result<bool, LayoutError> {
         if !self.program(id).is_file() {
             return Err(LayoutError::NoSuchRelease(id.clone()));
         }
         self.update(|state| {
+            if !allowed() {
+                return Ok(false);
+            }
             state.current = Some(id.clone());
             state.failed.retain(|f| f != id);
             if state.good.as_ref() == Some(id) {
@@ -307,7 +324,7 @@ impl Layout {
                 state.trial = Some(id.clone());
             }
             state.trial_starts = 0;
-            Ok(())
+            Ok(true)
         })
     }
 

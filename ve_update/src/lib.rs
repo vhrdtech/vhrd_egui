@@ -25,11 +25,15 @@
 mod badge;
 mod bar;
 mod crash;
+mod progress;
 mod relaunch;
 
 pub use badge::{UPDATES, UpdateBadge};
 pub use bar::{CHECK, DOWNLOAD, RESTART, SWITCH, UpdateBar};
 pub use crash::{CRASH_NOTE, CrashNotice, DISMISS, REOPEN, REPORT};
+pub use progress::{DOWNLOAD_NOW, FOLLOW, PAUSE, RESUME, SWITCH_NEWEST, TRY_NOW};
 pub use relaunch::{Placement, PlacementStore, Planned, Relaunch, Watcher};
 pub use ve_release::manifest::Channel;
-pub use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};
+pub use ve_release::view::{
+    Fate, Line, Newest, Release, Releases, Running, Tone, UpdateState, Updates, View,
+};

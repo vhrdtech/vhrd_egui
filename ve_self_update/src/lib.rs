@@ -14,7 +14,12 @@
 //!   The download goes through [`ve_release::manifest::PayloadCheck`] chunk by chunk: a byte past the announced
 //!   size, a short body or another SHA-256 stops it. Only then is it unpacked into a new release folder and
 //!   switched to; it starts on trial.
-//! - **Never in the way:** every file and network step runs on the updater's thread, with connect, manifest and
+//! - **Resumed:** a download that broke off or was stopped keeps its part file in `ROOT/downloads/`, named after the
+//!   release, size and SHA-256. The kept bytes go through the payload check again and only the rest is asked for; a
+//!   server that gives no exact rest, or bytes that do not add up, begin it again.
+//! - **A person's choice wins:** a switch to an older release is kept in `ROOT/choice.json`; newer releases are then
+//!   added and offered, never switched to, until the person switches to the newest or follows updates again.
+//! - **Never in the way:** every file and network step runs on the updater's threads, with connect, manifest and
 //!   stall timeouts. The UI reads the last [`View`](ve_release::view::View) and sends commands without waiting.
 //!   Nothing of a failed check or download changes what runs or what is installed.
 //! - **No keys, no checks:** an app built without its release keys ([`Config::keys`] `None`) never checks; the bar
@@ -49,17 +54,20 @@
 //! # Ok(()) }
 //! ```
 
+mod choice;
 mod fetch;
 mod managed;
+mod pace;
 mod record;
 mod schedule;
 mod settings;
+mod stored;
 mod worker;
 
 pub use fetch::{DownloadError, FetchError};
 #[cfg(target_os = "linux")]
 pub use managed::Place;
 pub use managed::{Config, Install, SelfManaged, TARGET, detect};
-pub use record::RecordError;
 pub use settings::{Hours, Mib, Mode, Secs, Settings};
+pub use stored::RecordError;
 pub use worker::UpdateError;

@@ -2,6 +2,8 @@
 
 The update bar of a native egui app (CHR-9): "New version installed: 0.4.2 (a1b2c3d, 2 h ago) · Restart" when an installer put a newer release in place, and a menu of the kept releases with "Switch to this one".
 
+A download shows its speed, the time left and Pause; the menu says what happens to the newest release. After a switch to an older one the bar offers the newest with Switch.
+
 The app implements `Releases` over its installer and keeps a `Relaunch`:
 
 ```rust

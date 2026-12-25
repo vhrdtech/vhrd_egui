@@ -1,32 +1,30 @@
-//! A check for a newer release and its install: fetch and check the manifests, download the payload against its
-//! entry, unpack it into a new release folder, switch to it, prune.
+//! The updater's work on the network, each piece on a thread of its own: the check fetches and checks the manifests,
+//! the download fetches a payload and unpacks it into a new release folder. Both only report; what a found or an
+//! added release means for the install, the worker decides.
 
-use std::fs::{self, File, OpenOptions};
-use std::io;
-use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime};
-use std::{error, fmt};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::SyncSender;
+use std::time::{Duration, Instant, SystemTime};
+use std::{error, fmt, io, thread};
 
-use ve_release::layout::{LayoutError, ReleaseId, ReleaseInfo, Source};
+use ve_release::layout::{Layout, LayoutError, ReleaseId, ReleaseInfo, Source as From};
 use ve_release::manifest::{
-    self, Channel, Expect, Keys, MANIFEST_MAX, Refused, SIGNATURE_MAX, Verified, Version,
+    self, Channel, Expect, Keys, MANIFEST_MAX, Refused, SIGNATURE_MAX, Verified,
 };
 use ve_release::unpack::Format;
-use ve_release::view::UpdateState;
 
-use super::{Worker, unix};
-use crate::fetch::{DownloadError, FetchError};
-use crate::record::{Record, RecordError};
-use crate::settings::Mode;
+use super::part::Downloads;
+use super::{Event, Shared, unix};
+use crate::fetch::{DownloadError, Fetch, FetchError};
+use crate::managed::Source;
+use crate::record::Record;
+use crate::settings::Settings;
+use crate::stored::{RecordError, Stored};
 
-/// The folder of downloads under way, beside the releases.
-const DOWNLOADS: &str = "downloads";
-
-/// The file locked while a download and its unpack run; one at a time per install.
-const DOWNLOADS_LOCK: &str = ".lock";
-
-/// Most leftover files one sweep of the downloads folder removes.
-const SWEEP_MAX: usize = 64;
+/// The longest a download that moves goes without telling the worker.
+const TELL_EVERY: Duration = Duration::from_secs(1);
 
 /// Why a check or an update failed. What runs and what is installed stay as they were.
 #[derive(Debug)]
@@ -55,6 +53,8 @@ pub enum UpdateError {
         /// The cause.
         source: io::Error,
     },
+    /// The thread of a check or a download could not start, or ended without an answer.
+    Thread(io::Error),
     /// The new release could not be added or switched to.
     Layout(LayoutError),
     /// The new release's launcher and desktop entry could not be placed.
@@ -62,43 +62,52 @@ pub enum UpdateError {
     Install(ve_release::install::InstallError),
 }
 
-impl Worker {
-    /// A check, and with mode `download` the install of what it found.
-    pub(super) fn check(&mut self, manual: bool) {
-        if self.settings.mode == Mode::Off {
-            return;
-        }
-        let Some(keys) = self.source.keys.clone() else {
-            return;
-        };
-        self.state = UpdateState::Checking { manual };
-        self.publish();
-        self.state = match self.find(&keys) {
-            Ok(None) => UpdateState::UpToDate { manual },
-            Ok(Some(verified)) if self.settings.mode == Mode::Download => {
-                self.install(&verified);
-                self.schedule.checked(Instant::now());
-                return;
-            }
-            Ok(Some(verified)) => {
-                let state = UpdateState::Available {
-                    version: verified.manifest().version.to_string(),
-                    size: verified.target().size.0,
-                };
-                self.available = Some(verified);
-                state
-            }
-            Err(e) => UpdateState::Failed {
-                reason: e.to_string(),
-            },
-        };
-        self.schedule.checked(Instant::now());
+/// What a check found.
+pub(crate) struct Found {
+    /// The newest release of the channel, checked; `None`: it has none yet.
+    pub newest: Option<Verified>,
+    /// The record after the check.
+    pub record: Record,
+}
+
+/// What a thread of the updater's works with.
+pub(super) struct Work {
+    pub layout: Layout,
+    pub source: Arc<Source>,
+    pub settings: Settings,
+    pub shared: Arc<Shared>,
+    pub events: SyncSender<Event>,
+}
+
+impl Work {
+    /// Checks for the newest release on a thread of its own, which ends with [`Event::Checked`].
+    pub(super) fn check(self, keys: Keys) -> io::Result<()> {
+        let report = Report::new(self.events.clone(), |found| Event::Checked(Box::new(found)));
+        thread::Builder::new()
+            .name("ve_self_update check".to_owned())
+            .spawn(move || report.send(self.find(&keys)))
+            .map(|_| ())
     }
 
-    /// The manifests of the channel, checked; the newest one when it should be installed.
-    fn find(&mut self, keys: &Keys) -> Result<Option<Verified>, UpdateError> {
-        let root = self.layout.root().to_owned();
-        let record = Record::read(&root).map_err(UpdateError::Record)?;
+    /// Downloads and adds `v` on a thread of its own, which ends with [`Event::Added`].
+    pub(super) fn download(self, v: Verified) -> io::Result<Job> {
+        let job = Job {
+            stop: Arc::new(AtomicBool::new(false)),
+            meter: Arc::new(Meter::default()),
+        };
+        let report = Report::new(self.events.clone(), Event::Added);
+        let its = job.clone();
+        thread::Builder::new()
+            .name("ve_self_update download".to_owned())
+            .spawn(move || report.send(self.add(&v, &its)))
+            .map(|_| job)
+    }
+
+    /// The manifests of the channel, checked, and the newest of them.
+    fn find(&self, keys: &Keys) -> Result<Found, UpdateError> {
+        let fetch = Fetch::new(&self.settings);
+        let root = self.layout.root();
+        let record = Record::read(root).map_err(UpdateError::Record)?;
         let mut verified = Vec::new();
         for &channel in self.settings.channel.manifests() {
             let url = format!(
@@ -106,14 +115,13 @@ impl Worker {
                 self.source.manifests_url.trim_end_matches('/'),
                 channel.name()
             );
-            let manifest = match self.fetch.small(&url, MANIFEST_MAX) {
+            let manifest = match fetch.small(&url, MANIFEST_MAX) {
                 Ok(bytes) => bytes,
                 // no manifest yet on this channel, not a failed check (CHR-51)
                 Err(e) if e.is_not_found() => continue,
                 Err(e) => return Err(UpdateError::Fetch(e)),
             };
-            let signature = self
-                .fetch
+            let signature = fetch
                 .small(&format!("{url}.minisig"), SIGNATURE_MAX)
                 .map_err(UpdateError::Fetch)?;
             let expect = Expect {
@@ -129,7 +137,7 @@ impl Worker {
         }
         let newest = manifest::newest(verified.iter().cloned());
         let newest_seen = newest.as_ref().map(|v| v.manifest().version.to_string());
-        self.record = Record::update(&root, |r| {
+        let record = Record::update(root, |r| {
             for v in &verified {
                 r.saw(v.manifest().channel, v.manifest().serial);
             }
@@ -137,128 +145,133 @@ impl Worker {
             r.newest_seen = newest_seen;
         })
         .map_err(UpdateError::Record)?;
-        match newest {
-            Some(v) => self.offer(v),
-            None => Ok(None),
-        }
+        Ok(Found { newest, record })
     }
 
-    /// `v` when it is newer than the installed release, not kept already, and did not fail its trial here.
-    fn offer(&self, v: Verified) -> Result<Option<Verified>, UpdateError> {
-        let id = release_id(&v)?;
-        let state = self
-            .layout
-            .state()
-            .map_err(|e| UpdateError::Layout(e.into()))?;
-        if state.failed.contains(&id) || self.layout.release_dir(&id).exists() {
-            return Ok(None);
-        }
-        let installed = state.current.as_ref().unwrap_or(&self.running);
-        let installed_version = self
-            .layout
-            .releases()
-            .map_err(UpdateError::Layout)?
-            .into_iter()
-            .find(|k| &k.id == installed)
-            .and_then(|k| k.info.ok())
-            .and_then(|info| Version::parse(&info.version).ok());
-        match installed_version {
-            Some(version) if !v.is_newer_than(&version) => Ok(None),
-            _ => Ok(Some(v)),
-        }
-    }
-
-    /// Downloads, unpacks and switches to `v`; the state says how it went.
-    pub(super) fn install(&mut self, v: &Verified) {
-        self.state = match self.download_and_add(v) {
-            Ok(()) => UpdateState::Idle,
-            Err(UpdateError::Download(DownloadError::Stopped)) => return,
-            Err(e) => UpdateState::Failed {
-                reason: e.to_string(),
-            },
-        };
-        self.reload();
-    }
-
-    fn download_and_add(&mut self, v: &Verified) -> Result<(), UpdateError> {
-        let target = v.target();
-        let format = archive_format(&target.url)?;
+    /// Downloads `v`, or what its part file lacks, and unpacks it into a new release folder. It switches to nothing.
+    fn add(&self, v: &Verified, job: &Job) -> Result<ReleaseId, UpdateError> {
         let id = release_id(v)?;
-        let version = v.manifest().version.to_string();
-        let dir = self.layout.root().join(DOWNLOADS);
-        let _lock = lock_downloads(&dir)?;
-        let part = Part::create(&dir, &id)?;
-        let total = target.size.0;
-        let base = self.view(UpdateState::Downloading {
-            version: version.clone(),
-            done: 0,
-            total,
+        let format = archive_format(&v.target().url)?;
+        let downloads = Downloads::lock(self.layout.root())?;
+        if self.layout.release_dir(&id).exists() {
+            // another instance of the app added it meanwhile
+            return Ok(id);
+        }
+        let mut part = downloads.part(&id, v.target())?;
+        let stop = || job.stop.load(Ordering::Relaxed) || self.shared.stop.load(Ordering::Relaxed);
+        let total = v.target().size.0;
+        let mut told = None;
+        let fetched = Fetch::new(&self.settings).download(v, part.file(), &stop, |done| {
+            job.meter.done.store(done, Ordering::Relaxed);
+            let percent = done.saturating_mul(100).checked_div(total);
+            let now = Instant::now();
+            let due = told.is_none_or(|(p, at)| {
+                p != percent || now.saturating_duration_since(at) >= TELL_EVERY
+            });
+            if due {
+                told = Some((percent, now));
+                job.meter.tell(&self.events, Event::Arrived);
+            }
         });
-        self.shared.publish(base.clone());
-        let mut file = &part.file;
-        let mut shown = 0;
-        self.fetch
-            .download(
-                &target.url,
-                target.size,
-                &mut file,
-                v.payload_check(),
-                &self.shared.stop,
-                |done| {
-                    let percent = done.saturating_mul(100).checked_div(total).unwrap_or(100);
-                    if percent != shown {
-                        shown = percent;
-                        let mut view = base.clone();
-                        if let Some(u) = view.updates.as_mut() {
-                            u.state = UpdateState::Downloading {
-                                version: version.clone(),
-                                done,
-                                total,
-                            };
-                        }
-                        self.shared.publish(view);
-                    }
-                },
-            )
-            .map_err(UpdateError::Download)?;
-        part.file.sync_all().map_err(|source| UpdateError::Io {
-            path: part.path.clone(),
-            source,
+        fetched.map_err(|e| {
+            if matches!(&e, DownloadError::Write(io) if io.kind() == io::ErrorKind::StorageFull) {
+                // give the room back
+                part.remove();
+            }
+            UpdateError::Download(e)
         })?;
-        self.state = UpdateState::Verifying { version };
-        self.publish();
+        part.sync()?;
+        job.meter.unpacking.store(true, Ordering::Relaxed);
+        job.meter.tell(&self.events, Event::Arrived);
         let info = ReleaseInfo {
             version: v.manifest().version.to_string(),
             commit: Some(v.manifest().commit.clone()),
-            source: Source::Manifest {
+            source: From::Manifest {
                 serial: v.manifest().serial,
             },
             installed: SystemTime::now(),
         };
-        match self
+        let added = self
             .layout
-            .add_archive(&part.path, format, &self.source.unpack, &info)
-        {
-            Ok(_) | Err(LayoutError::AlreadyKept(_)) => {}
-            Err(e) => return Err(UpdateError::Layout(e)),
+            .add_archive(part.path(), format, &self.source.unpack, &info);
+        match added {
+            Ok(_) | Err(LayoutError::AlreadyKept(_)) => {
+                part.remove();
+                Ok(id)
+            }
+            Err(e) => {
+                if matches!(e, LayoutError::Unpack(_) | LayoutError::NoProgram(_)) {
+                    // the whole payload is no release: nothing to go on with
+                    part.remove();
+                }
+                Err(UpdateError::Layout(e))
+            }
         }
-        drop(part);
-        self.layout.switch(&id).map_err(UpdateError::Layout)?;
-        // what cannot be removed now is tried again by the next prune
-        self.layout
-            .prune(self.settings.keep_releases, Some(&self.running))
-            .map_err(UpdateError::Layout)?;
-        #[cfg(target_os = "linux")]
-        if let Some(place) = &self.source.place {
-            ve_release::install::place(&place.home, &place.app(), &id)
-                .map_err(UpdateError::Install)?;
+    }
+}
+
+/// A download that runs.
+#[derive(Clone)]
+pub(super) struct Job {
+    /// Set to end it at its next look, between two reads; cleared before that, it just goes on.
+    pub stop: Arc<AtomicBool>,
+    pub meter: Arc<Meter>,
+}
+
+/// How far a download is, as its thread tells the worker.
+#[derive(Default)]
+pub(super) struct Meter {
+    pub done: AtomicU64,
+    /// Whole and checked, being unpacked.
+    pub unpacking: AtomicBool,
+    /// An event about it waits in the channel already: one at a time, so a fast line never fills it.
+    pub waiting: AtomicBool,
+}
+
+impl Meter {
+    fn tell(&self, events: &SyncSender<Event>, event: Event) {
+        if !self.waiting.swap(true, Ordering::AcqRel) && events.try_send(event).is_err() {
+            self.waiting.store(false, Ordering::Release);
         }
-        Ok(())
+    }
+}
+
+/// The answer a thread owes the worker: one that ends without it, by a panic, says so.
+struct Report<T> {
+    events: SyncSender<Event>,
+    event: fn(Result<T, UpdateError>) -> Event,
+    owed: bool,
+}
+
+impl<T> Report<T> {
+    fn new(events: SyncSender<Event>, event: fn(Result<T, UpdateError>) -> Event) -> Self {
+        Self {
+            events,
+            event,
+            owed: true,
+        }
+    }
+
+    fn send(mut self, answer: Result<T, UpdateError>) {
+        self.owed = false;
+        // no worker left: the app has quit
+        self.events.send((self.event)(answer)).ok();
+    }
+}
+
+impl<T> Drop for Report<T> {
+    fn drop(&mut self) {
+        if self.owed && thread::panicking() {
+            let ended = io::Error::other("its thread ended unexpectedly");
+            self.events
+                .send((self.event)(Err(UpdateError::Thread(ended))))
+                .ok();
+        }
     }
 }
 
 /// The id of `v`'s release folder.
-fn release_id(v: &Verified) -> Result<ReleaseId, UpdateError> {
+pub(super) fn release_id(v: &Verified) -> Result<ReleaseId, UpdateError> {
     let m = v.manifest();
     ReleaseId::of(&m.version.to_string(), Some(&m.commit))
         .map_err(|bad| UpdateError::Layout(LayoutError::BadId(bad)))
@@ -271,64 +284,14 @@ fn archive_format(url: &str) -> Result<Format, UpdateError> {
     Format::of_name(name).ok_or_else(|| UpdateError::Format(url.to_owned()))
 }
 
-/// Locks the downloads folder for this download, then removes what an interrupted one left: nothing else
-/// downloads while the lock is held.
-fn lock_downloads(dir: &Path) -> Result<File, UpdateError> {
-    let io_at = |path: &Path| {
-        let path = path.to_owned();
-        move |source| UpdateError::Io { path, source }
-    };
-    fs::create_dir_all(dir).map_err(io_at(dir))?;
-    let lock_path = dir.join(DOWNLOADS_LOCK);
-    let lock = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(&lock_path)
-        .map_err(io_at(&lock_path))?;
-    match lock.try_lock() {
-        Ok(()) => {}
-        Err(std::fs::TryLockError::WouldBlock) => return Err(UpdateError::Busy),
-        Err(std::fs::TryLockError::Error(e)) => return Err(io_at(&lock_path)(e)),
-    }
-    for entry in fs::read_dir(dir)
-        .map_err(io_at(dir))?
-        .take(SWEEP_MAX)
-        .flatten()
-    {
-        if entry.file_name() != DOWNLOADS_LOCK {
-            // best effort: what stays is swept by the next download
-            fs::remove_file(entry.path()).ok();
+impl UpdateError {
+    /// Whether the same download may go on by itself later.
+    pub(super) fn may_pass(&self) -> bool {
+        match self {
+            Self::Download(e) => e.may_pass(),
+            Self::Busy => true,
+            _ => false,
         }
-    }
-    Ok(lock)
-}
-
-/// A download's file, removed when dropped.
-struct Part {
-    path: PathBuf,
-    file: File,
-}
-
-impl Part {
-    fn create(dir: &Path, id: &ReleaseId) -> Result<Self, UpdateError> {
-        let path = dir.join(format!("{id}.part"));
-        let file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&path)
-            .map_err(|source| UpdateError::Io {
-                path: path.clone(),
-                source,
-            })?;
-        Ok(Self { path, file })
-    }
-}
-
-impl Drop for Part {
-    fn drop(&mut self) {
-        // best effort: what stays is swept by the next download
-        fs::remove_file(&self.path).ok();
     }
 }
 
@@ -344,6 +307,7 @@ impl fmt::Display for UpdateError {
             Self::Format(url) => write!(f, "{url} is no archive the app unpacks (.tar.gz or .zip)"),
             Self::Busy => f.write_str("another instance of the app is downloading an update"),
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::Thread(e) => write!(f, "the updater's work could not be done: {e}"),
             Self::Layout(e) => write!(f, "{e}"),
             #[cfg(target_os = "linux")]
             Self::Install(e) => write!(f, "{e}"),
@@ -359,6 +323,7 @@ impl error::Error for UpdateError {
             Self::Refused { source, .. } => Some(source),
             Self::Download(e) => Some(e),
             Self::Io { source, .. } => Some(source),
+            Self::Thread(e) => Some(e),
             Self::Layout(e) => Some(e),
             #[cfg(target_os = "linux")]
             Self::Install(e) => Some(e),

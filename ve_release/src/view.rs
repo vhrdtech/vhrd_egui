@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::manifest::Channel;
+use crate::manifest::{Channel, Version};
 
 /// The installer behind an app: which release runs, which is installed, which are kept, and how to switch.
 ///
@@ -22,8 +22,16 @@ pub trait Releases {
     /// Starts a check for a newer release now, where the installer has an update check ([`View::updates`]).
     fn check(&self) {}
 
-    /// Starts the download of the release [`UpdateState::Available`] names.
+    /// Starts the download of the newest release now, or goes on with a paused one; checks first where no check has
+    /// found it yet.
     fn download(&self) {}
+
+    /// Pauses the running download; what arrived is kept, and no download starts by itself until
+    /// [`Releases::download`].
+    fn pause(&self) {}
+
+    /// Ends the hold of [`Updates::held`]: newer releases are installed by themselves again, from the newest on.
+    fn follow(&self) {}
 }
 
 /// The releases at one moment.
@@ -55,6 +63,11 @@ pub struct Updates {
     pub last_checked_unix: Option<i64>,
     /// The newest release a check saw, such as `0.28.0`.
     pub newest_seen: Option<String>,
+    /// The newest release seen, while it is newer than the installed one, and what happens to it.
+    pub newest: Option<Newest>,
+    /// The [`Release::id`] a person switched to: no download moves the install away from it by itself. `None`: a
+    /// newer release is installed as it comes.
+    pub held: Option<String>,
     /// `Ok`: "Check for updates" may be clicked; `Err`: why not, and what would allow it.
     pub check: Result<(), String>,
     /// What a check does and sends, for the menu: "Checks the stable channel once a day; sends one request and
@@ -72,6 +85,52 @@ impl Updates {
                 | UpdateState::Verifying { .. }
         )
     }
+}
+
+/// The newest release, not installed yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Newest {
+    /// Its version.
+    pub version: String,
+    /// What happens to it while [`Updates::state`] does not speak of it.
+    pub fate: Fate,
+}
+
+/// What happens to a newer release that is not downloading now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Fate {
+    /// It downloads by itself at this time, in Unix seconds.
+    DownloadsAt(i64),
+    /// It waits for a person to ask for its download.
+    Waits,
+    /// It is kept under this [`Release::id`]: a switch installs it.
+    Ready(String),
+    /// It failed its trial here and is not fetched again.
+    FailedTrial,
+}
+
+/// How a download goes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Line {
+    /// Too early to tell a speed.
+    #[default]
+    Starting,
+    /// Bytes arrive.
+    Moving {
+        /// Bytes per second over the last seconds.
+        bytes_per_s: u64,
+        /// The time left at that speed, in seconds.
+        left_s: u64,
+    },
+    /// Nothing has arrived since this time, in Unix seconds.
+    Stalled(i64),
+    /// The connection failed; what arrived is kept.
+    Retrying {
+        /// When it goes on, in Unix seconds.
+        at_unix: i64,
+        /// Why the last try failed.
+        reason: String,
+    },
 }
 
 /// What an update check does now, as Zed's update states.
@@ -105,6 +164,17 @@ pub enum UpdateState {
         done: u64,
         /// Bytes in all.
         total: u64,
+        /// Its speed, or why nothing arrives.
+        line: Line,
+    },
+    /// A person paused the download; what arrived is kept, across restarts too.
+    Paused {
+        /// Its version.
+        version: String,
+        /// Bytes received.
+        done: u64,
+        /// Bytes in all.
+        total: u64,
     },
     /// Checking and unpacking the downloaded release.
     Verifying {
@@ -131,6 +201,18 @@ impl View {
             Running::Release(id) if id == installed => None,
             _ => self.release(installed),
         }
+    }
+
+    /// Whether the installed release is an older one than the running: a person went back.
+    pub fn went_back(&self) -> bool {
+        let version = |r: &Release| Version::parse(&r.version).ok();
+        let Running::Release(running) = &self.running else {
+            return false;
+        };
+        self.release(running)
+            .and_then(version)
+            .zip(self.newer().and_then(version))
+            .is_some_and(|(running, installed)| installed.cmp_precedence(&running).is_lt())
     }
 }
 
@@ -238,6 +320,23 @@ mod tests {
             None,
             "nothing installed: nothing to restart into"
         );
+    }
+
+    #[test]
+    fn only_an_older_installed_release_is_a_way_back() {
+        let mut older = release("a");
+        older.version = "0.4.1".to_owned();
+        let mut v = View {
+            running: Running::Release("b".to_owned()),
+            installed: Some("a".to_owned()),
+            releases: vec![release("b"), older],
+            ..View::default()
+        };
+        assert!(v.went_back());
+        v.running = Running::Release("a".to_owned());
+        assert!(!v.went_back(), "the installed one runs");
+        v.installed = Some("b".to_owned());
+        assert!(!v.went_back(), "a newer one is installed");
     }
 
     #[test]

@@ -180,6 +180,38 @@ impl Fixture {
         payload
     }
 
+    /// Publishes release 0.28.0 as [`Self::publish_new`] does; its payload stalls after the first half, whose
+    /// length comes back with the payload.
+    pub fn publish_stalling(&self) -> (Vec<u8>, usize) {
+        let payload = self.publish_new();
+        let half = payload.len() / 2;
+        self.serve(Reply::Stalls {
+            body: payload.clone(),
+            until: half,
+        });
+        (payload, half)
+    }
+
+    /// Answers requests for the payload of 0.28.0 with `reply` from now on.
+    pub fn serve(&self, reply: Reply) {
+        self.server.route(&payload_path("0.28.0"), reply);
+    }
+
+    /// The range each request for the payload of 0.28.0 asked for.
+    pub fn asked(&self) -> Vec<Option<String>> {
+        self.server.ranges(&payload_path("0.28.0"))
+    }
+
+    /// Ends every stalled connection and waits until no download of a dropped updater runs.
+    pub fn end_downloads(&self) {
+        self.server.release();
+        let lock = fs::File::options()
+            .write(true)
+            .open(self.root.path().join("downloads/.lock"))
+            .expect("the downloads' lock");
+        lock.lock().expect("no download runs");
+    }
+
     pub fn running_exe(&self) -> PathBuf {
         self.layout.program(&id(RUNNING))
     }
@@ -234,7 +266,8 @@ pub fn id(id: &str) -> ReleaseId {
     ReleaseId::new(id).expect("a release id")
 }
 
-/// Settings for a test: the given mode, no check of its own unless `at_start`, short timeouts, a 1 MiB limit.
+/// Settings for a test: the given mode, no check of its own unless `at_start`, short timeouts, a 1 MiB limit, no try
+/// after a broken download.
 pub fn settings(mode: Mode, at_start: bool) -> Settings {
     Settings {
         mode,
@@ -243,6 +276,8 @@ pub fn settings(mode: Mode, at_start: bool) -> Settings {
         manifest_timeout: Secs(5),
         stall_timeout: Secs(5),
         download_max: Mib(NonZeroU32::new(1).expect("not zero")),
+        retries_max: 0,
+        retry_wait: Secs(0),
         ..Settings::default()
     }
 }

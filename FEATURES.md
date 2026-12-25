@@ -3757,19 +3757,24 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `.github/workflows/windows.yml` runs them, ve_release's layout tests and clippy on windows-latest.
 - ✅ **CHR-51 background-updater**: `ve_self_update::SelfManaged`, the updater of an app that installs itself, and
   the source of `ve_update::UpdateBar` for it.
-  - A thread of its own does every file and network step; the UI reads the last `View` and sends commands
-    through a bounded channel without waiting. Dropping it never joins, so a hanging request never holds a quit.
+  - A thread of its own takes the commands and owns the install's files; a check and a download each run on a thread
+    beside it, so a command is handled at once whatever the network does (CHR-71). The UI reads the last `View` and
+    sends commands through a bounded channel without waiting. Dropping it never joins, so a hanging request never
+    holds a quit.
+  - Commands while a download runs: a switch, `mark_good` and `fail` take effect at once. A check does nothing. Mode
+    off ends the download, another channel ends it and checks that channel at once, and what arrived is kept;
+    under notify it goes on; the timeouts and limits count from the next try.
   - Checks `start_delay` (30 s) after the start, then every `check_interval` (24 h), and on Check for updates.
     One GET of `CHANNEL.json` and its `.minisig` per channel read; beta reads stable too. A 404 on a channel's
     manifest means it has no release yet, not a failed check: beta then falls back to stable's.
   - Settings (serde, JSON schema): `mode` (download, notify, off), `channel` (stable, beta), `check_interval`,
-    `keep_releases`, `download_max` (512 MiB), connect, manifest and stall timeouts.
+    `keep_releases`, `download_max` (512 MiB), connect, manifest and stall timeouts, `retries_max`, `retry_wait`.
   - Replay: the serial per channel sits in `ROOT/updates.json`, written atomically under a lock; a lower one is
     refused across restarts. A malformed file is an error, not a fresh start.
-  - Download over rustls (ring, WebPki roots; plain HTTP only to loopback, never redirected) into
-    `ROOT/downloads/`, through `PayloadCheck` chunk by chunk, with progress; then unpack into a new release
+  - Download over rustls (ring, WebPki roots; plain HTTP only to loopback, redirected only
+    there) into `ROOT/downloads/`, through `PayloadCheck` chunk by chunk, with progress; then unpack into a new release
     folder, switch (the new release starts on trial), prune and, on Linux, `place`. A failure changes nothing
-    that runs; the part file goes. Releases in `failed`, kept already or not newer are not fetched.
+    that runs; the part file stays to go on from (CHR-71). Releases in `failed`, kept already or not newer are not fetched.
   - `mark_good` of the good release puts its launcher (`Config::launcher_file`) in place of the one in the install's
     root, so on Windows a fix of the launcher arrives with an update. A release on trial leaves it.
   - `detect` tells a managed install by the program's path; a development build or a distribution's package
@@ -3782,6 +3787,28 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     signature, short, broken off, oversized and altered bodies, a release over `download_max`, a replay after a
     restart, a failed trial release, beta against stable, a channel with no manifest yet, switch and a failed
     self-check, a build without keys (no request, switch works), a development build.
+- ✅ **CHR-71 update-resume**: a person's switch wins over a download, a broken download goes on where it was, and the
+  bar and menu say what happens to the newest release. On CHR-51 and CHR-9.
+  - Choice: a switch to anything but the newest release is kept in `ROOT/choice.json`. Newer releases are then
+    downloaded, added and offered ("0.36.1 is ready", Switch), never switched to, across restarts. It ends with a
+    switch to the newest or Follow updates. Launchers and apps of older releases ignore the file, so an older app
+    that runs still updates by its own rules. An unreadable file holds until the person chooses.
+  - Resume: a download that ends early keeps `downloads/ID-SIZE-SHA256.part`; files of any other name are swept and
+    links are removed, never followed. The kept bytes go through `PayloadCheck` again, then a Range request asks for
+    the rest. Only 206 with the exact Content-Range is gone on with, else it begins again from 0. A resumed file with
+    a wrong SHA-256 is dropped and downloaded once more. Redirects are followed hop by hop, each with the Range
+    header: HTTPS to HTTPS, loopback to loopback.
+  - After a network error or a 5xx answer it goes on by itself, `retries_max` (5) times, 5 s to 21 min apart; the
+    count starts anew once another MiB arrived. After that the next check goes on.
+  - Pause keeps what arrived and holds until Resume or Download now, across restarts (`choice.json`).
+  - Shown: speed over 10 s and a coarse time left, changed once a second in a space that keeps its width; stalled
+    after 5 s without a byte; the wait before the next try. The newest release has a row in the menu: "downloads in
+    20 s", "downloading 12 %", "paused", "failed its trial here"; a kept one says "newest, ready" in its own row.
+    A quit asks nothing for a download.
+  - Code: `ve_self_update/src/` (`choice.rs`, `stored.rs`, `pace.rs`, `fetch.rs`, `worker/mod.rs`, `worker/part.rs`,
+    `worker/show.rs`), `ve_release/src/view.rs` (`Newest`, `Fate`, `Line`), `Layout::switch_if`,
+    `ve_update/src/progress.rs`. Tests: `ve_self_update/tests/it/choice.rs` and `resume.rs` on the loopback fixture,
+    `ve_update/tests/it/progress.rs` (snapshots `update_menu_*`), unit tests per module.
 - ✅ **CHR-52 release-manifest-cli**: `ve_release_cli` (bin `ve-release`), the owner's and a release workflow's CLI
   on `ve_release::manifest`. `ve-release manifest --app --channel --version --commit --serial --base-url
   [--notes-url] [--published] [--launcher-version] [--out] TARGET=FILE...` measures and hashes each built package

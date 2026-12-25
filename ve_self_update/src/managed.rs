@@ -12,7 +12,7 @@ use ve_release::unpack::Limits;
 use ve_release::view::{Releases, Running, View};
 
 use crate::settings::Settings;
-use crate::worker::{Command, Shared, Worker};
+use crate::worker::{Command, Event, Shared, Worker};
 
 /// The folder of kept releases under an install's root, as `ve_release::layout` names it.
 const RELEASES: &str = "releases";
@@ -157,12 +157,15 @@ pub fn detect(exe: &Path, program: &str) -> Install {
 ///
 /// - Checks at the start (after `start_delay`) and every `check_interval`, and when a person asks; with mode
 ///   `download` it downloads, verifies, unpacks and switches to a newer release, which Restart then runs.
-/// - Every file and network step runs on the updater's thread. The UI only reads the last [`View`] and sends
+/// - Every file and network step runs on the updater's threads. The UI only reads the last [`View`] and sends
 ///   commands without waiting, so no network, a slow link or a hanging server never delays or blocks the app.
-/// - Dropping it stops the thread at its next look and never waits for it.
+/// - A switch takes effect at once, also while a download runs. One to an older release holds: newer releases are
+///   still downloaded, but wait for a switch or [`Releases::follow`], across restarts too.
+/// - A download that broke off or was stopped goes on where it was, after a restart too.
+/// - Dropping it stops the threads at their next look and never waits for them: a quit needs no question.
 pub struct SelfManaged {
     shared: Arc<Shared>,
-    commands: Option<SyncSender<Command>>,
+    commands: Option<SyncSender<Event>>,
     layout: Option<Layout>,
     launcher: Option<PathBuf>,
 }
@@ -218,6 +221,7 @@ impl SelfManaged {
             source,
             settings,
             Arc::clone(&shared),
+            tx.clone(),
         );
         let spawned = thread::Builder::new()
             .name("ve_self_update".to_owned())
@@ -247,7 +251,8 @@ impl SelfManaged {
         self.send(Command::Fail(why.to_owned()));
     }
 
-    /// Takes new settings: mode, channel, interval and the rest apply from the next check on.
+    /// Takes new settings. Off ends a check and a download, another channel ends them and checks that one, and what
+    /// arrived is kept; the rest applies from the next check or try on.
     pub fn set_settings(&self, settings: Settings) {
         self.send(Command::Settings(Box::new(settings)));
     }
@@ -256,7 +261,7 @@ impl SelfManaged {
         let Some(tx) = &self.commands else {
             return;
         };
-        match tx.try_send(command) {
+        match tx.try_send(Event::Ask(command)) {
             Ok(()) => {}
             Err(TrySendError::Full(_)) => self.shared.edit(|v| {
                 v.problem = Some("The updater is busy; try again in a moment.".to_owned());
@@ -273,6 +278,10 @@ impl Drop for SelfManaged {
         self.shared
             .stop
             .store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(tx) = &self.commands {
+            // wakes the thread; a full channel keeps it awake as it is, and it looks at the flag each time
+            tx.try_send(Event::Quit).ok();
+        }
     }
 }
 
@@ -308,6 +317,14 @@ impl Releases for SelfManaged {
 
     fn download(&self) {
         self.send(Command::Download);
+    }
+
+    fn pause(&self) {
+        self.send(Command::Pause);
+    }
+
+    fn follow(&self) {
+        self.send(Command::Follow);
     }
 }
 
