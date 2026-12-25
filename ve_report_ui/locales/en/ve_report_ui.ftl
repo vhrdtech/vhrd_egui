@@ -12,6 +12,8 @@ words = What happened
 words-title = Title
 words-text = Your words
 words-hint = What did you do, what did you expect, what came instead?
+# $by is who filled the text in: an agent's name.
+words-by = Written by { $by }. Change it as you like.
 hidden-characters = It has characters that do not show. With them made visible:
 picture = Picture
 versions = Versions
@@ -61,6 +63,7 @@ way-off = Off: { $why }
 off-no-inbox = there is no inbox for private reports yet. Save the file or open an issue.
 off-browser = a browser cannot send it there. Save the file or open an issue.
 off-drawing = the picture is still being drawn. Wait for it or switch the picture off.
+off-changed = the report changed just now. Read it again; the button comes back in 2 seconds.
 off-nothing = nothing is in the report. Switch a part on.
 
 ## What came of it.

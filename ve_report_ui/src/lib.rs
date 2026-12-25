@@ -3,6 +3,7 @@
 //! - [`Draft`]: the report while the person looks at it. Every part has its switch and is shown to its last line; a click
 //!   takes a log line out. [`Draft::show`] gives a [`Request`] when the person presses a button, and what it carries is
 //!   packed from the very data on the screen.
+//! - [`Draft::fill`]: words an agent wrote, marked as its own until the person changes them. It presses no button.
 //! - [`Ways`]: the issue, the private send and the file, each on or [`Off`] with its reason.
 //! - [`Outside`]: a report somebody else made, read only and as plain text.
 //!
@@ -32,7 +33,9 @@ mod picture;
 mod rows;
 mod sending;
 mod ways;
+mod words;
 
 pub use draft::{CONTACT, Draft, PICTURE, PictureSwitch, PictureWanted, VERSIONS, WORDS};
 pub use outside::Outside;
 pub use ways::{Off, Request, Ways};
+pub use words::{Filled, FilledBox};

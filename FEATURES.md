@@ -314,6 +314,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Three ways out side by side: a GitHub issue, a private send, a file. Each gives a `Request` with the report packed
     from what is shown; the app carries it out. A way that is off says why below it and in its tooltip.
   - `Draft::send` sends on a thread, once; the window shows the receipt, or the failure with what to do.
+  - `Draft::fill`: words of an agent in named boxes, each marked with who wrote it. A text the person changed stays.
+    After a change nothing leaves until it was on the screen for 2 s.
   - `Outside`: a report from a stranger, read only: plain text without links, hidden characters visible, version and
     time as claims.
   - In a browser the private way is always off.

@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_report_ui`: `Draft::fill` takes words an agent wrote and marks them; what the person changed stays (PLT-27).
 - `ve_widget`: `Widget::close_asked` lets a widget take its closing over, to ask first (WID-25).
 - `ve_native::run_native`: on Wayland every window goes on while another one is hidden (PLT-24).
 - `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
@@ -54,6 +55,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_picture`: a lasso the person draws around anything in any window of the app (PIC-2).
 - `ve_picture`: `arm_tool` draws a rectangle, a lasso or a stroke once; `beside` places its menu (PIC-3).
 - `ve_picture`: `Drawing::join` shares the armed tool between windows with an egui context each (PIC-3).
+- `ve_picture`: `Region::path` gives back the tool and the points of an area (PIC-4).
 - `ve_picture`: `tell` lets a widget say what it holds, `ask_about` asks the widgets of an area (PIC-4).
 - `ve_picture`: `Shot::picture_without` blanks what is private, by default terminals and what nobody told about (PIC-4).
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
