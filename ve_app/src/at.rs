@@ -1,7 +1,7 @@
 //! Opening a widget at another one's tile (WID-23): what an agent opens lands beside the agent, not across the page.
 
 use egui_tiles::{Linear, LinearDir, Tile, TileId};
-use ve_frame::{FrameState, SlotId, ViewportSlot};
+use ve_frame::{FrameState, Slot, SlotId, ViewportSlot};
 use ve_widget::Widget;
 
 use crate::body;
@@ -18,6 +18,18 @@ pub enum At {
     Side(Side, f32),
 }
 
+impl At {
+    /// Refuses a share that hides a tile.
+    pub(crate) fn check(self) {
+        if let Self::Side(_, share) = self {
+            assert!(
+                share > 0.0 && share < 1.0,
+                "a share of the tile, both visible: {share}"
+            );
+        }
+    }
+}
+
 /// A widget left for another OS window, and where that one puts it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Ask {
@@ -25,15 +37,15 @@ pub(crate) struct Ask {
     pub(crate) at: At,
 }
 
-/// Opens `widget`, which `init` readies, in `desk` at the tile of the first widget that `matches`; gives it back as it was
-/// when there is no such tile. In a window that runs by itself, that window readies and opens it, on its next frame.
+/// Opens `widget`, which `init` readies, in `desk` at the tile of the widget that `is_beside`; gives it back as it was when
+/// there is no such tile. In a window that runs by itself, that window readies and opens it, on its next frame.
 pub(crate) fn open_at_in(
     desk: &mut Desk,
     (mut widget, init): (Box<dyn Widget>, impl FnOnce(&mut dyn Widget)),
-    matches: impl Fn(&dyn Widget) -> bool,
+    is_beside: impl Fn(&Slot<Box<dyn Widget>>) -> bool,
     at: At,
 ) -> Result<(), Box<dyn Widget>> {
-    let found = desk.slots().find(|s| matches(s.widget.as_ref()));
+    let found = desk.slots().find(|s| is_beside(s));
     let Some((beside, placement)) = found.map(|s| (s.id, s.frame.placement)) else {
         return Err(widget);
     };

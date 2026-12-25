@@ -533,16 +533,38 @@ impl Shell {
         matches: impl Fn(&dyn Widget) -> bool,
         at: At,
     ) -> Result<(), Box<dyn Widget>> {
-        if let At::Side(_, share) = at {
-            assert!(
-                share > 0.0 && share < 1.0,
-                "a share of the tile, both visible: {share}"
-            );
-        }
+        at.check();
         let cx = self.cx.clone();
         let init = |widget: &mut dyn Widget| widget.init(&cx);
         let desk = self.desk();
-        at::open_at_in(desk, (widget, init), matches, at)?;
+        at::open_at_in(desk, (widget, init), |s| matches(s.widget.as_ref()), at)?;
+        desk.refresh();
+        Ok(())
+    }
+
+    /// [`Self::open_widget_at`] the very tile `beside`, on its desk and page whichever is shown (WID-27).
+    ///
+    /// # Errors
+    ///
+    /// Gives `widget` back, not initialised, when that tile closed, floats or is alone in its OS window.
+    ///
+    /// # Panics
+    ///
+    /// When the share of [`At::Side`] is not between 0 and 1.
+    pub fn open_widget_by(
+        &mut self,
+        widget: Box<dyn Widget>,
+        beside: TileKey,
+        at: At,
+    ) -> Result<(), Box<dyn Widget>> {
+        at.check();
+        let cx = self.cx.clone();
+        let init = |widget: &mut dyn Widget| widget.init(&cx);
+        let mut desks = self.state.desks.iter_mut();
+        let Some(desk) = desks.find(|desk| desk.serial == beside.desk) else {
+            return Err(widget);
+        };
+        at::open_at_in(desk, (widget, init), |s| s.id == beside.slot, at)?;
         desk.refresh();
         Ok(())
     }

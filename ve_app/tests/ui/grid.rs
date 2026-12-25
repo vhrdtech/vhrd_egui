@@ -4,7 +4,7 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_app::prelude::*;
-use ve_app::{Grid, Layout, Node};
+use ve_app::{At, Grid, Layout, Node, Side};
 use ve_frame::{SlotId, ViewportSlot};
 
 /// A line of text to type in; its text field has no id of its own.
@@ -143,4 +143,31 @@ fn a_widget_gets_a_window_of_its_own_and_comes_back() {
     let after = h.state().grids("", "");
     assert_eq!(after.len(), 1, "its window closed");
     assert_eq!(after[0].root, before[0].root);
+}
+
+#[test]
+fn a_widget_opens_by_the_tile_of_a_key_behind_another_desk() {
+    let mut h = harness();
+    let named = |name: &str| {
+        let Layout::Widget(widget) = note(name) else {
+            unreachable!("a note is a widget")
+        };
+        widget
+    };
+    let key = h.state().tile("", "", SlotId(1)).expect("shown");
+    h.state_mut().show_owner("other");
+    h.run();
+    let at = At::Side(Side::Bottom, 0.25);
+    assert!(h.state_mut().open_widget_by(named("c"), key, at).is_ok());
+    h.run();
+    let root = h.state().grids("", "")[0].root.clone();
+    let below = Node::Vertical(vec![(0.75, tile(&[1])), (0.25, tile(&[2]))]);
+    assert_eq!(
+        root,
+        Some(Node::Horizontal(vec![(1.0, tile(&[0])), (1.0, below)]))
+    );
+
+    h.state_mut().close_owner("");
+    let refused = h.state_mut().open_widget_by(named("d"), key, At::Tab);
+    assert!(refused.is_err(), "its desk is gone");
 }
