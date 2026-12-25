@@ -2,6 +2,8 @@
 //! downloads, verifies and offers Restart; no network, a server that never answers, a bad signature, a short,
 //! oversized or altered body and a replay leave the running release untouched.
 
+mod choice;
+mod resume;
 mod server;
 mod support;
 
@@ -178,7 +180,7 @@ fn a_server_that_never_answers_neither_blocks_nor_changes_anything() {
 }
 
 #[test]
-fn a_download_that_stalls_fails_and_leaves_nothing_behind() {
+fn a_download_that_never_answers_fails_and_leaves_nothing_behind() {
     let f = Fixture::new();
     let payload = archive("0.28.0");
     let m = manifest(&f.server, Channel::Stable, 41, "0.28.0", &payload);
@@ -202,6 +204,17 @@ fn refused(
     payload_reply: Reply,
     word: &str,
 ) {
+    refused_keeping(f, m, key_is_stranger, payload_reply, (word, 0));
+}
+
+/// [`refused`], with `kept` part files left to go on from.
+fn refused_keeping(
+    f: &Fixture,
+    m: &ve_release::manifest::Manifest,
+    key_is_stranger: bool,
+    payload_reply: Reply,
+    (word, kept): (&str, usize),
+) {
     let key = if key_is_stranger {
         &f.keys.stranger
     } else {
@@ -214,7 +227,7 @@ fn refused(
     let reason = failed(&v).unwrap_or_else(|| panic!("refused: {v:#?}"));
     assert!(reason.contains(word), "{word:?} in {reason:?}");
     assert_eq!(f.snapshot(), before);
-    assert!(f.leftovers().is_empty(), "{:?}", f.leftovers());
+    assert_eq!(f.leftovers().len(), kept, "{:?}", f.leftovers());
     assert_eq!(v.newer(), None, "no Restart");
 }
 
@@ -233,7 +246,7 @@ fn a_short_body_is_refused() {
     let payload = archive("0.28.0");
     let m = manifest(&f.server, Channel::Stable, 41, "0.28.0", &payload);
     let short = payload.get(..payload.len() / 2).expect("half").to_vec();
-    refused(&f, &m, false, Reply::Body(short), "does not match");
+    refused_keeping(&f, &m, false, Reply::Body(short), ("does not match", 1));
 }
 
 #[test]
@@ -242,7 +255,7 @@ fn a_body_that_breaks_off_is_refused() {
     let payload = archive("0.28.0");
     let m = manifest(&f.server, Channel::Stable, 41, "0.28.0", &payload);
     let half = payload.get(..payload.len() / 2).expect("half").to_vec();
-    refused(
+    refused_keeping(
         &f,
         &m,
         false,
@@ -250,7 +263,7 @@ fn a_body_that_breaks_off_is_refused() {
             len: payload.len(),
             body: half,
         },
-        "could not be read to its end",
+        ("could not be read to its end", 1),
     );
 }
 

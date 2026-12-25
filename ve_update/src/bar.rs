@@ -1,10 +1,11 @@
 //! The bar: the running version and its menu of kept releases, or a newer installed release with Restart.
 
-use egui::{Button, Id, ProgressBar, Response, RichText, Ui};
-use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};
+use egui::{Button, Id, Response, RichText, Ui};
+use ve_release::view::{Fate, Release, Releases, Running, Tone, UpdateState, Updates, View};
 use ve_theme::Tokens;
 
 use crate::crash::CrashNotice;
+use crate::progress;
 use crate::relaunch::Relaunch;
 
 /// The Restart button's text.
@@ -17,8 +18,6 @@ pub const CHECK: &str = "Check for updates";
 pub const DOWNLOAD: &str = "Download";
 /// How long "Up to date" stays in the bar after a check a person asked for, in seconds.
 pub(crate) const UP_TO_DATE_SHOWN: i64 = 10;
-/// The width of the download's progress bar, in points.
-const PROGRESS_WIDTH: f32 = 96.0;
 /// The confirm step's buttons: the safe one stands out.
 const KEEP_RUNNING: &str = "Keep running";
 const RESTART_ANYWAY: &str = "Restart anyway";
@@ -26,7 +25,8 @@ const RESTART_ANYWAY: &str = "Restart anyway";
 /// The update bar of a native app, for its title or status bar (CHR-9).
 ///
 /// The running version, whose menu lists the kept releases with [`SWITCH`]; once the installed release is not the
-/// running one, "New version installed: VERSION (commit, age)" and [`RESTART`]. Restart plans a [`Relaunch`] and
+/// running one, "New version installed: VERSION (commit, age)", or "Switched to VERSION" after a way back, and
+/// [`RESTART`]. A download shows its speed and time left, with [`PAUSE`](crate::PAUSE). Restart plans a [`Relaunch`] and
 /// closes the window; while [`UpdateBar::busy`] says why, it asks first.
 ///
 /// ```no_run
@@ -121,6 +121,7 @@ impl<'a> UpdateBar<'a> {
         }
         if let Some(updates) = &view.updates {
             self.updates(ui, updates, now);
+            progress::ready(ui, self.releases, updates);
         }
         if let Some(w) = &view.working {
             ui.spinner();
@@ -148,6 +149,16 @@ impl<'a> UpdateBar<'a> {
     /// The installed release that does not run yet, and Restart.
     fn newer(&self, ui: &mut Ui, view: &View, newer: &Release, now: i64) {
         if self.compact {
+            if view.went_back() {
+                ui.label(
+                    RichText::new(format!("Switched to {}", newer.version))
+                        .color(Tokens::of_ui(ui).colors.status.info.solid),
+                )
+                .on_hover_text(format!(
+                    "{} is installed. {RESTART} runs it.",
+                    newer.label()
+                ));
+            }
             self.restart_button(ui, view, newer);
             return;
         }
@@ -168,9 +179,16 @@ impl<'a> UpdateBar<'a> {
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
-                        RichText::new(format!("New version installed: {}{age}", newer.label()))
-                            .color(ramp.solid),
-                    );
+                        RichText::new(if view.went_back() {
+                            format!("Switched to {}", newer.label())
+                        } else {
+                            format!("New version installed: {}{age}", newer.label())
+                        })
+                        .color(ramp.solid),
+                    )
+                    .on_hover_text(format!(
+                        "{RESTART} runs it; until then this window stays as it is."
+                    ));
                     self.restart_button(ui, view, newer);
                 });
             });
@@ -227,47 +245,25 @@ impl<'a> UpdateBar<'a> {
                 };
                 ui.label(RichText::new(text).color(tokens.colors.status.info.solid));
                 let b = ui.button(DOWNLOAD).on_hover_text(format!(
-                    "Downloads {}, checks its signature, then offers {RESTART}.",
-                    ve_basics::trim::bytes_text(*size)
+                    "Downloads {}, checks its signature, then offers {}.",
+                    ve_basics::trim::bytes_text(*size),
+                    if updates.held.is_some() {
+                        "the switch to it"
+                    } else {
+                        RESTART
+                    }
                 ));
                 if b.clicked() {
                     self.releases.download();
                 }
             }
-            UpdateState::Downloading {
-                version,
-                done,
-                total,
-            } => {
-                ui.label(RichText::new(format!("Downloading {version}")).weak());
-                #[expect(
-                    clippy::cast_precision_loss,
-                    reason = "a fraction for a progress bar; exact to far beyond any download"
-                )]
-                let fraction = if *total == 0 {
-                    0.0
-                } else {
-                    (*done as f32 / *total as f32).clamp(0.0, 1.0)
-                };
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    clippy::cast_sign_loss,
-                    reason = "a fraction in 0..=1 times 100"
-                )]
-                let percent = (fraction * 100.0).floor() as u32;
-                let hover = format!(
-                    "{} of {}",
-                    ve_basics::trim::bytes_text(*done),
-                    ve_basics::trim::bytes_text(*total)
+            UpdateState::Downloading { .. } | UpdateState::Paused { .. } => {
+                progress::download(
+                    ui,
+                    self.releases,
+                    &updates.state,
+                    (self.id.with("download"), now),
                 );
-                ui.add(
-                    ProgressBar::new(fraction)
-                        .desired_width(PROGRESS_WIDTH)
-                        .fill(tokens.colors.status.info.line),
-                )
-                .on_hover_text(&hover);
-                ui.label(RichText::new(format!("{percent}%")).weak())
-                    .on_hover_text(hover);
             }
             UpdateState::Verifying { version } => {
                 ui.spinner();
@@ -358,8 +354,17 @@ pub(crate) fn menu(ui: &mut Ui, releases: &dyn Releases, view: &View, now: i64) 
     let tokens = Tokens::of_ui(ui);
     ui.set_min_width(320.0);
     if let Some(updates) = &view.updates {
+        if progress::counts_seconds(updates, now) {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs(1));
+        }
         update_check(ui, releases, updates, now);
+        if let Some(id) = &updates.held {
+            let chosen = view.release(id).map_or_else(|| id.clone(), Release::label);
+            progress::held(ui, releases, updates, &chosen);
+        }
         ui.separator();
+        progress::newest_row(ui, releases, updates, now);
     }
     if view.releases.is_empty() {
         ui.label(RichText::new("No kept releases: this build was not installed.").weak());
@@ -377,6 +382,11 @@ pub(crate) fn menu(ui: &mut Ui, releases: &dyn Releases, view: &View, now: i64) 
                 if on {
                     ui.label(RichText::new(word).color(tokens.colors.accent));
                 }
+            }
+            let newest = view.updates.as_ref().and_then(|u| u.newest.as_ref());
+            if newest.is_some_and(|n| matches!(&n.fate, Fate::Ready(id) if *id == r.id)) {
+                ui.label(RichText::new("newest, ready").color(tokens.colors.good))
+                    .on_hover_text(progress::ready_hover());
             }
         });
         if let Some(note) = &r.note {

@@ -91,6 +91,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_report_ui`: `Outside` shows a report from a stranger read only, as plain text without links (PLT-27).
 - `ve-release sign` downloads four files at once, each with a bar: amount, speed and time left (CHR-56).
 - `ve-release sign` keeps finished downloads in the user's cache folder until the release is published (CHR-56).
+- `ve_self_update`: a stopped or broken download goes on where it was, after a restart too (CHR-71).
+- `ve_self_update`: `Settings::retries_max` and `retry_wait` space the tries after a network error (CHR-71).
+- `ve_self_update`: a switch to an older release holds; newer ones are downloaded and offered, not installed (CHR-71).
+- `ve_update`: Pause and Resume for a download, which shows its speed, time left and a stalled line (CHR-71).
+- `ve_update`: the menu lists the newest release and what happens to it, with Download now (CHR-71).
+- `ve_release`: `Releases::pause` and `follow`, `Updates::newest` and `held`, `View::went_back`, `Layout::switch_if` (CHR-71).
 - `ve-release sign --web-host` also puts the release's web build on its site; a failure there leaves the release good (CHR-70).
 - `ve-release web-publish` moves a site to a published version, newer or older, and goes on after a broken upload (CHR-70).
 - A site takes only the web build of a signed release, built from the commit its signed manifest names (CHR-70).
@@ -147,6 +153,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_basics::actions::Focus` gains `Grab` (CHR-69).
 - `ve_basics`: a key's release and repeats go where its press went, also when the focus moves meanwhile (CHR-69).
 - `ve_theme`: F10, Alt+letter and the side panels' Ctrl+B stay with a focused widget that grabs them (CHR-69).
+- **Breaking:** `ve_release`: `Updates` has `newest` and `held`, `UpdateState::Downloading` has `line`; `Paused` is new (CHR-71).
+- **Breaking:** `ve_self_update`: `FetchError::Status` and `UpdateError::Thread` are new variants (CHR-71).
+- `ve_self_update`: Off ends a running download; another channel is checked at once (CHR-71).
 
 ### Fixed
 
@@ -173,6 +182,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_os`: a window on a monitor Hyprland does not name no longer makes the app count as hidden (OS-5).
 - `ve_os`: dropping the last `Hyprland` no longer waits for its thread (OS-5).
 - `ve_picture`: a password in a scaled or moved layer is blanked where it is on the screen (PIC-1).
+- `ve_self_update`: a switch during a download takes effect at once and is not lost on quit (CHR-71).
+- `ve_update` builds without another crate that turns on the `icons` feature of `ve_theme` (CHR-60).
 
 ## [0.82.0] - 2026-12-23
 

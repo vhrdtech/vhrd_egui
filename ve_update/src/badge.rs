@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use egui::{Context, Id, Rect, RichText, Ui, UiBuilder, vec2};
-use ve_release::view::{Releases, Running, UpdateState, View};
+use ve_release::view::{Fate, Releases, Running, UpdateState, View};
 use ve_theme::topbar::BadgeExtra;
 
 use crate::bar::{UP_TO_DATE_SHOWN, UpdateBar, menu};
@@ -25,9 +25,10 @@ const BESIDE_FIRST_PX: f32 = 120.0;
 /// - the channel the update check reads after the version ("0.28.1 · beta");
 /// - a mark once a newer release is installed, with "New version VERSION installed" first in the badge's hover;
 /// - beside the badge, what asks for attention: [`RESTART`](crate::RESTART), the download's progress,
-///   [`DOWNLOAD`](crate::DOWNLOAD), a failed check, a switch at work, the crash notice, and Restart's question
+///   with [`PAUSE`](crate::PAUSE), [`DOWNLOAD`](crate::DOWNLOAD), a newer release that waits for a switch, a failed check, a switch at work, the crash notice, and Restart's question
 ///   while [`UpdateBadge::busy`] says why;
-/// - first in the app menu: [`CHECK`](crate::CHECK), the last check, and every kept release with
+/// - first in the app menu: [`CHECK`](crate::CHECK), the last check, the newest release and what happens to it, and
+///   every kept release with
 ///   [`SWITCH`](crate::SWITCH).
 ///
 /// ```no_run
@@ -84,11 +85,12 @@ impl<'a> UpdateBadge<'a> {
             extra = extra.tag(u.channel.name());
         }
         if let Some(newer) = view.newer() {
-            extra = extra.mark(format!(
-                "New version {} installed: {} starts it.",
-                newer.label(),
-                crate::RESTART
-            ));
+            let what = if view.went_back() {
+                format!("Switched to {}", newer.label())
+            } else {
+                format!("New version {} installed", newer.label())
+            };
+            extra = extra.mark(format!("{what}: {} starts it.", crate::RESTART));
         }
         let bar = self.bar;
         if self.shows_beside(ctx, &view, now) {
@@ -125,10 +127,17 @@ impl<'a> UpdateBadge<'a> {
             UpdateState::Checking { manual: true }
             | UpdateState::Available { .. }
             | UpdateState::Downloading { .. }
+            | UpdateState::Paused { .. }
             | UpdateState::Verifying { .. }
             | UpdateState::Failed { .. } => true,
         });
+        let ready = view
+            .updates
+            .as_ref()
+            .and_then(|u| u.newest.as_ref())
+            .is_some_and(|n| matches!(n.fate, Fate::Ready(_)));
         asking
+            || ready
             || self.bar.crash.is_some()
             || view.newer().is_some()
             || check

@@ -150,7 +150,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   own display, read by a thread of its own (`wayland.rs`). Its one unsafe call shares that display; one of the
   crates with unsafe code.
 - `ve_update/` — the update bar (`UpdateBar` in `bar.rs`): Restart into a newer installed release, the kept releases to
-  switch to; its data from `ve_release::view::Releases`, the restart in `relaunch.rs` (`Relaunch`, `Placement`), the
+  switch to, a download's progress (`progress.rs`); its data from `ve_release::view::Releases`, the restart in `relaunch.rs` (`Relaunch`, `Placement`), the
   crash notice in `crash.rs`. Not a web crate (processes, files).
 - `ve_release/` — the app's own updater, no egui: the signed release manifest and its check (`manifest/`: schema and
   `check` in `mod.rs`, the two keys in `keys.rs`, `PayloadCheck` in `payload.rs`), the archive unpack (`unpack.rs`),
@@ -168,9 +168,10 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   the console and Windows calls in `windows.rs`; a crate with unsafe code), the release's side (`launched.rs`).
   `ve_launch_fixture/` is its test-only launcher and fake release with the integration tests (unsafe allowed, it
   never ships), run on Windows by `.github/workflows/windows.yml`.
-- `ve_self_update/` — the background updater (`SelfManaged` in `managed.rs`, the update bar's source): the thread in
-  `worker/` (check, download, switch in `update.rs`), HTTPS in `fetch.rs`, the serial per channel in `record.rs`,
-  `schedule.rs`, `settings.rs`; `tests/it/` on a loopback HTTP fixture. Not a web crate. It builds C: ring, rustls'
+- `ve_self_update/` — the background updater (`SelfManaged` in `managed.rs`, the update bar's source): the state
+  machine in `worker/` (the threads of a check and a download in `update.rs`, part files in `part.rs`), HTTPS in
+  `fetch.rs`, the serial per channel in `record.rs`, a person's choice in `choice.rs`, `pace.rs`, `schedule.rs`,
+  `settings.rs`; `tests/it/` on a loopback HTTP fixture. Not a web crate. It builds C: ring, rustls'
   crypto (the provider with post-quantum key exchange, aws-lc-rs, needs cmake and more C; trust rests on minisign).
 - `ve_settings/` — typed layered settings on the settings panel: `Layered` (`layered.rs`) makes a row per entry of
   vhrd_cli's `vc_settings` (value, origin, problem, Reset, why a later layer fixes it), the control per value in

@@ -12,8 +12,8 @@ use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_basics::{BADGE_HOVER, BuildInfo};
 use ve_theme::topbar::{Brand, Desktop, TopBar, TopBarSettings};
 use ve_update::{
-    CHECK, CRASH_NOTE, Channel, CrashNotice, DISMISS, DOWNLOAD, REOPEN, REPORT, RESTART, Relaunch,
-    Running, SWITCH, UpdateBadge, UpdateState, View,
+    CHECK, CRASH_NOTE, Channel, CrashNotice, DISMISS, DOWNLOAD, Line, REOPEN, REPORT, RESTART,
+    Relaunch, Running, SWITCH, SWITCH_NEWEST, UpdateBadge, UpdateState, View,
 };
 
 use super::{BUSY, Fake, HOUR, NOW, PROGRAM, checking, fake, view};
@@ -171,11 +171,15 @@ fn the_check_shows_beside_the_badge_in_each_state() {
         version: "0.4.3".to_owned(),
         done: 12 << 20,
         total: 31 << 20,
+        line: Line::Moving {
+            bytes_per_s: 25 << 10,
+            left_s: 780,
+        },
     };
     let f = fake(checking(downloading, 60));
     let mut h = harness(&f, &Relaunch::new(), &quiet());
     h.get_by_label("Downloading 0.4.3");
-    h.get_by_label("38%");
+    h.get_by_label("38 % · 25 KiB/s · about 15 min left");
     row(&mut h, "downloading", &mut results);
 
     let failed = UpdateState::Failed {
@@ -187,6 +191,20 @@ fn the_check_shows_beside_the_badge_in_each_state() {
     h.run();
     h.get_by_label_contains("Update failed: the manifest's signature is not valid.");
     row(&mut h, "failed", &mut results);
+}
+
+#[test]
+fn a_switch_back_shows_as_taken_beside_the_badge() {
+    let mut results = SnapshotResults::new();
+    let f = fake(crate::progress::chosen());
+    let mut h = harness(&f, &Relaunch::new(), &quiet());
+    h.get_by_label("Switched to 0.4.0");
+    h.get_by_label(RESTART);
+    h.get_by_label("0.4.2 is ready");
+    h.get_by_label(SWITCH_NEWEST).click();
+    h.run();
+    assert_eq!(*f.switched.borrow(), ["c"]);
+    row(&mut h, "chosen", &mut results);
 }
 
 #[test]

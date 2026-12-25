@@ -78,8 +78,13 @@ pub struct Settings {
     pub connect_timeout: Secs,
     /// Seconds the whole fetch of a manifest may take
     pub manifest_timeout: Secs,
-    /// Seconds a download may go without a byte before it is given up
+    /// Seconds a download may go without a byte before its connection is given up
     pub stall_timeout: Secs,
+    /// Times a download that broke off goes on by itself before it waits for the next check; counted anew once
+    /// another MiB arrived
+    pub retries_max: u32,
+    /// Seconds before the first of these tries; each next wait is 4 times as long, an hour at most
+    pub retry_wait: Secs,
 }
 
 /// Hours between checks by default.
@@ -100,11 +105,24 @@ impl Default for Settings {
             connect_timeout: Secs(10),
             manifest_timeout: Secs(30),
             stall_timeout: Secs(30),
+            retries_max: 5,
+            retry_wait: Secs(5),
         }
     }
 }
 
+/// The longest wait before a download goes on by itself.
+const RETRY_WAIT_MAX: Duration = Duration::from_secs(3600);
+
 impl Settings {
+    /// The wait before try `retry` of a broken download, the first one 0.
+    pub(crate) fn wait_before(&self, retry: u32) -> Duration {
+        self.retry_wait
+            .duration()
+            .saturating_mul(4u32.saturating_pow(retry))
+            .min(RETRY_WAIT_MAX)
+    }
+
     /// What a check does and sends, in the words of the update bar's menu.
     pub fn about(&self) -> String {
         if self.mode == Mode::Off {
@@ -146,6 +164,14 @@ mod tests {
             serde_json::from_str::<Settings>(r#"{ "check_interval": 0 }"#).is_err(),
             "no check interval of zero"
         );
+    }
+
+    #[test]
+    fn the_waits_between_tries_grow_and_end_at_an_hour() {
+        let s = Settings::default();
+        let waits: Vec<u64> = (0..6).map(|n| s.wait_before(n).as_secs()).collect();
+        assert_eq!(waits, [5, 20, 80, 320, 1280, 3600]);
+        assert_eq!(s.wait_before(u32::MAX), RETRY_WAIT_MAX);
     }
 
     #[test]
