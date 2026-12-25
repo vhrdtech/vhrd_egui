@@ -547,6 +547,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - `Shell::hands`: whether the person holds the pointer down or types in a tile, in any window of the desk.
   - A tile's contents have the same ids wherever it goes, so the keyboard focus and scrolling stay when it moves.
   - `Open::tile` and `drawn_tile` name a tile by a key that stays the same while its widget is open, in any window.
+  - `clicked_header` tells a widget that its header, a tab in a tile, was clicked: one of several of its kind turns active.
   - `Shell::open_widget_by` opens a widget at the tile of a key, whichever desk and page is shown.
   - `ve_frame::Dock::place` puts a widget into any window, also under a number nobody has.
   - Code: `ve_app/src/grid.rs`, `ve_app/src/windows.rs` (`MainShare::set`). Tests: `ve_app/tests/ui/grid.rs`,

@@ -79,7 +79,7 @@ pub use frame::{
 pub use ghost::ghost_slot;
 pub use hex::{HexFace, SideItem, Wing};
 pub use icon::TitleIcon;
-pub use key::{TileKey, drawn_tile, note_drawn};
+pub use key::{TileKey, clicked_header, drawn_tile, note_drawn, note_header};
 pub use menu::{Moves, NO_REMOTE, tidy_ui};
 pub use remote::{Machine, Parcel, Remote};
 pub use size::{

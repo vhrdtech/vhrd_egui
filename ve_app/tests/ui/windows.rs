@@ -51,6 +51,11 @@ fn tile_id(name: &str) -> egui::Id {
     egui::Id::new(("pad tile", name))
 }
 
+/// Where a pad notes that its header was clicked.
+fn turned_to() -> egui::Id {
+    egui::Id::new("pad turned to")
+}
+
 /// What a pad counts into its window's recorder each time it is drawn.
 fn counter(name: &str) -> &'static str {
     match name {
@@ -104,6 +109,9 @@ impl Widget for Pad {
         }
         let tile = ve_app::drawn_tile(ui.ctx());
         ui.data_mut(|data| data.insert_temp(tile_id(&self.name), tile));
+        if tile.is_some() && ve_app::clicked_header(ui.ctx()) == tile {
+            ui.data_mut(|data| data.insert_temp(turned_to(), self.name.clone()));
+        }
     }
 }
 
@@ -249,6 +257,48 @@ fn a_widget_in_another_window_is_drawn_found_and_restored() {
     let bench = Bench::new(Some(saved));
     assert_eq!(bench.pads(), before, "back in the same windows");
     assert!(bench.is_shown(&away) && bench.is_shown(other(&away)));
+}
+
+/// A click on a tile's header, its tab or the rest of its bar, is told to the widget in it; one on a body is not.
+#[test]
+fn a_click_on_a_header_is_told_to_its_widget() {
+    let mut bench = Bench::new(None);
+    let turned = |bench: &mut Bench, at: egui::Pos2| {
+        crate::pclick(&mut bench.h, at);
+        let ctx = bench.h.ctx.clone();
+        ctx.data_mut(|data| data.remove_temp::<String>(turned_to()))
+    };
+    for name in ["left", "right"] {
+        let body = bench.rect(name);
+        assert_eq!(turned(&mut bench, body.center()), None, "a click in {name}");
+        let header = body.top() - ve_frame::HEADER_H / 2.0;
+        let tab = egui::pos2(body.left() + 30.0, header);
+        assert_eq!(turned(&mut bench, tab).as_deref(), Some(name), "its tab");
+        let bar = egui::pos2(body.center().x, header);
+        assert_eq!(turned(&mut bench, bar).as_deref(), Some(name), "its bar");
+    }
+}
+
+/// A click on a tab behind another brings its widget to the front, and is told to that one.
+#[test]
+fn a_click_on_a_tab_behind_is_told_to_the_widget_it_shows() {
+    let mut bench = Bench::new(None);
+    let opened = bench
+        .shell
+        .borrow_mut()
+        .open_widget_at(pad("new"), is_named("left"), At::Tab);
+    assert!(opened.is_ok());
+    bench.h.run();
+    assert!(!bench.is_shown("left"), "behind the new one");
+    let body = bench.rect("new");
+    let tab = egui::pos2(body.left() + 30.0, body.top() - ve_frame::HEADER_H / 2.0);
+    crate::pclick(&mut bench.h, tab);
+    assert!(bench.is_shown("left"), "the first tab shows");
+    let turned = bench
+        .h
+        .ctx
+        .data(|data| data.get_temp::<String>(turned_to()));
+    assert_eq!(turned.as_deref(), Some("left"));
 }
 
 #[test]
