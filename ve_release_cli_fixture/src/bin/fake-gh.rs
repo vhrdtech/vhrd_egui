@@ -48,11 +48,7 @@ fn run(args: &[String]) -> Result<String, Refusal> {
     let root = PathBuf::from(
         env::var_os("FAKE_GH_DIR").ok_or_else(|| Refusal("FAKE_GH_DIR is not set".into()))?,
     );
-    let mut log = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(root.join("calls.log"))?;
-    writeln!(log, "{}", args.join(" "))?;
+    append(&root.join("calls.log"), &args.join(" "))?;
     if flag(args, "-R").is_none() {
         return Err(Refusal("no -R OWNER/REPO".into()));
     }
@@ -74,6 +70,12 @@ fn run(args: &[String]) -> Result<String, Refusal> {
         ["attestation", "verify"] => attest(&root, args),
         _ => Err(Refusal(format!("unknown command {}", args.join(" ")))),
     }
+}
+
+/// Appends `line` to `log` in one write: several fakes run at once, and `writeln!` writes the line's end by itself.
+fn append(log: &Path, line: &str) -> io::Result<()> {
+    let mut log = fs::OpenOptions::new().create(true).append(true).open(log)?;
+    log.write_all(format!("{line}\n").as_bytes())
 }
 
 fn arg(args: &[String], index: usize) -> Result<&str, Refusal> {
@@ -144,11 +146,7 @@ fn download(root: &Path, release: &Path, name: &str, dir: &Path) -> Result<Strin
     fs::create_dir_all(&running)?;
     fs::create_dir_all(&started)?;
     fs::write(running.join(name), "")?;
-    let mut log = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(root.join("running.log"))?;
-    writeln!(log, "{}", count(&running)?)?;
+    append(&root.join("running.log"), &count(&running)?.to_string())?;
     // after the count: none that waits for this one has ended before it
     fs::write(started.join(name), "")?;
 
