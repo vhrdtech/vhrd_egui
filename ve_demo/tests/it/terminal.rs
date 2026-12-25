@@ -2,7 +2,12 @@
 //! and its look as snapshots in both themes. Selecting, searching, links and the move to another window are on a tile
 //! of its own.
 
-use egui::{Event, Key, Modifiers, MouseWheelUnit, OutputCommand, Pos2, TouchPhase, vec2};
+use std::time::Duration;
+
+use egui::{
+    Event, Key, Modifiers, MouseWheelUnit, OutputCommand, PointerButton, Pos2, TouchPhase,
+    ViewportId, vec2,
+};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_basics::actions::{Chord, is_grabbed};
@@ -10,6 +15,7 @@ use ve_demo::pages::terminal::Page;
 use ve_terminal::{
     Access, AppLinks, Chip, LinkUse, Links, Report, SharedTerminal, Size, Target, TerminalView,
 };
+use ve_theme::icons::ph;
 
 fn page_on(theme: egui::Theme) -> Harness<'static, Page> {
     let mut h = Harness::builder()
@@ -126,21 +132,24 @@ struct Tile {
     is_hidden: bool,
 }
 
-/// `sw:12` has a name, `sw:13` is gone, no other number is known.
+/// `sw:12` has a name, `sw:13` is gone, `sw:14` is lit, `sw:15` has a long name; no other number is known.
 struct Names;
 
 impl Links for Names {
     fn chip(&self, target: &str) -> Option<Chip> {
-        let is_gone = match target {
-            "12" => false,
-            "13" => true,
+        let (name, icon) = match target {
+            "12" => ("The dip", ph::CLOCK),
+            "13" => ("The rise", ph::CLOCK),
+            "14" => ("Brown-out", ph::ARROWS_HORIZONTAL),
+            "15" => ("The supply rail of the left board", ph::ROWS),
             _ => return None,
         };
         Some(Chip {
-            name: "dip".to_owned(),
+            name: name.to_owned(),
+            icon: Some(icon.into()),
             tooltip: "The dip on the rail".to_owned(),
-            is_gone,
-            is_lit: false,
+            is_gone: target == "13",
+            is_lit: target == "14",
         })
     }
 }
@@ -388,6 +397,133 @@ fn a_click_on_a_link_comes_back_with_its_target() {
         Target::App("12".to_owned()),
     ];
     assert_eq!(h.state().clicked, expected, "not the gone and the unknown");
+}
+
+/// What a program prints that takes every click and drag, then `text`.
+fn taking_the_mouse(text: &str) -> String {
+    format!("\x1b[?1002h\x1b[?1006h{text}")
+}
+
+#[test]
+fn a_plain_click_on_a_chip_works_while_the_program_takes_the_mouse() {
+    let mut h = tile(&taking_the_mouse("sw:12/the-dip and"));
+    let pos = cell(&h, 6, 0);
+    click(&mut h, pos);
+    assert_eq!(h.state().clicked, [Target::App("12".to_owned())]);
+    assert_eq!(h.state().bytes, b"", "the program hears nothing of it");
+    let pos = cell(&h, 15, 0);
+    click(&mut h, pos);
+    assert_eq!(h.state().clicked.len(), 1, "beside the chip");
+    assert_eq!(h.state().bytes, b"\x1b[<0;16;1M\x1b[<0;16;1m");
+}
+
+#[test]
+fn only_a_link_the_app_gave_out_takes_a_click_from_the_program() {
+    // A number the app does not know, as text and as a hyperlink of the program, and a web address.
+    let marked = "\x1b]8;;scopewright:98\x1b\\Allow\x1b]8;;\x1b\\";
+    let text = format!("sw:99/a-name\r\n{marked}\r\nhttps://a.example");
+    let mut h = tile(&taking_the_mouse(&text));
+    for row in 0..3 {
+        let pos = cell(&h, 2, row);
+        click(&mut h, pos);
+        let row = row + 1;
+        let expected = format!("\x1b[<0;3;{row}M\x1b[<0;3;{row}m");
+        let bytes = std::mem::take(&mut h.state_mut().bytes);
+        assert_eq!(String::from_utf8_lossy(&bytes), expected);
+    }
+    assert_eq!(h.state().clicked, []);
+}
+
+#[test]
+fn a_drag_from_a_chip_and_the_wheel_over_it_are_the_programs() {
+    let mut h = tile(&taking_the_mouse("sw:12/the-dip and"));
+    let ends = (cell(&h, 2, 0), cell(&h, 16, 0));
+    drag(&mut h, ends, Modifiers::NONE);
+    let bytes = std::mem::take(&mut h.state_mut().bytes);
+    let expected = "\x1b[<0;3;1M\x1b[<32;17;1M\x1b[<0;17;1m";
+    assert_eq!(String::from_utf8_lossy(&bytes), expected);
+    h.hover_at(ends.0);
+    h.event(Event::PointerButton {
+        pos: ends.0,
+        button: PointerButton::Secondary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    h.step();
+    let bytes = std::mem::take(&mut h.state_mut().bytes);
+    assert_eq!(String::from_utf8_lossy(&bytes), "\x1b[<2;3;1M");
+    h.event(Event::MouseWheel {
+        unit: MouseWheelUnit::Line,
+        delta: vec2(0.0, 3.0),
+        phase: TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+    });
+    h.run_steps(30);
+    assert!(h.state().bytes.starts_with(b"\x1b[<64;3;1M"));
+    assert_eq!(h.state().clicked, []);
+}
+
+/// Text around every kind of chip: a whole name, a gone one, a lit one, one above another, a cut name, a number.
+const CHIPS: &str = concat!(
+    "The rail falls at sw:12/the-dip and is back.\r\n\r\n",
+    "It was sw:13/the-rise before, now sw:14/brown-out\r\n",
+    "goes on. Lanes: sw:15/the-supply-ra\r\n",
+    "and in short    sw:12 sw:15 sw:14.\r\n",
+);
+
+/// A tile in `theme` that moves as an app does, where [`CHIPS`] came just now.
+fn new_chips(theme: egui::Theme) -> Harness<'static, Tile> {
+    let mut h = tile("");
+    h.ctx.set_theme(theme);
+    h.ctx
+        .all_styles_mut(|style| style.animation_time = 1.0 / 12.0);
+    h.run_steps(30);
+    let _none = h.state().terminal.feed(CHIPS.as_bytes());
+    h.run_steps(2);
+    h
+}
+
+/// How long the window sleeps after the last frame.
+fn sleeps_for(h: &Harness<'_, Tile>) -> Duration {
+    h.output().viewport_output[&ViewportId::ROOT].repaint_delay
+}
+
+#[test]
+fn a_chip_draws_frames_only_while_its_glow_changes() {
+    let mut h = new_chips(egui::Theme::Dark);
+    assert_eq!(sleeps_for(&h), Duration::ZERO, "a new chip glows");
+    h.run_steps(120);
+    assert_eq!(sleeps_for(&h), Duration::MAX, "at rest");
+
+    // Without motion a new chip is at rest at once.
+    let mut h = new_chips(egui::Theme::Dark);
+    h.ctx.all_styles_mut(|style| style.animation_time = 0.0);
+    h.run_steps(2);
+    let _none = h.state().terminal.feed(b"sw:14");
+    h.run_steps(3);
+    assert_eq!(sleeps_for(&h), Duration::MAX, "less motion");
+}
+
+#[test]
+fn chips_new_at_rest_and_under_the_pointer_in_both_themes() {
+    let mut results = SnapshotResults::new();
+    for (theme, name) in [(egui::Theme::Dark, "dark"), (egui::Theme::Light, "light")] {
+        let mut h = new_chips(theme);
+        let mut picture = |h: &mut Harness<'_, Tile>, state: &str| {
+            h.snapshot_options(
+                format!("terminal_chip_{state}_{name}"),
+                &SnapshotOptions::new().max_failed_pixels(40),
+            );
+            results.extend(h.take_snapshot_results());
+        };
+        picture(&mut h, "new");
+        h.run_steps(120);
+        picture(&mut h, "rest");
+        let pos = cell(&h, 22, 0);
+        h.hover_at(pos);
+        h.run_steps(60);
+        picture(&mut h, "pointed");
+    }
 }
 
 #[test]

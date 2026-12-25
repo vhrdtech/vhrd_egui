@@ -219,6 +219,8 @@ pub struct Message {
     pub text: String,
     /// An action on offer.
     pub action: Option<MessageAction>,
+    /// Its cause still lasts: it counts, seen or not.
+    lasting: bool,
     pub(super) at: f32,
 }
 
@@ -229,8 +231,21 @@ impl Message {
             tone,
             text: text.into(),
             action: None,
+            lasting: false,
             at: 0.0,
         }
+    }
+
+    /// Its cause still lasts, such as a question that waits for an answer: the bar counts it, seen or not, until its
+    /// [`MessageHandle`] changes or withdraws it.
+    pub fn lasting(mut self) -> Self {
+        self.lasting = true;
+        self
+    }
+
+    /// A warning or an error: what the bar counts.
+    fn is_trouble(&self) -> bool {
+        matches!(self.tone, Tone::Warn | Tone::Crit)
     }
 
     /// The action on offer: a label and the id handed back when it is clicked.
@@ -245,18 +260,130 @@ impl Message {
 
 /// What the bar shows of the history without copying it.
 pub(super) struct Summary {
+    /// The errors that count: not seen yet, or lasting.
     pub errors: usize,
+    /// The warnings that count.
     pub warnings: usize,
-    pub newest: Option<Message>,
+    pub newest: Option<Newest>,
+}
+
+/// The newest message, as the bar shows it beside the counts.
+pub(super) struct Newest {
+    pub text: String,
+    /// Its tone; neutral for a warning or an error that no longer counts.
+    pub tone: Tone,
+}
+
+/// One text of one message: a change of the message makes a new one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Version {
+    /// The message, in the order they came.
+    pub id: u64,
+    text: u64,
+}
+
+/// A message as the list shows it.
+pub(super) struct Row {
+    pub version: Version,
+    pub message: Message,
+    /// Its age in seconds.
+    pub age: f32,
+    /// A warning or an error whose row was not on screen yet.
+    pub unseen: bool,
+}
+
+struct Entry {
+    version: Version,
+    message: Message,
+    seen: bool,
+}
+
+impl Entry {
+    fn is_unseen(&self) -> bool {
+        self.message.is_trouble() && !self.seen
+    }
+
+    fn counts(&self) -> bool {
+        self.message.is_trouble() && (self.message.lasting || !self.seen)
+    }
+}
+
+/// The messages by rising id, and the last number given to a message or a text of one.
+#[derive(Default)]
+struct Log {
+    entries: Vec<Entry>,
+    last: u64,
+}
+
+impl Log {
+    fn number(&mut self) -> u64 {
+        self.last += 1;
+        self.last
+    }
+
+    fn place(&self, id: u64) -> Option<usize> {
+        self.entries
+            .binary_search_by_key(&id, |e| e.version.id)
+            .ok()
+    }
+
+    /// Lets the oldest go down to `limit`; a lasting one only when nothing else is left.
+    fn trim(&mut self, limit: usize) {
+        while self.entries.len() > limit {
+            let oldest = self.entries.iter().position(|e| !e.message.lasting);
+            self.entries.remove(oldest.unwrap_or(0));
+        }
+    }
 }
 
 /// The session's messages; any thread may push. Cloning shares. Keeps the newest [`MESSAGES_MAX`].
+///
+/// The bar counts the warnings and errors the person has not seen: a message is seen once its row was on screen in
+/// the open list. A [`Message::lasting`] one counts until its [`MessageHandle`] ends it.
 #[derive(Clone)]
 pub struct Messages {
-    list: Arc<Mutex<Vec<Message>>>,
+    log: Arc<Mutex<Log>>,
     pub(super) notify: Arc<Notifier>,
     clock: Clock,
     limit: usize,
+}
+
+/// One message pushed to [`Messages`], to change or withdraw it. Dropping the handle leaves the message as it is.
+#[derive(Clone)]
+pub struct MessageHandle {
+    id: u64,
+    log: Arc<Mutex<Log>>,
+    notify: Arc<Notifier>,
+}
+
+impl MessageHandle {
+    /// Puts `message` in its place, with the age it had: how its cause ended, for one. As a warning or an error it
+    /// is new to the person, so it counts again. Nothing happens when the history no longer holds it.
+    pub fn change(&self, mut message: Message) {
+        let mut log = lock(&self.log);
+        let Some(place) = log.place(self.id) else {
+            return;
+        };
+        let text = log.number();
+        let entry = &mut log.entries[place];
+        message.at = entry.message.at;
+        entry.message = message;
+        entry.version.text = text;
+        entry.seen = false;
+        drop(log);
+        self.notify.wake();
+    }
+
+    /// Takes the message out of the history.
+    pub fn withdraw(self) {
+        let mut log = lock(&self.log);
+        let Some(place) = log.place(self.id) else {
+            return;
+        };
+        log.entries.remove(place);
+        drop(log);
+        self.notify.wake();
+    }
 }
 
 impl Default for Messages {
@@ -269,7 +396,7 @@ impl Messages {
     /// Messages stamped by `clock`.
     pub fn with_clock(clock: Clock) -> Self {
         Self {
-            list: Arc::default(),
+            log: Arc::default(),
             notify: Arc::default(),
             clock,
             limit: MESSAGES_MAX,
@@ -282,26 +409,36 @@ impl Messages {
         self
     }
 
-    /// Add a message, stamped now; the oldest go when the limit is reached.
-    pub fn push(&self, mut message: Message) {
+    /// Add a message, stamped now; the oldest go when the limit is reached. The answer changes or withdraws it later;
+    /// one that stays as it is needs none.
+    pub fn push(&self, mut message: Message) -> MessageHandle {
         message.at = (self.clock)();
-        let mut list = lock(&self.list);
-        list.push(message);
-        let over = list.len().saturating_sub(self.limit);
-        list.drain(..over);
-        drop(list);
+        let mut log = lock(&self.log);
+        let id = log.number();
+        log.entries.push(Entry {
+            version: Version { id, text: id },
+            message,
+            seen: false,
+        });
+        log.trim(self.limit);
+        drop(log);
         self.notify.wake();
+        MessageHandle {
+            id,
+            log: self.log.clone(),
+            notify: self.notify.clone(),
+        }
     }
 
     /// Forget every message.
     pub fn clear(&self) {
-        lock(&self.list).clear();
+        lock(&self.log).entries.clear();
         self.notify.wake();
     }
 
     /// How many messages.
     pub fn len(&self) -> usize {
-        lock(&self.list).len()
+        lock(&self.log).entries.len()
     }
 
     /// No message yet.
@@ -310,22 +447,53 @@ impl Messages {
     }
 
     pub(super) fn summary(&self) -> Summary {
-        let list = lock(&self.list);
+        let log = lock(&self.log);
+        let count = |tone: Tone| {
+            let of_tone = log.entries.iter().filter(|e| e.message.tone == tone);
+            of_tone.filter(|e| e.counts()).count()
+        };
         Summary {
-            errors: list.iter().filter(|m| m.tone == Tone::Crit).count(),
-            warnings: list.iter().filter(|m| m.tone == Tone::Warn).count(),
-            newest: list.last().cloned(),
+            errors: count(Tone::Crit),
+            warnings: count(Tone::Warn),
+            newest: log.entries.last().map(|e| Newest {
+                text: e.message.text.clone(),
+                tone: if e.message.is_trouble() && !e.counts() {
+                    Tone::Neutral
+                } else {
+                    e.message.tone
+                },
+            }),
         }
     }
 
-    /// The history, newest first, with each message's age in seconds.
-    pub(super) fn history(&self) -> Vec<(Message, f32)> {
+    /// Whether a warning or an error was not on screen in the list yet.
+    pub(super) fn has_unseen(&self) -> bool {
+        lock(&self.log).entries.iter().any(Entry::is_unseen)
+    }
+
+    /// The rows of `versions` were on screen: each counts as seen, unless it changed meanwhile.
+    pub(super) fn mark_seen(&self, versions: &[Version]) {
+        let mut log = lock(&self.log);
+        for version in versions {
+            if let Some(place) = log.place(version.id)
+                && log.entries[place].version == *version
+            {
+                log.entries[place].seen = true;
+            }
+        }
+    }
+
+    /// The history, newest first.
+    pub(super) fn history(&self) -> Vec<Row> {
         let now = (self.clock)();
-        lock(&self.list)
-            .iter()
-            .rev()
-            .map(|m| (m.clone(), (now - m.at).max(0.0)))
-            .collect()
+        let log = lock(&self.log);
+        let rows = log.entries.iter().rev().map(|e| Row {
+            version: e.version,
+            message: e.message.clone(),
+            age: (now - e.message.at).max(0.0),
+            unseen: e.is_unseen(),
+        });
+        rows.collect()
     }
 }
 
@@ -390,7 +558,7 @@ mod tests {
         let msgs = Messages::with_clock(clock);
         msgs.push(Message::new(Tone::Warn, "w"));
         t.store(45f32.to_bits(), Ordering::Relaxed);
-        assert_eq!(msgs.history()[0].1, 15.0);
+        assert_eq!(msgs.history()[0].age, 15.0);
     }
 
     #[test]
@@ -401,7 +569,69 @@ mod tests {
         }
         assert_eq!(msgs.len(), 3);
         assert_eq!(msgs.summary().newest.unwrap().text, "m9");
-        assert_eq!(msgs.history()[2].0.text, "m7");
+        assert_eq!(msgs.history()[2].message.text, "m7");
+    }
+
+    /// The errors and warnings that count.
+    fn counts(msgs: &Messages) -> (usize, usize) {
+        let summary = msgs.summary();
+        (summary.errors, summary.warnings)
+    }
+
+    #[test]
+    fn a_seen_message_stops_counting_and_stays() {
+        let msgs = Messages::default();
+        msgs.push(Message::new(Tone::Crit, "e"));
+        msgs.push(Message::new(Tone::Warn, "w"));
+        msgs.push(Message::new(Tone::Neutral, "n"));
+        assert_eq!(counts(&msgs), (1, 1));
+        let warning = msgs.history()[1].version;
+        msgs.mark_seen(&[warning]);
+        assert_eq!(counts(&msgs), (1, 0));
+        assert_eq!(msgs.len(), 3);
+    }
+
+    #[test]
+    fn a_lasting_message_counts_until_its_handle_ends_it() {
+        let msgs = Messages::default();
+        let waits = msgs.push(Message::new(Tone::Warn, "waits").lasting());
+        msgs.mark_seen(&[msgs.history()[0].version]);
+        assert!(!msgs.has_unseen());
+        assert_eq!(counts(&msgs), (0, 1));
+        waits.change(Message::new(Tone::Neutral, "approved"));
+        assert_eq!(counts(&msgs), (0, 0));
+        assert_eq!(msgs.history()[0].message.text, "approved");
+        waits.withdraw();
+        assert!(msgs.is_empty());
+    }
+
+    #[test]
+    fn a_change_keeps_the_age_and_counts_again() {
+        let (t, clock) = manual();
+        let msgs = Messages::with_clock(clock);
+        let handle = msgs.push(Message::new(Tone::Warn, "one"));
+        let shown = msgs.history()[0].version;
+        t.store(20f32.to_bits(), Ordering::Relaxed);
+        handle.change(Message::new(Tone::Warn, "two"));
+        assert_eq!(msgs.history()[0].age, 20.0);
+        msgs.mark_seen(&[shown]);
+        assert_eq!(counts(&msgs), (0, 1), "only the old text was on screen");
+        msgs.mark_seen(&[msgs.history()[0].version]);
+        assert_eq!(counts(&msgs), (0, 0));
+    }
+
+    #[test]
+    fn the_limit_spares_a_lasting_message_and_a_late_handle_does_nothing() {
+        let msgs = Messages::default().limit(2);
+        let gone = msgs.push(Message::new(Tone::Warn, "gone"));
+        msgs.push(Message::new(Tone::Warn, "waits").lasting());
+        msgs.push(Message::new(Tone::Neutral, "a"));
+        msgs.push(Message::new(Tone::Neutral, "b"));
+        gone.change(Message::new(Tone::Crit, "back"));
+        let texts: Vec<String> = msgs.history().into_iter().map(|r| r.message.text).collect();
+        assert_eq!(texts, ["b", "waits"]);
+        gone.withdraw();
+        assert_eq!(msgs.len(), 2);
     }
 
     #[test]

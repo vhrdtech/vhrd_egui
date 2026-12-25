@@ -1,6 +1,8 @@
 //! The pointer on the screen: what goes to the program as mouse bytes, and what selects, scrolls and clicks instead
 //! (TERM-4).
 
+use std::ops::Range;
+
 use egui::{Event, Modifiers, PointerButton, Pos2, Rect, Response, Ui, Vec2};
 
 use crate::model::Size;
@@ -64,6 +66,31 @@ enum Held {
     Selecting { is_click: bool },
     /// The program was told that it went down, and hears the rest too.
     Program(PointerButton),
+    /// The primary button went down at `at` on `chip`, and the program was not told: it hears of the press once the
+    /// pointer leaves the chip.
+    Chip { chip: ChipCells, at: At },
+}
+
+/// The cells of a chip in one row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ChipCells {
+    row: u16,
+    start: u16,
+    end: u16,
+}
+
+impl ChipCells {
+    pub(crate) fn new(row: u16, columns: &Range<u16>) -> Self {
+        Self {
+            row,
+            start: columns.start,
+            end: columns.end,
+        }
+    }
+
+    fn contains(self, at: At) -> bool {
+        at.row == self.row && (self.start..self.end).contains(&at.column)
+    }
 }
 
 /// A press of the primary button, for counting clicks.
@@ -82,15 +109,19 @@ pub(crate) enum Act {
     Select(SelectStep),
     /// Rows, up when positive.
     Scroll(i32),
+    /// The button went down on the chip at this cell, and the program does not hear of it.
+    Aim(At),
     /// A click that neither the program nor a selection took.
     Click,
 }
 
 /// What holds for the mouse in a frame.
 #[derive(Clone, Copy, Debug)]
-struct Now {
+struct Now<'a> {
     area: Area,
     modes: Modes,
+    /// The chips that a button went down on in this frame.
+    chips: &'a [ChipCells],
     modifiers: Modifiers,
     /// Whether the pointer is on the screen and on nothing over it.
     is_over: bool,
@@ -99,7 +130,7 @@ struct Now {
     double_click: f64,
 }
 
-impl Now {
+impl Now<'_> {
     /// For a button that the program has: Shift pressed since does not take it away.
     fn without_shift(self) -> Self {
         let modifiers = Modifiers {
@@ -139,14 +170,29 @@ impl Pointer {
         };
     }
 
-    /// Takes the mouse's events of this frame. Those the program does not take select and scroll.
+    /// Takes the mouse's events of this frame. Those the program does not take select and scroll. `chip_at` gives the
+    /// chip at a cell: a plain click there is the app's, also when the program takes the mouse.
     pub(crate) fn take(
         &mut self,
         ui: &Ui,
         response: &Response,
-        area: Area,
-        modes: Modes,
+        (area, modes): (Area, Modes),
+        chip_at: impl Fn(At) -> Option<ChipCells>,
     ) -> Vec<Act> {
+        // Asked for before the input is read: the app may use egui to answer, whose context is locked then.
+        let pressed: Vec<At> = ui.input(|input| {
+            let pressed = input.events.iter().filter_map(|event| match event {
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed: true,
+                    ..
+                } => Some(area.cell(*pos).0),
+                _ => None,
+            });
+            pressed.collect()
+        });
+        let chips: Vec<ChipCells> = pressed.into_iter().filter_map(chip_at).collect();
         let is_over = response.hovered() || response.is_pointer_button_down_on();
         let double_click = ui
             .ctx()
@@ -156,6 +202,7 @@ impl Pointer {
             let now = Now {
                 area,
                 modes,
+                chips: &chips,
                 modifiers: input.modifiers,
                 is_over,
                 time: input.time,
@@ -190,7 +237,7 @@ impl Pointer {
         acts
     }
 
-    fn event(&mut self, event: &Event, now: Now) -> Option<Act> {
+    fn event(&mut self, event: &Event, now: Now<'_>) -> Option<Act> {
         match *event {
             Event::PointerMoved(pos) => self.moved(pos, now),
             Event::PointerButton {
@@ -217,7 +264,7 @@ impl Pointer {
     }
 
     /// The bytes of an act for the program, when it takes it.
-    fn sent(kind: MouseKind, at: At, now: Now) -> Option<Act> {
+    fn sent(kind: MouseKind, at: At, now: Now<'_>) -> Option<Act> {
         let act = MouseAct {
             kind,
             at,
@@ -226,13 +273,21 @@ impl Pointer {
         act.bytes(now.modes).map(Act::Send)
     }
 
-    fn down(&mut self, pos: Pos2, button: PointerButton, now: Now) -> Option<Act> {
+    fn down(&mut self, pos: Pos2, button: PointerButton, now: Now<'_>) -> Option<Act> {
         if !now.is_over || !now.area.rect.contains(pos) || self.held != Held::Nothing {
             return None;
         }
         let (at, is_right_half) = now.area.cell(pos);
         self.last = Some(at);
         if let Some(sent) = Self::sent(MouseKind::Down(button), at, now) {
+            let chip = now.chips.iter().find(|chip| chip.contains(at));
+            if let Some(chip) = chip
+                && button == PointerButton::Primary
+                && now.modifiers.is_none()
+            {
+                self.held = Held::Chip { chip: *chip, at };
+                return Some(Act::Aim(at));
+            }
             self.held = Held::Program(button);
             return Some(sent);
         }
@@ -265,7 +320,7 @@ impl Pointer {
         }))
     }
 
-    fn moved(&mut self, pos: Pos2, now: Now) -> Option<Act> {
+    fn moved(&mut self, pos: Pos2, now: Now<'_>) -> Option<Act> {
         let (at, is_right_half) = now.area.cell(pos);
         let is_same_cell = self.last == Some(at);
         let is_inside = now.area.rect.contains(pos);
@@ -279,6 +334,17 @@ impl Pointer {
                 let is_drag = !is_click || !is_same_cell || !is_inside;
                 is_drag.then_some(Act::Select(SelectStep::To { at, is_right_half }))
             }
+            Held::Chip { chip, .. } if chip.contains(at) && is_inside => None,
+            Held::Chip { at: from, .. } => {
+                // No click: the program gets the drag from its start.
+                let down = self.give_to_program(from, now);
+                self.last = Some(at);
+                let button = Some(PointerButton::Primary);
+                joined(
+                    down,
+                    Self::sent(MouseKind::Move(button), at, now.without_shift()),
+                )
+            }
             Held::Program(button) if !is_same_cell => {
                 self.last = Some(at);
                 Self::sent(MouseKind::Move(Some(button)), at, now.without_shift())
@@ -291,7 +357,7 @@ impl Pointer {
         }
     }
 
-    fn up(&mut self, pos: Pos2, button: PointerButton, now: Now) -> Option<Act> {
+    fn up(&mut self, pos: Pos2, button: PointerButton, now: Now<'_>) -> Option<Act> {
         let (at, _) = now.area.cell(pos);
         match self.held {
             Held::Selecting { is_click } if button == PointerButton::Primary => {
@@ -303,12 +369,28 @@ impl Pointer {
                 self.last = Some(at);
                 self.let_go(now)
             }
+            Held::Chip { chip, at: from } if button == PointerButton::Primary => {
+                if chip.contains(at) && now.area.rect.contains(pos) {
+                    self.held = Held::Nothing;
+                    return Some(Act::Click);
+                }
+                let down = self.give_to_program(from, now);
+                self.last = Some(at);
+                joined(down, self.let_go(now))
+            }
             _ => None,
         }
     }
 
+    /// Tells the program of the press at `from` that was held back for a chip; it hears the rest of it too.
+    fn give_to_program(&mut self, from: At, now: Now<'_>) -> Option<Act> {
+        self.held = Held::Program(PointerButton::Primary);
+        let down = MouseKind::Down(PointerButton::Primary);
+        Self::sent(down, from, now.without_shift())
+    }
+
     /// Ends what the held button did. The program that heard the press hears the release, at the last cell.
-    fn let_go(&mut self, now: Now) -> Option<Act> {
+    fn let_go(&mut self, now: Now<'_>) -> Option<Act> {
         let Held::Program(button) = std::mem::take(&mut self.held) else {
             return None;
         };
@@ -345,6 +427,17 @@ impl Pointer {
     }
 }
 
+/// The bytes of two acts for the program, one after the other.
+fn joined(first: Option<Act>, second: Option<Act>) -> Option<Act> {
+    match (first, second) {
+        (Some(Act::Send(mut bytes)), Some(Act::Send(more))) => {
+            bytes.extend(more);
+            Some(Act::Send(bytes))
+        }
+        (first, second) => first.or(second),
+    }
+}
+
 /// Adds `more` to `rest` and takes the whole rows out of it; `None` for none.
 fn whole(rest: &mut f32, more: f32) -> Option<i32> {
     *rest += more;
@@ -365,7 +458,7 @@ mod tests {
     use egui::{pos2, vec2};
 
     /// A screen of 10 by 4 cells, each 10 by 20 points.
-    fn now() -> Now {
+    fn now() -> Now<'static> {
         let size = Size {
             columns: 10,
             rows: 4,
@@ -377,6 +470,7 @@ mod tests {
                 size,
             },
             modes: Modes::default(),
+            chips: &[],
             modifiers: Modifiers::NONE,
             is_over: true,
             time: 0.0,
@@ -478,6 +572,73 @@ mod tests {
         };
         let act = pointer.down(pos, PRIMARY, shifted);
         assert!(matches!(act, Some(Act::Select(_))), "{act:?}");
+    }
+
+    /// A program that takes the mouse with `mode`, and a chip over the cells 2 to 5 of the second row.
+    fn on_chip(mode: TermMode) -> Now<'static> {
+        const CHIP: ChipCells = ChipCells {
+            row: 1,
+            start: 2,
+            end: 6,
+        };
+        Now {
+            modes: Modes(mode | TermMode::SGR_MOUSE),
+            chips: &[CHIP],
+            ..now()
+        }
+    }
+
+    fn sent(bytes: &[u8]) -> Option<Act> {
+        Some(Act::Send(bytes.to_vec()))
+    }
+
+    #[test]
+    fn a_plain_click_on_a_chip_is_kept_from_a_program_with_the_mouse() {
+        let taking = on_chip(TermMode::MOUSE_REPORT_CLICK);
+        let mut pointer = Pointer::default();
+        let at = At { row: 1, column: 3 };
+        let act = pointer.down(pos2(32.0, 25.0), PRIMARY, taking);
+        assert_eq!(act, Some(Act::Aim(at)));
+        // Another cell of the same chip.
+        assert_eq!(pointer.moved(pos2(48.0, 25.0), taking), None);
+        let act = pointer.up(pos2(48.0, 25.0), PRIMARY, taking);
+        assert_eq!(act, Some(Act::Click));
+        assert_eq!(pointer.let_go(taking), None, "nothing is held");
+    }
+
+    #[test]
+    fn other_buttons_and_keys_on_a_chip_go_to_the_program() {
+        let taking = on_chip(TermMode::MOUSE_REPORT_CLICK);
+        let pos = pos2(32.0, 25.0);
+        let act = Pointer::default().down(pos, PointerButton::Secondary, taking);
+        assert_eq!(act, sent(b"\x1b[<2;4;2M"));
+        let with_ctrl = Now {
+            modifiers: Modifiers::CTRL,
+            ..taking
+        };
+        let act = Pointer::default().down(pos, PRIMARY, with_ctrl);
+        assert_eq!(act, sent(b"\x1b[<16;4;2M"));
+    }
+
+    #[test]
+    fn a_drag_off_a_chip_reaches_the_program_from_its_start() {
+        let taking = on_chip(TermMode::MOUSE_DRAG);
+        let mut pointer = Pointer::default();
+        pointer.down(pos2(32.0, 25.0), PRIMARY, taking);
+        let there = pos2(82.0, 25.0);
+        let act = pointer.moved(there, taking);
+        assert_eq!(act, sent(b"\x1b[<0;4;2M\x1b[<32;9;2M"));
+        let act = pointer.up(there, PRIMARY, taking);
+        assert_eq!(act, sent(b"\x1b[<0;9;2m"));
+    }
+
+    #[test]
+    fn a_release_off_a_chip_is_a_press_and_a_release_for_the_program() {
+        let taking = on_chip(TermMode::MOUSE_REPORT_CLICK);
+        let mut pointer = Pointer::default();
+        pointer.down(pos2(32.0, 25.0), PRIMARY, taking);
+        let act = pointer.up(pos2(82.0, 25.0), PRIMARY, taking);
+        assert_eq!(act, sent(b"\x1b[<0;4;2M\x1b[<0;9;2m"));
     }
 
     #[test]

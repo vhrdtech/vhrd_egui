@@ -8,6 +8,8 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::{Flags, Hyperlink};
 
+use ve_theme::icons::Icon;
+
 use crate::model::{Access, AppLinks};
 
 /// Most bytes of a link's address; a longer one stays plain text.
@@ -40,8 +42,10 @@ pub struct LinkSpan {
 /// What the app says about one of its own links.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chip {
-    /// The target's name now, drawn over the link's cells and cut to them.
+    /// The target's name now, drawn over the link's cells. Without room for it the chip shows the link's number.
     pub name: String,
+    /// The kind of the target, before the name.
+    pub icon: Option<Icon>,
     /// What the target is and what a click does.
     pub tooltip: String,
     /// The target no longer exists: the chip is grey and a click does nothing.
@@ -50,7 +54,8 @@ pub struct Chip {
     pub is_lit: bool,
 }
 
-/// The app's names for its own links.
+/// The app's names for its own links. Only a link that has a chip here is one: a plain click on it is kept from the
+/// program, so the app answers for the links it gave out alone.
 pub trait Links {
     /// The chip for `target`, the part after the scheme; `None` leaves plain text.
     fn chip(&self, target: &str) -> Option<Chip>;
