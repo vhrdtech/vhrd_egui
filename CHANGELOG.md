@@ -183,6 +183,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_os`: dropping the last `Hyprland` no longer waits for its thread (OS-5).
 - `ve_picture`: a password in a scaled or moved layer is blanked where it is on the screen (PIC-1).
 - `ve_self_update`: a switch during a download takes effect at once and is not lost on quit (CHR-71).
+- `ve_update` builds without another crate that turns on the `icons` feature of `ve_theme` (CHR-60).
 
 ## [0.82.0] - 2026-12-23
 
