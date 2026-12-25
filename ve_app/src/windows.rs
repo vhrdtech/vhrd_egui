@@ -15,7 +15,7 @@ use serde_json::Value;
 use ve_basics::RepaintOwner;
 use ve_basics::trim::{self, PartTrim, TrimLevel, TrimReport};
 use ve_dash::{Message, Messages};
-use ve_frame::{Applied, DockWindows, FrameAction, Slot, SlotId, ViewportSlot};
+use ve_frame::{Applied, DockWindows, FrameAction, Placement, Slot, SlotId, ViewportSlot};
 use ve_native::{
     ImeEchoFilter, WindowApp, WindowCx, WindowFrame, WindowHandle, WindowKey, Windows,
 };
@@ -28,6 +28,7 @@ use ve_widget::{Widget, WidgetInfo};
 use crate::arrange;
 use crate::at::{self, Ask};
 use crate::body::{self, Shared};
+use crate::grid::{self, Grid, Hands, Wanted};
 use crate::owners::Owners;
 use crate::state::{self, Desk, Page, Tree};
 use crate::tiles::Behavior;
@@ -198,6 +199,8 @@ impl Common {
 pub(crate) struct Part {
     slots: Vec<Value>,
     tree: Option<Value>,
+    /// How large its tiles are drawn, which nothing saves.
+    sizes: BTreeMap<SlotId, egui::Vec2>,
 }
 
 /// One window as the others see it.
@@ -223,11 +226,19 @@ struct Rooms {
     by_number: BTreeMap<u32, Room>,
     /// Where new widgets go that wait for a window, not readied yet.
     asks: BTreeMap<SlotId, Ask>,
+    /// Where widgets are to go: each window sends those it has ([`MainShare::set`]).
+    places: BTreeMap<SlotId, Placement>,
+    /// The tiles windows are to have, by number.
+    wanted: BTreeMap<u32, Wanted>,
+    /// What the person does in each window.
+    hands: BTreeMap<u32, Hands>,
 }
 
 struct Inner {
     common: Arc<Common>,
     page: Page,
+    /// The desk's ([`Desk::serial`]).
+    serial: u64,
     docks: DockWindows<Box<dyn Widget>>,
     rooms: Mutex<Rooms>,
 }
@@ -296,6 +307,7 @@ pub(crate) struct Copy {
     told: u64,
     transit: Vec<Value>,
     pub(crate) desk: Desk,
+    pub(crate) sizes: BTreeMap<SlotId, egui::Vec2>,
 }
 
 impl MainShare {
@@ -320,11 +332,15 @@ impl MainShare {
             Self(DeskShare(Arc::new(Inner {
                 common: common.clone(),
                 page: page.clone(),
+                serial: desk.serial,
                 docks: docks.clone(),
                 rooms: Mutex::new(Rooms {
                     title: desk.title.clone(),
                     by_number: BTreeMap::new(),
                     asks: BTreeMap::new(),
+                    places: BTreeMap::new(),
+                    wanted: BTreeMap::new(),
+                    hands: BTreeMap::new(),
                 }),
             })))
         });
@@ -345,6 +361,35 @@ impl MainShare {
         let id = self.docks().add_beside(ask.beside, widget)?;
         rooms.asks.insert(id, ask);
         Ok(())
+    }
+
+    /// Has every window take the tiles of `grids`, `desk`'s main one now, each other one in its next pass.
+    pub(crate) fn set(desk: &mut Desk, grids: Vec<Grid>) {
+        let mut places = grid::places(&grids);
+        let mut wanted = Wanted::of(grids);
+        let main = wanted.remove(&ViewportSlot::MAIN.0);
+        if let Some(share) = desk.share.as_ref().map(|s| s.0.clone()) {
+            {
+                let mut rooms = lock(&share.0.rooms);
+                rooms.places = places;
+                rooms.wanted = wanted;
+            }
+            share.follow(&mut desk.widgets);
+            share.wake_all();
+        } else {
+            grid::follow(&mut desk.widgets, &mut places);
+            for (n, wanted) in wanted {
+                wanted.settle(desk, ViewportSlot(n));
+            }
+        }
+        desk.wanted = main.and_then(|wanted| wanted.settle(desk, ViewportSlot::MAIN));
+    }
+
+    /// What the person does in the other windows.
+    pub(crate) fn hands(&self) -> Hands {
+        let rooms = lock(&self.0.0.rooms);
+        let all = rooms.hands.values().copied();
+        all.fold(Hands::default(), Hands::or)
     }
 
     pub(crate) fn docks(&self) -> &DockWindows<Box<dyn Widget>> {
@@ -449,6 +494,7 @@ impl MainShare {
                         told,
                         transit,
                         desk,
+                        sizes: part.sizes,
                     };
                     copies.insert(*n, copy);
                 }
@@ -499,6 +545,7 @@ impl Part {
         Ok(Self {
             slots: slots.collect::<Result<_, _>>()?,
             tree: tree.transpose()?,
+            sizes: grid::sizes(&desk.widgets, desk.extra.get(&viewport.0), viewport),
         })
     }
 
@@ -562,6 +609,21 @@ impl DeskShare {
         }
     }
 
+    /// Sends the `widgets` of a window where [`MainShare::set`] wants them.
+    fn follow(&self, widgets: &mut state::Widgets) {
+        let mut places = {
+            let mut rooms = lock(&self.0.rooms);
+            let here: Vec<SlotId> = widgets.iter().map(|s| s.id).collect();
+            let taken = here
+                .into_iter()
+                .filter_map(|id| Some((id, rooms.places.remove(&id)?)));
+            taken.collect::<BTreeMap<_, _>>()
+        };
+        for viewport in grid::follow(widgets, &mut places) {
+            self.open(viewport, None);
+        }
+    }
+
     /// Opens the window `viewport`, with the tiles it had.
     fn open(&self, viewport: ViewportSlot, tree: Option<Tree>) {
         /// Each opening has a key of its own: a number is used again while its last window still closes.
@@ -605,6 +667,8 @@ struct DeskWindow {
     told_at: f64,
     /// When its logic last ran, by egui's clock.
     logic_at: f64,
+    /// It follows what the main window set, and tells its tiles at once.
+    is_set: bool,
     /// Why something did not happen, and until when it shows.
     said: Option<(String, f64)>,
     ime: ImeEchoFilter,
@@ -639,6 +703,7 @@ impl DeskWindow {
         };
         let mut desk = Desk::empty();
         desk.widgets = share.0.docks.dock(here);
+        desk.serial = share.0.serial;
         let tree = lock(&share.0.rooms)
             .by_number
             .get_mut(&here.0)
@@ -653,6 +718,7 @@ impl DeskWindow {
             told: Part::default(),
             told_at: f64::NEG_INFINITY,
             logic_at: f64::NEG_INFINITY,
+            is_set: false,
             said: None,
             ime: ImeEchoFilter::new(),
             pinch: pinch(cx),
@@ -682,7 +748,10 @@ impl DeskWindow {
     fn leave(&mut self) -> bool {
         let is_left = self.desk.widgets.leave();
         if is_left {
-            lock(&self.share.0.rooms).by_number.remove(&self.here.0);
+            let mut rooms = lock(&self.share.0.rooms);
+            rooms.by_number.remove(&self.here.0);
+            rooms.hands.remove(&self.here.0);
+            drop(rooms);
             self.common().main.request_repaint();
         }
         is_left
@@ -700,6 +769,7 @@ impl DeskWindow {
         self.share
             .receive(&mut self.desk, self.here, ctx, Some(&mut self.told));
         self.obey(ctx);
+        self.rearrange();
         if let Some(id) = self.desk.widgets.take_front() {
             body::bring_forward(&mut self.desk, id);
             window.windows().handle(window.key()).raise();
@@ -713,6 +783,29 @@ impl DeskWindow {
                 }
                 Err(e) => self.say(ctx, Tone::Crit, format!("Widget not sent: {e}")),
             }
+        }
+    }
+
+    /// Takes the tiles the main window set, and sends widgets to where it wants them.
+    fn rearrange(&mut self) {
+        self.share.follow(&mut self.desk.widgets);
+        let wanted = lock(&self.share.0.rooms).wanted.remove(&self.here.0);
+        let Some(wanted) = wanted else {
+            return;
+        };
+        self.is_set = true;
+        if let Some(waits) = wanted.settle(&mut self.desk, self.here) {
+            let mut rooms = lock(&self.share.0.rooms);
+            rooms.wanted.entry(self.here.0).or_insert(waits);
+        }
+    }
+
+    /// Tells what the person does here.
+    fn tell_hands(&self, ctx: &EguiContext) {
+        let hands = Hands::of(ctx, &self.desk.widgets);
+        let old = lock(&self.share.0.rooms).hands.insert(self.here.0, hands);
+        if old.unwrap_or_default() != hands {
+            self.common().main.request_repaint();
         }
     }
 
@@ -840,6 +933,7 @@ impl DeskWindow {
             let title = views.title(w.as_ref()).text().to_owned();
             (title, w.is_closeable())
         });
+        let is_news = is_news || std::mem::take(&mut self.is_set);
         let now = ctx.input(|i| i.time);
         let since = now - self.told_at;
         // At the same time again it is the ui after its logic: what that drew counts too.
@@ -938,6 +1032,7 @@ impl DeskWindow {
             behavior: &mut self.behavior,
             views: &mut NoViews,
             moves: &moves,
+            desk: self.desk.serial,
         };
         let page = &self.share.0.page;
         let Desk { widgets, extra, .. } = &mut self.desk;
@@ -970,6 +1065,7 @@ impl DeskWindow {
 
     /// One pass of its ui.
     fn pass(&mut self, ui: &mut Ui, window: &mut WindowFrame<'_>) {
+        self.tell_hands(ui.ctx());
         // Only the first pass of a frame sees the request, a discarded one too.
         let is_asked = ui.input(|i| i.viewport().close_requested());
         if let Some(note) = self.shortcuts.take(ui.ctx()) {

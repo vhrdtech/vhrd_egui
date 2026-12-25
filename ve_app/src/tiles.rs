@@ -5,7 +5,7 @@ use egui_tiles::{
     Linear, LinearDir, SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse,
 };
 use ve_basics::perf::Recorder;
-use ve_frame::{FrameAction, Moves, Slot, SlotId, ViewportSlot, WidgetFrame};
+use ve_frame::{FrameAction, Moves, Slot, SlotId, TileKey, ViewportSlot, WidgetFrame};
 use ve_theme::{Tokens, UiExt};
 use ve_widget::context::Context;
 use ve_widget::{FrameSpec, Widget, WidgetInfo};
@@ -123,6 +123,8 @@ pub(crate) struct Pass<'a> {
     pub(crate) moves: &'a Moves,
     pub(crate) picked: &'a mut Vec<(SlotId, FrameAction)>,
     pub(crate) viewport: ViewportSlot,
+    /// The desk ([`crate::state::Desk::serial`]).
+    pub(crate) desk: u64,
     /// The tab bar's colours: the frame header's.
     pub(crate) bar: tab::BarLook,
     /// How many tabs the tab bar being drawn holds.
@@ -166,21 +168,26 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
     fn pane_ui(&mut self, ui: &mut Ui, _tile_id: TileId, id: &mut SlotId) -> UiResponse {
         let scope = self.widgets.scope().to_owned();
         if let Some(slot) = self.widgets.get_mut(*id) {
-            let action = framed(
-                ui,
-                slot,
-                Drawn {
-                    cx: &self.behavior.cx,
-                    rec: self.behavior.recorder.as_ref(),
-                    moves: self.moves,
-                    views: &mut *self.views,
-                    table: self.behavior.views,
-                    scope: &scope,
-                    owners: &self.behavior.owners,
-                },
-                Seat::Tile,
-            );
-            self.picked.extend(action.map(|a| (*id, a)));
+            // Its own id wherever the tile goes: what the widget keeps by id, the keyboard focus too, moves with it.
+            let own = egui::UiBuilder::new().id(Id::new(("ve_app_pane", id.0, &scope)));
+            let shown = ui.scope_builder(own, |ui| {
+                framed(
+                    ui,
+                    slot,
+                    Drawn {
+                        cx: &self.behavior.cx,
+                        rec: self.behavior.recorder.as_ref(),
+                        moves: self.moves,
+                        views: &mut *self.views,
+                        table: self.behavior.views,
+                        scope: &scope,
+                        desk: self.desk,
+                        owners: &self.behavior.owners,
+                    },
+                    Seat::Tile,
+                )
+            });
+            self.picked.extend(shown.inner.map(|a| (*id, a)));
         }
         UiResponse::None
     }
@@ -350,6 +357,8 @@ pub(crate) struct Drawn<'a> {
     pub(crate) table: ViewTable,
     /// The scope of the dock the widget is in: slots are numbered per dock, so an id needs both.
     pub(crate) scope: &'a str,
+    /// The desk the widget is on ([`crate::state::Desk::serial`]).
+    pub(crate) desk: u64,
     /// The owners of this frame's widgets ([`Behavior::owners`]).
     pub(crate) owners: &'a Owners,
 }
@@ -465,6 +474,7 @@ pub(crate) fn framed(
         views,
         table,
         scope,
+        desk,
         owners,
     } = drawn;
     let spec = Spec::of(slot.widget.as_ref(), &*views, table, moves);
@@ -485,6 +495,7 @@ pub(crate) fn framed(
         // A part of a return's warming (CHR-32): the frame stays, the body may wait for a frame with room.
         ve_shell::resume::part(ui, widget_id, |ui| {
             let _g = rec.map(|r| r.scope_of(spec.base_title, instance));
+            ve_frame::note_drawn(ui.ctx(), TileKey { desk, slot: *id });
             match &spec.view {
                 Some(key) => views.ui(key, ui),
                 None => widget.ui_sized(ui, cx, widget_id, area.size, area.height),

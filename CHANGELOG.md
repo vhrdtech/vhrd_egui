@@ -60,6 +60,12 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_picture`: `Shot::picture_without` blanks what is private, by default terminals and what nobody told about (PIC-4).
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
+- `ve_app`: `Shell::grids` reads a desk's tiles as values; `Shell::set_grids` sets them as one change (WID-27).
+- `ve_app`: `Shell::hands` tells whether the person holds the pointer down or types in a tile (WID-27).
+- `ve_frame`: `TileKey` names an open tile the same in every OS window: `Open::tile`, `Shell::tile`, `drawn_tile` (WID-27).
+- `ve_app`: `Shell::open_widget_by` opens a widget at the tile of a `TileKey`, on any page (WID-27).
+- `ve_app`: `Shell::desks` lists the desks shown so far, each by its owner and page (WID-27).
+- `ve_frame`: `Dock::place` puts a widget into the grid, over or alone in any OS window (WID-27).
 - `FrameSpec::icon` and `WidgetFrame::icon`: an icon the app draws between the LED and the title, tabs too (FRM-29).
 - `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).
 - `ve_terminal`: chips are accent-filled, taller, with an icon and a soft glow, stronger when new or pointed at (TERM-4).
@@ -136,6 +142,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_app`: a tile that moves keeps the keyboard focus and the scroll positions inside it (WID-27).
 - `ve_terminal` paints its own ground, so a floating terminal is as black as one in a tile (TERM-2).
 - `ve_dash`: a bottom-bar popover grows and shrinks with its content while it is open (CHR-5).
 - `ve_basics`: Ctrl+Shift with a digit fires its action on keyboards where Shift makes it a symbol (CHR-1).

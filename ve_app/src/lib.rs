@@ -84,6 +84,7 @@ mod arrange;
 mod at;
 mod body;
 mod debug;
+mod grid;
 pub mod host;
 mod layout;
 mod nest;
@@ -99,9 +100,11 @@ mod windows;
 
 pub use actions::RESET_LAYOUT;
 pub use at::At;
+pub use grid::{Grid, Hands, Node};
 pub use layout::{Layout, Side};
 pub use open::Open;
 pub use state::ArrangementError;
+pub use ve_frame::{SlotId, TileKey, ViewportSlot, drawn_tile};
 pub use ve_shell;
 pub use ve_shell::{
     ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, QUIT, RESET_UI_MEMORY,
@@ -122,7 +125,7 @@ use ve_basics::actions::Action;
 use ve_basics::perf::{Readout, Recorder, Shown};
 use ve_basics::trim::{Owned, TrimLevel, TrimReport};
 use ve_dash::{Jobs, Messages};
-use ve_frame::{FrameState, Parcel, Remote, ViewportSlot};
+use ve_frame::{FrameState, Parcel, Remote};
 use ve_shell::{Load, Save};
 use ve_theme::topbar::{Desktop, Logo};
 use ve_widget::Widget;
@@ -326,6 +329,8 @@ pub struct Shell {
     pinch: ve_pinch::Pinch,
     /// Set when the other OS windows run by themselves ([`Self::in_window`]).
     windows: Option<Arc<Common>>,
+    /// What the person does in the main window, as of its last frame.
+    hands: Hands,
 }
 
 /// The windows of a shell that ends save their widgets and close; the next start brings them back.
@@ -428,6 +433,7 @@ impl Shell {
             ime: ve_native::ImeEchoFilter::new(),
             pinch: ve_pinch::Pinch::default(),
             windows: None,
+            hands: Hands::default(),
         };
         app.init_widgets();
         app
@@ -528,16 +534,38 @@ impl Shell {
         matches: impl Fn(&dyn Widget) -> bool,
         at: At,
     ) -> Result<(), Box<dyn Widget>> {
-        if let At::Side(_, share) = at {
-            assert!(
-                share > 0.0 && share < 1.0,
-                "a share of the tile, both visible: {share}"
-            );
-        }
+        at.check();
         let cx = self.cx.clone();
         let init = |widget: &mut dyn Widget| widget.init(&cx);
         let desk = self.desk();
-        at::open_at_in(desk, (widget, init), matches, at)?;
+        at::open_at_in(desk, (widget, init), |s| matches(s.widget.as_ref()), at)?;
+        desk.refresh();
+        Ok(())
+    }
+
+    /// [`Self::open_widget_at`] the very tile `beside`, on its desk and page whichever is shown (WID-27).
+    ///
+    /// # Errors
+    ///
+    /// Gives `widget` back, not initialised, when that tile closed, floats or is alone in its OS window.
+    ///
+    /// # Panics
+    ///
+    /// When the share of [`At::Side`] is not between 0 and 1.
+    pub fn open_widget_by(
+        &mut self,
+        widget: Box<dyn Widget>,
+        beside: TileKey,
+        at: At,
+    ) -> Result<(), Box<dyn Widget>> {
+        at.check();
+        let cx = self.cx.clone();
+        let init = |widget: &mut dyn Widget| widget.init(&cx);
+        let mut desks = self.state.desks.iter_mut();
+        let Some(desk) = desks.find(|desk| desk.serial == beside.desk) else {
+            return Err(widget);
+        };
+        at::open_at_in(desk, (widget, init), |s| s.id == beside.slot, at)?;
         desk.refresh();
         Ok(())
     }
@@ -688,6 +716,8 @@ impl Shell {
         slots: Slots<'_>,
         views: &mut dyn Views,
     ) -> ShellOutput {
+        let shown = self.state.desks.get(&self.page.owner, &self.page.id);
+        self.hands = shown.map_or_else(Hands::default, |desk| Hands::of(ui.ctx(), &desk.widgets));
         let messages = self.chrome.messages().clone();
         let mut body = Tiles::new(
             &self.cx,

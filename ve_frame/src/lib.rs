@@ -59,6 +59,7 @@ mod frame;
 mod ghost;
 pub mod hex;
 mod icon;
+mod key;
 mod menu;
 mod notice;
 mod remote;
@@ -78,6 +79,7 @@ pub use frame::{
 pub use ghost::ghost_slot;
 pub use hex::{HexFace, SideItem, Wing};
 pub use icon::TitleIcon;
+pub use key::{TileKey, drawn_tile, note_drawn};
 pub use menu::{Moves, NO_REMOTE, tidy_ui};
 pub use remote::{Machine, Parcel, Remote};
 pub use size::{

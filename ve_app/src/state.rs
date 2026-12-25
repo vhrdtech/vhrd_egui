@@ -2,12 +2,14 @@
 //! frame state and tile trees.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use ve_frame::{Dock, Placement, Slot, SlotId};
 use ve_shell::{Load, Save};
 use ve_widget::Widget;
 
+use crate::grid::Wanted;
 use crate::layout::Layout;
 use crate::windows::{Copy, MainShare};
 
@@ -105,6 +107,9 @@ pub(crate) fn saved_key(scope: Option<&str>) -> String {
 /// windows. Once those run by themselves ([`MainShare`]), their widgets are theirs and here are copies.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Desk {
+    /// Tells it from every other desk of the process, one laid out anew too.
+    #[serde(skip, default = "next_serial")]
+    pub(crate) serial: u64,
     /// The page's title, for its OS windows' titles.
     #[serde(default)]
     pub(crate) title: String,
@@ -120,6 +125,14 @@ pub(crate) struct Desk {
     /// What those last told of their widgets.
     #[serde(skip)]
     pub(crate) copies: BTreeMap<u32, Copy>,
+    /// The tiles the main window is to have once all their widgets are in it.
+    #[serde(skip)]
+    pub(crate) wanted: Option<Wanted>,
+}
+
+fn next_serial() -> u64 {
+    static MADE: AtomicU64 = AtomicU64::new(0);
+    MADE.fetch_add(1, Ordering::Relaxed)
 }
 
 impl Desk {
@@ -128,24 +141,28 @@ impl Desk {
         let layout = layouts.of(&page.id);
         let (widgets, tree) = layout.build(layouts.scope.as_deref(), &page.desk_name());
         Self {
+            serial: next_serial(),
             title: page.title.clone(),
             widgets,
             tree,
             extra: BTreeMap::new(),
             share: None,
             copies: BTreeMap::new(),
+            wanted: None,
         }
     }
 
     /// A desk without widgets.
     pub(crate) fn empty() -> Self {
         Self {
+            serial: next_serial(),
             title: String::new(),
             widgets: Widgets::new(),
             tree: Tree::empty("ve_app_no_tiles"),
             extra: BTreeMap::new(),
             share: None,
             copies: BTreeMap::new(),
+            wanted: None,
         }
     }
 

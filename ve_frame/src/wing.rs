@@ -75,14 +75,15 @@ struct Shared<W> {
 }
 
 impl<W> Shared<W> {
-    /// Leaves `slot` for the window it names; for a new one when that is gone, or with `opens`.
+    /// Leaves `slot` for the window it names, a new one under that number when there is none; with `opens` for a new one
+    /// in any case.
     fn leave_for(&mut self, mut slot: Slot<W>, opens: bool) -> Sent {
         let place = &mut slot.frame.placement;
-        // Another window may have taken the number since the pick, or left.
-        let is_new = opens || !self.posts.contains_key(&place.viewport);
-        if is_new {
+        // Another window may have taken the number since the pick.
+        if opens && self.posts.contains_key(&place.viewport) {
             place.viewport = self.fresh();
         }
+        let is_new = !self.posts.contains_key(&place.viewport);
         let viewport = place.viewport;
         let post = self.posts.entry(viewport).or_default();
         if place.alone {

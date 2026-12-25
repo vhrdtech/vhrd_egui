@@ -537,6 +537,16 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 - ✅ **WID-26 open-widgets**: an app reads which widgets are open, with the owner and the page of each and its frame.
   - `Shell::open_widgets`: every one of every owner and page, those behind too. `Open::frame` says where it is now.
   - Code: `ve_app/src/open.rs`. Tests: `ve_app/tests/ui/desks.rs`.
+- ✅ **WID-27 grids-as-values**: an app reads the tiles of a desk as plain values and sets them back whole, as one change.
+  - `Shell::grids(owner, page)`: per OS window the splits with their shares, the tabs, what floats or is alone, and each
+    tile's size. `Shell::set_grids` moves, resizes, tabs, pops out and brings back; every widget stays the one it was.
+  - `Shell::hands`: whether the person holds the pointer down or types in a tile, in any window of the desk.
+  - A tile's contents have the same ids wherever it goes, so the keyboard focus and scrolling stay when it moves.
+  - `Open::tile` and `drawn_tile` name a tile by a key that stays the same while its widget is open, in any window.
+  - `Shell::open_widget_by` opens a widget at the tile of a key, whichever desk and page is shown.
+  - `ve_frame::Dock::place` puts a widget into any window, also under a number nobody has.
+  - Code: `ve_app/src/grid.rs`, `ve_app/src/windows.rs` (`MainShare::set`). Tests: `ve_app/tests/ui/grid.rs`,
+    `ve_app/tests/ui/windows.rs`.
 
 ## Dashboard building blocks (`DASH`)
 

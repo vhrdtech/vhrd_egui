@@ -64,6 +64,8 @@ pub(crate) struct Shared<'p> {
     pub(crate) behavior: &'p mut Behavior,
     pub(crate) views: &'p mut dyn Views,
     pub(crate) moves: &'p Moves,
+    /// The desk ([`Desk::serial`]).
+    pub(crate) desk: u64,
 }
 
 impl Shared<'_> {
@@ -76,6 +78,7 @@ impl Shared<'_> {
             views: &mut *self.views,
             table: self.behavior.views,
             scope,
+            desk: self.desk,
             owners: &self.behavior.owners,
         }
     }
@@ -193,6 +196,7 @@ impl Body for Tiles<'_> {
                     moves: &moves,
                     picked: &mut picked,
                     viewport: ViewportSlot::MAIN,
+                    desk: desk.serial,
                     bar: crate::tab::BarLook::of(ui),
                     bar_tabs: 0,
                 };
@@ -202,6 +206,7 @@ impl Body for Tiles<'_> {
         let views = &mut *self.views;
         let table = self.behavior.views;
         let scope = desk.widgets.scope().to_owned();
+        let serial = desk.serial;
         let floating = desk
             .widgets
             .show_windows(ui, ViewportSlot::MAIN, |ui, slot| {
@@ -212,6 +217,7 @@ impl Body for Tiles<'_> {
                     views: &mut *views,
                     table,
                     scope: &scope,
+                    desk: serial,
                     owners: &self.behavior.owners,
                 };
                 tiles::framed(ui, slot, drawn, Seat::Floating)
@@ -235,6 +241,7 @@ impl Body for Tiles<'_> {
                 behavior: &mut *self.behavior,
                 views: &mut *self.views,
                 moves: &moves,
+                desk: desk.serial,
             };
             let mut picked = Vec::new();
             let mut opened = Vec::new();
@@ -442,6 +449,7 @@ pub(crate) fn window_content(
             moves: shared.moves,
             picked: &mut *picked,
             viewport,
+            desk: shared.desk,
             bar: crate::tab::BarLook::of(ui),
             bar_tabs: 0,
         };
@@ -471,6 +479,9 @@ impl Tiles<'_> {
             };
             MainShare::spread(desk, &page, common);
             MainShare::receive(desk);
+            if let Some(wanted) = desk.wanted.take() {
+                desk.wanted = wanted.settle(desk, ViewportSlot::MAIN);
+            }
             let Some(share) = &desk.share else {
                 continue;
             };
