@@ -142,9 +142,14 @@ fn a_way_asked_for_is_off_as_its_button_is() {
 }
 
 #[test]
-fn it_has_words_once_somebody_wrote_some() {
+fn it_has_words_of_the_persons_own_once_they_wrote_some() {
     let mut draft = draft();
-    assert!(!draft.has_words());
     draft.fill(filled("The view is empty", ""));
-    assert!(draft.has_words());
+    let mut h = tall(draft);
+    assert!(
+        !h.state().draft.has_own_words(),
+        "what was filled in is not theirs"
+    );
+    type_into(&mut h, Role::TextInput, "Title", " in XY");
+    assert!(h.state().draft.has_own_words());
 }

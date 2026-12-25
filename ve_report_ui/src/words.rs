@@ -126,6 +126,14 @@ impl Words {
             && self.boxes.iter().all(|named| named.entry.is_empty())
     }
 
+    /// Whether the person wrote some of it.
+    pub(crate) fn has_own(&self) -> bool {
+        let mut all = [&self.title, &self.own]
+            .into_iter()
+            .chain(self.boxes.iter().map(|named| &named.entry));
+        all.any(|entry| entry.is_edited && !entry.is_empty())
+    }
+
     pub(crate) fn show(&mut self, ui: &mut Ui) {
         self.title.show(ui, &t!("words-title"), |text| {
             TextEdit::singleline(text).char_limit(TITLE_CHARS_MAX)
