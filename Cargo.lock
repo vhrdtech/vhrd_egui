@@ -4612,8 +4612,8 @@ dependencies = [
 
 [[package]]
 name = "vc_prompt"
-version = "0.3.3"
-source = "git+https://github.com/vhrdtech/vhrd_cli#da1e4b670d3ba8874b8a454b07e23d49f9eb12a0"
+version = "0.3.6"
+source = "git+https://github.com/vhrdtech/vhrd_cli#e791b81d653d8c970a8507e78a1bc0bd891b6678"
 dependencies = [
  "rpassword",
  "terminal_size",
@@ -4623,8 +4623,8 @@ dependencies = [
 
 [[package]]
 name = "vc_release_key"
-version = "0.3.3"
-source = "git+https://github.com/vhrdtech/vhrd_cli#da1e4b670d3ba8874b8a454b07e23d49f9eb12a0"
+version = "0.3.6"
+source = "git+https://github.com/vhrdtech/vhrd_cli#e791b81d653d8c970a8507e78a1bc0bd891b6678"
 dependencies = [
  "minisign",
  "vc_prompt",
@@ -4633,8 +4633,8 @@ dependencies = [
 
 [[package]]
 name = "vc_settings"
-version = "0.3.3"
-source = "git+https://github.com/vhrdtech/vhrd_cli#da1e4b670d3ba8874b8a454b07e23d49f9eb12a0"
+version = "0.3.6"
+source = "git+https://github.com/vhrdtech/vhrd_cli#e791b81d653d8c970a8507e78a1bc0bd891b6678"
 dependencies = [
  "schemars",
  "serde",
@@ -4646,17 +4646,18 @@ dependencies = [
 
 [[package]]
 name = "vc_steps"
-version = "0.3.3"
-source = "git+https://github.com/vhrdtech/vhrd_cli#da1e4b670d3ba8874b8a454b07e23d49f9eb12a0"
+version = "0.3.6"
+source = "git+https://github.com/vhrdtech/vhrd_cli#e791b81d653d8c970a8507e78a1bc0bd891b6678"
 dependencies = [
  "indicatif",
+ "terminal_size",
  "vc_ui",
 ]
 
 [[package]]
 name = "vc_test"
-version = "0.3.3"
-source = "git+https://github.com/vhrdtech/vhrd_cli#da1e4b670d3ba8874b8a454b07e23d49f9eb12a0"
+version = "0.3.6"
+source = "git+https://github.com/vhrdtech/vhrd_cli#e791b81d653d8c970a8507e78a1bc0bd891b6678"
 dependencies = [
  "clap",
  "rustix 1.1.4",
@@ -4664,8 +4665,8 @@ dependencies = [
 
 [[package]]
 name = "vc_ui"
-version = "0.3.3"
-source = "git+https://github.com/vhrdtech/vhrd_cli#da1e4b670d3ba8874b8a454b07e23d49f9eb12a0"
+version = "0.3.6"
+source = "git+https://github.com/vhrdtech/vhrd_cli#e791b81d653d8c970a8507e78a1bc0bd891b6678"
 dependencies = [
  "anstyle",
  "clap",
