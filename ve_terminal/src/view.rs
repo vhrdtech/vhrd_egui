@@ -13,7 +13,7 @@ use crate::input::Input;
 use crate::links::{Chip, LinkSpan, LinkUse, Links, Target};
 use crate::model::{Report, Size, ViewFacts};
 use crate::paint::{self, Frame, Paint};
-use crate::pointer::{Act, Area, Pointer};
+use crate::pointer::{Act, Area, ChipCells, Pointer};
 use crate::search::SearchBar;
 use crate::select::SelectStep;
 use crate::shared::SharedTerminal;
@@ -177,6 +177,10 @@ impl TerminalView {
         let most = font.cell * vec2(f32::from(COLUMNS_MAX), f32::from(ROWS_MAX));
         let (_, rect) = ui.allocate_space(ui.available_size().min(most));
         let response = ui.interact(rect, self.id, Sense::click_and_drag());
+        // What lies under a terminal differs from place to place; its text is picked to read on this ground, and
+        // programs are told of it. Also under the space left beside the last whole cell.
+        let ground = ui.tokens().colors.bg;
+        ui.painter().rect_filled(rect, 0.0, ground);
         self.tell_facts(ui, terminal, font.cell);
         let fitting = size_in(rect.size(), font.cell);
         let resized = fitting.and_then(|size| self.resize(ui, terminal, size));
@@ -189,7 +193,10 @@ impl TerminalView {
         let has_focus = keep_focus(ui, &response, self.is_read_only);
         let has_keys = has_focus && !is_covered(&response);
         let mut bytes = self.keyboard(ui, terminal, has_keys);
-        let acts = self.pointer.take(ui, &response, area, self.modes());
+        let (shot, now) = (self.shot.as_ref(), (area, self.modes()));
+        // The snapshot is still the one that the person sees.
+        let chip_at = |at| chip_at(shot?, at, links);
+        let acts = self.pointer.take(ui, &response, now, chip_at);
         let clicked = self.act(acts, terminal, links, &mut bytes);
         if self.is_read_only {
             bytes.clear();
@@ -207,21 +214,26 @@ impl TerminalView {
             .hover_pos()
             .filter(|_| !self.pointer.is_selecting())
             .map(|pos| area.cell(pos).0);
-        let frame = Frame {
-            origin: rect.min,
-            font: &font,
-            has_focus,
-            composing: &self.input.composing,
-            links,
-        };
         let mut link = clicked;
         if let Some(shot) = &self.shot {
             link = link.or_else(|| link_at(shot, under?, links));
+            let pointed = match &link {
+                Some((Target::App(number), _)) => Some(number.as_str()),
+                _ => None,
+            };
+            let frame = Frame {
+                origin: rect.min,
+                font: &font,
+                has_focus,
+                composing: &self.input.composing,
+                links,
+                pointed,
+            };
             // Not `Ui::scope`: that takes a place under the screen, and a terminal that fills its tile overflows it.
             let mut screen = ui.new_child(UiBuilder::new().max_rect(rect));
             screen.set_clip_rect(ui.clip_rect().intersect(rect));
             self.paint.show(&mut screen, shot, &frame);
-            if let Some((target, _)) = &link {
+            if let Some((target @ Target::Web(_), _)) = &link {
                 underline(&mut screen, shot, &frame, target);
             }
             if let Some((target, chip)) = &link {
@@ -251,6 +263,7 @@ impl TerminalView {
         if !self.shown.as_ref().is_some_and(is_shown) {
             self.shown = Some(terminal.clone());
             self.pointer = Pointer::default();
+            self.paint.forget_links();
             self.search.forget();
             self.aimed = None;
             self.facts = None;
@@ -278,6 +291,10 @@ impl TerminalView {
                         self.aimed = shot.and_then(|shot| link_at(shot, at, links));
                     }
                     terminal.with(|terminal| terminal.select(step));
+                }
+                Act::Aim(at) => {
+                    let shot = self.shot.as_ref();
+                    self.aimed = shot.and_then(|shot| link_at(shot, at, links));
                 }
                 Act::Scroll(rows) => terminal.with(|terminal| terminal.scroll(rows)),
                 Act::Click => clicked = self.aimed.take(),
@@ -385,6 +402,21 @@ fn link_at(shot: &Snapshot, at: At, links: &dyn Links) -> Option<Link> {
     Some((target, chip))
 }
 
+/// The cells of the chip at `at`. Only a link that the app gave out has one: whatever else a program draws or marks as
+/// a link of the app is the program's own, and so are the clicks on it.
+fn chip_at(shot: &Snapshot, at: At, links: &dyn Links) -> Option<ChipCells> {
+    let row = shot.rows.get(usize::from(at.row))?;
+    let link = row
+        .links
+        .iter()
+        .find(|link| link.columns.contains(&at.column))?;
+    let Target::App(number) = &link.target else {
+        return None;
+    };
+    links.chip(number)?;
+    Some(ChipCells::new(at.row, &link.columns))
+}
+
 /// The pointer's shape over the screen.
 fn point(ui: &Ui, modes: Modes, has_link: bool, response: &Response) {
     if !response.hovered() {
@@ -412,11 +444,12 @@ fn underline(ui: &mut Ui, shot: &Snapshot, frame: &Frame<'_>, target: &Target) {
     }
 }
 
-/// The card of the link under the pointer: a web address whole, one of the app's by its `chip`.
+/// The card of the link under the pointer: a web address whole, one of the app's by its `chip`, which a plain click
+/// opens also when the program takes the mouse.
 fn card(response: &Response, target: &Target, chip: Option<&Chip>, modes: Modes) {
     let how = if chip.is_some_and(|chip| chip.is_gone) {
         t!("link-gone")
-    } else if modes.takes_mouse() {
+    } else if chip.is_none() && modes.takes_mouse() {
         t!("link-shift")
     } else {
         t!("link-click")
