@@ -29,7 +29,7 @@ mod relaunch;
 
 pub use badge::{UPDATES, UpdateBadge};
 pub use bar::{CHECK, DOWNLOAD, RESTART, SWITCH, UpdateBar};
-pub use crash::{CRASH_NOTE, CrashNotice, DISMISS, REOPEN};
+pub use crash::{CRASH_NOTE, CrashNotice, DISMISS, REOPEN, REPORT};
 pub use relaunch::{Placement, PlacementStore, Planned, Relaunch, Watcher};
 pub use ve_release::manifest::Channel;
 pub use ve_release::view::{Release, Releases, Running, Tone, UpdateState, Updates, View};

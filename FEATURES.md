@@ -314,6 +314,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Three ways out side by side: a GitHub issue, a private send, a file. Each gives a `Request` with the report packed
     from what is shown; the app carries it out. A way that is off says why below it and in its tooltip.
   - `Draft::send` sends on a thread, once; the window shows the receipt, or the failure with what to do.
+  - `Draft::fill`: words of an agent in named boxes, each marked with who wrote it. A text the person changed stays.
+    After a change nothing leaves until it was on the screen for 2 s.
   - `Outside`: a report from a stranger, read only: plain text without links, hidden characters visible, version and
     time as claims.
   - In a browser the private way is always off.
@@ -3791,6 +3793,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `CrashNotice::take` reads the unseen note once (`ve_launch::crash::take_unseen`); `UpdateBar::crash` shows it.
   - `REOPEN` calls the hook the app fills with `CrashNotice::reopen` (its saved workspace), off with the reason
     without one. `CRASH_NOTE` lists release, exit, file and stderr tail, with Copy and Open file. `DISMISS` hides it.
+  - In the app bar (`UpdateBadge`) it is one row: the buttons, and the sentence cut where they leave no room.
   - Code: `ve_update/src/crash.rs`. Tests: `ve_update/tests/it/crash.rs` (snapshot `update_bar_crash`).
 - ✅ **CHR-56 release-signing**: `ve-release sign --app --repo --version --keys DIR KEY [--workflow] [--wait]
   [--yes | --dry-run] [--gh]` signs a draft release on the owner's PC and publishes it, through the `gh` command

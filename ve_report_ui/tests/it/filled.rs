@@ -1,0 +1,155 @@
+//! A report an agent filled in: its words are marked, the person's stay, and a change stops a click on its way.
+
+use egui::accesskit::Role;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use ve_report::{Body, Kind, Part, read};
+use ve_report_ui::{Draft, Filled, FilledBox, Off, Request, WORDS, Way, Ways};
+
+use crate::support::{Window, all_ways, click, draft, holds, save, tall, type_into};
+
+fn filled(title: &str, seen: &str) -> Filled {
+    let named = |id: &str, name: &str, text: &str| FilledBox {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        text: text.to_owned(),
+    };
+    Filled {
+        by: "Claude".to_owned(),
+        title: title.to_owned(),
+        boxes: vec![
+            named("seen", "What came instead", seen),
+            named("guess", "Likely cause, a guess", ""),
+        ],
+    }
+}
+
+/// A window with a filled report, its wait over.
+fn opened() -> Window {
+    let mut draft = draft();
+    draft.fill(filled("The view is empty", "no curve"));
+    let mut h = tall(draft);
+    wait(&mut h);
+    h
+}
+
+/// Lets more than two seconds pass.
+fn wait(h: &mut Window) {
+    // the harness counts a quarter of a second a step
+    h.run_steps(10);
+}
+
+fn words(h: &mut Window) -> String {
+    let report = read(save(h).bytes()).expect("a report");
+    let part = report.parts.into_iter().find(|part| part.id == WORDS);
+    match part.expect("the words").body {
+        Body::Text(text) => text,
+        other => panic!("text, not {other:?}"),
+    }
+}
+
+#[test]
+fn filled_words_are_marked_and_leave_under_their_names() {
+    let mut h = opened();
+    let marks = h.query_all_by_label_contains("Written by Claude").count();
+    assert_eq!(marks, 2, "the title and the one box with words");
+    assert!(h.query_by_label("Likely cause, a guess").is_none(), "empty");
+    let words = words(&mut h);
+    assert_eq!(words, "The view is empty\n\nWhat came instead:\nno curve");
+}
+
+#[test]
+fn a_second_fill_leaves_what_the_person_changed() {
+    let mut h = opened();
+    type_into(&mut h, Role::TextInput, "Title", "!");
+    let marks = h.query_all_by_label_contains("Written by Claude").count();
+    assert_eq!(marks, 1, "the title is the person's now");
+    let mine = words(&mut h);
+    let title = mine.lines().next().expect("a title").to_owned();
+    h.state_mut()
+        .draft
+        .fill(filled("Another title", "one curve"));
+    h.run_steps(2);
+    wait(&mut h);
+    let words = words(&mut h);
+    assert_eq!(words, format!("{title}\n\nWhat came instead:\none curve"));
+}
+
+#[test]
+fn a_change_under_the_click_stops_it() {
+    let mut h = opened();
+    h.state_mut().draft.fill(filled("Another title", "x"));
+    h.run_steps(2);
+    let button = h.get_by_role_and_label(Role::Button, "Save as a file…");
+    assert!(button.accesskit_node().is_disabled(), "just changed");
+    h.get_by_role_and_label(Role::Button, "Save as a file…")
+        .click();
+    h.run_steps(4);
+    assert!(h.state().requests.is_empty(), "nothing leaves");
+    wait(&mut h);
+    assert!(holds(&save(&mut h), b"Another title"));
+}
+
+#[test]
+fn a_part_set_again_keeps_the_lines_taken_out_and_stays_off() {
+    let log = |lines: &[&str]| {
+        let lines = lines.iter().map(|line| (*line).to_owned()).collect();
+        Part::new("log", "Last log lines", Kind::Plain, Body::Lines(lines))
+    };
+    let mut h = tall(draft());
+    click(&mut h, Role::CheckBox, "log secret two");
+    let same = log(&["log one", "log secret two", "log three"]);
+    h.state_mut().draft.set_part(same);
+    assert!(!holds(&save(&mut h), b"secret"), "still taken out");
+    assert!(h.state_mut().draft.switch("log", false));
+    h.state_mut().draft.set_part(log(&["log four"]));
+    h.run_steps(2);
+    wait(&mut h);
+    assert!(!holds(&save(&mut h), b"log four"), "the part was off");
+}
+
+#[test]
+fn a_filled_report_asks_for_nothing_by_itself() {
+    let h = opened();
+    let asked = |request: &Request| !matches!(request, Request::Picture(_));
+    assert!(!h.state().requests.iter().any(asked));
+    let empty = Draft::new(crate::support::app(), ve_report::UtcSeconds(0));
+    assert!(empty.report().parts.is_empty());
+}
+
+#[test]
+fn a_way_asked_for_is_off_as_its_button_is() {
+    let ways = Ways {
+        private: Err(Off::NoInbox),
+        ..all_ways()
+    };
+    let mut h = tall(draft());
+    h.state_mut().draft.fill(filled("The view is empty", ""));
+    h.run_steps(1);
+    let draft = &mut h.state_mut().draft;
+    assert!(draft.ask(Way::Save, &ways).is_err(), "just changed");
+    wait(&mut h);
+    let draft = &mut h.state_mut().draft;
+    let refused = draft.ask(Way::Send, &ways).expect_err("no inbox");
+    assert!(!refused.is_empty());
+    match draft.ask(Way::Issue, &ways) {
+        Ok(Request::Issue { address, .. }) => assert!(address.contains("example/app"), "{address}"),
+        other => panic!("an issue, not {other:?}"),
+    }
+    match draft.ask(Way::Save, &ways) {
+        Ok(Request::Save(report)) => assert!(holds(&report, b"The view is empty")),
+        other => panic!("a file, not {other:?}"),
+    }
+}
+
+#[test]
+fn it_has_words_of_the_persons_own_once_they_wrote_some() {
+    let mut draft = draft();
+    draft.fill(filled("The view is empty", ""));
+    let mut h = tall(draft);
+    assert!(
+        !h.state().draft.has_own_words(),
+        "what was filled in is not theirs"
+    );
+    type_into(&mut h, Role::TextInput, "Title", " in XY");
+    assert!(h.state().draft.has_own_words());
+}

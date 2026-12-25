@@ -10,13 +10,13 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_launch::ReleaseId;
 use ve_launch::crash::{CrashNote, Ended};
-use ve_update::{CRASH_NOTE, CrashNotice, DISMISS, REOPEN, Relaunch, UpdateBar};
+use ve_update::{CRASH_NOTE, CrashNotice, DISMISS, REOPEN, REPORT, Relaunch, UpdateBar};
 
 use super::{HOUR, NOW, fake, view};
 
 const SUMMARY: &str = "Demo closed unexpectedly 2 h ago: signal 6 (SIGABRT).";
 
-fn notice() -> CrashNotice {
+pub(crate) fn notice() -> CrashNotice {
     let note = CrashNote {
         time: UNIX_EPOCH + Duration::from_secs(u64::try_from(NOW - 2 * HOUR).expect("after 1970")),
         release: ReleaseId::new("0.4.1").expect("an id"),
@@ -83,4 +83,16 @@ fn the_note_shows_the_release_exit_and_stderr() {
     h.run();
     h.get_by_label("Release 0.4.1: signal 6 (SIGABRT)");
     h.get_by_label_contains("app: about to abort");
+}
+
+#[test]
+fn a_report_starts_from_the_notice_which_stays() {
+    let reported = Rc::new(Cell::new(0));
+    let r = reported.clone();
+    let mut h = harness(notice().report(move || r.set(r.get() + 1)));
+    h.get_by_label(REPORT).click();
+    h.run();
+    assert_eq!(reported.get(), 1);
+    h.get_by_label(SUMMARY);
+    assert!(harness(notice()).query_by_label(REPORT).is_none());
 }

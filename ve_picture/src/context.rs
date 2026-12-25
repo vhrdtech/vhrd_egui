@@ -403,6 +403,15 @@ impl Region {
         }
     }
 
+    /// The tool that draws it, with its points: two corners of a rectangle, else the line as kept.
+    pub fn path(&self) -> (Tool, Vec<Pos2>) {
+        match &self.0 {
+            Form::Rect(rect) => (Tool::Rectangle, vec![rect.min, rect.max]),
+            Form::Closed(points) => (Tool::Lasso, points.to_vec()),
+            Form::Open(points) => (Tool::Stroke, points.to_vec()),
+        }
+    }
+
     /// Whether any of `rect` is in it, or on its line.
     pub fn touches(&self, rect: Rect) -> bool {
         match &self.0 {

@@ -284,3 +284,15 @@ fn a_drawing_asks_about_what_it_picks() {
         assert_eq!(places.map(|p| outline.touches(p)), picked, "{tool:?}");
     }
 }
+
+#[test]
+fn a_region_gives_back_the_tool_and_the_line_that_made_it() {
+    let line = [pos2(1.0, 2.0), pos2(30.0, 4.0), pos2(5.0, 60.0)];
+    let rect = Rect::from_min_max(line[0], pos2(9.0, 8.0));
+    assert_eq!(
+        Region::rect(rect).path(),
+        (Tool::Rectangle, vec![rect.min, rect.max])
+    );
+    assert_eq!(Region::closed(&line).path(), (Tool::Lasso, line.to_vec()));
+    assert_eq!(Region::open(&line).path(), (Tool::Stroke, line.to_vec()));
+}

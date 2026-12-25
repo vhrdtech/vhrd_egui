@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_report_ui`: `Draft::ask` presses a way out for the person; a report shows several pictures (PLT-27).
+- `ve_update`: `CrashNotice::report` adds a button that starts a bug report with the crash note (PLT-27).
+- `ve_report_ui`: `Draft::fill` takes words an agent wrote and marks them; what the person changed stays (PLT-27).
 - `ve_widget`: `Widget::close_asked` lets a widget take its closing over, to ask first (WID-25).
 - `ve_dash`: `Messages::push` answers a `MessageHandle` that changes or withdraws its message (CHR-5).
 - `ve_dash`: `Message::lasting` counts in the bar, seen or not, until its handle ends it (CHR-5).
@@ -56,6 +59,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_picture`: a lasso the person draws around anything in any window of the app (PIC-2).
 - `ve_picture`: `arm_tool` draws a rectangle, a lasso or a stroke once; `beside` places its menu (PIC-3).
 - `ve_picture`: `Drawing::join` shares the armed tool between windows with an egui context each (PIC-3).
+- `ve_picture`: `Region::path` gives back the tool and the points of an area (PIC-4).
 - `ve_picture`: `tell` lets a widget say what it holds, `ask_about` asks the widgets of an area (PIC-4).
 - `ve_picture`: `Shot::picture_without` blanks what is private, by default terminals and what nobody told about (PIC-4).
 - `ve_frame`: `FrameState::place` says where a frame is on the screen now (FRM-27).
@@ -143,6 +147,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - `ve_app`: a tile that moves keeps the keyboard focus and the scroll positions inside it (WID-27).
+- `ve_update`: a crash notice in the app bar is one row; its buttons no longer wrap out of sight (CHR-55).
 - `ve_terminal` paints its own ground, so a floating terminal is as black as one in a tile (TERM-2).
 - `ve_dash`: a bottom-bar popover grows and shrinks with its content while it is open (CHR-5).
 - `ve_basics`: Ctrl+Shift with a digit fires its action on keyboards where Shift makes it a symbol (CHR-1).

@@ -9,6 +9,8 @@ use ve_theme::Tokens;
 
 /// The button that brings back what was open when the app closed.
 pub const REOPEN: &str = "Reopen what was open";
+/// The button that starts a bug report with the crash note in it.
+pub const REPORT: &str = "Report it";
 /// The menu button with the crash note.
 pub const CRASH_NOTE: &str = "Crash note";
 /// The button that hides the notice for this run.
@@ -26,6 +28,7 @@ pub struct CrashNotice {
     path: PathBuf,
     note: CrashNote,
     reopen: Option<Box<dyn Fn()>>,
+    report: Option<Box<dyn Fn()>>,
 }
 
 impl CrashNotice {
@@ -46,6 +49,7 @@ impl CrashNotice {
             path,
             note,
             reopen: None,
+            report: None,
         }
     }
 
@@ -53,6 +57,14 @@ impl CrashNotice {
     #[must_use]
     pub fn reopen(mut self, hook: impl Fn() + 'static) -> Self {
         self.reopen = Some(Box::new(hook));
+        self
+    }
+
+    /// What [`REPORT`] does: open the app's bug report with the note in it. It must send nothing by itself. Without it
+    /// there is no such button. The notice stays, for [`REOPEN`].
+    #[must_use]
+    pub fn report(mut self, hook: impl Fn() + 'static) -> Self {
+        self.report = Some(Box::new(hook));
         self
     }
 
@@ -66,8 +78,8 @@ impl CrashNotice {
         &self.path
     }
 
-    /// The note as text, for the clipboard.
-    fn text(&self) -> String {
+    /// The note as text, for the clipboard or a report.
+    pub fn text(&self) -> String {
         format!(
             "{} {} closed unexpectedly: {}\n{}\n\n{}",
             self.app,
@@ -78,19 +90,21 @@ impl CrashNotice {
         )
     }
 
-    /// Draws the notice unless it was dismissed in this run; `id` keeps that.
-    pub(crate) fn show(&self, ui: &mut Ui, id: Id, now: i64) {
+    /// Draws the notice unless it was dismissed in this run; `id` keeps that. In one row it is as high as a bar's slot:
+    /// the buttons come first, and the sentence, without the app's name beside it, is cut where they leave it no room.
+    pub(crate) fn show(&self, ui: &mut Ui, id: Id, (now, is_one_row): (i64, bool)) {
         if ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
             return;
         }
         let tokens = Tokens::of_ui(ui);
         let ramp = tokens.colors.status.error;
-        let when = self
-            .note
-            .time
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| ve_basics::ago(i64::try_from(d.as_secs()).unwrap_or(i64::MAX), now));
-        let when = when.map(|w| format!(" {w}")).unwrap_or_default();
+        let ended = self.ended(now);
+        let said = if is_one_row {
+            format!("Closed {ended}")
+        } else {
+            format!("{} closed {ended}", self.app)
+        };
+        let text = RichText::new(&said).color(ramp.solid);
         egui::Frame::new()
             .fill(ramp.soft)
             .stroke(egui::Stroke::new(tokens.stroke.thin, ramp.line))
@@ -100,42 +114,78 @@ impl CrashNotice {
                 tokens.space.xs,
             )))
             .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(
-                        RichText::new(format!(
-                            "{} closed unexpectedly{when}: {}.",
-                            self.app, self.note.ended
-                        ))
-                        .color(ramp.solid),
-                    );
-                    let b = ui.add_enabled(self.reopen.is_some(), Button::new(REOPEN));
-                    let b = match &self.reopen {
-                        Some(_) => b.on_hover_text("Opens what was open when it closed."),
-                        None => b.on_disabled_hover_text(format!(
-                            "{} keeps no workspace to reopen.",
-                            self.app
-                        )),
-                    };
-                    if b.clicked()
-                        && let Some(reopen) = &self.reopen
-                    {
-                        reopen();
-                        ui.data_mut(|d| d.insert_temp(id, true));
-                    }
-                    ui.menu_button(CRASH_NOTE, |ui| self.menu(ui))
-                        .response
-                        .on_hover_text(
-                            "What the launcher noted: the exit and the last lines of stderr.",
-                        );
-                    if ui
-                        .button(DISMISS)
-                        .on_hover_text("Hides this notice; the note stays in the crash folder.")
-                        .clicked()
-                    {
-                        ui.data_mut(|d| d.insert_temp(id, true));
-                    }
-                });
+                if is_one_row {
+                    let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+                    let from_the_right = egui::Layout::right_to_left(egui::Align::Center);
+                    ui.allocate_ui_with_layout(size, from_the_right, |ui| {
+                        self.dismiss_button(ui, id);
+                        self.note_button(ui);
+                        self.report_button(ui);
+                        self.reopen_button(ui, id);
+                        ui.add(egui::Label::new(text).truncate())
+                            .on_hover_text(&said);
+                    });
+                } else {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(text);
+                        self.reopen_button(ui, id);
+                        self.report_button(ui);
+                        self.note_button(ui);
+                        self.dismiss_button(ui, id);
+                    });
+                }
             });
+    }
+
+    /// How the last run ended: the end of a sentence.
+    fn ended(&self, now: i64) -> String {
+        let since = self.note.time.duration_since(std::time::UNIX_EPOCH);
+        let when = since
+            .map(|d| ve_basics::ago(i64::try_from(d.as_secs()).unwrap_or(i64::MAX), now))
+            .map(|when| format!(" {when}"))
+            .unwrap_or_default();
+        format!("unexpectedly{when}: {}.", self.note.ended)
+    }
+
+    fn reopen_button(&self, ui: &mut Ui, id: Id) {
+        let b = ui.add_enabled(self.reopen.is_some(), Button::new(REOPEN));
+        let b = match &self.reopen {
+            Some(_) => b.on_hover_text("Opens what was open when it closed."),
+            None => b.on_disabled_hover_text(format!("{} keeps no workspace to reopen.", self.app)),
+        };
+        if b.clicked()
+            && let Some(reopen) = &self.reopen
+        {
+            reopen();
+            ui.data_mut(|d| d.insert_temp(id, true));
+        }
+    }
+
+    /// Nothing where the app takes no reports.
+    fn report_button(&self, ui: &mut Ui) {
+        let Some(report) = &self.report else { return };
+        let b = ui.button(REPORT).on_hover_text(
+            "Opens a bug report with the crash note in it. You see all of it, and nothing leaves until you click a \
+             way out there.",
+        );
+        if b.clicked() {
+            report();
+        }
+    }
+
+    fn note_button(&self, ui: &mut Ui) {
+        ui.menu_button(CRASH_NOTE, |ui| self.menu(ui))
+            .response
+            .on_hover_text("What the launcher noted: the exit and the last lines of stderr.");
+    }
+
+    fn dismiss_button(&self, ui: &mut Ui, id: Id) {
+        let b = ui
+            .button(DISMISS)
+            .on_hover_text("Hides this notice; the note stays in the crash folder.");
+        if b.clicked() {
+            ui.data_mut(|d| d.insert_temp(id, true));
+        }
     }
 
     /// The note's menu: release, exit, file, stderr tail; copy and open.
@@ -187,6 +237,7 @@ impl std::fmt::Debug for CrashNotice {
             .field("path", &self.path)
             .field("note", &self.note)
             .field("reopen", &self.reopen.is_some())
+            .field("report", &self.report.is_some())
             .finish()
     }
 }

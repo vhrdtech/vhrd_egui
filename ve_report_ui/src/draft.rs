@@ -1,7 +1,5 @@
 //! The own report while the person looks at it, and the window that shows it.
 
-use std::borrow::Cow;
-
 use egui::{Label, Panel, ScrollArea, TextEdit, Ui};
 #[cfg(not(target_arch = "wasm32"))]
 use ve_basics::Repainter;
@@ -9,14 +7,15 @@ use ve_i18n::t;
 use ve_report::limits::TEXT_BYTES_MAX;
 #[cfg(not(target_arch = "wasm32"))]
 use ve_report::{Address, Packed};
-use ve_report::{App, Body, Field, Issue, Kind, Part, Report, UtcSeconds, pack, visible_text};
-use ve_theme::props::{Group, Switch, focus_edge, hint, notice};
+use ve_report::{App, Body, Field, Issue, Kind, Part, Report, UtcSeconds, pack};
+use ve_theme::props::{Group, Switch, hint, notice};
 use ve_theme::{ActionButton, Tokens, Tone, UiExt as _, loading};
 
 use crate::body::BodyView;
-use crate::rows::{Click, Rows};
+use crate::rows::Click;
 use crate::sending::Sending;
-use crate::ways::{self, Pressed, Request, SIDE_BY_SIDE_WIDTH_MIN, Stops, Ways};
+use crate::ways::{self, Request, SIDE_BY_SIDE_WIDTH_MIN, Stops, Way, Ways};
+use crate::words::{Filled, TITLE_CHARS_MAX, WORDS_CHARS_MAX, Words, hidden_characters, text_box};
 
 /// The id of the part with the person's own words.
 pub const WORDS: &str = "words";
@@ -27,14 +26,11 @@ pub const VERSIONS: &str = "versions";
 /// The id of the part that says how to reach the person.
 pub const CONTACT: &str = "contact";
 
-/// Most characters of the title.
-const TITLE_CHARS_MAX: usize = 256;
-/// Most characters of the words below it.
-const WORDS_CHARS_MAX: usize = 60_000;
 /// Most characters of the address to answer to.
 const CONTACT_CHARS_MAX: usize = 256;
-/// Rows of the empty box for the words.
-const WORDS_ROWS: usize = 4;
+/// How long nothing leaves after somebody else changed the report, seconds: a click on its way was meant for what stood
+/// there before.
+const LOOK_AGAIN: f64 = 2.0;
 /// How much of its colour a part keeps that is off.
 const OFF_OPACITY: f32 = 0.5;
 /// Lower than this the ways out scroll with the parts instead of standing below them, points.
@@ -82,6 +78,8 @@ impl PictureSwitch {
 /// A picture the window waits for: what it may hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PictureWanted {
+    /// The id of the picture's part, for a report with several.
+    pub part: String,
     /// Which wish it is; an answer to an older one is dropped.
     round: u64,
     on: Vec<String>,
@@ -110,7 +108,7 @@ struct PicturePart {
 }
 
 enum Content {
-    Words { title: String, text: String },
+    Words(Words),
     Picture(PicturePart),
     Fixed(BodyView),
     Contact(String),
@@ -141,6 +139,17 @@ pub struct Draft {
     parts: Vec<DraftPart>,
     sending: Sending,
     said: Option<Said>,
+    changed: Changed,
+}
+
+/// Whether somebody else changed the report under the person's eyes.
+#[derive(Clone, Copy, PartialEq)]
+enum Changed {
+    No,
+    /// Not shown since.
+    Unseen,
+    /// Shown first at this time of the window, seconds.
+    Shown(f64),
 }
 
 impl Draft {
@@ -151,10 +160,7 @@ impl Draft {
             title: t!("words"),
             kind: Kind::Plain,
             on: true,
-            content: Content::Words {
-                title: String::new(),
-                text: String::new(),
-            },
+            content: Content::Words(Words::default()),
         };
         let contact = DraftPart {
             id: CONTACT.to_owned(),
@@ -169,6 +175,7 @@ impl Draft {
             parts: vec![words, contact],
             sending: Sending::NotSent,
             said: None,
+            changed: Changed::No,
         }
     }
 
@@ -176,17 +183,7 @@ impl Draft {
     /// [`Request::Picture`], at first and whenever a switch changes; the picture before is gone at once.
     #[must_use]
     pub fn with_picture(self, switches: Vec<PictureSwitch>) -> Self {
-        self.with(DraftPart {
-            id: PICTURE.to_owned(),
-            title: t!("picture"),
-            kind: Kind::Recorded,
-            on: true,
-            content: Content::Picture(PicturePart {
-                switches,
-                round: 0,
-                drawing: Drawing::Due,
-            }),
-        })
+        self.with(DraftPart::picture(PICTURE, t!("picture"), switches))
     }
 
     /// Adds the versions of the app, its system and its parts. An issue's address has them too while they are on.
@@ -204,12 +201,123 @@ impl Draft {
     /// [`Body::Png`] the window shows the pixels, so it must hold no text beside them.
     #[must_use]
     pub fn with_part(self, part: Part) -> Self {
-        self.with(DraftPart {
-            id: part.id,
-            title: part.title,
-            kind: part.kind,
-            on: part.on,
-            content: Content::Fixed(BodyView::new(part.body)),
+        self.with(DraftPart::of(part))
+    }
+
+    /// Writes words of somebody else, such as an agent, into the report, each marked with who wrote it until the person
+    /// changes it. A text the person changed stays as it is, so a second call only touches the others.
+    ///
+    /// Nothing leaves until a change was on the screen for two seconds.
+    pub fn fill(&mut self, filled: Filled) {
+        for part in &mut self.parts {
+            if let Content::Words(words) = &mut part.content {
+                if words.fill(filled) {
+                    self.changed = Changed::Unseen;
+                }
+                return;
+            }
+        }
+    }
+
+    /// Puts `part` in the place of the app's part with its id, or adds it. The same body changes nothing, so the lines
+    /// that were taken out stay out. Another body starts whole, and off if the part before it was off.
+    pub fn set_part(&mut self, part: Part) {
+        let known = self.parts.iter_mut().find(|known| known.id == part.id);
+        let Some(known) = known else {
+            self.changed = Changed::Unseen;
+            let added = DraftPart::of(part);
+            let last = self.parts.len().saturating_sub(1);
+            self.parts.insert(last, added);
+            return;
+        };
+        if let Content::Fixed(view) = &known.content
+            && *view.body() != part.body
+        {
+            let on = known.on && part.on;
+            *known = DraftPart {
+                on,
+                ..DraftPart::of(part)
+            };
+            self.changed = Changed::Unseen;
+        }
+    }
+
+    /// Adds a picture with an id and a title of its own, such as that of a second area, or asks for the one with that id
+    /// again. A picture that was there keeps its switches as the person left them.
+    pub fn set_picture(
+        &mut self,
+        id: &str,
+        title: impl Into<String>,
+        switches: Vec<PictureSwitch>,
+    ) {
+        self.changed = Changed::Unseen;
+        for part in &mut self.parts {
+            if part.id == id
+                && let Content::Picture(picture) = &mut part.content
+            {
+                picture.draw_again();
+                return;
+            }
+        }
+        let last = self.parts.len().saturating_sub(1);
+        self.parts
+            .insert(last, DraftPart::picture(id, title.into(), switches));
+    }
+
+    /// Takes the app's part `id` out, such as that of an area the report no longer shows. The person's words and how to
+    /// reach them stay. Says whether there was one.
+    pub fn remove_part(&mut self, id: &str) -> bool {
+        let is_it = |part: &DraftPart| {
+            part.id == id && matches!(part.content, Content::Picture(_) | Content::Fixed(_))
+        };
+        let Some(at) = self.parts.iter().position(is_it) else {
+            return false;
+        };
+        self.parts.remove(at);
+        self.changed = Changed::Unseen;
+        true
+    }
+
+    /// Presses the button of `way` for the person, as a key or a command of theirs does, under the same conditions: the
+    /// app carries the [`Request`] out as one of [`Draft::show`].
+    ///
+    /// An app calls it for a person alone. It must refuse an agent's call before this one.
+    ///
+    /// # Errors
+    ///
+    /// Why the button is off now, or why the report was not packed, in words.
+    pub fn ask(&mut self, way: Way, ways: &Ways) -> Result<Request, String> {
+        self.sending.poll();
+        if let Some(why) = self.stops().of(way, ways) {
+            return Err(why);
+        }
+        self.said = None;
+        self.request(way, ways)
+    }
+
+    /// Asks for the pictures again, when what the app draws there has changed.
+    pub fn draw_picture_again(&mut self) {
+        for part in &mut self.parts {
+            if let Content::Picture(picture) = &mut part.content {
+                picture.draw_again();
+                self.changed = Changed::Unseen;
+            }
+        }
+    }
+
+    /// Switches the part `id` on or off, as a click on its switch does. Says whether there is one.
+    pub fn switch(&mut self, id: &str, on: bool) -> bool {
+        let part = self.parts.iter_mut().find(|part| part.id == id);
+        part.map(|part| part.on = on).is_some()
+    }
+
+    /// Whether the person wrote something in it, how to reach them too. What was filled in for them does not count until
+    /// they change it.
+    pub fn has_own_words(&self) -> bool {
+        self.parts.iter().any(|part| match &part.content {
+            Content::Words(words) => words.has_own(),
+            Content::Contact(address) => !address.trim().is_empty(),
+            Content::Picture(_) | Content::Fixed(_) => false,
         })
     }
 
@@ -223,7 +331,8 @@ impl Draft {
     /// The app's answer to [`Request::Picture`]: a PNG file, or why there is none. Dropped when a switch changed since.
     pub fn picture_drawn(&mut self, wanted: &PictureWanted, png: Result<Vec<u8>, String>) {
         for part in &mut self.parts {
-            if let Content::Picture(picture) = &mut part.content
+            if part.id == wanted.part
+                && let Content::Picture(picture) = &mut part.content
                 && picture.round == wanted.round
             {
                 picture.drawing = match png {
@@ -276,6 +385,7 @@ impl Draft {
     #[must_use = "the window only asks; the app does it"]
     pub fn show(&mut self, ui: &mut Ui, ways: &Ways) -> Option<Request> {
         self.sending.poll();
+        self.look_again(ui);
         let room = ui.available_size();
         let is_pinned = room.y >= PINNED_HEIGHT_MIN && room.x >= SIDE_BY_SIDE_WIDTH_MIN;
         let mut pressed = None;
@@ -322,19 +432,8 @@ impl Draft {
         );
     }
 
-    fn ways(&self, ui: &mut Ui, ways: &Ways) -> Option<Pressed> {
-        let is_sending = self.sending.is_on_its_way();
-        let private = match &self.sending {
-            Sending::Sent(_) => Some(t!("send.done")),
-            _ if is_sending => Some(t!("send.waits")),
-            _ => None,
-        };
-        let stops = Stops {
-            all: self.why_not_now(),
-            private,
-            is_sending,
-        };
-        let pressed = ways::show(ui, ways, &stops);
+    fn ways(&self, ui: &mut Ui, ways: &Ways) -> Option<Way> {
+        let pressed = ways::show(ui, ways, &self.stops());
         self.sending.show(ui);
         match &self.said {
             Some(Said::Saved(path)) => {
@@ -351,7 +450,39 @@ impl Draft {
         pressed
     }
 
-    /// What stops every way out: a picture that is still drawn, or nothing to report.
+    /// What stops the ways out now, beside what the app says of each.
+    fn stops(&self) -> Stops {
+        let is_sending = self.sending.is_on_its_way();
+        let private = match &self.sending {
+            Sending::Sent(_) => Some(t!("send.done")),
+            _ if is_sending => Some(t!("send.waits")),
+            _ => None,
+        };
+        Stops {
+            all: self.why_not_now(),
+            private,
+            is_sending,
+        }
+    }
+
+    /// Counts the time since somebody else's change was first shown.
+    fn look_again(&mut self, ui: &Ui) {
+        let now = ui.input(|input| input.time);
+        if self.changed == Changed::Unseen {
+            self.changed = Changed::Shown(now);
+        }
+        if let Changed::Shown(at) = self.changed {
+            let left = LOOK_AGAIN - (now - at);
+            if left > 0.0 {
+                let left = std::time::Duration::from_secs_f64(left);
+                ui.ctx().request_repaint_after(left);
+            } else {
+                self.changed = Changed::No;
+            }
+        }
+    }
+
+    /// What stops every way out: a picture that is still drawn, a change just made, or nothing to report.
     fn why_not_now(&self) -> Option<String> {
         let is_drawing = self.parts.iter().any(|part| {
             part.on
@@ -360,6 +491,8 @@ impl Draft {
         });
         if is_drawing {
             Some(t!("off-drawing"))
+        } else if self.changed != Changed::No {
+            Some(t!("off-changed"))
         } else if !self.parts.iter().any(DraftPart::has_content) {
             Some(t!("off-nothing"))
         } else {
@@ -368,7 +501,7 @@ impl Draft {
     }
 
     /// Packs what is shown, for the way that was pressed.
-    fn press(&mut self, pressed: Pressed, ways: &Ways) -> Option<Request> {
+    fn press(&mut self, pressed: Way, ways: &Ways) -> Option<Request> {
         // a switch of this very frame may have changed what the button stood for
         if self.why_not_now().is_some() {
             return None;
@@ -383,16 +516,16 @@ impl Draft {
         }
     }
 
-    fn request(&self, pressed: Pressed, ways: &Ways) -> Result<Request, String> {
+    fn request(&self, pressed: Way, ways: &Ways) -> Result<Request, String> {
         let report = pack(&self.report()).map_err(|e| e.to_string())?;
         Ok(match (pressed, &ways.issue) {
-            (Pressed::Issue, Ok(repo)) => Request::Issue {
+            (Way::Issue, Ok(repo)) => Request::Issue {
                 report,
                 address: self.address(repo)?,
             },
-            (Pressed::Send, _) => Request::Send(report),
+            (Way::Send, _) => Request::Send(report),
             // an issue without a repository has no button to press
-            (Pressed::Save | Pressed::Issue, _) => Request::Save(report),
+            (Way::Save | Way::Issue, _) => Request::Save(report),
         })
     }
 
@@ -405,8 +538,8 @@ impl Draft {
                 .map(|part| &part.content)
         };
         let (title, text) = match on(WORDS) {
-            Some(Content::Words { title, text }) => (title.as_str(), text.as_str()),
-            _ => ("", ""),
+            Some(Content::Words(words)) => (words.title(), words.text()),
+            _ => ("", String::new()),
         };
         let versions: Vec<(&str, &str)> = match on(VERSIONS) {
             Some(Content::Fixed(view)) => match view.body() {
@@ -420,7 +553,7 @@ impl Draft {
         };
         Issue {
             title,
-            text,
+            text: &text,
             versions: &versions,
         }
         .address(repo)
@@ -429,13 +562,35 @@ impl Draft {
 }
 
 impl DraftPart {
+    fn picture(id: &str, title: String, switches: Vec<PictureSwitch>) -> Self {
+        Self {
+            id: id.to_owned(),
+            title,
+            kind: Kind::Recorded,
+            on: true,
+            content: Content::Picture(PicturePart {
+                switches,
+                round: 0,
+                drawing: Drawing::Due,
+            }),
+        }
+    }
+
+    fn of(part: Part) -> Self {
+        Self {
+            id: part.id,
+            title: part.title,
+            kind: part.kind,
+            on: part.on,
+            content: Content::Fixed(BodyView::new(part.body)),
+        }
+    }
+
     /// Whether it is on and holds something.
     fn has_content(&self) -> bool {
         self.on
             && match &self.content {
-                Content::Words { title, text } => {
-                    !(title.trim().is_empty() && text.trim().is_empty())
-                }
+                Content::Words(words) => !words.is_empty(),
                 Content::Picture(picture) => matches!(picture.drawing, Drawing::Done(_)),
                 Content::Fixed(_) => true,
                 Content::Contact(address) => !address.trim().is_empty(),
@@ -448,11 +603,12 @@ impl DraftPart {
             return None;
         }
         let (kind, body) = match &self.content {
-            Content::Words { title, text } => {
+            Content::Words(words) => {
+                let (title, text) = (words.title(), words.text());
                 let words = match (title.trim().is_empty(), text.trim().is_empty()) {
                     (false, false) => format!("{title}\n\n{text}"),
-                    (false, true) => title.clone(),
-                    (true, _) => text.clone(),
+                    (false, true) => title.to_owned(),
+                    (true, _) => text,
                 };
                 (self.kind, Body::Text(words))
             }
@@ -481,6 +637,7 @@ impl DraftPart {
         }
         picture.drawing = Drawing::Asked;
         Some(Request::Picture(PictureWanted {
+            part: self.id.clone(),
             round: picture.round,
             on: picture
                 .switches
@@ -498,7 +655,7 @@ impl DraftPart {
                 ui.multiply_opacity(OFF_OPACITY);
             }
             match &mut self.content {
-                Content::Words { title, text } => words(ui, title, text),
+                Content::Words(words) => words.show(ui),
                 Content::Picture(picture) => picture.show(ui),
                 Content::Fixed(view) => view.show(ui, Click::TakesOut),
                 Content::Contact(address) => {
@@ -563,35 +720,5 @@ impl PicturePart {
             self.draw_again();
             ui.ctx().request_repaint();
         }
-    }
-}
-
-fn words(ui: &mut Ui, title: &mut String, text: &mut String) {
-    let field = TextEdit::singleline(title).char_limit(TITLE_CHARS_MAX);
-    text_box(ui, &t!("words-title"), field);
-    hidden_characters(ui, title);
-    let field = TextEdit::multiline(text)
-        .hint_text(t!("words-hint"))
-        .desired_rows(WORDS_ROWS)
-        .char_limit(WORDS_CHARS_MAX);
-    text_box(ui, &t!("words-text"), field);
-    hidden_characters(ui, text);
-}
-
-/// `field` as wide as the window under its name.
-fn text_box(ui: &mut Ui, name: &str, field: TextEdit<'_>) {
-    let label = ui.muted_label(name);
-    let field = ui
-        .add(field.desired_width(f32::INFINITY))
-        .labelled_by(label.id);
-    let edge = ui.tokens().colors.focus;
-    focus_edge(ui, &field, edge);
-}
-
-/// A text box does not show characters without a shape. Where `text` has some, all of it follows with them visible.
-fn hidden_characters(ui: &mut Ui, text: &str) {
-    if let Cow::Owned(shown) = visible_text(text) {
-        hint(ui, t!("hidden-characters"));
-        Rows::of_text(&shown).show(ui, Click::Nothing);
     }
 }

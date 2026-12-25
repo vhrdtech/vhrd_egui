@@ -14,7 +14,7 @@ use crate::relaunch::Relaunch;
 /// The label of the part beside the badge, where the badge folds into the menu button's menu.
 pub const UPDATES: &str = "Updates";
 /// The widest the part beside the badge grows, in points.
-const BESIDE_MAX_PX: f32 = 480.0;
+const BESIDE_MAX_PX: f32 = 560.0;
 /// The part's width before it was drawn once, in points.
 const BESIDE_FIRST_PX: f32 = 120.0;
 

@@ -3,6 +3,7 @@
 //! `look.rs` compares pictures; after an intended change of the look: `UPDATE_SNAPSHOTS=1 cargo test -p ve_report_ui`.
 
 mod draft;
+mod filled;
 mod look;
 mod outside;
 mod picture;
