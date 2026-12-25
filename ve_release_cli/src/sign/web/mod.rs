@@ -4,12 +4,15 @@
 //! attestation. No workflow and no secret of one can write to the site: only the upload key on this PC can. The step:
 //!
 //! 1. finds the upload key ([`site`]), so a PC without one is told so before anything else happens;
-//! 2. downloads the archive as the other assets are, verifies its attestation, digest and checksum, unpacks it and
+//! 2. takes the commit from the release's manifest, which the owner's key signed. The archive's attestation must name
+//!    the same commit, so the site needs the same signature as an update of the app. A dry run on a draft, which has
+//!    no signature yet, looks at the tag alone;
+//! 3. downloads the archive as the other assets are, verifies its attestation, digest and checksum, unpacks it and
 //!    checks every file ([`bundle`]);
-//! 3. asks the server which files it has. A file of the version's own folder that is another one there ends the step:
+//! 4. asks the server which files it has. A file of the version's own folder that is another one there ends the step:
 //!    a published version never changes;
-//! 4. sends what is missing and compares again, so every file is there before anything points to it;
-//! 5. moves the entry points ([`entry`]) to the version, each with one rename on the server. One whose API needs a newer
+//! 5. sends what is missing and compares again, so every file is there before anything points to it;
+//! 6. moves the entry points ([`entry`]) to the version, each with one rename on the server. One whose API needs a newer
 //!    library than the build holds stays as it is, and the reason is said.
 //!
 //! A run after a broken one does the rest: what is there already is not sent again. An older version is published in the
@@ -31,6 +34,7 @@ use vc_steps::{Bar, Step};
 use ve_release::manifest::{Bytes, Version};
 
 use self::args::{SiteArgs, WebPublishArgs};
+pub(crate) use self::bundle::archive_name;
 use self::bundle::{Bundle, BundleError};
 use self::site::{Site, State};
 use super::check::{self, CHECKSUM_SUFFIX};
@@ -38,7 +42,8 @@ use super::forge::{Asset, Forge, Release};
 use super::gh::Gh;
 use super::kept::Kept;
 use super::person::Nobody;
-use super::{End, SignError, channel_of, downloads, forget};
+use super::secret::TrustedKeys;
+use super::{End, Job, SignError, channel_of, downloads, forget, signed_release};
 
 /// What a move does not change.
 const STAYS: &str = "An address that this version does not have stays as it is.";
@@ -48,6 +53,8 @@ pub(crate) struct Web<'a> {
     pub(crate) app: &'a str,
     pub(crate) version: &'a Version,
     pub(crate) tag: &'a str,
+    /// The commit the signed manifest names; `None` for a draft, which only a dry run looks at.
+    pub(crate) commit: Option<&'a str>,
     pub(crate) site: &'a SiteArgs,
     /// The run's private folder.
     pub(crate) work: &'a Path,
@@ -131,6 +138,7 @@ pub(crate) fn web_publish(args: &WebPublishArgs) -> Result<Ended, SignError> {
     let end = End::of(&args.end);
     // before anything slow
     site::find_key(&args.site)?;
+    let keys = TrustedKeys::read(&args.keys).map_err(SignError::Secret)?;
     let (mut terminal, mut nobody);
     let person: &mut dyn Person = if end == End::Ask {
         terminal = Terminal::new().map_err(SignError::Person)?;
@@ -142,14 +150,6 @@ pub(crate) fn web_publish(args: &WebPublishArgs) -> Result<Ended, SignError> {
     let work = super::work_dir()?;
     let tag = format!("v{}", args.version);
     let mut gh = Gh::new(args.gh.clone(), args.repo.clone(), args.workflow.clone());
-    let web = Web {
-        app: &args.app,
-        version: &args.version,
-        tag: &tag,
-        site: &args.site,
-        work: work.path(),
-        end,
-    };
     let step = Step::start(format!("Reading the release {tag}"));
     let release =
         gh.release(&tag)
@@ -161,20 +161,46 @@ pub(crate) fn web_publish(args: &WebPublishArgs) -> Result<Ended, SignError> {
     if release.draft && end != End::DryRun {
         return Err(WebError::Draft(tag.clone()).into());
     }
-    let archive = web.archive();
+    let archive = archive_name(&args.app, &args.version);
     if !release.assets.iter().any(|asset| asset.name == archive) {
         return Err(WebError::NoBuild(archive).into());
     }
     check::release(&release, channel, &archive).map_err(SignError::Check)?;
     step.done(&format!("Read the release {tag}"));
-    let kept = Kept::open(&args.repo, &tag, work.path())?;
+    let job = Job {
+        app: &args.app,
+        repo: &args.repo,
+        version: &args.version,
+        tag,
+        channel,
+        json_name: format!("{}.json", channel.name()),
+        keys: &keys,
+        work: work.path(),
+        end,
+        site: Some(&args.site),
+    };
+    let signed = if release.draft {
+        None
+    } else {
+        Some(signed_release(&mut gh, &job, &release)?.0)
+    };
+    let web = Web {
+        app: job.app,
+        version: job.version,
+        tag: &job.tag,
+        commit: signed.as_ref().map(|manifest| manifest.commit.as_str()),
+        site: &args.site,
+        work: job.work,
+        end,
+    };
+    let kept = Kept::open(job.repo, &job.tag, job.work)?;
     publish(&mut gh, &web, &release, &kept, person)
 }
 
 impl Web<'_> {
     /// The web build's name on the release.
-    pub(crate) fn archive(&self) -> String {
-        bundle::archive_name(self.app, self.version)
+    fn archive(&self) -> String {
+        archive_name(self.app, self.version)
     }
 
     fn host(&self) -> &str {
@@ -256,7 +282,7 @@ fn fetch(
         assets.push(asset.ok_or_else(|| WebError::NoBuild(name.clone()))?);
     }
     downloads::download(forge, web.tag, &assets, kept)?;
-    super::attest(forge, web.tag, &assets, kept.dir())?;
+    super::attest(forge, web.tag, web.commit, &assets, kept.dir())?;
     let step = Step::start(format!("Unpacking and checking {archive}"));
     let names = assets.iter().map(|asset| asset.name.as_str()).collect();
     check::checksum(kept.dir(), &checksum, &names).map_err(SignError::Check)?;

@@ -20,7 +20,8 @@
 //! 9. uploads the signature (and the manifest when its serial changed), publishes the draft, and puts both on the
 //!    fixed `manifest` release the app reads.
 //!
-//! Where the run names a site, the release's web build goes there last ([`web`]); a failure there leaves the release good.
+//! Where the run names a site, the release's web build goes there last ([`web`]), if it is of the commit the signed
+//! manifest names; a failure there leaves the release good.
 //!
 //! The downloads stay in the user's cache folder until the release is published. A run interrupted after the publish
 //! resumes with the `manifest` release, without the key. A release that is done is said to be so, and nothing is asked
@@ -228,6 +229,8 @@ struct Draft {
     serial: u64,
     /// The serial of the channel's published manifest.
     published: Option<u64>,
+    /// The commit the manifest names.
+    commit: String,
 }
 
 impl Job<'_> {
@@ -254,7 +257,7 @@ impl Job<'_> {
     }
 
     /// The step that publishes the web build. A yes to the release was a yes to its site too.
-    fn web<'a>(&'a self, site: &'a SiteArgs, release: &Ended) -> Web<'a> {
+    fn web<'a>(&'a self, site: &'a SiteArgs, release: &Ended, commit: &'a str) -> Web<'a> {
         let end = match (self.end, release) {
             (End::Ask, Ended::Published) => End::Publish,
             (end, _) => end,
@@ -263,6 +266,7 @@ impl Job<'_> {
             app: self.app,
             version: self.version,
             tag: &self.tag,
+            commit: Some(commit),
             site,
             work: self.work,
             end,
@@ -294,19 +298,22 @@ fn run(
         release.assets.len()
     ));
     let kept = Kept::open(job.repo, tag, job.work)?;
-    let ended = if release.draft {
+    let (ended, commit) = if release.draft {
         let draft = check_draft(forge, job, &release, published.as_ref(), &kept)?;
-        sign_draft(forge, job, &draft, key, person, &kept)?
+        let ended = sign_draft(forge, job, &draft, key, person, &kept)?;
+        (ended, draft.commit)
     } else {
         forget_packages(&kept, job);
         // the key is not needed: the release is signed
         drop(key);
-        resume(forge, job, &release, published.as_ref(), person)?
+        let (manifest, signed) = signed_release(forge, job, &release)?;
+        let ended = resume(forge, job, &manifest, &signed, published.as_ref(), person)?;
+        (ended, manifest.commit)
     };
     let site = match (job.site, job.moving_site()) {
         _ if matches!(ended, Ended::Declined(_)) => None,
         (_, Some(site)) => {
-            let web = job.web(site, &ended);
+            let web = job.web(site, &ended, &commit);
             Some(web::publish(forge, &web, &release, &kept, person))
         }
         (Some(_), None) => Some(Ok(web::Ended::Beta)),
@@ -320,10 +327,10 @@ fn run(
 
 /// Deletes the kept downloads of a published release, but the web build where the site still needs it.
 fn forget_packages(kept: &Kept, job: &Job<'_>) {
-    let Some(site) = job.moving_site() else {
+    if job.moving_site().is_none() {
         return forget(kept);
-    };
-    let archive = job.web(site, &Ended::Published).archive();
+    }
+    let archive = web::archive_name(job.app, job.version);
     let checksum = format!("{archive}{}", check::CHECKSUM_SUFFIX);
     say_kept(kept.clear_but(&[&archive, &checksum]));
 }
@@ -358,7 +365,7 @@ fn check_draft(
         .collect();
     downloads::download(forge, &job.tag, &assets, kept)?;
     let dir = kept.dir();
-    attest(forge, &job.tag, &assets, dir)?;
+    attest(forge, &job.tag, None, &assets, dir)?;
 
     let step = Step::start("Checking the checksums and the manifest");
     let names: BTreeSet<&str> = assets.iter().map(|a| a.name.as_str()).collect();
@@ -400,13 +407,16 @@ fn check_draft(
         bytes,
         serial,
         published,
+        commit: manifest.commit,
     })
 }
 
-/// Verifies the build attestation of each of `assets` in `dir`, but the checksums, which have none.
+/// Verifies the build attestation of each of `assets` in `dir`, but the checksums, which have none: a build of `tag`,
+/// and of `commit` where it is given.
 fn attest(
     forge: &mut dyn Forge,
     tag: &str,
+    commit: Option<&str>,
     assets: &[&Asset],
     dir: &Path,
 ) -> Result<(), SignError> {
@@ -414,7 +424,7 @@ fn attest(
     for asset in assets.iter().filter(attested) {
         let step = Step::start(format!("Verifying the attestation of {}", asset.name));
         forge
-            .verify_attestation(&dir.join(&asset.name), tag)
+            .verify_attestation(&dir.join(&asset.name), tag, commit)
             .map_err(SignError::Forge)?;
         step.done(&format!("Verified the attestation of {}", asset.name));
     }
@@ -533,15 +543,12 @@ fn published(forge: &mut dyn Forge, job: &Job<'_>) -> Result<Option<Manifest>, S
     signed_manifest(forge, job, MANIFEST_RELEASE, &dir).map(|(m, _)| Some(m))
 }
 
-/// A release that is published already: after a yes, its signed manifest goes on the manifest release, unless a
-/// later one is there.
-fn resume(
+/// The signed manifest of the published `release`, checked with the trusted keys: it is of the job's version.
+fn signed_release(
     forge: &mut dyn Forge,
     job: &Job<'_>,
     release: &Release,
-    published: Option<&Manifest>,
-    person: &mut dyn Person,
-) -> Result<Ended, SignError> {
+) -> Result<(Manifest, Signed), SignError> {
     let tag = &job.tag;
     let sig_name = job.sig_name();
     if !release.assets.iter().any(|a| a.name == sig_name) {
@@ -559,13 +566,27 @@ fn resume(
             found: manifest.version.to_string(),
         }));
     }
+    step.done(&format!("The signed manifest of {tag} is good"));
+    Ok((manifest, signed))
+}
+
+/// A release that is published already: after a yes, its signed manifest goes on the manifest release, unless a
+/// later one is there.
+fn resume(
+    forge: &mut dyn Forge,
+    job: &Job<'_>,
+    manifest: &Manifest,
+    signed: &Signed,
+    published: Option<&Manifest>,
+    person: &mut dyn Person,
+) -> Result<Ended, SignError> {
+    let tag = &job.tag;
     if let Some(published) = published.filter(|p| p.serial > manifest.serial) {
         return Err(SignError::Behind {
             serial: manifest.serial,
             published: published.serial,
         });
     }
-    step.done(&format!("The signed manifest of {tag} is good"));
     if published.is_some_and(|p| p.serial == manifest.serial && p.version == manifest.version) {
         return Ok(Ended::Already(format!(
             "{tag} is signed and published already, and the {} channel is at it. Nothing to do.",
@@ -587,7 +608,7 @@ fn resume(
             job.channel.name()
         )));
     }
-    move_channel(forge, job, &signed)
+    move_channel(forge, job, signed)
 }
 
 /// Downloads `CHANNEL.json` and its signature from `tag` into `dir` and checks them as the app does.

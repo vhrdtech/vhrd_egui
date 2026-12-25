@@ -432,6 +432,43 @@ fn assert_refused(site: &Site, why: &str) {
 }
 
 #[test]
+fn only_a_build_of_the_commit_the_signed_manifest_names_reaches_the_site() {
+    let other = format!("{} 0123abc", web_name("0.28.0"));
+    let Some(site) = published() else { return };
+    site.bench.host_says("built-from", &other);
+    assert_refused(&site, "expected SourceRepositoryDigest to be ef34aa0");
+    site.bench
+        .host_says("built-from", &format!("{} ef34aa0", web_name("0.28.0")));
+    let run = site.web_publish("0.28.0", &[]);
+    assert!(run.ok, "the signed commit's build: {}", run.stderr);
+    assert_eq!(site.files(), FILES);
+
+    let Some(site) = Site::new() else { return };
+    site.draft("0.28.0", 1, &Build::new("0.28.0"));
+    site.bench.host_says("built-from", &other);
+    let run = site.sign("0.28.0", &[]);
+    assert!(run.ok, "the release is good: {}", run.stderr);
+    assert!(
+        run.stderr.contains("Only the site is not updated."),
+        "{}",
+        run.stderr
+    );
+    assert_eq!(site.files(), [""; 0]);
+}
+
+#[test]
+fn a_release_without_a_good_signature_does_not_reach_the_site() {
+    let Some(site) = published() else { return };
+    let manifest = site.bench.asset("v0.28.0", "stable.json");
+    let mut text = fs::read_to_string(&manifest).expect("the manifest");
+    text.push(' ');
+    fs::write(&manifest, text).expect("another manifest");
+    assert_refused(&site, "the published manifest is refused");
+    fs::remove_file(site.bench.asset("v0.28.0", "stable.json.minisig")).expect("the signature");
+    assert_refused(&site, "is published but has no signed manifest");
+}
+
+#[test]
 fn a_server_with_an_unknown_or_changed_key_ends_the_step() {
     let Some(site) = published() else { return };
     let config = site.bench.path("ssh/config");

@@ -3852,7 +3852,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Options: `--web-host --web-port --web-user --web-folder`, `--web-entry PATH[=LIBRARY]` for each entry point (`{api}` for a
     version X.Y), `--web-key-env VARIABLE`, `--web-later COMMAND`, `--web-ssh`, `--web-rsync`.
   - The build is the asset `APP-VERSION-web.tar.gz`: `manifest.json` and the files it names, in `app/VERSION/` or an entry
-    point. It passes the digest, attestation and checksum checks of the other assets. Links, paths elsewhere, unnamed
+    point. It passes the digest, attestation and checksum checks of the other assets. The release's manifest must be signed
+    with a key of `--keys`, and the attestation must name the commit of that manifest. Links, paths elsewhere, unnamed
     files and a compressed twin of an entry point refuse it whole (`LIMITS` in `bundle.rs`).
   - The server needs `rrsync -wo -no-del` for the upload user, no reading and no deleting: a dry run by checksum tells what is
     there. ssh signs in once, asks for the key's passphrase itself, and rsync runs through that connection. The server's key must

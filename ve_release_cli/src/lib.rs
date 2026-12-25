@@ -67,7 +67,7 @@ enum Command {
     /// Move a site to the web build of a published release: a newer version, or back to an older one
     #[command(
         after_help = "Examples:\n  ve-release web-publish --app scopewright --repo owner/scopewright --version 0.28.0 \\\n    \
-                      --web-host app.example.org --web-user upload --web-key-env APP_WEB_KEY \\\n    \
+                      --keys deploy/release-keys --web-host app.example.org --web-user upload --web-key-env APP_WEB_KEY \\\n    \
                       --web-entry index.html --web-entry 'ui/box-{api}/app.js=box_api'\n\n  \
                       With --dry-run it says what would change. With an older --version it moves the site back.\n\n\
                       A version's own files are never changed on the site. A run after a broken upload sends the rest."

@@ -4,7 +4,8 @@ Test-only crate for `ve-release sign` and `ve-release web-publish`. It builds fo
 
 - `fake-gh`: the `gh` subcommands `ve-release sign` runs, on a release host kept in the folder `FAKE_GH_DIR`:
   `releases/TAG/release.json` (`isDraft`, `isPrerelease`, `latest`) and `releases/TAG/assets/`. Every call is
-  appended to `calls.log`. `gh attestation verify` fails for each file name listed in `bad-attestations`. `gh release
+  appended to `calls.log`. `gh attestation verify` fails for each file name listed in `bad-attestations`, and
+  with `--source-digest` for a name that a line `NAME COMMIT` in `built-from` gives another commit. `gh release
   view` lists each asset's SHA-256 as its `digest`, `null` for a name in `no-digests`. `gh release download` writes a
   file in two halves. In between it waits until as many downloads have started as `together` says. Then it fails for a
   name in `bad-downloads`, and waits for the file `go` for a name in `held-downloads`. How many run at the same time

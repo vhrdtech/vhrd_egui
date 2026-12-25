@@ -224,10 +224,15 @@ impl Forge for Gh {
         Ok(())
     }
 
-    fn verify_attestation(&mut self, file: &Path, tag: &str) -> Result<(), ForgeError> {
+    fn verify_attestation(
+        &mut self,
+        file: &Path,
+        tag: &str,
+        commit: Option<&str>,
+    ) -> Result<(), ForgeError> {
         let signer = format!("{}/.github/workflows/{}", self.repo, self.workflow);
         let source_ref = format!("refs/tags/{tag}");
-        let args: [&OsStr; 8] = [
+        let mut args: Vec<&OsStr> = vec![
             "attestation".as_ref(),
             "verify".as_ref(),
             file.as_os_str(),
@@ -237,6 +242,9 @@ impl Forge for Gh {
             source_ref.as_ref(),
             "--deny-self-hosted-runners".as_ref(),
         ];
+        if let Some(commit) = commit {
+            args.extend::<[&OsStr; 2]>(["--source-digest".as_ref(), commit.as_ref()]);
+        }
         self.run(args)?;
         Ok(())
     }

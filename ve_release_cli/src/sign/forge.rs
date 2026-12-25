@@ -47,8 +47,14 @@ pub(crate) trait Forge: Sync {
         dir: &Path,
         going: &mut dyn FnMut() -> ControlFlow<()>,
     ) -> Result<(), ForgeError>;
-    /// Checks the build attestation of `file`: made by the release workflow, from `tag`, on a hosted runner.
-    fn verify_attestation(&mut self, file: &Path, tag: &str) -> Result<(), ForgeError>;
+    /// Checks the build attestation of `file`: made by the release workflow, from `tag`, on a hosted runner, and where
+    /// `commit` is given, from that commit.
+    fn verify_attestation(
+        &mut self,
+        file: &Path,
+        tag: &str,
+        commit: Option<&str>,
+    ) -> Result<(), ForgeError>;
     /// Uploads `files` to `tag`, replacing assets of the same names.
     fn upload(&mut self, tag: &str, files: &[&Path]) -> Result<(), ForgeError>;
     /// Publishes the draft `tag`; `latest` marks it as the repository's latest release.

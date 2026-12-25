@@ -50,6 +50,9 @@ pub(crate) struct WebPublishArgs {
     /// The GitHub repository, OWNER/NAME
     #[arg(long)]
     pub(crate) repo: String,
+    /// The folder with release.pub and backup.pub: the release must be signed with one of them
+    #[arg(long)]
+    pub(crate) keys: PathBuf,
     /// The published version the site goes to, a newer or an older one
     #[arg(long, value_parser = parse_version)]
     pub(crate) version: Version,

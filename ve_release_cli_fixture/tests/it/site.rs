@@ -221,6 +221,7 @@ impl Site {
 
     /// The arguments of `ve-release web-publish` for `version`.
     pub fn publish_args(&self, version: &str) -> Vec<String> {
+        let keys = self.bench.path("keys").display().to_string();
         let gh = env!("CARGO_BIN_EXE_fake-gh");
         let mut args = [
             "web-publish",
@@ -230,6 +231,8 @@ impl Site {
             REPO,
             "--version",
             version,
+            "--keys",
+            &keys,
         ]
         .map(str::to_owned)
         .to_vec();
