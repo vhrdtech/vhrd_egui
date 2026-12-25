@@ -177,6 +177,10 @@ impl TerminalView {
         let most = font.cell * vec2(f32::from(COLUMNS_MAX), f32::from(ROWS_MAX));
         let (_, rect) = ui.allocate_space(ui.available_size().min(most));
         let response = ui.interact(rect, self.id, Sense::click_and_drag());
+        // What lies under a terminal differs from place to place; its text is picked to read on this ground, and
+        // programs are told of it. Also under the space left beside the last whole cell.
+        let ground = ui.tokens().colors.bg;
+        ui.painter().rect_filled(rect, 0.0, ground);
         self.tell_facts(ui, terminal, font.cell);
         let fitting = size_in(rect.size(), font.cell);
         let resized = fitting.and_then(|size| self.resize(ui, terminal, size));

@@ -4085,7 +4085,8 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - The system's CJK font is found and read on a thread of its own; until then, and without one, a box stands there.
   - `TerminalView::moved` for a view that goes to another egui context (WID-24): letters are laid out anew, clocks and
     held keys and buttons go; the place in the scrollback, the selection and the search stay.
-  - It takes exactly the space it is given, so it fills a tile without making it scroll.
+  - It takes exactly the space it is given, so it fills a tile without making it scroll. It fills that space with the
+    theme's ground, which programs are told of, wherever it lies: in a tile, floating, in a window.
   - Code: `ve_terminal/src/paint.rs`, `paint/`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
 - ✅ **TERM-9 terminal-symbols**: the symbols of prompts and file lists, signs and emoji, without a font installed.
   - Bundled in `ve_terminal`: Symbols Nerd Font Mono 3.5.1, Noto Emoji in one colour, part of Noto Sans Symbols 2.

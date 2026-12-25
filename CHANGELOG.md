@@ -127,6 +127,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_terminal` paints its own ground, so a floating terminal is as black as one in a tile (TERM-2).
 - `ve_dash`: a bottom-bar popover grows and shrinks with its content while it is open (CHR-5).
 - `ve_basics`: Ctrl+Shift with a digit fires its action on keyboards where Shift makes it a symbol (CHR-1).
 - `ve_terminal`: an open menu or dialog no longer shares its keys with the terminal under it (TERM-8).

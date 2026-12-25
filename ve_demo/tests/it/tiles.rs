@@ -292,6 +292,44 @@ fn the_terminal_goes_on_in_a_window_of_its_own() {
     h.get_by_label("typed: onetwo");
 }
 
+/// The colours of the picture just inside each corner of the terminal's screen: no cell of the recorded text has a
+/// ground of its own there, and the lower right one is past the last whole cell.
+fn ground(h: &mut Harness<'_, Host<Shell>>) -> [egui::Color32; 2] {
+    let screen = screen(h).rect().shrink(1.5);
+    let picture = h.render().expect("the window is drawn");
+    [screen.right_top(), screen.right_bottom()].map(|at| {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a place in the picture"
+        )]
+        let pixel = picture.get_pixel(at.x as u32, at.y as u32);
+        egui::Color32::from_rgb(pixel[0], pixel[1], pixel[2])
+    })
+}
+
+#[test]
+fn a_terminal_has_the_same_ground_in_a_tile_floating_and_in_a_window() {
+    let _english = crate::LANGUAGE.lock();
+    for theme in [egui::Theme::Dark, egui::Theme::Light] {
+        for way in [None, Some("Pop out as a window"), Some("Own OS window")] {
+            let mut h = shell_of(Terminal::default);
+            h.ctx.set_theme(theme);
+            h.run_steps(4);
+            if let Some(way) = way {
+                let menu = h.query_all_by_label("☰").last().expect("the widget's menu");
+                menu.click();
+                h.run_steps(4);
+                h.get_by_label(way).click();
+                h.run_steps(8);
+            }
+            assert_eq!(h.ctx.theme(), theme);
+            let expected = ve_theme::Tokens::of(&h.ctx, theme).colors.bg;
+            assert_eq!(ground(&mut h), [expected; 2], "{way:?} in {theme:?}");
+        }
+    }
+}
+
 #[test]
 fn a_focused_terminal_gets_its_keys_before_the_apps_actions() {
     /// Ctrl as Linux and Windows send it.
