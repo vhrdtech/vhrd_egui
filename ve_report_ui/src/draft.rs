@@ -311,6 +311,15 @@ impl Draft {
         part.map(|part| part.on = on).is_some()
     }
 
+    /// Whether the person or somebody for them wrote something in it.
+    pub fn has_words(&self) -> bool {
+        let mut words = self.parts.iter().filter_map(|part| match &part.content {
+            Content::Words(words) => Some(words),
+            _ => None,
+        });
+        words.any(|words| !words.is_empty())
+    }
+
     /// `part` before the contact, which stays last.
     fn with(mut self, part: DraftPart) -> Self {
         let last = self.parts.len().saturating_sub(1);

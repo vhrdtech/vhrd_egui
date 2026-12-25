@@ -140,3 +140,11 @@ fn a_way_asked_for_is_off_as_its_button_is() {
         other => panic!("a file, not {other:?}"),
     }
 }
+
+#[test]
+fn it_has_words_once_somebody_wrote_some() {
+    let mut draft = draft();
+    assert!(!draft.has_words());
+    draft.fill(filled("The view is empty", ""));
+    assert!(draft.has_words());
+}
