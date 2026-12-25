@@ -104,7 +104,8 @@ pub(crate) fn publish(
 fn with_site(frame: Frame, facts: &Facts<'_>) -> Frame {
     match facts.site {
         Some(site) => frame.text(format!(
-            "The web build then goes to {site}, for everyone who opens it."
+            "The web build then goes to {site}, for everyone who opens it or a device's page. An address there that this \
+             version does not have stays as it is."
         )),
         None => frame,
     }

@@ -13,7 +13,8 @@
 //!    library than the build holds stays as it is, and the reason is said.
 //!
 //! A run after a broken one does the rest: what is there already is not sent again. An older version is published in the
-//! same way, which moves the site back: its folder is there, so only the entry points change.
+//! same way, which moves the site back: its folder is there, so only the entry points change. An entry point the version
+//! does not have stays as it is, and the person is told so: the server lists nothing, so none can be named.
 
 pub(crate) mod args;
 mod bundle;
@@ -38,6 +39,9 @@ use super::gh::Gh;
 use super::kept::Kept;
 use super::person::Nobody;
 use super::{End, SignError, channel_of, downloads, forget};
+
+/// What a move does not change.
+const STAYS: &str = "An address that this version does not have stays as it is.";
 
 /// The web build to publish and where to.
 pub(crate) struct Web<'a> {
@@ -306,6 +310,7 @@ fn ask(report: &Report, person: &mut dyn Person) -> Result<bool, SignError> {
     let title = format!("Your turn: move {} to {}?", report.host, report.version);
     let mut frame = Frame::new(title)
         .text("The web build is checked. A yes gives this version to everyone who opens the site or a device's page.")
+        .text(STAYS)
         .text("Only y or yes changes the site. Any other answer leaves it as it is.")
         .field("Site", &report.host)
         .field("Version", report.version.to_string())
@@ -385,7 +390,7 @@ impl fmt::Display for Report {
         for (address, why) in &self.refused {
             writeln!(f, "  not moved  {address}: {why}")?;
         }
-        Ok(())
+        writeln!(f, "{STAYS}")
     }
 }
 
@@ -399,7 +404,7 @@ impl fmt::Display for Ended {
         };
         match self {
             Self::Moved(report) => {
-                write!(f, "{} is at {}.", report.host, report.version)?;
+                write!(f, "{} is at {}. {STAYS}", report.host, report.version)?;
                 refused(report, f)
             }
             Self::Already(report) => {

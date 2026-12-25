@@ -291,6 +291,10 @@ fn a_person_types_the_keys_passphrase_and_answers_before_the_site_changes() {
         pty.send("a passphrase of its own\r");
         let frame = pty.wait(&format!("Move {HOST} to 0.28.0? [y/N] "));
         assert!(
+            frame.contains("An address that this version does not have stays as it is."),
+            "{frame}"
+        );
+        assert!(
             frame.contains("/ui/box-0.14/: the build holds box_api"),
             "{frame}"
         );
