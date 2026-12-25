@@ -84,6 +84,7 @@ mod arrange;
 mod at;
 mod body;
 mod debug;
+mod grid;
 pub mod host;
 mod layout;
 mod nest;
@@ -99,8 +100,9 @@ mod windows;
 
 pub use actions::RESET_LAYOUT;
 pub use at::At;
+pub use grid::{Grid, Hands, Node};
 pub use layout::{Layout, Side};
-pub use open::Open;
+pub use open::{Open, TileKey, drawn_tile};
 pub use state::ArrangementError;
 pub use ve_shell;
 pub use ve_shell::{
@@ -326,6 +328,8 @@ pub struct Shell {
     pinch: ve_pinch::Pinch,
     /// Set when the other OS windows run by themselves ([`Self::in_window`]).
     windows: Option<Arc<Common>>,
+    /// What the person does in the main window, as of its last frame.
+    hands: Hands,
 }
 
 /// The windows of a shell that ends save their widgets and close; the next start brings them back.
@@ -428,6 +432,7 @@ impl Shell {
             ime: ve_native::ImeEchoFilter::new(),
             pinch: ve_pinch::Pinch::default(),
             windows: None,
+            hands: Hands::default(),
         };
         app.init_widgets();
         app
@@ -688,6 +693,8 @@ impl Shell {
         slots: Slots<'_>,
         views: &mut dyn Views,
     ) -> ShellOutput {
+        let shown = self.state.desks.get(&self.page.owner, &self.page.id);
+        self.hands = shown.map_or_else(Hands::default, |desk| Hands::of(ui.ctx(), &desk.widgets));
         let messages = self.chrome.messages().clone();
         let mut body = Tiles::new(
             &self.cx,

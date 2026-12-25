@@ -331,6 +331,34 @@ impl<W> Dock<W> {
         }
     }
 
+    /// Puts a widget where `placement` says, whatever its menu offers: into the grid of an OS window, floating over it, or
+    /// alone in one. A window number nobody has opens that window, which a shared dock leaves to the host
+    /// ([`Applied::Opened`]).
+    pub fn place(&mut self, id: SlotId, placement: Placement) -> Applied {
+        let here = self.link.as_ref().map(|l| l.here);
+        let Some(slot) = self.get_mut(id) else {
+            return Applied::Gone;
+        };
+        let was = std::mem::replace(&mut slot.frame.placement, placement);
+        if was == placement {
+            return Applied::Moved;
+        }
+        slot.frame.left_slot = None;
+        if placement.floating {
+            slot.frame.pluck_out();
+        } else {
+            // A window for it alone opens as big as the frame was drawn.
+            let drawn = slot.frame.drawn.filter(|_| placement.alone);
+            slot.frame.window_size = drawn.map(|r| r.size().into());
+            slot.frame.window_pos = None;
+        }
+        slot.frame.land();
+        match here {
+            Some(here) if placement.viewport != here => self.hand_over(id, false),
+            _ => Applied::Moved,
+        }
+    }
+
     /// Leaves a widget for the window its placement names, or (`opens`) for a new one.
     fn hand_over(&mut self, id: SlotId, opens: bool) -> Applied {
         let Some(link) = self.link.clone() else {

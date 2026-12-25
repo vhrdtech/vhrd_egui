@@ -9,8 +9,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_app::prelude::*;
-use ve_app::{At, Layout, Side};
+use ve_app::{At, Grid, Layout, Node, Side, TileKey};
 use ve_basics::trim::{TrimLevel, TrimReport};
+use ve_frame::{SlotId, ViewportSlot};
 use ve_native::{WindowApp, WindowFrame};
 
 /// Fills its tile with its name, and counts what the shell called.
@@ -43,6 +44,11 @@ fn pad(name: &str) -> Box<Pad> {
         calls: Arc::default(),
         cache: 100,
     })
+}
+
+/// Where a pad notes which tile it is drawn as.
+fn tile_id(name: &str) -> egui::Id {
+    egui::Id::new(("pad tile", name))
 }
 
 /// What a pad counts into its window's recorder each time it is drawn.
@@ -96,6 +102,8 @@ impl Widget for Pad {
         if let Some(rec) = ve_basics::perf::recorder(ui.ctx()) {
             rec.count(counter(&self.name), 1);
         }
+        let tile = ve_app::drawn_tile(ui.ctx());
+        ui.data_mut(|data| data.insert_temp(tile_id(&self.name), tile));
     }
 }
 
@@ -363,6 +371,84 @@ fn a_widget_comes_back_from_another_window() {
     bench.h.run();
     assert!(bench.pads().iter().all(|(_, n)| *n == 0));
     assert!(bench.is_shown(&away) || bench.is_shown(other(&away)));
+}
+
+impl Bench {
+    fn set(&mut self, grids: Vec<Grid>) {
+        let set = self.shell.borrow_mut().set_grids("", "", grids);
+        assert_eq!(set, Ok(()));
+        self.h.run();
+    }
+
+    fn grids(&self) -> Vec<Grid> {
+        self.shell.borrow().grids("", "")
+    }
+}
+
+/// The tiles of both windows are read and set as one (WID-27).
+#[test]
+fn widgets_go_to_another_window_and_back_as_one_change() {
+    let mut bench = Bench::new(None);
+    let before = bench.grids();
+    let drawn = |bench: &Bench| {
+        ["left", "right"].map(|name| {
+            let tile =
+                |data: &egui::util::IdTypeMap| data.get_temp::<Option<TileKey>>(tile_id(name));
+            bench.h.ctx.data(tile).flatten()
+        })
+    };
+    let known: Vec<_> = bench
+        .shell
+        .borrow()
+        .open_widgets()
+        .map(|open| Some(open.tile))
+        .collect();
+    assert_eq!(drawn(&bench)[..], known[..]);
+    let named = |slot| bench.shell.borrow().tile("", "", slot);
+    assert_eq!([named(SlotId(0)), named(SlotId(1))][..], known[..]);
+    let desks =
+        |shell: &Shell| -> Vec<String> { shell.desks().map(|(_, page)| page.to_owned()).collect() };
+    assert_eq!(desks(&bench.shell.borrow()), [""]);
+    let [left, right] = [0, 1].map(SlotId);
+    let tile = |slot| Node::Tabs {
+        tabs: vec![slot],
+        active: Some(slot),
+    };
+    let main = |root| Grid {
+        root,
+        ..Grid::default()
+    };
+    let alone = Grid {
+        window: ViewportSlot(1),
+        alone: Some(right),
+        ..Grid::default()
+    };
+    bench.set(vec![main(Some(tile(left))), alone]);
+    let grids = bench.grids();
+    assert_eq!(grids.len(), 2, "{grids:?}");
+    assert_eq!(grids[1].alone, Some(right));
+    assert_eq!(drawn(&bench)[..], known[..], "the same tiles");
+
+    // back, and a window with tiles of its own under a number nobody has
+    let split = Node::Vertical(vec![(1.0, tile(right)), (3.0, tile(left))]);
+    let apart = Grid {
+        window: ViewportSlot(2),
+        root: Some(split.clone()),
+        ..Grid::default()
+    };
+    bench.set(vec![main(None), apart]);
+    let grids = bench.grids();
+    let there = grids.iter().find(|g| g.window == ViewportSlot(2));
+    let there = there.expect("the window it was given");
+    assert_eq!(there.root, Some(split));
+    let [up, down] = [right, left].map(|slot| there.sizes[&slot].y);
+    assert!((down / up - 3.0).abs() < 0.05, "its sizes: {up}, {down}");
+    assert!(bench.rect("right").bottom() < bench.rect("left").top());
+
+    bench.set(before.clone());
+    let after = bench.grids();
+    assert_eq!(after.len(), 1, "the others closed: {after:?}");
+    assert_eq!(after[0].root, before[0].root);
 }
 
 impl Bench {

@@ -20,6 +20,7 @@ pub(crate) fn debug(ui: &mut Ui, tree: &mut Tree, widgets: &mut Widgets, behavio
         moves: &moves,
         picked: &mut picked,
         viewport: ViewportSlot::MAIN,
+        desk: 0,
         bar: crate::tab::BarLook::of(ui),
         bar_tabs: 0,
     };

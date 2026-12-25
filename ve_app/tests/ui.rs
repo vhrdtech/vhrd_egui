@@ -53,6 +53,10 @@ mod beside;
 #[path = "ui/desks.rs"]
 mod desks;
 
+/// The tiles read and set whole (WID-27).
+#[path = "ui/grid.rs"]
+mod grid;
+
 /// Tab bars that hold widgets only (WID-18).
 #[path = "ui/nest.rs"]
 mod nest;
