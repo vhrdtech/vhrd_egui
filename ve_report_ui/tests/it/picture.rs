@@ -112,3 +112,35 @@ fn a_wide_picture_fits_and_shows_in_full_size_after_a_click() {
     let full = full.expect("its place");
     assert!((full.x1 - full.x0) > 2900.0, "{full:?}");
 }
+
+#[test]
+fn each_of_two_pictures_gets_its_own_and_one_can_go() {
+    let mut h = tall(draft().with_picture(switches()));
+    let first = wanted(&mut h);
+    let draft = &mut h.state_mut().draft;
+    draft.set_picture("picture-2", "Second area", switches());
+    h.run_steps(4);
+    let second = wanted(&mut h);
+    assert_eq!(
+        (first.part.as_str(), second.part.as_str()),
+        (PICTURE, "picture-2")
+    );
+    let (red, blue) = (png(8, 8, [200, 0, 0]), png(9, 9, [0, 0, 200]));
+    answer(&mut h, &second, Ok(blue.clone()));
+    answer(&mut h, &first, Ok(red.clone()));
+    let report = h.state().draft.report();
+    let bodies = report.parts.iter().filter_map(|part| match &part.body {
+        Body::Png(png) => Some(png.clone()),
+        _ => None,
+    });
+    assert_eq!(bodies.collect::<Vec<_>>(), [red.clone(), blue]);
+    let draft = &mut h.state_mut().draft;
+    assert!(draft.remove_part("picture-2"));
+    assert!(
+        !draft.remove_part("words"),
+        "the person's words are no part of the app"
+    );
+    let report = h.state().draft.report();
+    assert_eq!(picture(&report), Some((Kind::Recorded, Body::Png(red))));
+    assert!(!report.parts.iter().any(|part| part.id == "picture-2"));
+}

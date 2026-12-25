@@ -9,6 +9,8 @@ use ve_theme::Tokens;
 
 /// The button that brings back what was open when the app closed.
 pub const REOPEN: &str = "Reopen what was open";
+/// The button that starts a bug report with the crash note in it.
+pub const REPORT: &str = "Report it";
 /// The menu button with the crash note.
 pub const CRASH_NOTE: &str = "Crash note";
 /// The button that hides the notice for this run.
@@ -26,6 +28,7 @@ pub struct CrashNotice {
     path: PathBuf,
     note: CrashNote,
     reopen: Option<Box<dyn Fn()>>,
+    report: Option<Box<dyn Fn()>>,
 }
 
 impl CrashNotice {
@@ -46,6 +49,7 @@ impl CrashNotice {
             path,
             note,
             reopen: None,
+            report: None,
         }
     }
 
@@ -53,6 +57,14 @@ impl CrashNotice {
     #[must_use]
     pub fn reopen(mut self, hook: impl Fn() + 'static) -> Self {
         self.reopen = Some(Box::new(hook));
+        self
+    }
+
+    /// What [`REPORT`] does: open the app's bug report with the note in it. It must send nothing by itself. Without it
+    /// there is no such button. The notice stays, for [`REOPEN`].
+    #[must_use]
+    pub fn report(mut self, hook: impl Fn() + 'static) -> Self {
+        self.report = Some(Box::new(hook));
         self
     }
 
@@ -66,8 +78,8 @@ impl CrashNotice {
         &self.path
     }
 
-    /// The note as text, for the clipboard.
-    fn text(&self) -> String {
+    /// The note as text, for the clipboard or a report.
+    pub fn text(&self) -> String {
         format!(
             "{} {} closed unexpectedly: {}\n{}\n\n{}",
             self.app,
@@ -121,6 +133,15 @@ impl CrashNotice {
                     {
                         reopen();
                         ui.data_mut(|d| d.insert_temp(id, true));
+                    }
+                    if let Some(report) = &self.report {
+                        let b = ui.button(REPORT).on_hover_text(
+                            "Opens a bug report with the crash note in it. You see all of it, and nothing leaves until \
+                             you click a way out there.",
+                        );
+                        if b.clicked() {
+                            report();
+                        }
                     }
                     ui.menu_button(CRASH_NOTE, |ui| self.menu(ui))
                         .response
@@ -187,6 +208,7 @@ impl std::fmt::Debug for CrashNotice {
             .field("path", &self.path)
             .field("note", &self.note)
             .field("reopen", &self.reopen.is_some())
+            .field("report", &self.report.is_some())
             .finish()
     }
 }

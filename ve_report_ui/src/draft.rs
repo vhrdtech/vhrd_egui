@@ -14,7 +14,7 @@ use ve_theme::{ActionButton, Tokens, Tone, UiExt as _, loading};
 use crate::body::BodyView;
 use crate::rows::Click;
 use crate::sending::Sending;
-use crate::ways::{self, Pressed, Request, SIDE_BY_SIDE_WIDTH_MIN, Stops, Ways};
+use crate::ways::{self, Request, SIDE_BY_SIDE_WIDTH_MIN, Stops, Way, Ways};
 use crate::words::{Filled, TITLE_CHARS_MAX, WORDS_CHARS_MAX, Words, hidden_characters, text_box};
 
 /// The id of the part with the person's own words.
@@ -78,6 +78,8 @@ impl PictureSwitch {
 /// A picture the window waits for: what it may hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PictureWanted {
+    /// The id of the picture's part, for a report with several.
+    pub part: String,
     /// Which wish it is; an answer to an older one is dropped.
     round: u64,
     on: Vec<String>,
@@ -181,17 +183,7 @@ impl Draft {
     /// [`Request::Picture`], at first and whenever a switch changes; the picture before is gone at once.
     #[must_use]
     pub fn with_picture(self, switches: Vec<PictureSwitch>) -> Self {
-        self.with(DraftPart {
-            id: PICTURE.to_owned(),
-            title: t!("picture"),
-            kind: Kind::Recorded,
-            on: true,
-            content: Content::Picture(PicturePart {
-                switches,
-                round: 0,
-                drawing: Drawing::Due,
-            }),
-        })
+        self.with(DraftPart::picture(PICTURE, t!("picture"), switches))
     }
 
     /// Adds the versions of the app, its system and its parts. An issue's address has them too while they are on.
@@ -250,7 +242,60 @@ impl Draft {
         }
     }
 
-    /// Asks for the picture again, when what the app draws there has changed.
+    /// Adds a picture with an id and a title of its own, such as that of a second area, or asks for the one with that id
+    /// again. A picture that was there keeps its switches as the person left them.
+    pub fn set_picture(
+        &mut self,
+        id: &str,
+        title: impl Into<String>,
+        switches: Vec<PictureSwitch>,
+    ) {
+        self.changed = Changed::Unseen;
+        for part in &mut self.parts {
+            if part.id == id
+                && let Content::Picture(picture) = &mut part.content
+            {
+                picture.draw_again();
+                return;
+            }
+        }
+        let last = self.parts.len().saturating_sub(1);
+        self.parts
+            .insert(last, DraftPart::picture(id, title.into(), switches));
+    }
+
+    /// Takes the app's part `id` out, such as that of an area the report no longer shows. The person's words and how to
+    /// reach them stay. Says whether there was one.
+    pub fn remove_part(&mut self, id: &str) -> bool {
+        let is_it = |part: &DraftPart| {
+            part.id == id && matches!(part.content, Content::Picture(_) | Content::Fixed(_))
+        };
+        let Some(at) = self.parts.iter().position(is_it) else {
+            return false;
+        };
+        self.parts.remove(at);
+        self.changed = Changed::Unseen;
+        true
+    }
+
+    /// Presses the button of `way` for the person, as a key or a command of theirs does, under the same conditions: the
+    /// app carries the [`Request`] out as one of [`Draft::show`].
+    ///
+    /// An app calls it for a person alone. It must refuse an agent's call before this one.
+    ///
+    /// # Errors
+    ///
+    /// Why the button is off now, or why the report was not packed, in words.
+    pub fn ask(&mut self, way: Way, ways: &Ways) -> Result<Request, String> {
+        self.sending.poll();
+        if let Some(why) = self.stops().of(way, ways) {
+            return Err(why);
+        }
+        self.said = None;
+        self.request(way, ways)
+    }
+
+    /// Asks for the pictures again, when what the app draws there has changed.
     pub fn draw_picture_again(&mut self) {
         for part in &mut self.parts {
             if let Content::Picture(picture) = &mut part.content {
@@ -276,7 +321,8 @@ impl Draft {
     /// The app's answer to [`Request::Picture`]: a PNG file, or why there is none. Dropped when a switch changed since.
     pub fn picture_drawn(&mut self, wanted: &PictureWanted, png: Result<Vec<u8>, String>) {
         for part in &mut self.parts {
-            if let Content::Picture(picture) = &mut part.content
+            if part.id == wanted.part
+                && let Content::Picture(picture) = &mut part.content
                 && picture.round == wanted.round
             {
                 picture.drawing = match png {
@@ -376,19 +422,8 @@ impl Draft {
         );
     }
 
-    fn ways(&self, ui: &mut Ui, ways: &Ways) -> Option<Pressed> {
-        let is_sending = self.sending.is_on_its_way();
-        let private = match &self.sending {
-            Sending::Sent(_) => Some(t!("send.done")),
-            _ if is_sending => Some(t!("send.waits")),
-            _ => None,
-        };
-        let stops = Stops {
-            all: self.why_not_now(),
-            private,
-            is_sending,
-        };
-        let pressed = ways::show(ui, ways, &stops);
+    fn ways(&self, ui: &mut Ui, ways: &Ways) -> Option<Way> {
+        let pressed = ways::show(ui, ways, &self.stops());
         self.sending.show(ui);
         match &self.said {
             Some(Said::Saved(path)) => {
@@ -403,6 +438,21 @@ impl Draft {
             None => {}
         }
         pressed
+    }
+
+    /// What stops the ways out now, beside what the app says of each.
+    fn stops(&self) -> Stops {
+        let is_sending = self.sending.is_on_its_way();
+        let private = match &self.sending {
+            Sending::Sent(_) => Some(t!("send.done")),
+            _ if is_sending => Some(t!("send.waits")),
+            _ => None,
+        };
+        Stops {
+            all: self.why_not_now(),
+            private,
+            is_sending,
+        }
     }
 
     /// Counts the time since somebody else's change was first shown.
@@ -441,7 +491,7 @@ impl Draft {
     }
 
     /// Packs what is shown, for the way that was pressed.
-    fn press(&mut self, pressed: Pressed, ways: &Ways) -> Option<Request> {
+    fn press(&mut self, pressed: Way, ways: &Ways) -> Option<Request> {
         // a switch of this very frame may have changed what the button stood for
         if self.why_not_now().is_some() {
             return None;
@@ -456,16 +506,16 @@ impl Draft {
         }
     }
 
-    fn request(&self, pressed: Pressed, ways: &Ways) -> Result<Request, String> {
+    fn request(&self, pressed: Way, ways: &Ways) -> Result<Request, String> {
         let report = pack(&self.report()).map_err(|e| e.to_string())?;
         Ok(match (pressed, &ways.issue) {
-            (Pressed::Issue, Ok(repo)) => Request::Issue {
+            (Way::Issue, Ok(repo)) => Request::Issue {
                 report,
                 address: self.address(repo)?,
             },
-            (Pressed::Send, _) => Request::Send(report),
+            (Way::Send, _) => Request::Send(report),
             // an issue without a repository has no button to press
-            (Pressed::Save | Pressed::Issue, _) => Request::Save(report),
+            (Way::Save | Way::Issue, _) => Request::Save(report),
         })
     }
 
@@ -502,6 +552,20 @@ impl Draft {
 }
 
 impl DraftPart {
+    fn picture(id: &str, title: String, switches: Vec<PictureSwitch>) -> Self {
+        Self {
+            id: id.to_owned(),
+            title,
+            kind: Kind::Recorded,
+            on: true,
+            content: Content::Picture(PicturePart {
+                switches,
+                round: 0,
+                drawing: Drawing::Due,
+            }),
+        }
+    }
+
     fn of(part: Part) -> Self {
         Self {
             id: part.id,
@@ -563,6 +627,7 @@ impl DraftPart {
         }
         picture.drawing = Drawing::Asked;
         Some(Request::Picture(PictureWanted {
+            part: self.id.clone(),
             round: picture.round,
             on: picture
                 .switches

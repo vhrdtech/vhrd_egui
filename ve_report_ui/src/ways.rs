@@ -51,11 +51,14 @@ pub enum Request {
     Save(Packed),
 }
 
-/// The button that was pressed.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Pressed {
+/// A way out: the button that was pressed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    /// The public issue.
     Issue,
+    /// The private send.
     Send,
+    /// The file.
     Save,
 }
 
@@ -66,6 +69,22 @@ pub(crate) struct Stops {
     /// Of the private send.
     pub(crate) private: Option<String>,
     pub(crate) is_sending: bool,
+}
+
+impl Stops {
+    /// Why `way` is off now, the app's own reason first; `None` while it is on.
+    pub(crate) fn of(&self, way: Way, ways: &Ways) -> Option<String> {
+        let off = match way {
+            Way::Issue => ways.issue.as_ref().err(),
+            Way::Send if cfg!(target_arch = "wasm32") => Some(&Off::Browser),
+            Way::Send => ways.private.as_ref().err(),
+            Way::Save => ways.file.as_ref().err(),
+        };
+        let private = || self.private.clone().filter(|_| way == Way::Send);
+        off.map(Off::why)
+            .or_else(private)
+            .or_else(|| self.all.clone())
+    }
 }
 
 impl Off {
@@ -79,42 +98,34 @@ impl Off {
 }
 
 /// Draws the three buttons and gives the one that was pressed.
-pub(crate) fn show(ui: &mut Ui, ways: &Ways, stops: &Stops) -> Option<Pressed> {
-    let private = if cfg!(target_arch = "wasm32") {
-        Some(Off::Browser)
-    } else {
-        ways.private.as_ref().err().cloned()
-    };
+pub(crate) fn show(ui: &mut Ui, ways: &Ways, stops: &Stops) -> Option<Way> {
     let send = if stops.is_sending {
         t!("send.running")
     } else {
         t!("send")
     };
-    let all = || stops.all.clone();
+    let why = |way| stops.of(way, ways);
     let ways = [
-        Way {
-            pressed: Pressed::Issue,
+        Button {
+            pressed: Way::Issue,
             label: t!("issue"),
             tooltip: t!("issue.tooltip"),
             note: t!("issue.note"),
-            why: ways.issue.as_ref().err().map(Off::why).or_else(all),
+            why: why(Way::Issue),
         },
-        Way {
-            pressed: Pressed::Send,
+        Button {
+            pressed: Way::Send,
             label: send,
             tooltip: t!("send.tooltip"),
             note: t!("send.note"),
-            why: private
-                .map(|off| off.why())
-                .or_else(|| stops.private.clone())
-                .or_else(all),
+            why: why(Way::Send),
         },
-        Way {
-            pressed: Pressed::Save,
+        Button {
+            pressed: Way::Save,
             label: t!("save"),
             tooltip: t!("save.tooltip"),
             note: t!("save.note"),
-            why: ways.file.as_ref().err().map(Off::why).or_else(all),
+            why: why(Way::Save),
         },
     ];
     let mut pressed = None;
@@ -133,8 +144,8 @@ pub(crate) fn show(ui: &mut Ui, ways: &Ways, stops: &Stops) -> Option<Pressed> {
     pressed
 }
 
-struct Way {
-    pressed: Pressed,
+struct Button {
+    pressed: Way,
     label: String,
     tooltip: String,
     /// What it means, under the button while it is on.
@@ -142,8 +153,8 @@ struct Way {
     why: Option<String>,
 }
 
-impl Way {
-    fn show(self, ui: &mut Ui) -> Option<Pressed> {
+impl Button {
+    fn show(self, ui: &mut Ui) -> Option<Way> {
         let below = match &self.why {
             Some(why) => t!("way-off", why = why.as_str()),
             None => self.note,

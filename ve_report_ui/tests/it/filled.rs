@@ -3,9 +3,9 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_report::{Body, Kind, Part, read};
-use ve_report_ui::{Draft, Filled, FilledBox, Request, WORDS};
+use ve_report_ui::{Draft, Filled, FilledBox, Off, Request, WORDS, Way, Ways};
 
-use crate::support::{Window, click, draft, holds, save, tall, type_into};
+use crate::support::{Window, all_ways, click, draft, holds, save, tall, type_into};
 
 fn filled(title: &str, seen: &str) -> Filled {
     let named = |id: &str, name: &str, text: &str| FilledBox {
@@ -114,4 +114,29 @@ fn a_filled_report_asks_for_nothing_by_itself() {
     assert!(!h.state().requests.iter().any(asked));
     let empty = Draft::new(crate::support::app(), ve_report::UtcSeconds(0));
     assert!(empty.report().parts.is_empty());
+}
+
+#[test]
+fn a_way_asked_for_is_off_as_its_button_is() {
+    let ways = Ways {
+        private: Err(Off::NoInbox),
+        ..all_ways()
+    };
+    let mut h = tall(draft());
+    h.state_mut().draft.fill(filled("The view is empty", ""));
+    h.run_steps(1);
+    let draft = &mut h.state_mut().draft;
+    assert!(draft.ask(Way::Save, &ways).is_err(), "just changed");
+    wait(&mut h);
+    let draft = &mut h.state_mut().draft;
+    let refused = draft.ask(Way::Send, &ways).expect_err("no inbox");
+    assert!(!refused.is_empty());
+    match draft.ask(Way::Issue, &ways) {
+        Ok(Request::Issue { address, .. }) => assert!(address.contains("example/app"), "{address}"),
+        other => panic!("an issue, not {other:?}"),
+    }
+    match draft.ask(Way::Save, &ways) {
+        Ok(Request::Save(report)) => assert!(holds(&report, b"The view is empty")),
+        other => panic!("a file, not {other:?}"),
+    }
 }

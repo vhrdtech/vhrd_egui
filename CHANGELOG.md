@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_report_ui`: `Draft::ask` presses a way out for the person; a report shows several pictures (PLT-27).
+- `ve_update`: `CrashNotice::report` adds a button that starts a bug report with the crash note (PLT-27).
 - `ve_report_ui`: `Draft::fill` takes words an agent wrote and marks them; what the person changed stays (PLT-27).
 - `ve_widget`: `Widget::close_asked` lets a widget take its closing over, to ask first (WID-25).
 - `ve_native::run_native`: on Wayland every window goes on while another one is hidden (PLT-24).

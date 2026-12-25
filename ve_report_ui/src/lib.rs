@@ -4,6 +4,7 @@
 //!   takes a log line out. [`Draft::show`] gives a [`Request`] when the person presses a button, and what it carries is
 //!   packed from the very data on the screen.
 //! - [`Draft::fill`]: words an agent wrote, marked as its own until the person changes them. It presses no button.
+//! - [`Draft::ask`]: a button pressed by a key or a command of the person.
 //! - [`Ways`]: the issue, the private send and the file, each on or [`Off`] with its reason.
 //! - [`Outside`]: a report somebody else made, read only and as plain text.
 //!
@@ -37,5 +38,5 @@ mod words;
 
 pub use draft::{CONTACT, Draft, PICTURE, PictureSwitch, PictureWanted, VERSIONS, WORDS};
 pub use outside::Outside;
-pub use ways::{Off, Request, Ways};
+pub use ways::{Off, Request, Way, Ways};
 pub use words::{Filled, FilledBox};
