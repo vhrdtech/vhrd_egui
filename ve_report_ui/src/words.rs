@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use egui::{TextEdit, Ui};
 use ve_i18n::t;
-use ve_report::visible_text;
+use ve_report::{code, fenced, visible_line, visible_text};
 use ve_theme::props::{focus_edge, hint};
 use ve_theme::{Tokens, UiExt as _};
 
@@ -14,6 +14,10 @@ use crate::rows::{Click, Rows};
 pub(crate) const TITLE_CHARS_MAX: usize = 256;
 /// Most characters of all words below it together, names of the boxes too.
 pub(crate) const WORDS_CHARS_MAX: usize = 60_000;
+/// Most characters of the name of who filled words in.
+const BY_CHARS_MAX: usize = 64;
+/// Most characters that say who wrote a text, that name too.
+pub(crate) const MARK_CHARS_MAX: usize = BY_CHARS_MAX + 64;
 /// Rows of an empty box for the words.
 const WORDS_ROWS: usize = 4;
 /// Rows of an empty box that was filled in.
@@ -51,6 +55,8 @@ struct Entry {
     by: Option<String>,
     /// Whether the person changed it. Nobody else does after that.
     is_edited: bool,
+    /// Whether some of it may be another one's, also after the person changed it.
+    is_foreign: bool,
 }
 
 /// A box with its name.
@@ -72,6 +78,7 @@ impl Words {
     /// Writes `filled` into every text the person has not changed. Says whether anything changed.
     pub(crate) fn fill(&mut self, filled: Filled) -> bool {
         let Filled { by, title, boxes } = filled;
+        let by: String = visible_line(&by).chars().take(BY_CHARS_MAX).collect();
         let mut is_changed = self.title.fill(&by, title, TITLE_CHARS_MAX);
         for FilledBox { id, name, text } in boxes {
             let room = WORDS_CHARS_MAX.saturating_sub(self.chars_beside(&id));
@@ -79,7 +86,11 @@ impl Words {
                 is_changed |= known.entry.fill(&by, text, room);
             } else if !text.is_empty() {
                 let mut entry = Entry::default();
-                is_changed |= entry.fill(&by, text, room.saturating_sub(name.chars().count()));
+                is_changed |= entry.fill(
+                    &by,
+                    text,
+                    room.saturating_sub(name.chars().count() + MARK_CHARS_MAX),
+                );
                 self.boxes.push(Named { id, name, entry });
             }
         }
@@ -98,7 +109,7 @@ impl Words {
                     named.entry.text.chars().count()
                 };
                 // the colon, a line break, and a blank line to the next one
-                named.name.chars().count() + text + 4
+                named.name.chars().count() + MARK_CHARS_MAX + text + 4
             })
             .sum();
         boxes + self.own.text.chars().count()
@@ -108,15 +119,46 @@ impl Words {
         &self.title.text
     }
 
-    /// Everything below the title: each filled box under its name, then the person's own words.
+    /// The title as an issue has it, with the hidden characters of another one's visible.
+    pub(crate) fn issue_title(&self) -> Cow<'_, str> {
+        if self.title.is_foreign {
+            visible_line(&self.title.text)
+        } else {
+            Cow::Borrowed(&self.title.text)
+        }
+    }
+
+    /// Everything below the title: who wrote that if not the person, each filled box under its name, then the person's
+    /// own words.
     pub(crate) fn text(&self) -> String {
-        let boxes = self
-            .boxes
-            .iter()
-            .filter(|named| !named.entry.is_empty())
-            .map(|named| format!("{}:\n{}", named.name, named.entry.text));
+        self.joined(str::to_owned, |entry| entry.text.clone())
+    }
+
+    /// [`Self::text`] as Markdown: what another one wrote stays text in it, the person's own words are as they typed them.
+    pub(crate) fn issue_text(&self) -> String {
+        self.joined(code, |entry| {
+            if entry.is_foreign {
+                fenced(&entry.text)
+            } else {
+                entry.text.clone()
+            }
+        })
+    }
+
+    fn joined(&self, name: impl Fn(&str) -> String, text: impl Fn(&Entry) -> String) -> String {
+        let title = self.title.by.as_ref().filter(|_| !self.title.is_empty());
+        let title = title.map(|by| t!("words-title-by", by = name(by)));
+        let boxes = self.boxes.iter().filter(|named| !named.entry.is_empty());
+        let boxes = boxes.map(|named| {
+            let head = match &named.entry.by {
+                Some(by) => t!("words-name-by", name = named.name.as_str(), by = name(by)),
+                None => named.name.clone(),
+            };
+            format!("{head}:\n{}", text(&named.entry))
+        });
         let own = (!self.own.is_empty()).then(|| self.own.text.clone());
-        boxes.chain(own).collect::<Vec<_>>().join("\n\n")
+        let all = title.into_iter().chain(boxes).chain(own);
+        all.collect::<Vec<_>>().join("\n\n")
     }
 
     /// Whether nothing is written.
@@ -179,6 +221,7 @@ impl Entry {
             None => text,
         };
         self.by = Some(by.to_owned());
+        self.is_foreign = true;
         true
     }
 
@@ -186,6 +229,8 @@ impl Entry {
         if text_box(ui, name, field(&mut self.text)) {
             self.is_edited = true;
             self.by = None;
+            // what is typed into an empty box is the person's alone
+            self.is_foreign &= !self.text.is_empty();
         }
         if let Some(by) = &self.by {
             hint(ui, t!("words-by", by = by.as_str()));

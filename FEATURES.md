@@ -302,7 +302,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - ✅ The reader takes every byte as an attacker's: limits hold while unpacking, sizes and names of the file are not
     trusted, a newer format is an error, hidden characters are made visible, pictures are measured before decoding.
   - ✅ `Sender::send` posts once over HTTPS, refuses redirects, gives up after 20 s of silence; typed errors.
-  - ✅ `Issue::address`: a GitHub issue filled in with title, text and versions, at most 6 KiB.
+  - ✅ `Issue::address`: a GitHub issue filled in with title, text and versions, at most 6 KiB. `code` and `fenced` keep
+    text of others as text in its Markdown.
   - Code: `ve_report/src/`: `limits.rs`, `wire.rs` (the entries), `write.rs`, `read.rs`, `png.rs`, `send.rs`, `issue.rs`.
   - Tests: `ve_report/tests/it/`: hostile files, a server for each way sending ends; `just fuzz report`.
   - No test sends over TLS: the server of the tests is on the loopback address.
@@ -315,6 +316,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     from what is shown; the app carries it out. A way that is off says why below it and in its tooltip.
   - `Draft::send` sends on a thread, once; the window shows the receipt, or the failure with what to do.
   - `Draft::fill`: words of an agent in named boxes, each marked with who wrote it. A text the person changed stays.
+    The file and the issue name who wrote it too, and in the issue it stays plain text.
     After a change nothing leaves until it was on the screen for 2 s.
   - `Outside`: a report from a stranger, read only: plain text without links, hidden characters visible, version and
     time as claims.

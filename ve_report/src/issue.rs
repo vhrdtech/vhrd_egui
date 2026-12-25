@@ -1,7 +1,9 @@
 //! The address of a GitHub issue that is already filled in. Nothing of a report goes into it.
 
+use std::borrow::Cow;
 use std::{error, fmt};
 
+use crate::code;
 use crate::limits::ISSUE_ADDRESS_BYTES_MAX;
 
 /// Most bytes of the title in the address, encoded.
@@ -53,7 +55,7 @@ impl Issue<'_> {
         let versions: String = self
             .versions
             .iter()
-            .map(|(name, version)| format!("\n- {name}: {version}"))
+            .map(|(name, version)| format!("\n- {}: {}", plain(name), plain(version)))
             .collect();
         let title = encoded(self.title, TITLE_ENCODED_MAX);
         let versions = if versions.is_empty() {
@@ -74,6 +76,16 @@ const _: () = assert!(
         > 2 * REPO_NAME_BYTES_MAX + TITLE_ENCODED_MAX + VERSIONS_ENCODED_MAX + 100 + 1024,
     "the longest repository, title and versions leave room for the text"
 );
+
+/// `text` as it is when nothing in it means more to GitHub, else as code: a graphics driver may call itself anything.
+fn plain(text: &str) -> Cow<'_, str> {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || " .,-+()".contains(c);
+    if text.chars().all(is_plain) && !text.to_ascii_lowercase().contains("www.") {
+        Cow::Borrowed(text)
+    } else {
+        Cow::Owned(code(text))
+    }
+}
 
 /// `text` percent-encoded in at most `bytes_max` bytes, cut between two characters with [`CUT`] at the end.
 fn encoded(text: &str, bytes_max: usize) -> String {
@@ -135,6 +147,18 @@ mod tests {
                  %0A%0A-%20app%3A%201.2.0%20%28a1b2c3d%29"
             )
         );
+    }
+
+    #[test]
+    fn a_version_stays_text() {
+        let issue = Issue {
+            title: "",
+            text: "",
+            versions: &[("gpu", "<!-- @ada fixes #1"), ("app", "1.2.0")],
+        };
+        let address = issue.address("example/app").expect("an address");
+        let body = "%0A%0A-%20gpu%3A%20%60%3C%21--%20%40ada%20fixes%20%231%60%0A-%20app%3A%201.2.0";
+        assert!(address.ends_with(body), "{address}");
     }
 
     #[test]

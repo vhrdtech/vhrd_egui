@@ -14,6 +14,9 @@ words-text = Your words
 words-hint = What did you do, what did you expect, what came instead?
 # $by is who filled the text in: an agent's name.
 words-by = Written by { $by }. Change it as you like.
+# In the report itself, for who reads it.
+words-title-by = Title written by { $by }
+words-name-by = { $name } (written by { $by })
 hidden-characters = It has characters that do not show. With them made visible:
 picture = Picture
 versions = Versions

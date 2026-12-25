@@ -26,6 +26,7 @@ mod write;
 
 pub use check::{LimitError, PartError};
 pub use issue::{Issue, RepoError};
+pub use markdown::{code, fenced};
 pub use read::{ReadError, read};
 pub use report::{App, Body, Field, Kind, Part, Report};
 #[cfg(not(target_arch = "wasm32"))]

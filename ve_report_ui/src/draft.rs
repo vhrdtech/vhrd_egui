@@ -15,7 +15,9 @@ use crate::body::BodyView;
 use crate::rows::Click;
 use crate::sending::Sending;
 use crate::ways::{self, Request, SIDE_BY_SIDE_WIDTH_MIN, Stops, Way, Ways};
-use crate::words::{Filled, TITLE_CHARS_MAX, WORDS_CHARS_MAX, Words, hidden_characters, text_box};
+use crate::words::{
+    Filled, MARK_CHARS_MAX, TITLE_CHARS_MAX, WORDS_CHARS_MAX, Words, hidden_characters, text_box,
+};
 
 /// The id of the part with the person's own words.
 pub const WORDS: &str = "words";
@@ -37,8 +39,8 @@ const OFF_OPACITY: f32 = 0.5;
 const PINNED_HEIGHT_MIN: f32 = 420.0;
 
 const _: () = assert!(
-    // four bytes are the longest character; a blank line stands between title and words
-    (TITLE_CHARS_MAX + WORDS_CHARS_MAX) * 4 + 2 <= TEXT_BYTES_MAX,
+    // four bytes are the longest character; a blank line stands after the title and after who wrote it
+    (TITLE_CHARS_MAX + MARK_CHARS_MAX + WORDS_CHARS_MAX) * 4 + 4 <= TEXT_BYTES_MAX,
     "the longest words fit a part"
 );
 
@@ -538,8 +540,8 @@ impl Draft {
                 .map(|part| &part.content)
         };
         let (title, text) = match on(WORDS) {
-            Some(Content::Words(words)) => (words.title(), words.text()),
-            _ => ("", String::new()),
+            Some(Content::Words(words)) => (words.issue_title(), words.issue_text()),
+            _ => ("".into(), String::new()),
         };
         let versions: Vec<(&str, &str)> = match on(VERSIONS) {
             Some(Content::Fixed(view)) => match view.body() {
@@ -552,7 +554,7 @@ impl Draft {
             _ => Vec::new(),
         };
         Issue {
-            title,
+            title: &title,
             text: &text,
             versions: &versions,
         }

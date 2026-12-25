@@ -138,6 +138,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_report`: `code` and `fenced` keep text as text in Markdown; versions in an issue stay as given (PLT-26).
+- `ve_report_ui`: an issue and a file say who filled words in; an issue shows them as plain text (PLT-27).
 - `ve_update`: a crash notice in the app bar is one row; its buttons no longer wrap out of sight (CHR-55).
 - `ve_terminal` paints its own ground, so a floating terminal is as black as one in a tile (TERM-2).
 - `ve_dash`: a bottom-bar popover grows and shrinks with its content while it is open (CHR-5).

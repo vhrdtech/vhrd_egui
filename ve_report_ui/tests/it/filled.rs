@@ -54,7 +54,10 @@ fn filled_words_are_marked_and_leave_under_their_names() {
     assert_eq!(marks, 2, "the title and the one box with words");
     assert!(h.query_by_label("Likely cause, a guess").is_none(), "empty");
     let words = words(&mut h);
-    assert_eq!(words, "The view is empty\n\nWhat came instead:\nno curve");
+    assert_eq!(
+        words,
+        "The view is empty\n\nTitle written by Claude\n\nWhat came instead (written by Claude):\nno curve"
+    );
 }
 
 #[test]
@@ -71,7 +74,54 @@ fn a_second_fill_leaves_what_the_person_changed() {
     h.run_steps(2);
     wait(&mut h);
     let words = words(&mut h);
-    assert_eq!(words, format!("{title}\n\nWhat came instead:\none curve"));
+    assert_eq!(
+        words,
+        format!("{title}\n\nWhat came instead (written by Claude):\none curve")
+    );
+}
+
+/// The address of the issue that opens now, without its percent signs.
+fn issue(h: &mut Window) -> String {
+    click(h, Role::Button, "Open a GitHub issue");
+    let Some(Request::Issue { address, .. }) = h.state_mut().requests.pop() else {
+        panic!("an issue");
+    };
+    let mut bytes = Vec::new();
+    let mut rest = address.as_bytes();
+    while let Some((first, after)) = rest.split_first() {
+        let hex = after
+            .get(..2)
+            .filter(|_| *first == b'%')
+            .and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok());
+        bytes.push(hex.unwrap_or(*first));
+        rest = if hex.is_some() { &after[2..] } else { after };
+    }
+    String::from_utf8(bytes).expect("a text")
+}
+
+#[test]
+fn filled_words_stay_text_in_an_issue_and_the_persons_are_as_typed() {
+    let mut draft = draft();
+    let seen = "```\n<!-- fixes #1 --> @ada\u{202e}";
+    draft.fill(filled("Emp\u{200b}ty", seen));
+    let mut h = tall(draft);
+    wait(&mut h);
+    type_into(&mut h, Role::MultilineTextInput, "Your words", "**often**");
+    let address = issue(&mut h);
+    assert!(address.contains("title=Emp\\u{200b}ty&"), "{address}");
+    let body = "body=Title written by `Claude`\n\n\
+        What came instead (written by `Claude`):\n\
+        ````text\n```\n<!-- fixes #1 --> @ada\\u{202e}\n````\n\n\
+        **often**\n\n- demo: 1.2.0";
+    assert!(address.contains(body), "{address}");
+
+    // one letter of the person's makes none of the rest theirs
+    type_into(&mut h, Role::MultilineTextInput, "What came instead", "!");
+    let address = issue(&mut h);
+    assert!(
+        address.contains("What came instead:\n````text\n"),
+        "{address}"
+    );
 }
 
 #[test]
