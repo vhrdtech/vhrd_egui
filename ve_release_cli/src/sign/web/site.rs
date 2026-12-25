@@ -10,6 +10,10 @@
 //! - **An upload goes on.** Whole files are not sent again, and the part of a file that arrived before a break stays
 //!   in a folder of its own on the server ([`HOLD`]), for the next run to continue.
 //!
+//! The server's key must be one this PC knows for the host already. A new or a changed one ends the step, whatever the ssh
+//! config says: nobody can tell at this prompt whether it is the right one. The upload key never goes into an agent,
+//! where every program of the user could sign in with it later.
+//!
 //! The first ssh signs in, and is the only one that touches the upload key; ssh itself asks for its passphrase at the
 //! terminal. The others share its connection (a control socket in the run's private work folder), and end with it.
 
@@ -41,6 +45,9 @@ const CHANGES_BYTES_MAX: u64 = 4 << 20;
 /// after a break is where the next run goes on. `--partial-dir` would do so too, but a newer `rrsync` replaces its
 /// folder with one that rsync cannot keep a part in.
 const HOLD: &str = "--delay-updates";
+
+/// ssh's options that let no server in but one whose key this PC knows. They win over the person's ssh config.
+const KNOWN_HOST_ONLY: [&str; 2] = ["StrictHostKeyChecking=yes", "VerifyHostKeyDNS=no"];
 
 /// Where the upload key comes from.
 #[derive(Debug)]
@@ -87,13 +94,13 @@ pub(crate) fn find_key(args: &SiteArgs) -> Result<UploadKey, WebError> {
         .and_then(std::env::var_os)
         .filter(|path| !path.is_empty());
     if let Some(path) = named.map(PathBuf::from) {
+        // the value is not said: it may be the key itself, set by mistake
         return if path.is_file() {
             Ok(UploadKey::File(path))
         } else {
             Err(WebError::NoKey(format!(
-                "{} names {}, where no file is",
-                variable.unwrap_or_default(),
-                path.display()
+                "{} holds a path where no file is",
+                variable.unwrap_or_default()
             )))
         };
     }
@@ -146,8 +153,8 @@ fn port(args: &SiteArgs) -> Vec<String> {
 }
 
 impl<'a> Site<'a> {
-    /// Signs in with `key`. ssh asks the person at the terminal where the key has a passphrase or the server is new
-    /// to this PC; without a terminal (`asks` is false) that is an error instead.
+    /// Signs in with `key`. ssh asks the person at the terminal where the key has a passphrase; without a terminal
+    /// (`asks` is false) that is an error instead.
     pub(crate) fn connect(
         args: &'a SiteArgs,
         key: &UploadKey,
@@ -167,7 +174,11 @@ impl<'a> Site<'a> {
             "ConnectTimeout=20",
             "ServerAliveInterval=15",
             "ServerAliveCountMax=4",
-        ] {
+            "AddKeysToAgent=no",
+        ]
+        .into_iter()
+        .chain(KNOWN_HOST_ONLY)
+        {
             command.args(["-o", option]);
         }
         if !asks {
@@ -316,7 +327,10 @@ impl<'a> Site<'a> {
             "ControlMaster=no",
             "BatchMode=yes",
             "PreferredAuthentications=none",
-        ] {
+        ]
+        .into_iter()
+        .chain(KNOWN_HOST_ONLY)
+        {
             words.extend(["-o".to_owned(), option.to_owned()]);
         }
         words.extend(port(self.args));

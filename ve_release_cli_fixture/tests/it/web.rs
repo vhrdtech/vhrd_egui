@@ -8,7 +8,9 @@ use serde_json::json;
 use vc_test::{Pty, Scratch};
 
 use crate::harness::{PASSPHRASE, called};
-use crate::site::{BIG, Build, CUT, HOST, KEY_VARIABLE, LATER, ON_DISK_KIB, Site, noise, web_name};
+use crate::site::{
+    Agent, BIG, Build, CUT, HOST, KEY_VARIABLE, LATER, ON_DISK_KIB, Site, noise, web_name,
+};
 
 /// The files of 0.28.0 on a site that had nothing before.
 const FILES: [&str; 7] = [
@@ -407,4 +409,63 @@ fn a_web_build_that_is_not_what_it_says_is_refused() {
         "a build without its attestation is refused"
     );
     assert_eq!(site.files(), [""; 0], "none of them reached the site");
+}
+
+/// 0.28.0 signed and published, its site not touched yet.
+fn published() -> Option<Site> {
+    let site = Site::new()?;
+    site.draft("0.28.0", 1, &Build::new("0.28.0"));
+    let run = site.bench.sign("0.28.0", "release", PASSPHRASE, &[]);
+    assert!(run.ok, "sign: {}", run.stderr);
+    Some(site)
+}
+
+fn assert_refused(site: &Site, why: &str) {
+    let run = site.web_publish("0.28.0", &[]);
+    assert!(!run.ok, "refused: {}", run.stderr);
+    assert!(run.stderr.contains(why), "{why:?} in {}", run.stderr);
+    assert_eq!(site.files(), [""; 0], "nothing reached the site");
+}
+
+#[test]
+fn a_server_with_an_unknown_or_changed_key_ends_the_step() {
+    let Some(site) = published() else { return };
+    let config = site.bench.path("ssh/config");
+    let lax = fs::read_to_string(&config).expect("the config") + "  StrictHostKeyChecking no\n";
+    fs::write(&config, lax).expect("a config that lets every server in");
+    let known = site.bench.path("ssh/known");
+    let right = fs::read_to_string(&known).expect("the known key");
+    let other = fs::read_to_string(site.bench.path("ssh/upload.pub")).expect("another key");
+    for keys in [String::new(), format!("{HOST} {other}")] {
+        fs::write(&known, &keys).expect("the known keys");
+        assert_refused(&site, "Host key verification failed");
+        let after = fs::read_to_string(&known).expect("the known keys");
+        assert_eq!(after, keys, "no key is learned");
+    }
+    fs::write(&known, right).expect("the known key");
+    let run = site.web_publish("0.28.0", &[]);
+    assert!(run.ok, "the known server: {}", run.stderr);
+}
+
+#[test]
+fn the_upload_key_stays_out_of_the_agent() {
+    let Some(mut site) = published() else { return };
+    let config = site.bench.path("ssh/config");
+    let adds = fs::read_to_string(&config).expect("the config") + "  AddKeysToAgent yes\n";
+    fs::write(&config, adds).expect("a config that fills the agent");
+    let agent = Agent::start(&site.bench.path("ssh/agent"));
+    site.bench.env.push(("SSH_AUTH_SOCK", agent.socket.clone()));
+    let run = site.web_publish("0.28.0", &[]);
+    assert!(run.ok, "{}", run.stderr);
+    assert!(agent.is_empty(), "the agent holds no key");
+}
+
+#[test]
+fn what_the_key_variable_holds_is_never_said() {
+    let Some(mut site) = published() else { return };
+    site.bench.env = vec![(KEY_VARIABLE, "the text of a key".into())];
+    let run = site.web_publish("0.28.0", &[]);
+    assert!(!run.ok);
+    assert!(run.stderr.contains(KEY_VARIABLE), "{}", run.stderr);
+    assert!(!run.stderr.contains("the text of a key"), "{}", run.stderr);
 }

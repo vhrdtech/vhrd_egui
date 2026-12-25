@@ -3855,7 +3855,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     point. It passes the digest, attestation and checksum checks of the other assets. Links, paths elsewhere, unnamed
     files and a compressed twin of an entry point refuse it whole (`LIMITS` in `bundle.rs`).
   - The server needs `rrsync -wo -no-del` for the upload user, no reading and no deleting: a dry run by checksum tells what is
-    there. ssh signs in once, asks for the key's passphrase itself, and rsync runs through that connection.
+    there. ssh signs in once, asks for the key's passphrase itself, and rsync runs through that connection. The server's key must
+    be in `known_hosts` already, whatever the ssh config says, and the upload key goes into no agent.
   - A file of a published version that differs on the site ends the step. The missing files go first, with a bar, and are
     compared again; the entry points move last, each with one rename. A broken upload goes on inside a file.
   - An entry point with a LIBRARY moves only when the build's manifest names that library at X.Y or newer. The others go on.

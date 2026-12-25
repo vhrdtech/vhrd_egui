@@ -4,7 +4,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -40,6 +40,51 @@ pub struct Site {
     pub bench: Bench,
 }
 
+/// An ssh agent of the test's own, ended when dropped.
+pub struct Agent {
+    child: Child,
+    pub socket: PathBuf,
+}
+
+impl Agent {
+    pub fn start(socket: &Path) -> Self {
+        let child = Command::new("ssh-agent")
+            .args(["-D", "-a"])
+            .arg(socket)
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("ssh-agent starts");
+        let agent = Self {
+            child,
+            socket: socket.to_owned(),
+        };
+        let since = Instant::now();
+        while !agent.socket.exists() {
+            assert!(since.elapsed() < WAIT_MAX, "the agent makes no socket");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        agent
+    }
+
+    /// Whether it answers and holds no key.
+    pub fn is_empty(&self) -> bool {
+        let listed = Command::new("ssh-add")
+            .arg("-l")
+            .env("SSH_AUTH_SOCK", &self.socket)
+            .env("LC_ALL", "C")
+            .output()
+            .expect("ssh-add runs");
+        String::from_utf8_lossy(&listed.stdout).contains("The agent has no identities")
+    }
+}
+
+impl Drop for Agent {
+    fn drop(&mut self) {
+        self.child.kill().ok();
+        self.child.wait().ok();
+    }
+}
+
 /// A file of a web build.
 pub struct File {
     pub path: String,
@@ -60,7 +105,7 @@ impl Site {
     pub fn new() -> Option<Self> {
         let sshd = program("sshd")?;
         let rrsync = program("rrsync")?;
-        for name in ["ssh", "ssh-keygen", "rsync"] {
+        for name in ["ssh", "ssh-keygen", "ssh-agent", "ssh-add", "rsync"] {
             program(name)?;
         }
         let mut bench = Bench::new();
@@ -168,7 +213,7 @@ impl Site {
         let changed = Command::new("ssh-keygen")
             .args(["-q", "-p", "-P", "", "-N", passphrase, "-f"])
             .arg(key)
-            .stdout(std::process::Stdio::null())
+            .stdout(Stdio::null())
             .status()
             .expect("ssh-keygen runs");
         assert!(changed.success(), "the key has a passphrase");

@@ -25,5 +25,5 @@ a file left when the connection is cut. The kept downloads go to a scratch cache
 
 `site.rs` makes a scratch site for `web.rs`: a folder behind the real sshd, `rrsync` and rsync, with throwaway keys and the
 upload user's rules of a real server. ssh starts that sshd itself and talks to it through a pipe, so no port is
-opened. The pipe can break in the middle of a file. Without `sshd`, `rrsync`, `ssh`, `ssh-keygen` or `rsync` these tests say
+opened. The pipe can break in the middle of a file. Without `sshd`, `rrsync`, `rsync` or one of ssh's own programs these tests say
 that they are skipped; with `SITE_REQUIRED` set, as `.github/workflows/release-sign.yml` sets it, they fail.
