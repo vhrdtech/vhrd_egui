@@ -104,7 +104,7 @@ pub use grid::{Grid, Hands, Node};
 pub use layout::{Layout, Side};
 pub use open::Open;
 pub use state::ArrangementError;
-pub use ve_frame::{SlotId, TileKey, ViewportSlot, drawn_tile};
+pub use ve_frame::{SlotId, TileKey, ViewportSlot, clicked_header, drawn_tile};
 pub use ve_shell;
 pub use ve_shell::{
     ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, QUIT, RESET_UI_MEMORY,

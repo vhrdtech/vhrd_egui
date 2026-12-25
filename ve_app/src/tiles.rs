@@ -1,8 +1,8 @@
 //! Widgets and the app's views as egui_tiles panes (WID-3, WID-12), each in its frame (FRM-7).
 
-use egui::{Color32, Id, Response, Sense, Stroke, Ui, UiKind, WidgetText, vec2};
+use egui::{Color32, Id, Rect, Response, Sense, Stroke, Ui, UiKind, WidgetText, vec2};
 use egui_tiles::{
-    Linear, LinearDir, SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse,
+    Container, Linear, LinearDir, SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse,
 };
 use ve_basics::perf::Recorder;
 use ve_frame::{FrameAction, Moves, Slot, SlotId, TileKey, ViewportSlot, WidgetFrame};
@@ -491,18 +491,40 @@ pub(crate) fn framed(
     if let Some((color, why)) = band {
         f = f.band(color, why);
     }
-    f.show_area(ui, frame, |ui, area| {
-        // A part of a return's warming (CHR-32): the frame stays, the body may wait for a frame with room.
-        ve_shell::resume::part(ui, widget_id, |ui| {
-            let _g = rec.map(|r| r.scope_of(spec.base_title, instance));
-            ve_frame::note_drawn(ui.ctx(), TileKey { desk, slot: *id });
-            match &spec.view {
-                Some(key) => views.ui(key, ui),
-                None => widget.ui_sized(ui, cx, widget_id, area.size, area.height),
-            }
-        });
-    })
-    .action
+    let action = f
+        .show_area(ui, frame, |ui, area| {
+            // A part of a return's warming (CHR-32): the frame stays, the body may wait for a frame with room.
+            ve_shell::resume::part(ui, widget_id, |ui| {
+                let _g = rec.map(|r| r.scope_of(spec.base_title, instance));
+                ve_frame::note_drawn(ui.ctx(), TileKey { desk, slot: *id });
+                match &spec.view {
+                    Some(key) => views.ui(key, ui),
+                    None => widget.ui_sized(ui, cx, widget_id, area.size, area.height),
+                }
+            });
+        })
+        .action;
+    if let Some(drawn) = frame.drawn_rect().filter(|_| !placed) {
+        let header = Rect::from_min_size(drawn.min, vec2(drawn.width(), ve_frame::HEADER_H));
+        ve_frame::note_header(ui, TileKey { desk, slot: *id }, header);
+    }
+    action
+}
+
+/// Notes a click on a tab bar of `tree`, as drawn in `ui`, for the widget it shows: the bar is that widget's header.
+fn note_headers(tree: &Tree, desk: u64, ui: &Ui) {
+    for (id, tile) in tree.tiles.iter() {
+        let Tile::Container(Container::Tabs(tabs)) = tile else {
+            continue;
+        };
+        // a tab just brought to the front has a slot and no body laid out yet
+        let slot = tabs.active.and_then(|pane| tree.tiles.get_pane(&pane));
+        let (Some(slot), Some(whole)) = (slot, tree.tiles.rect(*id)) else {
+            continue;
+        };
+        let bar = Rect::from_min_size(whole.min, vec2(whole.width(), ve_frame::HEADER_H));
+        ve_frame::note_header(ui, TileKey { desk, slot: *slot }, bar);
+    }
 }
 
 /// Draws `tree` in `ui`, its splits kept out of its tabs: those it came with before, one a drop made after.
@@ -511,6 +533,7 @@ pub(crate) fn show(tree: &mut Tree, pass: &mut Pass<'_>, ui: &mut Ui) {
     let dragged = tree.dragged_id(ui.ctx());
     let pointer = ui.input(|i| i.pointer.interact_pos());
     tree.ui(pass, ui);
+    note_headers(tree, pass.desk, ui);
     let drop = dragged
         .zip(pointer)
         .map(|(tile, at)| nest::Drop { tile, at });
