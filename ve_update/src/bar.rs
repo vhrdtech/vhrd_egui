@@ -111,7 +111,7 @@ impl<'a> UpdateBar<'a> {
             ui.data_mut(|d| d.remove::<bool>(self.id));
         }
         if let Some(c) = self.crash {
-            c.show(ui, self.id.with("crash"), now);
+            c.show(ui, self.id.with("crash"), (now, self.compact));
         }
         if !self.compact {
             self.versions(ui, view, now);

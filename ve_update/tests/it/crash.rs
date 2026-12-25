@@ -16,7 +16,7 @@ use super::{HOUR, NOW, fake, view};
 
 const SUMMARY: &str = "Demo closed unexpectedly 2 h ago: signal 6 (SIGABRT).";
 
-fn notice() -> CrashNotice {
+pub(crate) fn notice() -> CrashNotice {
     let note = CrashNote {
         time: UNIX_EPOCH + Duration::from_secs(u64::try_from(NOW - 2 * HOUR).expect("after 1970")),
         release: ReleaseId::new("0.4.1").expect("an id"),

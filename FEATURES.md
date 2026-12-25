@@ -3783,6 +3783,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `CrashNotice::take` reads the unseen note once (`ve_launch::crash::take_unseen`); `UpdateBar::crash` shows it.
   - `REOPEN` calls the hook the app fills with `CrashNotice::reopen` (its saved workspace), off with the reason
     without one. `CRASH_NOTE` lists release, exit, file and stderr tail, with Copy and Open file. `DISMISS` hides it.
+  - In the app bar (`UpdateBadge`) it is one row: the buttons, and the sentence cut where they leave no room.
   - Code: `ve_update/src/crash.rs`. Tests: `ve_update/tests/it/crash.rs` (snapshot `update_bar_crash`).
 - ✅ **CHR-56 release-signing**: `ve-release sign --app --repo --version --keys DIR KEY [--workflow] [--wait]
   [--yes | --dry-run] [--gh]` signs a draft release on the owner's PC and publishes it, through the `gh` command

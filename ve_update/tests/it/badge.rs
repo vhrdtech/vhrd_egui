@@ -12,7 +12,8 @@ use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_basics::{BADGE_HOVER, BuildInfo};
 use ve_theme::topbar::{Brand, Desktop, TopBar, TopBarSettings};
 use ve_update::{
-    CHECK, Channel, DOWNLOAD, RESTART, Relaunch, Running, SWITCH, UpdateBadge, UpdateState, View,
+    CHECK, CRASH_NOTE, Channel, CrashNotice, DISMISS, DOWNLOAD, REOPEN, REPORT, RESTART, Relaunch,
+    Running, SWITCH, UpdateBadge, UpdateState, View,
 };
 
 use super::{BUSY, Fake, HOUR, NOW, PROGRAM, checking, fake, view};
@@ -35,6 +36,16 @@ fn harness(
     relaunch: &Relaunch,
     busy: &Rc<Cell<Option<&'static str>>>,
 ) -> Harness<'static> {
+    crashed(f, relaunch, busy, None)
+}
+
+/// [harness] after a run that ended as `crash` says.
+fn crashed(
+    f: &Rc<Fake>,
+    relaunch: &Relaunch,
+    busy: &Rc<Cell<Option<&'static str>>>,
+    crash: Option<CrashNotice>,
+) -> Harness<'static> {
     let (f, relaunch, busy) = (f.clone(), relaunch.clone(), busy.clone());
     let set_up = Cell::new(false);
     let mut h = Harness::builder()
@@ -49,6 +60,7 @@ fn harness(
             let brand = Brand::new("Demo", &INFO);
             let extra = UpdateBadge::new(&*f, &relaunch)
                 .busy(busy.get())
+                .crash(crash.as_ref())
                 .now_unix(NOW)
                 .extra(ui.ctx());
             TopBar::new(&brand, &TopBarSettings::default())
@@ -229,4 +241,31 @@ fn a_build_that_does_not_update_itself_says_so_in_the_menu() {
     h.run();
     h.get_by_label(what);
     h.get_by_label("No kept releases: this build was not installed.");
+}
+
+#[test]
+fn a_crash_and_all_its_buttons_fit_in_the_bars_row() {
+    let mut results = SnapshotResults::new();
+    let f = fake(view("c", "c"));
+    let reported = Rc::new(Cell::new(0));
+    let count = reported.clone();
+    let notice = crate::crash::notice()
+        .reopen(|| {})
+        .report(move || count.set(count.get() + 1));
+    let mut h = crashed(&f, &Relaunch::new(), &quiet(), Some(notice));
+    h.get_by_label("Closed unexpectedly 2 h ago: signal 6 (SIGABRT).");
+    row(&mut h, "crash", &mut results);
+    for button in [REOPEN, REPORT, CRASH_NOTE, DISMISS] {
+        let (at, row) = (h.get_by_label(button).rect(), h.get_by_label("Demo").rect());
+        assert!(
+            (at.center().y - row.center().y).abs() < 2.0,
+            "{button}: {at:?}"
+        );
+    }
+    h.get_by_label(REPORT).click();
+    h.run_steps(2);
+    assert_eq!(reported.get(), 1, "a click in the row reaches it");
+    h.get_by_label(DISMISS).click();
+    h.run_steps(2);
+    assert!(h.query_by_label(DISMISS).is_none());
 }
