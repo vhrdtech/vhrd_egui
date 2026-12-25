@@ -97,6 +97,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_update`: Pause and Resume for a download, which shows its speed, time left and a stalled line (CHR-71).
 - `ve_update`: the menu lists the newest release and what happens to it, with Download now (CHR-71).
 - `ve_release`: `Releases::pause` and `follow`, `Updates::newest` and `held`, `View::went_back`, `Layout::switch_if` (CHR-71).
+- `ve-release sign --web-host` also puts the release's web build on its site; a failure there leaves the release good (CHR-70).
+- `ve-release web-publish` moves a site to a published version, newer or older, and goes on after a broken upload (CHR-70).
+- A site takes only the web build of a signed release, built from the commit its signed manifest names (CHR-70).
+- The web upload signs in only to a server whose key is in `known_hosts`; the upload key goes into no agent (CHR-70).
 
 ### Changed
 

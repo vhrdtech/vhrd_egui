@@ -15,18 +15,24 @@ pub(crate) struct Facts<'a> {
     pub(crate) file: &'a str,
     pub(crate) serial: u64,
     pub(crate) sha256: Sha256Digest,
+    /// The host of the site that moves with the release.
+    pub(crate) site: Option<&'a str>,
 }
 
 impl Facts<'_> {
     fn on(&self, frame: Frame) -> Frame {
-        frame
+        let frame = frame
             .field("App", self.app)
             .field("Release", self.tag)
             .field("Repository", self.repo)
             .field("Channel", self.channel)
             .field("File", self.file)
             .field("SHA-256", self.sha256.to_string())
-            .field("Serial", self.serial.to_string())
+            .field("Serial", self.serial.to_string());
+        match self.site {
+            Some(site) => frame.field("Site", site),
+            None => frame,
+        }
     }
 }
 
@@ -90,8 +96,19 @@ pub(crate) fn publish(
             facts.channel
         ))
         .text("Only y or yes publishes. Any other answer leaves the draft as it is.");
-    person.show(&facts.on(frame));
+    person.show(&facts.on(with_site(frame, facts)));
     confirm(person, &format!("Publish {}?", facts.tag))
+}
+
+/// `frame` with what follows for the site, where one moves with the release.
+fn with_site(frame: Frame, facts: &Facts<'_>) -> Frame {
+    match facts.site {
+        Some(site) => frame.text(format!(
+            "The web build then goes to {site}, for everyone who opens it or a device's page. An address there that this \
+             version does not have stays as it is."
+        )),
+        None => frame,
+    }
 }
 
 /// Whether to move the channel to a release that is published already. No by default.
@@ -109,7 +126,7 @@ pub(crate) fn move_channel(
             facts.tag, facts.channel
         ))
         .text("Only y or yes moves the channel. Any other answer leaves it as it is.");
-    person.show(&facts.on(frame));
+    person.show(&facts.on(with_site(frame, facts)));
     let question = format!("Move the {} channel to {}?", facts.channel, facts.tag);
     confirm(person, &question)
 }

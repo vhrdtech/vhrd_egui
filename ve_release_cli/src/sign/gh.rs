@@ -224,10 +224,15 @@ impl Forge for Gh {
         Ok(())
     }
 
-    fn verify_attestation(&mut self, file: &Path, tag: &str) -> Result<(), ForgeError> {
+    fn verify_attestation(
+        &mut self,
+        file: &Path,
+        tag: &str,
+        commit: Option<&str>,
+    ) -> Result<(), ForgeError> {
         let signer = format!("{}/.github/workflows/{}", self.repo, self.workflow);
         let source_ref = format!("refs/tags/{tag}");
-        let args: [&OsStr; 8] = [
+        let mut args: Vec<&OsStr> = vec![
             "attestation".as_ref(),
             "verify".as_ref(),
             file.as_os_str(),
@@ -237,6 +242,9 @@ impl Forge for Gh {
             source_ref.as_ref(),
             "--deny-self-hosted-runners".as_ref(),
         ];
+        if let Some(commit) = commit {
+            args.extend::<[&OsStr; 2]>(["--source-digest".as_ref(), commit.as_ref()]);
+        }
         self.run(args)?;
         Ok(())
     }
@@ -281,7 +289,7 @@ fn describe<S: AsRef<OsStr>>(args: &[S]) -> String {
 }
 
 /// Waits for `child` and calls `going` meanwhile. `None`: `going` broke off, and the child is killed.
-fn watch(
+pub(crate) fn watch(
     child: &mut Child,
     going: &mut dyn FnMut() -> ControlFlow<()>,
 ) -> io::Result<Option<ExitStatus>> {
@@ -306,7 +314,7 @@ fn sha256(digest: &str) -> Option<Sha256Digest> {
 }
 
 /// [`tail`] of a command's stderr in a file.
-fn file_tail(stderr: &mut File) -> io::Result<String> {
+pub(crate) fn file_tail(stderr: &mut File) -> io::Result<String> {
     let kept_max = STDERR_KEPT_MAX as u64;
     let len = stderr.seek(SeekFrom::End(0))?;
     stderr.seek(SeekFrom::Start(len.saturating_sub(kept_max)))?;
@@ -316,7 +324,7 @@ fn file_tail(stderr: &mut File) -> io::Result<String> {
 }
 
 /// The last [`STDERR_KEPT_MAX`] bytes of a command's stderr, trimmed.
-fn tail(stderr: &[u8]) -> String {
+pub(crate) fn tail(stderr: &[u8]) -> String {
     let start = stderr.len().saturating_sub(STDERR_KEPT_MAX);
     String::from_utf8_lossy(&stderr[start..]).trim().to_owned()
 }

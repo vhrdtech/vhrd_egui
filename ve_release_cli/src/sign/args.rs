@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use ve_release::manifest::Version;
 
+use super::web::args::SiteArgs;
+
 /// `ve-release sign`'s arguments.
 #[derive(clap::Args)]
 pub(crate) struct SignArgs {
@@ -27,6 +29,8 @@ pub(crate) struct SignArgs {
     /// Wait for the workflow run that builds the draft before signing
     #[arg(long)]
     pub(crate) wait: bool,
+    #[command(flatten)]
+    pub(crate) site: SiteArgs,
     #[command(flatten)]
     pub(crate) end: EndArgs,
     /// The gh command
@@ -80,11 +84,11 @@ pub(crate) struct EndArgs {
     /// Publish without asking, for scripts
     #[arg(long, conflicts_with = "dry_run")]
     pub(crate) yes: bool,
-    /// Check and sign, but upload and publish nothing
+    /// Do everything up to the first change, say what would change, and upload and publish nothing
     #[arg(long)]
     pub(crate) dry_run: bool,
 }
 
-fn parse_version(s: &str) -> Result<Version, String> {
+pub(crate) fn parse_version(s: &str) -> Result<Version, String> {
     s.parse().map_err(|e: semver::Error| e.to_string())
 }

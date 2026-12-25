@@ -32,6 +32,8 @@ pub struct Bench {
     pub root: TempDir,
     /// The base64 lines of every secret key file, which must never show up anywhere else.
     secret_lines: Vec<String>,
+    /// Variables every run gets besides the bench's own.
+    pub env: Vec<(&'static str, PathBuf)>,
 }
 
 /// One signing run's result.
@@ -58,6 +60,7 @@ impl Bench {
         let mut bench = Self {
             root,
             secret_lines: Vec::new(),
+            env: Vec::new(),
         };
         bench.key("release", PASSPHRASE, true);
         bench.key("backup", PASSPHRASE, true);
@@ -223,14 +226,21 @@ impl Bench {
 
     /// Runs `ve-release sign` for `version` without a terminal, with `input` piped on stdin and `extra` arguments.
     pub fn sign_piped(&self, version: &str, input: &[u8], extra: &[&str]) -> Run {
+        let mut args = self.sign_args(version);
+        args.extend(extra.iter().map(|&arg| arg.to_owned()));
+        self.piped(&args, input)
+    }
+
+    /// Runs `ve-release` with `args` without a terminal, with `input` piped on stdin.
+    pub fn piped(&self, args: &[String], input: &[u8]) -> Run {
         let mut command = Command::new(env!("CARGO_BIN_EXE_sign-under-test"));
         command
-            .args(self.sign_args(version))
-            .args(extra)
+            .args(args)
             .env("FAKE_GH_DIR", self.path("host"))
             .env("TMPDIR", self.path("tmp"))
             .env("XDG_CACHE_HOME", self.path("cache"))
             .env_remove(UNSET_VARIABLE)
+            .envs(self.env.iter().map(|(name, path)| (name, path)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

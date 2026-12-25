@@ -23,6 +23,7 @@ const CALLS: &[(&[&str], &[&str])] = &[
         &[
             "--signer-workflow",
             "--source-ref",
+            "--source-digest",
             "--deny-self-hosted-runners",
         ],
     ),

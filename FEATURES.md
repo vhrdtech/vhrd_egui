@@ -52,7 +52,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_release` | Releases of a native app for its own updater: the signed release manifest and its check (CHR-47), safe unpack, release folders, trials and the Linux install (CHR-48); no egui. |
 | `ve_launch` | The launcher of an installed native app (CHR-50) and the install's `state.toml`, `release.toml` and trial it reads; std only, no dependencies. |
 | `ve_self_update` | The background updater of a native app that installs itself (CHR-51): scheduled checks, rustls downloads, the update bar's source. |
-| `ve_release_cli` | The `ve-release` command: writes a release's unsigned manifest (CHR-52), signs and publishes the release (CHR-56). |
+| `ve_release_cli` | The `ve-release` command: writes a release's unsigned manifest (CHR-52), signs and publishes the release (CHR-56) and its web build (CHR-70). |
 | `ve_gpu` | wgpu building blocks for egui widgets: paint-callback plumbing, an instanced shape batch, range columns, a headless harness. |
 | `ve_bits` | Bit layouts: every bit of a buffer or register coloured by its field, a field table, editing. |
 | `ve_device` | The controls of a device panel, each in every state: switch in a wire, value, limit, choice, dip, pin, lane, steps. |
@@ -3874,6 +3874,25 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     hold the fake `gh` to the real one: the flags in its `--help`, a download that grows on the disk, a cut one.
     `.github/workflows/release-sign.yml` runs them on Ubuntu with minisign installed and `MINISIGN_REQUIRED` set,
     so there a missing minisign fails instead of skipping.
+- ✅ **CHR-70 web-publish**: a release's web build on its site, from the owner's PC: the last step of `ve-release sign` with
+  `--web-host`, and alone as `ve-release web-publish --version`, which also moves the site back to an older version.
+  - Options: `--web-host --web-port --web-user --web-folder`, `--web-entry PATH[=LIBRARY]` for each entry point (`{api}` for a
+    version X.Y), `--web-key-env VARIABLE`, `--web-later COMMAND`, `--web-ssh`, `--web-rsync`.
+  - The build is the asset `APP-VERSION-web.tar.gz`: `manifest.json` and the files it names, in `app/VERSION/` or an entry
+    point. It passes the digest, attestation and checksum checks of the other assets. The release's manifest must be signed
+    with a key of `--keys`, and the attestation must name the commit of that manifest. Links, paths elsewhere, unnamed
+    files and a compressed twin of an entry point refuse it whole (`LIMITS` in `bundle.rs`).
+  - The server needs `rrsync -wo -no-del` for the upload user, no reading and no deleting: a dry run by checksum tells what is
+    there. ssh signs in once, asks for the key's passphrase itself, and rsync runs through that connection. The server's key must
+    be in `known_hosts` already, whatever the ssh config says, and the upload key goes into no agent.
+  - A file of a published version that differs on the site ends the step. The missing files go first, with a bar, and are
+    compared again; the entry points move last, each with one rename. A broken upload goes on inside a file.
+  - An entry point with a LIBRARY moves only when the build's manifest names that library at X.Y or newer. The others go on.
+  - In `sign`, a yes to the release covers its site. No key, no site or a broken upload leave the release good: the reason
+    and the command for later are said, and the exit is 0. A beta moves no site. `--dry-run` lists what would change.
+  - Code: `ve_release_cli/src/sign/web/` (`mod.rs` the flow, `bundle.rs`, `entry.rs`, `site.rs` ssh and rsync, `args.rs`). Tests:
+    `ve_release_cli_fixture/tests/it/web.rs` on a scratch site (`site.rs`) behind the real sshd, rrsync and rsync, joined
+    by a pipe; `SITE_REQUIRED` fails them where a program is missing.
 
 ## Bit layouts (`BITS`)
 

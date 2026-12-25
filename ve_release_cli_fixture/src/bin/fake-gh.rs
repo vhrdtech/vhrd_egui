@@ -234,5 +234,17 @@ fn attest(root: &Path, args: &[String]) -> Result<String, Refusal> {
             "no attestation for {name} matches the policy"
         )));
     }
+    // a line `NAME COMMIT` in `built-from` is a file built from that commit
+    let built = fs::read_to_string(root.join("built-from")).unwrap_or_default();
+    let built = built
+        .lines()
+        .find_map(|line| line.strip_prefix(&format!("{name} ")));
+    if let (Some(built), Some(wanted)) = (built, flag(args, "--source-digest"))
+        && built != wanted
+    {
+        return Err(Refusal(format!(
+            "expected SourceRepositoryDigest to be {wanted}, got {built}"
+        )));
+    }
     Ok(String::new())
 }

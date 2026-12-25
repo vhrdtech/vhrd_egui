@@ -16,7 +16,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 use vc_ui::{ColorFlag, Paint};
 
 use crate::manifest::ManifestArgs;
-use crate::sign::{Ended, SignArgs};
+use crate::sign::{Ended, SignArgs, Signing, WebPublishArgs};
 
 /// `--version`: `0.69.0 (a1b2c3d-dirty, commit 6 Dec 2026 18:20 UTC)`, stamped by `build.rs`.
 const VERSION_TEXT: &str = concat!(
@@ -64,6 +64,15 @@ enum Command {
                       run.\nThey are deleted once the release is published."
     )]
     Sign(SignArgs),
+    /// Move a site to the web build of a published release: a newer version, or back to an older one
+    #[command(
+        after_help = "Examples:\n  ve-release web-publish --app scopewright --repo owner/scopewright --version 0.28.0 \\\n    \
+                      --keys deploy/release-keys --web-host app.example.org --web-user upload --web-key-env APP_WEB_KEY \\\n    \
+                      --web-entry index.html --web-entry 'ui/box-{api}/app.js=box_api'\n\n  \
+                      With --dry-run it says what would change. With an older --version it moves the site back.\n\n\
+                      A version's own files are never changed on the site. A run after a broken upload sends the rest."
+    )]
+    WebPublish(WebPublishArgs),
 }
 
 /// The `ve-release` command: parses the arguments, runs the subcommand and prints how it ended.
@@ -73,7 +82,12 @@ pub fn main() -> ExitCode {
     args.color.apply();
     let result: Result<(), Box<dyn Error>> = match &args.command {
         Command::Manifest(a) => manifest::manifest(a).map_err(Into::into),
-        Command::Sign(a) => sign::sign(a).map(|e| say_end(&e)).map_err(Into::into),
+        Command::Sign(a) => sign::sign(a)
+            .map(|e| say_signing(&e, a))
+            .map_err(Into::into),
+        Command::WebPublish(a) => sign::web_publish(a)
+            .map(|ended| eprintln!("{ended}"))
+            .map_err(Into::into),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -83,6 +97,29 @@ pub fn main() -> ExitCode {
                 vc_ui::error_line("ve-release", e.as_ref(), Paint::stderr())
             );
             ExitCode::FAILURE
+        }
+    }
+}
+
+/// How the release and its site ended. A site that failed is said, with the way to do it later: the release is good.
+fn say_signing(signing: &Signing, args: &SignArgs) {
+    say_end(&signing.release);
+    match &signing.site {
+        None => {}
+        Some(Ok(ended)) => eprintln!("{ended}"),
+        Some(Err(e)) => {
+            let paint = Paint::stderr();
+            let later = args.site.web_later.clone().unwrap_or_else(|| {
+                format!(
+                    "ve-release web-publish --version {} with the same --web options",
+                    args.version
+                )
+            });
+            eprintln!(
+                "{}\nOnly the site is not updated. The release needs nothing more.\n{}",
+                vc_ui::error_line("site", e, paint),
+                paint.next_hint(&format!("next: {later}"))
+            );
         }
     }
 }

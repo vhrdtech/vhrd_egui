@@ -23,6 +23,9 @@ sha2.workspace = true
 ve_release_cli = { path = "../ve_release_cli" }
 
 [dev-dependencies]
+# web builds packed as the release workflow packs them
+flate2.workspace = true
+tar.workspace = true
 # throwaway keys and signatures, as `minisign -G` and `-S` make them
 minisign.workspace = true
 # drafts written by the real manifest writer, signatures checked by the app's own check

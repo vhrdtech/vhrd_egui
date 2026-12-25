@@ -20,6 +20,9 @@
 //! 9. uploads the signature (and the manifest when its serial changed), publishes the draft, and puts both on the
 //!    fixed `manifest` release the app reads.
 //!
+//! Where the run names a site, the release's web build goes there last ([`web`]), if it is of the commit the signed
+//! manifest names; a failure there leaves the release good.
+//!
 //! The downloads stay in the user's cache folder until the release is published. A run interrupted after the publish
 //! resumes with the `manifest` release, without the key. A release that is done is said to be so, and nothing is asked
 //! or uploaded. `--dry-run` stops before step 8, `--yes` answers it.
@@ -32,6 +35,7 @@ mod gh;
 mod kept;
 mod person;
 mod secret;
+mod web;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -48,6 +52,7 @@ use ve_release::manifest::{
     Bytes, Channel, Expect, Manifest, Refused, Sha256Digest, Version, check,
 };
 
+use self::args::EndArgs;
 pub(crate) use self::args::SignArgs;
 use self::check::CheckError;
 use self::forge::{Asset, Forge, ForgeError, Release};
@@ -55,6 +60,10 @@ use self::gh::Gh;
 use self::kept::Kept;
 use self::person::{Facts, Nobody};
 use self::secret::{Key, SecretError, TrustedKeys};
+use self::web::args::SiteArgs;
+pub(crate) use self::web::args::WebPublishArgs;
+pub(crate) use self::web::web_publish;
+use self::web::{Web, WebError};
 use crate::hash::hash_reader;
 
 /// The release that holds every channel's current manifest and signature, where the app reads them.
@@ -71,6 +80,13 @@ pub(crate) enum Ended {
     DryRun,
     /// The person said no: this is as it was.
     Declined(String),
+}
+
+/// How a signing run ended: the release, and the site where the run has one. A site that failed leaves the release good.
+#[derive(Debug)]
+pub(crate) struct Signing {
+    pub(crate) release: Ended,
+    pub(crate) site: Option<Result<web::Ended, SignError>>,
 }
 
 /// Why `ve-release sign` stopped.
@@ -100,6 +116,8 @@ pub(crate) enum SignError {
     Sign(minisign::PError),
     /// A file or folder of the run: the work folder's or a kept download.
     Io { path: PathBuf, source: io::Error },
+    /// The web build is not published.
+    Web(WebError),
 }
 
 /// The channel of `version`: beta for `X.Y.Z-beta.N`, stable without a pre-release part.
@@ -120,15 +138,11 @@ pub(crate) fn channel_of(version: &Version) -> Result<Channel, SignError> {
 }
 
 /// `ve-release sign`: finds what the run needs, then checks, signs and publishes the release through `gh`.
-pub(crate) fn sign(args: &SignArgs) -> Result<Ended, SignError> {
+pub(crate) fn sign(args: &SignArgs) -> Result<Signing, SignError> {
     let channel = channel_of(&args.version)?;
     let keys = TrustedKeys::read(&args.keys).map_err(SignError::Secret)?;
     let key = Key::find(&args.key, &keys).map_err(SignError::Secret)?;
-    let end = match (args.end.dry_run, args.end.yes) {
-        (true, _) => End::DryRun,
-        (false, true) => End::Publish,
-        (false, false) => End::Ask,
-    };
+    let end = End::of(&args.end);
     let asks = end == End::Ask || !matches!(key, Key::Opened(_));
     let (mut terminal, mut nobody);
     let person: &mut dyn Person = if asks {
@@ -138,10 +152,7 @@ pub(crate) fn sign(args: &SignArgs) -> Result<Ended, SignError> {
         nobody = Nobody;
         &mut nobody
     };
-    let work = tempfile::tempdir().map_err(|source| SignError::Io {
-        path: std::env::temp_dir(),
-        source,
-    })?;
+    let work = work_dir()?;
     let mut gh = Gh::new(args.gh.clone(), args.repo.clone(), args.workflow.clone());
     let job = Job {
         app: &args.app,
@@ -153,6 +164,7 @@ pub(crate) fn sign(args: &SignArgs) -> Result<Ended, SignError> {
         keys: &keys,
         work: work.path(),
         end,
+        site: args.site.web_host.is_some().then_some(&args.site),
     };
     if args.wait {
         let step = Step::start(format!("Waiting for the workflow run of {}", job.tag));
@@ -173,6 +185,21 @@ enum End {
     DryRun,
 }
 
+impl End {
+    fn of(args: &EndArgs) -> Self {
+        match (args.dry_run, args.yes) {
+            (true, _) => Self::DryRun,
+            (false, true) => Self::Publish,
+            (false, false) => Self::Ask,
+        }
+    }
+}
+
+/// The run's work folder, which only this user can enter; it goes when it is dropped.
+fn work_dir() -> Result<tempfile::TempDir, SignError> {
+    tempfile::tempdir().map_err(|e| io_error(&std::env::temp_dir(), e))
+}
+
 /// One signing run.
 struct Job<'a> {
     app: &'a str,
@@ -186,6 +213,8 @@ struct Job<'a> {
     /// An empty folder for the manifest, its signature and the published ones; nothing secret is written there.
     work: &'a Path,
     end: End,
+    /// Where the release's web build goes, if the run publishes one.
+    site: Option<&'a SiteArgs>,
 }
 
 /// The channel's manifest and signature, ready to publish.
@@ -200,6 +229,8 @@ struct Draft {
     serial: u64,
     /// The serial of the channel's published manifest.
     published: Option<u64>,
+    /// The commit the manifest names.
+    commit: String,
 }
 
 impl Job<'_> {
@@ -216,6 +247,29 @@ impl Job<'_> {
             file: &self.json_name,
             serial,
             sha256,
+            site: self.moving_site().and_then(|site| site.web_host.as_deref()),
+        }
+    }
+
+    /// The site this release moves: a beta moves none.
+    fn moving_site(&self) -> Option<&SiteArgs> {
+        self.site.filter(|_| self.channel == Channel::Stable)
+    }
+
+    /// The step that publishes the web build. A yes to the release was a yes to its site too.
+    fn web<'a>(&'a self, site: &'a SiteArgs, release: &Ended, commit: &'a str) -> Web<'a> {
+        let end = match (self.end, release) {
+            (End::Ask, Ended::Published) => End::Publish,
+            (end, _) => end,
+        };
+        Web {
+            app: self.app,
+            version: self.version,
+            tag: &self.tag,
+            commit: Some(commit),
+            site,
+            work: self.work,
+            end,
         }
     }
 }
@@ -226,7 +280,7 @@ fn run(
     job: &Job<'_>,
     key: Key,
     person: &mut dyn Person,
-) -> Result<Ended, SignError> {
+) -> Result<Signing, SignError> {
     let tag = &job.tag;
     let step = Step::start(format!("Reading the release {tag}"));
     let release = forge
@@ -244,20 +298,50 @@ fn run(
         release.assets.len()
     ));
     let kept = Kept::open(job.repo, tag, job.work)?;
-    if release.draft {
+    let (ended, commit) = if release.draft {
         let draft = check_draft(forge, job, &release, published.as_ref(), &kept)?;
-        sign_draft(forge, job, &draft, key, person, &kept)
+        let ended = sign_draft(forge, job, &draft, key, person, &kept)?;
+        (ended, draft.commit)
     } else {
-        forget(&kept);
+        forget_packages(&kept, job);
         // the key is not needed: the release is signed
         drop(key);
-        resume(forge, job, &release, published.as_ref(), person)
+        let (manifest, signed) = signed_release(forge, job, &release)?;
+        let ended = resume(forge, job, &manifest, &signed, published.as_ref(), person)?;
+        (ended, manifest.commit)
+    };
+    let site = match (job.site, job.moving_site()) {
+        _ if matches!(ended, Ended::Declined(_)) => None,
+        (_, Some(site)) => {
+            let web = job.web(site, &ended, &commit);
+            Some(web::publish(forge, &web, &release, &kept, person))
+        }
+        (Some(_), None) => Some(Ok(web::Ended::Beta)),
+        (None, None) => None,
+    };
+    Ok(Signing {
+        release: ended,
+        site,
+    })
+}
+
+/// Deletes the kept downloads of a published release, but the web build where the site still needs it.
+fn forget_packages(kept: &Kept, job: &Job<'_>) {
+    if job.moving_site().is_none() {
+        return forget(kept);
     }
+    let archive = web::archive_name(job.app, job.version);
+    let checksum = format!("{archive}{}", check::CHECKSUM_SUFFIX);
+    say_kept(kept.clear_but(&[&archive, &checksum]));
 }
 
 /// Deletes the kept downloads of a published release. A failure is said and the run goes on: they only take room.
 fn forget(kept: &Kept) {
-    if let Err(e) = kept.clear() {
+    say_kept(kept.clear());
+}
+
+fn say_kept(cleared: Result<(), SignError>) {
+    if let Err(e) = cleared {
         let cause = std::error::Error::source(&e).map(|s| format!(": {s}"));
         let why = format!("{e}{}", cause.unwrap_or_default());
         Step::start("Deleting the kept downloads")
@@ -281,7 +365,7 @@ fn check_draft(
         .collect();
     downloads::download(forge, &job.tag, &assets, kept)?;
     let dir = kept.dir();
-    attest(forge, job, &assets, dir)?;
+    attest(forge, &job.tag, None, &assets, dir)?;
 
     let step = Step::start("Checking the checksums and the manifest");
     let names: BTreeSet<&str> = assets.iter().map(|a| a.name.as_str()).collect();
@@ -323,13 +407,16 @@ fn check_draft(
         bytes,
         serial,
         published,
+        commit: manifest.commit,
     })
 }
 
-/// Verifies the build attestation of each of `assets` in `dir`, but the checksums, which have none.
+/// Verifies the build attestation of each of `assets` in `dir`, but the checksums, which have none: a build of `tag`,
+/// and of `commit` where it is given.
 fn attest(
     forge: &mut dyn Forge,
-    job: &Job<'_>,
+    tag: &str,
+    commit: Option<&str>,
     assets: &[&Asset],
     dir: &Path,
 ) -> Result<(), SignError> {
@@ -337,7 +424,7 @@ fn attest(
     for asset in assets.iter().filter(attested) {
         let step = Step::start(format!("Verifying the attestation of {}", asset.name));
         forge
-            .verify_attestation(&dir.join(&asset.name), &job.tag)
+            .verify_attestation(&dir.join(&asset.name), tag, commit)
             .map_err(SignError::Forge)?;
         step.done(&format!("Verified the attestation of {}", asset.name));
     }
@@ -395,7 +482,7 @@ fn sign_draft(
         .publish(tag, job.channel == Channel::Stable)
         .map_err(SignError::Forge)?;
     step.done(&format!("Published {tag}"));
-    forget(kept);
+    forget_packages(kept, job);
     move_channel(forge, job, &signed)
 }
 
@@ -456,15 +543,12 @@ fn published(forge: &mut dyn Forge, job: &Job<'_>) -> Result<Option<Manifest>, S
     signed_manifest(forge, job, MANIFEST_RELEASE, &dir).map(|(m, _)| Some(m))
 }
 
-/// A release that is published already: after a yes, its signed manifest goes on the manifest release, unless a
-/// later one is there.
-fn resume(
+/// The signed manifest of the published `release`, checked with the trusted keys: it is of the job's version.
+fn signed_release(
     forge: &mut dyn Forge,
     job: &Job<'_>,
     release: &Release,
-    published: Option<&Manifest>,
-    person: &mut dyn Person,
-) -> Result<Ended, SignError> {
+) -> Result<(Manifest, Signed), SignError> {
     let tag = &job.tag;
     let sig_name = job.sig_name();
     if !release.assets.iter().any(|a| a.name == sig_name) {
@@ -482,13 +566,27 @@ fn resume(
             found: manifest.version.to_string(),
         }));
     }
+    step.done(&format!("The signed manifest of {tag} is good"));
+    Ok((manifest, signed))
+}
+
+/// A release that is published already: after a yes, its signed manifest goes on the manifest release, unless a
+/// later one is there.
+fn resume(
+    forge: &mut dyn Forge,
+    job: &Job<'_>,
+    manifest: &Manifest,
+    signed: &Signed,
+    published: Option<&Manifest>,
+    person: &mut dyn Person,
+) -> Result<Ended, SignError> {
+    let tag = &job.tag;
     if let Some(published) = published.filter(|p| p.serial > manifest.serial) {
         return Err(SignError::Behind {
             serial: manifest.serial,
             published: published.serial,
         });
     }
-    step.done(&format!("The signed manifest of {tag} is good"));
     if published.is_some_and(|p| p.serial == manifest.serial && p.version == manifest.version) {
         return Ok(Ended::Already(format!(
             "{tag} is signed and published already, and the {} channel is at it. Nothing to do.",
@@ -510,7 +608,7 @@ fn resume(
             job.channel.name()
         )));
     }
-    move_channel(forge, job, &signed)
+    move_channel(forge, job, signed)
 }
 
 /// Downloads `CHANNEL.json` and its signature from `tag` into `dir` and checks them as the app does.
@@ -666,6 +764,7 @@ impl fmt::Display for SignError {
             ),
             Self::Sign(_) => f.write_str("minisign could not sign"),
             Self::Io { path, .. } => write!(f, "{}", path.display()),
+            Self::Web(e) => e.fmt(f),
         }
     }
 }
@@ -681,6 +780,7 @@ impl std::error::Error for SignError {
             Self::Refused { source, .. } => Some(source),
             Self::Sign(e) => Some(e),
             Self::Io { source, .. } => Some(source),
+            Self::Web(e) => e.source(),
             Self::Version(_)
             | Self::Release { .. }
             | Self::Older { .. }
