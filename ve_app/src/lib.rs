@@ -104,7 +104,7 @@ pub use grid::{Grid, Hands, Node};
 pub use layout::{Layout, Side};
 pub use open::Open;
 pub use state::ArrangementError;
-pub use ve_frame::{TileKey, drawn_tile};
+pub use ve_frame::{SlotId, TileKey, ViewportSlot, drawn_tile};
 pub use ve_shell;
 pub use ve_shell::{
     ABOUT, CAUSES_PER_FRAME_MAX, CENTER, DEBUG, LEFT_PANEL, LOGIC_SCOPE, QUIT, RESET_UI_MEMORY,
@@ -125,7 +125,7 @@ use ve_basics::actions::Action;
 use ve_basics::perf::{Readout, Recorder, Shown};
 use ve_basics::trim::{Owned, TrimLevel, TrimReport};
 use ve_dash::{Jobs, Messages};
-use ve_frame::{FrameState, Parcel, Remote, ViewportSlot};
+use ve_frame::{FrameState, Parcel, Remote};
 use ve_shell::{Load, Save};
 use ve_theme::topbar::{Desktop, Logo};
 use ve_widget::Widget;
