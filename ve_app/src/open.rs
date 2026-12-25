@@ -1,6 +1,6 @@
 //! Every open widget with the desk it is on (WID-26).
 
-use ve_frame::{FrameState, SlotId};
+use ve_frame::{FrameState, SlotId, TileKey};
 use ve_widget::Widget;
 
 use crate::state::Page;
@@ -22,32 +22,6 @@ pub struct Open<'a> {
     pub widget: &'a dyn Widget,
     /// Its frame, which says where it is on the screen now ([`FrameState::place`]).
     pub frame: &'a FrameState,
-}
-
-/// Which tile is meant, among those of every desk of the process: it stays the same while the widget is open, also when it
-/// moves to another OS window of its desk (WID-27).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct TileKey {
-    /// The desk. One laid out anew, whose slots count from the start again, is another.
-    pub(crate) desk: u64,
-    /// The widget's number there.
-    pub slot: SlotId,
-}
-
-fn drawn_id(ctx: &egui::Context) -> egui::Id {
-    egui::Id::new(("ve_app::drawn", ctx.viewport_id()))
-}
-
-/// Notes whose tile is drawn now.
-pub(crate) fn note_drawn(ctx: &egui::Context, tile: TileKey) {
-    let id = drawn_id(ctx);
-    ctx.data_mut(|data| data.insert_temp(id, tile));
-}
-
-/// The tile whose widget is being drawn in `ctx`, or was last: for a widget to ask in its `ui`.
-pub fn drawn_tile(ctx: &egui::Context) -> Option<TileKey> {
-    let id = drawn_id(ctx);
-    ctx.data(|data| data.get_temp(id))
 }
 
 impl Shell {

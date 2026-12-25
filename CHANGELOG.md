@@ -60,7 +60,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
 - `ve_app`: `Shell::grids` reads a desk's tiles as values; `Shell::set_grids` sets them as one change (WID-27).
 - `ve_app`: `Shell::hands` tells whether the person holds the pointer down or types in a tile (WID-27).
-- `ve_app`: `TileKey` names an open tile the same in every OS window: `Open::tile`, `Shell::tile`, `drawn_tile` (WID-27).
+- `ve_frame`: `TileKey` names an open tile the same in every OS window: `Open::tile`, `Shell::tile`, `drawn_tile` (WID-27).
 - `ve_app`: `Shell::open_widget_by` opens a widget at the tile of a `TileKey`, on any page (WID-27).
 - `ve_app`: `Shell::desks` lists the desks shown so far, each by its owner and page (WID-27).
 - `ve_frame`: `Dock::place` puts a widget into the grid, over or alone in any OS window (WID-27).

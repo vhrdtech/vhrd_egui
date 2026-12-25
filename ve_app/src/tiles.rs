@@ -5,14 +5,13 @@ use egui_tiles::{
     Linear, LinearDir, SimplificationOptions, TabState, Tile, TileId, Tiles, UiResponse,
 };
 use ve_basics::perf::Recorder;
-use ve_frame::{FrameAction, Moves, Slot, SlotId, ViewportSlot, WidgetFrame};
+use ve_frame::{FrameAction, Moves, Slot, SlotId, TileKey, ViewportSlot, WidgetFrame};
 use ve_theme::{Tokens, UiExt};
 use ve_widget::context::Context;
 use ve_widget::{FrameSpec, Widget, WidgetInfo};
 
 use crate::layout::Side;
 use crate::nest;
-use crate::open::TileKey;
 use crate::owners::{self, Owners};
 use crate::tab;
 
@@ -496,7 +495,7 @@ pub(crate) fn framed(
         // A part of a return's warming (CHR-32): the frame stays, the body may wait for a frame with room.
         ve_shell::resume::part(ui, widget_id, |ui| {
             let _g = rec.map(|r| r.scope_of(spec.base_title, instance));
-            crate::open::note_drawn(ui.ctx(), TileKey { desk, slot: *id });
+            ve_frame::note_drawn(ui.ctx(), TileKey { desk, slot: *id });
             match &spec.view {
                 Some(key) => views.ui(key, ui),
                 None => widget.ui_sized(ui, cx, widget_id, area.size, area.height),
