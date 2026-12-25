@@ -91,6 +91,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_report_ui`: `Outside` shows a report from a stranger read only, as plain text without links (PLT-27).
 - `ve-release sign` downloads four files at once, each with a bar: amount, speed and time left (CHR-56).
 - `ve-release sign` keeps finished downloads in the user's cache folder until the release is published (CHR-56).
+- `ve-release sign --web-host` also puts the release's web build on its site; a failure there leaves the release good (CHR-70).
+- `ve-release web-publish` moves a site to a published version, newer or older, and goes on after a broken upload (CHR-70).
 
 ### Changed
 

@@ -281,7 +281,7 @@ fn describe<S: AsRef<OsStr>>(args: &[S]) -> String {
 }
 
 /// Waits for `child` and calls `going` meanwhile. `None`: `going` broke off, and the child is killed.
-fn watch(
+pub(crate) fn watch(
     child: &mut Child,
     going: &mut dyn FnMut() -> ControlFlow<()>,
 ) -> io::Result<Option<ExitStatus>> {
@@ -306,7 +306,7 @@ fn sha256(digest: &str) -> Option<Sha256Digest> {
 }
 
 /// [`tail`] of a command's stderr in a file.
-fn file_tail(stderr: &mut File) -> io::Result<String> {
+pub(crate) fn file_tail(stderr: &mut File) -> io::Result<String> {
     let kept_max = STDERR_KEPT_MAX as u64;
     let len = stderr.seek(SeekFrom::End(0))?;
     stderr.seek(SeekFrom::Start(len.saturating_sub(kept_max)))?;
@@ -316,7 +316,7 @@ fn file_tail(stderr: &mut File) -> io::Result<String> {
 }
 
 /// The last [`STDERR_KEPT_MAX`] bytes of a command's stderr, trimmed.
-fn tail(stderr: &[u8]) -> String {
+pub(crate) fn tail(stderr: &[u8]) -> String {
     let start = stderr.len().saturating_sub(STDERR_KEPT_MAX);
     String::from_utf8_lossy(&stderr[start..]).trim().to_owned()
 }

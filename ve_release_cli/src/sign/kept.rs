@@ -19,7 +19,7 @@
 //!
 //! An asset's name never starts with a `.` ([`super::check::plain_name`]), so none is [`PARTIAL`] or [`LOCK`]. The
 //! run writes nothing else here: the manifest with its new serial and the signature are in its work folder. The
-//! folder goes once the release is published.
+//! folder goes once the release is published; the web build stays until its site has it ([`super::web`]).
 
 use std::fs::{self, File};
 use std::io;
@@ -128,6 +128,20 @@ impl Kept {
         remove(&dir).map_err(|e| io_error(&dir, e))?;
         private_dir(&dir)?;
         Ok(Partial { kept: self, dir })
+    }
+
+    /// Deletes all but the files `names`, which a later step needs.
+    pub(crate) fn clear_but(&self, names: &[&str]) -> Result<(), SignError> {
+        let entries = fs::read_dir(&self.dir).map_err(|e| io_error(&self.dir, e))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| io_error(&self.dir, e))?;
+            let name = entry.file_name();
+            if name == LOCK || names.iter().any(|kept| name == **kept) {
+                continue;
+            }
+            remove(&entry.path()).map_err(|e| io_error(&entry.path(), e))?;
+        }
+        Ok(())
     }
 
     /// Deletes the folder: the release is published.

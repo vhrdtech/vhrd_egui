@@ -5099,9 +5099,11 @@ dependencies = [
 name = "ve_release_cli_fixture"
 version = "0.82.0"
 dependencies = [
+ "flate2",
  "minisign",
  "serde_json",
  "sha2",
+ "tar",
  "tempfile",
  "vc_test",
  "ve_release",
