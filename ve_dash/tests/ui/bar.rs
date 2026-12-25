@@ -637,6 +637,103 @@ fn the_messages_popover_lists_the_history_with_ages() {
     }
 }
 
+/// Frames the list takes to glide to a message.
+const SCROLL_STEPS: usize = 12;
+
+/// The warnings the bar counts.
+fn warnings(h: &Harness<'_, App>) -> usize {
+    (0..=ve_dash::MESSAGES_MAX)
+        .find(|n| {
+            let counts = format!("Messages: 0 errors, {n} warnings");
+            h.query_by_label_contains(&counts).is_some()
+        })
+        .expect("the bar counts the warnings")
+}
+
+/// Clicks the messages item, which opens or closes the list.
+fn toggle_messages(h: &mut Harness<'_, App>) {
+    h.get_by_label_contains("Messages: ").click();
+    h.run();
+}
+
+/// A list longer than its popover: what lies below keeps counting until it is scrolled to, and stays in the history.
+#[test]
+fn a_long_list_counts_what_was_not_on_screen() {
+    const PUSHED: usize = 40;
+    for (theme, density) in COMBOS {
+        let mut cfg = Cfg::new(1000.0, theme, density);
+        cfg.height = 300.0;
+        let mut h = harness(cfg);
+        for i in 0..PUSHED {
+            let warning = Message::new(Tone::Warn, format!("warning {i}"));
+            h.state().messages.push(warning);
+        }
+        h.run();
+        assert_eq!(warnings(&h), PUSHED, "nothing was on screen yet");
+
+        toggle_messages(&mut h);
+        let mut left = warnings(&h);
+        assert!(0 < left && left < PUSHED, "the rows on screen are seen");
+        let window = h.ctx.content_rect();
+        let link = h.get_by_label(&format!("{left} more not seen")).rect();
+        assert!(window.contains_rect(link), "the link shows: {link}");
+        h.run_steps(5);
+        assert_eq!(warnings(&h), left, "an open list marks no row by itself");
+
+        toggle_messages(&mut h);
+        assert_eq!(warnings(&h), left, "a closed one neither");
+        toggle_messages(&mut h);
+        while left > 0 {
+            h.get_by_label(&format!("{left} more not seen")).click();
+            h.run_steps(SCROLL_STEPS);
+            let now = warnings(&h);
+            assert!(now < left, "a click brings the next ones on screen");
+            left = now;
+        }
+        assert!(h.query_by_label_contains("more not seen").is_none());
+        assert_eq!(h.state().messages.len(), PUSHED, "seen messages stay");
+    }
+}
+
+/// A lasting message counts, seen or not, until its handle says how it ended; then its action is gone too.
+#[test]
+fn a_lasting_message_counts_until_it_is_changed() {
+    let mut h = harness(Cfg::new(1000.0, Theme::Dark, Density::Comfortable));
+    let waits = Message::new(Tone::Warn, "Claude waits").action("Answer", "answer.1");
+    let handle = h.state().messages.push(waits.lasting());
+    h.run();
+    toggle_messages(&mut h);
+    h.get_by_label("Answer");
+    assert!(h.query_by_label_contains("more not seen").is_none());
+    assert_eq!(warnings(&h), 1, "it was on screen and still waits");
+
+    handle.change(Message::new(Tone::Neutral, "Claude: approved"));
+    h.run();
+    assert_eq!(warnings(&h), 0);
+    h.get_by_label("Claude: approved");
+    assert!(h.query_by_label("Answer").is_none());
+    handle.withdraw();
+    h.run();
+    h.get_by_label("No messages in this session.");
+}
+
+/// Folded away on a narrow bar, the list still marks only the rows on screen.
+#[test]
+fn the_folded_list_counts_what_was_not_on_screen() {
+    let mut h = harness(Cfg::new(80.0, Theme::Dark, Density::Comfortable));
+    for i in 0..40 {
+        let warning = Message::new(Tone::Warn, format!("warning {i}"));
+        h.state().messages.push(warning);
+    }
+    h.run();
+    h.get_by_label_contains("more items").click();
+    h.run();
+    h.get_by_label_contains("more not seen").click();
+    h.run_steps(SCROLL_STEPS);
+    let rest = h.get_by_label_contains("more not seen");
+    assert!(h.ctx.content_rect().contains_rect(rest.rect()));
+}
+
 /// One job shows its name; two fold into "2 jobs" and the strip shows their mean; the popover says the time
 /// left from the clock and cancels one.
 #[test]

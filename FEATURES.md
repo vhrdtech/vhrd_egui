@@ -3134,6 +3134,11 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).
+  - The bar counts only warnings and errors not seen yet: a message is seen once its row was on screen in the open
+    list, and it stays in the history. "4 more not seen" under the list scrolls to the next one (`bar/popover.rs`; test
+    `a_long_list_counts_what_was_not_on_screen`).
+  - `Messages::push` answers a `MessageHandle` that changes or withdraws its message. A `Message::lasting` one, such as a
+    question that waits, counts until then, seen or not (test `a_lasting_message_counts_until_it_is_changed`).
   - `Job::uncancellable(reason)`: a job that cannot be stopped shows its progress with no Cancel, `reason` in its
     tooltip instead (CHR-41, tests `an_uncancellable_job_shows_no_cancel`, `uncancellable_keeps_the_reason`).
   - Values and toggles: an item that only shows a value (link, recording, text, readout) has no hover ground and

@@ -8,6 +8,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_widget`: `Widget::close_asked` lets a widget take its closing over, to ask first (WID-25).
+- `ve_dash`: `Messages::push` answers a `MessageHandle` that changes or withdraws its message (CHR-5).
+- `ve_dash`: `Message::lasting` counts in the bar, seen or not, until its handle ends it (CHR-5).
 - `ve_native::run_native`: on Wayland every window goes on while another one is hidden (PLT-24).
 - `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
 - `ve_native::run_windows`: on Wayland with wgpu each window has a thread; a slow one slows no other (PLT-25).
@@ -78,6 +80,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- The bottom bar counts only warnings and errors not on screen yet; its list says how many are left (CHR-5).
 - **Breaking:** `ve_widget::FrameSpec` has a field `icon`; a literal without `..FrameSpec::default()` names it (FRM-29).
 - `ve_dash`: `StatusLight` draws `Status::Off` as a hollow ring, not a filled grey dot (DASH-5).
 - `ve_app`: a tab's tooltip says its LED's state first, how to drag it as a quiet last line (WID-14).

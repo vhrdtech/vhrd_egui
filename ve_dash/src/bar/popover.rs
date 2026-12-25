@@ -1,15 +1,15 @@
 //! The popovers an item opens and the bar's context menu.
 
 use egui::{
-    AreaState, Popup, PopupCloseBehavior, RectAlign, Response, RichText, Sense, Shape, Ui, vec2,
+    Align, AreaState, Popup, PopupCloseBehavior, Rect, RectAlign, Response, RichText, Sense, Shape,
+    Ui, vec2,
 };
-use ve_theme::Tone;
-use ve_theme::UiExt;
+use ve_theme::{Tip, Tone, UiExt};
 
 use super::cells::{Cell, FoldRow, Metrics, Popover};
 use super::draw::Px;
 use super::item::Item;
-use super::track::{JobView, Messages};
+use super::track::{JobView, Messages, Row};
 use super::{BarOutput, BarSettings, Contents, ProgressStrip, paint};
 use crate::sparkline::age_label;
 
@@ -43,6 +43,20 @@ pub(super) fn show(
     let mut first: First = None;
     let size = |ctx: &egui::Context| AreaState::load(ctx, id).and_then(|area| area.size);
     let last_size = size(&ctx);
+    let lists_messages = match &cell.popover {
+        Popover::Messages => true,
+        Popover::Fold(rows) => rows.iter().any(|r| matches!(r.content, Popover::Messages)),
+        _ => false,
+    };
+    // Room under the list for "4 more not seen", while anything is not seen
+    let foot = if lists_messages && data.messages.has_unseen() {
+        ctx.global_style().spacing.interact_size.y + ctx.global_style().spacing.item_spacing.y
+    } else {
+        0.0
+    };
+    let room = (room - foot).max(m.tokens.space.xl);
+    let scroll_key = id.with("scroll_to");
+    data.scroll_to = ctx.data_mut(|d| d.remove_temp(scroll_key));
     Popup::from_toggle_button_response(resp)
         .id(id)
         .align(RectAlign::TOP_START)
@@ -64,6 +78,12 @@ pub(super) fn show(
                     };
                     content(ui, m, own, &cell.popover, data, out, &mut first);
                 });
+            if let Some(next) = data.unseen.next
+                && more_unseen(ui, data.unseen.count)
+            {
+                ui.ctx().data_mut(|d| d.insert_temp(scroll_key, next));
+                ui.ctx().request_repaint();
+            }
         });
     let open = Popup::is_id_open(&ctx, id);
     // egui places the popup by the size it had last frame: a new size takes one more frame to stand above the item
@@ -96,6 +116,28 @@ pub(super) struct Data<'d, 'a> {
     pub messages: &'d Messages,
     pub jobs: &'d [JobView],
     pub contents: &'d mut Contents<'a>,
+    /// The message the list scrolls to this frame.
+    pub scroll_to: Option<u64>,
+    /// What the list found off screen this frame.
+    pub unseen: Unseen,
+}
+
+/// The warnings and errors of the open list that were never on screen.
+#[derive(Default)]
+pub(super) struct Unseen {
+    pub count: usize,
+    /// The one to scroll to: the first below, else the last above.
+    pub next: Option<u64>,
+}
+
+/// The link under the list that scrolls to what was never on screen; whether it was clicked.
+fn more_unseen(ui: &mut Ui, count: usize) -> bool {
+    // spirit-level: allow(ui-more-count) every message is in the list above; the link scrolls to it
+    let link = ui.link(format!("{count} more not seen"));
+    let tip = Tip::new("Not seen").text(
+        "Warnings and errors that were not on screen yet: the bar counts them. A click scrolls to the next one",
+    );
+    tip.show(link).clicked()
 }
 
 fn content(
@@ -109,7 +151,7 @@ fn content(
 ) {
     match popover {
         Popover::None | Popover::Button { .. } => {}
-        Popover::Messages => history(ui, m, data.messages, out, first),
+        Popover::Messages => history(ui, m, data, out, first),
         Popover::Jobs => job_list(ui, m, data.jobs, first),
         Popover::Fold(rows) => fold_list(ui, m, rows, data, out, first),
         Popover::Custom | Popover::Slot => {
@@ -150,35 +192,80 @@ fn choice_list(
     }
 }
 
-fn history(ui: &mut Ui, m: &Metrics, messages: &Messages, out: &mut BarOutput, first: &mut First) {
-    let c = &m.tokens.colors;
-    let history = messages.history();
-    if history.is_empty() {
+/// Whether a row at `row` can be read in a list that shows `view`: half of it is on screen, or half the view is it.
+fn is_on_screen(row: Rect, view: Rect) -> bool {
+    let shown = row.intersect(view).height();
+    shown > 0.0 && 2.0 * shown >= row.height().min(view.height())
+}
+
+/// The session's messages. The rows on screen are seen from now on; the others stay in `data.unseen`.
+fn history(
+    ui: &mut Ui,
+    m: &Metrics,
+    data: &mut Data<'_, '_>,
+    out: &mut BarOutput,
+    first: &mut First,
+) {
+    let rows = data.messages.history();
+    if rows.is_empty() {
+        let c = &m.tokens.colors;
         ui.label(RichText::new("No messages in this session.").color(c.text_muted));
     }
-    for (msg, age) in &history {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(
-                RichText::new(age_label(*age))
-                    .monospace()
-                    .color(c.text_muted),
-            );
-            let color = if msg.tone == Tone::Neutral {
-                c.text
-            } else {
-                msg.tone.ink(&m.tokens)
-            };
-            ui.label(RichText::new(&msg.text).color(color));
-        });
-        // The action sits on a line of its own: a link that wraps out of a line of text has a box that spans both.
-        if let Some(a) = &msg.action {
-            let r = ui.link(&a.label);
-            if r.clicked() {
-                out.action = Some(a.id.clone());
-                ui.close();
-            }
-            first.get_or_insert(r);
+    // A popover is measured before it shows: nobody sees those rows.
+    let view = ui.is_visible().then(|| ui.clip_rect());
+    let mut seen = Vec::new();
+    let mut below = None;
+    for row in &rows {
+        let id = row.version.id;
+        let shown = ui.push_id(id, |ui| message(ui, m, row, out, first));
+        let rect = shown.response.rect;
+        if data.scroll_to == Some(id) {
+            ui.scroll_to_rect(rect, Some(Align::Min));
         }
+        if !row.unseen {
+            continue;
+        }
+        if view.is_some_and(|view| is_on_screen(rect, view)) {
+            seen.push(row.version);
+            continue;
+        }
+        data.unseen.count += 1;
+        if rect.center().y < ui.clip_rect().center().y {
+            data.unseen.next = Some(id);
+        } else {
+            below.get_or_insert(id);
+        }
+    }
+    data.unseen.next = below.or(data.unseen.next);
+    if !seen.is_empty() {
+        data.messages.mark_seen(&seen);
+        // The bar drew its counts before the list
+        ui.ctx().request_repaint();
+    }
+}
+
+/// One message with its age, and its action.
+fn message(ui: &mut Ui, m: &Metrics, row: &Row, out: &mut BarOutput, first: &mut First) {
+    let c = &m.tokens.colors;
+    let msg = &row.message;
+    ui.horizontal_wrapped(|ui| {
+        let age = RichText::new(age_label(row.age)).monospace();
+        ui.label(age.color(c.text_muted));
+        let color = if msg.tone == Tone::Neutral {
+            c.text
+        } else {
+            msg.tone.ink(&m.tokens)
+        };
+        ui.label(RichText::new(&msg.text).color(color));
+    });
+    // The action sits on a line of its own: a link that wraps out of a line of text has a box that spans both.
+    if let Some(a) = &msg.action {
+        let r = ui.link(&a.label);
+        if r.clicked() {
+            out.action = Some(a.id.clone());
+            ui.close();
+        }
+        first.get_or_insert(r);
     }
 }
 
