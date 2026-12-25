@@ -3136,6 +3136,11 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - `Jobs` / `Job` (any thread, injectable `Clock`; one job shows name, bar and percentage, several fold into "n jobs"
     with time left and Cancel; `BarOutput::progress`) and `Messages` / `Message` (at most `MESSAGES_MAX`, a history
     popover with ages and counts, an action id in `BarOutput::action`).
+  - The bar counts only warnings and errors not seen yet: a message is seen once its row was on screen in the open
+    list, and it stays in the history. "4 more not seen" under the list scrolls to the next one (`bar/popover.rs`; test
+    `a_long_list_counts_what_was_not_on_screen`).
+  - `Messages::push` answers a `MessageHandle` that changes or withdraws its message. A `Message::lasting` one, such as a
+    question that waits, counts until then, seen or not (test `a_lasting_message_counts_until_it_is_changed`).
   - `Job::uncancellable(reason)`: a job that cannot be stopped shows its progress with no Cancel, `reason` in its
     tooltip instead (CHR-41, tests `an_uncancellable_job_shows_no_cancel`, `uncancellable_keeps_the_reason`).
   - Values and toggles: an item that only shows a value (link, recording, text, readout) has no hover ground and
@@ -4087,7 +4092,8 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - The system's CJK font is found and read on a thread of its own; until then, and without one, a box stands there.
   - `TerminalView::moved` for a view that goes to another egui context (WID-24): letters are laid out anew, clocks and
     held keys and buttons go; the place in the scrollback, the selection and the search stay.
-  - It takes exactly the space it is given, so it fills a tile without making it scroll.
+  - It takes exactly the space it is given, so it fills a tile without making it scroll. It fills that space with the
+    theme's ground, which programs are told of, wherever it lies: in a tile, floating, in a window.
   - Code: `ve_terminal/src/paint.rs`, `paint/`, `boxes.rs`, `fonts.rs`, `view.rs`. Bench: `cargo bench -p ve_terminal`.
 - ✅ **TERM-9 terminal-symbols**: the symbols of prompts and file lists, signs and emoji, without a font installed.
   - Bundled in `ve_terminal`: Symbols Nerd Font Mono 3.5.1, Noto Emoji in one colour, part of Noto Sans Symbols 2.
@@ -4126,10 +4132,17 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Search by regular expression through the scrollback, older and newer, the match selected and in view; a bad pattern
     says why.
   - Links: `http` and `https` addresses, hyperlinks of the program (OSC 8) with an allowed scheme, and the app's own
-    (`AppLinks`), drawn as chips with the name the app gives through `Links`. A gone target is grey. Hover and click come
-    back as `LinkUse`; the view opens nothing itself. Addresses are at most `URI_MAX` bytes.
+    (`AppLinks`), drawn as chips with the name the app gives through `Links`. Hover and click come back as `LinkUse`; the
+    view opens nothing itself. Addresses are at most `URI_MAX` bytes.
+  - A chip is filled in the accent, taller than its row, with the icon of its kind. It glows softly at rest, more while it
+    is new and under the pointer; a gone target is grey. No motion where the system asks for less; no frames at rest.
+  - What does not fit goes in steps: the icon, then the end of the name, then the name for the link's number. A long form
+    (`sw:12/the-dip`) keeps the room.
+  - A plain click on a chip is the app's also while the program takes the mouse. Every other button, click with a key,
+    drag and the wheel stay the program's. Only a link that `Links::chip` knows is a chip, so a program cannot draw one.
   - A search reads at most 1,100 rows per frame and counts over later frames. Hidden text is never copied.
-  - Code: `ve_terminal/src/select.rs`, `search.rs`, `search/`, `links.rs`, `pointer.rs`. Tests: there.
+  - Code: `ve_terminal/src/select.rs`, `search.rs`, `search/`, `links.rs`, `paint/chips.rs`, `pointer.rs`. Tests: there,
+    `ve_demo/tests/it/terminal.rs`, snapshots `terminal_chip_*`.
 - 🚧 **TERM-5 pty**: `ve_pty::start` runs a program in a PTY on a thread of its own; a `Sink` gets its output.
   - Size, folder, variables; `TERM` and `COLORTERM` are set. `Debug` of a `Start` names variables without values.
   - `Pty::send`, `resize` and `end` never wait. A full queue and an ended program are errors.

@@ -23,7 +23,8 @@ egui.workspace = true
 # the keys a focused terminal keeps from the app's actions (TERM-8)
 ve_basics = { path = "../ve_basics", version = "0.82" }
 ve_i18n = { path = "../ve_i18n", version = "0.82" }
-ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
+# phosphor: the icons of the chips
+ve_theme = { path = "../ve_theme", version = "0.82", default-features = false, features = ["phosphor"] }
 
 [dev-dependencies]
 # the theme's fonts, for the benchmark

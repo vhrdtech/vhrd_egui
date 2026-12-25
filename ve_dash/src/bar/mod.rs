@@ -13,12 +13,17 @@
 //! if let Some(id) = out.action { run(id); }
 //! let job = jobs.start("Spectrogram L3"); // from any thread
 //! job.set(0.42);
+//! let asks = messages.push(Message::new(Tone::Warn, "Claude waits for an answer").lasting());
+//! asks.change(Message::new(Tone::Neutral, "Claude: approved")); // the warning ends with its cause
 //! ```
 //!
 //! Sizes, colours and radii come from [`ve_theme::Tokens`]: the density is `Tokens::chrome` (S3). What is not a token (counts of ticks and characters) is in
 //! [`BarStyle`]. Shapes (strip, bars, lights, glyphs, highlights) are built from pixel-aligned quads, so they are
 //! crisp at any scale.
 //! The light style (S29) is the app-wide `Tokens::chrome.lights` (`LightStyle`, CHR-6).
+//!
+//! The messages count what the person has not seen: a warning or an error stops counting once its row was on screen
+//! in the open list, a [`Message::lasting`] one when its [`MessageHandle`] ends it.
 //!
 //! An item that only shows a value (link, recording, text, readout) has no hover ground and reads as a label.
 //! An item that opens a popover (messages, jobs, the fold, a choice, [`Item::popover`]) is a toggle of it: the
@@ -44,7 +49,9 @@ use ve_theme::Tokens;
 
 use cells::{Cell, Inputs, Ladder, Metrics, Popover, build, mean_progress, strip_tooltip};
 pub use item::Item;
-pub use track::{Clock, Job, Jobs, MESSAGES_MAX, Message, MessageAction, Messages, wall_clock};
+pub use track::{
+    Clock, Job, Jobs, MESSAGES_MAX, Message, MessageAction, MessageHandle, Messages, wall_clock,
+};
 
 /// The progress strip along the bar's top edge (S8).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -267,6 +274,8 @@ impl<'a> BottomBar<'a> {
                 messages,
                 jobs: &job_views,
                 contents: &mut contents,
+                scroll_to: None,
+                unseen: popover::Unseen::default(),
             };
             // Before the painting, so the line under an item shows in the frame its popover opens.
             let open = popover::show(&m, resp, cell, &mut data, &mut out);

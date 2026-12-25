@@ -451,7 +451,9 @@ fn messages_cell(ui: &Ui, m: &Metrics, inp: &Inputs, ladder: Ladder) -> Cell {
             .map(|n| format!(", {}", n.text))
             .unwrap_or_default()
     );
-    let tip = format!("{errors} errors, {warnings} warnings. Click for the session's messages.");
+    let tip = format!(
+        "{errors} errors, {warnings} warnings not seen yet. Click for the session's messages."
+    );
     cell("messages", label, tip, segs, Popover::Messages)
 }
 

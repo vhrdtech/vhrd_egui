@@ -11,6 +11,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_update`: `CrashNotice::report` adds a button that starts a bug report with the crash note (PLT-27).
 - `ve_report_ui`: `Draft::fill` takes words an agent wrote and marks them; what the person changed stays (PLT-27).
 - `ve_widget`: `Widget::close_asked` lets a widget take its closing over, to ask first (WID-25).
+- `ve_dash`: `Messages::push` answers a `MessageHandle` that changes or withdraws its message (CHR-5).
+- `ve_dash`: `Message::lasting` counts in the bar, seen or not, until its handle ends it (CHR-5).
 - `ve_native::run_native`: on Wayland every window goes on while another one is hidden (PLT-24).
 - `ve_native::show_window`: a window next to the main one that is not drawn while hidden (PLT-24).
 - `ve_native::run_windows`: on Wayland with wgpu each window has a thread; a slow one slows no other (PLT-25).
@@ -64,6 +66,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
 - `FrameSpec::icon` and `WidgetFrame::icon`: an icon the app draws between the LED and the title, tabs too (FRM-29).
 - `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).
+- `ve_terminal`: chips are accent-filled, taller, with an icon and a soft glow, stronger when new or pointed at (TERM-4).
+- `ve_terminal`: a plain click on a chip works while the program takes the mouse, and stays hidden from it (TERM-4).
 - `ve_terminal`: a focused terminal gets its keys before the app's shortcuts; the app keeps Ctrl+Shift, on macOS Command (TERM-8).
 - `ve_terminal`: Ctrl+Shift+X reaches an action bound to Ctrl+X from a focused terminal (TERM-8).
 - `ve_terminal`: `TerminalView::set_read_only` for a screen whose program ended (TERM-8).
@@ -82,6 +86,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- The bottom bar counts only warnings and errors not on screen yet; its list says how many are left (CHR-5).
+- **Breaking:** `ve_terminal::Chip` has a field `icon`, the kind of its target; `None` draws the name alone (TERM-4).
+- `ve_terminal`: a chip without room for its name shows the link's number, never a stump of the name (TERM-4).
 - **Breaking:** `ve_widget::FrameSpec` has a field `icon`; a literal without `..FrameSpec::default()` names it (FRM-29).
 - `ve_dash`: `StatusLight` draws `Status::Off` as a hollow ring, not a filled grey dot (DASH-5).
 - `ve_app`: a tab's tooltip says its LED's state first, how to drag it as a quiet last line (WID-14).
@@ -131,6 +138,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_terminal` paints its own ground, so a floating terminal is as black as one in a tile (TERM-2).
 - `ve_dash`: a bottom-bar popover grows and shrinks with its content while it is open (CHR-5).
 - `ve_basics`: Ctrl+Shift with a digit fires its action on keyboards where Shift makes it a symbol (CHR-1).
 - `ve_terminal`: an open menu or dialog no longer shares its keys with the terminal under it (TERM-8).
