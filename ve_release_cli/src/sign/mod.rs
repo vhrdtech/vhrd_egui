@@ -7,8 +7,9 @@
 //!    KeePassXC database and `keepassxc-cli`, and the terminal where a person must answer; a key whose passphrase
 //!    comes from stdin opens here;
 //! 2. waits for the workflow run with `--wait`, then reads the draft of `vVERSION`;
-//! 3. downloads every asset and verifies the build attestation of each (but the checksums) with `gh`: built by the
-//!    release workflow from the tag, on a hosted runner;
+//! 3. downloads every asset, several at once ([`downloads`]), or takes it from an earlier run where it is still the
+//!    file the release lists ([`kept`]), and verifies the build attestation of each (but the checksums) with `gh`:
+//!    built by the release workflow from the tag, on a hosted runner;
 //! 4. checks every `.sha256` against its package and the manifest against the packages: app, channel, version,
 //!    each target's URL, size and SHA-256;
 //! 5. raises the serial above the channel's published manifest, and refuses a version older than it;
@@ -19,14 +20,16 @@
 //! 9. uploads the signature (and the manifest when its serial changed), publishes the draft, and puts both on the
 //!    fixed `manifest` release the app reads.
 //!
-//! A run interrupted after the publish resumes with the `manifest` release, without the key. A release that is done
-//! is said to be so, and nothing is asked or uploaded. `--dry-run` stops
-//! before step 8, `--yes` answers it.
+//! The downloads stay in the user's cache folder until the release is published. A run interrupted after the publish
+//! resumes with the `manifest` release, without the key. A release that is done is said to be so, and nothing is asked
+//! or uploaded. `--dry-run` stops before step 8, `--yes` answers it.
 
 mod args;
 mod check;
+mod downloads;
 mod forge;
 mod gh;
+mod kept;
 mod person;
 mod secret;
 
@@ -34,6 +37,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::fs;
 use std::io;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -48,6 +52,7 @@ pub(crate) use self::args::SignArgs;
 use self::check::CheckError;
 use self::forge::{Asset, Forge, ForgeError, Release};
 use self::gh::Gh;
+use self::kept::Kept;
 use self::person::{Facts, Nobody};
 use self::secret::{Key, SecretError, TrustedKeys};
 use crate::hash::hash_reader;
@@ -93,7 +98,7 @@ pub(crate) enum SignError {
     Behind { serial: u64, published: u64 },
     /// minisign could not sign.
     Sign(minisign::PError),
-    /// A file of the work folder.
+    /// A file or folder of the run: the work folder's or a kept download.
     Io { path: PathBuf, source: io::Error },
 }
 
@@ -178,7 +183,7 @@ struct Job<'a> {
     /// `CHANNEL.json`.
     json_name: String,
     keys: &'a TrustedKeys,
-    /// An empty folder for the downloads and the signature; nothing secret is written there.
+    /// An empty folder for the manifest, its signature and the published ones; nothing secret is written there.
     work: &'a Path,
     end: End,
 }
@@ -191,7 +196,6 @@ struct Signed {
 
 /// The draft's manifest, checked, with the serial it is signed with.
 struct Draft {
-    dir: PathBuf,
     bytes: Vec<u8>,
     serial: u64,
     /// The serial of the channel's published manifest.
@@ -239,13 +243,25 @@ fn run(
         "Read the release {tag}: {state}, {} files",
         release.assets.len()
     ));
+    let kept = Kept::open(job.repo, tag, job.work)?;
     if release.draft {
-        let draft = check_draft(forge, job, &release, published.as_ref())?;
-        sign_draft(forge, job, &draft, key, person)
+        let draft = check_draft(forge, job, &release, published.as_ref(), &kept)?;
+        sign_draft(forge, job, &draft, key, person, &kept)
     } else {
+        forget(&kept);
         // the key is not needed: the release is signed
         drop(key);
         resume(forge, job, &release, published.as_ref(), person)
+    }
+}
+
+/// Deletes the kept downloads of a published release. A failure is said and the run goes on: they only take room.
+fn forget(kept: &Kept) {
+    if let Err(e) = kept.clear() {
+        let cause = std::error::Error::source(&e).map(|s| format!(": {s}"));
+        let why = format!("{e}{}", cause.unwrap_or_default());
+        Step::start("Deleting the kept downloads")
+            .failed(&format!("The kept downloads are not deleted: {why}"));
     }
 }
 
@@ -255,6 +271,7 @@ fn check_draft(
     job: &Job<'_>,
     release: &Release,
     published: Option<&Manifest>,
+    kept: &Kept,
 ) -> Result<Draft, SignError> {
     let sig_name = job.sig_name();
     let assets: Vec<&Asset> = release
@@ -262,18 +279,16 @@ fn check_draft(
         .iter()
         .filter(|a| a.name != sig_name)
         .collect();
-    let dir = job.work.join(&job.tag);
-    make_dir(&dir)?;
-    download(forge, job, &assets, &dir)?;
-    attest(forge, job, &assets, &dir)?;
+    downloads::download(forge, &job.tag, &assets, kept)?;
+    let dir = kept.dir();
+    attest(forge, job, &assets, dir)?;
 
     let step = Step::start("Checking the checksums and the manifest");
     let names: BTreeSet<&str> = assets.iter().map(|a| a.name.as_str()).collect();
     for name in names.iter().filter(|n| n.ends_with(check::CHECKSUM_SUFFIX)) {
-        check::checksum(&dir, name, &names).map_err(SignError::Check)?;
+        check::checksum(dir, name, &names).map_err(SignError::Check)?;
     }
-    let json_path = dir.join(&job.json_name);
-    let draft_bytes = read(&json_path)?;
+    let draft_bytes = read(&dir.join(&job.json_name))?;
     let download_base = format!(
         "https://github.com/{}/releases/download/{}",
         job.repo, job.tag
@@ -285,7 +300,7 @@ fn check_draft(
         download_base: &download_base,
     };
     let mut manifest =
-        check::manifest(&draft_bytes, &expected, &dir, &names).map_err(SignError::Check)?;
+        check::manifest(&draft_bytes, &expected, dir, &names).map_err(SignError::Check)?;
     let serial = serial_after(manifest.serial, published, job.version)?;
     let bytes = if serial == manifest.serial {
         draft_bytes
@@ -294,9 +309,7 @@ fn check_draft(
         let json = manifest
             .to_json()
             .map_err(|e| SignError::Check(CheckError::Manifest(Refused::Invalid(e))))?;
-        let bytes = format!("{json}\n").into_bytes();
-        write(&json_path, &bytes)?;
-        bytes
+        format!("{json}\n").into_bytes()
     };
     let published = published.map(|p| p.serial);
     let after = match published {
@@ -307,35 +320,10 @@ fn check_draft(
         "Checksums and manifest match the packages; serial {serial}, {after}"
     ));
     Ok(Draft {
-        dir,
         bytes,
         serial,
         published,
     })
-}
-
-/// Downloads `assets` into `dir`, each as large as the host listed it.
-fn download(
-    forge: &mut dyn Forge,
-    job: &Job<'_>,
-    assets: &[&Asset],
-    dir: &Path,
-) -> Result<(), SignError> {
-    for (n, asset) in (1..).zip(assets) {
-        let what = format!(
-            "{} ({n} of {}, {})",
-            asset.name,
-            assets.len(),
-            size_text(asset.size)
-        );
-        let step = Step::start(format!("Downloading {what}"));
-        forge
-            .download(&job.tag, &asset.name, dir)
-            .map_err(SignError::Forge)?;
-        check::downloaded(dir, &asset.name, asset.size).map_err(SignError::Check)?;
-        step.done(&format!("Downloaded {what}"));
-    }
-    Ok(())
 }
 
 /// Verifies the build attestation of each of `assets` in `dir`, but the checksums, which have none.
@@ -363,6 +351,7 @@ fn sign_draft(
     draft: &Draft,
     key: Key,
     person: &mut dyn Person,
+    kept: &Kept,
 ) -> Result<Ended, SignError> {
     let tag = &job.tag;
     let facts = job.facts(draft.serial, sha256(&draft.bytes, &job.json_name)?);
@@ -374,10 +363,13 @@ fn sign_draft(
     // wiped before the question, which may stay open for long
     drop(opened);
     self_check(job, &draft.bytes, &signature, draft.published)?;
+    let dir = job.work.join(tag);
+    make_dir(&dir)?;
     let signed = Signed {
-        manifest: draft.dir.join(&job.json_name),
-        signature: draft.dir.join(&sig_name),
+        manifest: dir.join(&job.json_name),
+        signature: dir.join(&sig_name),
     };
+    write(&signed.manifest, &draft.bytes)?;
     write(&signed.signature, &signature)?;
     step.done(&format!(
         "Signed with {signer} and checked as the app does: {sig_name}"
@@ -403,6 +395,7 @@ fn sign_draft(
         .publish(tag, job.channel == Channel::Stable)
         .map_err(SignError::Forge)?;
     step.done(&format!("Published {tag}"));
+    forget(kept);
     move_channel(forge, job, &signed)
 }
 
@@ -529,12 +522,11 @@ fn signed_manifest(
 ) -> Result<(Manifest, Signed), SignError> {
     let sig_name = job.sig_name();
     make_dir(dir)?;
-    forge
-        .download(tag, &job.json_name, dir)
-        .map_err(SignError::Forge)?;
-    forge
-        .download(tag, &sig_name, dir)
-        .map_err(SignError::Forge)?;
+    for name in [&job.json_name, &sig_name] {
+        forge
+            .download(tag, name, dir, &mut || ControlFlow::Continue(()))
+            .map_err(SignError::Forge)?;
+    }
     let signed = Signed {
         manifest: dir.join(&job.json_name),
         signature: dir.join(&sig_name),
@@ -627,34 +619,24 @@ fn sha256(bytes: &[u8], file: &str) -> Result<Sha256Digest, SignError> {
     }
 }
 
-/// `size` for a person: `23.4 MB`, in bytes below one MB.
-fn size_text(size: Bytes) -> String {
-    const MB: u64 = 1_000_000;
-    if size.0 < MB {
-        return size.to_string();
+/// `source` at `path`.
+fn io_error(path: &Path, source: io::Error) -> SignError {
+    SignError::Io {
+        path: path.to_owned(),
+        source,
     }
-    format!("{}.{} MB", size.0 / MB, size.0 % MB / (MB / 10))
 }
 
 fn make_dir(path: &Path) -> Result<(), SignError> {
-    fs::create_dir_all(path).map_err(|source| SignError::Io {
-        path: path.to_owned(),
-        source,
-    })
+    fs::create_dir_all(path).map_err(|e| io_error(path, e))
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, SignError> {
-    fs::read(path).map_err(|source| SignError::Io {
-        path: path.to_owned(),
-        source,
-    })
+    fs::read(path).map_err(|e| io_error(path, e))
 }
 
 fn write(path: &Path, bytes: &[u8]) -> Result<(), SignError> {
-    fs::write(path, bytes).map_err(|source| SignError::Io {
-        path: path.to_owned(),
-        source,
-    })
+    fs::write(path, bytes).map_err(|e| io_error(path, e))
 }
 
 impl fmt::Display for SignError {
@@ -734,13 +716,6 @@ mod tests {
                 "{other}"
             );
         }
-    }
-
-    #[test]
-    fn sizes_read_as_a_person_writes_them() {
-        assert_eq!(size_text(Bytes(999_999)), "999999 bytes");
-        assert_eq!(size_text(Bytes(1_000_000)), "1.0 MB");
-        assert_eq!(size_text(Bytes(23_490_000)), "23.4 MB");
     }
 
     #[test]

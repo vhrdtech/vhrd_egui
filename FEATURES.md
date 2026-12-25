@@ -3799,9 +3799,14 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - No is the default answer and exit 0: nothing is uploaded, and the command to go on later is printed. `--yes`
     answers for a script. Without a terminal a run that would ask is refused.
   - Each slow step is a `vc_steps` line with a spinner, then its duration.
+  - Downloads run side by side (`DOWNLOADS_MAX` 4), each with a bar: amount, speed, time left, or how long nothing has
+    come; without a terminal a plain line once a minute. The first that fails ends the others and is the error.
+  - Finished downloads stay in the user's cache folder (`ve-release/OWNER/NAME/TAG`, mode 0700, one run at a time) and go
+    once the release is published. A kept file is used only when its SHA-256 is the `digest` GitHub lists now; a link,
+    another digest or none means a new download (a `gh` as old as 2.46 lists none). Every check runs on kept files too.
   - The draft: `vVERSION`; a `-beta.N` version is the beta channel and must be a pre-release, any other pre-release
     part is refused. Every asset is downloaded (at most `ASSETS_MAX` 64, each `ASSET_MAX` 1 GiB, plain names only)
-    and its size checked. `gh attestation verify` checks each but the `.sha256` files: built by the release workflow
+    and its size and listed SHA-256 checked. `gh attestation verify` checks each but the `.sha256` files: built by the release workflow
     from the tag, on a hosted runner. Each `.sha256` must name and match its package; the manifest must name the
     app, channel and version, and each target's URL must be the release's own download of an asset with the
     manifest's size and SHA-256.
@@ -3814,7 +3819,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     release whose channel is at it already is said to be done, and nothing is asked. An
     older published release never rolls the channel's manifest back. `--wait` waits for the tag's workflow run
     first; `--dry-run` stops before the upload.
-  - Code: `ve_release_cli/src/sign/` (`mod.rs` the flow, `args.rs`, `check.rs` the draft's files, `secret.rs` the key's
+  - Code: `ve_release_cli/src/sign/` (`mod.rs` the flow, `args.rs`, `check.rs` the draft's files, `downloads.rs`, `kept.rs` the
+    cache folder and what holds there, `secret.rs` the key's
     sources, `person.rs` the frames and questions, `forge.rs` the host's port, `gh.rs` it on `gh`). Tests: unit tests per module;
     `ve_release_cli_fixture/tests/it/` runs the binary against a fake `gh` and a fake `keepassxc-cli` with throwaway
     keys in scratch folders, `typed.rs` in a pty with typed passwords and answers:
@@ -3822,7 +3828,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     a package against its checksum or the manifest, an older version, a rollback, a wrong passphrase, an
     untrusted or unencrypted key, a stable version on a pre-release, a missing release. No passphrase or key reaches the
     output, the host or the work folder. Signatures are checked with `check` always, with stock `minisign -Vm`
-    where it is on PATH; a drift test holds the flags passed to `gh` against the real `gh --help`.
+    where it is on PATH. `downloads.rs`: four at once, one that fails, kept files used, refused and deleted. Drift tests
+    hold the fake `gh` to the real one: the flags in its `--help`, a download that grows on the disk, a cut one.
     `.github/workflows/release-sign.yml` runs them on Ubuntu with minisign installed and `MINISIGN_REQUIRED` set,
     so there a missing minisign fails instead of skipping.
 

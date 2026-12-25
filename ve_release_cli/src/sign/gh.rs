@@ -1,13 +1,16 @@
 //! [`Forge`] on GitHub through the `gh` command, logged in as the person who signs.
 
 use std::ffi::{OsStr, OsString};
+use std::fs::File;
+use std::io::{self, Read, Seek, SeekFrom};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::Duration;
 
 use serde::Deserialize;
-use ve_release::manifest::Bytes;
+use ve_release::manifest::{Bytes, Sha256Digest};
 
 use super::forge::{Asset, Forge, ForgeError, Release};
 
@@ -22,6 +25,9 @@ const RUN_LOOK_EVERY: Duration = Duration::from_secs(10);
 
 /// The most of a failed command's stderr kept in its error.
 const STDERR_KEPT_MAX: usize = 1024;
+
+/// How often a running download is looked at.
+const DOWNLOAD_LOOK_EVERY: Duration = Duration::from_millis(100);
 
 /// The `gh` command on one repository.
 pub(crate) struct Gh {
@@ -49,6 +55,8 @@ struct Viewed {
 struct ViewedAsset {
     name: String,
     size: u64,
+    /// `sha256:HEX`; `null` for an asset GitHub has none for, and not there before `gh` listed digests.
+    digest: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -74,18 +82,10 @@ impl Gh {
         S: AsRef<OsStr>,
     {
         let args: Vec<OsString> = args.into_iter().map(|a| a.as_ref().to_owned()).collect();
-        let out = Command::new(&self.program)
-            .args(&args)
-            .arg("-R")
-            .arg(&self.repo)
-            .env("GH_PROMPT_DISABLED", "1")
-            .env("NO_COLOR", "1")
-            .stdin(Stdio::null())
+        let out = self
+            .command(&args)
             .output()
-            .map_err(|source| ForgeError::Start {
-                program: self.program.clone(),
-                source,
-            })?;
+            .map_err(|source| self.not_run(source))?;
         if !out.status.success() {
             return Err(ForgeError::Failed {
                 command: describe(&args),
@@ -93,6 +93,26 @@ impl Gh {
             });
         }
         Ok(out.stdout)
+    }
+
+    /// `gh ARGS -R REPO`, which never asks and never colours.
+    fn command<S: AsRef<OsStr>>(&self, args: &[S]) -> Command {
+        let mut command = Command::new(&self.program);
+        command
+            .args(args)
+            .arg("-R")
+            .arg(&self.repo)
+            .env("GH_PROMPT_DISABLED", "1")
+            .env("NO_COLOR", "1")
+            .stdin(Stdio::null());
+        command
+    }
+
+    fn not_run(&self, source: io::Error) -> ForgeError {
+        ForgeError::Start {
+            program: self.program.clone(),
+            source,
+        }
     }
 
     fn json<T: for<'de> Deserialize<'de>>(&self, args: &[&str]) -> Result<T, ForgeError> {
@@ -163,12 +183,19 @@ impl Forge for Gh {
                 .map(|a| Asset {
                     name: a.name,
                     size: Bytes(a.size),
+                    digest: a.digest.as_deref().and_then(sha256),
                 })
                 .collect(),
         }))
     }
 
-    fn download(&mut self, tag: &str, name: &str, dir: &Path) -> Result<(), ForgeError> {
+    fn download(
+        &self,
+        tag: &str,
+        name: &str,
+        dir: &Path,
+        going: &mut dyn FnMut() -> ControlFlow<()>,
+    ) -> Result<(), ForgeError> {
         let args: [&OsStr; 8] = [
             "release".as_ref(),
             "download".as_ref(),
@@ -179,7 +206,21 @@ impl Forge for Gh {
             dir.as_os_str(),
             "--clobber".as_ref(),
         ];
-        self.run(args)?;
+        // a file rather than a pipe: nothing has to read it while gh runs
+        let mut stderr = tempfile::tempfile().map_err(|e| self.not_run(e))?;
+        let child = stderr
+            .try_clone()
+            .and_then(|to| self.command(&args).stdout(Stdio::null()).stderr(to).spawn());
+        let mut child = child.map_err(|e| self.not_run(e))?;
+        let Some(status) = watch(&mut child, going).map_err(|e| self.not_run(e))? else {
+            return Err(ForgeError::Stopped);
+        };
+        if !status.success() {
+            return Err(ForgeError::Failed {
+                command: format!("gh release download {tag} -p {name}"),
+                stderr: file_tail(&mut stderr).map_err(|e| self.not_run(e))?,
+            });
+        }
         Ok(())
     }
 
@@ -239,8 +280,65 @@ fn describe<S: AsRef<OsStr>>(args: &[S]) -> String {
     format!("gh {}", words.join(" "))
 }
 
+/// Waits for `child` and calls `going` meanwhile. `None`: `going` broke off, and the child is killed.
+fn watch(
+    child: &mut Child,
+    going: &mut dyn FnMut() -> ControlFlow<()>,
+) -> io::Result<Option<ExitStatus>> {
+    loop {
+        let ended = child.try_wait();
+        if let Ok(Some(status)) = ended {
+            return Ok(Some(status));
+        }
+        if ended.is_err() || going().is_break() {
+            // it may have ended by itself just now
+            child.kill().ok();
+            child.wait()?;
+            return ended;
+        }
+        thread::sleep(DOWNLOAD_LOOK_EVERY);
+    }
+}
+
+/// The digest of `sha256:HEX`, `None` for another algorithm.
+fn sha256(digest: &str) -> Option<Sha256Digest> {
+    digest.strip_prefix("sha256:")?.parse().ok()
+}
+
+/// [`tail`] of a command's stderr in a file.
+fn file_tail(stderr: &mut File) -> io::Result<String> {
+    let kept_max = STDERR_KEPT_MAX as u64;
+    let len = stderr.seek(SeekFrom::End(0))?;
+    stderr.seek(SeekFrom::Start(len.saturating_sub(kept_max)))?;
+    let mut end = Vec::new();
+    stderr.take(kept_max).read_to_end(&mut end)?;
+    Ok(tail(&end))
+}
+
 /// The last [`STDERR_KEPT_MAX`] bytes of a command's stderr, trimmed.
 fn tail(stderr: &[u8]) -> String {
     let start = stderr.len().saturating_sub(STDERR_KEPT_MAX);
     String::from_utf8_lossy(&stderr[start..]).trim().to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_whole_sha256_is_a_digest() {
+        let hex = "ab".repeat(32);
+        assert_eq!(
+            sha256(&format!("sha256:{hex}")),
+            Some(Sha256Digest([0xab; 32]))
+        );
+        for other in [
+            hex.clone(),
+            format!("sha512:{hex}"),
+            "sha256:".to_owned(),
+            format!("sha256:{hex}00"),
+        ] {
+            assert_eq!(sha256(&other), None, "{other}");
+        }
+    }
 }

@@ -59,7 +59,9 @@ enum Command {
                       --key-entry \"Scopewright signing key\" --key-attachment scopewright.key --wait\n\n  \
                       The key is a file:\n    \
                       ve-release sign --app scopewright --repo owner/scopewright --version 0.28.0 \\\n      \
-                      --keys deploy/release-keys --secret-key ~/keys/release.key"
+                      --keys deploy/release-keys --secret-key ~/keys/release.key\n\n\
+                      Finished downloads stay in the user's cache folder, ve-release/OWNER/NAME/TAG, for the next \
+                      run.\nThey are deleted once the release is published."
     )]
     Sign(SignArgs),
 }

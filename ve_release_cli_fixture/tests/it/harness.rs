@@ -50,6 +50,7 @@ impl Bench {
             "host/releases",
             "build",
             "tmp",
+            "cache",
             "gh-config",
         ] {
             fs::create_dir_all(root.path().join(dir)).expect("a scratch folder");
@@ -96,6 +97,23 @@ impl Bench {
 
     pub fn asset(&self, tag: &str, name: &str) -> PathBuf {
         self.release_dir(tag).join("assets").join(name)
+    }
+
+    /// The folder of the kept downloads of `tag`.
+    pub fn kept(&self, tag: &str) -> PathBuf {
+        self.path("cache/ve-release").join(REPO).join(tag)
+    }
+
+    /// The names in the folder of the kept downloads of `tag`, but the run's own `.lock`.
+    pub fn kept_names(&self, tag: &str) -> Vec<String> {
+        let mut names = names(&self.kept(tag));
+        names.retain(|n| n != ".lock");
+        names
+    }
+
+    /// Tells the fake `gh` about downloads and digests: see its README.
+    pub fn host_says(&self, file: &str, text: &str) {
+        fs::write(self.path("host").join(file), text).expect("a file for the fake gh");
     }
 
     pub fn package_name(version: &str) -> String {
@@ -211,6 +229,7 @@ impl Bench {
             .args(extra)
             .env("FAKE_GH_DIR", self.path("host"))
             .env("TMPDIR", self.path("tmp"))
+            .env("XDG_CACHE_HOME", self.path("cache"))
             .env_remove(UNSET_VARIABLE)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -251,9 +270,9 @@ impl Bench {
         }
     }
 
-    /// Asserts no secret is in the host's files, the gh calls or the scratch work folder.
+    /// Asserts no secret is in the host's files, the gh calls, the kept downloads or the scratch work folder.
     pub fn assert_no_secret_left(&self) {
-        let mut files = vec![self.path("host")];
+        let mut files = vec![self.path("host"), self.path("cache")];
         while let Some(path) = files.pop() {
             if path.is_dir() {
                 files.extend(
@@ -283,19 +302,7 @@ impl Bench {
     }
 
     pub fn assets(&self, tag: &str) -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(self.release_dir(tag).join("assets"))
-            .map(|dir| {
-                dir.map(|e| {
-                    e.expect("an entry")
-                        .file_name()
-                        .to_string_lossy()
-                        .into_owned()
-                })
-                .collect()
-            })
-            .unwrap_or_default();
-        names.sort();
-        names
+        names(&self.release_dir(tag).join("assets"))
     }
 
     /// The app's own check of `CHANNEL.json` and its signature on the release `tag`.
@@ -352,6 +359,21 @@ impl Bench {
             }
         }
     }
+}
+
+/// The names in `dir`, sorted; none where it is missing.
+fn names(dir: &Path) -> Vec<String> {
+    let entries = fs::read_dir(dir).into_iter().flatten();
+    let mut names: Vec<String> = entries
+        .map(|e| {
+            e.expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    names
 }
 
 /// Whether the gh calls include one starting with `words`.

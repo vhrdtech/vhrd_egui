@@ -79,6 +79,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_report::pack` refuses a PNG with text chunks or bytes after its end, which no window shows (PLT-26).
 - `ve_report_ui`: the window of a bug report; every part has a switch, and it goes out three ways (PLT-27).
 - `ve_report_ui`: `Outside` shows a report from a stranger read only, as plain text without links (PLT-27).
+- `ve-release sign` downloads four files at once, each with a bar: amount, speed and time left (CHR-56).
+- `ve-release sign` keeps finished downloads in the user's cache folder until the release is published (CHR-56).
 
 ### Changed
 

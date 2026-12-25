@@ -6,8 +6,14 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+/// How long a download waits for its condition. It only turns a hang into a failure; it decides no outcome.
+const WAIT_MAX: Duration = Duration::from_secs(60);
 
 /// A refused call: its message goes to stderr, as `gh` writes its errors.
 struct Refusal(String);
@@ -54,14 +60,11 @@ fn run(args: &[String]) -> Result<String, Refusal> {
     let releases = root.join("releases");
     match words.as_slice() {
         ["release", "list"] => list(&releases),
-        ["release", "view"] => view(&releases.join(arg(args, 2)?)),
+        ["release", "view"] => view(&root, &releases.join(arg(args, 2)?)),
         ["release", "download"] => {
             let name = flag(args, "-p").ok_or_else(|| Refusal("no -p".into()))?;
             let dir = flag(args, "-D").ok_or_else(|| Refusal("no -D".into()))?;
-            let from = releases.join(arg(args, 2)?).join("assets").join(name);
-            fs::copy(&from, Path::new(dir).join(name))
-                .map_err(|e| Refusal(format!("{}: {e}", from.display())))?;
-            Ok(String::new())
+            download(&root, &releases.join(arg(args, 2)?), name, Path::new(dir))
         }
         ["release", "upload"] => upload(&releases.join(arg(args, 2)?), args),
         ["release", "edit"] => edit(&releases.join(arg(args, 2)?), args),
@@ -100,17 +103,86 @@ fn state(release: &Path) -> Result<Value, Refusal> {
     Ok(serde_json::from_str(&text)?)
 }
 
-fn view(release: &Path) -> Result<String, Refusal> {
+fn view(root: &Path, release: &Path) -> Result<String, Refusal> {
     let mut state = state(release)?;
     let mut assets = Vec::new();
-    for entry in fs::read_dir(release.join("assets"))? {
-        let entry = entry?;
-        assets.push(
-            json!({ "name": entry.file_name().to_string_lossy(), "size": entry.metadata()?.len() }),
-        );
+    let mut entries = fs::read_dir(release.join("assets"))?.collect::<Result<Vec<_>, _>>()?;
+    entries.sort_by_key(fs::DirEntry::file_name);
+    for entry in entries {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let bytes = fs::read(entry.path())?;
+        let digest = if listed(root, "no-digests", &name) {
+            Value::Null
+        } else {
+            json!(format!("sha256:{}", hex(&bytes)))
+        };
+        assets.push(json!({ "name": name, "size": bytes.len(), "digest": digest }));
     }
     state["assets"] = Value::Array(assets);
     Ok(state.to_string())
+}
+
+/// Whether the host's file `list` has a line `name`.
+fn listed(root: &Path, list: &str, name: &str) -> bool {
+    let lines = fs::read_to_string(root.join(list)).unwrap_or_default();
+    lines.lines().any(|line| line == name)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Writes the asset in two halves, as `gh` writes what has come. Between them it waits for as many downloads as
+/// `together` says to have started, fails for a name in `bad-downloads`, and waits for the file `go` for a name in
+/// `held-downloads`. Each call puts the number of downloads that run then into `running.log`.
+fn download(root: &Path, release: &Path, name: &str, dir: &Path) -> Result<String, Refusal> {
+    let from = release.join("assets").join(name);
+    let bytes = fs::read(&from).map_err(|e| Refusal(format!("{}: {e}", from.display())))?;
+    let running = root.join("running");
+    let started = root.join("started");
+    fs::create_dir_all(&running)?;
+    fs::create_dir_all(&started)?;
+    fs::write(running.join(name), "")?;
+    let mut log = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(root.join("running.log"))?;
+    writeln!(log, "{}", count(&running)?)?;
+    // after the count: none that waits for this one has ended before it
+    fs::write(started.join(name), "")?;
+
+    let mut to = fs::File::create(dir.join(name))?;
+    let (first, rest) = bytes.split_at(bytes.len() / 2);
+    to.write_all(first)?;
+    let together = fs::read_to_string(root.join("together")).unwrap_or_default();
+    let together: usize = together.trim().parse().unwrap_or(0);
+    wait("other downloads", || Ok(count(&started)? >= together))?;
+    if listed(root, "bad-downloads", name) {
+        fs::remove_file(running.join(name))?;
+        return Err(Refusal("unexpected EOF".into()));
+    }
+    if listed(root, "held-downloads", name) {
+        wait("the file go", || Ok(root.join("go").exists()))?;
+    }
+    fs::remove_file(running.join(name))?;
+    to.write_all(rest)?;
+    Ok(String::new())
+}
+
+fn count(dir: &Path) -> io::Result<usize> {
+    Ok(fs::read_dir(dir)?.count())
+}
+
+fn wait(what: &str, is_there: impl Fn() -> io::Result<bool>) -> Result<(), Refusal> {
+    let since = Instant::now();
+    while !is_there()? {
+        if since.elapsed() > WAIT_MAX {
+            return Err(Refusal(format!("waited too long for {what}")));
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    Ok(())
 }
 
 fn upload(release: &Path, args: &[String]) -> Result<String, Refusal> {
@@ -159,8 +231,7 @@ fn attest(root: &Path, args: &[String]) -> Result<String, Refusal> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let bad = fs::read_to_string(root.join("bad-attestations")).unwrap_or_default();
-    if bad.lines().any(|l| l == name) || !file.is_file() {
+    if listed(root, "bad-attestations", &name) || !file.is_file() {
         return Err(Refusal(format!(
             "no attestation for {name} matches the policy"
         )));

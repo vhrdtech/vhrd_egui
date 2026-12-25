@@ -6,7 +6,9 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-rust-version.workspace = true
+# File::try_lock guards the kept downloads (CHR-56)
+# spirit-level: allow(M0023) ve_release, which this crate builds on, needs 1.89 already
+rust-version = "1.89"
 publish = false
 
 [lib]

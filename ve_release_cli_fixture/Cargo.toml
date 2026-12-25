@@ -6,7 +6,9 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-rust-version.workspace = true
+# File::try_lock guards the kept downloads (CHR-56)
+# spirit-level: allow(M0023) ve_release, which this crate builds on, needs 1.89 already
+rust-version = "1.89"
 publish = false
 
 [lints]
@@ -15,6 +17,8 @@ workspace = true
 [dependencies]
 # the release host's state the fake gh keeps on disk
 serde_json.workspace = true
+# the digests it lists
+sha2.workspace = true
 # the command under test, built as a binary beside the fake
 ve_release_cli = { path = "../ve_release_cli" }
 
@@ -23,7 +27,6 @@ ve_release_cli = { path = "../ve_release_cli" }
 minisign.workspace = true
 # drafts written by the real manifest writer, signatures checked by the app's own check
 ve_release = { path = "../ve_release" }
-sha2.workspace = true
 # scratch release hosts and key folders
 tempfile.workspace = true
 # types the passwords and the answer into the command in a pty

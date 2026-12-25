@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use ve_release::manifest::{Bytes, Channel, Manifest, Refused, Sha256Digest, Version};
 
-use super::forge::Release;
+use super::forge::{Asset, Release};
 use crate::hash::hash_file;
 
 /// The most assets a release may have.
@@ -43,6 +43,8 @@ pub(crate) enum CheckError {
     Size { name: String, size: Bytes },
     /// An asset the step needs is missing.
     Missing { name: String },
+    /// A download is not the file the release lists: another SHA-256.
+    Listed { name: String },
     /// A checksum file that is no `sha256sum` line for its own package, or does not match it.
     Checksum { name: String },
     /// The manifest is unreadable or refused.
@@ -102,17 +104,21 @@ pub(crate) fn release(
     Ok(())
 }
 
-/// A downloaded file is as large as the host listed it.
-pub(crate) fn downloaded(dir: &Path, name: &str, size: Bytes) -> Result<(), CheckError> {
-    let path = dir.join(name);
-    let len = fs::metadata(&path)
-        .map_err(|source| CheckError::Read { path, source })?
-        .len();
-    if Bytes(len) != size {
-        return Err(CheckError::Size {
-            name: name.to_owned(),
-            size: Bytes(len),
-        });
+/// The file of `asset` in `dir` is the one the host lists: its size, and its SHA-256 where the host gives one.
+pub(crate) fn downloaded(dir: &Path, asset: &Asset) -> Result<(), CheckError> {
+    let path = dir.join(&asset.name);
+    let size = match fs::metadata(&path) {
+        Ok(found) => Bytes(found.len()),
+        Err(source) => return Err(CheckError::Read { path, source }),
+    };
+    let name = asset.name.clone();
+    if size != asset.size {
+        return Err(CheckError::Size { name, size });
+    }
+    if let Some(listed) = asset.digest
+        && hash(&path)? != (asset.size, listed)
+    {
+        return Err(CheckError::Listed { name });
     }
     Ok(())
 }
@@ -226,6 +232,7 @@ impl fmt::Display for CheckError {
             Self::Name { name } => write!(f, "the asset name {name:?} is not a plain file name"),
             Self::Size { name, size } => write!(f, "{name} has an unexpected size of {size}"),
             Self::Missing { name } => write!(f, "the release has no {name}"),
+            Self::Listed { name } => write!(f, "{name} is not the file the release lists"),
             Self::Checksum { name } => write!(f, "{name} does not match its package"),
             Self::Manifest(e) => write!(f, "the manifest is refused: {e}"),
             Self::Field { field, found } => write!(f, "the manifest names the {field} {found}"),

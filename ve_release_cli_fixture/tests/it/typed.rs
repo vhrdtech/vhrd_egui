@@ -24,9 +24,11 @@ impl<'a> Typed<'a> {
         let home = Scratch::new("ve-release-typed");
         let database = bench.database().display().to_string();
         let (host, tmp) = (bench.path("host"), bench.path("tmp"));
+        let cache = bench.path("cache");
         let env = [
             ("FAKE_GH_DIR", host.to_str().expect("a UTF-8 path")),
             ("TMPDIR", tmp.to_str().expect("a UTF-8 path")),
+            ("XDG_CACHE_HOME", cache.to_str().expect("a UTF-8 path")),
             (DATABASE_VARIABLE, database.as_str()),
         ];
         // $0 is the file for the pipe, "$@" the command
@@ -286,4 +288,21 @@ fn a_resumed_release_asks_for_no_password() {
             .serial,
         7
     );
+}
+
+#[test]
+fn a_download_shows_how_far_it_is() {
+    let bench = Bench::new();
+    bench.draft("0.28.0", 1);
+    let package = Bench::package_name("0.28.0");
+    bench.host_says("held-downloads", &package);
+    let mut run = Typed::database(&bench, &["--dry-run"]);
+    run.wait(&format!("Downloading {package}"));
+    // the fake gh stops at the half of the 22 bytes
+    run.wait("11 B of 22 B");
+    bench.host_says("go", "");
+    run.wait(&format!("Downloaded {package} (1 of 3, 22 B)"));
+    run.passwords();
+    let run = run.end();
+    assert!(run.ok, "{}", run.stderr);
 }
