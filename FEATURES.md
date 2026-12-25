@@ -4125,10 +4125,17 @@ program behind it (not a web crate). First user: Scopewright, for agents and for
   - Search by regular expression through the scrollback, older and newer, the match selected and in view; a bad pattern
     says why.
   - Links: `http` and `https` addresses, hyperlinks of the program (OSC 8) with an allowed scheme, and the app's own
-    (`AppLinks`), drawn as chips with the name the app gives through `Links`. A gone target is grey. Hover and click come
-    back as `LinkUse`; the view opens nothing itself. Addresses are at most `URI_MAX` bytes.
+    (`AppLinks`), drawn as chips with the name the app gives through `Links`. Hover and click come back as `LinkUse`; the
+    view opens nothing itself. Addresses are at most `URI_MAX` bytes.
+  - A chip is filled in the accent, taller than its row, with the icon of its kind. It glows softly at rest, more while it
+    is new and under the pointer; a gone target is grey. No motion where the system asks for less; no frames at rest.
+  - What does not fit goes in steps: the icon, then the end of the name, then the name for the link's number. A long form
+    (`sw:12/the-dip`) keeps the room.
+  - A plain click on a chip is the app's also while the program takes the mouse. Every other button, click with a key,
+    drag and the wheel stay the program's. Only a link that `Links::chip` knows is a chip, so a program cannot draw one.
   - A search reads at most 1,100 rows per frame and counts over later frames. Hidden text is never copied.
-  - Code: `ve_terminal/src/select.rs`, `search.rs`, `search/`, `links.rs`, `pointer.rs`. Tests: there.
+  - Code: `ve_terminal/src/select.rs`, `search.rs`, `search/`, `links.rs`, `paint/chips.rs`, `pointer.rs`. Tests: there,
+    `ve_demo/tests/it/terminal.rs`, snapshots `terminal_chip_*`.
 - 🚧 **TERM-5 pty**: `ve_pty::start` runs a program in a PTY on a thread of its own; a `Sink` gets its output.
   - Size, folder, variables; `TERM` and `COLORTERM` are set. `Debug` of a `Start` names variables without values.
   - `Pty::send`, `resize` and `end` never wait. A full queue and an ended program are errors.

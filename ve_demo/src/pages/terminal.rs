@@ -8,6 +8,7 @@ use egui::Ui;
 use ve_basics::Repainter;
 use ve_pty::{End, Pty, PtySize, Sink, Start};
 use ve_terminal::{Access, Chip, Links, Report, SharedTerminal, Size, TerminalView};
+use ve_theme::icons::ph;
 use ve_theme::props::Segmented;
 
 /// The recorded screen: colours, attributes, a frame of box characters, wide characters, a link of the app.
@@ -20,7 +21,8 @@ const RECORDED: &str = concat!(
     "┌──────┬──────┐ ╭────╮ ░▒▓█ ▁▂▃▄▅▆▇ ⣀⣤⣶⣿\r\n",
     "│ 3.3V │ 12mA │ │ ok │ e\u{301} n\u{303}\r\n",
     "└──────┴──────┘ ╰────╯\r\n",
-    "The rail falls at demo:12 and comes back at demo:13. See https://example.com/rail\r\n",
+    "The rail falls at demo:12/the-dip and comes back at demo:13/the-rise.\r\n",
+    "See https://example.com/rail\r\n",
     "\x1b[32m>\x1b[0m ",
 );
 
@@ -43,13 +45,14 @@ struct DemoLinks;
 impl Links for DemoLinks {
     fn chip(&self, target: &str) -> Option<Chip> {
         let (name, is_gone) = match target {
-            "12" => ("dip", false),
-            "13" => ("rise", true),
+            "12" => ("The dip", false),
+            "13" => ("The rise", true),
             _ => return None,
         };
         Some(Chip {
             name: name.to_owned(),
-            tooltip: format!("The {name} on the rail"),
+            icon: Some(ph::CLOCK.into()),
+            tooltip: format!("{name} on the rail"),
             is_gone,
             is_lit: false,
         })

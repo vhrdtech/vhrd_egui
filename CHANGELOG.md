@@ -60,6 +60,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: `Shell::open_widgets` lists every open widget with its owner, page and frame (WID-26).
 - `FrameSpec::icon` and `WidgetFrame::icon`: an icon the app draws between the LED and the title, tabs too (FRM-29).
 - `ve_app`: `ShellOptions::over_windows` draws over the widgets of each extra OS window (FRM-28).
+- `ve_terminal`: chips are accent-filled, taller, with an icon and a soft glow, stronger when new or pointed at (TERM-4).
+- `ve_terminal`: a plain click on a chip works while the program takes the mouse, and stays hidden from it (TERM-4).
 - `ve_terminal`: a focused terminal gets its keys before the app's shortcuts; the app keeps Ctrl+Shift, on macOS Command (TERM-8).
 - `ve_terminal`: Ctrl+Shift+X reaches an action bound to Ctrl+X from a focused terminal (TERM-8).
 - `ve_terminal`: `TerminalView::set_read_only` for a screen whose program ended (TERM-8).
@@ -78,6 +80,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- **Breaking:** `ve_terminal::Chip` has a field `icon`, the kind of its target; `None` draws the name alone (TERM-4).
+- `ve_terminal`: a chip without room for its name shows the link's number, never a stump of the name (TERM-4).
 - **Breaking:** `ve_widget::FrameSpec` has a field `icon`; a literal without `..FrameSpec::default()` names it (FRM-29).
 - `ve_dash`: `StatusLight` draws `Status::Off` as a hollow ring, not a filled grey dot (DASH-5).
 - `ve_app`: a tab's tooltip says its LED's state first, how to drag it as a quiet last line (WID-14).

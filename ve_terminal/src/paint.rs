@@ -11,18 +11,19 @@ use std::time::Duration;
 use egui::emath::GuiRounding as _;
 use egui::epaint::text::RowVisuals;
 use egui::output::IMEOutput;
-use egui::text::{LayoutJob, TextFormat, TextWrapping};
+use egui::text::{LayoutJob, TextFormat};
 use egui::{
-    Color32, CornerRadius, FontId, Galley, IMEPurpose, Mesh, Painter, Pos2, Rangef, Rect, Shape,
-    Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
+    Color32, FontId, Galley, IMEPurpose, Mesh, Pos2, Rangef, Rect, Shape, Stroke, StrokeKind, Ui,
+    Vec2, pos2, vec2,
 };
 use ve_theme::{Tokens, UiExt as _};
 
 use crate::fonts::{self, Font};
-use crate::links::{Chip, Links, Target};
+use crate::links::Links;
 use crate::snapshot::{At, Cell, CursorShape, Row, Snapshot};
 use crate::symbols;
 
+mod chips;
 mod colors;
 mod glyphs;
 
@@ -38,6 +39,8 @@ pub(crate) struct Paint {
     /// Per visible row, the row it was laid out from and its picture.
     rows: Vec<(Arc<Row>, Arc<Galley>)>,
     glyphs: Glyphs,
+    /// Which of the app's links were seen before: a new chip glows more.
+    seen: chips::Seen,
     /// What the kept pictures were made with; another font or theme makes them again.
     kept_for: Option<KeptFor>,
     /// Where the cursor was last seen: composed text goes there while the program hides it.
@@ -65,6 +68,8 @@ pub(crate) struct Frame<'a> {
     pub(crate) composing: &'a str,
     /// The app's names for its links.
     pub(crate) links: &'a dyn Links,
+    /// The app's link under the pointer: its chips glow more.
+    pub(crate) pointed: Option<&'a str>,
 }
 
 impl Frame<'_> {
@@ -96,6 +101,12 @@ impl Paint {
         self.rows.clear();
         self.glyphs = Glyphs::default();
         self.kept_for = None;
+        self.forget_links();
+    }
+
+    /// The links of the next frame count as seen before: it shows another terminal, or in a window with another clock.
+    pub(crate) fn forget_links(&mut self) {
+        self.seen = chips::Seen::default();
     }
 
     /// Draws `shot` as `frame` says.
@@ -107,6 +118,8 @@ impl Paint {
         let sample = self.keep_for(ui, frame.font, &tokens);
         let style = Style::new(ui, frame.font, &tokens, sample);
         self.rows.truncate(shot.rows.len());
+        let placed = chips::place(ui, &mut self.seen, shot, frame);
+        chips::glows(ui.painter(), &placed, &tokens);
         for (at, row) in (0u16..).zip(&shot.rows) {
             let galley = self.galley(&style, usize::from(at), row);
             let corner = frame.cell(At { row: at, column: 0 }, 1).min;
@@ -114,7 +127,9 @@ impl Paint {
                 ui.painter()
                     .add(Shape::galley(corner, galley, tokens.colors.text));
             }
-            chips(ui.painter(), frame, (at, row), &tokens);
+        }
+        for one in &placed {
+            chips::draw(ui.painter(), one, (frame.font, &tokens));
         }
         self.cursor(&style, shot, frame);
         if std::mem::take(&mut self.glyphs.wants_symbols) {
@@ -253,58 +268,6 @@ fn composing(style: &Style<'_>, frame: &Frame<'_>, rect: Rect) {
         Rangef::new(start.y + style.underline.min, start.y + style.underline.max),
     );
     painter.rect_filled(line, 0.0, colors.accent);
-}
-
-/// Draws the name of each of the app's own links over its cells.
-fn chips(painter: &Painter, frame: &Frame<'_>, (row, cells): (u16, &Row), tokens: &Tokens) {
-    for link in &cells.links {
-        let Target::App(target) = &link.target else {
-            continue;
-        };
-        let Range { start, end } = link.columns;
-        let Some(covered) = cells.cells.get(usize::from(start)..usize::from(end)) else {
-            continue;
-        };
-        if covered.is_empty() {
-            continue;
-        }
-        if let Some(chip) = frame.links.chip(target) {
-            let [first, last] = [start, end - 1].map(|column| frame.cell(At { row, column }, 1));
-            let rect = first.union(last);
-            let is_selected = covered.iter().any(|cell| cell.is_selected);
-            let ground = if is_selected {
-                tokens.colors.selection
-            } else {
-                tokens.colors.surface_raised
-            };
-            draw_chip(painter, (rect, ground), &chip, (frame.font, tokens));
-        }
-    }
-}
-
-/// Draws `chip` into `rect`: grey when its target is gone, lit when the app says so.
-fn draw_chip(
-    painter: &Painter,
-    (rect, ground): (Rect, Color32),
-    chip: &Chip,
-    (font, tokens): (&Font, &Tokens),
-) {
-    let colors = &tokens.colors;
-    let (ink, line) = match (chip.is_gone, chip.is_lit) {
-        (true, _) => (colors.text_muted, colors.line),
-        (false, true) => (colors.title, colors.accent),
-        (false, false) => (colors.text, colors.line_strong),
-    };
-    let stroke = Stroke::new(tokens.stroke.thin, line);
-    let corner = CornerRadius::same(tokens.radius.s);
-    painter.rect(rect, corner, ground, stroke, StrokeKind::Inside);
-    let mut job = LayoutJob::simple_singleline(chip.name.clone(), font.id.clone(), ink);
-    job.wrap = TextWrapping::truncate_at_width((rect.width() - font.cell.x).max(0.0));
-    let name = painter.layout_job(job);
-    let start = rect.center() - name.size() / 2.0;
-    painter
-        .with_clip_rect(painter.clip_rect().intersect(rect))
-        .galley(start, name, ink);
 }
 
 impl<'a> Style<'a> {
