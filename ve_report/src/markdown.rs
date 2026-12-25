@@ -28,11 +28,7 @@ pub(crate) fn section(index: usize, part: &Part) -> String {
     let mut section = format!("\n## {title}\n\nHolds {holds}.\n\n");
     match part.body.text() {
         Some(text) => {
-            let text = visible_text(&text);
-            let fence = "`".repeat(fence_ticks(&text));
-            let end = if text.ends_with('\n') { "" } else { "\n" };
-            write!(section, "{fence}text\n{text}{end}{fence}\n")
-                .expect("a String takes every write");
+            writeln!(section, "{}", fenced(&text)).expect("a String takes every write");
         }
         None => writeln!(section, "![{title}]({})", Entry::PNG.name(index))
             .expect("a String takes every write"),
@@ -44,14 +40,31 @@ pub(crate) fn section(index: usize, part: &Part) -> String {
     section
 }
 
-/// How many backticks fence `text`: more than any run in it.
-fn fence_ticks(text: &str) -> usize {
-    let longest = text
-        .split(|c| c != '`')
+/// `text` as a block of Markdown in which it stays text: no link, mention or HTML of it works, and its hidden characters
+/// are visible.
+pub fn fenced(text: &str) -> String {
+    let text = visible_text(text);
+    let fence = "`".repeat(longest_ticks(&text).max(2) + 1);
+    let end = if text.ends_with('\n') { "" } else { "\n" };
+    format!("{fence}text\n{text}{end}{fence}")
+}
+
+/// `line` as a piece of Markdown in which it stays text, as [`fenced`] does for a whole text.
+pub fn code(line: &str) -> String {
+    let line = visible_line(line);
+    let ticks = "`".repeat(longest_ticks(&line) + 1);
+    // a tick at an end would join the fence, and an empty one is none
+    let is_bare = !line.is_empty() && !line.starts_with(['`', ' ']) && !line.ends_with(['`', ' ']);
+    let room = if is_bare { "" } else { " " };
+    format!("{ticks}{room}{line}{room}{ticks}")
+}
+
+/// The longest run of backticks in `text`.
+fn longest_ticks(text: &str) -> usize {
+    text.split(|c| c != '`')
         .map(str::len)
         .max()
-        .unwrap_or_default();
-    (longest + 1).max(3)
+        .unwrap_or_default()
 }
 
 /// `line` with Markdown's own characters escaped, so it stays text.
@@ -68,7 +81,7 @@ fn escaped(line: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{escaped, section};
+    use super::{code, escaped, section};
     use crate::{Body, Kind, Part};
 
     #[test]
@@ -84,6 +97,14 @@ mod tests {
             section.ends_with("`````text\na\n````\n# not a heading\n`````\n"),
             "{section}"
         );
+    }
+
+    #[test]
+    fn code_cannot_be_left() {
+        assert_eq!(code("a1b2"), "`a1b2`");
+        assert_eq!(code("a` @b `c"), "``a` @b `c``");
+        assert_eq!(code("`a``"), "``` `a`` ```");
+        assert_eq!(code("a\n\u{202e}b"), "`a␊\\u{202e}b`");
     }
 
     #[test]

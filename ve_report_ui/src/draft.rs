@@ -1,6 +1,6 @@
 //! The own report while the person looks at it, and the window that shows it.
 
-use egui::{Label, Panel, ScrollArea, TextEdit, Ui};
+use egui::{Label, Panel, Rect, ScrollArea, TextEdit, Ui};
 #[cfg(not(target_arch = "wasm32"))]
 use ve_basics::Repainter;
 use ve_i18n::t;
@@ -15,7 +15,9 @@ use crate::body::BodyView;
 use crate::rows::Click;
 use crate::sending::Sending;
 use crate::ways::{self, Request, SIDE_BY_SIDE_WIDTH_MIN, Stops, Way, Ways};
-use crate::words::{Filled, TITLE_CHARS_MAX, WORDS_CHARS_MAX, Words, hidden_characters, text_box};
+use crate::words::{
+    Filled, MARK_CHARS_MAX, TITLE_CHARS_MAX, WORDS_CHARS_MAX, Words, hidden_characters, text_box,
+};
 
 /// The id of the part with the person's own words.
 pub const WORDS: &str = "words";
@@ -37,8 +39,8 @@ const OFF_OPACITY: f32 = 0.5;
 const PINNED_HEIGHT_MIN: f32 = 420.0;
 
 const _: () = assert!(
-    // four bytes are the longest character; a blank line stands between title and words
-    (TITLE_CHARS_MAX + WORDS_CHARS_MAX) * 4 + 2 <= TEXT_BYTES_MAX,
+    // four bytes are the longest character; a blank line stands after the title and after who wrote it
+    (TITLE_CHARS_MAX + MARK_CHARS_MAX + WORDS_CHARS_MAX) * 4 + 4 <= TEXT_BYTES_MAX,
     "the longest words fit a part"
 );
 
@@ -120,6 +122,15 @@ struct DraftPart {
     kind: Kind,
     on: bool,
     content: Content,
+    /// Somebody else changed it under the person's eyes, and it was not on the screen since.
+    unseen: Option<Unseen>,
+}
+
+/// What was on the screen of a part since it changed: one longer than the window is seen once both ends were.
+#[derive(Clone, Copy, Default)]
+struct Unseen {
+    top: bool,
+    bottom: bool,
 }
 
 /// What came of the file, below the buttons until the next press.
@@ -140,6 +151,8 @@ pub struct Draft {
     sending: Sending,
     said: Option<Said>,
     changed: Changed,
+    /// Whether the window was drawn yet. What changes after that has to be on the screen before anything leaves.
+    is_shown: bool,
 }
 
 /// Whether somebody else changed the report under the person's eyes.
@@ -161,6 +174,7 @@ impl Draft {
             kind: Kind::Plain,
             on: true,
             content: Content::Words(Words::default()),
+            unseen: None,
         };
         let contact = DraftPart {
             id: CONTACT.to_owned(),
@@ -168,6 +182,7 @@ impl Draft {
             kind: Kind::Plain,
             on: false,
             content: Content::Contact(String::new()),
+            unseen: None,
         };
         Self {
             app,
@@ -176,6 +191,7 @@ impl Draft {
             sending: Sending::NotSent,
             said: None,
             changed: Changed::No,
+            is_shown: false,
         }
     }
 
@@ -207,12 +223,13 @@ impl Draft {
     /// Writes words of somebody else, such as an agent, into the report, each marked with who wrote it until the person
     /// changes it. A text the person changed stays as it is, so a second call only touches the others.
     ///
-    /// Nothing leaves until a change was on the screen for two seconds.
+    /// Nothing leaves until a change was on the screen for two seconds: also one the person has to scroll to.
     pub fn fill(&mut self, filled: Filled) {
         for part in &mut self.parts {
             if let Content::Words(words) = &mut part.content {
                 if words.fill(filled) {
                     self.changed = Changed::Unseen;
+                    part.unseen = self.is_shown.then(Unseen::default);
                 }
                 return;
             }
@@ -225,7 +242,11 @@ impl Draft {
         let known = self.parts.iter_mut().find(|known| known.id == part.id);
         let Some(known) = known else {
             self.changed = Changed::Unseen;
-            let added = DraftPart::of(part);
+            let unseen = self.is_shown.then(Unseen::default);
+            let added = DraftPart {
+                unseen,
+                ..DraftPart::of(part)
+            };
             let last = self.parts.len().saturating_sub(1);
             self.parts.insert(last, added);
             return;
@@ -236,6 +257,7 @@ impl Draft {
             let on = known.on && part.on;
             *known = DraftPart {
                 on,
+                unseen: self.is_shown.then(Unseen::default),
                 ..DraftPart::of(part)
             };
             self.changed = Changed::Unseen;
@@ -251,17 +273,22 @@ impl Draft {
         switches: Vec<PictureSwitch>,
     ) {
         self.changed = Changed::Unseen;
+        let unseen = self.is_shown.then(Unseen::default);
         for part in &mut self.parts {
             if part.id == id
                 && let Content::Picture(picture) = &mut part.content
             {
                 picture.draw_again();
+                part.unseen = unseen;
                 return;
             }
         }
         let last = self.parts.len().saturating_sub(1);
-        self.parts
-            .insert(last, DraftPart::picture(id, title.into(), switches));
+        let added = DraftPart {
+            unseen,
+            ..DraftPart::picture(id, title.into(), switches)
+        };
+        self.parts.insert(last, added);
     }
 
     /// Takes the app's part `id` out, such as that of an area the report no longer shows. The person's words and how to
@@ -300,6 +327,7 @@ impl Draft {
         for part in &mut self.parts {
             if let Content::Picture(picture) = &mut part.content {
                 picture.draw_again();
+                part.unseen = self.is_shown.then(Unseen::default);
                 self.changed = Changed::Unseen;
             }
         }
@@ -385,6 +413,7 @@ impl Draft {
     #[must_use = "the window only asks; the app does it"]
     pub fn show(&mut self, ui: &mut Ui, ways: &Ways) -> Option<Request> {
         self.sending.poll();
+        self.is_shown = true;
         self.look_again(ui);
         let room = ui.available_size();
         let is_pinned = room.y >= PINNED_HEIGHT_MIN && room.x >= SIDE_BY_SIDE_WIDTH_MIN;
@@ -403,9 +432,14 @@ impl Draft {
                 self.head(ui);
                 for part in &mut self.parts {
                     let id = egui::Id::new(&part.id);
-                    ui.push_id(id, |ui| {
+                    let shown = ui.push_id(id, |ui| {
                         Group::untitled().show(ui, |ui| part.show(ui));
                     });
+                    if part.look(shown.response.rect, ui.clip_rect()) {
+                        // the two seconds count from here
+                        self.changed = Changed::Unseen;
+                        ui.ctx().request_repaint();
+                    }
                 }
                 if !is_pinned {
                     pressed = self.ways(ui, ways);
@@ -489,8 +523,14 @@ impl Draft {
                 && matches!(&part.content, Content::Picture(picture)
                     if matches!(picture.drawing, Drawing::Due | Drawing::Asked))
         });
+        let unseen = self
+            .parts
+            .iter()
+            .find(|part| part.on && part.unseen.is_some());
         if is_drawing {
             Some(t!("off-drawing"))
+        } else if let Some(part) = unseen {
+            Some(t!("off-unseen", part = part.title.as_str()))
         } else if self.changed != Changed::No {
             Some(t!("off-changed"))
         } else if !self.parts.iter().any(DraftPart::has_content) {
@@ -538,8 +578,8 @@ impl Draft {
                 .map(|part| &part.content)
         };
         let (title, text) = match on(WORDS) {
-            Some(Content::Words(words)) => (words.title(), words.text()),
-            _ => ("", String::new()),
+            Some(Content::Words(words)) => (words.issue_title(), words.issue_text()),
+            _ => ("".into(), String::new()),
         };
         let versions: Vec<(&str, &str)> = match on(VERSIONS) {
             Some(Content::Fixed(view)) => match view.body() {
@@ -552,7 +592,7 @@ impl Draft {
             _ => Vec::new(),
         };
         Issue {
-            title,
+            title: &title,
             text: &text,
             versions: &versions,
         }
@@ -573,6 +613,7 @@ impl DraftPart {
                 round: 0,
                 drawing: Drawing::Due,
             }),
+            unseen: None,
         }
     }
 
@@ -583,7 +624,22 @@ impl DraftPart {
             kind: part.kind,
             on: part.on,
             content: Content::Fixed(BodyView::new(part.body)),
+            unseen: None,
         }
+    }
+
+    /// Notes what of it, drawn at `rect`, is on the screen inside `clip`. Says whether all of its change has been now.
+    fn look(&mut self, rect: Rect, clip: Rect) -> bool {
+        let is_coming = matches!(&self.content, Content::Picture(picture)
+            if matches!(picture.drawing, Drawing::Due | Drawing::Asked));
+        let Some(unseen) = self.unseen.as_mut().filter(|_| !is_coming) else {
+            return false;
+        };
+        let is_in = |y: f32| clip.is_positive() && clip.expand(1.0).y_range().contains(y);
+        unseen.top |= is_in(rect.top());
+        unseen.bottom |= is_in(rect.bottom());
+        let is_seen = unseen.top && unseen.bottom;
+        self.unseen.take_if(|_| is_seen).is_some()
     }
 
     /// Whether it is on and holds something.
