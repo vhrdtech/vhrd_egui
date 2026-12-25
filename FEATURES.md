@@ -317,7 +317,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - `Draft::send` sends on a thread, once; the window shows the receipt, or the failure with what to do.
   - `Draft::fill`: words of an agent in named boxes, each marked with who wrote it. A text the person changed stays.
     The file and the issue name who wrote it too, and in the issue it stays plain text.
-    After a change nothing leaves until it was on the screen for 2 s.
+  - After a change nothing leaves until all of the changed part was on the screen, and then 2 s.
   - `Outside`: a report from a stranger, read only: plain text without links, hidden characters visible, version and
     time as claims.
   - In a browser the private way is always off.
