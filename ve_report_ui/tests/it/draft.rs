@@ -63,6 +63,12 @@ fn the_words_and_the_contact_leave_as_typed() {
             .any(|p| p.id == WORDS || p.id == CONTACT),
         "empty boxes are no parts"
     );
+    assert!(!h.state().draft.has_own_words());
+    type_into(&mut h, Role::TextInput, "Your address", "me@example.org");
+    assert!(
+        h.state().draft.has_own_words(),
+        "how to reach them is theirs too"
+    );
     type_into(&mut h, Role::TextInput, "Title", "It stops");
     type_into(
         &mut h,
@@ -70,7 +76,6 @@ fn the_words_and_the_contact_leave_as_typed() {
         "Your words",
         "after a minute",
     );
-    type_into(&mut h, Role::TextInput, "Your address", "me@example.org");
     let report = save(&mut h);
     assert!(!holds(&report, b"me@example.org"), "off at first");
     click(&mut h, Role::CheckBox, "How to reach you");

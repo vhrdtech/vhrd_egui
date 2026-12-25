@@ -311,13 +311,14 @@ impl Draft {
         part.map(|part| part.on = on).is_some()
     }
 
-    /// Whether the person wrote something in it. What was filled in for them does not count until they change it.
+    /// Whether the person wrote something in it, how to reach them too. What was filled in for them does not count until
+    /// they change it.
     pub fn has_own_words(&self) -> bool {
-        let mut words = self.parts.iter().filter_map(|part| match &part.content {
-            Content::Words(words) => Some(words),
-            _ => None,
-        });
-        words.any(Words::has_own)
+        self.parts.iter().any(|part| match &part.content {
+            Content::Words(words) => words.has_own(),
+            Content::Contact(address) => !address.trim().is_empty(),
+            Content::Picture(_) | Content::Fixed(_) => false,
+        })
     }
 
     /// `part` before the contact, which stays last.
