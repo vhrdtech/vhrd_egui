@@ -26,7 +26,7 @@ pub struct Open<'a> {
 
 impl Shell {
     /// Every open widget of every owner and page, in the order of [`Self::widgets`]. One in an OS window that runs by itself
-    /// is not among them: [`drawn_tile`] tells it there, and [`Self::grids`] has its number.
+    /// is not among them: [`drawn_tile`](crate::drawn_tile) tells it there, and [`Self::grids`] has its number.
     pub fn open_widgets(&self) -> impl Iterator<Item = Open<'_>> {
         self.state.desks.0.iter().flat_map(|(owner, pages)| {
             pages.iter().flat_map(move |(page, desk)| {
