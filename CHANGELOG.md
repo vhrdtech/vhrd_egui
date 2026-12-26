@@ -205,6 +205,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart`: the pointer reads the pane it is in, not one close beside it (CHART-1).
 - `ve_chart`: a scale of colours keeps its title and unit where a number stands at its very top (CHART-1).
 - `ve_chart`: a name keeps off upright bars as narrow as its letters are high (CHART-4).
 - `ve_chart`: values past all places, tiny second axes and thousands of names no longer panic, hang or slow a frame (CHART-1).

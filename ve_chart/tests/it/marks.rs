@@ -638,3 +638,22 @@ fn a_scale_of_colours_keeps_its_title_with_a_number_at_its_top() {
         assert!(title.is_some(), "a title for colours up to {most}");
     }
 }
+
+#[test]
+fn the_pane_under_the_pointer_is_read_before_one_beside_it() {
+    let pane = || {
+        let plane = Xy::new(Axis::new("Time", "s"), Axis::new("Level", "V"));
+        let line = Mark::Line(series(even(0.0, 1.0, 11), |x| x));
+        Pane::new(plane, [Layer::new("a", line, Look::series(0))])
+    };
+    let chart = Chart::new([pane(), pane()]).flow(ve_chart::Flow::Across);
+    let scene = lay_out(&chart, SIZE);
+    let [left, right] = [0, 1].map(|at| scene.panes()[at].rect);
+    let apart = right.min[0] - left.max[0];
+    let inside = [right.min[0] + 1.0, right.max[1] - 1.0];
+    let found = hit(&chart, &scene, inside, apart + 5.0).unwrap();
+    assert_eq!(found.pane, 1);
+    // between the two, the first that is within reach still answers
+    let between = [left.max[0] + 1.0, left.min[1] + 1.0];
+    assert_eq!(hit(&chart, &scene, between, 30.0).unwrap().pane, 0);
+}
