@@ -56,8 +56,9 @@
 //!   the readout as idle, and that frame is not recorded.
 //!
 //! Persistence: with [`ShellOptions::persist`] (default on) the side panels, splits, the bars' settings and open
-//! windows are saved under one key. A saved state is dropped (with a log line) when it no longer deserializes or
-//! when [`ShellOptions::layout_version`] changed.
+//! windows are saved under one key. Each part is read by itself ([`saved`], CHR-72): a field that does not read is reset
+//! alone, its old value is kept under a second key, and one message on the bottom bar names what was reset. What a
+//! newer build saved is carried along and saved again.
 
 mod actions;
 mod appearance;
@@ -69,6 +70,7 @@ mod perf;
 mod process;
 mod rehearse;
 pub mod resume;
+pub mod saved;
 mod scope;
 mod shortcuts;
 mod slots;
@@ -119,8 +121,17 @@ use ve_theme::command_palette::{Anchor, CommandPalette, Group, PaletteState, Pic
 use ve_theme::topbar::{Desktop, Logo, PALETTE_ACTION};
 
 use crate::close_dialog::CloseDialog;
+use crate::saved::Kept;
 use crate::slots::{Centre, NavFill};
 use crate::state::State;
+
+/// The saved state came from a file cut short ([`ve_native::MENDED_KEY`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cut {
+    /// Not told yet.
+    New,
+    Told,
+}
 
 /// Draws a part of the shell the app fills in for the whole run (a side panel, the app's settings).
 pub type UiFn = Box<dyn FnMut(&mut Ui)>;
@@ -143,8 +154,8 @@ pub struct ShellOptions {
     pub scope: Option<String>,
     /// Save and restore the state ([`Shell::new`], [`Shell::save`]).
     pub persist: bool,
-    /// Bump when the default layout or the meaning of the saved state changes: saves with another number are
-    /// dropped at startup.
+    /// The version of the app's layout, for a body that keeps one (`ve_app`'s widgets and tiles). The chrome's own
+    /// state does not depend on it.
     pub layout_version: u32,
     /// What *Reset storage to defaults* puts back, in its confirm dialog.
     pub resets: String,
@@ -541,6 +552,10 @@ pub struct Shell {
     logic_ran: Option<bool>,
     /// The appearance as this shell last shared it with the others in the context.
     shared: appearance::Shared,
+    /// What of the saved state did not read (CHR-72).
+    kept: Kept,
+    /// The file with the saved state was cut short.
+    cut: Option<Cut>,
     /// Owns the context for every [`Repainter`] of the app. Last, so it goes after the threads above were ended.
     repaint: RepaintOwner,
 }
@@ -569,7 +584,14 @@ impl Shell {
             log::warn!("ve_shell: phase timing off, the process has a tracing subscriber: {e}");
         }
         let storage = if options.persist { storage } else { None };
-        let mut state = State::load(storage, &options);
+        let (mut state, unread) = State::load(storage, &options);
+        let mut kept = Kept::load(storage, options.scope.as_deref());
+        kept.add(&state::saved_key(options.scope.as_deref()), unread);
+        // a scoped shell beside the app's one leaves the news to that
+        let is_cut = options.scope.is_none()
+            && storage
+                .and_then(|s| s.get_string(ve_native::MENDED_KEY))
+                .is_some_and(|mended| !mended.is_empty());
         let shared = appearance::Shared::join(ctx, &mut state);
         let colors = options.fixed_colors.unwrap_or(state.colors);
         let look = ve_theme::Look::setup_with_path(ctx, colors, options.desktop_theme.clone());
@@ -612,7 +634,28 @@ impl Shell {
             resume,
             logic_ran: None,
             shared,
+            kept,
+            cut: is_cut.then_some(Cut::New),
             repaint,
+        }
+    }
+
+    /// Keeps the values of a state saved under `key` that did not read ([`saved::Reading::unread`]) under a key of
+    /// their own, the newest [`saved::KEPT_MAX`] and [`saved::KEPT_BYTES_MAX`] at most, and names them in the next
+    /// frame's message. For the app's own state, before the first frame.
+    pub fn keep_unread(&mut self, key: &str, unread: Vec<saved::Unread>) {
+        self.kept.add(key, unread);
+    }
+
+    /// Tells the person what of the saved state was lost, once.
+    fn tell_unread(&mut self) {
+        if let Some(cut @ Cut::New) = &mut self.cut {
+            *cut = Cut::Told;
+            self.messages
+                .push(Message::new(Tone::Warn, ve_i18n::t!("saved-cut")));
+        }
+        if let Some(line) = self.kept.take_line() {
+            self.messages.push(Message::new(Tone::Warn, line));
         }
     }
 
@@ -658,6 +701,7 @@ impl Shell {
 
     /// The logic; `drawn`: a ui pass follows, so the frame's recording begins here.
     fn logic_frame(&mut self, ctx: &egui::Context, body: &mut dyn Body, drawn: bool) {
+        self.tell_unread();
         if drawn {
             self.perf.begin(ctx);
         } else {
@@ -805,6 +849,12 @@ impl Shell {
     pub fn save(&self, storage: &mut dyn Save) {
         if self.options.persist {
             self.state.save(storage, self.scope());
+            if let Some(text) = self.kept.text() {
+                storage.set_string(&Kept::key(self.scope()), text.to_owned());
+            }
+            if self.cut == Some(Cut::Told) {
+                storage.set_string(ve_native::MENDED_KEY, String::new());
+            }
         }
     }
 

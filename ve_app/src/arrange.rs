@@ -192,7 +192,7 @@ pub(crate) fn add_beside(
             slot.frame.placement.viewport = ViewportSlot(*n);
         }
         init(slot.widget.as_mut());
-        slots.insert(id, desk.widgets.add_with(slot.widget, slot.frame));
+        slots.insert(id, desk.widgets.add_slot(slot));
     }
 
     let front = active_tab(&from.tree);

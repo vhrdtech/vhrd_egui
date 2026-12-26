@@ -8,6 +8,8 @@
 //!   [`show_window`] for the app's other windows (PLT-24).
 //! - [`run_windows`]: an app of [`WindowApp`]s, each window with a thread and an [`egui::Context`] of its own on
 //!   Wayland, so that a slow one does not slow the others (PLT-25).
+//! - With the feature `persistence`, both keep a copy of the app's saved state as of the last start, and mend a file
+//!   that was cut short from it (PLT-28).
 //! - [`Session`]: whether the app runs on Wayland, read from the environment the way winit picks its backend.
 //! - [`ImeEchoFilter`]: drops the input method's empty preedits from the raw input, which on Wayland would
 //!   repaint a window with a focused text field without end (PLT-17).
@@ -25,6 +27,12 @@
 use std::ffi::OsString;
 
 mod ime;
+#[cfg(all(
+    feature = "persistence",
+    any(feature = "glow", feature = "wgpu"),
+    not(target_arch = "wasm32")
+))]
+mod mend;
 #[cfg(all(
     any(feature = "glow", feature = "wgpu"),
     unix,
@@ -55,6 +63,10 @@ pub use windows::run_windows;
 pub use windows::{
     AppError, WindowApp, WindowCx, WindowFrame, WindowHandle, WindowKey, Windows, app_creator,
 };
+
+/// The key in the app's saved state that says its file was cut short and mended at this start: not empty then, until
+/// whoever told the person saves it empty (`ve_shell` does).
+pub const MENDED_KEY: &str = "ve_native_mended";
 
 /// The display server the app's window lands on, as far as vsync is concerned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

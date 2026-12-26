@@ -5,23 +5,28 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use ve_frame::{Dock, Placement, Slot, SlotId};
+use ve_i18n::t;
+use ve_shell::saved::{Carried, Unread};
 use ve_shell::{Load, Save};
 use ve_widget::Widget;
 
 use crate::grid::Wanted;
 use crate::layout::Layout;
+use crate::restore::{self, Reader};
 use crate::windows::{Copy, MainShare};
 
 /// Storage key of the widgets and tiles. JSON, not eframe's RON: typetag's internally tagged
 /// widgets need `deserialize_any`, which serde_json handles fully.
 const KEY: &str = "ve_app_shell";
 
-/// Bump when [`State`] changes shape in a way old saves can't be read into.
+/// Bump when [`State`] changes shape in a way old saves can't be read into, with a step in [`restore::migrate`] that
+/// takes a save of the version before. A new field needs none.
 /// 2: widgets live in a dock with their frame state, the trees name them (FRM-7).
 /// 3: a desk of widgets and trees per page (WID-15).
 /// 4: a desk per owner and page (WID-20).
-const SHELL_VERSION: u32 = 4;
+pub(crate) const SHELL_VERSION: u32 = 4;
 
 /// What a fresh layout is made of ([`crate::ShellOptions::default_layout`]).
 pub(crate) type Defaults = Box<dyn Fn() -> Layout>;
@@ -128,6 +133,9 @@ pub(crate) struct Desk {
     /// The tiles the main window is to have once all their widgets are in it.
     #[serde(skip)]
     pub(crate) wanted: Option<Wanted>,
+    /// What another build saved with the desk and this one does not know (WID-28).
+    #[serde(default, skip_serializing_if = "Carried::is_empty")]
+    pub(crate) carried: Carried,
 }
 
 fn next_serial() -> u64 {
@@ -149,6 +157,7 @@ impl Desk {
             share: None,
             copies: BTreeMap::new(),
             wanted: None,
+            carried: Carried::default(),
         }
     }
 
@@ -163,6 +172,7 @@ impl Desk {
             share: None,
             copies: BTreeMap::new(),
             wanted: None,
+            carried: Carried::default(),
         }
     }
 
@@ -224,7 +234,7 @@ impl Desk {
 /// Why an arrangement ([`crate::Shell::arrange`]) or a saved layout was not taken.
 #[derive(Debug)]
 pub enum ArrangementError {
-    /// Not the shape of one: a widget type renamed or removed, a seed that no longer reads.
+    /// Not the shape of one. A widget that does not read is no error: it keeps its place and its data (WID-28).
     Json(serde_json::Error),
     /// Made by a build with another layout: `(shell format, app's layout_version)` found and expected.
     Version {
@@ -266,9 +276,44 @@ impl From<serde_json::Error> for ArrangementError {
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct State {
-    /// `SHELL_VERSION` and the app's `layout_version` this was saved with.
+    /// `SHELL_VERSION` and the app's `layout_version` this was saved with; those of a newer build stay.
     pub(crate) version: (u32, u32),
     pub(crate) desks: Desks,
+    /// What another build saved beside them and this one does not know (WID-28).
+    #[serde(default, skip_serializing_if = "Carried::is_empty")]
+    pub(crate) carried: Carried,
+}
+
+/// Takes the saved desks (a map of owners to maps of pages to desks) from an older `layout_version` of the app to this
+/// one's ([`crate::ShellOptions::migrate_layout`]).
+pub(crate) type MigrateLayout = fn(from: u32, desks: &mut serde_json::Value);
+
+/// The app's side of a load: which layout version it has, and how it takes an older one to it.
+#[derive(Clone, Copy)]
+pub(crate) struct Versions {
+    pub(crate) layout: u32,
+    pub(crate) migrate: Option<MigrateLayout>,
+}
+
+/// The versions `saved` was made with.
+fn found(saved: &Value) -> Result<(u32, u32), serde_json::Error> {
+    <(u32, u32)>::deserialize(&saved["version"])
+}
+
+/// `saved` in the shape of this build, by the steps of the shell and then the app's own.
+fn to_this_build(
+    saved: Value,
+    found: (u32, u32),
+    versions: Versions,
+) -> Result<Value, serde_json::Error> {
+    let mut saved = restore::migrate(saved, found.0)?;
+    if let Some(migrate) = versions.migrate
+        && found.1 < versions.layout
+        && let Some(desks) = saved.get_mut("desks")
+    {
+        migrate(found.1, desks);
+    }
+    Ok(saved)
 }
 
 /// The desk of each page seen, by owner and then by page ([`Page`]).
@@ -330,60 +375,92 @@ impl State {
         Self {
             version: (SHELL_VERSION, layout_version),
             desks: Desks::default(),
+            carried: Carried::default(),
         }
     }
 
-    /// The saved state when there is one from this layout version, else a fresh one.
+    /// The saved state, part by part, and what of it did not read.
     pub(crate) fn load(
         storage: Option<&dyn Load>,
-        layout_version: u32,
+        versions: Versions,
         scope: Option<&str>,
-    ) -> Self {
+    ) -> (Self, Vec<Unread>) {
         let Some(json) = storage.and_then(|s| s.get_string(&saved_key(scope))) else {
-            return Self::new(layout_version);
+            return (Self::new(versions.layout), Vec::new());
         };
-        match Self::from_json(&json, layout_version) {
-            Ok(mut state) => {
-                state.desks.reseat(scope);
-                state
-            }
-            Err(e) => {
-                log::info!("ve_app: starting with the default layout, saved {e}");
-                Self::new(layout_version)
-            }
-        }
+        let read = match serde_json::from_str(&json) {
+            Ok(saved) => Self::from_saved(saved, versions),
+            Err(why) => Err((Value::String(json), why.to_string())),
+        };
+        let (mut state, lost) = read.unwrap_or_else(|(saved, why)| {
+            let lost = Unread::new(Vec::new(), saved, why).named(t!("reset-layout"));
+            (Self::new(versions.layout), vec![lost])
+        });
+        state.desks.reseat(scope);
+        (state, lost)
     }
 
-    fn from_json(json: &str, layout_version: u32) -> Result<Self, ArrangementError> {
-        serde_json::from_str::<Self>(json)?.checked(layout_version)
+    /// Reads as much of `saved` as there is to read; it back with the reason when that is nothing.
+    fn from_saved(
+        saved: Value,
+        versions: Versions,
+    ) -> Result<(Self, Vec<Unread>), (Value, String)> {
+        let own = (SHELL_VERSION, versions.layout);
+        let whole = saved.clone();
+        let read = || -> Result<_, ArrangementError> {
+            let found = found(&saved)?;
+            if found.1 < own.1 && versions.migrate.is_none() {
+                return Err(ArrangementError::Version {
+                    found,
+                    expected: own,
+                });
+            }
+            let mut saved = to_this_build(saved, found, versions)?;
+            let mut reader = Reader::default();
+            let mut state = Self::new(versions.layout);
+            state.carried = saved
+                .get_mut("carried")
+                .and_then(|c| serde_json::from_value(c.take()).ok())
+                .unwrap_or_default();
+            state.carried.put_back(&mut saved);
+            state.desks = reader.desks(saved["desks"].take())?;
+            state.carried = Carried::unknown(&saved, &["version", "desks", "carried"]);
+            // The numbers of a newer build stay while all its desks do: their unknown parts are as it wrote them.
+            if !reader.is_desk_lost {
+                state.version = (found.0.max(own.0), found.1.max(own.1));
+            }
+            Ok((state, reader.lost))
+        };
+        read().map_err(|why| (whole, why.to_string()))
     }
 
     /// The state an arrangement ([`crate::Shell::arrangement`]) holds, its desks given the ids of the shell
-    /// scoped `scope`.
+    /// scoped `scope`, and what of it did not read.
     pub(crate) fn from_arrangement(
-        arrangement: serde_json::Value,
-        layout_version: u32,
+        arrangement: Value,
+        versions: Versions,
         scope: Option<&str>,
-    ) -> Result<Self, ArrangementError> {
-        let mut state = serde_json::from_value::<Self>(arrangement)?.checked(layout_version)?;
-        state.desks.reseat(scope);
-        Ok(state)
-    }
-
-    /// The state when it was made by this build with `layout_version`.
-    fn checked(self, layout_version: u32) -> Result<Self, ArrangementError> {
-        let expected = (SHELL_VERSION, layout_version);
-        if self.version != expected {
-            return Err(ArrangementError::Version {
-                found: self.version,
-                expected,
-            });
+    ) -> Result<(Self, Vec<Unread>), ArrangementError> {
+        let expected = (SHELL_VERSION, versions.layout);
+        let found = found(&arrangement)?;
+        let is_older = found.1 < expected.1 && versions.migrate.is_some();
+        if found.0 > expected.0 || (found.1 != expected.1 && !is_older) {
+            return Err(ArrangementError::Version { found, expected });
         }
-        Ok(self)
+        let mut saved = to_this_build(arrangement, found, versions)?;
+        let mut reader = Reader::default();
+        let mut state = Self::new(versions.layout);
+        state.desks = reader.desks(saved["desks"].take())?;
+        if reader.is_desk_lost {
+            let why = reader.lost.pop().map_or_else(String::new, |lost| lost.why);
+            return Err(ArrangementError::Json(serde::de::Error::custom(why)));
+        }
+        state.desks.reseat(scope);
+        Ok((state, reader.lost))
     }
 
     /// The saved form, with the widgets of every OS window.
-    pub(crate) fn whole(&self) -> Result<serde_json::Value, serde_json::Error> {
+    pub(crate) fn whole(&self) -> Result<Value, serde_json::Error> {
         let mut whole = serde_json::to_value(self)?;
         for (owner, pages) in &self.desks.0 {
             for (page, desk) in pages {

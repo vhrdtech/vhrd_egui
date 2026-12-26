@@ -36,6 +36,8 @@ ve_native = { path = "../ve_native", version = "0.82", default-features = false,
 # a trackpad pinch on Wayland as egui's zoom, fed from the same hook (PLT-21)
 ve_pinch = { path = "../ve_pinch", version = "0.82" }
 ve_widget = { path = "../ve_widget", version = "0.82" }
+# the tile of a widget that did not read, what was reset (WID-28)
+ve_i18n = { path = "../ve_i18n", version = "0.82" }
 
 [dev-dependencies]
 # the eframe options the example starts from (vsync off on Wayland, PLT-11)

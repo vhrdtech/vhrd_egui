@@ -4695,6 +4695,7 @@ dependencies = [
  "ve_basics",
  "ve_dash",
  "ve_frame",
+ "ve_i18n",
  "ve_native",
  "ve_os",
  "ve_picture",

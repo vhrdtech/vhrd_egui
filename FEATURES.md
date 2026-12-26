@@ -325,6 +325,14 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - In a browser the private way is always off.
   - Code: `ve_report_ui/src/`; the demo page `ve_demo/src/pages/report.rs`.
   - Tests: `ve_report_ui/tests/it/`, `ve_demo/tests/it/report.rs`.
+- ✅ **PLT-28 state-file-mended**: a cut or broken `app.ron` costs only the entries that are damaged.
+  - `run_native` and `run_windows` check the file before it is opened. Of one that does not parse, every whole entry is
+    taken, the others come from `app.ron.before`, the file of the last start, and the broken file stays as
+    `app.ron.unread`.
+  - On Wayland the file is written beside itself, synced and then renamed. eframe's own writer elsewhere is not atomic; the
+    check at the next start covers it.
+  - `MENDED_KEY` in the storage tells the app; the shell says it in its one message (CHR-72).
+  - Code: `ve_native/src/mend.rs`. Tests: unit tests there, with a file cut at every byte.
 
 ## Widgets (`WID`)
 
@@ -345,8 +353,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     per `group_path` segment, filtered by `ShellOptions::widget_filter` (e.g. by tags).
   - Calls `logic` on every widget each frame; each pane sits in a `ve_frame::WidgetFrame` and can leave the tiles
     (WID-10).
-  - Saves and restores the layout through eframe storage (JSON); a save that no longer deserializes or carries
-    another `layout_version` is dropped.
+  - Saves and restores the layout through eframe storage (JSON); it is read part by part
+    (WID-28).
   - Code: `ve_app/src/tiles.rs`, `ve_app/src/widget_menu.rs`, `ve_app/src/state.rs`.
   - Tests: `ve_app/tests/ui.rs` (`open_widget_menu_follows_group_paths`,
     `layout_is_saved_and_restored_with_version_guard`, `a_save_from_before_the_split_keeps_its_widgets`).
@@ -486,7 +494,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - A widget without an owner of its own stays on the desk it was opened on; it is not shared between owners.
   - The id a widget is drawn with holds its desk, so the widgets of two owners or pages share no egui state.
   - The OS windows of every owner stay open. A page an owner never showed gets its fresh layout.
-  - Saved with the shell (`SHELL_VERSION` 4: older layouts are dropped). Which owner is in front is not saved: the app
+  - Saved with the shell (`SHELL_VERSION` 4: older layouts go to the main owner, WID-28). Which owner is in front is not saved: the app
     says it after a start. `Shell::owners` lists the layouts kept, `Shell::close_owner` closes and forgets one.
   - Code: `ve_app/src/state.rs` (`Desks`, `Page`), `ve_app/src/body.rs`, `ve_app/src/lib.rs`. Tests:
     `ve_app/tests/ui/desks.rs`.
@@ -554,6 +562,18 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - `ve_frame::Dock::place` puts a widget into any window, also under a number nobody has.
   - Code: `ve_app/src/grid.rs`, `ve_app/src/windows.rs` (`MainShare::set`). Tests: `ve_app/tests/ui/grid.rs`,
     `ve_app/tests/ui/windows.rs`.
+- ✅ **WID-28 layout-by-part**: a saved layout that does not read whole loses only the broken part.
+  - A widget that does not read keeps its tile, its frame and its saved data. The tile says so, why, and has *Start
+    afresh*, off with the reason when this build has no such widget. Every start tries the data again.
+  - Of a widget that reads in part, only the fields that do not are reset. Fields a newer build added stay in the save
+    (`Slot::carried`, which goes with the widget to other desks and windows, not to another machine).
+  - A tile tree that does not read is made anew from its widgets, a tab each. A desk without widgets starts fresh alone.
+  - `restore::migrate` takes the shell formats 1 to 3 to 4. `ShellOptions::migrate_layout` is the app's own step when it
+    raises `layout_version`; without one the tiles start fresh and the old layout is kept beside.
+  - `Shell::arrange` and `arrange_beside` read the same way; another version or no arrangement at all is still an error.
+  - What was reset is kept and told as in CHR-72. `Widget::replacement` lets any widget put another in its place.
+  - Code: `ve_app/src/restore.rs`, `ve_app/src/state.rs`. Tests: `ve_app/tests/ui/restore.rs`, with the storage two
+    releases of an app wrote in `ve_app/tests/fixtures/saved/`.
 
 ## Dashboard building blocks (`DASH`)
 
@@ -3812,6 +3832,16 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `worker/show.rs`), `ve_release/src/view.rs` (`Newest`, `Fate`, `Line`), `Layout::switch_if`,
     `ve_update/src/progress.rs`. Tests: `ve_self_update/tests/it/choice.rs` and `resume.rs` on the loopback fixture,
     `ve_update/tests/it/progress.rs` (snapshots `update_menu_*`), unit tests per module.
+- ✅ **CHR-72 state-by-part**: a saved state is read down to the single field; what does not read falls back alone.
+  - `ve_shell::saved::read` tries each field, map entry and list element. It returns the value, what did not read
+    (`Unread`) and what to save beside it (`Carried`): fields this build does not know, and old values with what stands in
+    for them. A build that reads them gets them back, unless the person changed the field since.
+  - `Shell::keep_unread` keeps what did not read under `ve_shell_unread`, the newest 32 values and 512 KiB at most, and
+    names it in one message on the bottom bar. A value told once is not told again.
+  - The chrome's state no longer depends on the app's `layout_version`, which is about the tiles.
+  - `ve_app::settings::Saved` reads an app's own settings in eframe's storage the same way, in eframe's format.
+  - Code: `ve_shell/src/saved.rs`, `ve_shell/src/state.rs`, `ve_app/src/settings.rs`. Tests: unit tests there,
+    `ve_shell/tests/it/storage.rs`.
 - ✅ **CHR-52 release-manifest-cli**: `ve_release_cli` (bin `ve-release`), the owner's and a release workflow's CLI
   on `ve_release::manifest`. `ve-release manifest --app --channel --version --commit --serial --base-url
   [--notes-url] [--published] [--launcher-version] [--out] TARGET=FILE...` measures and hashes each built package
