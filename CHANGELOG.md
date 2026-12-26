@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `TextEntry::wrapped` and `TextField::wrapped`: a long text goes on in the next line and the field grows (DEV-2).
 - **Breaking:** `ve_chart_ui`: `ChartView` and `ChartPainter` need the feature `view`, on by default; the wheel's readers do not (CHART-3).
 - `ve_chart`: `Axis::whole`, an axis of counts with ticks at whole values only (CHART-1).
 - `ve_chart_doc`: a chart as a JSON document: 26 kinds, units, CSV, what was read, a look for paper (CHART-10).

@@ -550,6 +550,36 @@ fn the_light_of_linked_choices_does_not_change_while_a_request_is_on_its_way() {
 }
 
 #[test]
+fn notes_that_wrap_grow_and_enter_still_sends_them() {
+    let long =
+        "Bench 2, left shelf. The header is wired to the board under test, so leave VIO at 1.8 V.";
+    let notes = |state| {
+        let mut h = harness(state, move |ui, state| {
+            let entry = TextEntry::new("notes", "", long).width(180.0).wrapped();
+            entry.state(state.clone()).show(ui).wanted
+        });
+        h.run_steps(2);
+        h
+    };
+    let mut h = notes(State::Ready);
+    let height = h.get_by_label("notes").rect().height();
+    assert!(height > 50.0, "a line is 24 points high at most: {height}");
+    let still = notes(State::gone("away"))
+        .get_by_label("notes")
+        .rect()
+        .height();
+    assert!(
+        (still - height).abs() < 2.0,
+        "{still}, {height}: nothing moves when the device leaves"
+    );
+    h.get_by_label("notes").focus();
+    h.run_steps(2);
+    h.get_by_label("notes").type_text(" Ask first.");
+    press(&mut h, Key::Enter);
+    assert_eq!(h.state().asked, [format!("{long} Ask first.")]);
+}
+
+#[test]
 fn a_trace_is_not_drawn_where_it_has_no_value() {
     let samples = [f32::NAN, f32::NAN, f32::NAN, 0.5, 0.6];
     let h = harness::<()>(State::Ready, move |ui, _| {
