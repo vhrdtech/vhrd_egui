@@ -7,5 +7,3 @@ pub mod timing;
 
 /// The core the charts are made with.
 pub use ve_chart;
-
-use libm as _;

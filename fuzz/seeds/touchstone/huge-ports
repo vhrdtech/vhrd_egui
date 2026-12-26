@@ -1,0 +1,7 @@
+[Version] 2.0
+#
+[Number of Ports] 256
+[Number of Frequencies] 8000000
+[Network Data]
+1 2
+[End]
