@@ -53,8 +53,9 @@
 <path d="M55 252.38L503 252.38" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
 <path d="M72.86 253.76a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM123.77 274.41a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM174.68 225.28a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM276.5 266.58a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM378.32 222.59a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM480.14 271.63a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="#714ca6"/>
 </g>
-<text x="388.07" y="34.52" font-size="12" textLength="58.68" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">y = a + b·x</text>
+<text x="192.39" y="121.56" font-size="12" textLength="58.68" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">y = a + b·x</text>
 <text x="57" y="36.83" font-size="12" textLength="82.2" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">detection limit</text>
 <text x="234.27" y="82.79" font-size="12" textLength="178.44" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Cola: 9.748 mg/L ± 0.048 mg/L</text>
-<text x="149.1" y="122.05" font-size="12" textLength="56.16" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">standards</text>
+<text x="318.84" y="43.97" font-size="12" textLength="182.16" lengthAdjust="spacingAndGlyphs" fill="#b2548d" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Tea: 13.856 mg/L ± 0.063 mg/L</text>
+<text x="98.19" y="142.13" font-size="12" textLength="56.16" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">standards</text>
 </svg>

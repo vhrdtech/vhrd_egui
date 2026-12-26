@@ -62,14 +62,13 @@
 </g>
 <text x="432.22" y="104.59" font-size="12" textLength="50.76" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">100 mHz</text>
 <text x="399.71" y="129.95" font-size="12" textLength="25.56" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1 Hz</text>
-<path d="M412.49 151.67L412.49 132.75" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M412.49 151.67L412.49 131.75" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
 <text x="395.3" y="115.02" font-size="12" textLength="32.76" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">10 Hz</text>
 <text x="132.83" y="40.78" font-size="12" textLength="39.96" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">100 Hz</text>
 <text x="64.31" y="152.88" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1 kHz</text>
 <text x="105.08" y="168.74" font-size="12" textLength="39.48" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">10 kHz</text>
-<text x="77.13" y="98.32" font-size="12" textLength="46.68" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">100 kHz</text>
-<path d="M100.47 177.64L100.47 101.12" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
-<text x="196.55" y="60.46" font-size="12" textLength="117.84" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) ∥ C1)</text>
+<text x="105.47" y="141.52" font-size="12" textLength="46.68" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">100 kHz</text>
+<text x="57" y="116.73" font-size="12" textLength="117.84" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) ∥ C1)</text>
 <text x="383.16" y="319.87" font-size="12" textLength="117.84" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) ∥ C1)</text>
 <text x="57" y="392.52" font-size="12" textLength="117.84" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) ∥ C1)</text>
 </svg>

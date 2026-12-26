@@ -20,6 +20,7 @@ pane 1: Time over
   messages: arrows, 3 rows
   messages: arrows, 2 rows
   messages: arrows, 1 rows
+  heard: points, 1 rows, x Sensor to Sensor, y 2.65 ms to 2.65 ms
   names: names, 1 rows, status: no answer at Sensor and 55.85 ms
   names: names, 3 rows, read 0x10 at Sensor and 250 µs, show 21.4 at Sensor and 2.65 ms, read 0x10 at Sensor and 50.25 ms
   names: names, 2 rows, 21.4 °C at Sensor and 1.5 ms, 21.5 °C at Sensor and 54.5 ms

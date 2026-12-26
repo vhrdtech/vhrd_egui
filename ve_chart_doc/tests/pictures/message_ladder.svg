@@ -42,6 +42,7 @@
 <path d="M135.23 351.83L129.67 355.12L135.96 356.57Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
 <path d="M129.67 386.15L428.33 405.55" fill="none" stroke="#775403" stroke-width="0.9" stroke-linejoin="round" stroke-dasharray="1.5 3"/>
 <path d="M422.19 407.55L428.33 405.55L422.5 402.76Z" fill-rule="evenodd" fill="#775403" fill-opacity="1"/>
+<path d="M276.5 143.24a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="#714ca6"/>
 </g>
 <text x="227.94" y="388.53" font-size="12" textLength="102.12" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">status: no answer</text>
 <text x="209.33" y="42.83" font-size="12" textLength="56.52" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">read 0x10</text>
@@ -50,5 +51,5 @@
 <text x="158.05" y="91.32" font-size="12" textLength="41.28" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">21.4 °C</text>
 <text x="158.05" y="336.16" font-size="12" textLength="41.28" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">21.5 °C</text>
 <text x="284" y="66.1" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">700 µs</text>
-<text x="259.56" y="252.77" font-size="12" textLength="38.88" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">3.7 ms</text>
+<text x="284" y="252.77" font-size="12" textLength="38.88" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">3.7 ms</text>
 </svg>

@@ -50,5 +50,5 @@
 <text x="193.2" y="187.55" font-size="12" textLength="63.96" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">64 4.93 ms</text>
 <text x="168.96" y="213.71" font-size="12" textLength="63.96" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">99 2.83 ms</text>
 <text x="146.98" y="170.78" font-size="12" textLength="63.96" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">59 2.36 ms</text>
-<path d="M141.98 192.5L146.98 173.58" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M141.98 192.5L146.98 172.58" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
 </svg>

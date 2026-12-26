@@ -33,7 +33,6 @@
 <path d="M172.38 40.41L169.98 34.41L167.58 40.41Z" fill-rule="evenodd" fill="#3a3a3c" fill-opacity="1"/>
 </g>
 <text x="140.22" y="160.38" font-size="12" textLength="141.6" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">rise 11.3 µs (10 to 90 %)</text>
-<text x="176.98" y="96.21" font-size="12" textLength="99" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">overshoot 20.4 %</text>
-<path d="M169.98 34.41L176.98 85.01" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
-<text x="246.09" y="145.98" font-size="12" textLength="163.44" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">settled to ±2 % after 60.6 µs</text>
+<text x="176.98" y="38.61" font-size="12" textLength="99" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">overshoot 20.4 %</text>
+<text x="248.09" y="186.3" font-size="12" textLength="163.44" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">settled to ±2 % after 60.6 µs</text>
 </svg>
