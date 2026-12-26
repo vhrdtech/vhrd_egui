@@ -3818,6 +3818,16 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `worker/show.rs`), `ve_release/src/view.rs` (`Newest`, `Fate`, `Line`), `Layout::switch_if`,
     `ve_update/src/progress.rs`. Tests: `ve_self_update/tests/it/choice.rs` and `resume.rs` on the loopback fixture,
     `ve_update/tests/it/progress.rs` (snapshots `update_menu_*`), unit tests per module.
+- ✅ **CHR-72 state-by-part**: a saved state is read down to the single field; what does not read falls back alone.
+  - `ve_shell::saved::read` tries each field, map entry and list element. It returns the value, what did not read
+    (`Unread`) and what to save beside it (`Carried`): fields this build does not know, and old values with what stands in
+    for them. A build that reads them gets them back, unless the person changed the field since.
+  - `Shell::keep_unread` keeps what did not read under `ve_shell_unread`, the newest 32 values and 512 KiB at most, and
+    names it in one message on the bottom bar. A value told once is not told again.
+  - The chrome's state no longer depends on the app's `layout_version`, which is about the tiles.
+  - `ve_app::settings::Saved` reads an app's own settings in eframe's storage the same way, in eframe's format.
+  - Code: `ve_shell/src/saved.rs`, `ve_shell/src/state.rs`, `ve_app/src/settings.rs`. Tests: unit tests there,
+    `ve_shell/tests/it/storage.rs`.
 - ✅ **CHR-52 release-manifest-cli**: `ve_release_cli` (bin `ve-release`), the owner's and a release workflow's CLI
   on `ve_release::manifest`. `ve-release manifest --app --channel --version --commit --serial --base-url
   [--notes-url] [--published] [--launcher-version] [--out] TARGET=FILE...` measures and hashes each built package

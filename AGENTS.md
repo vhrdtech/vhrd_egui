@@ -82,7 +82,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `tests/scenes.rs` keeps the first plain-box scenes as headless worlds.
 - `ve_shell/` — the shell's chrome on a plain `egui::Context`, no eframe (`just check-shell-deps`): top bar, two
   side panels, bottom bar (`chrome.rs`), the shell's actions (`actions.rs`), `Slots` (`slots.rs`), Settings /
-  About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest, faults,
+  About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), a saved state read part by part (`saved.rs`), `Body` for what fills the rest, faults,
   memory and stall log on `ve_os` (`process.rs`), trims on presence and memory pressure, the return part by
   part under a frame budget (`resume/`: `ResumeGuard`, the warm gate `part`), the keys and frame recorders of other OS
   windows (`shortcuts.rs`, `window_frames.rs`).

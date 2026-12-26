@@ -102,6 +102,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve-release web-publish` moves a site to a published version, newer or older, and goes on after a broken upload (CHR-70).
 - A site takes only the web build of a signed release, built from the commit its signed manifest names (CHR-70).
 - The web upload signs in only to a server whose key is in `known_hosts`; the upload key goes into no agent (CHR-70).
+- `ve_shell::saved`: a saved state read down to the field; what does not read falls back alone (CHR-72).
+- `ve_shell`: values that did not read are kept beside the state and named in one message (CHR-72).
+- `ve_app::settings::Saved` reads an app's settings from eframe's storage field by field (CHR-72).
 - `ve_native`: a state file cut short loses only its damaged entries; the file of the last start fills them (PLT-28).
 
 ### Changed
@@ -158,6 +161,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_release`: `Updates` has `newest` and `held`, `UpdateState::Downloading` has `line`; `Paused` is new (CHR-71).
 - **Breaking:** `ve_self_update`: `FetchError::Status` and `UpdateError::Thread` are new variants (CHR-71).
 - `ve_self_update`: Off ends a running download; another channel is checked at once (CHR-71).
+- `ve_shell`: a raised `layout_version` no longer resets the panels, bars, density and colours (CHR-72).
+- Scopewright: load the app's settings with `ve_app::settings::Saved` in place of `eframe::get_value` (CHR-72).
 
 ### Fixed
 
