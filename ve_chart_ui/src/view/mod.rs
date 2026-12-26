@@ -115,8 +115,12 @@ pub struct ChartResponse {
 
 /// A chart on screen: what is zoomed, read and pinned. Keep it from frame to frame, one for each chart.
 pub struct ChartView {
+    /// What sets it apart from the widgets around it.
+    salt: Id,
+    /// Its own among all widgets, in the place it was shown in last.
     id: Id,
     title: String,
+    name: String,
     keys: (WheelKeys, StripKeys),
     does_wheel_move_up: bool,
     /// The axes that the wheel and the keyboard zoom.
@@ -187,9 +191,12 @@ impl Frame<'_> {
 impl ChartView {
     /// A view called `id`, which is its own among the widgets around it.
     pub fn new(id: impl std::hash::Hash + std::fmt::Debug) -> Self {
+        let id = Id::new(id);
         Self {
-            id: Id::new(id),
+            salt: id,
+            id,
             title: String::new(),
+            name: String::new(),
             keys: Default::default(),
             does_wheel_move_up: false,
             zooms: &AxisSide::ALL,
@@ -217,6 +224,11 @@ impl ChartView {
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
+    }
+
+    /// Says what it is to a reader who cannot see it, where no title stands over it.
+    pub fn set_name(&mut self, name: impl Into<String>) {
+        self.name = name.into();
     }
 
     /// Without the row of buttons, for a small chart or one whose app has the buttons elsewhere.
@@ -306,6 +318,20 @@ impl ChartView {
         &self.pins
     }
 
+    /// Whether a person draws a box over it now.
+    pub fn is_boxing(&self) -> bool {
+        matches!(self.held, Some(Held::Box { .. }))
+    }
+
+    /// Finds the marks that are read and pinned again in a chart whose rows were made anew: `to` gives each its place
+    /// there. One without a row stays at its values, one that `to` has nothing for is dropped.
+    pub fn follow(&mut self, to: impl Fn(&Hit) -> Option<Hit>) {
+        self.pins = self.pins.iter().filter_map(&to).collect();
+        self.reading = self
+            .reading
+            .and_then(|read| to(&read.hit).map(|hit| Read { hit, ..read }));
+    }
+
     /// The laid out chart of the last frame.
     pub fn scene(&self) -> &ve_chart::Scene {
         self.layout.scene()
@@ -339,6 +365,7 @@ impl ChartView {
         dress: &mut impl Dress,
     ) -> ChartResponse {
         self.has_moved = false;
+        self.id = ui.unique_id().with(self.salt);
         self.translate();
         if self.has_controls || !self.title.is_empty() {
             self.header(ui, chart);

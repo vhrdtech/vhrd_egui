@@ -3,6 +3,7 @@
 
 use egui::{Color32, Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, vec2};
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use ve_chart::{
     Axis, AxisSide, Cells, Chart, Column, Layer, Look, Mark, Pane, Series, View, WheelPreset, Xy,
 };
@@ -289,4 +290,50 @@ fn a_map_takes_colours_of_the_app() {
     let high = of(vec2(0.95, 0.05));
     assert!(low[0] > 240 && low[2] < 20, "{low:?}");
     assert!(high[2] > 240 && high[0] < 20, "{high:?}");
+}
+
+#[test]
+fn a_chart_without_a_title_says_what_it_is() {
+    let mut view = ChartView::new("ramp").without_controls();
+    view.set_name("Plot of ramp");
+    let h = tile(view, ramp());
+    h.get_by_label("Plot of ramp");
+}
+
+#[test]
+fn a_mark_is_followed_into_rows_that_were_read_anew() {
+    let mut h = moving();
+    let middle = pane(&h).center();
+    h.hover_at(middle);
+    h.run_steps(3);
+    h.key_press(Key::P);
+    // the pin is for a chart with the keyboard, which a press gives it
+    press(&mut h, middle, true, Modifiers::NONE);
+    press(&mut h, middle, false, Modifiers::NONE);
+    h.key_press(Key::P);
+    h.run_steps(2);
+    let row = h.state().view.pins()[0].row.expect("a point has a row");
+    let to = |hit: &ve_chart::Hit| {
+        let row = hit.row.map(|row| row / 2);
+        Some(ve_chart::Hit { row, ..*hit })
+    };
+    h.state_mut().view.follow(to);
+    assert_eq!(h.state().view.pins()[0].row, Some(row / 2));
+    h.state_mut().view.follow(|_| None);
+    assert!(h.state().view.pins().is_empty());
+}
+
+#[test]
+fn a_box_is_told_while_it_is_drawn() {
+    let mut h = moving();
+    let from = pane(&h).center();
+    h.hover_at(from);
+    h.step();
+    press(&mut h, from, true, Modifiers::SHIFT);
+    h.hover_at(from + vec2(60.0, 40.0));
+    h.run_steps(2);
+    assert!(h.state().view.is_boxing());
+    press(&mut h, from + vec2(60.0, 40.0), false, Modifiers::SHIFT);
+    h.run_steps(2);
+    assert!(!h.state().view.is_boxing());
 }

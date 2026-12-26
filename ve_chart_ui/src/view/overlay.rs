@@ -191,11 +191,10 @@ impl ChartView {
         fill: &mut impl FnMut(&Hit, &mut Card),
     ) {
         let label = || {
-            if self.title.is_empty() {
-                t!("chart")
-            } else {
-                self.title.clone()
-            }
+            let named = [&self.name, &self.title]
+                .into_iter()
+                .find(|n| !n.is_empty());
+            named.cloned().unwrap_or_else(|| t!("chart"))
         };
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, label()));
         ui.ctx().accesskit_node_builder(response.id, |node| {

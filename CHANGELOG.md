@@ -21,6 +21,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_chart_ui`: `ChartView::zooms` says which axes the wheel zooms; a move along one axis leaves the others (CHART-3).
 - `ve_chart_ui`: a layer that is `movable` is dragged; `ChartResponse` tells its value and the pointer's (CHART-3).
 - `ve_chart_ui`: `Dress` paints under the marks, `set_heat` takes a map's colours, `swatch` draws a look (CHART-3).
+- `ve_chart_ui`: `ChartView::set_name` names a chart for a screen reader, `follow` keeps its marks when rows are read anew (CHART-3).
+- `ve_chart`: where no curve stands at the left, the grid lines belong to the axis at the right (CHART-1).
+- `ve_chart_ui`: the wheel zooms a chart also over a handle that an app lays on it (CHART-3).
 - `ve_chart`: `Cells::keeping` keeps the lowest of many cells in a pixel; missing cells among many are hatched too (CHART-1).
 - `ve_chart`: `View::is_open` lets a person go past the ends of the data (CHART-3).
 - `ve_chart`: `Look::marked` lines have symbols; `Axis::of_names_at` has names at values here and there (CHART-1).

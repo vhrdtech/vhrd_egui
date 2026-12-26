@@ -924,8 +924,11 @@ impl Sheet<'_> {
     fn xy(&mut self, chart: &Chart, state: &State, rect: &Rect, is_second_up: bool) {
         let at = self.pane;
         let ticks = &state.ticks;
+        // an axis without a number leaves the lines to the one at the right
+        let is_bare = ticks[Y].list().is_empty() && state.spans[RIGHT].is_some();
+        let up = if is_bare { FAR_SIDE } else { Y };
         for weight in [Weight::Fine, Weight::Main, Weight::Zero] {
-            self.lines([Some(&ticks[X]), Some(&ticks[Y])], weight, rect);
+            self.lines([Some(&ticks[X]), Some(&ticks[up])], weight, rect);
         }
         let ([x0, y0], [x1, y1]) = (rect.min, rect.max);
         let points = self

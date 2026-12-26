@@ -3,7 +3,7 @@
 use ve_chart::{
     Axis, AxisOf, Bins, Canvas, Cells, Chart, ChartError, Column, Error, Form, Gap, GapWhy, Grow,
     Layer, Layout, Look, Mark, Name, Pane, Part, Relation, Role, Rule, Scale, Scene, Second,
-    Series, Shades, Side, Words, Xy, check, hit,
+    Series, Shades, Side, Weight, Words, Xy, check, hit,
 };
 
 use crate::charts::{even, lay_out, noise, series, span};
@@ -593,4 +593,29 @@ fn close_errors_are_one_from_the_lowest_to_the_highest() {
         (a[1].min(b[1]) - up(6.0)).abs() < 0.5 && (a[1].max(b[1]) - up(-1.0)).abs() < 0.5
     };
     assert_eq!(bars.iter().filter(tall).count(), 1);
+}
+
+#[test]
+fn the_axis_at_the_right_has_the_lines_where_none_stands_at_the_left() {
+    let line = Mark::Line(series(even(0.0, 1.0, 3), |x| 5.0 * x));
+    let layer = Layer::new("a", line, Look::series(0)).right();
+    let bare = Axis::of_names_at("", Vec::<(f64, String)>::new()).over(span(0.0, 1.0));
+    let plane = Xy::new(Axis::new("Time", "s"), bare).right(Axis::new("Level", "V"));
+    let chart = Chart::new([Pane::new(plane, [layer])]);
+    let lying = [Weight::Main, Weight::Zero]
+        .iter()
+        .flat_map(|weight| forms(&chart, Part::Grid(*weight)).concat())
+        .collect::<Vec<_>>()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|line| line[0][1] == line[1][1])
+        .count();
+    let beside = |t: &&ve_chart::Shape| t.part == Part::Number(ve_chart::Edge::Right);
+    let scene = lay_out(&chart, SIZE);
+    let numbers = scene.shapes().iter().filter(beside).count();
+    assert!(
+        lying > 2 && lying == numbers,
+        "{lying} lines for {numbers} numbers"
+    );
 }

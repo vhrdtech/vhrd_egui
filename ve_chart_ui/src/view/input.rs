@@ -48,8 +48,12 @@ impl ChartView {
                 None => self.show_whole(),
             }
         }
-        if let Some(at) = response.hover_pos() {
+        // also where a widget of the app lies over the chart, such as a handle
+        let at = ui.input(|i| i.pointer.latest_pos());
+        if let Some(at) = at.filter(|_| response.contains_pointer()) {
             self.turn(ui, frame, (response, at));
+        }
+        if let Some(at) = response.hover_pos() {
             self.point_out(ui, frame, at);
         }
         self.drag(ui, response, frame)

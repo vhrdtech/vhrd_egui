@@ -167,11 +167,13 @@ impl Card {
 
     /// All of it on one line, for a reader who cannot see it.
     pub fn text(&self) -> String {
-        let mut out = format!("{}: {}", self.title, self.value);
-        for (name, value) in &self.rows {
-            out.push_str(&format!(", {name} {value}"));
-        }
-        out
+        let own = (!self.value.is_empty()).then(|| self.value.clone());
+        let rows = self
+            .rows
+            .iter()
+            .map(|(name, value)| format!("{name} {value}"));
+        let said: Vec<_> = own.into_iter().chain(rows).collect();
+        format!("{}: {}", self.title, said.join(", "))
     }
 
     /// Draws it, whole or as a card at the pointer.

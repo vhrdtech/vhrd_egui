@@ -4191,6 +4191,7 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
     by `WheelTurn`, `ChartTurn` and `StripTurn` here.
   - `Layer::movable`: a cursor or a limit that a person drags. `Dress`: an app paints under the marks and fills the card.
     `View::is_open`: past the ends of the data. `set_heat`: an app's colours of a map. `swatch`: a look in a legend.
+    `set_name`: what a chart without a title is called; `follow`: its marks in rows that were read anew.
   - `ChartPainter` alone paints a scene; painted again, it allocates nothing. It draws plain egui meshes, which work
     with every renderer: `ve_chart` leaves only as many points as there are pixels.
   - In the core: `View`, the part of each axis that is shown; it never leaves the chart. `step`, `next_peak` and
