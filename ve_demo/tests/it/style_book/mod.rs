@@ -8,6 +8,7 @@ use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_theme::{Tokens, typography};
 
+mod chart;
 mod design;
 mod device;
 mod diagram;

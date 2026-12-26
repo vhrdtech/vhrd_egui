@@ -134,7 +134,8 @@ impl Pen<'_> {
         self.scene.points.extend([min, max]);
         out.push(strength);
         let middle = min[0].midpoint(max[0]);
-        if max[0] - min[0] < 4.0 {
+        // a text has no room in an upright bar this narrow, and would stand across it
+        if max[0] - min[0] < self.font {
             self.taken.line([middle, min[1]], [middle, max[1]]);
         } else {
             for y in [min[1], max[1]] {

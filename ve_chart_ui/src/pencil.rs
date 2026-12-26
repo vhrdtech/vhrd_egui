@@ -22,6 +22,12 @@ pub(crate) struct Tools {
     crossings: Vec<[f32; 2]>,
 }
 
+/// Takes everything out of `mesh` and keeps its memory, which `Mesh::clear` gives back.
+pub(crate) fn empty(mesh: &mut Mesh) {
+    mesh.indices.clear();
+    mesh.vertices.clear();
+}
+
 /// Draws into one mesh.
 pub(crate) struct Pencil<'a> {
     pub(crate) mesh: &'a mut Mesh,
@@ -256,7 +262,7 @@ impl Pencil<'_> {
         colour: Color32,
     ) {
         let mut stamp = std::mem::take(&mut self.tools.stamp);
-        stamp.clear();
+        empty(&mut stamp);
         Pencil {
             mesh: &mut stamp,
             tools: self.tools,

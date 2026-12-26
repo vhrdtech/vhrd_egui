@@ -39,8 +39,8 @@
 <text x="585.23" y="218.2" font-size="12" textLength="36.48" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x0A0</text>
 <text x="538.89" y="207.45" font-size="12" textLength="36.48" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x1B0</text>
 <text x="461.64" y="139.95" font-size="12" textLength="36.48" lengthAdjust="spacingAndGlyphs" fill="#70aff4" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x7E0</text>
-<text x="585.23" y="163.3" font-size="12" textLength="36.48" lengthAdjust="spacingAndGlyphs" fill="#ee97c9" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x2C0</text>
-<text x="539.36" y="161.95" font-size="12" textLength="35.52" lengthAdjust="spacingAndGlyphs" fill="#a4c665" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x700</text>
-<text x="471.99" y="157.9" font-size="12" textLength="46.68" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">3 others</text>
-<text x="327.1" y="168.25" font-size="12" textLength="73.8" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">mean 43.5 %</text>
+<text x="415.29" y="133.2" font-size="12" textLength="36.48" lengthAdjust="spacingAndGlyphs" fill="#ee97c9" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x2C0</text>
+<text x="292.16" y="199.35" font-size="12" textLength="35.52" lengthAdjust="spacingAndGlyphs" fill="#a4c665" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x700</text>
+<text x="348.39" y="172.3" font-size="12" textLength="46.68" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">3 others</text>
+<text x="558.85" y="168.25" font-size="12" textLength="73.8" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">mean 43.5 %</text>
 </svg>

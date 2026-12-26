@@ -75,8 +75,8 @@
 <text x="194.72" y="255.75" font-size="12" textLength="41.28" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">21.5 °C</text>
 <text x="194.72" y="375.46" font-size="12" textLength="41.28" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">21.5 °C</text>
 <text x="194.72" y="505.47" font-size="12" textLength="41.28" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">21.5 °C</text>
-<text x="341" y="97.8" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">150 µs</text>
-<text x="341" y="227.81" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">150 µs</text>
-<text x="341" y="477.52" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">150 µs</text>
-<text x="341" y="352.67" font-size="12" textLength="28.2" lengthAdjust="spacingAndGlyphs" fill="#e4a409" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">4 ms</text>
+<text x="339" y="86.28" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">150 µs</text>
+<text x="339" y="216.29" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">150 µs</text>
+<text x="339" y="466" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">150 µs</text>
+<text x="339" y="341.15" font-size="12" textLength="28.2" lengthAdjust="spacingAndGlyphs" fill="#e4a409" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">4 ms</text>
 </svg>

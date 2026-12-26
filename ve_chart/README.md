@@ -54,6 +54,7 @@ let picture = svg(scene, &Palette::PAPER, "Gain of the filter");
 | `chart.rs` | what a chart is: panes, axes, layers, marks, looks |
 | `layout/`, `draw/`, `labels.rs` | from a chart to a scene |
 | `scene.rs`, `svg.rs`, `palette.rs` | the shapes, and SVG with colours of its own |
+| `view.rs`, `walk.rs` | the part that is shown; the way from mark to mark for a keyboard |
 | `hit.rs` | the mark under the pointer, the reading at an x, the chart in words |
 | `check.rs` | the checker |
 

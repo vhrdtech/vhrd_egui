@@ -47,7 +47,7 @@
 <text x="329.73" y="44.18" font-size="12" textLength="90.72" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">median 2.14 ms</text>
 <text x="472.69" y="44.18" font-size="12" textLength="78.24" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">90 % 2.26 ms</text>
 <text x="523.17" y="349.11" font-size="12" textLength="85.56" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">status 2.29 ms</text>
-<path d="M613.73 385.23L608.73 351.91" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M613.73 385.23L608.73 350.91" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 <text x="503.91" y="329.35" font-size="12" textLength="85.56" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">status 2.28 ms</text>
 <text x="532.42" y="309.59" font-size="12" textLength="85.56" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">status 2.27 ms</text>
 <text x="513.15" y="289.83" font-size="12" textLength="85.56" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">status 2.26 ms</text>

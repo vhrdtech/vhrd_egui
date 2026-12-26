@@ -36,6 +36,7 @@ fn own_text(key: Key) -> &'static str {
         Key::Calls => "Busy tries",
         Key::Bits => "Bit size",
         Key::Graph => "Keep it moving",
+        Key::Chart => "Million samples",
         Key::Diagram => "Copy as SVG",
         Key::Device => "Plug VBUS",
         Key::Terminal => "Recorded",

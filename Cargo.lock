@@ -4959,8 +4959,10 @@ dependencies = [
 name = "ve_chart_benchmarks"
 version = "0.82.0"
 dependencies = [
+ "egui",
  "ve_alloc_count",
  "ve_chart",
+ "ve_chart_ui",
 ]
 
 [[package]]
@@ -5031,6 +5033,8 @@ dependencies = [
  "ve_backdrop",
  "ve_basics",
  "ve_bits",
+ "ve_chart",
+ "ve_chart_ui",
  "ve_dash",
  "ve_device",
  "ve_diagram",

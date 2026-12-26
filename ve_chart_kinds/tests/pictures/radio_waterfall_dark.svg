@@ -422,7 +422,7 @@
 </g>
 <text x="180.68" y="212.77" font-size="12" textLength="108.24" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">strongest −60 dBm</text>
 <text x="458.35" y="126.03" font-size="12" textLength="41.64" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">highest</text>
-<text x="355.6" y="122.97" font-size="12" textLength="30.96" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">mean</text>
-<text x="384.7" y="35.34" font-size="12" textLength="57.36" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">at 255 ms</text>
+<text x="492.04" y="160.77" font-size="12" textLength="30.96" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">mean</text>
+<text x="330.65" y="129.46" font-size="12" textLength="57.36" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">at 255 ms</text>
 <text x="254.54" y="326.7" font-size="12" textLength="70.92" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">not recorded</text>
 </svg>

@@ -42,6 +42,6 @@
 <text x="371.25" y="46.23" font-size="12" textLength="37.44" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x7DF</text>
 <text x="433.5" y="191.68" font-size="12" textLength="36.48" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x7E8</text>
 <text x="285.76" y="249.86" font-size="12" textLength="36.48" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0x7E9</text>
-<text x="346.63" y="118.95" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">800 µs</text>
-<text x="471.31" y="148.04" font-size="12" textLength="38.88" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1.2 ms</text>
+<text x="371.25" y="118.95" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">800 µs</text>
+<text x="495.75" y="148.04" font-size="12" textLength="38.88" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1.2 ms</text>
 </svg>

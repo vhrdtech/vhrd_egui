@@ -59,9 +59,8 @@
 <text x="309" y="354.51" font-size="12" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">GoodCRC</text>
 <text x="277.6" y="465.17" font-size="12" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">GoodCRC</text>
 <text x="277.6" y="552.6" font-size="12" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">GoodCRC</text>
-<text x="433.5" y="76" font-size="12" textLength="32.04" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">60 µs</text>
-<path d="M428.5 97.72L433.5 78.8" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
-<text x="186.5" y="368.26" font-size="12" textLength="32.04" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">60 µs</text>
+<text x="433.5" y="90.4" font-size="12" textLength="32.04" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">60 µs</text>
+<text x="142.46" y="342.34" font-size="12" textLength="32.04" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">60 µs</text>
 <text x="433.5" y="453.01" font-size="12" textLength="32.04" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">60 µs</text>
 <text x="433.5" y="540.43" font-size="12" textLength="32.04" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">60 µs</text>
 </svg>
