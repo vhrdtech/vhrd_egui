@@ -392,7 +392,7 @@ impl Fit {
             left_out: out.len(),
             missing,
         };
-        Ok((Chart::new(panes), read))
+        Ok((Chart::new(panes).notes(read.notes(&self.y.unit)), read))
     }
 
     /// The points of `rows` with their errors.

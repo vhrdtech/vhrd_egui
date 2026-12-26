@@ -100,6 +100,40 @@ pub(crate) fn coverage(freedom: Option<usize>) -> f64 {
     0.5 * (low + high)
 }
 
+/// Where a normal distribution has the share `p` below it, in standard deviations from its mean.
+pub(crate) fn normal_place(p: f64) -> f64 {
+    let (mut low, mut high) = (-38.0, 38.0);
+    for _ in 0..70 {
+        let middle = 0.5 * (low + high);
+        if normal_share(middle) < p {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    0.5 * (low + high)
+}
+
+/// The share of a normal distribution below `z` standard deviations from its mean.
+pub(crate) fn normal_share(z: f64) -> f64 {
+    0.5 * erfc(-z * std::f64::consts::FRAC_1_SQRT_2)
+}
+
+/// Under which the value `rank`, counted from 1, of `n` even random numbers from 0 to 1 lies in the part `level` of all
+/// cases.
+pub(crate) fn rank_share(rank: f64, n: f64, level: f64) -> f64 {
+    let (mut low, mut high) = (0.0, 1.0);
+    for _ in 0..60 {
+        let middle = 0.5 * (low + high);
+        if beta_share(rank, n + 1.0 - rank, middle) < level {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    0.5 * (low + high)
+}
+
 /// `value` to three digits: a limit is known no better.
 pub(crate) fn rough(value: f64) -> f64 {
     // Rust rounds decimals the same on every target
@@ -135,6 +169,15 @@ mod tests {
         // of 2 degrees it is e^(-x/2)
         assert!((chi_square_above(1.0, 2) - exp(-0.5)).abs() < 1e-14);
         assert_eq!(chi_square_above(0.0, 5), 1.0);
+    }
+
+    #[test]
+    fn ranks_and_normal_places_agree_with_known_ones() {
+        assert!((normal_place(0.975) - 1.959_963_984_540_054).abs() < 1e-12);
+        assert!(normal_place(0.5).abs() < 1e-12);
+        // the largest of n is under u in uⁿ of all cases, the least of n over u in (1 − u)ⁿ
+        assert!((rank_share(5.0, 5.0, 0.5) - libm::pow(0.5, 0.2)).abs() < 1e-12);
+        assert!((rank_share(1.0, 5.0, 0.5) - (1.0 - libm::pow(0.5, 0.2))).abs() < 1e-12);
     }
 
     #[test]

@@ -1,5 +1,9 @@
 //! The kinds of `ve_chart_kinds::science`, against worked cases of open sources and made data with a known answer.
 
+mod chemistry;
+mod materials;
+mod samples;
+
 use std::time::Duration;
 
 use ve_chart_kinds::science::{
@@ -25,6 +29,12 @@ impl Chance {
     /// The time to the next event of a process with `rate`.
     fn wait(&mut self, rate: f64) -> f64 {
         -libm::log1p(-self.part()) / rate
+    }
+
+    /// A normal number about 0 with the standard deviation 1.
+    fn normal(&mut self) -> f64 {
+        let size = (2.0 * self.wait(1.0)).sqrt();
+        size * libm::cos(2.0 * std::f64::consts::PI * self.part())
     }
 
     /// A count where `mean` is expected.
