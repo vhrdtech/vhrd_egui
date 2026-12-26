@@ -6,8 +6,7 @@ use ve_chart_doc::print::{Fonts, PrintError};
 use crate::make;
 
 fn fonts() -> Fonts {
-    let sans = include_bytes!("../../../ve_theme/fonts/IBMPlexSans-Regular.ttf");
-    Fonts::new([sans.to_vec()]).unwrap()
+    Fonts::plex().unwrap()
 }
 
 #[test]

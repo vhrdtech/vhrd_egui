@@ -12,6 +12,8 @@ publish = false
 [features]
 # PNG and PDF from the SVG, in pure Rust, with fonts that the caller gives.
 print = ["dep:resvg", "dep:svg2pdf"]
+# IBM Plex Sans within the program (200 kB), for a caller that has no font at hand.
+plex = ["print"]
 
 [dependencies]
 # units of the inputs: kHz where Hz is wanted
@@ -27,7 +29,7 @@ ve_chart_kinds.workspace = true
 
 [dev-dependencies]
 # the tests draw every example as PNG and PDF too
-ve_chart_doc = { path = ".", features = ["print"] }
+ve_chart_doc = { path = ".", features = ["plex"] }
 
 [lints]
 workspace = true
