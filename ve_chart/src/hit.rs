@@ -3,8 +3,8 @@
 use std::fmt::Write as _;
 use std::ops::Range;
 
-use crate::chart::{Chart, Grow, Layer, Mark, Rule, Side};
-use crate::data::{Gap, GapWhy, Levels, Order, RADIX, Series};
+use crate::chart::{Chart, Circle, Grow, Layer, Mark, Rule, Side};
+use crate::data::{Band, Bins, Cells, Contours, Gap, GapWhy, Levels, Order, RADIX, Series};
 use crate::draw::cell_of;
 use crate::draw::sweep::Sweep;
 use crate::layout::{ACROSS, RIGHT, UP, axis_of};
@@ -203,26 +203,8 @@ impl Probe {
             Mark::Sticks(s) => self
                 .series(s, reach, false)
                 .or_else(|| self.stick(s, reach)),
-            Mark::Band(band) => {
-                let [x, y] = self.values()?;
-                let row = nearest_row(band.low(), x)?;
-                let is_in = band.low().point(row)[1] <= y && y <= band.high().point(row)[1];
-                is_in.then(|| self.within(Some(row), [x, y]))
-            }
-            Mark::Bars { bins, grow } => {
-                let [x, y] = self.values()?;
-                let (along, height) = if *grow == Grow::Up { (x, y) } else { (y, x) };
-                let row = cell_of(bins.series().x(), along)?;
-                let ([a, b], tall) = bins.bin(row)?;
-                let is_in = tall != 0.0 && self.is_under(height, tall, *grow, reach);
-                let middle = a.midpoint(b);
-                let values = if *grow == Grow::Up {
-                    [middle, tall]
-                } else {
-                    [tall, middle]
-                };
-                is_in.then(|| self.within(Some(row), values))
-            }
+            Mark::Band(band) => self.on_band(band),
+            Mark::Bars { bins, grow } => self.on_bar(bins, *grow, reach),
             Mark::Region { x, y } => {
                 let at = self.values()?;
                 let is_in = |r: &Option<[f64; 2]>, v: f64| {
@@ -238,61 +220,91 @@ impl Probe {
                 }
                 self.found(None, at, reach)
             }
-            Mark::Cells { cells, .. } => {
-                let [x, y] = self.values()?;
-                let [xs, ys] = cells.edges();
-                let (column, row) = (cell_of(xs, x)?, cell_of(ys, y)?);
-                let is_there = cells.value(column, row).is_finite();
-                is_there.then(|| self.within(Some(row * cells.size()[0] + column), [x, y]))
-            }
-            Mark::Contours(contours) => {
-                let lines = contours
-                    .list()
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(row, c)| c.lines.iter().map(move |l| (row, l)));
-                let found = lines.filter_map(|(row, l)| {
-                    let found = self.series(l, reach, true)?;
-                    Some(Found {
-                        row: Some(row),
-                        ..found
-                    })
-                });
-                nearest_of(found)
-            }
-            Mark::Circles(list) => {
-                let at = self.values()?;
-                let found = list.iter().enumerate().filter_map(|(row, c)| {
-                    let d = [at[0] - c.center[0], at[1] - c.center[1]];
-                    let r = hypot(d[0], d[1]);
-                    let [a, b] = if r > 0.0 {
-                        d.map(|v| v / r * c.radius)
-                    } else {
-                        [c.radius, 0.0]
-                    };
-                    self.found(Some(row), [c.center[0] + a, c.center[1] + b], reach)
-                });
-                nearest_of(found)
-            }
-            Mark::Arrows(list) => {
-                let found = list.iter().enumerate().filter_map(|(row, [a, b])| {
-                    let distance = self.to_line(self.at(*a)?, self.at(*b)?);
-                    let at = self.at(*b)?;
-                    (distance <= reach).then_some(Found {
-                        row: Some(row),
-                        values: *b,
-                        at,
-                        distance,
-                    })
-                });
-                nearest_of(found)
-            }
+            Mark::Cells { cells, .. } => self.on_cell(cells),
+            Mark::Contours(contours) => self.on_contour(contours, reach),
+            Mark::Circles(list) => self.on_circle(list, reach),
+            Mark::Arrows(list) => self.on_arrow(list, reach),
             Mark::Names(list) => nearest_of(
                 list.iter()
                     .enumerate()
                     .filter_map(|(row, n)| self.found(Some(row), n.at, reach)),
             ),
         }
+    }
+
+    fn on_band(&self, band: &Band) -> Option<Found> {
+        let [x, y] = self.values()?;
+        let row = nearest_row(band.low(), x)?;
+        let is_in = band.low().point(row)[1] <= y && y <= band.high().point(row)[1];
+        is_in.then(|| self.within(Some(row), [x, y]))
+    }
+
+    fn on_bar(&self, bins: &Bins, grow: Grow, reach: f64) -> Option<Found> {
+        let [x, y] = self.values()?;
+        let (along, height) = if grow == Grow::Up { (x, y) } else { (y, x) };
+        let row = cell_of(bins.series().x(), along)?;
+        let ([a, b], tall) = bins.bin(row)?;
+        let is_in = tall != 0.0 && self.is_under(height, tall, grow, reach);
+        let middle = a.midpoint(b);
+        let values = if grow == Grow::Up {
+            [middle, tall]
+        } else {
+            [tall, middle]
+        };
+        is_in.then(|| self.within(Some(row), values))
+    }
+
+    fn on_cell(&self, cells: &Cells) -> Option<Found> {
+        let [x, y] = self.values()?;
+        let [xs, ys] = cells.edges();
+        let (column, row) = (cell_of(xs, x)?, cell_of(ys, y)?);
+        let is_there = cells.value(column, row).is_finite();
+        is_there.then(|| self.within(Some(row * cells.size()[0] + column), [x, y]))
+    }
+
+    fn on_contour(&self, contours: &Contours, reach: f64) -> Option<Found> {
+        let lines = contours
+            .list()
+            .iter()
+            .enumerate()
+            .flat_map(|(row, c)| c.lines.iter().map(move |l| (row, l)));
+        let found = lines.filter_map(|(row, l)| {
+            let found = self.series(l, reach, true)?;
+            Some(Found {
+                row: Some(row),
+                ..found
+            })
+        });
+        nearest_of(found)
+    }
+
+    fn on_circle(&self, list: &[Circle], reach: f64) -> Option<Found> {
+        let at = self.values()?;
+        let found = list.iter().enumerate().filter_map(|(row, c)| {
+            let d = [at[0] - c.center[0], at[1] - c.center[1]];
+            let r = hypot(d[0], d[1]);
+            let [a, b] = if r > 0.0 {
+                d.map(|v| v / r * c.radius)
+            } else {
+                [c.radius, 0.0]
+            };
+            self.found(Some(row), [c.center[0] + a, c.center[1] + b], reach)
+        });
+        nearest_of(found)
+    }
+
+    fn on_arrow(&self, list: &[[[f64; 2]; 2]], reach: f64) -> Option<Found> {
+        let found = list.iter().enumerate().filter_map(|(row, [a, b])| {
+            let distance = self.to_line(self.at(*a)?, self.at(*b)?);
+            let at = self.at(*b)?;
+            (distance <= reach).then_some(Found {
+                row: Some(row),
+                values: *b,
+                at,
+                distance,
+            })
+        });
+        nearest_of(found)
     }
 
     fn within(&self, row: Option<usize>, values: [f64; 2]) -> Found {
@@ -569,29 +581,40 @@ fn describe_layer(out: &mut String, layer: &Layer, [x, y]: [&Unit; 2]) {
     );
     let units = if is_right { [y, x] } else { [x, y] };
     if let Some(s) = series {
-        for (extent, (unit, name)) in s.extent().iter().zip(units.into_iter().zip(["x", "y"])) {
-            if extent.lo <= extent.hi {
-                let _ = write!(
-                    out,
-                    ", {name} {} to {}",
-                    unit.text(extent.lo),
-                    unit.text(extent.hi)
-                );
-            }
-        }
-        for why in [GapWhy::NotRecorded, GapWhy::NotTrusted, GapWhy::LeftOut] {
-            let count = s.gaps().iter().filter(|g| g.why == why).count();
-            let name = match why {
-                GapWhy::NotRecorded => "not recorded",
-                GapWhy::NotTrusted => "not trusted",
-                GapWhy::LeftOut => "left out",
-            };
-            if count > 0 {
-                let _ = write!(out, ", {count} {name}");
-            }
+        describe_series(out, s, units);
+    }
+    describe_values(out, &layer.mark, [x, y]);
+    out.push('\n');
+}
+
+/// What a series reaches and its gaps.
+fn describe_series(out: &mut String, s: &Series, units: [&Unit; 2]) {
+    for (extent, (unit, name)) in s.extent().iter().zip(units.into_iter().zip(["x", "y"])) {
+        if extent.lo <= extent.hi {
+            let _ = write!(
+                out,
+                ", {name} {} to {}",
+                unit.text(extent.lo),
+                unit.text(extent.hi)
+            );
         }
     }
-    match &layer.mark {
+    for why in [GapWhy::NotRecorded, GapWhy::NotTrusted, GapWhy::LeftOut] {
+        let count = s.gaps().iter().filter(|g| g.why == why).count();
+        let name = match why {
+            GapWhy::NotRecorded => "not recorded",
+            GapWhy::NotTrusted => "not trusted",
+            GapWhy::LeftOut => "left out",
+        };
+        if count > 0 {
+            let _ = write!(out, ", {count} {name}");
+        }
+    }
+}
+
+/// The values of marks that have few.
+fn describe_values(out: &mut String, mark: &Mark, [x, y]: [&Unit; 2]) {
+    match mark {
         Mark::Rule(Rule::X(v)) => out.push_str(&format!(", x {}", x.text(*v))),
         Mark::Rule(Rule::Y(v)) => out.push_str(&format!(", y {}", y.text(*v))),
         Mark::Cells { cells, .. } => {
@@ -619,5 +642,4 @@ fn describe_layer(out: &mut String, layer: &Layer, [x, y]: [&Unit; 2]) {
         }
         _ => {}
     }
-    out.push('\n');
 }

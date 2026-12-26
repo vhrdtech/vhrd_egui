@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use crate::chart::{Chart, Dash, Look, Mark, Role};
+use crate::chart::{Chart, Dash, Layer, Look, Mark, Role};
 use crate::data::{GapWhy, Order};
 use crate::palette::{Palette, contrast, is_alarming};
 use crate::place::{Place, Rect};
@@ -142,6 +142,7 @@ pub enum Fault {
 }
 
 impl fmt::Display for Fault {
+    // spirit-level: allow(function-complexity) one flat arm a fault
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::FewNumbers { pane, edge, count } => write!(
@@ -444,6 +445,26 @@ fn forms(scene: &Scene, (pane, layer): (usize, usize)) -> impl Iterator<Item = &
         .map(|s| &s.form)
 }
 
+/// Whether a line or an area goes over `x`.
+fn passes(scene: &Scene, form: &Form, x: f32) -> bool {
+    let over = |points: &[[f32; 2]], step: usize| {
+        let mut ends = points.iter().step_by(step).map(|p| p[0]);
+        let Some(mut last) = ends.next() else {
+            return false;
+        };
+        ends.any(|to| {
+            let from = std::mem::replace(&mut last, to);
+            from.min(to) < x && x < from.max(to)
+        })
+    };
+    match form {
+        Form::Line { points, .. } => over(scene.points(*points), 1),
+        // its points are pairs of one x
+        Form::Strip { points, .. } => over(scene.points(*points), 2),
+        _ => false,
+    }
+}
+
 /// A line over the inside of a gap, and a gap without a sign.
 fn gaps(
     scene: &Scene,
@@ -481,24 +502,7 @@ fn gaps(
             continue;
         }
         let middle = f32::midpoint(a, b);
-        let is_over = |form: &Form| match form {
-            Form::Line { points, .. } => scene
-                .points(*points)
-                .windows(2)
-                .any(|w| w[0][0].min(w[1][0]) < middle && middle < w[0][0].max(w[1][0])),
-            Form::Strip { points, .. } => {
-                let xs: Vec<f32> = scene
-                    .points(*points)
-                    .iter()
-                    .step_by(2)
-                    .map(|p| p[0])
-                    .collect();
-                xs.windows(2)
-                    .any(|w| w[0].min(w[1]) < middle && middle < w[0].max(w[1]))
-            }
-            _ => false,
-        };
-        is_crossed |= is_line && forms(scene, at).any(is_over);
+        is_crossed |= is_line && forms(scene, at).any(|form| passes(scene, form, middle));
         let is_told = scene.shapes().iter().any(|s| {
             let is_its = s.pane == pane && s.part == Part::Gap(layer);
             is_its && matches!(&s.form, Form::Hatch { rect, why } if *why == g.why && rect.min[0] <= middle && middle <= rect.max[0])
@@ -565,16 +569,22 @@ fn looks(chart: &Chart, scene: &Scene, pane: usize, faults: &mut Vec<Fault>) {
         if is_named && is_seen && !matches!(lb.mark, Mark::Cells { .. }) && !has_name(b) {
             faults.push(Fault::LostName { pane, layer: b });
         }
-        for (a, la) in layers[..b].iter().enumerate() {
-            let are_series = matches!((la.look.role, lb.look.role), (Role::Series(a), Role::Series(b)) if a != b);
-            let is_same = shape_of(&la.mark, &la.look) == shape_of(&lb.mark, &lb.look);
-            let are_named = is_named && la.look.named && !la.name.is_empty() && la.name != lb.name;
-            if are_series && is_same && !are_named {
-                faults.push(Fault::SameLook {
-                    pane,
-                    layers: [a, b],
-                });
-            }
-        }
+        let same = layers[..b]
+            .iter()
+            .enumerate()
+            .filter(|(_, la)| is_same_look(la, lb));
+        faults.extend(same.map(|(a, _)| Fault::SameLook {
+            pane,
+            layers: [a, b],
+        }));
     }
+}
+
+/// Whether two series differ by their colour alone.
+fn is_same_look(a: &Layer, b: &Layer) -> bool {
+    let is_named = |l: &Layer| l.look.named && !l.name.is_empty();
+    let are_series =
+        matches!((a.look.role, b.look.role), (Role::Series(a), Role::Series(b)) if a != b);
+    let are_named = is_named(a) && is_named(b) && a.name != b.name;
+    are_series && !are_named && shape_of(&a.mark, &a.look) == shape_of(&b.mark, &b.look)
 }

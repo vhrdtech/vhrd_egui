@@ -5,7 +5,7 @@ mod round;
 
 pub(crate) use range::{ACROSS, RIGHT, UP, axis_of};
 
-use crate::chart::{AxisOf, Chart, ChartError, Dash, Flow, Layer, Mark, Pane, Plane};
+use crate::chart::{AxisOf, Chart, ChartError, Dash, Flow, Layer, Mark, Pane, Plane, Xy};
 use crate::draw::{Anchors, Ground, Pen};
 use crate::labels::{Taken, Wanted, place};
 use crate::place::{Place, Rect};
@@ -270,34 +270,7 @@ impl Layout {
             let place = match &pane.plane {
                 Plane::Xy(xy) => {
                     let no_range = ChartError::NoRange { pane: at };
-                    let mut spans = [
-                        state.spans[ACROSS].ok_or(no_range)?,
-                        state.spans[UP].ok_or(no_range)?,
-                    ];
-                    let axes = [ACROSS, UP].map(|i| axis_of(chart, at, i));
-                    let is_even = axes.iter().flatten().all(|a| range::is_even(a));
-                    if xy.square && is_even {
-                        spans = range::square(spans, rect.size().map(f64::from)).ok_or(no_range)?;
-                    }
-                    let along = |i: usize| {
-                        let (lo, hi) = (f64::from(rect.min[i]), f64::from(rect.max[i]));
-                        // values grow to the right and up
-                        if i == 0 { [lo, hi] } else { [hi, lo] }
-                    };
-                    let placed = |axis: Option<&crate::Axis>, span: Span, i: usize| {
-                        let axis = axis?;
-                        let mut ends = along(i);
-                        if axis.reversed {
-                            ends.reverse();
-                        }
-                        Placed::new(axis.scale, span, ends)
-                    };
-                    Place::Xy {
-                        x: placed(axes[0], spans[0], 0).ok_or(no_range)?,
-                        y: placed(axes[1], spans[1], 1).ok_or(no_range)?,
-                        right: state.spans[RIGHT]
-                            .and_then(|span| placed(xy.right.as_ref(), span, 1)),
-                    }
+                    xy_place(chart, at, xy, state, &rect).ok_or(no_range)?
                 }
                 Plane::Smith(smith) => sheet.smith_place(smith, &rect).ok_or(ChartError::NoRoom)?,
                 Plane::Polar(polar) => {
@@ -597,6 +570,31 @@ impl Layout {
             self.taken.line(p, near);
         }
     }
+}
+
+/// The axes of pane `at` over `rect`.
+fn xy_place(chart: &Chart, at: usize, xy: &Xy, state: &State, rect: &Rect) -> Option<Place> {
+    let mut spans = [state.spans[ACROSS]?, state.spans[UP]?];
+    let axes = [ACROSS, UP].map(|i| axis_of(chart, at, i));
+    if xy.square && axes.iter().flatten().all(|a| range::is_even(a)) {
+        spans = range::square(spans, rect.size().map(f64::from))?;
+    }
+    let placed = |axis: Option<&crate::Axis>, span: Span, i: usize| {
+        let axis = axis?;
+        let (lo, hi) = (f64::from(rect.min[i]), f64::from(rect.max[i]));
+        // values grow to the right and up
+        let ends = if (i == 0) == axis.reversed {
+            [hi, lo]
+        } else {
+            [lo, hi]
+        };
+        Placed::new(axis.scale, span, ends)
+    };
+    Some(Place::Xy {
+        x: placed(axes[0], spans[0], 0)?,
+        y: placed(axes[1], spans[1], 1)?,
+        right: state.spans[RIGHT].and_then(|span| placed(xy.right.as_ref(), span, 1)),
+    })
 }
 
 /// The axis of the colours of a pane's first cells, and the values it shows.

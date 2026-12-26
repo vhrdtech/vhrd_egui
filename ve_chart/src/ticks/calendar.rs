@@ -17,6 +17,7 @@ const FURTHEST: f64 = 1e15;
 /// A step of the calendar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Rung {
+    // spirit-level: allow(exact-units-quantity) a step of whole numbers for calendar arithmetic, private to it
     /// Every `n`th day of a month from its first; one is left out where fewer than half its days remain.
     Days(i64),
     /// `n` months.
@@ -58,6 +59,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + year * 365 + year / 4 - year / 100 + day - 719_468
 }
 
+// spirit-level: allow(exact-units-quantity) a day number, as the calendar arithmetic about it takes it
 /// The date `days` after 1 Jan 1970: year, month from 1, day from 1.
 fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
@@ -80,6 +82,7 @@ fn month_start(i: i64) -> i64 {
 }
 
 impl Rung {
+    // spirit-level: allow(exact-units-quantity) a length on an axis, whose values are f64 in its own unit
     fn seconds(self) -> f64 {
         match self {
             Self::Days(n) => (n * DAY) as f64,
@@ -141,10 +144,10 @@ impl Rung {
 /// How the moments of an axis are written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Form {
-    /// A time of day, with its date where the axis shows more than one, and seconds with `decimals`.
+    /// A time of day, with its date where the axis shows more than one, and seconds with so many decimals.
     Time {
         dated: bool,
-        seconds: Option<u32>,
+        second_decimals: Option<u32>,
     },
     Day,
     Month {
@@ -167,10 +170,10 @@ impl Ticks {
         let small = ladder(&SECONDS, least).find(|s| s.value() >= least && s.value() < DAY as f64);
         let form = if let Some(step) = small {
             self.times_of_day(line, epoch, step, per_px);
-            let seconds = (step.value() < 60.0).then(|| decimals_of(step.value()));
+            let second_decimals = (step.value() < 60.0).then(|| decimals_of(step.value()));
             Form::Time {
                 dated: first != last,
-                seconds,
+                second_decimals,
             }
         } else {
             let main = RUNGS.into_iter().find(|r| r.seconds() >= least);
@@ -269,7 +272,8 @@ fn name(months: &[String; 12], month: i64) -> &str {
 fn put_moment(out: &mut String, (epoch, value): (i64, f64), form: Form, months: &[String; 12]) {
     let decimals = match form {
         Form::Time {
-            seconds: Some(d), ..
+            second_decimals: Some(d),
+            ..
         } => d,
         _ => 0,
     };
@@ -287,11 +291,15 @@ fn put_moment(out: &mut String, (epoch, value): (i64, f64), form: Form, months: 
         Form::Day | Form::Time { dated: true, .. } => write!(out, "{d} {month}"),
         Form::Time { .. } => Ok(()),
     };
-    if let Form::Time { dated, seconds } = form {
+    if let Form::Time {
+        dated,
+        second_decimals,
+    } = form
+    {
         let of_day = unix.rem_euclid(DAY);
         let space = if dated { " " } else { "" };
         let _ = write!(out, "{space}{:02}:{:02}", of_day / 3_600, of_day / 60 % 60);
-        if seconds.is_some() {
+        if second_decimals.is_some() {
             out.push(':');
             put_seconds(out, (of_day % 60) as f64 + (value - whole), decimals);
         }

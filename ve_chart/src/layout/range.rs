@@ -67,6 +67,7 @@ impl Need {
 }
 
 /// What `layer` reaches across and up.
+// spirit-level: allow(function-complexity) one flat arm a mark
 fn needs(layer: &Layer) -> [Need; 2] {
     let line = |s: &Series| {
         let [x, y] = s.reach();
@@ -202,16 +203,30 @@ pub(crate) fn heat_span(heat: &Axis, extent: Extent) -> Option<Span> {
 }
 
 fn fit(scale: Scale, need: &Need) -> Option<Span> {
-    let Extent { mut lo, mut hi, .. } = need.extent;
-    let is_share = matches!(scale, Scale::Probability(_));
-    if lo > hi {
+    if need.extent.lo > need.extent.hi {
         // nothing to show: an axis all the same
         return match scale {
-            _ if is_share => Span::new(0.01, 0.99),
+            Scale::Probability(_) => Span::new(0.01, 0.99),
             _ if scale.needs_positive() => Span::new(0.1, 1.0),
             _ => Span::new(0.0, 1.0),
         };
     }
+    let (lo, hi) = ends(scale, need);
+    if lo == hi {
+        return about(scale, lo);
+    }
+    let all = Span::new(lo, hi).or_else(|| Span::about(lo))?;
+    if need.is_loose {
+        loose(scale, need, all).or(Some(all))
+    } else {
+        Some(all)
+    }
+}
+
+/// The ends of `need`, as far as the scale has them, with the base line where a mark stands on it.
+fn ends(scale: Scale, need: &Need) -> (f64, f64) {
+    let Extent { mut lo, mut hi, .. } = need.extent;
+    let is_share = matches!(scale, Scale::Probability(_));
     if scale.needs_positive() {
         lo = need.extent.least_positive;
         if need.has_base && !is_share {
@@ -227,19 +242,21 @@ fn fit(scale: Scale, need: &Need) -> Option<Span> {
     if is_share && hi >= 1.0 {
         hi = 1.0 - lo.min(1e-3);
     }
-    if lo == hi {
-        return match scale {
-            _ if is_share => Span::new(lo / 2.0, 0.5 + hi / 2.0),
-            _ if scale.needs_positive() || scale == Scale::SquareRoot && lo > 0.0 => {
-                Span::new(lo / 2.0, hi * 2.0)
-            }
-            _ => Span::about(lo),
-        };
+    (lo, hi)
+}
+
+/// A range about one value.
+fn about(scale: Scale, v: f64) -> Option<Span> {
+    match scale {
+        Scale::Probability(_) => Span::new(v / 2.0, 0.5 + v / 2.0),
+        Scale::SquareRoot if v > 0.0 => Span::new(v / 2.0, v * 2.0),
+        _ if scale.needs_positive() => Span::new(v / 2.0, v * 2.0),
+        _ => Span::about(v),
     }
-    let all = Span::new(lo, hi).or_else(|| Span::about(lo))?;
-    if !need.is_loose {
-        return Some(all);
-    }
+}
+
+/// `all` with a margin at each end that is not the base line.
+fn loose(scale: Scale, need: &Need, all: Span) -> Option<Span> {
     let (a, b) = (scale.place(all.lo())?, scale.place(all.hi())?);
     let more = (b - a) * MARGIN;
     let low = match scale {
@@ -253,7 +270,7 @@ fn fit(scale: Scale, need: &Need) -> Option<Span> {
         Scale::Reciprocal => (b + more).min(b * 0.9),
         _ => b + more,
     };
-    Span::new(scale.value(low), scale.value(high)).or(Some(all))
+    Span::new(scale.value(low), scale.value(high))
 }
 
 /// Widens one of two linear ranges so that a unit is as long on both axes.

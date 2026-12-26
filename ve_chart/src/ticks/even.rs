@@ -37,6 +37,7 @@ impl Step {
 const DECIBELS: [u32; 7] = [1, 2, 5, 10, 20, 40, 100];
 /// The steps of degrees from 1 up.
 const DEGREES: [u32; 13] = [1, 2, 5, 10, 15, 30, 45, 90, 180, 360, 720, 1_800, 3_600];
+// spirit-level: allow(exact-units-quantity) steps of an axis whose values are f64 in its own unit
 /// The steps of seconds from 1 up: those of the timeline's ruler and the halves and thirds a chart has room for.
 pub(super) const SECONDS: [u32; 18] = [
     1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1_800, 3_600, 7_200, 10_800, 21_600, 43_200,

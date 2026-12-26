@@ -19,11 +19,11 @@ enum Form {
     /// Seconds, with a prefix.
     Seconds,
     /// `4:30`, with decimals of a second.
-    Minutes(u32),
+    Minutes { decimals: u32 },
     /// `2:15`.
     Hours,
     /// `2:15:30`, with decimals of a second.
-    HoursSeconds(u32),
+    HoursSeconds { decimals: u32 },
     /// Whole days.
     Days,
 }
@@ -37,20 +37,20 @@ impl Form {
         } else if step >= DAY {
             Self::Days
         } else if most < 2.0 * HOUR {
-            Self::Minutes(decimals)
+            Self::Minutes { decimals }
         } else if step >= MINUTE {
             Self::Hours
         } else {
-            Self::HoursSeconds(decimals)
+            Self::HoursSeconds { decimals }
         }
     }
 
     fn unit(self, words: &Words) -> &str {
         match self {
             Self::Seconds => "",
-            Self::Minutes(_) => &words.minutes_seconds,
+            Self::Minutes { .. } => &words.minutes_seconds,
             Self::Hours => &words.hours_minutes,
-            Self::HoursSeconds(_) => &words.hours_minutes_seconds,
+            Self::HoursSeconds { .. } => &words.hours_minutes_seconds,
             Self::Days => &words.days,
         }
     }
@@ -63,6 +63,7 @@ pub(super) fn decimals_of(step: f64) -> u32 {
         .unwrap_or(15) as u32
 }
 
+// spirit-level: allow(exact-units-quantity) a value of an axis, which is f64 in its own unit
 /// Writes `seconds`, from 0 and under a minute, with `decimals`: `05`, `05.20`.
 pub(super) fn put_seconds(out: &mut String, seconds: f64, decimals: u32) {
     let width = if decimals == 0 {
@@ -73,9 +74,10 @@ pub(super) fn put_seconds(out: &mut String, seconds: f64, decimals: u32) {
     let _ = write!(out, "{seconds:0width$.*}", decimals as usize);
 }
 
+// spirit-level: allow(exact-units-quantity) a value of an axis, which is f64 in its own unit
 fn put_duration(out: &mut String, seconds: f64, form: Form) {
     let decimals = match form {
-        Form::Minutes(d) | Form::HoursSeconds(d) => d,
+        Form::Minutes { decimals } | Form::HoursSeconds { decimals } => decimals,
         _ => 0,
     };
     // rounded before it is taken apart, or 59.9999 s would be written 0:60
@@ -90,10 +92,10 @@ fn put_duration(out: &mut String, seconds: f64, form: Form) {
         Form::Seconds => Ok(()),
         Form::Days => write!(out, "{}", (all / DAY).round()),
         Form::Hours => write!(out, "{hours}:{:02}", minutes - hours * 60.0),
-        Form::Minutes(_) => write!(out, "{minutes}:"),
-        Form::HoursSeconds(_) => write!(out, "{hours}:{:02}:", minutes - hours * 60.0),
+        Form::Minutes { .. } => write!(out, "{minutes}:"),
+        Form::HoursSeconds { .. } => write!(out, "{hours}:{:02}:", minutes - hours * 60.0),
     };
-    if matches!(form, Form::Minutes(_) | Form::HoursSeconds(_)) {
+    if matches!(form, Form::Minutes { .. } | Form::HoursSeconds { .. }) {
         put_seconds(out, all - minutes * MINUTE, decimals);
     }
 }
@@ -128,11 +130,11 @@ mod tests {
             put_duration(&mut out, seconds, form);
             out
         };
-        assert_eq!(text(270.0, Form::Minutes(0)), "4:30");
-        assert_eq!(text(65.2, Form::Minutes(1)), "1:05.2");
-        assert_eq!(text(59.999_999_9, Form::Minutes(0)), "1:00");
+        assert_eq!(text(270.0, Form::Minutes { decimals: 0 }), "4:30");
+        assert_eq!(text(65.2, Form::Minutes { decimals: 1 }), "1:05.2");
+        assert_eq!(text(59.999_999_9, Form::Minutes { decimals: 0 }), "1:00");
         assert_eq!(text(-8_100.0, Form::Hours), "−2:15");
-        assert_eq!(text(8_130.0, Form::HoursSeconds(0)), "2:15:30");
+        assert_eq!(text(8_130.0, Form::HoursSeconds { decimals: 0 }), "2:15:30");
         assert_eq!(text(3.0 * DAY, Form::Days), "3");
         assert_eq!(decimals_of(0.02), 2);
         assert_eq!(decimals_of(5.0), 0);

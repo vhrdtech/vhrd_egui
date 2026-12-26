@@ -1,7 +1,7 @@
 # ve_chart
 
-The core of every chart: scales, ticks with units, marks, panes with a shared axis, names that make room for each other,
-the hit test, and the reduction of millions of values to the pixels there are.
+The core of every chart: scales, ticks with units, marks, and panes with a shared axis. Names make room for each other,
+and millions of values are reduced to the pixels there are.
 
 It knows no egui, no GPU and no store. A `Chart` goes in, a `Scene` of shapes in points comes out. A shape says what it
 means (`Role::Warning`, a fine grid line), never a colour. A painter draws it with the theme of its app; `svg` writes
@@ -38,8 +38,8 @@ let picture = svg(scene, &Palette::PAPER, "Gain of the filter");
 - **Gaps**: not recorded, not trusted and left out are hatched each in its way, values off the pane are marked at its
   edge, and no line crosses a gap.
 - **Names**: a name moves, then it is shortened, then it is listed in `Scene::left_out` for a card.
-- **The same picture everywhere**: every sine and logarithm is libm's, so a scene has the same bits on x86, ARM and
-  wasm32.
+- **The same picture everywhere**: every sine and logarithm is libm's, so a scene has the same bits on a desk PC and
+  in wasm32.
 
 ## Parts
 

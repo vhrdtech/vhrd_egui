@@ -13,10 +13,10 @@ publish = false
 workspace = true
 
 [dependencies]
-ve_chart = { path = "../ve_chart" }
+ve_chart.workspace = true
 
 [dev-dependencies]
-ve_alloc_count = { path = "../ve_alloc_count" }
+ve_alloc_count.workspace = true
 
 [[test]]
 name = "it"

@@ -96,6 +96,12 @@ fn write(out: &mut String, scene: &Scene, palette: &Palette, title: &str) -> fmt
         "<rect width=\"{w}\" height=\"{h}\" fill=\"{}\"/>",
         Hex(palette.ground)
     )?;
+    write_shapes(out, scene, palette)?;
+    writeln!(out, "</svg>")
+}
+
+/// The shapes, those of layers cut at their pane.
+fn write_shapes(out: &mut String, scene: &Scene, palette: &Palette) -> fmt::Result {
     let mut clipped = None;
     for shape in scene.shapes() {
         let clip = matches!(shape.part, Part::Layer(_)).then_some(shape.pane);
@@ -113,9 +119,10 @@ fn write(out: &mut String, scene: &Scene, palette: &Palette, title: &str) -> fmt
     if clipped.is_some() {
         writeln!(out, "</g>")?;
     }
-    writeln!(out, "</svg>")
+    Ok(())
 }
 
+// spirit-level: allow(function-complexity) one flat arm a form, most of the count is `?` after a write
 fn write_shape(out: &mut String, scene: &Scene, palette: &Palette, shape: &Shape) -> fmt::Result {
     match &shape.form {
         Form::Line { points, stroke } => {
@@ -260,49 +267,10 @@ fn write_symbols(
     (symbol, size): (Symbol, f32),
     colour: Rgb,
 ) -> fmt::Result {
-    let r = size / 2.0;
     let is_open = matches!(symbol, Symbol::Plus | Symbol::Cross | Symbol::Ring);
     write!(out, "<path d=\"")?;
-    for [x, y] in points {
-        let p = |dx: f32, dy: f32| [x + dx * r, y + dy * r];
-        match symbol {
-            Symbol::Dot | Symbol::Ring => {
-                let d = Short(size);
-                let half = Short(r);
-                write!(
-                    out,
-                    "M{} {}a{half} {half} 0 1 0 {d} 0a{half} {half} 0 1 0 -{d} 0Z",
-                    Short(x - r),
-                    Short(*y)
-                )?;
-            }
-            Symbol::Square => {
-                path(
-                    out,
-                    [p(-0.9, -0.9), p(0.9, -0.9), p(0.9, 0.9), p(-0.9, 0.9)].iter(),
-                )?;
-                write!(out, "Z")?;
-            }
-            Symbol::Triangle => {
-                path(out, [p(0.0, -1.1), p(1.1, 0.9), p(-1.1, 0.9)].iter())?;
-                write!(out, "Z")?;
-            }
-            Symbol::Diamond => {
-                path(
-                    out,
-                    [p(0.0, -1.2), p(1.2, 0.0), p(0.0, 1.2), p(-1.2, 0.0)].iter(),
-                )?;
-                write!(out, "Z")?;
-            }
-            Symbol::Plus => {
-                path(out, [p(-1.1, 0.0), p(1.1, 0.0)].iter())?;
-                path(out, [p(0.0, -1.1), p(0.0, 1.1)].iter())?;
-            }
-            Symbol::Cross => {
-                path(out, [p(-0.9, -0.9), p(0.9, 0.9)].iter())?;
-                path(out, [p(-0.9, 0.9), p(0.9, -0.9)].iter())?;
-            }
-        }
+    for at in points {
+        write_symbol(out, *at, symbol, size / 2.0)?;
     }
     let colour = Hex(colour);
     if is_open {
@@ -313,6 +281,44 @@ fn write_symbols(
     } else {
         writeln!(out, "\" fill=\"{colour}\"/>")
     }
+}
+
+/// One symbol about `x` and `y`, `r` from its middle to its side.
+fn write_symbol(out: &mut String, [x, y]: [f32; 2], symbol: Symbol, r: f32) -> fmt::Result {
+    let to = |corners: &[[f32; 2]]| -> Vec<[f32; 2]> {
+        corners
+            .iter()
+            .map(|[dx, dy]| [x + dx * r, y + dy * r])
+            .collect()
+    };
+    let (lines, end): (&[&[[f32; 2]]], &str) = match symbol {
+        Symbol::Dot | Symbol::Ring => {
+            let (d, half) = (Short(r * 2.0), Short(r));
+            let (left, y) = (Short(x - r), Short(y));
+            return write!(
+                out,
+                "M{left} {y}a{half} {half} 0 1 0 {d} 0a{half} {half} 0 1 0 -{d} 0Z"
+            );
+        }
+        Symbol::Square => (
+            &[&[[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]]],
+            "Z",
+        ),
+        Symbol::Triangle => (&[&[[0.0, -1.1], [1.1, 0.9], [-1.1, 0.9]]], "Z"),
+        Symbol::Diamond => (&[&[[0.0, -1.2], [1.2, 0.0], [0.0, 1.2], [-1.2, 0.0]]], "Z"),
+        Symbol::Plus => (
+            &[&[[-1.1, 0.0], [1.1, 0.0]], &[[0.0, -1.1], [0.0, 1.1]]],
+            "",
+        ),
+        Symbol::Cross => (
+            &[&[[-0.9, -0.9], [0.9, 0.9]], &[[-0.9, 0.9], [0.9, -0.9]]],
+            "",
+        ),
+    };
+    for line in lines {
+        path(out, to(line).iter())?;
+    }
+    out.write_str(end)
 }
 
 /// A raster as rows of rectangles, each as long as its colour stays.

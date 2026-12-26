@@ -83,6 +83,7 @@ pub enum Distribution {
 
 impl Scale {
     /// The place of `v` on the scale, rising with `v`; `None` where the scale has none.
+    // spirit-level: allow(function-complexity) one flat arm a scale
     pub(crate) fn place(self, v: f64) -> Option<f64> {
         let place = match self {
             Self::Linear | Self::Time(_) | Self::Decibel(DecibelOf::Level) => v,
