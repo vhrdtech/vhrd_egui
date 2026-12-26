@@ -204,6 +204,9 @@ pub struct Placed {
     folded: Option<Folded>,
 }
 
+/// Places further off the screen than this are here: a painter's `f32` has them, and sums of them.
+const FURTHEST: f64 = 1e7;
+
 impl Placed {
     /// `span` on `scale` from the point `ends[0]` to `ends[1]`; `None` where the scale has no place for an end, or the
     /// ends are not apart.
@@ -278,12 +281,14 @@ impl Placed {
         self.span
     }
 
-    /// Where `v` is, in points; `None` where the scale has no place for it.
+    /// Where `v` is, in points, at most ten million of them away; `None` where the scale has no place for it.
     pub fn px(&self, v: f64) -> Option<f64> {
         if let Some(folded) = &self.folded {
-            return v.is_finite().then(|| self.from + folded.px(v));
+            return v.is_finite().then(|| near(self.from + folded.px(v)));
         }
-        Some(self.from + (self.scale.place(v)? - self.place) * self.per_place)
+        Some(near(
+            self.from + (self.scale.place(v)? - self.place) * self.per_place,
+        ))
     }
 
     /// How many points on screen a step of 1 in the value is, where that is the same everywhere.
@@ -319,6 +324,11 @@ impl Placed {
         let [a, b] = self.ends();
         (b - a).abs()
     }
+}
+
+/// `px`, pulled in where it is further than [`FURTHEST`].
+pub(crate) fn near(px: f64) -> f64 {
+    px.clamp(-FURTHEST, FURTHEST)
 }
 
 #[cfg(test)]

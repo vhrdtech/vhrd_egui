@@ -432,6 +432,9 @@ pub struct Layer {
     pub lift: f64,
     /// A value for each point, circle or box, which gives it its colour. Other marks have none.
     pub shades: Option<Shades>,
+    /// Whether it lies over the data without being any: the axes do not make room for it, and the pointer means it
+    /// last.
+    pub is_over: bool,
 }
 
 impl Layer {
@@ -444,7 +447,16 @@ impl Layer {
             side: Side::Left,
             lift: 0.0,
             shades: None,
+            is_over: false,
         }
+    }
+
+    /// Over the data without being any: a limit or a mark from elsewhere, for which the axes make no room and which the
+    /// pointer means last.
+    #[must_use]
+    pub fn over(mut self) -> Self {
+        self.is_over = true;
+        self
     }
 
     /// With a value for each point, circle or box as its colour.

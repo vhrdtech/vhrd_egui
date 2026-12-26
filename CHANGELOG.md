@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_chart_ui`: `ChartView` shows a chart in egui with a card, zoom, pan, pins and the keyboard (CHART-3).
+- `ve_chart`: `Layer::over` lays a limit over the data that makes no room for itself; the checker finds two colour scales on one bar (CHART-1).
 - `ve_chart`: `View` shows a part of a chart; `step`, `next_peak` and `next_fault` go from mark to mark (CHART-3).
 - `ve_chart_kinds::science`: boxes with points, distributions, optical and mass spectra, chromatograms, voltammograms, cell impedance and diffraction (CHART-8).
 - `ve_chart_kinds::analog`: Bode plots with every margin, step responses with rise time, overshoot and settling (CHART-5).
@@ -185,6 +186,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart`: values past all places, tiny second axes and thousands of names no longer panic, hang or slow a frame (CHART-1).
 - `ve_chart`: a dense line has no notch beside a steep peak; a missing first value draws no stray line (CHART-1).
 - `ve_chart`: `check` takes one name as enough for an axis of names (CHART-1).
 - `ve_app`: a tile that moves keeps the keyboard focus and the scroll positions inside it (WID-27).

@@ -178,7 +178,11 @@ pub(crate) fn collect(chart: &Chart, out: &mut Vec<[Need; 3]>) -> Result<(), Cha
             None => [at, at],
         };
         for (layer, l) in pane.layers.iter().enumerate() {
-            let [x, y] = needs(l);
+            let [x, y] = if l.is_over {
+                [Need::default(); 2]
+            } else {
+                needs(l)
+            };
             out[owners[ACROSS]][ACROSS].join(x);
             match l.side {
                 Side::Left => out[owners[UP]][UP].join(y),

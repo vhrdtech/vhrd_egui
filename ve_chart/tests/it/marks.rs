@@ -2,7 +2,8 @@
 
 use ve_chart::{
     Axis, AxisOf, Bins, Canvas, Chart, ChartError, Column, Error, Form, Gap, GapWhy, Grow, Layer,
-    Layout, Look, Mark, Name, Pane, Part, Scale, Series, Shades, Side, Words, Xy, check,
+    Layout, Look, Mark, Name, Pane, Part, Relation, Role, Rule, Scale, Second, Series, Shades,
+    Side, Words, Xy, check, hit,
 };
 
 use crate::charts::{even, lay_out, noise, series, span};
@@ -382,6 +383,85 @@ fn many_coloured_points_are_a_raster() {
         }
     }
     assert!(found);
+}
+
+#[test]
+fn values_past_all_places_stay_numbers() {
+    let far = Bins::new(vec![0.0, 1.0], vec![1.0])
+        .unwrap()
+        .with_base(vec![1e100]);
+    let area = Series::new(vec![0.0, 0.5, 1.0], vec![-1e300, 1e300, f64::MAX]).unwrap();
+    let marks = [
+        Mark::Bars {
+            bins: far.unwrap(),
+            grow: Grow::Up,
+        },
+        Mark::Area(area.clone()),
+        Mark::Line(area),
+    ];
+    for mark in marks {
+        let up = Axis::new("Level", "V").over(span(0.0, 1.0));
+        let chart = Chart::new([Pane::new(
+            Xy::new(Axis::new("Time", "s"), up),
+            [Layer::new("a", mark, Look::series(0).unnamed())],
+        )]);
+        let scene = lay_out(&chart, SIZE);
+        let faults = check(&chart, &scene);
+        let is_place = |f: &ve_chart::Fault| matches!(f, ve_chart::Fault::NotFinite { .. });
+        assert!(!faults.iter().any(is_place), "{faults:?}");
+        ve_chart::svg(&scene, &ve_chart::Palette::PAPER, "");
+        let found = hit(&chart, &scene, [250.0, 100.0], 500.0);
+        assert!(found.is_none_or(|h| h.at.iter().all(|v| v.is_finite())));
+    }
+}
+
+#[test]
+fn a_second_axis_where_floats_end_is_drawn_at_once() {
+    let factor = -5e-324;
+    let across = Axis::new("Time", "s")
+        .scale(Scale::Log)
+        .over(span(0.1, 0.9))
+        .second(Second::new(
+            "Other",
+            "",
+            Relation::Linear { factor, plus: 0.0 },
+        ));
+    let plane = Xy::new(across, Axis::new("Level", "V"));
+    lay_out(&Chart::new([Pane::new(plane, [])]), SIZE);
+}
+
+#[test]
+fn what_lies_over_the_data_makes_no_room_and_comes_last() {
+    let limit = Layer::new("limit", Mark::Rule(Rule::Y(50.0)), Look::role(Role::Quiet));
+    let line = || Mark::Line(series(even(0.0, 1.0, 11), |x| x));
+    let chart = |limit: Layer| {
+        let plane = Xy::new(Axis::new("Time", "s"), Axis::new("Level", "V"));
+        let data = Layer::new("a", line(), Look::series(0));
+        let twin = Layer::new("b", line(), Look::series(1)).over();
+        Chart::new([Pane::new(plane, [data, twin, limit])])
+    };
+    let high = |chart: &Chart| match &lay_out(chart, SIZE).panes()[0].place {
+        ve_chart::Place::Xy { y, .. } => y.span().hi(),
+        _ => unreachable!(),
+    };
+    assert!(high(&chart(limit.clone())) > 50.0);
+    let chart = chart(limit.over());
+    assert!(high(&chart) < 12.0);
+    let scene = lay_out(&chart, SIZE);
+    let at = scene.panes()[0].rect.middle();
+    assert_eq!(hit(&chart, &scene, at, 20.0).unwrap().layer, 0);
+}
+
+#[test]
+fn thousands_of_names_take_no_second() {
+    let names = (0..20_000).map(|i| {
+        let at = [noise(i), noise(i + 7)];
+        Name::new(at, format!("name {i}"))
+    });
+    let chart = one(Mark::Names(names.collect()));
+    let scene = lay_out(&chart, SIZE);
+    assert_eq!(check(&chart, &scene), []);
+    assert!(scene.left_out().len() > 15_000);
 }
 
 #[test]

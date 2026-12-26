@@ -23,8 +23,8 @@ pub struct Hit {
     pub pane: usize,
     /// Its layer.
     pub layer: usize,
-    /// Its row: the point of a series, the bin, the cell counted row by row from the lowest y, the name. `None` for a
-    /// mark without rows.
+    /// Its row: the point of a series, the bin, the cell counted row by row from the lowest y, the name, the level of
+    /// contours. `None` for a mark without rows.
     pub row: Option<usize>,
     /// Its values on the axes of the layer. A bar has the middle of its bin.
     pub values: [f64; 2],
@@ -49,7 +49,7 @@ pub enum Reading {
 }
 
 /// The mark at `px`, or the nearest within `reach` points of it. Points and lines come before the areas under them, and
-/// upper layers before lower ones.
+/// upper layers before lower ones; what lies [over](Layer::over) the data comes last.
 pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit> {
     let pane = scene
         .panes()
@@ -58,9 +58,9 @@ pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit
     let layers = &chart.panes.get(pane)?.layers;
     let mut best: Option<Hit> = None;
     for (layer, l) in layers.iter().enumerate().rev() {
-        // an area under the pointer gives way to a line close by
+        // an area under the pointer gives way to a line close by, and what is over the data to both
         let most = best
-            .filter(|b| !b.is_area(layers))
+            .filter(|b| rank(&layers[b.layer]) == 0)
             .map_or(reach, |b| b.distance);
         let probe = Probe {
             place: &scene.panes()[pane].place,
@@ -71,11 +71,10 @@ pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit
         let Some(found) = probe.nearest(&l.mark, f64::from(most)) else {
             continue;
         };
-        let is_better = best.is_none_or(|b| match (b.is_area(layers), is_area(&l.mark)) {
-            (true, false) => true,
-            (false, true) => false,
-            // the box under the pointer, not one beside it that lies higher
-            (true, true) | (false, false) => found.distance < f64::from(b.distance),
+        let is_better = best.is_none_or(|b| {
+            let ranks = rank(l).cmp(&rank(&layers[b.layer]));
+            // of the same rank the box under the pointer, not one beside it that lies higher
+            ranks.is_lt() || (ranks.is_eq() && found.distance < f64::from(b.distance))
         });
         if is_better {
             best = Some(Hit {
@@ -91,9 +90,12 @@ pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit
     best
 }
 
-impl Hit {
-    fn is_area(&self, layers: &[Layer]) -> bool {
-        layers.get(self.layer).is_some_and(|l| is_area(&l.mark))
+/// Which marks the pointer means first: lines and points, then areas, then what is over the data.
+fn rank(layer: &Layer) -> u8 {
+    if layer.is_over {
+        2
+    } else {
+        u8::from(is_area(&layer.mark))
     }
 }
 

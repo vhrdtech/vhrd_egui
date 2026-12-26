@@ -663,11 +663,18 @@ fn is_square(xy: &Xy, axes: &[Option<&Axis>; 2]) -> bool {
 
 /// The axis of the colours of a pane's first layer that has them, and the values it shows.
 fn heat_of(pane: &Pane) -> Option<(&crate::Axis, Span)> {
-    pane.layers.iter().find_map(|l| match (&l.mark, &l.shades) {
-        (Mark::Cells { cells, .. }, _) => Some(cells.heat()),
-        (_, Some(shades)) => Some(shades.heat()),
-        _ => None,
-    })
+    heats(pane).next()
+}
+
+/// The axes of the colours of a pane's layers, and the values they show.
+pub(crate) fn heats(pane: &Pane) -> impl Iterator<Item = (&crate::Axis, Span)> {
+    pane.layers
+        .iter()
+        .filter_map(|l| match (&l.mark, &l.shades) {
+            (Mark::Cells { cells, .. }, _) => Some(cells.heat()),
+            (_, Some(shades)) => Some(shades.heat()),
+            _ => None,
+        })
 }
 
 /// The second axis of the axis up, which stands at the right unless another one does.

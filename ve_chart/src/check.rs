@@ -140,6 +140,11 @@ pub enum Fault {
         /// Which pane.
         pane: usize,
     },
+    /// Layers whose colours mean different values beside the one bar of their pane.
+    TwoHeats {
+        /// Their pane.
+        pane: usize,
+    },
 }
 
 impl fmt::Display for Fault {
@@ -188,6 +193,9 @@ impl fmt::Display for Fault {
                 "pane {pane}: the name of layer {layer} is neither drawn nor listed"
             ),
             Self::Moved { pane } => write!(f, "pane {pane} moved although only values changed"),
+            Self::TwoHeats { pane } => {
+                write!(f, "pane {pane}: one bar of colours for two scales")
+            }
         }
     }
 }
@@ -203,6 +211,11 @@ pub fn check(chart: &Chart, scene: &Scene) -> Vec<Fault> {
             continue;
         };
         looks(chart, scene, pane, &mut faults);
+        let mut heats = crate::layout::heats(p);
+        let first = heats.next();
+        if heats.any(|heat| Some(heat) != first) {
+            faults.push(Fault::TwoHeats { pane });
+        }
         for (layer, l) in p.layers.iter().enumerate() {
             gaps(
                 scene,
