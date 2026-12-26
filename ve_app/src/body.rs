@@ -17,6 +17,7 @@ use ve_widget::context::Context;
 
 use crate::layout::Side;
 use crate::owners::owner_of;
+use crate::shown::Shown;
 use crate::state::{self, Desk, Desks, Layouts, Page, State, Tree, Widgets};
 use crate::tiles::{self, Behavior, Drawn, Pass, Seat};
 use crate::views::{View, ViewTable, Views};
@@ -183,7 +184,12 @@ impl Body for Tiles<'_> {
         let page = self.page.clone();
         let desk = desk(&mut self.state.desks, self.layouts, self.cx, &page);
         let moves = desk.widgets.moves(self.remote.as_deref());
-        tiles::sync(&mut desk.tree, &desk.widgets, ViewportSlot::MAIN);
+        tiles::sync(
+            &mut desk.tree,
+            &mut desk.shown,
+            &desk.widgets,
+            ViewportSlot::MAIN,
+        );
         let mut picked = Vec::new();
         if free {
             if desk.tree.is_empty() {
@@ -200,7 +206,7 @@ impl Body for Tiles<'_> {
                     bar: crate::tab::BarLook::of(ui),
                     bar_tabs: 0,
                 };
-                tiles::show(&mut desk.tree, &mut pass, ui);
+                tiles::show(&mut desk.tree, &desk.shown, &mut pass, ui);
             }
         }
         let views = &mut *self.views;
@@ -390,11 +396,20 @@ fn os_windows(
     picked: &mut Vec<(SlotId, FrameAction)>,
     opened: &mut Vec<Opened>,
 ) {
-    let Desk { widgets, extra, .. } = desk;
+    let Desk {
+        widgets,
+        extra,
+        shown,
+        ..
+    } = desk;
     let open = widgets.viewports();
     extra.retain(|n, _| open.contains(&ViewportSlot(*n)));
     let closed = widgets.show_viewports(ui.ctx(), title, |widgets, ui, viewport| {
-        window_content(ui, page, widgets, extra, viewport, shared, picked);
+        let trees = Trees {
+            extra: &mut *extra,
+            shown: &mut *shown,
+        };
+        window_content(ui, page, widgets, trees, viewport, shared, picked);
         if let Some((pick, parent, viewport)) = shared.behavior.open_request.take() {
             opened.push(Opened {
                 page: page.clone(),
@@ -419,12 +434,18 @@ pub(crate) fn tree_in<'t>(
     tree.or_insert_with(|| Tree::empty(id()))
 }
 
+/// The tiles of a desk's extra OS windows, and the order the desk's tabs were shown in.
+pub(crate) struct Trees<'t> {
+    pub(crate) extra: &'t mut BTreeMap<u32, Tree>,
+    pub(crate) shown: &'t mut Shown,
+}
+
 /// What fills one extra OS window: the widget alone in it, or its tiles and the widgets floating over them.
 pub(crate) fn window_content(
     ui: &mut Ui,
     page: &Page,
     widgets: &mut Widgets,
-    extra: &mut BTreeMap<u32, Tree>,
+    trees: Trees<'_>,
     viewport: ViewportSlot,
     shared: &mut Shared<'_>,
     picked: &mut Vec<(SlotId, FrameAction)>,
@@ -439,8 +460,9 @@ pub(crate) fn window_content(
         shared.behavior.draw_over(ui);
         return;
     }
+    let Trees { extra, shown } = trees;
     let tree = tree_in(extra, page, shared.behavior.scope.as_deref(), viewport);
-    tiles::sync(tree, widgets, viewport);
+    tiles::sync(tree, shown, widgets, viewport);
     if !tree.is_empty() {
         let mut pass = Pass {
             behavior: &mut *shared.behavior,
@@ -453,7 +475,7 @@ pub(crate) fn window_content(
             bar: crate::tab::BarLook::of(ui),
             bar_tabs: 0,
         };
-        tiles::show(tree, &mut pass, ui);
+        tiles::show(tree, shown, &mut pass, ui);
     }
     let floating = widgets.show_windows(ui, viewport, |ui, slot| {
         tiles::framed(ui, slot, shared.drawn(scope), Seat::Floating)

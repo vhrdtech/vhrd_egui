@@ -575,6 +575,11 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - What was reset is kept and told as in CHR-72. `Widget::replacement` lets any widget put another in its place.
   - Code: `ve_app/src/restore.rs`, `ve_app/src/state.rs`. Tests: `ve_app/tests/ui/restore.rs`, with the storage two
     releases of an app wrote in `ve_app/tests/fixtures/saved/`.
+- ✅ **WID-29 tab-order**: when the open tab of a group leaves, the one shown before it comes to the front.
+  - Closing, popping out, sending to another machine, another OS window, a drag to another tile and `Shell::retain` alike.
+    Without an order the neighbour opens: the next tab to the right, else to the left.
+  - The order is saved with the desk (`shown`), for its other OS windows too. A layout without it opens as before.
+  - Code: `ve_app/src/shown.rs`. Tests: there, `ve_app/tests/ui/shown.rs`, `ve_app/tests/ui/windows.rs`.
 
 ## Dashboard building blocks (`DASH`)
 

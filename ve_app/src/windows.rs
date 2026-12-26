@@ -30,6 +30,7 @@ use crate::at::{self, Ask};
 use crate::body::{self, Shared};
 use crate::grid::{self, Grid, Hands, Wanted};
 use crate::owners::Owners;
+use crate::shown::Shown;
 use crate::state::{self, Desk, Page, Tree};
 use crate::tiles::Behavior;
 use crate::views::{NoViews, ViewTable};
@@ -199,6 +200,8 @@ impl Common {
 pub(crate) struct Part {
     slots: Vec<Value>,
     tree: Option<Value>,
+    /// The order its tabs were shown in.
+    shown: Shown,
     /// How large its tiles are drawn, which nothing saves.
     sizes: BTreeMap<SlotId, egui::Vec2>,
 }
@@ -207,8 +210,8 @@ pub(crate) struct Part {
 #[derive(Default)]
 struct Room {
     handle: Option<WindowHandle>,
-    /// The tiles the window starts with.
-    tree: Option<Tree>,
+    /// The tiles the window starts with, and the order the desk's tabs were shown in.
+    tiles: Option<(Tree, Shown)>,
     /// What it told last, and how often it did.
     part: Part,
     told: u64,
@@ -345,7 +348,10 @@ impl MainShare {
             })))
         });
         for viewport in open {
-            share.0.open(viewport, desk.extra.remove(&viewport.0));
+            let tree = desk.extra.remove(&viewport.0);
+            share
+                .0
+                .open(viewport, tree.map(|tree| (tree, desk.shown.clone())));
         }
         desk.extra.clear();
     }
@@ -515,6 +521,7 @@ impl MainShare {
             if let Some(tree) = &room.part.tree {
                 desk["extra"][n.to_string()] = tree.clone();
             }
+            room.part.shown.add_to(desk)?;
         }
         slots.sort_by_key(|s| s["id"].as_u64());
         desk["widgets"]["slots"] = Value::Array(slots);
@@ -542,9 +549,13 @@ impl Part {
     fn of(desk: &Desk, viewport: ViewportSlot) -> Result<Self, serde_json::Error> {
         let slots = desk.widgets.iter().map(serde_json::to_value);
         let tree = desk.extra.get(&viewport.0).map(serde_json::to_value);
+        let mut shown = desk.shown.clone();
+        // Before its first pass it still has the whole desk's.
+        shown.retain(|id| desk.widgets.get(id).is_some());
         Ok(Self {
             slots: slots.collect::<Result<_, _>>()?,
             tree: tree.transpose()?,
+            shown,
             sizes: grid::sizes(&desk.widgets, desk.extra.get(&viewport.0), viewport),
         })
     }
@@ -556,6 +567,7 @@ impl Part {
         if let Some(tree) = &self.tree {
             desk["extra"][n.to_string()] = tree.clone();
         }
+        self.shown.add_to(&mut desk)?;
         serde_json::from_value(desk)
     }
 }
@@ -625,14 +637,14 @@ impl DeskShare {
     }
 
     /// Opens the window `viewport`, with the tiles it had.
-    fn open(&self, viewport: ViewportSlot, tree: Option<Tree>) {
+    fn open(&self, viewport: ViewportSlot, tiles: Option<(Tree, Shown)>) {
         /// Each opening has a key of its own: a number is used again while its last window still closes.
         static OPENED: AtomicU64 = AtomicU64::new(0);
         let key = WindowKey::new(("ve_app::desk", OPENED.fetch_add(1, Ordering::Relaxed)));
         let title = {
             let mut rooms = lock(&self.0.rooms);
             let room = Room {
-                tree,
+                tiles,
                 ..Room::default()
             };
             rooms.by_number.insert(viewport.0, room);
@@ -704,11 +716,14 @@ impl DeskWindow {
         let mut desk = Desk::empty();
         desk.widgets = share.0.docks.dock(here);
         desk.serial = share.0.serial;
-        let tree = lock(&share.0.rooms)
+        let tiles = lock(&share.0.rooms)
             .by_number
             .get_mut(&here.0)
-            .and_then(|r| r.tree.take());
-        desk.extra.extend(tree.map(|t| (here.0, t)));
+            .and_then(|r| r.tiles.take());
+        if let Some((tree, shown)) = tiles {
+            desk.extra.insert(here.0, tree);
+            desk.shown = shown;
+        }
         Self {
             share,
             here,
@@ -1018,6 +1033,9 @@ impl DeskWindow {
         if let Some(tree) = &self.told.tree {
             desk["extra"][self.here.0.to_string()] = tree.clone();
         }
+        if let Err(e) = self.told.shown.add_to(desk) {
+            log::warn!("ve_app: the order of a window's tabs is not saved: {e}");
+        }
     }
 
     fn draw(&mut self, ui: &mut Ui) -> Vec<(SlotId, FrameAction)> {
@@ -1035,12 +1053,17 @@ impl DeskWindow {
             desk: self.desk.serial,
         };
         let page = &self.share.0.page;
-        let Desk { widgets, extra, .. } = &mut self.desk;
+        let Desk {
+            widgets,
+            extra,
+            shown,
+            ..
+        } = &mut self.desk;
         body::window_content(
             ui,
             page,
             widgets,
-            extra,
+            body::Trees { extra, shown },
             self.here,
             &mut shared,
             &mut picked,

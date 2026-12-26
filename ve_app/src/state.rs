@@ -15,6 +15,7 @@ use ve_widget::Widget;
 use crate::grid::Wanted;
 use crate::layout::Layout;
 use crate::restore::{self, Reader};
+use crate::shown::Shown;
 use crate::windows::{Copy, MainShare};
 
 /// Storage key of the widgets and tiles. JSON, not eframe's RON: typetag's internally tagged
@@ -124,6 +125,9 @@ pub(crate) struct Desk {
     /// The tiles of each extra OS window with a grid, by its `ViewportSlot` number.
     #[serde(default)]
     pub(crate) extra: BTreeMap<u32, Tree>,
+    /// The order its tabs were shown in, in all its windows (WID-29).
+    #[serde(default, skip_serializing_if = "Shown::is_empty")]
+    pub(crate) shown: Shown,
     /// What the desk shares with its other OS windows, each of which has its own widgets and tiles.
     #[serde(skip)]
     pub(crate) share: Option<MainShare>,
@@ -154,6 +158,7 @@ impl Desk {
             widgets,
             tree,
             extra: BTreeMap::new(),
+            shown: Shown::default(),
             share: None,
             copies: BTreeMap::new(),
             wanted: None,
@@ -169,6 +174,7 @@ impl Desk {
             widgets: Widgets::new(),
             tree: Tree::empty("ve_app_no_tiles"),
             extra: BTreeMap::new(),
+            shown: Shown::default(),
             share: None,
             copies: BTreeMap::new(),
             wanted: None,

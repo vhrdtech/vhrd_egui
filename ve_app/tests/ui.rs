@@ -76,6 +76,10 @@ mod restore;
 #[path = "ui/scope.rs"]
 mod scope;
 
+/// The tab shown before, when the open one leaves (WID-29).
+#[path = "ui/shown.rs"]
+mod shown;
+
 /// The other OS windows as apps of their own (WID-24).
 #[path = "ui/windows.rs"]
 mod windows;

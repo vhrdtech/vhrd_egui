@@ -16,7 +16,7 @@ use ve_native::{WindowApp, WindowFrame};
 
 /// Fills its tile with its name, and counts what the shell called.
 #[derive(Serialize, Deserialize)]
-struct Pad {
+pub(crate) struct Pad {
     name: String,
     /// The score the test last set, taken over by its logic: a change of what is saved, not of the title.
     #[serde(default)]
@@ -37,7 +37,7 @@ struct Calls {
     closes: AtomicU32,
 }
 
-fn pad(name: &str) -> Box<Pad> {
+pub(crate) fn pad(name: &str) -> Box<Pad> {
     Box::new(Pad {
         name: name.to_owned(),
         score: 0,
@@ -624,6 +624,38 @@ fn a_reset_layout_keeps_what_asks_first() {
     bench.h.run();
     bench.reset_layout();
     assert_eq!(bench.pads(), left[2..], "nothing asks: the default layout");
+}
+
+/// A window that runs by itself keeps the order its tabs were shown in, through a restart too (WID-29).
+#[test]
+fn a_tab_closed_in_another_window_shows_the_one_before_it() {
+    let mut bench = Bench::new(None);
+    let away = bench.send_one_away();
+    for name in ["one", "two"] {
+        let opened = bench
+            .shell
+            .borrow_mut()
+            .open_widget_at(pad(name), is_named(&away), At::Tab);
+        assert!(opened.is_ok());
+        bench.h.run();
+    }
+    for name in ["one", "two", away.as_str()] {
+        assert!(
+            bench
+                .shell
+                .borrow_mut()
+                .reveal_widget(is_named(name))
+                .is_some()
+        );
+        bench.h.run();
+        assert!(bench.is_shown(name));
+    }
+    let saved = bench.save();
+    for mut bench in [bench, Bench::new(Some(saved))] {
+        assert!(bench.is_shown(&away));
+        bench.close_tab(&away);
+        assert!(bench.is_shown("two") && !bench.is_shown("one"));
+    }
 }
 
 /// Sending takes a widget away too (WID-25).

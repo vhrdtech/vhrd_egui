@@ -9,6 +9,7 @@ use egui::Vec2;
 use egui_tiles::{Container, Linear, LinearDir, Tabs, Tile, TileId, Tiles};
 use ve_frame::{Applied, Placement, SlotId, ViewportSlot};
 
+use crate::shown::Shown;
 use crate::state::{Desk, Tree, Widgets};
 use crate::{body, nest, tiles};
 
@@ -150,12 +151,18 @@ pub(crate) fn read(desk: &Desk) -> Vec<Grid> {
     let mut grids = vec![read_window(
         &desk.widgets,
         Some(&desk.tree),
+        &desk.shown,
         ViewportSlot::MAIN,
     )];
     if desk.share.is_some() {
         for (n, copy) in &desk.copies {
             let window = ViewportSlot(*n);
-            let mut grid = read_window(&copy.desk.widgets, copy.desk.extra.get(n), window);
+            let mut grid = read_window(
+                &copy.desk.widgets,
+                copy.desk.extra.get(n),
+                &copy.desk.shown,
+                window,
+            );
             grid.sizes.clone_from(&copy.sizes);
             grids.push(grid);
         }
@@ -165,7 +172,9 @@ pub(crate) fn read(desk: &Desk) -> Vec<Grid> {
             .viewports()
             .into_iter()
             .filter(|v| !v.is_main());
-        grids.extend(others.map(|v| read_window(&desk.widgets, desk.extra.get(&v.0), v)));
+        grids.extend(
+            others.map(|v| read_window(&desk.widgets, desk.extra.get(&v.0), &desk.shown, v)),
+        );
     }
     // One that moves is in the last word of two windows for a moment.
     let mut seen = BTreeSet::new();
@@ -185,12 +194,17 @@ pub(crate) fn read(desk: &Desk) -> Vec<Grid> {
     grids
 }
 
-fn read_window(widgets: &Widgets, tree: Option<&Tree>, window: ViewportSlot) -> Grid {
+fn read_window(
+    widgets: &Widgets,
+    tree: Option<&Tree>,
+    shown: &Shown,
+    window: ViewportSlot,
+) -> Grid {
     let alone = widgets.alone_in(window);
     let root = match alone {
         Some(_) => None,
         None => {
-            let tree = whole(widgets, tree, window);
+            let tree = whole(widgets, tree, shown, window);
             tree.root().and_then(|root| node(&tree.tiles, root))
         }
     };
@@ -204,11 +218,11 @@ fn read_window(widgets: &Widgets, tree: Option<&Tree>, window: ViewportSlot) -> 
 }
 
 /// `tree` as its window draws it next: with a tile for each widget there, its splits out of its tabs.
-fn whole(widgets: &Widgets, tree: Option<&Tree>, window: ViewportSlot) -> Tree {
+fn whole(widgets: &Widgets, tree: Option<&Tree>, shown: &Shown, window: ViewportSlot) -> Tree {
     let mut tree = tree
         .cloned()
         .unwrap_or_else(|| Tree::empty("ve_app::grid::none"));
-    tiles::sync(&mut tree, widgets, window);
+    tiles::sync(&mut tree, &mut shown.clone(), widgets, window);
     nest::flatten(&mut tree, None);
     tree
 }
