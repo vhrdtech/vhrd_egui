@@ -4185,7 +4185,11 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   axis, bars on bars, many boxes in one layer, points and circles coloured by a value.
 - 📋 **CHART-5 analog-kinds**: loops as Bode plots with their margins, steps with rise, overshoot and settling.
 - 📋 **CHART-6 timing-kinds**: edge timing, eyes with a mask, bathtubs.
-- 📋 **CHART-7 radio-kinds**: Smith charts with circles, S-parameters, constellations with their error.
+- ✅ **CHART-7 radio-kinds**: `ve_chart_kinds::radio`: the Smith chart with circles of standing wave ratio, noise, gain and
+  stability (`smith.rs`, the formulas in `twoport.rs`), S-parameters with markers (`sweep.rs`, `network.rs`), the
+  constellation with the faults behind its error (`constellation.rs`), the spectral mask with its margin (`mask.rs`), and
+  a Touchstone reader for versions 1 and 2 without chart types (`touchstone.rs`, fuzz target `touchstone`). Tested
+  against published examples, named in `tests/it/radio/`.
 - 📋 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
 
 ## Terminal (`TERM`)
