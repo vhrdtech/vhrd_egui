@@ -115,6 +115,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_widget`: `Widget::replacement` lets a widget put another one in its place (WID-28).
 - `ve_native`: a state file cut short loses only its damaged entries; the file of the last start fills them (PLT-28).
 - `ve_chart_kinds::timing`: edge timing with jitter, eyes with a mask, bathtubs with the extrapolated part apart (CHART-6).
+- `ve_chart_kinds`: fits with residuals, calibration lines, gamma spectra and decay curves, read with their errors (CHART-8).
 
 ### Changed
 
