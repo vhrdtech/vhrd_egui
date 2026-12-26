@@ -1,0 +1,16 @@
+[Version] 2.0
+# MHz S RI R 50
+[Number of Ports] 4
+[Number of Frequencies] 1
+[Mixed-Mode Order] D2,3 C2,3
+S1 S4
+[Begin Information]
+[Manufacturer] nobody
+anything at all 1 2 3
+[End Information]
+[Network Data]
+100 1 0 2 0 3 0 4 0
+5 0 6 0 7 0 8 0
+9 0 10 0 11 0 12 0
+13 0 14 0 15 0 16 0
+[End]

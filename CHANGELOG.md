@@ -120,6 +120,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_native`: a state file cut short loses only its damaged entries; the file of the last start fills them (PLT-28).
 - `ve_chart_kinds::timing`: edge timing with jitter, eyes with a mask, bathtubs with the extrapolated part apart (CHART-6).
 - `ve_chart_kinds`: fits with residuals, calibration lines, gamma spectra and decay curves, read with their errors (CHART-8).
+- `ve_chart_kinds::radio`: Smith charts with circles, S-parameters, constellations and spectral masks; reads Touchstone files (CHART-7).
 
 ### Changed
 

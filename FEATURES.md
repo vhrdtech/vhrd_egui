@@ -4207,7 +4207,11 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - `Value` (`value.rs`): a number with its standard error, for all kinds.
   - Missing: a clock recovery that follows slow wander, as a receiver's loop does.
   - Code: `ve_chart_kinds/src/timing/`. Tests: there, `ve_chart_kinds/tests/it/timing.rs` (jitter put in, pictures).
-- 📋 **CHART-7 radio-kinds**: Smith charts with circles, S-parameters, constellations with their error.
+- ✅ **CHART-7 radio-kinds**: `ve_chart_kinds::radio`: the Smith chart with circles of standing wave ratio, noise, gain and
+  stability (`smith.rs`, the formulas in `twoport.rs`), S-parameters with markers (`sweep.rs`, `network.rs`), the
+  constellation with the faults behind its error (`constellation.rs`), the spectral mask with its margin (`mask.rs`), and
+  a Touchstone reader for versions 1 and 2 without chart types (`touchstone.rs`, fuzz target `touchstone`). Tested
+  against published examples, named in `tests/it/radio/`.
 - 🚧 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
   - Fit with residuals (`Fit`): line, polynomial, decay, saturation, power, Gaussian, Lorentzian; errors unknown, given or
     of counts; a 95 % band, chi-square or scatter. Checked against the certified values of NIST.

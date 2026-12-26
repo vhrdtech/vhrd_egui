@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="320" viewBox="0 0 420 320" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>radio_sweep_wide_step</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="358" height="112"/></clipPath>
+<clipPath id="p1"><rect x="55" y="164" width="358" height="111"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="420" height="320" fill="#ffffff"/>
+<path d="M58.25 23L58.25 135M84.29 23L84.29 135M97.31 23L97.31 135M110.33 23L110.33 135M123.35 23L123.35 135M149.38 23L149.38 135M162.4 23L162.4 135M175.42 23L175.42 135M188.44 23L188.44 135M214.47 23L214.47 135M227.49 23L227.49 135M240.51 23L240.51 135M253.53 23L253.53 135M279.56 23L279.56 135M292.58 23L292.58 135M305.6 23L305.6 135M318.62 23L318.62 135M344.65 23L344.65 135M357.67 23L357.67 135M370.69 23L370.69 135M383.71 23L383.71 135M409.75 23L409.75 135M55 125.67L413 125.67M55 116.33L413 116.33M55 107L413 107M55 97.67L413 97.67M55 88.33L413 88.33M55 69.67L413 69.67M55 60.33L413 60.33M55 51L413 51M55 41.67L413 41.67M55 32.33L413 32.33" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M71.27 23L71.27 135M136.36 23L136.36 135M201.45 23L201.45 135M266.55 23L266.55 135M331.64 23L331.64 135M396.73 23L396.73 135M55 135L413 135M55 23L413 23" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 79L413 79" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L413 23L413 135L55 135L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="20.2" y="139.2" font-size="12" textLength="28.8" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−180</text>
+<text x="41.8" y="83.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="27.4" y="27.2" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">180</text>
+<text x="55" y="19.1" font-size="12" textLength="46.56" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Phase, °</text>
+<path d="M58.25 164L58.25 275M84.29 164L84.29 275M97.31 164L97.31 275M110.33 164L110.33 275M123.35 164L123.35 275M149.38 164L149.38 275M162.4 164L162.4 275M175.42 164L175.42 275M188.44 164L188.44 275M214.47 164L214.47 275M227.49 164L227.49 275M240.51 164L240.51 275M253.53 164L253.53 275M279.56 164L279.56 275M292.58 164L292.58 275M305.6 164L305.6 275M318.62 164L318.62 275M344.65 164L344.65 275M357.67 164L357.67 275M370.69 164L370.69 275M383.71 164L383.71 275M409.75 164L409.75 275M55 269.95L413 269.95M55 260.87L413 260.87M55 242.71L413 242.71M55 233.63L413 233.63M55 224.55L413 224.55M55 206.38L413 206.38M55 197.3L413 197.3M55 188.22L413 188.22M55 170.05L413 170.05" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M71.27 164L71.27 275M136.36 164L136.36 275M201.45 164L201.45 275M266.55 164L266.55 275M331.64 164L331.64 275M396.73 164L396.73 275M55 251.79L413 251.79M55 215.46L413 215.46M55 179.14L413 179.14" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 164L413 164L413 275L55 275L55 164" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="34.6" y="255.99" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">26</text>
+<text x="34.6" y="219.66" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">28</text>
+<text x="34.6" y="183.34" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">30</text>
+<text x="55" y="160.1" font-size="12" textLength="87.12" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Group delay, ps</text>
+<text x="67.67" y="292.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1</text>
+<text x="132.76" y="292.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2</text>
+<text x="197.85" y="292.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">3</text>
+<text x="262.95" y="292.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">4</text>
+<text x="328.04" y="292.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">5</text>
+<text x="393.13" y="292.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">6</text>
+<text x="323.24" y="308.5" font-size="12" textLength="89.76" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Frequency, GHz</text>
+<g clip-path="url(#p0)">
+<path d="M201.45 23L201.45 135" fill="none" stroke="#76767a" stroke-width="1" stroke-linejoin="round"/>
+<path d="M331.64 23L331.64 135" fill="none" stroke="#76767a" stroke-width="1" stroke-linejoin="round"/>
+<path d="M71.27 79L136.36 82.11L201.45 85.22L266.55 116.33L331.64 119.44L396.73 122.56" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M198.95 85.22a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM329.14 119.44a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="none" stroke="#3a3a3c" stroke-width="1.3"/>
+</g>
+<g clip-path="url(#p1)">
+<path d="M201.45 164L201.45 275" fill="none" stroke="#76767a" stroke-width="1" stroke-linejoin="round"/>
+<path d="M331.64 164L331.64 275" fill="none" stroke="#76767a" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<rect x="136.36" y="164" width="195.27" height="111" fill="url(#nt)" opacity="0.6"/>
+<g clip-path="url(#p1)">
+<path d="M71.27 219.5L136.36 219.5" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M331.64 219.5L396.73 219.5" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M329.14 219.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="none" stroke="#3a3a3c" stroke-width="1.3"/>
+</g>
+<text x="206.45" y="77.9" font-size="12" textLength="29.64" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">−20 °</text>
+<text x="336.64" y="112.12" font-size="12" textLength="36.84" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">−130 °</text>
+<text x="336.64" y="212.18" font-size="12" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">27.8 ps</text>
+<text x="110.88" y="197.78" font-size="12" textLength="246.24" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">the frequencies are too far apart for a delay</text>
+<path d="M234 219.5L234 199.58" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
+<text x="184.59" y="52.2" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">3 GHz</text>
+<text x="314.78" y="52.2" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">5 GHz</text>
+<text x="125.08" y="74.81" font-size="12" textLength="22.56" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21</text>
+<text x="125.08" y="212.2" font-size="12" textLength="22.56" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21</text>
+</svg>
