@@ -528,11 +528,12 @@ impl Bench {
         calls
     }
 
-    /// Presses the close button in the tab of the pad `name`.
+    /// Presses the close button in the tab of the pad `name`. Steps, not a run to rest: the tab's tooltip takes the
+    /// frames of a run, and another window may tell what is in it right after.
     fn close_tab(&mut self, name: &str) {
         let tab = self.h.get_by_label(name).rect();
         self.h.hover_at(tab.center());
-        self.h.run();
+        self.h.run_steps(4);
         let close = self
             .h
             .query_all_by_label("Close")
@@ -541,7 +542,7 @@ impl Bench {
             .expect("the tab's close button");
         self.h.drag_at(close);
         self.h.drop_at(close);
-        self.h.run();
+        self.h.run_steps(4);
     }
 }
 
