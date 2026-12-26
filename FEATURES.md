@@ -4186,7 +4186,18 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
 - 📋 **CHART-5 analog-kinds**: loops as Bode plots with their margins, steps with rise, overshoot and settling.
 - 📋 **CHART-6 timing-kinds**: edge timing, eyes with a mask, bathtubs.
 - 📋 **CHART-7 radio-kinds**: Smith charts with circles, S-parameters, constellations with their error.
-- 📋 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
+- 🚧 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
+  - Fit with residuals (`Fit`): line, polynomial, decay, saturation, power, Gaussian, Lorentzian; errors unknown, given or
+    of counts; a 95 % band, chi-square or scatter. Checked against the certified values of NIST.
+  - Calibration line (`Calibration`): detection and quantification limits, unknowns read back with their error.
+  - Gamma spectrum (`Gamma`): energy scale, net area over its background, position and width of each line, or the
+    detection limit.
+  - Decay curve (`Decay`): half-life with its error, dead time, background, decay within a count.
+  - A reading that the data do not allow says why, in the chart too. `notes()` gives equation, values and assumptions as
+    text.
+  - Missing: box with points, distribution and normal plot; optical spectra, chromatogram, mass spectrum, cyclic
+    voltammogram, impedance of a cell, diffraction; calibration with weights; `notes()` under the chart itself.
+  - Code: `ve_chart_kinds/src/science/`. Tests: `ve_chart_kinds/tests/it/science.rs`.
 
 ## Terminal (`TERM`)
 
