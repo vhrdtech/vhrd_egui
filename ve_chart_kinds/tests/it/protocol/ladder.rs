@@ -123,6 +123,10 @@ fn every_arrow_leads_to_its_message() {
     }
     // those at an edge have one arrow over all others, those between have two
     assert_eq!(arrows, 2 + 2 + 1 + 1);
+    // a dot at each partner that an arrow passes: one of the first and the second message, two of
+    // the third, none of the one that went wrong
+    let heard = layers.iter().position(|l| l.name == "heard").unwrap();
+    assert_eq!(reading.rows[heard], [0, 1, 2, 2]);
     let waits: Vec<_> = reading.answers.iter().map(|a| a.wait.unwrap()).collect();
     near(waits[0], 0.8 * MS, 1e-9);
     near(waits[1], 1.2 * MS, 1e-9);

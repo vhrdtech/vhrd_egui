@@ -410,6 +410,21 @@ impl Ladder {
         ends.map(move |to| [[from as f64, start], [to as f64, end]])
     }
 
+    /// Where an arrow of a message to all passes a partner between its ends, who gets it
+    /// too; nowhere for one that went wrong.
+    fn passed(&self, message: &Message, [from, to]: [[f64; 2]; 2]) -> Vec<[f64; 2]> {
+        if message.to != To::All || message.fault.is_some() {
+            return Vec::new();
+        }
+        let between = (0..self.partners.len()).map(|p| p as f64);
+        let between = between.filter(|p| from[0].min(to[0]) < *p && *p < from[0].max(to[0]));
+        let on_arrow = |p: f64| {
+            let part = (p - from[0]) / (to[0] - from[0]);
+            [p, from[1] + part * (to[1] - from[1])]
+        };
+        between.map(on_arrow).collect()
+    }
+
     fn layers(&self, reading: &LadderReading) -> Result<Drawn, ProtocolError> {
         let mut drawn = Drawn::default();
         self.waits(reading, &mut drawn);
@@ -433,6 +448,13 @@ impl Ladder {
             let (rows, arrows) = all.unzip();
             drawn.add("messages", Mark::Arrows(arrows), look, rows);
         }
+        let heard = self.messages.iter().enumerate().flat_map(|(row, m)| {
+            let points = self.arrows(m).flat_map(|arrow| self.passed(m, arrow));
+            points.map(move |at| (row, at))
+        });
+        let (rows, heard): (Vec<_>, Vec<_>) = heard.unzip();
+        let look = Look::series(0).symbol(Symbol::Dot).size(5.0);
+        drawn.add("heard", Mark::Points(points(&heard)?), look, rows);
         let crosses = of(Kind::Fault).flat_map(|(row, m)| self.arrows(m).map(move |a| (row, a[1])));
         let (rows, ends): (Vec<_>, Vec<_>) = crosses.unzip();
         let look = Look::role(Role::Fault).symbol(Symbol::Cross).size(9.0);
