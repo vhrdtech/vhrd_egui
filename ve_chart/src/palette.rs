@@ -1,6 +1,8 @@
 //! Colours for the meanings of a scene, for a picture without a theme: paper, light and dark. An app has its own from
 //! its theme.
 
+use std::borrow::Cow;
+
 use crate::chart::Role;
 use crate::scene::Ink;
 use crate::ticks::Weight;
@@ -31,8 +33,8 @@ pub struct Palette {
     pub warning: Rgb,
     /// Wrong.
     pub fault: Rgb,
-    /// From the faintest value to the strongest.
-    pub heat: [Rgb; 6],
+    /// From the faintest value to the strongest, evenly; two at least.
+    pub heat: Cow<'static, [Rgb]>,
 }
 
 const fn hex(v: u32) -> Rgb {
@@ -58,14 +60,14 @@ impl Palette {
         busy: hex(0x25_6b_b1),
         warning: hex(0x77_54_03),
         fault: hex(0xa9_04_3e),
-        heat: [
+        heat: Cow::Borrowed(&[
             hex(0xf6_f6_f6),
             hex(0xfc_c5_c0),
             hex(0xf7_68_a1),
             hex(0xae_01_7e),
             hex(0x49_00_6a),
             hex(0x1d_00_30),
-        ],
+        ]),
     };
 
     /// Dark on white, for print.
@@ -93,14 +95,14 @@ impl Palette {
         busy: hex(0x70_af_f4),
         warning: hex(0xe4_a4_09),
         fault: hex(0xff_6d_87),
-        heat: [
+        heat: Cow::Borrowed(&[
             hex(0x0f_0f_10),
             hex(0x3b_0f_70),
             hex(0x8c_29_81),
             hex(0xde_49_68),
             hex(0xfe_9f_6d),
             hex(0xfc_fd_bf),
-        ],
+        ]),
     };
 
     /// The colour of `ink`.
@@ -130,6 +132,9 @@ impl Palette {
 
     /// The colour of a strength from 1 to 255.
     pub fn heat_at(&self, strength: u8) -> Rgb {
+        if self.heat.len() < 2 {
+            return self.heat.first().copied().unwrap_or(self.text);
+        }
         let at = f32::from(strength.saturating_sub(1)) / 254.0 * (self.heat.len() - 1) as f32;
         let i = (at.floor() as usize).min(self.heat.len() - 2);
         let t = at - i as f32;

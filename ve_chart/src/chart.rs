@@ -209,6 +209,8 @@ pub struct Axis {
     pub second: Option<Second>,
     /// The names of an axis on [`Scale::Names`], the first at 0.
     pub names: Vec<String>,
+    /// Where the names stand, rising, one for each; empty where they stand at 0, 1, 2 and on.
+    pub names_at: Vec<f64>,
     /// Stretches drawn short, each marked with its length: pauses of a time axis.
     pub folds: Option<Folds>,
 }
@@ -235,6 +237,35 @@ impl Axis {
             names: names.into_iter().map(Into::into).collect(),
             ..Self::default()
         }
+    }
+
+    /// The axis of `title` with a name here and there: rows of a long table, of which some were read. Its values need a
+    /// range of their own, [`Self::over`]. The places rise; one that does not is left out with its name.
+    pub fn of_names_at(
+        title: impl Into<String>,
+        names: impl IntoIterator<Item = (f64, impl Into<String>)>,
+    ) -> Self {
+        let mut axis = Self::of_names(title, Vec::<String>::new());
+        for (at, name) in names {
+            if at.is_finite() && axis.names_at.last().is_none_or(|last| *last < at) {
+                axis.names_at.push(at);
+                axis.names.push(name.into());
+            }
+        }
+        axis
+    }
+
+    /// The name at the whole value nearest to `value`.
+    pub(crate) fn name_at(&self, value: f64) -> Option<&str> {
+        let row = value.round();
+        let i = if self.names_at.is_empty() {
+            (row >= 0.0 && row < self.names.len() as f64).then_some(row as usize)?
+        } else {
+            self.names_at
+                .binary_search_by(|at| at.total_cmp(&row))
+                .ok()?
+        };
+        self.names.get(i).map(String::as_str)
     }
 
     /// With `folds` drawn short. Only [`Scale::Linear`] and [`Scale::Time`] can fold.
@@ -435,6 +466,8 @@ pub struct Layer {
     /// Whether it lies over the data without being any: the axes do not make room for it, and the pointer means it
     /// last.
     pub is_over: bool,
+    /// Whether a person can move it, where a widget shows it: a cursor or a limit. Only a [`Mark::Rule`] moves.
+    pub is_movable: bool,
 }
 
 impl Layer {
@@ -448,6 +481,7 @@ impl Layer {
             lift: 0.0,
             shades: None,
             is_over: false,
+            is_movable: false,
         }
     }
 
@@ -456,6 +490,13 @@ impl Layer {
     #[must_use]
     pub fn over(mut self) -> Self {
         self.is_over = true;
+        self
+    }
+
+    /// For a person to move: a cursor or a limit, a [`Mark::Rule`]. The widget tells where to; the app moves it.
+    #[must_use]
+    pub fn movable(mut self) -> Self {
+        self.is_movable = true;
         self
     }
 
@@ -617,6 +658,8 @@ pub struct Look {
     pub size: f32,
     /// Whether the layer's name stands at it.
     pub named: bool,
+    /// Whether a line has its symbol here and there, so that lines are told apart without their colour or a name.
+    pub marked: bool,
 }
 
 impl Look {
@@ -630,6 +673,7 @@ impl Look {
             width: 1.5,
             size: 5.0,
             named: true,
+            marked: false,
         }
     }
 
@@ -659,6 +703,13 @@ impl Look {
     #[must_use]
     pub fn width(mut self, width: f32) -> Self {
         self.width = width;
+        self
+    }
+
+    /// With its symbol here and there along a line.
+    #[must_use]
+    pub fn marked(mut self) -> Self {
+        self.marked = true;
         self
     }
 

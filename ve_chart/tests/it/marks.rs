@@ -474,3 +474,90 @@ fn an_axis_of_too_many_names_tells_some_whole() {
         assert_eq!(check(&chart, &scene), [], "{width}");
     }
 }
+
+/// The symbols of a layer.
+fn symbols(scene: &ve_chart::Scene, layer: usize) -> Vec<[f32; 2]> {
+    let of = |s: &&ve_chart::Shape| s.part == ve_chart::Part::Layer(layer);
+    let all = scene
+        .shapes()
+        .iter()
+        .filter(of)
+        .filter_map(|s| match s.form {
+            ve_chart::Form::Symbols { points, .. } => Some(scene.points(points).to_vec()),
+            _ => None,
+        });
+    all.flatten().collect()
+}
+
+#[test]
+fn marked_lines_on_each_other_have_their_symbols_apart() {
+    use ve_chart::{
+        Axis, Canvas, Chart, Column, Layer, Layout, Look, Mark, Pane, Series, Words, Xy,
+    };
+    let x: Column = (0..100_000).map(f64::from).collect();
+    let back: Column = (0..500)
+        .map(|i| 5e4 + 4e4 * libm::cos(f64::from(i) * 0.02))
+        .collect();
+    let flat = |x: Column| {
+        let y = vec![1.0; x.len()];
+        Mark::Line(Series::new(x, y).unwrap())
+    };
+    let layer = |mark, n| Layer::new(format!("{n}"), mark, Look::series(n).marked());
+    let layers = [
+        layer(flat(x.clone()), 0),
+        layer(flat(x), 1),
+        layer(flat(back), 2),
+    ];
+    let plane = Xy::new(Axis::new("x", ""), Axis::new("y", ""));
+    let chart = Chart::new([Pane::new(plane, layers)]);
+    let words = Words::default();
+    let mut layout = Layout::new();
+    let scene = layout
+        .update(&chart, &Canvas::new([700.0, 300.0], &words))
+        .unwrap();
+    let all = [0, 1, 2].map(|layer| symbols(scene, layer));
+    for symbols in &all {
+        assert!((3..=40).contains(&symbols.len()), "{}", symbols.len());
+    }
+    let apart = |a: &[f32; 2], b: &[f32; 2]| (a[0] - b[0]).abs() > 10.0;
+    assert!(all[0].iter().all(|a| all[1].iter().all(|b| apart(a, b))));
+}
+
+#[test]
+fn close_errors_are_one_from_the_lowest_to_the_highest() {
+    use ve_chart::{
+        Axis, Canvas, Chart, Column, Error, Layer, Layout, Look, Mark, Pane, Series, Words, Xy,
+    };
+    let y: Column = (0..2_000)
+        .map(|i| if i == 1_000 { 5.0 } else { 0.0 })
+        .collect();
+    let x: Column = (0..2_000).map(f64::from).collect();
+    let series = Series::new(x, y)
+        .unwrap()
+        .measured(Error::Same(1.0))
+        .unwrap();
+    let plane = Xy::new(Axis::new("x", ""), Axis::new("y", ""));
+    let layer = Layer::new("a", Mark::Points(series), Look::series(0));
+    let chart = Chart::new([Pane::new(plane, [layer])]);
+    let words = Words::default();
+    let mut layout = Layout::new();
+    let scene = layout
+        .update(&chart, &Canvas::new([700.0, 300.0], &words))
+        .unwrap();
+    let place = &scene.panes()[0].place;
+    let up = |v: f64| place.px(ve_chart::Side::Left, [0.0, v]).unwrap()[1] as f32;
+    let errors = scene.shapes().iter().find_map(|s| match s.form {
+        ve_chart::Form::Segments { points, stroke }
+            if stroke.width == 1.0 && s.part == ve_chart::Part::Layer(0) =>
+        {
+            Some(scene.points(points))
+        }
+        _ => None,
+    });
+    let bars: Vec<_> = errors.unwrap().as_chunks::<2>().0.to_vec();
+    assert!((100..=300).contains(&bars.len()), "{}", bars.len());
+    let tall = |[a, b]: &&[[f32; 2]; 2]| {
+        (a[1].min(b[1]) - up(6.0)).abs() < 0.5 && (a[1].max(b[1]) - up(-1.0)).abs() < 0.5
+    };
+    assert_eq!(bars.iter().filter(tall).count(), 1);
+}

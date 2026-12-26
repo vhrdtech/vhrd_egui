@@ -53,6 +53,9 @@ impl AxisSide {
 pub struct View {
     /// Whether the fine lines show; `None` as the chart says.
     pub fine_lines: Option<bool>,
+    /// Whether a person may zoom out and move past the ends of an axis: room beside the data. A folded axis stays
+    /// within its ends.
+    pub is_open: bool,
     /// By the pane that owns the axis.
     parts: Vec<(usize, AxisSide, Span)>,
 }
@@ -61,8 +64,18 @@ impl View {
     /// The whole chart.
     pub const WHOLE: &'static Self = &Self {
         fine_lines: None,
+        is_open: false,
         parts: Vec::new(),
     };
+
+    /// The whole chart, with [`Self::is_open`].
+    pub const fn open() -> Self {
+        Self {
+            fine_lines: None,
+            is_open: true,
+            parts: Vec::new(),
+        }
+    }
 
     /// Whether every axis shows all it has.
     pub fn is_whole(&self) -> bool {
@@ -183,9 +196,12 @@ impl View {
             if let Some(at) = hold {
                 ends = all.held(axis, ends, f64::from(at[side.way()]));
             }
-            let Some(part) = within(all, ends) else {
-                continue;
+            let part = if self.is_open && !all.has_folds() {
+                beyond(ends)
+            } else {
+                within(all, ends)
             };
+            let Some(part) = part else { continue };
             if self.part(chart, pane, side) != part {
                 self.show(chart, pane, side, part);
                 has_changed = true;
@@ -200,6 +216,13 @@ fn owner_of(chart: &Chart, pane: usize, side: AxisSide) -> Option<usize> {
         return Some(pane);
     }
     owner(chart, pane, side.index()).ok()
+}
+
+/// The part from `lo` to `hi`, wherever it is; `None` where a number has no digits left to tell its ends apart.
+fn beyond([lo, hi]: [f64; 2]) -> Option<Option<Span>> {
+    const WIDTH_MIN: f64 = 1e-13;
+    let is_wide = hi - lo > lo.abs().max(hi.abs()) * WIDTH_MIN;
+    Span::new(lo, hi).filter(|_| is_wide).map(Some)
 }
 
 /// The part from `lo` to `hi` moved into `all`; `Some(None)` where it holds all of it, `None` where it is none.

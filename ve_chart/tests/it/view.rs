@@ -320,3 +320,64 @@ fn a_line_to_a_name_does_not_run_along_an_error() {
         }
     }
 }
+
+#[test]
+fn an_open_view_goes_past_the_data_and_back() {
+    let chart = one(|i| i as f64, 11);
+    let mut layout = Layout::new();
+    let mut view = View::open();
+    let span = |scene: &Scene| match &scene.panes()[0].place {
+        ve_chart::Place::Xy { x, .. } => [x.span().lo(), x.span().hi()],
+        _ => unreachable!("two axes"),
+    };
+    let before = shown(&mut layout, &chart, SIZE, &view);
+    let whole = span(&before);
+    let middle = before.panes()[0].rect.middle();
+    assert!(view.zoom(&chart, &layout, 0, (&AxisSide::ALL, middle), 0.5));
+    let after = span(&shown(&mut layout, &chart, SIZE, &view));
+    assert!(
+        (after[0] + 5.0).abs() < 1e-6 && (after[1] - 15.0).abs() < 1e-6,
+        "{after:?}"
+    );
+    assert!(view.pan(&chart, &layout, 0, [-10_000.0, 0.0]));
+    assert!(span(&shown(&mut layout, &chart, SIZE, &view))[0] > 11.0);
+    // it ends while the ends of the axis still differ
+    for _ in 0..200 {
+        view.zoom(&chart, &layout, 0, (&AxisSide::ALL, middle), 2.0);
+        let [lo, hi] = span(&shown(&mut layout, &chart, SIZE, &view));
+        assert!(lo < hi);
+    }
+    view.show_whole();
+    assert_eq!(span(&shown(&mut layout, &chart, SIZE, &view)), whole);
+}
+
+#[test]
+fn names_here_and_there_stand_at_their_values() {
+    let names = (0..5_000).map(|i| (f64::from(i) * 2_000.0 + 1.0, format!("row {i}")));
+    let axis = Axis::of_names_at("Row", names).over(ve_chart::Span::new(0.5, 1e7 + 0.5).unwrap());
+    let y: ve_chart::Column = (0..100).map(f64::from).collect();
+    let line = Mark::Line(Series::new(even(1.0, 1e5, 100), y).unwrap());
+    let plane = Xy::new(axis, Axis::new("Level", "V"));
+    let layers = [Layer::new("a", line, Look::series(0))];
+    let chart = Chart::new([Pane::new(plane, layers)]);
+    let mut layout = Layout::new();
+    let mut view = View::default();
+    let numbers = |scene: &Scene| {
+        let below = Part::Number(ve_chart::Edge::Below);
+        let texts = scene.texts().filter(|(s, _)| s.part == below);
+        let all = texts.map(|(_, t)| (scene.text(t.run).to_owned(), t.at[0]));
+        all.collect::<Vec<_>>()
+    };
+    let scene = shown(&mut layout, &chart, SIZE, &view);
+    assert_eq!(check(&chart, &scene), []);
+    let whole = numbers(&scene);
+    assert!((2..=24).contains(&whole.len()), "{whole:?}");
+    let part = ve_chart::Span::new(3_990_000.0, 4_010_002.0);
+    view.show(&chart, 0, AxisSide::Across, part);
+    let scene = shown(&mut layout, &chart, SIZE, &view);
+    let near = numbers(&scene);
+    assert_eq!(near[0].0, "row 1995");
+    let place = &scene.panes()[0].place;
+    let at = place.px(Side::Left, [3_990_001.0, 0.0]).unwrap()[0];
+    assert!((at - f64::from(near[0].1)).abs() < 30.0);
+}

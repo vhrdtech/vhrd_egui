@@ -67,7 +67,7 @@ fn gain() -> Chart {
         Layer::new("before", Mark::Points(before), Look::series(0).unnamed()),
         Layer::new("after", Mark::Line(after.clone()), dashed),
         Layer::new("after", Mark::Points(after), Look::series(1).unnamed()),
-        limit("limit", Rule::Y(-3.0), Dash::Dotted).over(),
+        limit("limit", Rule::Y(-3.0), Dash::Dotted).over().movable(),
     ];
     let across = Axis::new("Frequency", "Hz").scale(Scale::Log);
     Chart::new([Pane::new(Xy::new(across, Axis::new("Gain", "dB")), layers)])
@@ -339,6 +339,10 @@ impl Page {
             ui.vertical(|ui| {
                 let r = self.view.show(ui, &self.chart);
                 self.clicked = r.clicked.or(self.clicked);
+                if let Some(moved) = r.moved {
+                    let layer = &mut self.chart.panes[moved.pane].layers[moved.layer];
+                    layer.mark = Mark::Rule(Rule::Y(moved.value));
+                }
             });
         });
     }

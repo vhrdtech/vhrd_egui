@@ -85,7 +85,7 @@ struct Words {
 struct Raster {
     bytes: Vec<u8>,
     size: [u32; 2],
-    heat: [ve_chart::Rgb; 6],
+    heat: Vec<ve_chart::Rgb>,
     tiles: Vec<(TextureHandle, [usize; 4])>,
 }
 
@@ -285,7 +285,7 @@ impl ChartPainter {
             self.rasters.push(Raster::default());
         }
         let raster = &mut self.rasters[at];
-        if raster.bytes != bytes || raster.size != size || raster.heat != palette.heat {
+        if raster.bytes != bytes || raster.size != size || raster.heat != *palette.heat {
             raster.fill(ctx, bytes, size, palette);
         }
         at
@@ -297,7 +297,8 @@ impl Raster {
         self.bytes.clear();
         self.bytes.extend_from_slice(bytes);
         self.size = size;
-        self.heat = palette.heat;
+        self.heat.clear();
+        self.heat.extend_from_slice(&palette.heat);
         let side = ctx.input(|i| i.max_texture_side).max(1);
         let [w, h] = size.map(|v| v as usize);
         let mut colours = [Color32::TRANSPARENT; 256];

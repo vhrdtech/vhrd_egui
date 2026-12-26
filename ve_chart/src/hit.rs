@@ -147,7 +147,7 @@ pub fn read(layer: &Layer, x: f64) -> Option<Reading> {
 }
 
 /// The row whose x is nearest; `None` past the ends.
-fn nearest_row(s: &Series, x: f64) -> Option<usize> {
+pub(crate) fn nearest_row(s: &Series, x: f64) -> Option<usize> {
     if s.levels().order() == Order::Free || s.is_empty() || !x.is_finite() {
         return None;
     }

@@ -4,9 +4,10 @@ use std::ops::Range;
 
 use super::sleeve::Sleeve;
 use super::{FAR, Pen};
-use crate::chart::{Role, Symbol};
+use crate::chart::{Look, Role, Symbol};
 use crate::data::{Band, GapWhy, Levels, Series};
-use crate::place::Rect;
+use crate::hit::nearest_row;
+use crate::place::{Place, Rect};
 use crate::scene::{Form, Ink, Part, Stroke};
 
 /// More rows than this many a pixel are drawn as their lowest and highest value.
@@ -290,6 +291,54 @@ impl Pen<'_> {
         self.line.from = self.scene.points.len();
     }
 
+    /// The symbol of `look` here and there on the line through `s`, elsewhere for each series, so that two lines on each
+    /// other are told apart.
+    pub(super) fn along(&mut self, s: &Series, look: &Look) {
+        /// From one symbol to the next, and between those of two series, in points.
+        const APART: f64 = 80.0;
+        const MOVED: f64 = 23.0;
+        let Place::Xy { x, .. } = &self.place else {
+            return;
+        };
+        let x = x.clone();
+        let n = match look.role {
+            Role::Series(n) => f64::from(n),
+            _ => 0.0,
+        };
+        let [left, right] = [self.rect.min[0], self.rect.max[0]].map(f64::from);
+        let start = left + (n * MOVED) % APART;
+        let cells = ((right - start) / APART).max(0.0).ceil() as usize;
+        let from = self.scene.points.len();
+        let is_sorted = self.sweep(s).is_some();
+        if is_sorted {
+            for k in 0..cells {
+                let middle = start + (k as f64 + 0.5) * APART;
+                let Some(row) = nearest_row(s, x.value(middle)) else {
+                    continue;
+                };
+                let point = s.point(row);
+                let is_near = x
+                    .px(point[0])
+                    .is_some_and(|px| (px - middle).abs() <= APART / 2.0);
+                if is_near {
+                    self.symbol(point);
+                }
+            }
+        } else if s.len() <= STEPS_MAX as usize {
+            let mut last = None;
+            for point in (0..s.len()).map(|row| s.point(row)) {
+                let Some(px) = self.at(point).map(|p| p[0]) else {
+                    continue;
+                };
+                let cell = ((px - start) / APART).floor();
+                if cell >= 0.0 && last.replace(cell) != Some(cell) {
+                    self.symbol(point);
+                }
+            }
+        }
+        self.end_symbols(from, look.symbol, look.size, self.stroke.ink);
+    }
+
     /// A symbol at each point; those not trusted or left out as quiet rings.
     pub(super) fn symbols(&mut self, s: &Series, symbol: Symbol, size: f32) {
         let from = self.scene.points.len();
@@ -388,14 +437,24 @@ impl Pen<'_> {
         }
     }
 
-    /// The errors of the points, where these are far enough apart to be told.
+    /// The errors of the points. Those too close to be told apart are one, from the lowest end to the highest; of more
+    /// than a frame can look at there are none.
     pub(super) fn errors(&mut self, s: &Series) {
         const CAP: f64 = 2.5;
-        let Some(sweep) = self.sweep(s) else { return };
-        let rows = sweep.rows();
-        if rows.len() * 2 > sweep.count() || s.errors().iter().all(Option::is_none) {
+        if s.errors().iter().all(Option::is_none) {
             return;
         }
+        let rows = match self.sweep(s) {
+            Some(sweep) => {
+                let rows = sweep.rows();
+                if rows.len() * 2 > sweep.count() {
+                    return self.joined_errors(s, rows);
+                }
+                rows
+            }
+            None if s.len() <= STEPS_MAX as usize / 4 => 0..s.len(),
+            None => return,
+        };
         let from = self.scene.points.len();
         for row in s.runs(rows).flatten() {
             let point = s.point(row);
@@ -434,6 +493,42 @@ impl Pen<'_> {
                     }
                 }
             }
+        }
+        self.line.from = self.scene.points.len();
+        self.end_segments(from, 1.0);
+    }
+
+    /// The errors up of `rows`, one for each few points of the screen.
+    fn joined_errors(&mut self, s: &Series, rows: Range<usize>) {
+        const APART: f64 = 3.0;
+        let Some(error) = s.errors()[1]
+            .as_ref()
+            .filter(|_| rows.len() <= STEPS_MAX as usize)
+        else {
+            return;
+        };
+        let from = self.scene.points.len();
+        let mut open: Option<[f64; 3]> = None;
+        for row in s.runs(rows).flatten() {
+            let point = s.point(row);
+            let [under, over] = error.at(row, point[1]);
+            let ends = self.up(point[1] - under).zip(self.up(point[1] + over));
+            let Some((p, (low, high))) = self.at(point).zip(ends) else {
+                continue;
+            };
+            let (top, foot) = (low.min(high), low.max(high));
+            open = Some(match open {
+                Some([x, a, b]) if (p[0] - x).abs() < APART => [x, a.min(top), b.max(foot)],
+                before => {
+                    if let Some([x, a, b]) = before {
+                        self.upright(x, a, b);
+                    }
+                    [p[0], top, foot]
+                }
+            });
+        }
+        if let Some([x, a, b]) = open {
+            self.upright(x, a, b);
         }
         self.line.from = self.scene.points.len();
         self.end_segments(from, 1.0);

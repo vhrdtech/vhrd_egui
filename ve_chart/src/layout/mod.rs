@@ -373,8 +373,8 @@ impl Layout {
                 let [Some(ax), Some(ay), ar] = axes else {
                     continue;
                 };
-                state.ticks[X].update(&Line::named(x, &ax.names), &ax.unit, &across);
-                state.ticks[Y].update(&Line::named(y, &ay.names), &ay.unit, &up);
+                state.ticks[X].update(&Line::named(x, ax), &ax.unit, &across);
+                state.ticks[Y].update(&Line::named(y, ay), &ay.unit, &up);
                 if let Some((second, line)) = ax
                     .second
                     .as_ref()
@@ -389,11 +389,7 @@ impl Layout {
                 }
                 match (right, ar, second_up(chart, at, y)) {
                     (Some(right), Some(axis), _) => {
-                        state.ticks[FAR_SIDE].update(
-                            &Line::named(right, &axis.names),
-                            &axis.unit,
-                            &up,
-                        );
+                        state.ticks[FAR_SIDE].update(&Line::named(right, axis), &axis.unit, &up);
                         need[1] = widest(&state.ticks[FAR_SIDE]).max(long) + NUMBER_GAP;
                     }
                     (_, _, Some((second, line))) => {

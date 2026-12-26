@@ -571,14 +571,15 @@ fn amount(scene: &Scene, at: (usize, usize), rect: &Rect, faults: &mut Vec<Fault
 /// What tells a layer from others besides its colour.
 #[derive(PartialEq)]
 enum Shape {
-    Line(Dash),
+    Line(Dash, Option<crate::Symbol>),
     Points(crate::Symbol),
     Kind(std::mem::Discriminant<Mark>),
 }
 
 fn shape_of(mark: &Mark, look: &Look) -> Shape {
     match mark {
-        Mark::Line(_) | Mark::Rule(_) => Shape::Line(look.dash),
+        Mark::Line(_) => Shape::Line(look.dash, look.marked.then_some(look.symbol)),
+        Mark::Rule(_) => Shape::Line(look.dash, None),
         Mark::Points(_) => Shape::Points(look.symbol),
         other => Shape::Kind(std::mem::discriminant(other)),
     }

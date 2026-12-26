@@ -4171,6 +4171,8 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
     arrows, names. Panes can share an axis: residuals, pulls.
   - `Layout` keeps its panes still while values change. A name moves, is shortened, then is listed in
     `Scene::left_out`.
+  - `Look::marked`: a symbol here and there along a line, so that lines differ without colour or name.
+    `Axis::of_names_at`: names at values here and there. Errors too close to be told apart are drawn as one.
   - Speed: 10 million sorted points, bins or cells take under 1 ms a frame; a warm frame allocates nothing. An unsorted
     curve is simplified to a quarter of a pixel, and drawn as boxes where it is too much for a frame.
   - `hit`, `read` and `describe` for a pointer, a cursor and an agent; `check` finds the faults a chart must not have.
@@ -4182,15 +4184,20 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
 - ✅ **CHART-3 chart-painter**: `ve_chart_ui`, the widget that paints a `Scene` in the theme's colours.
   - `ChartView`: a card at the mark that is read, at most three rows until P pins it; a ring on every mark at a linked
     moment; a layer that stands out; buttons for the fine grid lines and the whole chart; `to_svg` of what is shown.
-  - The wheel zooms with its key or over the numbers of an axis, a drag draws a box, the middle button moves. An app
-    gives its own keys (`Gestures`). The keyboard reads mark by mark, by peaks and by faults.
+  - The wheel zooms with its key or over the numbers of an axis, a drag draws a box or moves the chart (`Drag`), the
+    middle button moves, a drag of the numbers stretches their axis. The keyboard reads mark by mark, by peaks and by
+    faults.
+  - The wheel's keys are one type for every view of an app: `WheelKeys`, `StripKeys` and `WheelPreset` in the core, read
+    by `WheelTurn`, `ChartTurn` and `StripTurn` here.
+  - `Layer::movable`: a cursor or a limit that a person drags. `Dress`: an app paints under the marks and fills the card.
+    `View::is_open`: past the ends of the data. `set_heat`: an app's colours of a map. `swatch`: a look in a legend.
   - `ChartPainter` alone paints a scene; painted again, it allocates nothing. It draws plain egui meshes, which work
     with every renderer: `ve_chart` leaves only as many points as there are pixels.
   - In the core: `View`, the part of each axis that is shown; it never leaves the chart. `step`, `next_peak` and
     `next_fault`: how a keyboard goes from mark to mark.
   - Missing: a Smith chart, a polar one and a triangle do not zoom.
   - Code: `ve_chart_ui/src/`, `ve_chart/src/view.rs`, `ve_chart/src/walk.rs`, the demo's page `chart`. Tests:
-    `ve_demo/tests/it/chart.rs`, `ve_chart/tests/it/view.rs`, `ve_chart_benchmarks/tests/it/`.
+    `ve_demo/tests/it/chart.rs` and `chart_hands.rs`, `ve_chart/tests/it/view.rs` and `wheel.rs`, `ve_chart_benchmarks/tests/it/`.
 - ✅ **CHART-4 chart-kinds-needs**: what the ready kinds need from the core.
   - `Axis::of_names`: a line for each name, as many names as have room. `Axis::folded`: a pause as a narrow band with
     its length. `Axis::text`: one value as the axis counts it.

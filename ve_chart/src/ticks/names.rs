@@ -1,5 +1,7 @@
 //! The ticks of an axis of names: a line at each, and its name as far as there is room.
 
+use std::ops::Range;
+
 use super::{GAP_ACROSS, GAP_UP, Label, Line, Room, TICKS_MAX, Tick, Ticks, Weight};
 use crate::text::Measure;
 
@@ -7,10 +9,39 @@ use crate::text::Measure;
 const UP_MAX: f32 = 16.0;
 const ACROSS_MIN: f32 = 3.0;
 
+impl Line<'_> {
+    /// The value at which name `row` stands.
+    fn name_value(&self, row: usize) -> f64 {
+        self.names_at.get(row).copied().unwrap_or(row as f64)
+    }
+
+    /// The names that the axis shows.
+    fn shown(&self) -> Range<usize> {
+        let len = self.names.len();
+        if self.names_at.is_empty() {
+            let first = (self.lo.ceil().max(0.0) as usize).min(len);
+            let end = if self.hi < 0.0 {
+                0
+            } else {
+                (self.hi.floor() as usize).saturating_add(1).min(len)
+            };
+            return first..end.max(first);
+        }
+        let first = self.names_at.partition_point(|v| *v < self.lo);
+        first..self.names_at.partition_point(|v| *v <= self.hi).max(first)
+    }
+}
+
 impl Ticks {
     /// A line for each name, and as many names as have room, evenly.
     pub(super) fn named(&mut self, line: &Line<'_>, room: &Room<'_>) {
-        let each = line.placed.len() / (line.hi - line.lo);
+        let shown = line.shown();
+        let many = (shown.len() as f64 - 1.0).max(1.0);
+        let each = if line.names_at.is_empty() {
+            line.placed.len() / (line.hi - line.lo)
+        } else {
+            line.placed.len() / many
+        };
         let steps = (0..6).flat_map(|e| [1usize, 2, 5].map(|m| m * 10usize.pow(e)));
         for every in steps {
             self.clear();
@@ -25,8 +56,7 @@ impl Ticks {
             }
         }
         // the first and the last, which have the most room
-        let first = line.lo.ceil().max(0.0) as usize;
-        let last = (line.hi.floor().max(0.0) as usize).min(line.names.len() - 1);
+        let (first, last) = (shown.start, shown.end.saturating_sub(1));
         let every = last.saturating_sub(first).max(1);
         self.clear();
         self.each_name(line, room, (first, every), (line.placed.len() / 2.0) as f32);
@@ -47,16 +77,26 @@ impl Ticks {
         };
         let has_room = room.along == Across || have >= room.size + GAP_UP;
         let mut count = 0;
-        for (row, name) in line.names.iter().enumerate() {
-            let value = row as f64;
-            if self.list.len() >= TICKS_MAX || !line.holds(value) {
+        let shown = line.shown();
+        // of more names than lines have room only those with a text have a line
+        let has_fine = shown.len() <= TICKS_MAX;
+        // names here and there are counted from the first that shows
+        let from_row = if line.names_at.is_empty() {
+            first
+        } else {
+            first.max(shown.start)
+        };
+        for row in shown {
+            let (value, name) = (line.name_value(row), &line.names[row]);
+            let is_named = row >= from_row && (row - from_row).is_multiple_of(every);
+            if self.list.len() >= TICKS_MAX || !(is_named || has_fine) {
                 continue;
             }
             let Some(at) = line.placed.px(value) else {
                 continue;
             };
             let at = at as f32;
-            let is_named = row >= first && (row - first).is_multiple_of(every) && has_room;
+            let is_named = is_named && has_room;
             let label = is_named.then(|| {
                 let from = self.texts.len();
                 let width = put_short(&mut self.texts, name, most, (room.measure, room.size));

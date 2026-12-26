@@ -119,6 +119,8 @@ pub(crate) struct Line<'a> {
     lo: f64,
     hi: f64,
     names: &'a [String],
+    /// Where they stand; empty for 0, 1, 2 and on.
+    names_at: &'a [f64],
 }
 
 impl<'a> Line<'a> {
@@ -130,13 +132,15 @@ impl<'a> Line<'a> {
             lo: span.lo(),
             hi: span.hi(),
             names: &[],
+            names_at: &[],
         }
     }
 
-    /// An axis with a name at each whole value.
-    pub(crate) fn named(placed: &'a Placed, names: &'a [String]) -> Self {
+    /// An axis with its names.
+    pub(crate) fn named(placed: &'a Placed, axis: &'a crate::Axis) -> Self {
         Self {
-            names,
+            names: &axis.names,
+            names_at: &axis.names_at,
             ..Self::of(placed)
         }
     }
@@ -151,6 +155,7 @@ impl<'a> Line<'a> {
             lo: a.min(b),
             hi: a.max(b),
             names: &[],
+            names_at: &[],
         })
     }
 
