@@ -1,5 +1,6 @@
 //! Scales: where a value lies along an axis.
 
+use crate::fold::{Folded, Folds};
 use crate::math::{decimal, exp, exp10, ln, log10, normal_place, normal_share};
 
 /// How the values of an axis are placed along it.
@@ -25,6 +26,9 @@ pub enum Scale {
     Reciprocal,
     /// Shares between 0 and 1, so that a distribution is a straight line.
     Probability(Distribution),
+    /// Names, [`Axis::names`](crate::Axis::names): the first is at 0, the next at 1. A box from −0.4 to 0.4 is about the
+    /// first one.
+    Names,
 }
 
 /// What the values of a decibel scale are.
@@ -88,7 +92,7 @@ impl Scale {
     // spirit-level: allow(function-complexity) one flat arm a scale
     pub(crate) fn place(self, v: f64) -> Option<f64> {
         let place = match self {
-            Self::Linear | Self::Time(_) | Self::Decibel(DecibelOf::Level) => v,
+            Self::Linear | Self::Time(_) | Self::Decibel(DecibelOf::Level) | Self::Names => v,
             Self::Angle(unit) => v * unit.degrees(),
             Self::Log => log10(positive(v)?),
             Self::Decibel(DecibelOf::Power) => 10.0 * log10(positive(v)?),
@@ -109,7 +113,7 @@ impl Scale {
     /// The value at a place: the inverse of [`Self::place`]. Past an end of the scale it is that end.
     pub(crate) fn value(self, place: f64) -> f64 {
         match self {
-            Self::Linear | Self::Time(_) | Self::Decibel(DecibelOf::Level) => place,
+            Self::Linear | Self::Time(_) | Self::Decibel(DecibelOf::Level) | Self::Names => place,
             Self::Angle(unit) => place / unit.degrees(),
             Self::Log => exp10(place),
             Self::Decibel(DecibelOf::Power) => exp10(place / 10.0),
@@ -185,13 +189,14 @@ impl Span {
 }
 
 /// An axis placed on screen: a scale, the values at its ends and where those ends are, in points.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
     scale: Scale,
     span: Span,
     from: f64,
     place: f64,
     per_place: f64,
+    folded: Option<Folded>,
 }
 
 impl Placed {
@@ -206,7 +211,37 @@ impl Placed {
             from: ends[0],
             place: a,
             per_place,
+            folded: None,
         })
+    }
+
+    /// As [`Self::new`], with `folds` drawn short. Only an axis of even values, [`Scale::Linear`] and [`Scale::Time`],
+    /// can fold.
+    pub fn folded(scale: Scale, span: Span, ends: [f64; 2], folds: Option<&Folds>) -> Option<Self> {
+        let mut placed = Self::new(scale, span, ends)?;
+        if matches!(scale, Scale::Linear | Scale::Time(_)) {
+            placed.folded = folds.and_then(|f| Folded::new(f, span, ends[1] - ends[0]));
+        }
+        Some(placed)
+    }
+
+    /// Whether a part of it is folded.
+    pub(crate) fn has_folds(&self) -> bool {
+        self.folded.is_some()
+    }
+
+    /// The folded stretches that it shows a part of.
+    pub(crate) fn folds(&self) -> impl ExactSizeIterator<Item = [f64; 2]> + '_ {
+        let list = self.folded.as_ref().map(|f| f.within(self.span));
+        list.unwrap_or_default().iter().map(|f| (*f).into())
+    }
+
+    /// How much of the value lies under a point of the screen, folds and uneven scales aside.
+    pub(crate) fn step(&self) -> f64 {
+        match &self.folded {
+            Some(folded) => 1.0 / folded.per_unit(),
+            None => (self.span.hi - self.span.lo) / self.len(),
+        }
     }
 
     /// The scale.
@@ -221,13 +256,19 @@ impl Placed {
 
     /// Where `v` is, in points; `None` where the scale has no place for it.
     pub fn px(&self, v: f64) -> Option<f64> {
+        if let Some(folded) = &self.folded {
+            return v.is_finite().then(|| self.from + folded.px(v));
+        }
         Some(self.from + (self.scale.place(v)? - self.place) * self.per_place)
     }
 
     /// How many points on screen a step of 1 in the value is, where that is the same everywhere.
     pub(crate) fn per_unit(&self) -> Option<f64> {
+        if self.folded.is_some() {
+            return None;
+        }
         let each = match self.scale {
-            Scale::Linear | Scale::Time(_) | Scale::Decibel(DecibelOf::Level) => 1.0,
+            Scale::Linear | Scale::Time(_) | Scale::Decibel(DecibelOf::Level) | Scale::Names => 1.0,
             Scale::Angle(unit) => unit.degrees(),
             _ => return None,
         };
@@ -236,6 +277,9 @@ impl Placed {
 
     /// The value at `px`.
     pub fn value(&self, px: f64) -> f64 {
+        if let Some(folded) = &self.folded {
+            return folded.value(px - self.from);
+        }
         self.scale
             .value(self.place + (px - self.from) / self.per_place)
     }
@@ -257,7 +301,7 @@ impl Placed {
 mod tests {
     use super::*;
 
-    const ALL: [Scale; 13] = [
+    const ALL: [Scale; 14] = [
         Scale::Linear,
         Scale::Log,
         Scale::Decibel(DecibelOf::Level),
@@ -271,6 +315,7 @@ mod tests {
         Scale::Reciprocal,
         Scale::Probability(Distribution::Normal),
         Scale::Probability(Distribution::Weibull),
+        Scale::Names,
     ];
 
     #[test]

@@ -1,12 +1,10 @@
 //! Bars, regions, rules, contours, circles and arrows.
 
-use std::f64::consts::PI;
-
 use super::{FAR, Pen, Sweep};
 use crate::chart::{Circle, Grow, Rule};
 use crate::data::{Bins, Contours};
 use crate::labels::{Wanted, place};
-use crate::math::{cos, hypot, sin};
+use crate::math::hypot;
 use crate::place::Place;
 use crate::scale::Placed;
 use crate::scene::{Form, LeftOut, Part};
@@ -16,16 +14,16 @@ impl Pen<'_> {
     /// Bars between the edges of bins. Where bins are narrower than a pixel, the highest of each pixel; a bar that is
     /// not 0 is at least a pixel high, so that a rare count is seen.
     pub(super) fn bars(&mut self, bins: &Bins, grow: Grow) {
-        let Place::Xy { x, y, .. } = self.place else {
+        let Place::Xy { x, y, .. } = self.place.clone() else {
             return;
         };
         let (along, tall, i) = match grow {
-            Grow::Up => (x, y, 0),
-            Grow::Right => (y, x, 1),
+            Grow::Up => (&x, &y, 0),
+            Grow::Right => (&y, &x, 1),
         };
         let ends = [self.rect.min[i], self.rect.max[i]].map(f64::from);
         let s = bins.series();
-        let Some(sweep) = Sweep::new(s, along, ends, self.pixels) else {
+        let Some(sweep) = Sweep::new(s, along.clone(), ends, self.pixels) else {
             return;
         };
         let mut rows = sweep.rows();
@@ -36,16 +34,24 @@ impl Pen<'_> {
             return;
         }
         let low = tall.ends()[0];
-        let base = tall.px(0.0).unwrap_or(low);
+        let foot = |v: f64| tall.px(v).unwrap_or(low);
+        let base = foot(0.0);
         let from = self.scene.points.len();
         if rows.len() > sweep.count() {
             let half = 0.5 / self.pixels;
+            let sides = |middle: f64| [middle - half, middle + half];
             for (middle, rows) in sweep.pixels(rows) {
-                let found = s.levels().extremes(s.y(), rows);
-                if found.is_some() {
-                    let sides = [middle - half, middle + half];
-                    self.bar(grow, sides, &tall, base, found.hi.max(0.0));
-                    self.bar(grow, sides, &tall, base, found.lo.min(0.0));
+                let found = s.levels().extremes(s.y(), rows.clone());
+                if let Some(lows) = bins.lows()
+                    && found.is_some()
+                {
+                    // from the lowest foot to the highest top, or the other way round
+                    let feet = lows.levels().extremes(lows.y(), rows);
+                    let ends = [found.lo.min(feet.lo), found.hi.max(feet.hi)];
+                    self.bar(grow, sides(middle), tall, foot(ends[0]), ends[1]);
+                } else if found.is_some() {
+                    self.bar(grow, sides(middle), tall, base, found.hi.max(0.0));
+                    self.bar(grow, sides(middle), tall, base, found.lo.min(0.0));
                 }
             }
         } else {
@@ -57,7 +63,12 @@ impl Pen<'_> {
                 let px = edges.map(|e| along.px(e).unwrap_or(along.ends()[0]));
                 let (a, b) = (px[0].min(px[1]), px[0].max(px[1]));
                 let apart = if b - a >= 4.0 { 0.5 } else { 0.0 };
-                self.bar(grow, [a + apart, b - apart], &tall, base, height);
+                if height == 0.0 {
+                    continue;
+                }
+                let under = bins.base(row);
+                let sides = [a + apart, b - apart];
+                self.bar(grow, sides, tall, foot(under), under + height);
             }
         }
         self.line.from = self.scene.points.len();
@@ -99,7 +110,7 @@ impl Pen<'_> {
     }
 
     pub(super) fn region(&mut self, x: Option<[f64; 2]>, y: Option<[f64; 2]>) {
-        let Place::Xy { x: across, .. } = self.place else {
+        let Place::Xy { x: across, .. } = &self.place else {
             return;
         };
         let mut corners = [self.rect.min, self.rect.max];
@@ -160,9 +171,10 @@ impl Pen<'_> {
             let mut number = std::mem::take(self.text);
             number.clear();
             crate::unit::write_alone(&mut number, contour.level, &Unit::none(), false);
-            let (at, len) = (self.place, longest.len());
+            let (at, len) = (self.place.clone(), longest.len());
             let (side, lift) = (self.side, self.lift);
             let places = |_: f32| {
+                let at = &at;
                 (0..8).filter_map(move |k| {
                     let [x, y] = longest.point(len * k / 8);
                     at.px(side, [x, y + lift]).map(|p| p.map(|v| v as f32))
@@ -185,12 +197,7 @@ impl Pen<'_> {
     }
 
     pub(super) fn circle(&mut self, circle: &Circle) {
-        const PARTS: u32 = 96;
-        for k in 0..=PARTS {
-            let a = f64::from(k % PARTS) / f64::from(PARTS) * 2.0 * PI;
-            let [x, y] = circle.center;
-            self.to(self.at([x + circle.radius * cos(a), y + circle.radius * sin(a)]));
-        }
+        circle.corners().for_each(|p| self.to(self.at(p)));
         self.end();
     }
 

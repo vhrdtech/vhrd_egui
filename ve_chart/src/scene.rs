@@ -65,6 +65,10 @@ pub enum Part {
     Gap(usize),
     /// Where values of a layer lie outside of the pane.
     Outside(usize),
+    /// A folded stretch of an axis, with how long it is.
+    Fold,
+    /// A line of [`Chart::notes`](crate::Chart::notes), at the foot.
+    Note,
 }
 
 /// What a shape is drawn with: its meaning, never a colour.
@@ -214,7 +218,7 @@ pub struct Shape {
 }
 
 /// A pane laid out.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PaneArea {
     /// Where its marks are.
     pub rect: Rect,
@@ -229,7 +233,9 @@ pub struct LeftOut {
     pub pane: usize,
     /// What it is a part of.
     pub part: Part,
-    /// Which name of [`Mark::Names`](crate::Mark::Names), or which contour; `None` for the layer's own.
+    /// Which name of [`Mark::Names`](crate::Mark::Names), which contour,
+    /// which fold of
+    /// [`Part::Fold`], or which note; `None` for the layer's own.
     pub row: Option<usize>,
 }
 

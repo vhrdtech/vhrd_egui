@@ -6,6 +6,7 @@ use super::even::{SECONDS, Step, fine_of, ladder};
 use super::time::{decimals_of, put_seconds};
 use super::{FINE, Line, Room, Ticks, Weight};
 use crate::math::decimal;
+use crate::text::Words;
 
 const DAY: i64 = 86_400;
 /// The mean lengths of a month and a year in seconds, for how far apart their lines are.
@@ -158,13 +159,16 @@ enum Form {
 
 impl Ticks {
     /// Ticks of an axis of moments, `epoch` seconds after 1970 at its value 0.
-    pub(super) fn calendar(&mut self, line: &Line, epoch: i64, room: &Room<'_>, want: f64) {
+    pub(super) fn calendar(&mut self, line: &Line<'_>, epoch: i64, room: &Room<'_>, want: f64) {
         let start = epoch as f64;
         if (start + line.lo).abs() > FURTHEST || (start + line.hi).abs() > FURTHEST {
             return;
         }
-        let per_px = (line.hi - line.lo) / line.placed.len();
+        let per_px = line.per_px();
         let least = want * per_px;
+        if !least.is_finite() {
+            return;
+        }
         let day = |v: f64| (epoch + v.floor() as i64).div_euclid(DAY);
         let (first, last) = (civil_from_days(day(line.lo)), civil_from_days(day(line.hi)));
         let small = ladder(&SECONDS, least).find(|s| s.value() >= least && s.value() < DAY as f64);
@@ -210,48 +214,55 @@ impl Ticks {
         };
     }
 
-    fn times_of_day(&mut self, line: &Line, epoch: i64, main: Step, per_px: f64) {
+    fn times_of_day(&mut self, line: &Line<'_>, epoch: i64, main: Step, per_px: f64) {
         let (step, parts) = fine_of(&SECONDS, main, FINE * per_px).unwrap_or((main, 1.0));
         // whole steps count from midnight; parts of a second from the epoch, a whole second
         let zero = match (step, main) {
             (Step::Whole(_), _) => epoch.rem_euclid(DAY),
             _ => epoch.rem_euclid(main.value().max(1.0) as i64),
         };
-        let first = ((line.lo + zero as f64) / step.value() - 1e-9).ceil();
-        for k in 0..super::TICKS_MAX as u32 {
-            let n = first + f64::from(k);
-            let value = step.times(n) - zero as f64;
-            if !line.holds(value) && value > line.hi {
-                break;
+        for [lo, hi] in (0..).map_while(|i| line.stretch(i)) {
+            let first = ((lo + zero as f64) / step.value() - 1e-9).ceil();
+            let last = ((hi + zero as f64) / step.value() + 1e-9).floor();
+            for k in 0..super::TICKS_MAX as u32 {
+                let n = first + f64::from(k);
+                if n > last {
+                    break;
+                }
+                let value = step.times(n) - zero as f64;
+                let weight = if n.rem_euclid(parts) == 0.0 {
+                    Weight::Main
+                } else {
+                    Weight::Fine
+                };
+                self.push(line, (value, value), weight);
             }
-            let weight = if n.rem_euclid(parts) == 0.0 {
-                Weight::Main
-            } else {
-                Weight::Fine
-            };
-            self.push(line, (value, value), weight);
         }
     }
 
-    fn dates(&mut self, line: &Line, epoch: i64, main: Rung, per_px: f64) {
+    fn dates(&mut self, line: &Line<'_>, epoch: i64, main: Rung, per_px: f64) {
         let fine = RUNGS
             .into_iter()
             .take_while(|r| *r != main)
             .find(|r| r.seconds() >= FINE * per_px && r.divides(main))
             .unwrap_or(main);
-        let mut day = fine.floor((epoch + line.lo.floor() as i64).div_euclid(DAY));
-        for _ in 0..super::TICKS_MAX {
-            let value = (day * DAY - epoch) as f64;
-            if !line.holds(value) && value > line.hi {
-                break;
+        for [lo, hi] in (0..).map_while(|i| line.stretch(i)) {
+            let mut day = fine.floor((epoch + lo.floor() as i64).div_euclid(DAY));
+            for _ in 0..super::TICKS_MAX {
+                let value = (day * DAY - epoch) as f64;
+                if value > hi {
+                    break;
+                }
+                let weight = if main.floor(day) == day {
+                    Weight::Main
+                } else {
+                    Weight::Fine
+                };
+                if value >= lo {
+                    self.push(line, (value, value), weight);
+                }
+                day = fine.next(day);
             }
-            let weight = if main.floor(day) == day {
-                Weight::Main
-            } else {
-                Weight::Fine
-            };
-            self.push(line, (value, value), weight);
-            day = fine.next(day);
         }
         for tick in &mut self.list {
             // the epoch is no origin: a line there means nothing
@@ -260,6 +271,30 @@ impl Ticks {
             }
         }
     }
+}
+
+// spirit-level: allow(exact-units-quantity) a value of an axis, which is f64 in its own unit
+/// Writes the moment `seconds` after `epoch` with its date, to a millisecond where it is no whole second.
+pub(crate) fn write_moment(out: &mut String, epoch: i64, seconds: f64, words: &Words) {
+    let whole = seconds.floor();
+    if (epoch as f64 + seconds).abs() > FURTHEST || !seconds.is_finite() {
+        return;
+    }
+    let (year, ..) = civil_from_days((epoch + whole as i64).div_euclid(DAY));
+    put_moment(out, (epoch, seconds), Form::Day, &words.months);
+    let decimals = if (seconds - seconds.round()).abs() < 5e-4 {
+        0
+    } else {
+        3
+    };
+    let time = Form::Time {
+        dated: false,
+        second_decimals: Some(decimals),
+    };
+    // Writing into a `String` cannot fail.
+    let _ = write!(out, " {year} ");
+    put_moment(out, (epoch, seconds), time, &words.months);
+    out.push_str(" UTC");
 }
 
 fn name(months: &[String; 12], month: i64) -> &str {

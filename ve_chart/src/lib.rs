@@ -1,9 +1,11 @@
 #![doc = include_str!("../README.md")]
 
+mod axis_text;
 mod chart;
 mod check;
 mod data;
 mod draw;
+mod fold;
 mod hit;
 mod labels;
 mod layout;
@@ -23,9 +25,10 @@ pub use chart::{
 };
 pub use check::{Fault, check, check_palette, check_still};
 pub use data::{
-    Band, Bins, Cells, Column, Contour, Contours, DataError, Error, Extent, GAPS_MAX, Gap, GapWhy,
-    Series,
+    Band, Bins, Boxes, Cells, Column, Contour, Contours, DataError, Error, Extent, GAPS_MAX, Gap,
+    GapWhy, Series, Shades,
 };
+pub use fold::Folds;
 pub use hit::{Hit, Reading, describe, hit, read, rows_between};
 pub use layout::{Canvas, Layout};
 pub use palette::{Palette, Rgb, contrast, is_alarming};

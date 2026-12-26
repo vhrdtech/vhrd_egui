@@ -105,7 +105,7 @@ struct Pass {
 
 impl Ticks {
     /// Powers of ten and round values between them.
-    pub(super) fn decades(&mut self, line: &Line, want: f64) {
+    pub(super) fn decades(&mut self, line: &Line<'_>, want: f64) {
         let main = Pass {
             want,
             weight: Weight::Main,
@@ -118,7 +118,7 @@ impl Ticks {
         self.with_fine(|ticks| ticks.decades_at(line, fine, IN_DECADE));
     }
 
-    fn decades_at(&mut self, line: &Line, pass: Pass, inner: f64) {
+    fn decades_at(&mut self, line: &Line<'_>, pass: Pass, inner: f64) {
         let (from, to) = (decade(line.lo), decade(line.hi));
         let length = |a: f64, b: f64| Some((line.px(a)? - line.px(b)?).abs());
         let one = length(line.lo, line.lo * 10.0).unwrap_or(0.0);
@@ -138,7 +138,7 @@ impl Ticks {
     }
 
     /// Round values from `10^e` to the next power: 2 to 9, or 2 and 5, or 3, as there is room.
-    fn in_decade(&mut self, line: &Line, e: i32, pass: Pass, inner: f64) {
+    fn in_decade(&mut self, line: &Line<'_>, e: i32, pass: Pass, inner: f64) {
         const ROUND: [&[u8]; 3] = [&[2, 3, 4, 5, 6, 7, 8, 9], &[2, 5], &[3]];
         let at = |m: u8| decimal(f64::from(m), e);
         let fits = |list: &&&[u8]| {
@@ -169,7 +169,7 @@ impl Ticks {
     }
 
     /// Round values of an axis that is neither even nor over decades: the closest steps lie where it is stretched.
-    pub(super) fn round_values(&mut self, line: &Line, want: f64) {
+    pub(super) fn round_values(&mut self, line: &Line<'_>, want: f64) {
         let main = Pass {
             want,
             weight: Weight::Main,
@@ -187,7 +187,7 @@ impl Ticks {
     }
 
     /// Round values wherever they have room, for an axis on which no even set has.
-    fn loose_values(&mut self, line: &Line, want: f64) {
+    fn loose_values(&mut self, line: &Line<'_>, want: f64) {
         self.list.clear();
         let most = line.lo.abs().max(line.hi.abs());
         let e = decade(most);
@@ -209,7 +209,7 @@ impl Ticks {
         self.sort();
     }
 
-    fn round_at(&mut self, line: &Line, pass: Pass) {
+    fn round_at(&mut self, line: &Line<'_>, pass: Pass) {
         self.push_value(line, 0.0, pass.weight);
         for (end, start) in [(line.hi, 0.0), (-line.lo, -10.0)] {
             if end > 0.0 {
@@ -230,7 +230,7 @@ impl Ticks {
 
     /// Splits a stretch into tenths, fifths or halves, the finest whose lines are far enough apart, and each of those
     /// again.
-    fn split(&mut self, line: &Line, stretch: Stretch, pass: Pass, depth: u32) {
+    fn split(&mut self, line: &Line<'_>, stretch: Stretch, pass: Pass, depth: u32) {
         let Stretch { start, width, e } = stretch;
         let at = |n: f64| decimal(n, e);
         if depth > DEPTH_MAX || at(start) > line.hi || at(start + f64::from(width)) < line.lo {
@@ -274,7 +274,7 @@ impl Ticks {
     }
 
     /// Shares in percent: the middle, then the tails by decades, then what still has room.
-    pub(super) fn shares(&mut self, line: &Line, want: f64) {
+    pub(super) fn shares(&mut self, line: &Line<'_>, want: f64) {
         const MAIN: [f64; 33] = [
             50.0, 10.0, 90.0, 1.0, 99.0, 0.1, 99.9, 0.01, 99.99, 0.001, 99.999, 0.0001, 99.9999,
             20.0, 80.0, 30.0, 70.0, 5.0, 95.0, 2.0, 98.0, 40.0, 60.0, 0.5, 99.5, 0.2, 99.8, 0.05,
@@ -313,7 +313,7 @@ impl Ticks {
         self.sort();
     }
 
-    fn push_share(&mut self, line: &Line, percent: f64, want: f64, weight: Weight) {
+    fn push_share(&mut self, line: &Line<'_>, percent: f64, want: f64, weight: Weight) {
         let share = percent / 100.0;
         let Some(px) = line.px(share) else { return };
         if self
@@ -325,7 +325,7 @@ impl Ticks {
         }
     }
 
-    fn push_value(&mut self, line: &Line, value: f64, weight: Weight) {
+    fn push_value(&mut self, line: &Line<'_>, value: f64, weight: Weight) {
         self.push(line, (value, value), weight);
     }
 
@@ -348,7 +348,7 @@ impl Ticks {
 }
 
 /// Whether the neighbours of `values` that the axis shows both of are `want` points apart.
-fn is_apart(line: &Line, values: impl Iterator<Item = f64>, want: f64) -> bool {
+fn is_apart(line: &Line<'_>, values: impl Iterator<Item = f64>, want: f64) -> bool {
     let mut last: Option<f64> = None;
     for v in values {
         let px = if line.holds(v) { line.px(v) } else { None };

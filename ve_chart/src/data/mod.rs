@@ -3,18 +3,23 @@
 //! Making one reads every value, which for millions of them belongs on a thread of its own. After that a frame reads
 //! what its pixels need. All are cheap to clone.
 
+mod boxes;
 mod cells;
 mod contours;
 mod levels;
+mod shades;
 
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
+pub use boxes::Boxes;
+pub(crate) use boxes::Hull;
 pub use cells::Cells;
 pub(crate) use cells::Grid;
 pub use contours::{Contour, Contours};
 pub(crate) use levels::{Levels, Order, RADIX};
+pub use shades::Shades;
 
 /// The most gaps a series lists. Single missing values need none: they are not finite.
 pub const GAPS_MAX: usize = 10_000;
@@ -120,6 +125,11 @@ pub enum DataError {
     },
     /// More gaps than [`GAPS_MAX`].
     Gaps(usize),
+    /// A folded stretch that is empty, not finite, or not after the one before.
+    Fold {
+        /// Which one.
+        at: usize,
+    },
     /// The scale of the colours has no place for the values.
     Colours,
 }
@@ -134,6 +144,7 @@ impl fmt::Display for DataError {
             Self::Edges { at } => write!(f, "edge {at} is not above the one before"),
             Self::Gap { at } => write!(f, "gap {at} is out of order or past the last row"),
             Self::Gaps(count) => write!(f, "{count} gaps, at most {GAPS_MAX} are drawn"),
+            Self::Fold { at } => write!(f, "fold {at} is empty or not after the one before"),
             Self::Colours => write!(f, "the scale of the colours has no place for the values"),
         }
     }
@@ -507,7 +518,18 @@ impl Band {
 
 /// Counts or other heights over the stretches between edges: a histogram.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Bins(Series);
+pub struct Bins {
+    /// The lower edges with the upper ends of the bars.
+    tops: Series,
+    /// What the bars stand on, where that is not 0.
+    base: Option<Base>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Base {
+    heights: Column,
+    lows: Series,
+}
 
 impl Bins {
     /// The `heights` between `edges`, which rise and are one more.
@@ -520,32 +542,88 @@ impl Bins {
             });
         }
         check_edges(&edges)?;
-        Ok(Self(Series::build(edges, heights, Vec::new())?))
+        Ok(Self {
+            tops: Series::build(edges, heights, Vec::new())?,
+            base: None,
+        })
+    }
+
+    /// The same bars standing on those of `below`, which has the same edges.
+    pub fn on(self, below: &Self) -> Result<Self, DataError> {
+        if self.tops.x() != below.tops.x() {
+            let want = self.tops.x().len();
+            let got = below.tops.x().len();
+            return Err(if want == got {
+                DataError::Edges { at: 0 }
+            } else {
+                DataError::Lengths { want, got }
+            });
+        }
+        let lows: Vec<f64> = (0..below.len()).map(|row| below.tops.y().at(row)).collect();
+        self.with_base(lows)
+    }
+
+    /// The same bars, each standing on its value of `base` and not on 0.
+    pub fn with_base(self, base: impl Into<Column>) -> Result<Self, DataError> {
+        let base = base.into();
+        let (want, got) = (self.len(), base.len());
+        if want != got {
+            return Err(DataError::Lengths { want, got });
+        }
+        let edges = self.tops.x().clone();
+        let heights = self.heights().clone();
+        let tops: Column = (0..want)
+            .map(|row| base.at(row) + heights.at(row))
+            .collect();
+        Ok(Self {
+            tops: Series::build(edges.clone(), tops, Vec::new())?,
+            base: Some(Base {
+                heights,
+                lows: Series::build(edges, base, Vec::new())?,
+            }),
+        })
+    }
+
+    fn heights(&self) -> &Column {
+        match &self.base {
+            Some(base) => &base.heights,
+            None => self.tops.y(),
+        }
+    }
+
+    /// What bar `row` stands on: 0 without a base.
+    pub fn base(&self, row: usize) -> f64 {
+        self.base.as_ref().map_or(0.0, |b| b.lows.y().at(row))
+    }
+
+    /// The lower edges with what the bars stand on.
+    pub(crate) fn lows(&self) -> Option<&Series> {
+        self.base.as_ref().map(|b| &b.lows)
     }
 
     /// How many bins it has.
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.tops.len()
     }
 
     /// Whether it has none.
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.tops.is_empty()
     }
 
     /// The edges and the height of bin `row`.
     pub fn bin(&self, row: usize) -> Option<([f64; 2], f64)> {
         (row < self.len()).then(|| {
             (
-                [self.0.x().at(row), self.0.x().at(row + 1)],
-                self.0.y().at(row),
+                [self.tops.x().at(row), self.tops.x().at(row + 1)],
+                self.heights().at(row),
             )
         })
     }
 
-    /// The lower edges with the heights.
+    /// The lower edges with the upper ends of the bars.
     pub(crate) fn series(&self) -> &Series {
-        &self.0
+        &self.tops
     }
 }
 

@@ -1,8 +1,8 @@
 //! The charts that the benchmarks and the allocation test lay out.
 
 use ve_chart::{
-    Axis, Bins, Canvas, Cells, Chart, Column, Grow, Layer, Look, Mark, Pane, Scale, Series, Span,
-    Words, Xy,
+    Axis, Bins, Canvas, Cells, Chart, Column, Folds, Grow, Layer, Look, Mark, Pane, Scale, Series,
+    Shades, Span, Words, Xy,
 };
 
 /// Values that look like noise and are the same in every run.
@@ -34,6 +34,33 @@ fn one(x: Axis, y: Axis, mark: Mark) -> Chart {
         Xy::new(x, y),
         [Layer::new("samples", mark, Look::series(0))],
     )])
+}
+
+/// `count` frames of eight senders over time, with a pause folded, a note, and a colour for each where
+/// `is_coloured`.
+fn frames(count: usize, is_coloured: bool) -> Chart {
+    let pause = 1_000.0;
+    let boxes = (0..count).map(|i| {
+        let from = i as f64 + if i < count / 2 { 0.0 } else { pause };
+        let row = (i % 8) as f64;
+        [[from, row - 0.4], [from + 0.8, row + 0.4]]
+    });
+    let half = (count / 2) as f64;
+    let folds = Folds::new([[half, half + pause - 1.0]]).expect("one stretch");
+    let time = Axis::new("Time", "s").folded(folds);
+    let names = Axis::of_names("Sender", (0..8).map(|i| format!("sender {i}")));
+    let layer = Layer::new(
+        "frames",
+        Mark::Boxes(boxes.collect::<Vec<_>>().into()),
+        Look::series(0),
+    );
+    let layer = if is_coloured {
+        let shades = Shades::new((0..count).map(noise).collect(), Axis::new("Load", "%"));
+        layer.shaded(shades.expect("values with a place"))
+    } else {
+        layer
+    };
+    Chart::new([Pane::new(Xy::new(time, names), [layer])]).notes(["One pause is folded."])
 }
 
 /// Every chart with `len` points, by name.
@@ -113,6 +140,9 @@ pub fn charts(len: usize) -> Vec<(&'static str, Chart)> {
         ),
         ("unsorted curve", one(volts(), volts(), Mark::Line(spiral))),
         ("unsorted noise", one(volts(), volts(), Mark::Line(cloud))),
+        ("frames", frames(len, false)),
+        // a frame reads the colour of each one
+        ("coloured frames, 1 % as many", frames(len / 100, true)),
         (
             "cells",
             one(
