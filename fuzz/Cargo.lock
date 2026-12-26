@@ -173,6 +173,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "exact_units"
+version = "0.2.0"
+source = "git+https://github.com/romixlab/exact_units#5ea4d711f1565762df8382b39dfdfd74ce9110e8"
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -338,6 +343,12 @@ dependencies = [
  "arbitrary",
  "cc",
 ]
+
+[[package]]
+name = "libm"
+version = "0.2.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "linux-raw-sys"
@@ -830,6 +841,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
+name = "ve_chart"
+version = "0.82.0"
+dependencies = [
+ "exact_units",
+ "libm",
+]
+
+[[package]]
+name = "ve_chart_kinds"
+version = "0.82.0"
+dependencies = [
+ "libm",
+ "ve_chart",
+]
+
+[[package]]
 name = "ve_launch"
 version = "0.82.0"
 
@@ -856,6 +883,7 @@ dependencies = [
  "libfuzzer-sys",
  "minisign",
  "tempfile",
+ "ve_chart_kinds",
  "ve_release",
  "ve_report",
 ]

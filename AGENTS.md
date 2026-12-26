@@ -128,6 +128,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   scales and planes (`scale.rs`, `place.rs`), `ticks/`, `Layout` (`layout/`), the reduction to pixels (`draw/`), names
   (`labels.rs`), `Scene` (`scene.rs`), `svg.rs`, `hit.rs`, the checker (`check.rs`). Floats only through `math.rs` (libm).
   `ve_chart_benchmarks/` times 10 million points and checks that a warm frame allocates nothing.
+  The Touchstone reader of `ve_chart_kinds` has the fuzz target `touchstone`.
 - `ve_diagram/` — the layered diagram, on `ve_graph::canvas` and `ve_device`'s `State`: `Diagram` (`model.rs`), what a
   node looks like inside (`boxes.rs`), `Layout` (`layout/`: per frame `columns`, `order`, `place`, `route`), the shapes
   that canvas and SVG share (`picture.rs`, `svg.rs`), `DiagramView` (`view.rs`).

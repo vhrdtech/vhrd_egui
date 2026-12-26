@@ -42,7 +42,7 @@
 <path d="M55 359.71L633 359.71" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 <path d="M107.49 336.33a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM127.67 336.62a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM165.94 329.01a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM203.75 343.95a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM275.28 348.12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM310.39 383.62a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM353.82 377.19a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM386.55 391.09a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM432.36 374.6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM475.71 379.83a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM549.63 312.91a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="#b494ed"/>
 </g>
-<text x="494.65" y="48.59" font-size="12" textLength="114.96" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">y = a·(1 − exp(−k·x))</text>
-<text x="60.87" y="261.97" font-size="12" textLength="40.8" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">left out</text>
-<text x="450.37" y="77.73" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">measured</text>
+<text x="467.02" y="44.82" font-size="12" textLength="114.96" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">y = a·(1 − exp(−k·x))</text>
+<text x="60.87" y="260.97" font-size="12" textLength="40.8" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">left out</text>
+<text x="450.37" y="62.33" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">measured</text>
 </svg>

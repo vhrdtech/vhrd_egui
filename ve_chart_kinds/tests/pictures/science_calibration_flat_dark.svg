@@ -41,7 +41,7 @@
 <path d="M55 318.43L553 318.43" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 <path d="M75.14 336.92a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM165.68 282.45a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM256.23 351.55a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM346.77 297.08a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM437.32 313.22a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM527.86 329.36a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="#b494ed"/>
 </g>
-<text x="233.35" y="95.15" font-size="12" textLength="231.84" lengthAdjust="spacingAndGlyphs" fill="#e4a409" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no amounts: the slope is not sure enough</text>
+<text x="112.43" y="95.15" font-size="12" textLength="231.84" lengthAdjust="spacingAndGlyphs" fill="#e4a409" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no amounts: the slope is not sure enough</text>
 <text x="462.12" y="134.95" font-size="12" textLength="58.68" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">y = a + b·x</text>
-<text x="230.65" y="183.96" font-size="12" textLength="56.16" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">standards</text>
+<text x="230.65" y="182.96" font-size="12" textLength="56.16" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">standards</text>
 </svg>
