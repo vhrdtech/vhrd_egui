@@ -555,7 +555,8 @@ mod tests {
         read(saved, carried, &fresh()).expect("fresh reads")
     }
 
-    fn places(reading: &Reading<App>) -> Vec<String> {
+    /// The places that fell back, as a set: `serde_json` keeps the order of a map only in builds that ask it to.
+    fn places(reading: &Reading<App>) -> BTreeSet<String> {
         reading.unread.iter().map(|u| u.at.join("/")).collect()
     }
 
@@ -568,7 +569,8 @@ mod tests {
             "recent": [1, -2, 3],
         });
         let got = reading(saved, &Carried::default());
-        assert_eq!(places(&got), ["bar/look", "recent/1", "splits/b"]);
+        let fell_back = ["bar/look", "recent/1", "splits/b"].map(str::to_owned);
+        assert_eq!(places(&got), BTreeSet::from(fell_back));
         assert_eq!(
             got.value,
             App {
@@ -589,7 +591,11 @@ mod tests {
         assert_eq!((got.value.name.as_str(), got.value.bar.height), ("new", 33));
         assert_eq!(got.unread, []);
         let got = reading(json!(7), &Carried::default());
-        assert_eq!(places(&got), [""], "not even an object");
+        assert_eq!(
+            places(&got),
+            BTreeSet::from([String::new()]),
+            "not even an object"
+        );
     }
 
     /// As an older build runs between two starts of a newer one, which knows `Sepia` and `glow`.
