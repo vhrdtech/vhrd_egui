@@ -53,6 +53,7 @@ members = [
     "ve_chart",
     "ve_chart_benchmarks",
     "ve_chart_doc",
+    "ve_chart_typst",
     "ve_chart_kinds",
     "ve_chart_ui",
     "ve_demo",
@@ -62,8 +63,8 @@ members = [
     "ve_i18n_macros_compile_fail",
 ]
 
-# Crates that opt in with `[lints] workspace = true`; ve_alloc_count, ve_pinch, ve_pty and ve_launch hold the only unsafe
-# code, each with its own table.
+# Crates that opt in with `[lints] workspace = true`; ve_alloc_count, ve_chart_typst, ve_pinch, ve_pty and ve_launch
+# hold the only unsafe code, each with its own table.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
@@ -89,6 +90,7 @@ ve_alloc_count = { path = "ve_alloc_count" }
 ve_chart = { path = "ve_chart" }
 ve_chart_kinds = { path = "ve_chart_kinds" }
 ve_chart_ui = { path = "ve_chart_ui" }
+ve_chart_doc = { path = "ve_chart_doc" }
 exact_units = { git = "https://github.com/romixlab/exact_units", default-features = false }
 toml = { version = "1", default-features = false }
 # ve_chart (CHART-1): sines and logarithms in pure Rust, so a chart has the same bits on every target.
@@ -167,3 +169,10 @@ opt-level = 3
 [profile.deploy]
 inherits = "release"
 incremental = true
+
+# The plugin of the Typst package: Typst interprets it, so it is made to be quick, and small enough to load at once
+[profile.plugin]
+inherits = "release"
+lto = true
+panic = "abort"
+strip = true

@@ -45,6 +45,7 @@ Charts: `ve_chart` turns data into the shapes of a chart: scales, ticks with uni
 make room, millions of points in a millisecond, SVG for paper and a checker. It has no egui and no GPU in it.
 `ve_chart_ui` shows it in a window, with a card, zoom, pins and the keyboard: `cargo run -p ve_demo -- --page chart`.
 `ve_chart_kinds` has ready kinds of charts over it, and `ve_chart_doc` draws one from a small JSON document.
+`ve_chart_typst` is the same as a package for Typst.
 
 Layered diagram: `ve_diagram` draws what feeds what from left to right: nodes with rows and ports in nested frames,
 right-angled edges that keep clear of them, switches in edges, folding, and an SVG export. Try it with

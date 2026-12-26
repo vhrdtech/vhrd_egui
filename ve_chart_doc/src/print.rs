@@ -72,6 +72,12 @@ impl Fonts {
         })
     }
 
+    /// IBM Plex Sans, the font of the app.
+    #[cfg(feature = "plex")]
+    pub fn plex() -> Result<Self, PrintError> {
+        Self::new([include_bytes!("../../ve_theme/fonts/IBMPlexSans-Regular.ttf").to_vec()])
+    }
+
     fn read(&self, drawing: &Drawing) -> Result<usvg::Tree, PrintError> {
         let options = usvg::Options {
             fontdb: Arc::clone(&self.faces),

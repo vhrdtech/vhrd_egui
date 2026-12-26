@@ -34,5 +34,6 @@ let svg = made.draw()?.svg();
   that reads a document.
 - **Limits** in `limits`: a document can come from anybody.
 
-With the feature `print` a drawing is also written as PNG and PDF, in pure Rust, with fonts that the caller gives.
+With the feature `print` a drawing is also written as PNG and PDF, in pure Rust, with fonts that the caller
+gives; the feature `plex` has one, IBM Plex Sans.
 Like `ve_chart` it needs no egui, GPU, clock or file, and draws the same bytes on every target, wasm included.

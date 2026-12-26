@@ -1,0 +1,10 @@
+[package]
+name = "scopewright-charts"
+version = "0.1.0"
+compiler = "0.15.0"
+entrypoint = "lib.typ"
+authors = ["Roman Isaikin"]
+license = "MIT OR Apache-2.0"
+description = "Charts of measurements: Bode plots, fits, spectra, eyes, ladders and more, drawn while the page is compiled"
+repository = "https://github.com/vhrdtech/vhrd_egui"
+exclude = ["*.pdf"]

@@ -222,7 +222,7 @@ impl fmt::Display for Why {
             Self::Version(v) => write!(
                 f,
                 "version {v} is not read here, only version {}",
-                crate::VERSION
+                crate::limits::VERSION
             ),
             Self::Unknown { got, known } => {
                 write!(f, "`{got}` is not known; there is {}", known.join(", "))

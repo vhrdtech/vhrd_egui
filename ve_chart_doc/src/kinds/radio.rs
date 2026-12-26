@@ -4,8 +4,8 @@ use ve_chart_kinds::Value;
 use ve_chart_kinds::radio::network::Network;
 use ve_chart_kinds::radio::twoport::{End, Noise, TwoPort};
 use ve_chart_kinds::radio::{
-    self, Ask, Complex, Level, Scheme, SmithChart, SmithError, SweepChart, SweepError, Trace, View,
-    WaterfallError, touchstone,
+    self, Ask, Complex, Level, Scheme, SmithChart, SmithError, SmithReading, SweepChart,
+    SweepError, Trace, View, WaterfallError, touchstone,
 };
 
 use super::{Input, Made, at_most, same_length};
@@ -545,67 +545,72 @@ impl Input for Smith {
             SmithError::Trace { at: i } => wrong_entry(at, "traces", i, e),
             _ => wrong(at, "", e),
         })?;
-        let mut read = Read::default();
-        read.table(
-            "circles",
-            [
-                ("of", ""),
-                ("middle, real", ""),
-                ("middle, imaginary", ""),
-                ("radius", ""),
-                ("why there is none", ""),
-            ],
-            names
-                .iter()
-                .zip(&got.circles)
-                .map(|(name, c)| match &c.circle {
-                    Ok(c) => [
-                        name.as_str().into(),
-                        c.center.re.into(),
-                        c.center.im.into(),
-                        c.radius.into(),
-                        ReadCell::None,
-                    ],
-                    Err(e) => [
-                        name.as_str().into(),
-                        ReadCell::None,
-                        ReadCell::None,
-                        ReadCell::None,
-                        e.to_string().into(),
-                    ],
-                }),
-        );
-        let marks = chart
-            .markers
-            .iter()
-            .zip(&got.markers)
-            .flat_map(|(frequency, row)| {
-                chart.traces.iter().zip(row).map(|(trace, mark)| {
-                    let z = mark.and_then(|m| m.impedance);
-                    [
-                        trace.name.as_str().into(),
-                        (*frequency).into(),
-                        z.map(|z| z.re).into(),
-                        z.map(|z| z.im).into(),
-                        mark.and_then(|m| m.swr).into(),
-                        mark.map(|m| m.return_loss).into(),
-                    ]
-                })
-            });
-        read.table(
-            "markers",
-            [
-                ("curve", ""),
-                ("frequency", "Hz"),
-                ("resistance", "Ω"),
-                ("reactance", "Ω"),
-                ("standing wave ratio", ""),
-                ("return loss", "dB"),
-            ],
-            marks,
-        );
-        Ok((picture, read))
+        Ok((picture, smith_read(&chart, &names, &got)))
     }
+}
+
+/// The circles and the markers of a Smith chart as tables.
+fn smith_read(chart: &SmithChart, names: &[String], got: &SmithReading) -> Read {
+    let mut read = Read::default();
+    read.table(
+        "circles",
+        [
+            ("of", ""),
+            ("middle, real", ""),
+            ("middle, imaginary", ""),
+            ("radius", ""),
+            ("why there is none", ""),
+        ],
+        names
+            .iter()
+            .zip(&got.circles)
+            .map(|(name, c)| match &c.circle {
+                Ok(c) => [
+                    name.as_str().into(),
+                    c.center.re.into(),
+                    c.center.im.into(),
+                    c.radius.into(),
+                    ReadCell::None,
+                ],
+                Err(e) => [
+                    name.as_str().into(),
+                    ReadCell::None,
+                    ReadCell::None,
+                    ReadCell::None,
+                    e.to_string().into(),
+                ],
+            }),
+    );
+    let marks = chart
+        .markers
+        .iter()
+        .zip(&got.markers)
+        .flat_map(|(frequency, row)| {
+            chart.traces.iter().zip(row).map(|(trace, mark)| {
+                let z = mark.and_then(|m| m.impedance);
+                [
+                    trace.name.as_str().into(),
+                    (*frequency).into(),
+                    z.map(|z| z.re).into(),
+                    z.map(|z| z.im).into(),
+                    mark.and_then(|m| m.swr).into(),
+                    mark.map(|m| m.return_loss).into(),
+                ]
+            })
+        });
+    read.table(
+        "markers",
+        [
+            ("curve", ""),
+            ("frequency", "Hz"),
+            ("resistance", "Ω"),
+            ("reactance", "Ω"),
+            ("standing wave ratio", ""),
+            ("return loss", "dB"),
+        ],
+        marks,
+    );
+    read
 }
 
 /// How a list names a circle that was asked for.
