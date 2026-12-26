@@ -8,9 +8,11 @@ use std::fmt;
 
 use crate::data::{Band, Bins, Boxes, Cells, Contours, Series, Shades};
 use crate::fold::Folds;
+use crate::layout::axis_of;
 use crate::scale::{AngleUnit, Scale, Span};
 use crate::ticks::Relation;
 use crate::unit::Unit;
+use crate::view::AxisSide;
 
 /// A chart.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +54,11 @@ impl Chart {
     pub fn flow(mut self, flow: Flow) -> Self {
         self.flow = flow;
         self
+    }
+
+    /// The axis of `pane` at `side`, its own or the one it shares; `None` where it has none.
+    pub fn axis(&self, pane: usize, side: AxisSide) -> Option<&Axis> {
+        axis_of(self, pane, side.index())
     }
 
     /// With `notes` under its panes.

@@ -39,7 +39,7 @@ impl Rect {
     }
 
     /// Grown by `by` on every side.
-    pub(crate) fn grown(&self, by: f32) -> Self {
+    pub fn grown(&self, by: f32) -> Self {
         Self {
             min: self.min.map(|v| v - by),
             max: self.max.map(|v| v + by),

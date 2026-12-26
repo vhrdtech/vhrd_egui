@@ -21,7 +21,7 @@ impl AxisSide {
     /// All of them.
     pub const ALL: [Self; 3] = [Self::Across, Self::Up, Self::Right];
 
-    fn index(self) -> usize {
+    pub(crate) fn index(self) -> usize {
         match self {
             Self::Across => ACROSS,
             Self::Up => UP,

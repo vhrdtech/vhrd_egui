@@ -55,7 +55,7 @@ pub enum AngleUnit {
 
 impl AngleUnit {
     /// Degrees in one of the unit.
-    pub(crate) fn degrees(self) -> f64 {
+    pub fn degrees(self) -> f64 {
         match self {
             Self::Degrees => 1.0,
             Self::Radians => 180.0 / std::f64::consts::PI,

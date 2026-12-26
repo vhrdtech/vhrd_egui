@@ -1,0 +1,19 @@
+[package]
+name = "ve_chart_ui"
+description = "The painter of ve_chart for egui: theme colours, a card at the pointer, zoom, pan and the keyboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+egui.workspace = true
+ve_chart.workspace = true
+ve_i18n = { path = "../ve_i18n", version = "0.82" }
+ve_theme = { path = "../ve_theme", version = "0.82" }
+
+[lints]
+workspace = true
