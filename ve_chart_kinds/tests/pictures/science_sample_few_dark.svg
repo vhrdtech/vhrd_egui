@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="480" viewBox="0 0 520 480" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>science_sample_few</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="458" height="151"/></clipPath>
+<clipPath id="p1"><rect x="55" y="202" width="458" height="196"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#8e8e92" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#8e8e92" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#8e8e92" fill="none"/></pattern>
+</defs>
+<rect width="520" height="480" fill="#0f0f10"/>
+<text x="7.2" y="453.9" font-size="10.8" textLength="416.02" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">n = 3, mean 2.33 km/s ± 0.88 km/s, median 2 km/s, standard deviation 1.53 km/s</text>
+<text x="7.2" y="469.02" font-size="10.8" textLength="235.55" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">too few values to judge the distribution, 3 of 8</text>
+<path d="M56.86 23L56.86 174M76.32 23L76.32 174M95.79 23L95.79 174M134.73 23L134.73 174M154.2 23L154.2 174M173.67 23L173.67 174M212.61 23L212.61 174M232.08 23L232.08 174M251.55 23L251.55 174M290.49 23L290.49 174M309.96 23L309.96 174M329.43 23L329.43 174M368.37 23L368.37 174M387.84 23L387.84 174M407.31 23L407.31 174M446.25 23L446.25 174M465.72 23L465.72 174M485.19 23L485.19 174" fill="none" stroke="#1f1f21" stroke-width="1" stroke-linejoin="round"/>
+<path d="M115.26 23L115.26 174M271.02 23L271.02 174M348.9 23L348.9 174M426.78 23L426.78 174M504.66 23L504.66 174M55 138.05L513 138.05M55 102.1L513 102.1M55 66.14L513 66.14M55 30.19L513 30.19" fill="none" stroke="#303033" stroke-width="1" stroke-linejoin="round"/>
+<path d="M193.14 23L193.14 174M55 174L513 174" fill="none" stroke="#5c5c60" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L513 23L513 174L55 174L55 23" fill="none" stroke="#6a6a6e" stroke-width="1" stroke-linejoin="round"/>
+<text x="31.12" y="178.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">0.0</text>
+<text x="31.12" y="142.25" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">0.5</text>
+<text x="31.12" y="106.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">1.0</text>
+<text x="31.12" y="70.34" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">1.5</text>
+<text x="31.12" y="34.39" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">2.0</text>
+<text x="55" y="19.1" font-size="12" textLength="80.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Values per bin</text>
+<path d="M56.86 202L56.86 398M76.32 202L76.32 398M95.79 202L95.79 398M134.73 202L134.73 398M154.2 202L154.2 398M173.67 202L173.67 398M212.61 202L212.61 398M232.08 202L232.08 398M251.55 202L251.55 398M290.49 202L290.49 398M309.96 202L309.96 398M329.43 202L329.43 398M368.37 202L368.37 398M387.84 202L387.84 398M407.31 202L407.31 398M446.25 202L446.25 398M465.72 202L465.72 398M485.19 202L485.19 398M55 340.66L513 340.66M55 319.65L513 319.65M55 280.35L513 280.35M55 259.34L513 259.34" fill="none" stroke="#1f1f21" stroke-width="1" stroke-linejoin="round"/>
+<path d="M115.26 202L115.26 398M271.02 202L271.02 398M348.9 202L348.9 398M426.78 202L426.78 398M504.66 202L504.66 398M55 365.26L513 365.26M55 300L513 300M55 234.74L513 234.74" fill="none" stroke="#303033" stroke-width="1" stroke-linejoin="round"/>
+<path d="M193.14 202L193.14 398" fill="none" stroke="#5c5c60" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 202L513 202L513 398L55 398L55 202" fill="none" stroke="#6a6a6e" stroke-width="1" stroke-linejoin="round"/>
+<text x="34.6" y="369.46" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">20</text>
+<text x="34.6" y="304.2" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">50</text>
+<text x="34.6" y="238.94" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">80</text>
+<text x="55" y="198.1" font-size="12" textLength="94.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Values below, %</text>
+<text x="108.06" y="415.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">−2</text>
+<text x="189.54" y="415.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">0</text>
+<text x="267.42" y="415.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">2</text>
+<text x="345.3" y="415.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">4</text>
+<text x="423.18" y="415.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">6</text>
+<text x="501.06" y="415.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">8</text>
+<text x="288.36" y="431.5" font-size="12" textLength="224.64" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Speed of light over 299 000 km/s, km/s</text>
+<g clip-path="url(#p0)">
+<path d="M232.58 30.19H289.99V174H232.58ZM290.99 102.1H348.4V174H290.99Z" fill="#b494ed" fill-opacity="0.75"/>
+<path d="M75.82 173.82L79.07 173.78L82.32 173.73L85.58 173.68L88.83 173.61L92.08 173.54L95.34 173.45L98.59 173.34L101.84 173.22L105.09 173.08L108.35 172.92L111.6 172.73L114.85 172.52L118.11 172.27L121.36 171.99L124.61 171.67L127.86 171.3L131.12 170.89L134.37 170.43L137.62 169.91L140.88 169.33L144.13 168.68L147.38 167.96L150.63 167.16L153.89 166.28L157.14 165.31L160.39 164.25L163.64 163.09L166.9 161.83L170.15 160.47L173.4 159L176.66 157.42L179.91 155.72L183.16 153.92L186.41 152L189.67 149.97L192.92 147.83L196.17 145.59L199.43 143.25L202.68 140.81L205.93 138.29L209.18 135.69L212.44 133.02L215.69 130.3L218.94 127.54L222.2 124.75L225.45 121.94L228.7 119.15L231.95 116.37L235.21 113.64L238.46 110.96L241.71 108.36L244.97 105.86L248.22 103.48L251.47 101.23L254.72 99.13L257.98 97.21L261.23 95.46L264.48 93.92L267.74 92.59L270.99 91.49L274.24 90.62L277.49 90L280.75 89.62L284 89.49L287.25 89.62L290.51 90L293.76 90.62L297.01 91.49L300.26 92.59L303.52 93.92L306.77 95.46L310.02 97.21L313.28 99.13L316.53 101.23L319.78 103.48L323.03 105.86L326.29 108.36L329.54 110.96L332.79 113.64L336.05 116.37L339.3 119.15L342.55 121.94L345.8 124.75L349.06 127.54L352.31 130.3L355.56 133.02L358.82 135.69L362.07 138.29L365.32 140.81L368.57 143.25L371.83 145.59L375.08 147.83L378.33 149.97L381.59 152L384.84 153.92L388.09 155.72L391.34 157.42L394.6 159L397.85 160.47L401.1 161.83L404.36 163.09L407.61 164.25L410.86 165.31L414.11 166.28L417.37 167.16L420.62 167.96L423.87 168.68L427.13 169.33L430.38 169.91L433.63 170.43L436.88 170.89L440.14 171.3L443.39 171.67L446.64 171.99L449.89 172.27L453.15 172.52L456.4 172.73L459.65 172.92L462.91 173.08L466.16 173.22L469.41 173.34L472.66 173.45L475.92 173.54L479.17 173.61L482.42 173.68L485.68 173.73L488.93 173.78L492.18 173.82" fill="none" stroke="#50bfbe" stroke-width="1.5" stroke-linejoin="round"/>
+</g>
+<g clip-path="url(#p1)">
+<path d="M141.79 363.53L205.8 300L251.5 236.47L426.21 236.47L362.2 300L316.5 363.53Z" fill-rule="evenodd" fill="#50bfbe" fill-opacity="0.12"/>
+<path d="M141.79 363.53L205.8 300L251.5 236.47L426.21 236.47L362.2 300L316.5 363.53" fill="none" stroke="#50bfbe" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M316.5 363.53L141.79 363.53" fill="none" stroke="#50bfbe" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M235.27 363.53L332.73 236.47" fill="none" stroke="#50bfbe" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M230.08 363.53a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM269.02 300a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM346.9 236.47a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z" fill="#b494ed"/>
+</g>
+<text x="140.16" y="220.68" font-size="12" textLength="261.72" lengthAdjust="spacingAndGlyphs" fill="#e4a409" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">too few values to judge the distribution, 3 of 8</text>
+<path d="M271.02 300L271.02 222.48" fill="none" stroke="#e4a409" stroke-width="1" stroke-linejoin="round"/>
+<text x="247.04" y="82.19" font-size="12" textLength="73.92" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">normal curve</text>
+<text x="313.23" y="252.17" font-size="12" textLength="39" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">normal</text>
+</svg>

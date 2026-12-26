@@ -4212,18 +4212,28 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   constellation with the faults behind its error (`constellation.rs`), the spectral mask with its margin (`mask.rs`), and
   a Touchstone reader for versions 1 and 2 without chart types (`touchstone.rs`, fuzz target `touchstone`). Tested
   against published examples, named in `tests/it/radio/`.
-- 🚧 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
+- ✅ **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
   - Fit with residuals (`Fit`): line, polynomial, decay, saturation, power, Gaussian, Lorentzian; errors unknown, given or
     of counts; a 95 % band, chi-square or scatter. Checked against the certified values of NIST.
   - Calibration line (`Calibration`): detection and quantification limits, unknowns read back with their error.
+  - Groups (`Groups`): a box with every point for each; no box under 5 values. One distribution (`Sample`): histogram,
+    normal plot with its 95 % band, the test of Anderson and Darling.
+  - Optical spectra (`Spectrum`): infrared, Raman, UV-Vis, fluorescence; absorbance or transmittance, named bands, curves
+    above each other, photon energy or wavelength on a second axis.
+  - Chromatogram (`Chromatogram`): area over the base line with its error, plates, tailing, retention factor, resolution.
+  - Mass spectrum (`MassSpectrum`): sticks, and the isotope pattern of a formula beside the measured one.
+  - Cyclic voltammogram (`Voltammogram`): peaks, their distance and ratio, half-wave potential, both sign conventions.
+  - Impedance of a cell (`CellImpedance`): Nyquist and Bode, one of six circuits fitted with the error of each part.
   - Gamma spectrum (`Gamma`): energy scale, net area over its background, position and width of each line, or the
     detection limit.
   - Decay curve (`Decay`): half-life with its error, dead time, background, decay within a count.
-  - A reading that the data do not allow says why, in the chart too. `notes()` gives equation, values and assumptions as
-    text.
-  - Missing: box with points, distribution and normal plot; optical spectra, chromatogram, mass spectrum, cyclic
-    voltammogram, impedance of a cell, diffraction; calibration with weights; `notes()` under the chart itself.
-  - Code: `ve_chart_kinds/src/science/`. Tests: `ve_chart_kinds/tests/it/science.rs`.
+  - Diffraction (`Diffraction`): lines of known phases, spacings, peaks of no phase, a computed pattern with Rwp, Rexp and
+    chi-square.
+  - A reading that the data do not allow says why, in the chart too. The equation, values and assumptions stand under the
+    chart and in `notes()`.
+  - Missing: calibration with weights; the Kramers-Kronig test and inductors for impedances; several scan rates in one
+    voltammogram; mass spectra as profiles; the second line of an X-ray tube; peaks on a wide hump in a chromatogram.
+  - Code: `ve_chart_kinds/src/science/`. Tests: `ve_chart_kinds/tests/it/science/`, `ve_chart_kinds/tests/it/science.rs`.
 
 ## Terminal (`TERM`)
 

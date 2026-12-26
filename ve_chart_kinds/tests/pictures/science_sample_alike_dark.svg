@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="480" viewBox="0 0 520 480" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>science_sample_alike</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="458" height="151"/></clipPath>
+<clipPath id="p1"><rect x="55" y="202" width="458" height="196"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#8e8e92" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#8e8e92" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#8e8e92" fill="none"/></pattern>
+</defs>
+<rect width="520" height="480" fill="#0f0f10"/>
+<text x="7.2" y="453.9" font-size="10.8" textLength="319.25" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">n = 9, mean 3 km/s, median 3 km/s, standard deviation 0 km/s</text>
+<text x="7.2" y="469.02" font-size="10.8" textLength="118.48" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">all values are the same</text>
+<path d="M61.94 23L61.94 174M89.7 23L89.7 174M103.58 23L103.58 174M117.45 23L117.45 174M131.33 23L131.33 174M159.09 23L159.09 174M172.97 23L172.97 174M186.85 23L186.85 174M200.73 23L200.73 174M228.48 23L228.48 174M242.36 23L242.36 174M256.24 23L256.24 174M270.12 23L270.12 174M297.88 23L297.88 174M311.76 23L311.76 174M325.64 23L325.64 174M339.52 23L339.52 174M367.27 23L367.27 174M381.15 23L381.15 174M395.03 23L395.03 174M408.91 23L408.91 174M436.67 23L436.67 174M450.55 23L450.55 174M464.42 23L464.42 174M478.3 23L478.3 174M506.06 23L506.06 174M55 158.02L513 158.02M55 142.04L513 142.04M55 126.06L513 126.06M55 110.08L513 110.08M55 78.13L513 78.13M55 62.15L513 62.15M55 46.17L513 46.17M55 30.19L513 30.19" fill="none" stroke="#1f1f21" stroke-width="1" stroke-linejoin="round"/>
+<path d="M75.82 23L75.82 174M145.21 23L145.21 174M214.61 23L214.61 174M284 23L284 174M353.39 23L353.39 174M422.79 23L422.79 174M492.18 23L492.18 174M55 94.11L513 94.11" fill="none" stroke="#303033" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 174L513 174" fill="none" stroke="#5c5c60" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L513 23L513 174L55 174L55 23" fill="none" stroke="#6a6a6e" stroke-width="1" stroke-linejoin="round"/>
+<text x="41.8" y="178.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">0</text>
+<text x="41.8" y="98.31" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">5</text>
+<text x="55" y="19.1" font-size="12" textLength="80.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Values per bin</text>
+<path d="M61.94 202L61.94 398M89.7 202L89.7 398M103.58 202L103.58 398M117.45 202L117.45 398M131.33 202L131.33 398M159.09 202L159.09 398M172.97 202L172.97 398M186.85 202L186.85 398M200.73 202L200.73 398M228.48 202L228.48 398M242.36 202L242.36 398M256.24 202L256.24 398M270.12 202L270.12 398M297.88 202L297.88 398M311.76 202L311.76 398M325.64 202L325.64 398M339.52 202L339.52 398M367.27 202L367.27 398M381.15 202L381.15 398M395.03 202L395.03 398M408.91 202L408.91 398M436.67 202L436.67 398M450.55 202L450.55 398M464.42 202L464.42 398M478.3 202L478.3 398M506.06 202L506.06 398M55 396.07L513 396.07M55 390.26L513 390.26M55 385.32L513 385.32M55 377.1L513 377.1M55 346.18L513 346.18M55 328.78L513 328.78M55 313.9L513 313.9M55 286.1L513 286.1M55 271.22L513 271.22M55 253.82L513 253.82M55 222.9L513 222.9M55 214.68L513 214.68M55 209.74L513 209.74M55 203.93L513 203.93" fill="none" stroke="#1f1f21" stroke-width="1" stroke-linejoin="round"/>
+<path d="M75.82 202L75.82 398M145.21 202L145.21 398M214.61 202L214.61 398M284 202L284 398M353.39 202L353.39 398M422.79 202L422.79 398M492.18 202L492.18 398M55 370.33L513 370.33M55 300L513 300M55 229.67L513 229.67" fill="none" stroke="#303033" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 202L513 202L513 398L55 398L55 202" fill="none" stroke="#6a6a6e" stroke-width="1" stroke-linejoin="round"/>
+<text x="34.6" y="374.53" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">10</text>
+<text x="34.6" y="304.2" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">50</text>
+<text x="34.6" y="233.87" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">90</text>
+<text x="55" y="198.1" font-size="12" textLength="94.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Values below, %</text>
+<text x="63.28" y="415.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">2.97</text>
+<text x="132.67" y="415.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">2.98</text>
+<text x="202.07" y="415.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">2.99</text>
+<text x="271.46" y="415.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">3.00</text>
+<text x="340.85" y="415.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">3.01</text>
+<text x="410.25" y="415.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">3.02</text>
+<text x="479.64" y="415.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">3.03</text>
+<text x="288.36" y="431.5" font-size="12" textLength="224.64" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Speed of light over 299 000 km/s, km/s</text>
+<g clip-path="url(#p0)">
+<path d="M76.32 30.19H491.68V174H76.32Z" fill="#b494ed" fill-opacity="0.75"/>
+</g>
+<g clip-path="url(#p1)">
+<path d="M282 379.34a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM282 350.3a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM282 330.94a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM282 314.87a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM282 300a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM282 285.13a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM282 269.06a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM282 249.7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM282 220.66a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z" fill="#b494ed"/>
+</g>
+<text x="289" y="292.68" font-size="12" textLength="131.64" lengthAdjust="spacingAndGlyphs" fill="#e4a409" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">all values are the same</text>
+</svg>

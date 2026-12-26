@@ -441,7 +441,7 @@ impl Decay {
             half_life: solved.map(|(half, _)| half),
             dead_most: rows().map(|row| self.dead_part(row)).fold(0.0, f64::max),
         };
-        Ok((Chart::new(panes), read))
+        Ok((Chart::new(panes).notes(read.notes()), read))
     }
 
     /// The curve of the rate with its band, and the background.

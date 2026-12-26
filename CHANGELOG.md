@@ -7,7 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_chart_ui`: `ChartView` shows a chart in egui with a card, zoom, pan, pins and the keyboard (CHART-3).
 - `ve_chart`: `View` shows a part of a chart; `step`, `next_peak` and `next_fault` go from mark to mark (CHART-3).
+- `ve_chart_kinds::science`: boxes with points, distributions, optical and mass spectra, chromatograms, voltammograms, cell impedance and diffraction (CHART-8).
 - `ve_chart_kinds::analog`: Bode plots with every margin, step responses with rise time, overshoot and settling (CHART-5).
 - `ve_report_ui`: `Draft::ask` presses a way out for the person; a report shows several pictures (PLT-27).
 - `ve_update`: `CrashNotice::report` adds a button that starts a bug report with the crash note (PLT-27).
