@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_picture`: `reel` films a window: every frame it draws, blanked as a picture, none while it rests (PIC-6).
 - **Breaking:** `ve_chart_ui`: `ChartView` and `ChartPainter` need the feature `view`, on by default; the wheel's readers do not (CHART-3).
 - `ve_chart`: `Axis::whole`, an axis of counts with ticks at whole values only (CHART-1).
 - `ve_chart_doc`: a chart as a JSON document: 26 kinds, units, CSV, what was read, a look for paper (CHART-10).

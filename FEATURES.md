@@ -4442,6 +4442,16 @@ one.
     cannot be read for sure is blanked.
   - Code: `ve_picture/src/{context,blank}.rs`. Tests: `ve_picture/tests/ui/{context,blank}.rs`; the leak tests draw an
     app with two different secrets at five scales and compare the pictures byte for byte.
+- ✅ **PIC-6 reel**: every frame a window draws, for a film of it.
+  - `reel(ctx, window, rate_max, wake)` starts it, `next_frame` gives a `ReelFrame` on any thread: the `Shot`, the time it
+    was drawn and how many were left out before it. `end_reel` ends it. At most `REELS_MAX` run at once.
+  - A window at rest gives one frame. Its picture is compared again once a second, as only a new picture is given out.
+  - The rate is a limit, and the last change before a rest is never left out. `REEL_FRAMES_MAX` frames wait to be read.
+  - Passwords and what the widgets hold are blanked as in a picture: each frame knows every pass until its pixels came.
+  - Cost for the window's thread, 600 widgets on a busy laptop (Ryzen AI 9, Radeon 890M): 3.7 ms a frame at 1920 × 1080,
+    2.6 ms at 2560 × 1440, and 4.8 and 7.6 ms more for egui-wgpu's copy of the pixels in the same thread.
+  - Open: a copy of the pixels on a thread of its own, which egui-wgpu does not offer.
+  - Code: `ve_picture/src/reel.rs`. Tests: `ve_picture/tests/ui/reel.rs`; `ve_picture/examples/reel_cost.rs` measures.
 
 ## OS facts (`OS`)
 

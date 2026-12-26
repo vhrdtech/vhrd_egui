@@ -9,6 +9,7 @@ use std::sync::Arc;
 use egui::{Context, Event, FullOutput, RawInput, Ui, UserData, ViewportCommand, ViewportId};
 
 use crate::PictureError;
+use crate::reel::Reels;
 use crate::shot::{Pass, Seen, Shot};
 
 /// How long a window has to draw its frame, in seconds of egui's clock.
@@ -32,13 +33,22 @@ struct Asked {
 
 /// The plugin: reads the passes of the windows a picture was asked of, and nothing while none is.
 #[derive(Default)]
-struct Camera {
+pub(crate) struct Camera {
+    pub(crate) reels: Reels,
     next: u64,
     asked: Vec<Asked>,
     /// Whether the accessibility tree is on because of a picture, and goes off again after it.
     switched_on: bool,
-    /// The pass that just ended, until its accessibility tree comes with the output.
-    ended: Option<(ViewportId, Pass)>,
+    /// The pass that just ended and its time, until its accessibility tree comes with the output.
+    ended: Option<(ViewportId, f64, Pass)>,
+}
+
+/// Calls `f` with the plugin, which is added the first time.
+pub(crate) fn with_camera<R>(ctx: &Context, f: impl FnOnce(&mut Camera) -> Option<R>) -> Option<R> {
+    if ctx.with_plugin(|_: &mut Camera| ()).is_none() {
+        ctx.add_plugin(Camera::default());
+    }
+    ctx.with_plugin(f).flatten()
 }
 
 /// Asks for the next frame of `window`. Call [`answer`] every frame until it gives the picture or a reason.
@@ -47,29 +57,24 @@ struct Camera {
 /// [`PictureError::Late`].
 pub fn take(ctx: &Context, window: ViewportId) -> Result<Ticket, PictureError> {
     let now = ctx.input(|i| i.time);
-    if ctx.with_plugin(|_: &mut Camera| ()).is_none() {
-        ctx.add_plugin(Camera::default());
-    }
-    let ticket = ctx
-        .with_plugin(|camera: &mut Camera| {
-            // nobody came for these
-            camera.asked.retain(|a| now - a.since <= 2.0 * WAIT_SECS);
-            if camera.asked.len() >= ASKED_MAX {
-                return None;
-            }
-            camera.next += 1;
-            let ticket = Ticket(camera.next);
-            camera.asked.push(Asked {
-                ticket,
-                window,
-                since: now,
-                sent: false,
-                seen: Seen::default(),
-                shot: None,
-            });
-            Some(ticket)
-        })
-        .flatten();
+    let ticket = with_camera(ctx, |camera| {
+        // nobody came for these
+        camera.asked.retain(|a| now - a.since <= 2.0 * WAIT_SECS);
+        if camera.asked.len() >= ASKED_MAX {
+            return None;
+        }
+        camera.next += 1;
+        let ticket = Ticket(camera.next);
+        camera.asked.push(Asked {
+            ticket,
+            window,
+            since: now,
+            sent: false,
+            seen: Seen::default(),
+            shot: None,
+        });
+        Some(ticket)
+    });
     ctx.request_repaint_of(window);
     ticket.ok_or(PictureError::Busy)
 }
@@ -103,7 +108,7 @@ pub fn answer(ctx: &Context, ticket: Ticket) -> Option<Result<Shot, PictureError
 
 impl Camera {
     fn waits(&self) -> bool {
-        self.asked.iter().any(|a| a.shot.is_none())
+        !self.reels.is_empty() || self.asked.iter().any(|a| a.shot.is_none())
     }
 }
 
@@ -122,7 +127,7 @@ impl egui::Plugin for Camera {
             return;
         }
         let window = ctx.viewport_id();
-        if !self.asked.iter().any(|a| a.window == window) {
+        if !self.asked.iter().any(|a| a.window == window) && !self.reels.films(window) {
             return;
         }
         if ctx.accesskit_node_builder(ui.unique_id(), |_| ()).is_none() {
@@ -132,7 +137,7 @@ impl egui::Plugin for Camera {
             ctx.request_repaint();
             return;
         }
-        self.ended = Some((window, Pass::read(&ctx)));
+        self.ended = Some((window, ctx.input(|i| i.time), Pass::read(&ctx)));
         for asked in &mut self.asked {
             if asked.window == window && !asked.sent {
                 asked.sent = true;
@@ -143,7 +148,7 @@ impl egui::Plugin for Camera {
     }
 
     fn output_hook(&mut self, ctx: &Context, output: &mut FullOutput) {
-        let Some((window, mut pass)) = self.ended.take() else {
+        let Some((window, now, mut pass)) = self.ended.take() else {
             return;
         };
         let ground = pass.ground(ctx, &mut output.shapes);
@@ -160,9 +165,15 @@ impl egui::Plugin for Camera {
                 asked.seen.add(&page, ground.clone());
             }
         }
+        let frames = self.reels.pass(ctx, window, now, &page, ground.as_ref());
+        // not with `send_viewport_cmd_to`, which has the window draw once more
+        if let Some(out) = output.viewport_output.get_mut(&window) {
+            out.commands.extend(frames);
+        }
     }
 
     fn input_hook(&mut self, _ctx: &Context, input: &mut RawInput) {
+        self.reels.take_pictures(input);
         if self.asked.is_empty() {
             return;
         }

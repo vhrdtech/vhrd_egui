@@ -20,6 +20,8 @@ png = { workspace = true, optional = true }
 [dev-dependencies]
 egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
+# the GPU of the example that measures a reel, with wgpu's native backends
+egui-wgpu = { workspace = true, features = ["default"] }
 ve_picture = { path = ".", features = ["png"] }
 
 [lints]
