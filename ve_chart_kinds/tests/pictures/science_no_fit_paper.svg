@@ -1,30 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="420" height="240" viewBox="0 0 420 240" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
 <title>science_no_fit</title>
 <defs>
-<clipPath id="p0"><rect x="55" y="23" width="358" height="172"/></clipPath>
+<clipPath id="p0"><rect x="55" y="23" width="358" height="150"/></clipPath>
 <pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
 <pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
 <pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
 </defs>
 <rect width="420" height="240" fill="#ffffff"/>
-<path d="M72.9 23L72.9 195M90.8 23L90.8 195M108.7 23L108.7 195M126.6 23L126.6 195M162.4 23L162.4 195M180.3 23L180.3 195M198.2 23L198.2 195M216.1 23L216.1 195M251.9 23L251.9 195M269.8 23L269.8 195M287.7 23L287.7 195M305.6 23L305.6 195M341.4 23L341.4 195M359.3 23L359.3 195M377.2 23L377.2 195M395.1 23L395.1 195" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
-<path d="M55 23L55 195M144.5 23L144.5 195M234 23L234 195M323.5 23L323.5 195M413 23L413 195M55 195L413 195M55 152L413 152M55 109L413 109M55 66L413 66M55 23L413 23" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
-<path d="M55 23L413 23L413 195L55 195L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
-<text x="23.92" y="199.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.90</text>
-<text x="23.92" y="156.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.95</text>
-<text x="23.92" y="113.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.00</text>
-<text x="23.92" y="70.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.05</text>
+<text x="7.2" y="229.02" font-size="10.8" textLength="142.24" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">no fit: too few points, 1 of 2</text>
+<path d="M72.9 23L72.9 173M90.8 23L90.8 173M108.7 23L108.7 173M126.6 23L126.6 173M162.4 23L162.4 173M180.3 23L180.3 173M198.2 23L198.2 173M216.1 23L216.1 173M251.9 23L251.9 173M269.8 23L269.8 173M287.7 23L287.7 173M305.6 23L305.6 173M341.4 23L341.4 173M359.3 23L359.3 173M377.2 23L377.2 173M395.1 23L395.1 173" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L55 173M144.5 23L144.5 173M234 23L234 173M323.5 23L323.5 173M413 23L413 173M55 173L413 173M55 135.5L413 135.5M55 98L413 98M55 60.5L413 60.5M55 23L413 23" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L413 23L413 173L55 173L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="23.92" y="177.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.90</text>
+<text x="23.92" y="139.7" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.95</text>
+<text x="23.92" y="102.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.00</text>
+<text x="23.92" y="64.7" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.05</text>
 <text x="23.92" y="27.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.10</text>
 <text x="55" y="19.1" font-size="12" textLength="6.72" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">y</text>
-<text x="46.06" y="212.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.8</text>
-<text x="135.56" y="212.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.9</text>
-<text x="225.06" y="212.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2.0</text>
-<text x="314.56" y="212.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2.1</text>
-<text x="401.12" y="212.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2.2</text>
-<text x="406.28" y="228.5" font-size="12" textLength="6.72" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">x</text>
+<text x="46.06" y="190.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.8</text>
+<text x="135.56" y="190.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.9</text>
+<text x="225.06" y="190.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2.0</text>
+<text x="314.56" y="190.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2.1</text>
+<text x="401.12" y="190.3" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2.2</text>
+<text x="406.28" y="206.5" font-size="12" textLength="6.72" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">x</text>
 <g clip-path="url(#p0)">
-<path d="M231.5 109a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="#714ca6"/>
+<path d="M231.5 98a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="#714ca6"/>
 </g>
-<text x="154.98" y="101.68" font-size="12" textLength="158.04" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no fit: too few points, 1 of 2</text>
-<text x="206.16" y="125.7" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">measured</text>
+<text x="239" y="90.68" font-size="12" textLength="158.04" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no fit: too few points, 1 of 2</text>
+<text x="206.16" y="114.7" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">measured</text>
 </svg>

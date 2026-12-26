@@ -71,6 +71,20 @@ pub enum InputError {
         /// The value.
         value: f64,
     },
+    /// Values that have to go one way turn back.
+    Order {
+        /// Of what.
+        what: &'static str,
+        /// The first that does.
+        at: usize,
+    },
+    /// Values that cannot be shown as asked, such as an intensity as an absorbance.
+    Conversion,
+    /// A sum formula that cannot be read.
+    Formula {
+        /// The part that is wrong.
+        part: String,
+    },
     /// The core refuses the data.
     Data(DataError),
 }
@@ -84,6 +98,9 @@ impl fmt::Display for InputError {
             }
             Self::TooMany { got } => write!(f, "{got} values given, at most {VALUES_MAX} are read"),
             Self::Value { what, at, value } => write!(f, "{what} {at} cannot be {value}"),
+            Self::Order { what, at } => write!(f, "{what} {at} turns back"),
+            Self::Conversion => write!(f, "an intensity is no absorbance or transmittance"),
+            Self::Formula { part } => write!(f, "`{part}` is no part of a sum formula"),
             Self::Data(error) => write!(f, "{error}"),
         }
     }
@@ -141,6 +158,36 @@ pub(crate) fn check_values(
         }),
         None => Ok(()),
     }
+}
+
+/// Checks a curve: `y` as long as `x`, all finite, and `x` rising. It comes back rising where it falls all the way.
+pub(crate) fn check_curve(
+    [x_is, y_is]: [&'static str; 2],
+    x: &[f64],
+    y: &[f64],
+) -> Result<[Vec<f64>; 2], InputError> {
+    check_values(x_is, x, f64::is_finite)?;
+    check_length(y_is, x.len(), y)?;
+    check_values(y_is, y, f64::is_finite)?;
+    let is_falling = x.len() > 1 && x[1] < x[0];
+    let is_turn = |w: &[f64]| {
+        if is_falling {
+            w[1] >= w[0]
+        } else {
+            w[1] <= w[0]
+        }
+    };
+    if let Some(at) = x.windows(2).position(is_turn) {
+        return Err(InputError::Order {
+            what: x_is,
+            at: at + 1,
+        });
+    }
+    let mut out = [x.to_vec(), y.to_vec()];
+    if is_falling {
+        out.iter_mut().for_each(|list| list.reverse());
+    }
+    Ok(out)
 }
 
 /// Whether `v` is a count: whole and from 0.

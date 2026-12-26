@@ -334,7 +334,8 @@ impl Calibration {
             let axis = ve_chart::Axis::new("Residual", self.response.unit.clone());
             panes.push(residuals(axis, Series::new(x, left.collect::<Column>())?));
         }
-        Ok((Chart::new(panes), read))
+        let notes = read.notes(&self.amount.unit, &self.response.unit);
+        Ok((Chart::new(panes).notes(notes), read))
     }
 
     /// The way from the response of an unknown over the line to its amount, or its response and why it has none.

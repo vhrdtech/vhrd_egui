@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>science_mass</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="578" height="177"/></clipPath>
+<clipPath id="p1"><rect x="55" y="265" width="578" height="118"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="640" height="480" fill="#ffffff"/>
+<text x="7.2" y="438.78" font-size="10.8" textLength="132.95" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">base peak at m/z 77.0400</text>
+<text x="7.2" y="453.9" font-size="10.8" textLength="623.59" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">C6H5Br, charge 1+, computed: 155.9569 100.0 % (99.8 % seen, +1 ppm), 156.9603 6.5 % (6.6 % seen, −2 ppm), 157.9549</text>
+<text x="7.2" y="469.02" font-size="10.8" textLength="433.3" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">97.5 % (97.7 % seen, +7 ppm), 158.9583 6.4 % (6.3 % seen, −2 ppm); likeness 1.000</text>
+<path d="M61.25 23L61.25 200M71.26 23L71.26 200M81.27 23L81.27 200M91.28 23L91.28 200M101.29 23L101.29 200M111.3 23L111.3 200M131.32 23L131.32 200M141.33 23L141.33 200M151.35 23L151.35 200M161.36 23L161.36 200M171.37 23L171.37 200M181.38 23L181.38 200M191.39 23L191.39 200M201.4 23L201.4 200M211.41 23L211.41 200M231.43 23L231.43 200M241.44 23L241.44 200M251.45 23L251.45 200M261.47 23L261.47 200M271.48 23L271.48 200M281.49 23L281.49 200M291.5 23L291.5 200M301.51 23L301.51 200M311.52 23L311.52 200M331.54 23L331.54 200M341.55 23L341.55 200M351.56 23L351.56 200M361.57 23L361.57 200M371.58 23L371.58 200M381.6 23L381.6 200M391.61 23L391.61 200M401.62 23L401.62 200M411.63 23L411.63 200M431.65 23L431.65 200M441.66 23L441.66 200M451.67 23L451.67 200M461.68 23L461.68 200M471.69 23L471.69 200M481.7 23L481.7 200M491.72 23L491.72 200M501.73 23L501.73 200M511.74 23L511.74 200M531.76 23L531.76 200M541.77 23L541.77 200M551.78 23L551.78 200M561.79 23L561.79 200M571.8 23L571.8 200M581.81 23L581.81 200M591.82 23L591.82 200M601.84 23L601.84 200M611.85 23L611.85 200M631.87 23L631.87 200M55 184.2L633 184.2M55 168.39L633 168.39M55 152.59L633 152.59M55 136.79L633 136.79M55 105.18L633 105.18M55 89.38L633 89.38M55 73.57L633 73.57M55 57.77L633 57.77M55 26.16L633 26.16" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M121.31 23L121.31 200M221.42 23L221.42 200M321.53 23L321.53 200M421.64 23L421.64 200M521.75 23L521.75 200M621.86 23L621.86 200M55 120.98L633 120.98M55 41.96L633 41.96" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 200L633 200" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L633 23L633 200L55 200L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="41.8" y="204.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="34.6" y="125.18" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">50</text>
+<text x="27.4" y="46.16" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">100</text>
+<text x="55" y="19.1" font-size="12" textLength="117.48" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Relative intensity, %</text>
+<text x="114.11" y="217.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">60</text>
+<text x="214.22" y="217.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">80</text>
+<text x="310.73" y="217.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">100</text>
+<text x="410.84" y="217.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">120</text>
+<text x="510.95" y="217.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">140</text>
+<text x="611.06" y="217.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">160</text>
+<text x="610.92" y="233.5" font-size="12" textLength="22.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">m/z</text>
+<path d="M66.99 265L66.99 383M79.83 265L79.83 383M105.51 265L105.51 383M118.35 265L118.35 383M131.19 265L131.19 383M144.03 265L144.03 383M169.7 265L169.7 383M182.54 265L182.54 383M195.38 265L195.38 383M208.22 265L208.22 383M233.9 265L233.9 383M246.74 265L246.74 383M259.57 265L259.57 383M272.41 265L272.41 383M298.09 265L298.09 383M310.93 265L310.93 383M323.77 265L323.77 383M336.61 265L336.61 383M362.28 265L362.28 383M375.12 265L375.12 383M387.96 265L387.96 383M400.8 265L400.8 383M426.48 265L426.48 383M439.32 265L439.32 383M452.16 265L452.16 383M464.99 265L464.99 383M490.67 265L490.67 383M503.51 265L503.51 383M516.35 265L516.35 383M529.19 265L529.19 383M554.87 265L554.87 383M567.7 265L567.7 383M580.54 265L580.54 383M593.38 265L593.38 383M619.06 265L619.06 383M631.9 265L631.9 383M55 372.46L633 372.46M55 361.93L633 361.93M55 351.39L633 351.39M55 340.86L633 340.86M55 319.79L633 319.79M55 309.25L633 309.25M55 298.71L633 298.71M55 288.18L633 288.18M55 267.11L633 267.11" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M92.67 265L92.67 383M156.87 265L156.87 383M221.06 265L221.06 383M285.25 265L285.25 383M349.45 265L349.45 383M413.64 265L413.64 383M477.83 265L477.83 383M542.03 265L542.03 383M606.22 265L606.22 383M55 330.32L633 330.32M55 277.64L633 277.64" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 383L633 383" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 265L633 265L633 383L55 383L55 265" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="41.8" y="387.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="34.6" y="334.52" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">50</text>
+<text x="27.4" y="281.84" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">100</text>
+<text x="55" y="261.1" font-size="12" textLength="97.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Of the highest, %</text>
+<text x="76.53" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">155.5</text>
+<text x="140.73" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">156.0</text>
+<text x="204.92" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">156.5</text>
+<text x="269.11" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">157.0</text>
+<text x="333.31" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">157.5</text>
+<text x="397.5" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">158.0</text>
+<text x="461.69" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">158.5</text>
+<text x="525.89" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">159.0</text>
+<text x="590.08" y="400.3" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">159.5</text>
+<text x="610.92" y="416.5" font-size="12" textLength="22.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">m/z</text>
+<g clip-path="url(#p0)">
+<path d="M71.36 200L71.36 181.04M76.36 200L76.36 152.59M191.49 200L191.49 185.78M206.61 200L206.61 41.96M211.61 200L211.61 189.41M601.62 200L601.62 87.79M606.64 200L606.64 192.57M611.63 200L611.63 90.17M616.64 200L616.64 192.89" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+</g>
+<g clip-path="url(#p1)">
+<path d="M151.34 383L151.34 277.87M280.12 383L280.12 376.04M407.99 383L407.99 280.09M536.63 383L536.63 376.34" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M147.33 277.64a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM276.15 376.1a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM403.85 280.32a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM532.67 376.29a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z" fill="none" stroke="#008081" stroke-width="1.3"/>
+</g>
+<text x="194.07" y="34.64" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">77.0</text>
+<text x="585.48" y="80.47" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">156.0</text>
+<text x="595.49" y="54.05" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">158.0</text>
+<text x="63.82" y="145.27" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">51.0</text>
+<text x="58.82" y="130.52" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">50.0</text>
+<text x="161.41" y="178.46" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">74.0</text>
+<text x="216.61" y="182.09" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">78.0</text>
+<text x="508.79" y="369.04" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">measured</text>
+<text x="228.85" y="366.3" font-size="12" textLength="102.6" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">C6H5Br computed</text>
+</svg>

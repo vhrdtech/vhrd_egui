@@ -49,11 +49,23 @@ pub struct Gamma {
 /// The axis of counts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CountScale {
+    /// Even steps.
+    Even,
     /// The square root: the noise of a count is as high everywhere, and 0 has its place.
     #[default]
     Root,
     /// Even decades. A channel without counts has no place there and leaves a gap.
     Log,
+}
+
+impl CountScale {
+    pub(crate) fn scale(self) -> Scale {
+        match self {
+            Self::Even => Scale::Linear,
+            Self::Root => Scale::SquareRoot,
+            Self::Log => Scale::Log,
+        }
+    }
 }
 
 /// The energy at the middle of a channel, in keV: `offset + gain · channel`.
@@ -504,17 +516,14 @@ impl Gamma {
         if let Some(span) = self.shown {
             energy = energy.over(span);
         }
-        let counts = Axis::new("Counts per channel", "").scale(match self.scale {
-            CountScale::Root => Scale::SquareRoot,
-            CountScale::Log => Scale::Log,
-        });
+        let counts = Axis::new("Counts per channel", "").scale(self.scale.scale());
         let read = GammaRead {
             lines,
             total: self.counts.iter().sum(),
             dead_part: self.times.map(|[live, real]| 1.0 - live / real),
         };
         Ok((
-            Chart::new([Pane::new(Xy::new(energy, counts), layers)]),
+            Chart::new([Pane::new(Xy::new(energy, counts), layers)]).notes(read.notes()),
             read,
         ))
     }
