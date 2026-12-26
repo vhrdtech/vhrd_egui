@@ -4250,7 +4250,12 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
     the feature `print`, in pure Rust. Named limits, errors with the field, fuzz target `chart_doc`.
   - Missing: tables and tracks of a store as sources; error bars across and in two directions in `lines`.
   - Code: `ve_chart_doc/`; a kind: `src/kinds/` and `examples/`. Tests: `ve_chart_doc/tests/it/`, `fuzz/props/chart_doc.rs`.
-- 📋 **CHART-11 chart-typst**: a Typst package that draws a chart document while a page is compiled, in the page's font.
+- ✅ **CHART-11 chart-typst**: `ve_chart_typst`: the Typst package `scopewright-charts`, the same code as a wasm plugin.
+  - A function for each kind, `chart` for a whole document, `answer` for what was read, `schema` for all of it.
+  - Data as `csv()`, a text, arrays or columns; the page gives the files that a document names.
+  - The width of the place and the page's font: the page measures the letters and sets the texts itself.
+  - `just typst-install` puts it among the local packages. Missing: the package in the Typst universe.
+  - Code: `ve_chart_typst/`, `ve_chart_typst/package/lib.typ`. Tests: `ve_chart_typst/tests/it/`.
 
 ## Terminal (`TERM`)
 

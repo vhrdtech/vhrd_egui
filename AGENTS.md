@@ -133,6 +133,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   schema from one macro (`take.rs`), tables and units (`table.rs`, `units.rs`), looks (`look.rs`), what was read
   (`read.rs`), PNG and PDF (`print.rs`). A new kind of `ve_chart_kinds` gets its inputs in `src/kinds/`, a line in
   `kinds.rs` and an example in `examples/`. Fuzz target `chart_doc`.
+- `ve_chart_typst/` — the Typst package `scopewright-charts` (`package/lib.typ`) and its wasm plugin on `ve_chart_doc`
+  (`src/plugin.rs`: the protocol, a crate with unsafe code). A new kind gets a line at the end of `lib.typ` and its name
+  in `package/README.md`. Its tests build the plugin and run `typst` where it is installed.
 - `ve_diagram/` — the layered diagram, on `ve_graph::canvas` and `ve_device`'s `State`: `Diagram` (`model.rs`), what a
   node looks like inside (`boxes.rs`), `Layout` (`layout/`: per frame `columns`, `order`, `place`, `route`), the shapes
   that canvas and SVG share (`picture.rs`, `svg.rs`), `DiagramView` (`view.rs`).

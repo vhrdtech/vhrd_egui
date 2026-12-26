@@ -4987,6 +4987,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_chart_typst"
+version = "0.82.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ve_chart",
+ "ve_chart_doc",
+]
+
+[[package]]
 name = "ve_dash"
 version = "0.82.0"
 dependencies = [

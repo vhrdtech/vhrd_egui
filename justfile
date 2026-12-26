@@ -83,12 +83,22 @@ check-features:
 # as one bundle for every page has it (GPU-9), ve_backdrop's shader in that one. ve_shell and ve_app for a web app on the
 # shell (PLT-23), with eframe's wgpu renderer, which the app picks.
 check-wasm:
-    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_chart -p ve_chart_kinds -p ve_chart_doc -p ve_diagram -p ve_terminal -p ve_settings -p ve_i18n -p ve_picture -p ve_report -p ve_report_ui --features ve_picture/png,ve_settle/frame,ve_settle/serde -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_chart -p ve_chart_kinds -p ve_chart_doc -p ve_chart_typst -p ve_diagram -p ve_terminal -p ve_settings -p ve_i18n -p ve_picture -p ve_report -p ve_report_ui --features ve_picture/png,ve_settle/frame,ve_settle/serde -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_shell -p ve_app --features eframe/wgpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --features wgpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_gpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_gpu -p ve_backdrop --features ve_gpu/webgl,ve_backdrop/webgl -- -D warnings
+
+# Build the plugin of the Typst package into it: ve_chart_typst/package/charts.wasm (CHART-11)
+typst-plugin:
+    cargo build --locked --lib -p ve_chart_typst --target wasm32-unknown-unknown --profile plugin
+    cp "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/plugin/ve_chart_typst.wasm" ve_chart_typst/package/charts.wasm
+
+# Put the Typst package among the local ones of this PC: `#import "@local/scopewright-charts:0.1.0" as charts`
+typst-install: typst-plugin
+    mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/typst/packages/local/scopewright-charts/0.1.0"
+    cp ve_chart_typst/package/* "${XDG_DATA_HOME:-$HOME/.local/share}/typst/packages/local/scopewright-charts/0.1.0/"
 
 # Refresh ve_theme's copy of the vhrd_brand palette export (sibling checkout); build.rs makes the constants
 brand:

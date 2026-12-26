@@ -1,0 +1,28 @@
+[package]
+name = "ve_chart_typst"
+description = "The charts of ve_chart_doc as a plugin of Typst, and the Typst package scopewright-charts around it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# A crate with unsafe code: the plugin protocol of Typst passes pointers (`src/plugin.rs`). It cannot inherit the
+# workspace's forbid.
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ve_chart.workspace = true
+ve_chart_doc.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
