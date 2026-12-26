@@ -60,6 +60,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and tools to point at anything. |
 | `ve_report` | Bug reports: one zip with limits, a reader for files from strangers, saving, sending on a click, a prefilled GitHub issue; no egui. |
 | `ve_report_ui` | The window of a bug report: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
+| `ve_chart` | The core of every chart, without egui or a GPU: scales, ticks with units, marks, panes, names, hit test, reduction to pixels, SVG, a checker. |
+| `ve_chart_benchmarks` | Benchmarks of `ve_chart`: frames and hit tests of 10 million points against 1 ms; a warm frame's allocations. |
 | `ve_diagram` | Layered diagram: nodes with rows and ports in nested frames, right-angled edges clear of them, switches, SVG export. |
 | `ve_terminal` | A terminal's screen: escape codes onto a grid with scrollback, painted in the theme's colours, with keys, selection, search and links. |
 | `ve_pty` | A program in a pseudoterminal on a thread of its own; one unsafe call. |
@@ -4124,6 +4126,29 @@ It stands on `ve_graph::canvas` and takes `ve_device`'s `State`. First user: bet
   away, switches that answer late, a list that lights nodes, 300 nodes; and the style book's page on diagrams.
   - Code: `ve_demo/src/pages/diagram.rs`, `style_book/diagrams.md`. Tests: `ve_demo/tests/it/diagram.rs`,
     `style_book/diagram.rs`.
+
+## Charts (`CHART`)
+
+One core for every chart (`ve_chart`, README there): a `Chart` goes in, a `Scene` of shapes comes out, for a painter, for
+SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
+
+- 🚧 **CHART-1 chart-core**: from a chart to its shapes, the same bits on every target (libm).
+  - Scales: linear, log, decibel, angle, time, square root, reciprocal, probability, each also reversed; a second axis
+    computed from the first; Smith, polar and triangle planes.
+  - Ticks: main and fine lines (`Chart::fine_lines`, on by default), two numbers or more on every axis, one prefix.
+  - Marks: lines, points with errors, bars, sticks, areas, bands, regions, rules, cells, contours, circles, outlines,
+    arrows, names. Panes can share an axis: residuals, pulls.
+  - `Layout` keeps its panes still while values change. A name moves, is shortened, then is listed in
+    `Scene::left_out`.
+  - Speed: 10 million sorted points, bins or cells take under 1 ms a frame; a warm frame allocates nothing. An unsorted
+    curve is simplified to a quarter of a pixel, and drawn as boxes where it is too much for a frame.
+  - `hit`, `read` and `describe` for a pointer, a cursor and an agent; `check` finds the faults a chart must not have.
+  - Missing: an unsorted curve of 10 million points with many turns can take a little over 1 ms.
+  - Code: `ve_chart/src/`. Tests: there, `ve_chart/tests/it/` (SVG pictures), `ve_chart_benchmarks/`.
+- 📋 **CHART-2 live-data**: append rows to a `Series` without making its extremes again, for a trace that is recorded
+  while it is shown.
+- 📋 **CHART-3 chart-painter**: `ve_chart_ui`, the widget that paints a `Scene` in the theme's colours, with the gestures
+  of the timeline.
 
 ## Terminal (`TERM`)
 

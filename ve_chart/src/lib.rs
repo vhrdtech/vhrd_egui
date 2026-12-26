@@ -1,0 +1,38 @@
+#![doc = include_str!("../README.md")]
+
+mod chart;
+mod check;
+mod data;
+mod draw;
+mod hit;
+mod labels;
+mod layout;
+mod math;
+mod palette;
+mod place;
+mod scale;
+mod scene;
+mod svg;
+mod text;
+mod ticks;
+mod unit;
+
+pub use chart::{
+    Axis, AxisOf, Chart, ChartError, Circle, Dash, Flow, Grow, Layer, Look, Mark, Name, Pane,
+    Plane, Polar, Range, Role, Rule, Second, Side, Smith, Symbol, Triangle, Xy, Zero,
+};
+pub use check::{Fault, check, check_palette, check_still};
+pub use data::{
+    Band, Bins, Cells, Column, Contour, Contours, DataError, Error, Extent, GAPS_MAX, Gap, GapWhy,
+    Series,
+};
+pub use hit::{Hit, Reading, describe, hit, read, rows_between};
+pub use layout::{Canvas, Layout};
+pub use palette::{Palette, Rgb, contrast, is_alarming};
+pub use place::{Place, Rect};
+pub use scale::{AngleUnit, DecibelOf, Distribution, Placed, Scale, Span, TimeOrigin};
+pub use scene::{Edge, Form, Ink, LeftOut, PaneArea, Part, Run, Scene, Shape, Stroke, Text};
+pub use svg::svg;
+pub use text::{Measure, PlainFont, Words};
+pub use ticks::{Along, Relation, Room, Tick, Ticks, Weight};
+pub use unit::Unit;

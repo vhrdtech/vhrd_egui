@@ -1,0 +1,22 @@
+[package]
+name = "ve_chart"
+description = "The chart core: scales, ticks with units, marks, panes with shared axes, label placing, hit test and reduction to pixels, drawn as shapes or SVG; no egui, no GPU"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+# the numbers at the ticks: one prefix per axis, a fixed count of decimals
+exact_units = { workspace = true, features = ["quantities"] }
+libm.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

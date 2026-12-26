@@ -4761,6 +4761,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_chart"
+version = "0.82.0"
+dependencies = [
+ "exact_units",
+ "libm",
+]
+
+[[package]]
+name = "ve_chart_benchmarks"
+version = "0.82.0"
+dependencies = [
+ "ve_alloc_count",
+ "ve_chart",
+]
+
+[[package]]
 name = "ve_dash"
 version = "0.82.0"
 dependencies = [
