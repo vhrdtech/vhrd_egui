@@ -1,0 +1,27 @@
+[package]
+name = "ve_chart_benchmarks"
+description = "Benchmarks of ve_chart: a frame of 10 million points against its budget of 1 ms, the hit test, and the allocations of a warm frame"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ve_chart.workspace = true
+
+[dev-dependencies]
+ve_alloc_count.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[[bench]]
+name = "frames"
+harness = false

@@ -1,0 +1,7 @@
+//! Charts as a caller makes them: drawn as SVG, checked, pointed at.
+
+mod charts;
+mod faults;
+mod marks;
+mod pictures;
+mod pointer;

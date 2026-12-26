@@ -1,0 +1,413 @@
+//! The ticks of an axis: round values, main ones with a number and fine ones between, as many as the length has room
+//! for.
+//!
+//! The rules are the timeline's: a line appears from some points apart, every main line is a step of the fine ones, and
+//! a number has room or is not written.
+
+mod calendar;
+mod even;
+mod time;
+mod uneven;
+
+#[cfg(test)]
+mod tests;
+
+use crate::math::decimal;
+use crate::scale::{AngleUnit, DecibelOf, Placed, Scale, TimeOrigin};
+use crate::text::{Measure, Words};
+use crate::unit::{Numbers, Unit, write_alone};
+
+pub use uneven::Relation;
+
+/// The least distance between two main lines across and up, in points.
+const MAIN_ACROSS: f64 = 64.0;
+const MAIN_UP: f64 = 34.0;
+/// The least distance between two fine lines, in points.
+const FINE: f64 = 9.0;
+/// The room between two numbers across and up, in points.
+const GAP_ACROSS: f32 = 10.0;
+const GAP_UP: f32 = 2.0;
+/// An axis shorter than this has no ticks, in points.
+const LENGTH_MIN: f64 = 12.0;
+/// The most ticks of an axis, whatever its length.
+const TICKS_MAX: usize = 2_000;
+
+/// How much a line of the grid stands out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Weight {
+    /// The line of the value 0.
+    Zero,
+    /// A line with a number.
+    Main,
+    /// A line between two of those.
+    Fine,
+}
+
+/// One tick of an axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tick {
+    /// Its value on the axis.
+    pub value: f64,
+    /// Where it is along the axis, in points.
+    pub at: f32,
+    /// How much its line stands out.
+    pub weight: Weight,
+    /// What its number says: decibels of a ratio, degrees of an angle, percent of a share, else the value.
+    shown: f64,
+    /// Its number in the ticks' texts.
+    label: Option<Label>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Label {
+    from: u32,
+    to: u32,
+    width: f32,
+    /// Where its middle is along the axis.
+    at: f32,
+}
+
+/// Which way an axis runs, which decides the room of its numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Along {
+    /// Across: the numbers stand beside each other.
+    Across,
+    /// Up: the numbers stand over each other.
+    Up,
+}
+
+/// The room of an axis' ticks, and how their numbers are measured.
+#[derive(Clone, Copy)]
+pub struct Room<'a> {
+    /// Which way the axis runs.
+    pub along: Along,
+    /// The size of the numbers in points.
+    pub size: f32,
+    /// Between which points a number must stay.
+    pub within: [f32; 2],
+    /// Whether fine lines are wanted.
+    pub fine: bool,
+    /// The font.
+    pub measure: &'a dyn Measure,
+    /// The words of a time axis.
+    pub words: &'a Words,
+}
+
+impl Room<'_> {
+    /// How long a number is along the axis.
+    fn length(&self, width: f32) -> f32 {
+        match self.along {
+            Along::Across => width,
+            Along::Up => self.size,
+        }
+    }
+
+    /// The middle of a number `width` wide that belongs at `at`, moved so that it stays within.
+    pub(crate) fn middle(&self, at: f32, width: f32) -> f32 {
+        let half = self.length(width) / 2.0;
+        let [from, to] = self.within;
+        at.min(to - half).max(from + half)
+    }
+}
+
+/// The axis that ticks are made for: a placed axis, or a second one computed from it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Line {
+    placed: Placed,
+    relation: Option<Relation>,
+    lo: f64,
+    hi: f64,
+}
+
+impl Line {
+    pub(crate) fn of(placed: &Placed) -> Self {
+        let span = placed.span();
+        Self {
+            placed: *placed,
+            relation: None,
+            lo: span.lo(),
+            hi: span.hi(),
+        }
+    }
+
+    /// The second axis that `relation` makes of `placed`; `None` where the relation breaks within its range.
+    pub(crate) fn second(placed: &Placed, relation: Relation) -> Option<Self> {
+        let span = placed.span();
+        let (a, b) = relation.ends(span)?;
+        Some(Self {
+            placed: *placed,
+            relation: Some(relation),
+            lo: a.min(b),
+            hi: a.max(b),
+        })
+    }
+
+    fn px(&self, v: f64) -> Option<f64> {
+        match self.relation {
+            Some(relation) => self.placed.px(relation.back(v)),
+            None => self.placed.px(v),
+        }
+    }
+
+    fn holds(&self, v: f64) -> bool {
+        // a tick at an end of the axis counts, whatever the rounding of its step
+        let slack = (self.hi - self.lo) * 1e-9;
+        self.lo - slack <= v && v <= self.hi + slack
+    }
+
+    /// The scale whose steps the ticks take.
+    fn scale(&self) -> Scale {
+        match self.relation {
+            None => self.placed.scale(),
+            Some(relation) if relation.is_even() && self.placed.scale() == Scale::Linear => {
+                Scale::Linear
+            }
+            // round values wherever they fall
+            Some(_) => Scale::Reciprocal,
+        }
+    }
+}
+
+/// The ticks of one axis. Kept from frame to frame, it allocates nothing once warm, and a range that wanders about a
+/// power of a thousand keeps its prefix.
+#[derive(Clone, Debug, Default)]
+pub struct Ticks {
+    list: Vec<Tick>,
+    texts: String,
+    unit: String,
+    numbers: Numbers,
+}
+
+impl Ticks {
+    /// The ticks of `axis` in `unit`.
+    pub fn of(axis: &Placed, unit: &Unit, room: &Room<'_>) -> Self {
+        let mut ticks = Self::default();
+        ticks.update(&Line::of(axis), unit, room);
+        ticks
+    }
+
+    /// The ticks by rising value.
+    pub fn list(&self) -> &[Tick] {
+        &self.list
+    }
+
+    /// The number of `tick`, for a main one.
+    pub fn number(&self, tick: &Tick) -> Option<&str> {
+        let label = tick.label?;
+        self.texts.get(label.from as usize..label.to as usize)
+    }
+
+    /// Where the middle of the number of `tick` is along the axis: at the tick, but for one that would leave its room.
+    pub(crate) fn middle(&self, tick: &Tick) -> f32 {
+        let Some(label) = tick.label else {
+            return tick.at;
+        };
+        label.at
+    }
+
+    /// No ticks.
+    pub(crate) fn clear(&mut self) {
+        self.list.clear();
+        self.texts.clear();
+        self.unit.clear();
+    }
+
+    /// The width of the number of `tick`, in points.
+    pub fn width(&self, tick: &Tick) -> f32 {
+        tick.label.map_or(0.0, |l| l.width)
+    }
+
+    /// What the numbers are counted in, for the title: `kHz`, `10⁶ counts`; empty where each number has its unit.
+    pub fn unit(&self) -> &str {
+        &self.unit
+    }
+
+    /// Makes the ticks anew.
+    pub(crate) fn update(&mut self, line: &Line, unit: &Unit, room: &Room<'_>) {
+        const TRIES: u32 = 16;
+        self.clear();
+        if line.placed.len() < LENGTH_MIN {
+            return;
+        }
+        let mut want = match room.along {
+            Along::Across => MAIN_ACROSS,
+            Along::Up => MAIN_UP,
+        };
+        let mut before = 0;
+        for _ in 0..TRIES {
+            let count = self.make(line, unit, room, want);
+            if self.is_clear(room) {
+                before = count;
+                break;
+            }
+            want *= 1.3;
+        }
+        // one number says no scale: closer lines, as long as their numbers have room
+        let mut closer = want;
+        while before < 2 && closer > FINE {
+            closer *= 0.7;
+            before = self.make(line, unit, room, closer);
+            if !self.is_clear(room) {
+                self.make(line, unit, room, want);
+                break;
+            }
+        }
+        if !room.fine {
+            self.list.retain(|t| t.weight != Weight::Fine);
+        }
+    }
+
+    /// Makes the ticks with main lines at least `want` points apart, and counts their numbers.
+    fn make(&mut self, line: &Line, unit: &Unit, room: &Room<'_>, want: f64) -> usize {
+        self.clear();
+        let scale = line.scale();
+        match scale {
+            Scale::Time(TimeOrigin::Calendar { epoch }) => self.calendar(line, epoch, room, want),
+            Scale::Time(TimeOrigin::Start) => self.durations(line, room, want),
+            Scale::Linear | Scale::Decibel(_) | Scale::Angle(_) => {
+                let step = self.even(line, scale, want);
+                self.even_numbers(line, scale, unit, step);
+            }
+            Scale::Log => {
+                self.decades(line, want);
+                self.alone_numbers(unit);
+            }
+            Scale::Probability(_) => {
+                self.shares(line, want);
+                self.unit.push('%');
+                self.each_number(|out, tick| write_alone(out, tick.shown, &Unit::none(), false));
+            }
+            Scale::SquareRoot | Scale::Reciprocal => {
+                self.round_values(line, want);
+                self.shared_numbers(line, unit);
+            }
+        }
+        for tick in &mut self.list {
+            if let Some(label) = &mut tick.label {
+                let text = &self.texts[label.from as usize..label.to as usize];
+                label.width = room.measure.width(text, room.size);
+                label.at = room.middle(tick.at, label.width);
+            }
+        }
+        self.list.iter().filter(|t| t.label.is_some()).count()
+    }
+
+    fn push(&mut self, line: &Line, (value, shown): (f64, f64), weight: Weight) {
+        if self.list.len() >= TICKS_MAX || !line.holds(value) {
+            return;
+        }
+        if let Some(px) = line.px(value) {
+            let is_zero = value == 0.0 && weight == Weight::Main;
+            self.list.push(Tick {
+                // no negative zero, which would write its sign
+                value: value + 0.0,
+                at: px as f32,
+                weight: if is_zero { Weight::Zero } else { weight },
+                shown: shown + 0.0,
+                label: None,
+            });
+        }
+    }
+
+    /// Gives every main tick the text that `write` writes.
+    fn each_number(&mut self, mut write: impl FnMut(&mut String, &Tick)) {
+        for tick in &mut self.list {
+            if tick.weight == Weight::Fine {
+                continue;
+            }
+            let from = self.texts.len() as u32;
+            write(&mut self.texts, tick);
+            tick.label = Some(Label {
+                from,
+                to: self.texts.len() as u32,
+                width: 0.0,
+                at: tick.at,
+            });
+        }
+    }
+
+    fn even_numbers(&mut self, line: &Line, scale: Scale, unit: &Unit, step: f64) {
+        let own;
+        let unit = match scale {
+            Scale::Angle(_) => {
+                own = Unit::new("°");
+                &own
+            }
+            Scale::Decibel(DecibelOf::Power | DecibelOf::Amplitude) => {
+                own = Unit::new("dB");
+                &own
+            }
+            _ => unit,
+        };
+        let shown = |v: f64| match scale {
+            Scale::Angle(AngleUnit::Degrees) | Scale::Linear => v,
+            _ => scale.place(v).unwrap_or(v),
+        };
+        let mut numbers = self.numbers;
+        numbers.over(unit, (shown(line.lo), shown(line.hi)), step);
+        self.each_number(|out, tick| numbers.write(out, tick.shown, unit));
+        numbers.write_unit(&mut self.unit, unit);
+        self.numbers = numbers;
+    }
+
+    /// Numbers of round values at uneven places: as many decimals as the closest two need.
+    fn shared_numbers(&mut self, line: &Line, unit: &Unit) {
+        let mut step = f64::INFINITY;
+        let mut last: Option<f64> = None;
+        for tick in self.list.iter().filter(|t| t.weight != Weight::Fine) {
+            if let Some(last) = last {
+                step = step.min(tick.value - last);
+            }
+            last = Some(tick.value);
+        }
+        if !step.is_finite() {
+            step = last
+                .filter(|v| *v != 0.0)
+                .map_or(line.hi - line.lo, f64::abs);
+        }
+        let mut numbers = self.numbers;
+        // a step of 1-2-5 has one digit, whatever the subtraction left behind it
+        let step = decimal(1.0, crate::math::decade(step * (1.0 + 1e-9)));
+        numbers.over(unit, (line.lo, line.hi), step);
+        self.each_number(|out, tick| numbers.write(out, tick.shown, unit));
+        numbers.write_unit(&mut self.unit, unit);
+        self.numbers = numbers;
+    }
+
+    /// Numbers over decades, each with its own prefix and unit.
+    fn alone_numbers(&mut self, unit: &Unit) {
+        let has_unit = unit.takes_prefix();
+        self.each_number(|out, tick| write_alone(out, tick.shown, unit, has_unit));
+        if !has_unit {
+            self.unit.push_str(unit.symbol());
+        }
+    }
+
+    /// Whether every number has its room and none is there twice.
+    fn is_clear(&self, room: &Room<'_>) -> bool {
+        let gap = match room.along {
+            Along::Across => GAP_ACROSS,
+            Along::Up => GAP_UP,
+        };
+        let mut last: Option<(f32, f32, &str)> = None;
+        for tick in &self.list {
+            let Some(text) = self.number(tick) else {
+                continue;
+            };
+            let width = self.width(tick);
+            let (at, half) = (self.middle(tick), room.length(width) / 2.0);
+            if let Some((before, half_before, text_before)) = last
+                && ((at - before).abs() < half + half_before + gap || text == text_before)
+            {
+                return false;
+            }
+            last = Some((at, half, text));
+        }
+        true
+    }
+
+    fn sort(&mut self) {
+        self.list
+            .sort_unstable_by(|a, b| a.value.total_cmp(&b.value));
+    }
+}

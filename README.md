@@ -41,6 +41,9 @@ draws them with pan, zoom, hover and selection; the caller gives ids, labels, co
 with `cargo run -p ve_demo -- --page graph`: an agent graph of 50 nodes on 5 PCs, a slider on every force, the settle
 time and frame rate on screen (README in the crate).
 
+Charts: `ve_chart` turns data into the shapes of a chart: scales, ticks with units, panes with a shared axis, names that
+make room, millions of points in a millisecond, SVG for paper and a checker. It has no egui and no GPU in it.
+
 Layered diagram: `ve_diagram` draws what feeds what from left to right: nodes with rows and ports in nested frames,
 right-angled edges that keep clear of them, switches in edges, folding, and an SVG export. Try it with
 `cargo run -p ve_demo -- --page diagram` (README in the crate).

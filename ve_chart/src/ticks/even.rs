@@ -1,0 +1,124 @@
+//! Ticks an even step apart: linear, decibel and angle axes, and durations.
+
+use super::{FINE, Line, Ticks, Weight};
+use crate::math::{decade, decimal};
+use crate::scale::{DecibelOf, Scale};
+
+/// A step between two ticks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Step {
+    /// `m · 10^e`, `m` 1, 2 or 5.
+    Decimal { m: u8, e: i32 },
+    /// A whole number of its own: 45 degrees, 900 seconds.
+    Whole(u32),
+}
+
+impl Step {
+    pub(super) fn value(self) -> f64 {
+        self.times(1.0)
+    }
+
+    /// `n` steps, the float nearest to it.
+    pub(super) fn times(self, n: f64) -> f64 {
+        match self {
+            Self::Decimal { m, e } => decimal(n * f64::from(m), e),
+            Self::Whole(w) => n * f64::from(w),
+        }
+    }
+
+    /// How many of `fine` make this step, where they do so evenly.
+    pub(super) fn parts(self, fine: Self) -> Option<f64> {
+        let n = (self.value() / fine.value()).round();
+        (n >= 2.0 && (fine.value() * n - self.value()).abs() < self.value() * 1e-9).then_some(n)
+    }
+}
+
+/// The steps of decibels from 1 up: 20 and 40 are what filters fall by.
+const DECIBELS: [u32; 7] = [1, 2, 5, 10, 20, 40, 100];
+/// The steps of degrees from 1 up.
+const DEGREES: [u32; 13] = [1, 2, 5, 10, 15, 30, 45, 90, 180, 360, 720, 1_800, 3_600];
+// spirit-level: allow(exact-units-quantity) steps of an axis whose values are f64 in its own unit
+/// The steps of seconds from 1 up: those of the timeline's ruler and the halves and thirds a chart has room for.
+pub(super) const SECONDS: [u32; 18] = [
+    1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1_800, 3_600, 7_200, 10_800, 21_600, 43_200,
+    86_400,
+];
+
+/// Every step of a kind from about `least` up: decimal ones under the first of `table`, the table, and past its last
+/// one decimal multiples of that.
+pub(super) fn ladder(table: &'static [u32], least: f64) -> impl Iterator<Item = Step> {
+    let from = decade(least.max(1e-300));
+    let first = table.first().map_or(f64::INFINITY, |w| f64::from(*w));
+    let decimals = (from..from + 40).flat_map(|e| [1, 2, 5].map(|m| Step::Decimal { m, e }));
+    let under = decimals.take_while(move |s| s.value() < first);
+    let whole = table.iter().map(|w| Step::Whole(*w));
+    let last = table.last().copied().unwrap_or(1);
+    let over = [2, 5, 10, 20, 50, 100, 200, 500, 1_000, 2_000, 5_000, 10_000]
+        .into_iter()
+        .filter_map(move |n| last.checked_mul(n).map(Step::Whole));
+    let beyond = (10..300).flat_map(|e| [1, 2, 5].map(|m| Step::Decimal { m, e }));
+    under.chain(whole).chain(over).chain(beyond)
+}
+
+/// The finest step of the ladder that is `apart` or more and divides `main`, with how many make a main one.
+pub(super) fn fine_of(table: &'static [u32], main: Step, apart: f64) -> Option<(Step, f64)> {
+    ladder(table, main.value() / 100.0)
+        .take_while(|s| s.value() < main.value())
+        .filter(|s| s.value() >= apart)
+        .find_map(|s| Some((s, main.parts(s)?)))
+}
+
+impl Ticks {
+    /// Ticks at even steps of the shown number; gives the main step.
+    pub(super) fn even(&mut self, line: &Line, scale: Scale, want: f64) -> f64 {
+        let table: &'static [u32] = match scale {
+            Scale::Decibel(_) => &DECIBELS,
+            Scale::Angle(_) => &DEGREES,
+            _ => &[],
+        };
+        self.steps(line, scale, table, want)
+    }
+
+    pub(super) fn steps(
+        &mut self,
+        line: &Line,
+        scale: Scale,
+        table: &'static [u32],
+        want: f64,
+    ) -> f64 {
+        let shown = |v: f64| {
+            if scale.is_even() {
+                scale.place(v).unwrap_or(v)
+            } else {
+                v
+            }
+        };
+        let (lo, hi) = (shown(line.lo), shown(line.hi));
+        let per_px = (hi - lo) / line.placed.len();
+        let least = want * per_px;
+        let Some(main) = ladder(table, least).find(|s| s.value() >= least) else {
+            return hi - lo;
+        };
+        let (step, parts) = fine_of(table, main, FINE * per_px).unwrap_or((main, 1.0));
+        let slack = 1e-9;
+        let first = (lo / step.value() - slack).ceil();
+        let count =
+            ((hi / step.value() + slack).floor() - first + 1.0).clamp(0.0, super::TICKS_MAX as f64);
+        for k in 0..count as u32 {
+            let n = first + f64::from(k);
+            let at = step.times(n);
+            let is_main = n.rem_euclid(parts) == 0.0;
+            // the value of a linear axis is the shown number itself, not a rounding of it
+            let value = match scale {
+                Scale::Linear | Scale::Time(_) | Scale::Decibel(DecibelOf::Level) => at,
+                _ => scale.value(at),
+            };
+            self.push(
+                line,
+                (value, at),
+                if is_main { Weight::Main } else { Weight::Fine },
+            );
+        }
+        main.value()
+    }
+}
