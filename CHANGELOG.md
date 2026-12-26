@@ -210,6 +210,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_app`: closing, popping out or sending the open tab shows the tab shown before it, not the first (WID-29).
 - `ve_chart_doc`: errors, limits and curves beside values are read in the unit of those, or in their own (CHART-10).
 - `ve_chart_ui`: the raised minus of `10⁻⁶` is drawn, not a box (CHART-3).
 - `ve_chart`: the pointer reads the pane it is in, not one close beside it (CHART-1).

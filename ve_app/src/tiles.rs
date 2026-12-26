@@ -13,6 +13,7 @@ use ve_widget::{FrameSpec, Widget, WidgetInfo};
 use crate::layout::Side;
 use crate::nest;
 use crate::owners::{self, Owners};
+use crate::shown::{Fronts, Shown};
 use crate::tab;
 
 use crate::state::{Tree, Widgets};
@@ -537,22 +538,30 @@ fn note_headers(tree: &Tree, desk: u64, ui: &Ui) {
     }
 }
 
-/// Draws `tree` in `ui`, its splits kept out of its tabs: those it came with before, one a drop made after.
-pub(crate) fn show(tree: &mut Tree, pass: &mut Pass<'_>, ui: &mut Ui) {
+/// Draws `tree` in `ui`, its splits kept out of its tabs: those it came with before, one a drop made after. Where the
+/// open tab is dragged out of its group, the one of `shown` before it opens.
+pub(crate) fn show(tree: &mut Tree, shown: &Shown, pass: &mut Pass<'_>, ui: &mut Ui) {
     nest::flatten(tree, None);
     let dragged = tree.dragged_id(ui.ctx());
     let pointer = ui.input(|i| i.pointer.interact_pos());
+    let fronts = dragged.map(|_| Fronts::of(tree));
     tree.ui(pass, ui);
     note_headers(tree, pass.desk, ui);
     let drop = dragged
         .zip(pointer)
         .map(|(tile, at)| nest::Drop { tile, at });
     nest::flatten(tree, drop);
+    if let Some(fronts) = fronts {
+        fronts.mend(tree, shown);
+    }
 }
 
 /// Make `tree` show exactly the widgets docked in `viewport`: tiles of widgets that left (popped out, sent
-/// away, closed) go, widgets that arrived get a tab.
-pub(crate) fn sync(tree: &mut Tree, widgets: &Widgets, viewport: ViewportSlot) {
+/// away, closed) go, widgets that arrived get a tab. `shown` is the desk's: where the open tab left, the last one shown
+/// that is still there opens.
+pub(crate) fn sync(tree: &mut Tree, shown: &mut Shown, widgets: &Widgets, viewport: ViewportSlot) {
+    shown.note(tree);
+    shown.retain(|id| widgets.get(id).is_some());
     let want = widgets.ids(viewport, false);
     let have: Vec<(TileId, SlotId)> = tree
         .tiles
@@ -562,10 +571,17 @@ pub(crate) fn sync(tree: &mut Tree, widgets: &Widgets, viewport: ViewportSlot) {
             Tile::Container(_) => None,
         })
         .collect();
-    for (tile_id, id) in &have {
-        if !want.contains(id) {
-            tree.remove_recursively(*tile_id);
+    let gone: Vec<TileId> = have
+        .iter()
+        .filter(|(_, id)| !want.contains(id))
+        .map(|(tile_id, _)| *tile_id)
+        .collect();
+    if !gone.is_empty() {
+        let fronts = Fronts::of(tree);
+        for tile_id in gone {
+            tree.remove_recursively(tile_id);
         }
+        fronts.mend(tree, shown);
     }
     for id in want {
         if !have.iter().any(|(_, h)| *h == id) {

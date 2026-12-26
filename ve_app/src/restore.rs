@@ -14,6 +14,7 @@ use ve_theme::{EmptyAction, EmptyState};
 use ve_widget::context::Context;
 use ve_widget::{FrameSpec, Widget, WidgetInfo};
 
+use crate::shown::{self, Shown};
 use crate::state::{Desk, Desks, Tree, Widgets};
 
 /// The type name an [`UnreadWidget`] is saved under.
@@ -183,7 +184,9 @@ impl Reader {
                 desk.extra.insert(n, tree);
             }
         }
-        desk.carried = Carried::unknown(&saved, &["title", "widgets", "tree", "extra"]);
+        desk.shown = Shown::read(&saved, &desk.widgets);
+        let known = ["title", "widgets", "tree", "extra", shown::KEY];
+        desk.carried = Carried::unknown(&saved, &known);
         Ok(desk)
     }
 

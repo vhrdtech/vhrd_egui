@@ -98,6 +98,7 @@ mod owners;
 pub mod prelude;
 mod restore;
 pub mod settings;
+mod shown;
 mod state;
 mod tab;
 mod tiles;

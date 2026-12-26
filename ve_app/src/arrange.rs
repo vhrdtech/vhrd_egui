@@ -10,6 +10,7 @@ use egui_tiles::{Container, Grid, Linear, SimplificationOptions, Tabs, Tile, Til
 use ve_frame::{SlotId, ViewportSlot};
 use ve_widget::Widget;
 
+use crate::shown::{Fronts, Shown};
 use crate::state::{Desk, Tree, reseat_tree};
 
 /// Decides per widget whether it stays, given the widgets of its tab (itself among them).
@@ -99,7 +100,8 @@ pub(crate) fn kept(desk: &Desk, keep: Keep<'_>) -> BTreeSet<SlotId> {
 }
 
 /// `desk` with only the widgets of `kept`: the others closed, their panes taken out of the trees, emptied
-/// containers and tabs gone, the splits left with their shares; an extra OS window stays while a widget is in it.
+/// containers and tabs gone, the splits left with their shares; where the open tab went, the last one shown opens. An
+/// extra OS window stays while a widget is in it.
 pub(crate) fn cut(desk: &mut Desk, kept: &BTreeSet<SlotId>) {
     let gone: Vec<SlotId> = desk
         .widgets
@@ -110,16 +112,19 @@ pub(crate) fn cut(desk: &mut Desk, kept: &BTreeSet<SlotId>) {
     for id in gone {
         desk.widgets.remove(id);
     }
-    cut_tree(&mut desk.tree, kept);
+    cut_tree(&mut desk.tree, &mut desk.shown, kept);
     for tree in desk.extra.values_mut() {
-        cut_tree(tree, kept);
+        cut_tree(tree, &mut desk.shown, kept);
     }
+    desk.shown.retain(|id| kept.contains(&id));
     let open = desk.widgets.viewports();
     desk.extra.retain(|n, _| open.contains(&ViewportSlot(*n)));
 }
 
 /// `tree` with only the panes of `kept`, its emptied containers pruned.
-fn cut_tree(tree: &mut Tree, kept: &BTreeSet<SlotId>) {
+fn cut_tree(tree: &mut Tree, shown: &mut Shown, kept: &BTreeSet<SlotId>) {
+    shown.note(tree);
+    let fronts = Fronts::of(tree);
     let gone: Vec<TileId> = tree
         .tiles
         .iter()
@@ -131,6 +136,7 @@ fn cut_tree(tree: &mut Tree, kept: &BTreeSet<SlotId>) {
     for tile in gone {
         tree.remove_recursively(tile);
     }
+    fronts.mend(tree, shown);
     if tree.root.is_some_and(|root| tree.tiles.get(root).is_none()) {
         tree.root = None;
     }
@@ -163,6 +169,8 @@ pub(crate) fn add_beside(
         .filter(|s| s.widget.app_view().is_none_or(|k| !open_views.contains(k)))
         .map(|s| s.id)
         .collect();
+    // Before the cut, which opens another tab where the active one goes.
+    let front = active_tab(&from.tree);
     // Also drops panes that name no widget of `from`, so every pane left has a new slot below.
     cut(&mut from, &new);
 
@@ -195,7 +203,8 @@ pub(crate) fn add_beside(
         slots.insert(id, desk.widgets.add_slot(slot));
     }
 
-    let front = active_tab(&from.tree);
+    desk.shown.extend(&from.shown, |id| slots.get(&id).copied());
+
     let mut added = Vec::new();
     let mut active = None;
     for tab in tab_roots(&from.tree) {
