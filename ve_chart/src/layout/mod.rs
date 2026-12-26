@@ -403,7 +403,7 @@ impl Layout {
             if let Some((heat, span)) = heat_of(&chart.panes[at])
                 && let Some(colours) = Placed::new(heat.scale, span, ends)
             {
-                state.ticks[COLOURS].update(&Line::of(&colours), &heat.unit, &up);
+                state.ticks[COLOURS].update(&Line::named(&colours, heat), &heat.unit, &up);
                 need[1] +=
                     NUMBER_GAP * 2.0 + BAR + widest(&state.ticks[COLOURS]).max(long) + NUMBER_GAP;
             }

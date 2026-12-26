@@ -4167,6 +4167,7 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - Scales: linear, log, decibel, angle, time, square root, reciprocal, probability, each also reversed; a second axis
     computed from the first; Smith, polar and triangle planes.
   - Ticks: main and fine lines (`Chart::fine_lines`, on by default), two numbers or more on every axis, one prefix.
+    `Axis::whole`: ticks at whole values only, for counts.
   - Marks: lines, points with errors, bars, sticks, areas, bands, regions, rules, cells, contours, circles, outlines,
     arrows, names. Panes can share an axis: residuals, pulls.
   - `Layout` keeps its panes still while values change. A name moves, is shortened, then is listed in

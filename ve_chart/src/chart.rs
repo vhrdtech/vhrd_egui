@@ -213,6 +213,8 @@ pub struct Axis {
     pub names_at: Vec<f64>,
     /// Stretches drawn short, each marked with its length: pauses of a time axis.
     pub folds: Option<Folds>,
+    /// Whether it counts, so that a number or a line between two whole values says nothing.
+    pub is_whole: bool,
 }
 
 impl Axis {
@@ -272,6 +274,13 @@ impl Axis {
     #[must_use]
     pub fn folded(mut self, folds: Folds) -> Self {
         self.folds = Some(folds);
+        self
+    }
+
+    /// Numbered at whole values only: counts, on whatever scale.
+    #[must_use]
+    pub fn whole(mut self) -> Self {
+        self.is_whole = true;
         self
     }
 

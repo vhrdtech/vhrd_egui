@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_chart`: `Axis::whole`, an axis of counts with ticks at whole values only (CHART-1).
 - `ve_chart_doc`: a chart as a JSON document: 26 kinds, units, CSV, what was read, a look for paper (CHART-10).
 - `ve_chart_doc`: SVG, and PNG and PDF in pure Rust with the feature `print` (CHART-10).
 - `ve_chart_typst`: the Typst package `scopewright-charts` draws every chart while a page is compiled, in its font (CHART-11).

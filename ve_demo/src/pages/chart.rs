@@ -101,7 +101,9 @@ fn jitter() -> Chart {
         limit("p95", Rule::X(11e-9), Dash::Dashed),
         limit("p99", Rule::X(17e-9), Dash::Dashed),
     ];
-    let up = Axis::new("Edges", "counts").scale(Scale::SquareRoot);
+    let up = Axis::new("Edges", "counts")
+        .whole()
+        .scale(Scale::SquareRoot);
     Chart::new([Pane::new(Xy::new(Axis::new("Jitter", "s"), up), layers)])
 }
 
@@ -185,7 +187,7 @@ fn supply() -> Chart {
         grow: Grow::Right,
     };
     let left = Xy::new(Axis::new("", "").scale(day), Axis::new("Supply", "V"));
-    let right = Xy::new(Axis::new("Samples", "counts"), AxisOf::Before);
+    let right = Xy::new(Axis::new("Samples", "counts").whole(), AxisOf::Before);
     Chart::new([
         Pane::new(left, [Layer::new("3V3", trace, Look::series(0))]).share(3.0),
         Pane::new(
@@ -206,7 +208,7 @@ fn errors() -> Chart {
         even(1.0, 0.2, columns + 1),
         even(-40.0, 15.0, rows + 1),
         (0..columns * rows).map(hill).collect::<Vec<_>>(),
-        Axis::new("Errors", "counts"),
+        Axis::new("Errors", "counts").whole(),
     );
     let mark = Mark::Cells {
         cells: cells.expect("a value a cell"),

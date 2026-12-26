@@ -99,10 +99,13 @@ impl Ticks {
         if !least.is_finite() {
             return whole;
         }
+        let finest = if line.is_whole { 1.0 } else { 0.0 };
+        let least = least.max(finest);
         let Some(main) = ladder(table, least).find(|s| s.value() >= least) else {
             return whole;
         };
-        let (step, parts) = fine_of(table, main, FINE * per_px).unwrap_or((main, 1.0));
+        let (step, parts) =
+            fine_of(table, main, (FINE * per_px).max(finest)).unwrap_or((main, 1.0));
         let slack = 1e-9;
         for ends in (0..).map_while(|i| line.stretch(i)) {
             let [lo, hi] = ends.map(shown);
