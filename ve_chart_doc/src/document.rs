@@ -8,37 +8,16 @@ use ve_chart::{Canvas, Chart, Layout, Measure, PlainFont, Scene, Svg, Words};
 
 use crate::axes::PaneAxes;
 use crate::data::Data;
-use crate::error::{DocError, FileError, Why, shown};
+use crate::error::{DocError, Why, shown};
 use crate::kinds::{KINDS, Kind};
+use crate::limits::VERSION;
 use crate::look::{LookSet, PictureLook, Theme, tell_apart};
 use crate::read::Read;
+use crate::sources::{NoFiles, Sources};
 use crate::take::{
     Around, At, COLUMN_FIELDS, FieldSpec, Measured, Shape, Take, Text, check_fields, given, inputs,
 };
 use crate::tree::Tree;
-
-/// The version of documents that this crate reads and describes.
-pub const VERSION: u32 = 1;
-
-/// Where the files that a document names come from. The crate itself opens none.
-pub trait Sources {
-    /// The text of the file `name`, whatever the caller lets a document read. It is asked for once per use; a file
-    /// longer than [`FILE_BYTES_MAX`](crate::limits::FILE_BYTES_MAX) should be refused before it is read.
-    fn text(&self, name: &str) -> Result<String, FileError>;
-}
-
-/// No files: a document has to bring its numbers itself.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoFiles;
-
-impl Sources for NoFiles {
-    fn text(&self, name: &str) -> Result<String, FileError> {
-        let name = shown(name);
-        Err(FileError(format!(
-            "no files can be read here, so not `{name}`"
-        )))
-    }
-}
 
 inputs! {
     /// A chart.

@@ -7,11 +7,11 @@ use std::rc::Rc;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
-use crate::Sources;
 use crate::error::{DocError, Why, shown};
 use crate::limits::{
     ENTRIES_MAX, FILE_BYTES_MAX, FILES_MAX, NUMBERS_MAX, TABLE_NUMBERS_MAX, TEXT_BYTES_MAX,
 };
+use crate::sources::Sources;
 use crate::table::{Style, Table};
 use crate::tree::Tree;
 use crate::units;

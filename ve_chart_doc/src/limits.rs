@@ -1,5 +1,7 @@
 //! What a document may take: it can come from anybody.
 
+/// The version of documents that this crate reads and describes.
+pub const VERSION: u32 = 1;
 /// The longest document in bytes.
 pub const DOCUMENT_BYTES_MAX: usize = 32 * 1024 * 1024;
 /// The most values of a document that are no number of a list: names, objects, cells of a table.
