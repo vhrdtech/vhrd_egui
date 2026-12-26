@@ -2,7 +2,7 @@
 name = "ve_release_fuzz"
 version = "0.0.0"
 edition = "2024"
-description = "cargo-fuzz targets: the manifest check and unpacking of ve_release, the reader of ve_report"
+description = "cargo-fuzz targets: the manifest check and unpacking of ve_release, the readers of ve_report and ve_chart_kinds"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -10,13 +10,14 @@ publish = false
 cargo-fuzz = true
 
 # Built by cargo-fuzz on a nightly toolchain with its own flags: not a member of the root workspace.
-# The seeds in seeds/TARGET are replayed by the tests of ve_release and ve_report in `just test`.
+# The seeds in seeds/TARGET are replayed by the tests of their crates in `just test`.
 [workspace]
 
 [dependencies]
 libfuzzer-sys = "0.4"
 # throwaway keys to sign what the fuzzer makes up
 minisign = { version = "0.11", default-features = false }
+ve_chart_kinds = { path = "../ve_chart_kinds" }
 ve_release = { path = "../ve_release" }
 ve_report = { path = "../ve_report" }
 # the right checksum on an entry the fuzzer changed
@@ -41,6 +42,13 @@ bench = false
 [[bin]]
 name = "report"
 path = "src/report.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "touchstone"
+path = "src/touchstone.rs"
 test = false
 doc = false
 bench = false

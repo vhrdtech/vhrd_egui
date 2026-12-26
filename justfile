@@ -30,13 +30,15 @@ fuzz_host_triple := `rustc -vV | sed -n 's/^host: //p'`
 # libFuzzer's limits: 1 GiB of memory, no allocation over 128 MiB, 10 s an input; past one is a crash
 fuzz_limits := "-rss_limit_mb=1024 -malloc_limit_mb=128 -timeout=10"
 
-# The tests of ve_release and ve_report replay every seed; this runs each target past them, new inputs in fuzz/smoke.
+# The tests of ve_release, ve_report and ve_chart_kinds replay every seed; this runs each target past them, new inputs
+# in fuzz/smoke.
 # Every fuzz target for 300 runs from its seeds: part of `just test`
 fuzz-smoke:
     rm -rf fuzz/smoke
     just fuzz manifest smoke -runs=300
     just fuzz unpack smoke -runs=300
     just fuzz report smoke -runs=300
+    just fuzz touchstone smoke -runs=300
 
 # New inputs grow in fuzz/DIR/TARGET (corpus by default), a crash lands in fuzz/artifacts, both out of git; a finding
 # goes to the seeds once fixed.
