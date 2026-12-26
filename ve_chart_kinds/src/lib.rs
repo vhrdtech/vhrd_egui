@@ -4,8 +4,9 @@ pub mod analog;
 pub mod radio;
 pub mod science;
 pub mod timing;
+mod value;
 
 /// The core the charts are made with.
 pub use ve_chart;
 
-use libm as _;
+pub use value::Value;
