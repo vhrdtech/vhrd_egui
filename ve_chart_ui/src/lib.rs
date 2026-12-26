@@ -2,6 +2,7 @@
 
 mod card;
 mod colours;
+mod fonts;
 mod painter;
 mod pencil;
 mod swatch;

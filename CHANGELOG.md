@@ -205,6 +205,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart_ui`: the raised minus of `10⁻⁶` is drawn, not a box (CHART-3).
 - `ve_chart`: the pointer reads the pane it is in, not one close beside it (CHART-1).
 - `ve_chart`: a scale of colours keeps its title and unit where a number stands at its very top (CHART-1).
 - `ve_chart`: a name keeps off upright bars as narrow as its letters are high (CHART-4).

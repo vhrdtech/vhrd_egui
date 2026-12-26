@@ -318,3 +318,17 @@ fn every_sample_of_a_million_is_within_reach() {
     assert!(found.is_some_and(|h| h.row.is_some()));
     assert!(chart.axis(1, AxisSide::Up).is_some(), "both panes share it");
 }
+
+#[test]
+fn a_power_of_ten_has_its_raised_minus() {
+    let h = page(Shown::Gain);
+    let size = egui::FontId::proportional(12.0);
+    for letter in "10⁻⁶".chars() {
+        let has = h.ctx.fonts_mut(|fonts| fonts.has_glyph(&size, letter));
+        assert!(has, "a glyph for {letter}");
+    }
+    let has_all = h
+        .ctx
+        .fonts_mut(|fonts| fonts.has_glyph(&size, '\u{10fffd}'));
+    assert!(!has_all, "a letter that no font has is not found");
+}

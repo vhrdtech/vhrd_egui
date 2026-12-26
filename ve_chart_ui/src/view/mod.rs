@@ -19,6 +19,7 @@ use ve_theme::menu::{IconButton, Picture};
 
 use crate::card::Card;
 use crate::colours::{paint, palette};
+use crate::fonts::add_raised_minus;
 use crate::painter::{ChartPainter, Fonts, Paint};
 
 /// The size of the font, in points.
@@ -365,6 +366,7 @@ impl ChartView {
         dress: &mut impl Dress,
     ) -> ChartResponse {
         self.has_moved = false;
+        add_raised_minus(ui.ctx());
         self.id = ui.unique_id().with(self.salt);
         self.translate();
         if self.has_controls || !self.title.is_empty() {
