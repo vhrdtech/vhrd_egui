@@ -1,10 +1,11 @@
 //! The app's saved state, one file for all windows: eframe's own, in its place and format.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
+use crate::mend;
 use crate::windows::lock;
 
 struct File {
@@ -20,14 +21,9 @@ pub(super) struct Store(Arc<Mutex<File>>);
 
 impl Store {
     pub(super) fn open(app_id: &str, path: Option<PathBuf>) -> Option<Self> {
-        let path = path.or_else(|| Some(eframe::storage_dir(app_id)?.join("app.ron")))?;
-        let values = match std::fs::read_to_string(&path) {
-            Ok(text) => ron::from_str(&text).unwrap_or_else(|error| {
-                log::warn!("{}: {error}: starting afresh", path.display());
-                BTreeMap::new()
-            }),
-            Err(_) => BTreeMap::new(), // the first start
-        };
+        let path = mend::file(app_id, path.as_deref())?;
+        // nothing on the first start
+        let values = mend::mend(&path).unwrap_or_default();
         Some(Self(Arc::new(Mutex::new(File {
             path,
             values,
@@ -45,20 +41,6 @@ impl Store {
         }
     }
 }
-
-/// Writes next to the file first: a crash leaves the old one whole.
-fn write(path: &Path, values: &BTreeMap<String, String>) -> Result<(), AppFileError> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let text = ron::ser::to_string_pretty(values, ron::ser::PrettyConfig::default())?;
-    let next = path.with_extension("ron.next");
-    std::fs::write(&next, text)?;
-    std::fs::rename(&next, path)?;
-    Ok(())
-}
-
-type AppFileError = Box<dyn std::error::Error>;
 
 impl eframe::Storage for Store {
     fn get_string(&self, key: &str) -> Option<String> {
@@ -90,7 +72,7 @@ impl eframe::Storage for Store {
             .spawn(move || {
                 // a panic there was logged as one
                 let _ = before.map(JoinHandle::join);
-                if let Err(error) = write(&path, &values) {
+                if let Err(error) = mend::save(&path, &values) {
                     log::warn!("{}: {error}", path.display());
                 }
             });

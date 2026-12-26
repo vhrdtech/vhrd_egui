@@ -538,7 +538,9 @@ pub fn draw_hosted(
     (moves, look, land, fold): (&Moves, FloatLook, LandMode, bool),
     host: Host<'_>,
 ) -> (Option<FrameAction>, egui::Rect) {
-    let Slot { id, widget, frame } = slot;
+    let Slot {
+        id, widget, frame, ..
+    } = slot;
     let opts = widget.opts;
     let clicks = widget.clicks;
     let theme = Theme::from_tokens(&ve_theme::Tokens::of_ui(ui));

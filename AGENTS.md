@@ -82,12 +82,12 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `tests/scenes.rs` keeps the first plain-box scenes as headless worlds.
 - `ve_shell/` — the shell's chrome on a plain `egui::Context`, no eframe (`just check-shell-deps`): top bar, two
   side panels, bottom bar (`chrome.rs`), the shell's actions (`actions.rs`), `Slots` (`slots.rs`), Settings /
-  About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), `Body` for what fills the rest, faults,
+  About / Debug windows, quit dialog, `Load` / `Save` (`storage.rs`), a saved state read part by part (`saved.rs`), `Body` for what fills the rest, faults,
   memory and stall log on `ve_os` (`process.rs`), trims on presence and memory pressure, the return part by
   part under a frame budget (`resume/`: `ResumeGuard`, the warm gate `part`), the keys and frame recorders of other OS
   windows (`shortcuts.rs`, `window_frames.rs`).
 - `ve_app/` — the shell of eframe apps: `Shell` (an `eframe::App`) on `ve_shell`'s chrome with egui_tiles of
-  widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`; its other OS
+  widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`; saved widgets that do not read and older formats in `restore.rs`; the app's own settings in `settings.rs`; its other OS
   windows, each by itself (`windows.rs`, `Shell::in_window`);
   `ve_app::prelude` for widget code, the `shell_demo` and `slots_demo` examples.
 - `ve_spacemouse/` — 3D mouse input through spacenavd: `SpaceMouse` (the socket client on a thread, `client.rs`;
@@ -182,7 +182,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_native/` — what every app starts with: the eframe `NativeOptions` (`native_options()`: vsync off on Wayland, where
   a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu) and
   the event loop (`run_native` in `run.rs`, its rules in `pace.rs`: hidden windows neither freeze the others nor
-  cost anything; `show_window` for the app's other windows). Apps and examples use both, never
+  cost anything; `show_window` for the app's other windows; a broken state file in `mend.rs`). Apps and examples use both, never
   `NativeOptions::default()`, `eframe::run_native` or `show_viewport_immediate`. `run_windows` (`windows/`) is the loop
   of windows that do not wait for each other: `WindowApp`, `Windows`; a thread per window on Wayland (`threads/`:
   `window.rs`, its rules in `pace.rs`, `painter.rs`, `store.rs`), eframe elsewhere (`hosted.rs`). `ve_native_fixture/`

@@ -4,19 +4,23 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::ShellOptions;
+use crate::saved::{self, Carried, Reading, Unread};
 use crate::storage::{Load, Save};
 
 /// The key the shell's state is saved under. JSON, as the rest of the app's saved state.
 pub(crate) const KEY: &str = "ve_shell";
 
-/// Bump when [`State`] changes shape in a way old saves can't be read into.
+/// Bump when a field of [`State`] changes its meaning, with a step in [`State::from_saved`] that takes a save of the
+/// version before, as `ve_app`'s `migrate` does. A new field, one gone or one of another shape needs none: each is
+/// read by itself (CHR-72).
 const SHELL_VERSION: u32 = 1;
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct State {
-    /// `SHELL_VERSION` and the app's `layout_version` this was saved with.
+    /// `SHELL_VERSION` and the app's `layout_version` this was saved with; that of a newer build stays.
     pub(crate) version: (u32, u32),
     /// The left side panel's place, width and whether it shows (CHR-6).
     #[serde(default)]
@@ -62,6 +66,9 @@ pub(crate) struct State {
     /// The person's changes to how the app comes back (CHR-32).
     #[serde(default)]
     pub(crate) coming_back: crate::resume::ComingBack,
+    /// What another build saved and this one does not read.
+    #[serde(default, skip_serializing_if = "Carried::is_empty")]
+    pub(crate) carried: Carried,
 }
 
 /// Which of the shell's windows are open.
@@ -82,6 +89,11 @@ fn right_panel_state() -> ve_theme::panel::SidePanelState {
 /// the command palette is built (K7) the field says so when clicked.
 fn top_bar_settings() -> ve_theme::topbar::TopBarSettings {
     ve_theme::topbar::TopBarSettings::default()
+}
+
+/// The key of the state of the shell scoped `scope`.
+pub(crate) fn saved_key(scope: Option<&str>) -> String {
+    crate::scoped_key(KEY, scope)
 }
 
 impl State {
@@ -109,44 +121,66 @@ impl State {
             colors: ve_theme::ColorSource::default(),
             view: crate::ViewSettings::default(),
             coming_back: crate::resume::ComingBack::default(),
+            carried: Carried::default(),
         }
     }
 
-    /// The saved state when there is one from this layout version, else a fresh one.
-    pub(crate) fn load(storage: Option<&dyn Load>, options: &ShellOptions) -> Self {
-        let key = crate::scoped_key(KEY, options.scope.as_deref());
+    /// The saved state, each field that does not read as in a fresh one, and what did not read.
+    pub(crate) fn load(storage: Option<&dyn Load>, options: &ShellOptions) -> (Self, Vec<Unread>) {
+        let key = saved_key(options.scope.as_deref());
         let Some(json) = storage.and_then(|s| s.get_string(&key)) else {
-            return Self::new(options);
+            return (Self::new(options), Vec::new());
         };
-        match Self::from_json(&json, options) {
-            Ok(state) => state,
-            Err(reason) => {
-                log::info!("ve_shell: starting with the default layout, {reason}");
-                Self::new(options)
+        match serde_json::from_str(&json) {
+            Ok(saved) => Self::from_saved(saved, options),
+            Err(why) => (
+                Self::new(options),
+                vec![
+                    Unread::new(Vec::new(), Value::String(json), why)
+                        .named(ve_i18n::t!("saved-all-looks")),
+                ],
+            ),
+        }
+    }
+
+    fn from_saved(mut saved: Value, options: &ShellOptions) -> (Self, Vec<Unread>) {
+        let fresh = Self::new(options);
+        let mut take = |key| saved.as_object_mut()?.remove(key);
+        let found: Option<(u32, u32)> =
+            take("version").and_then(|v| serde_json::from_value(v).ok());
+        let carried: Carried = take("carried")
+            .and_then(|c| serde_json::from_value(c).ok())
+            .unwrap_or_default();
+        let read = serde_json::to_value(&fresh)
+            .and_then(|fresh| saved::read::<Self>(saved, &carried, &fresh));
+        match read {
+            Ok(Reading {
+                value,
+                carried,
+                unread,
+            }) => {
+                let state = Self {
+                    version: (
+                        found.map_or(SHELL_VERSION, |(shell, _)| shell.max(SHELL_VERSION)),
+                        options.layout_version,
+                    ),
+                    view: value.view.checked(),
+                    carried,
+                    ..value
+                };
+                (state, unread)
+            }
+            Err(e) => {
+                log::error!("ve_shell: a fresh state does not read: {e}");
+                (fresh, Vec::new())
             }
         }
-    }
-
-    fn from_json(json: &str, options: &ShellOptions) -> Result<Self, String> {
-        let state: Self =
-            serde_json::from_str(json).map_err(|e| format!("saved layout unreadable: {e}"))?;
-        let expected = (SHELL_VERSION, options.layout_version);
-        if state.version != expected {
-            return Err(format!(
-                "saved layout is version {:?}, this build uses {expected:?}",
-                state.version
-            ));
-        }
-        Ok(Self {
-            view: state.view.checked(),
-            ..state
-        })
     }
 
     /// Writes the state under the key of the shell scoped `scope`.
     pub(crate) fn save(&self, storage: &mut dyn Save, scope: Option<&str>) {
         match serde_json::to_string(self) {
-            Ok(json) => storage.set_string(&crate::scoped_key(KEY, scope), json),
+            Ok(json) => storage.set_string(&saved_key(scope), json),
             Err(e) => log::warn!("ve_shell: layout not saved: {e}"),
         }
     }

@@ -30,7 +30,7 @@ fn restored(storage: MemoryStorage, options: ve_shell::ShellOptions) -> Harness<
 }
 
 #[test]
-fn the_state_is_restored_unless_persist_is_off_or_the_layout_version_changed() {
+fn the_state_is_restored_unless_persist_is_off() {
     let storage = saved_with_the_right_panel_hidden();
     assert_eq!(storage.iter().count(), 1, "one key");
     assert!(
@@ -42,8 +42,8 @@ fn the_state_is_restored_unless_persist_is_off_or_the_layout_version_changed() {
         "persist off ignores saves"
     );
     assert!(
-        right_panel_shown(&restored(storage, options().layout_version(1))),
-        "a save of another layout version is dropped"
+        !right_panel_shown(&restored(storage, options().layout_version(1))),
+        "a raised layout version is about the tiles"
     );
 
     let mut h = restored(MemoryStorage::new(), options().persist(false));
@@ -82,9 +82,35 @@ fn unknown_fields_are_skipped_and_an_unreadable_save_starts_fresh() {
     let mut broken = MemoryStorage::new();
     broken.set_string(&key, "{\"version\":".to_owned());
     assert!(
-        right_panel_shown(&restored(broken, options())),
+        right_panel_shown(&restored(broken.clone(), options())),
         "fresh after an unreadable save"
     );
+    let h = restored(broken, options());
+    let shell = &h.state().review().shell;
+    assert_eq!(shell.messages().len(), 1, "the person is told");
+    let mut written = MemoryStorage::new();
+    shell.save(&mut written);
+    let kept = written.get_string("ve_shell_unread").expect("kept beside");
+    assert!(kept.contains("version"), "the old text: {kept}");
+}
+
+/// One field of another shape falls back alone; the panels beside it stay, and its old value is kept (CHR-72).
+#[test]
+fn a_field_that_does_not_read_falls_back_alone() {
+    let storage = saved_with_the_right_panel_hidden();
+    let (key, json) = storage.iter().next().expect("saved");
+    let mut saved: serde_json::Value = serde_json::from_str(json).expect("JSON");
+    saved["density"] = "roomy".into();
+    let mut broken = MemoryStorage::new();
+    broken.set_string(key, saved.to_string());
+    let h = restored(broken, options());
+    assert!(!right_panel_shown(&h), "the panels stay as they were");
+    let shell = &h.state().review().shell;
+    assert_eq!(shell.messages().len(), 1);
+    let mut written = MemoryStorage::new();
+    shell.save(&mut written);
+    let kept = written.get_string("ve_shell_unread").expect("kept beside");
+    assert!(kept.contains("roomy"), "{kept}");
 }
 
 fn panels_shown(h: &Harness<'_, App>) -> (Shown, Shown) {

@@ -96,6 +96,12 @@ pub trait Widget: Send {
         false
     }
 
+    /// The widget to put in this one's place, once: the host asks after each [`Self::ui`], calls [`Self::init`] on it,
+    /// and gives it the slot, the tile and the frame of this one, which goes. `None`, the default: this one stays.
+    fn replacement(&mut self) -> Option<Box<dyn Widget>> {
+        None
+    }
+
     /// The key of the app view this widget stands for (`ve_app`'s views, WID-12): the host draws it from the
     /// app's own state each frame and never calls [`Self::ui`]. `None`, the default, for every other widget.
     fn app_view(&self) -> Option<&str> {

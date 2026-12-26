@@ -479,7 +479,9 @@ pub(crate) fn framed(
     } = drawn;
     let spec = Spec::of(slot.widget.as_ref(), &*views, table, moves);
     let band = band(owners, &*views, ui, slot.widget.as_ref());
-    let Slot { id, widget, frame } = slot;
+    let Slot {
+        id, widget, frame, ..
+    } = slot;
     let instance = id.0;
     let widget_id = Id::new("ve_app_widget").with((id.0, scope));
     let placed = seat != Seat::Floating;
@@ -507,6 +509,14 @@ pub(crate) fn framed(
     if let Some(drawn) = frame.drawn_rect().filter(|_| !placed) {
         let header = Rect::from_min_size(drawn.min, vec2(drawn.width(), ve_frame::HEADER_H));
         ve_frame::note_header(ui, TileKey { desk, slot: *id }, header);
+    }
+    if let Some(mut other) = widget.replacement() {
+        other.init(cx);
+        if !frame.placement.viewport.is_main() {
+            other.moved(ui.ctx());
+        }
+        *widget = other;
+        ui.ctx().request_repaint();
     }
     action
 }

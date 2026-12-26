@@ -76,8 +76,13 @@
 //!
 //! Persistence: with `persist` on (the default, [`ShellOptions::persist`]) the tile tree and the widgets go to
 //! eframe storage, next to the chrome's state (side panels, splits, the bars' settings, open windows). A saved
-//! layout is dropped (with a log line) when it no longer deserializes — a widget type was renamed or removed —
-//! or when [`ShellOptions::layout_version`] changed.
+//! layout is read part by part (WID-28). A widget that does not read, such as one of a type renamed or removed, keeps
+//! its place and its saved data: its tile says so and offers to start it afresh. Of a widget that reads in part, only
+//! the fields that do not are reset. When [`ShellOptions::layout_version`] was raised, [`ShellOptions::migrate_layout`]
+//! takes the old layout over; without it the tiles start fresh. Old values that did not read are kept under a key of
+//! their own, and one message names them ([`ve_shell::saved`]).
+
+ve_i18n::locales!();
 
 mod actions;
 mod arrange;
@@ -91,6 +96,8 @@ mod nest;
 mod open;
 mod owners;
 pub mod prelude;
+mod restore;
+pub mod settings;
 mod state;
 mod tab;
 mod tiles;
@@ -133,7 +140,7 @@ use ve_widget::context::Context;
 
 use crate::body::Tiles;
 use crate::host::{EframeLoad, EframeSave};
-use crate::state::{Desk, Layouts, Page, State};
+use crate::state::{Desk, Layouts, Page, State, Versions};
 use crate::tiles::Behavior;
 use crate::views::{NoViews, ViewTable};
 use crate::windows::{Common, MainShare, Parts, Rule};
@@ -152,6 +159,10 @@ pub struct ShellOptions {
     pub default_layout: Box<dyn Fn() -> Layout>,
     /// The fresh layouts of pages, by place id ([`Self::page_layout`]).
     pub page_layouts: BTreeMap<String, Box<dyn Fn() -> Layout>>,
+    /// Takes a layout saved with an older [`Self::layout_version`] to this one: gets that version and the desks, a map
+    /// of owners to maps of pages to desks, as [`Shell::arrangement`] has them under `desks`. `None`: the tiles start
+    /// fresh when the version was raised.
+    pub migrate_layout: Option<fn(from: u32, desks: &mut serde_json::Value)>,
     /// The app's own views (WID-12), drawn through [`Views`].
     pub views: &'static [ViewInfo],
     /// Which registered widgets the open-widget menus offer, e.g. by [`ve_widget::WidgetInfo::tags`].
@@ -191,6 +202,7 @@ impl ShellOptions {
             shell: ve_shell::ShellOptions::new(app_name, build_info).resets(RESETS),
             default_layout: Box::new(|| Layout::Tabs(Vec::new())),
             page_layouts: BTreeMap::new(),
+            migrate_layout: None,
             views: &[],
             widget_filter: |_| true,
             over_windows: None,
@@ -238,6 +250,12 @@ impl ShellOptions {
         layout: impl Fn() -> Layout + 'static,
     ) -> Self {
         self.page_layouts.insert(place.into(), Box::new(layout));
+        self
+    }
+
+    /// See the field `migrate_layout`.
+    pub fn migrate_layout(mut self, step: fn(from: u32, desks: &mut serde_json::Value)) -> Self {
+        self.migrate_layout = Some(step);
         self
     }
 
@@ -316,6 +334,7 @@ pub struct Shell {
     chrome: ve_shell::Shell,
     cx: Context,
     state: State,
+    versions: Versions,
     behavior: Behavior,
     layouts: Layouts,
     /// The desk shown: the owner in front and the page; transient.
@@ -389,6 +408,7 @@ impl Shell {
             mut shell,
             default_layout,
             page_layouts,
+            migrate_layout,
             views,
             widget_filter,
             over_windows,
@@ -403,12 +423,16 @@ impl Shell {
         shell.side_panel = with_context(side_panel, &cx);
         shell.right_panel = with_context(right_panel, &cx);
         shell.settings = with_context(settings, &cx);
-        let layout_version = shell.layout_version;
+        let versions = Versions {
+            layout: shell.layout_version,
+            migrate: migrate_layout,
+        };
         let app_name = shell.app_name.clone();
         let load = load.filter(|_| shell.persist);
         let scope = shell.scope.clone();
-        let state = State::load(load, layout_version, scope.as_deref());
-        let chrome = ve_shell::Shell::new(ctx, load, shell);
+        let (state, unread) = State::load(load, versions, scope.as_deref());
+        let mut chrome = ve_shell::Shell::new(ctx, load, shell);
+        chrome.keep_unread(&state::saved_key(scope.as_deref()), unread);
         let page = Page {
             owner: String::new(),
             id: chrome.place().unwrap_or_default().to_owned(),
@@ -422,6 +446,7 @@ impl Shell {
             },
             cx,
             state,
+            versions,
             layouts: Layouts {
                 default: default_layout,
                 pages: page_layouts,
@@ -784,15 +809,20 @@ impl Shell {
     /// trees in the main and the other OS windows. Not the chrome (theme, panels, bars). It carries no scope: any
     /// shell of the app takes it with [`Self::arrange`].
     pub fn arrangement(&self) -> Result<serde_json::Value, ArrangementError> {
-        Ok(self.state.whole()?)
+        let mut whole = self.state.whole()?;
+        // of a newer build perhaps, for its next start: here it is one of this
+        whole["version"] = serde_json::to_value((state::SHELL_VERSION, self.versions.layout))?;
+        Ok(whole)
     }
 
     /// Replace the widgets and tiles with `arrangement` (from [`Self::arrangement`]) in place: the chrome, its
-    /// messages and jobs stay. The new widgets are initialised; the old ones are dropped. A failed arrangement
-    /// changes nothing.
+    /// messages and jobs stay. The new widgets are initialised; the old ones are dropped. A widget that does not read
+    /// keeps its place, as in a saved layout (WID-28). A failed arrangement changes nothing.
     pub fn arrange(&mut self, arrangement: serde_json::Value) -> Result<(), ArrangementError> {
-        let layout_version = self.chrome.options().layout_version;
-        self.state = State::from_arrangement(arrangement, layout_version, self.chrome.scope())?;
+        let (state, unread) =
+            State::from_arrangement(arrangement, self.versions, self.chrome.scope())?;
+        self.state = state;
+        self.chrome.keep_unread(ARRANGEMENT, unread);
         self.init_widgets();
         Ok(())
     }
@@ -811,8 +841,7 @@ impl Shell {
         owner: &str,
         keep: impl Fn(&dyn Widget, &[&dyn Widget]) -> bool,
     ) -> Result<serde_json::Value, ArrangementError> {
-        let layout_version = self.chrome.options().layout_version;
-        let mut part = State::new(layout_version);
+        let mut part = State::new(self.versions.layout);
         if let Some(open) = self.state.desks.0.get(owner) {
             let mut whole = self.state.whole()?;
             let mut pages: BTreeMap<String, Desk> =
@@ -856,8 +885,9 @@ impl Shell {
         owner: &str,
         arrangement: serde_json::Value,
     ) -> Result<(), ArrangementError> {
-        let layout_version = self.chrome.options().layout_version;
-        let from = State::from_arrangement(arrangement, layout_version, self.chrome.scope())?;
+        let (from, unread) =
+            State::from_arrangement(arrangement, self.versions, self.chrome.scope())?;
+        self.chrome.keep_unread(ARRANGEMENT, unread);
         let scope = self.layouts.scope.as_deref();
         let cx = &self.cx;
         for (id, mut added) in from.desks.0.into_values().flatten() {
@@ -986,6 +1016,9 @@ impl ve_native::WindowApp for Shell {
         visuals.panel_fill.to_normalized_gamma_f32()
     }
 }
+
+/// What the values of an arrangement that did not read are kept as, in place of a storage key.
+const ARRANGEMENT: &str = "arrangement";
 
 /// What *Reset storage to defaults* puts back, for its confirm dialog.
 const RESETS: &str = "the layout, every widget and its settings, the panels, the bars, the open windows and the theme switch";

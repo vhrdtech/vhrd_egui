@@ -343,7 +343,7 @@ impl<W> DockWindows<W> {
             shared.next_id += 1;
             let mut frame = FrameState::default();
             frame.placement.viewport = viewport;
-            (id, shared.leave_for(Slot { id, widget, frame }, false))
+            (id, shared.leave_for(Slot::new(id, widget, frame), false))
         };
         sent.1.wake();
         Ok(sent.0)

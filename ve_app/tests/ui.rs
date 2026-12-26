@@ -68,6 +68,10 @@ mod pages;
 #[path = "ui/pictures.rs"]
 mod pictures;
 
+/// A saved layout that does not read whole (WID-28).
+#[path = "ui/restore.rs"]
+mod restore;
+
 /// Two scoped shells, one in a viewport of its own (CHR-39).
 #[path = "ui/scope.rs"]
 mod scope;
@@ -311,7 +315,7 @@ fn layout_is_saved_and_restored_with_version_guard() {
     assert_eq!(
         h.state().widgets().count(),
         2,
-        "a layout from another version is dropped"
+        "without a step of the app a raised version starts with fresh tiles"
     );
 
     let h = restored(storage, options().persist(false));
