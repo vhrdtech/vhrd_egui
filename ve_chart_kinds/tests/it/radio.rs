@@ -6,6 +6,7 @@ mod smith;
 mod sweep;
 mod touchstone;
 mod twoport;
+mod waterfall;
 
 use ve_chart_kinds::radio::Complex;
 

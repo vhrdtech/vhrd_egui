@@ -2,6 +2,7 @@
 
 mod analog;
 mod picture;
+mod protocol;
 mod radio;
 mod science;
 mod timing;

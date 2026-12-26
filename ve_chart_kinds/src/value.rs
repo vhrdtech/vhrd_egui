@@ -107,6 +107,11 @@ fn grouped(text: &str) -> String {
     out
 }
 
+/// `value` with three digits, as many as a name in a chart has room for.
+pub(crate) fn short(value: f64, unit: &Unit) -> String {
+    unit.text(rounded(value, 2))
+}
+
 /// `value` with `digits` after its first one. Rust rounds decimals exactly, the same on every target.
 fn rounded(value: f64, digits: usize) -> f64 {
     format!("{value:.*e}", digits.min(17))

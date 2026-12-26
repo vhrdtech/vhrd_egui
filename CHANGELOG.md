@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_chart_kinds::protocol`: ladders of messages, answer times with percentiles, bus load by address or message id (CHART-9).
+- `ve_chart_kinds::radio`: a waterfall under its mean, highest and chosen spectrum (CHART-9).
 - `ve_chart_kinds::science`: boxes with points, distributions, optical and mass spectra, chromatograms, voltammograms, cell impedance and diffraction (CHART-8).
 - `ve_chart_kinds::analog`: Bode plots with every margin, step responses with rise time, overshoot and settling (CHART-5).
 - `ve_report_ui`: `Draft::ask` presses a way out for the person; a report shows several pictures (PLT-27).
