@@ -10,17 +10,18 @@ use crate::scale::{Placed, Span};
 /// A grid of values between edges, and the colours they have.
 ///
 /// It keeps the colours in smaller copies too, each cell the strongest of four, so that a frame reads about as many
-/// cells as it has pixels and a rare high one is never lost.
+/// cells as it has pixels and a rare high one is never lost; [`Self::keeping`] keeps the lowest instead.
 #[derive(Clone, Debug)]
 pub struct Cells(Arc<Inner>);
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Inner {
     /// Row by row from the lowest y.
     values: Vec<f64>,
     extent: Extent,
     heat: Axis,
     span: Span,
+    is_hatched: bool,
     /// The grid as it is, then each of half the size of the one before.
     sizes: Vec<Grid>,
 }
@@ -31,6 +32,16 @@ impl PartialEq for Cells {
         Arc::ptr_eq(&self.0, &other.0)
             || (a.values == b.values && a.heat == b.heat && a.sizes == b.sizes)
     }
+}
+
+/// Which cell stands for its neighbours where there are more cells than pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kept {
+    /// The highest: a peak of one cell is seen.
+    #[default]
+    Highest,
+    /// The lowest: a dip of one cell is seen.
+    Lowest,
 }
 
 /// One size of the grid, as strengths of a colour from 1 to 255; 0 for a cell without one.
@@ -62,19 +73,27 @@ impl Grid {
             .unwrap_or_default()
     }
 
-    /// The grid of half the size.
-    fn half(&self) -> Self {
+    /// The grid of half the size, where the cell that `picks` stands for four.
+    fn half(&self, picks: impl Fn(u8, u8) -> u8 + Copy) -> Self {
         let mut strengths =
             Vec::with_capacity(self.columns().div_ceil(2) * self.rows().div_ceil(2));
         for row in 0..self.rows().div_ceil(2) {
             let (a, b) = (self.row(row * 2), self.row(row * 2 + 1));
-            let most = |part: &[u8]| part.iter().copied().max().unwrap_or(0);
+            // a cell without a colour hides no neighbour
+            let pick = |a: u8, b: u8| {
+                if a == 0 || b == 0 {
+                    a.max(b)
+                } else {
+                    picks(a, b)
+                }
+            };
+            let most = |part: &[u8]| part.iter().copied().fold(0, pick);
             // the last row of an odd grid has none over it
             let over = b.chunks(2).map(most).chain(std::iter::repeat(0));
             strengths.extend(
                 a.chunks(2)
                     .zip(over)
-                    .map(|(under, over)| most(under).max(over)),
+                    .map(|(under, over)| pick(most(under), over)),
             );
         }
         Self {
@@ -119,20 +138,36 @@ impl Cells {
             });
         }
         let (extent, span, strengths) = strengths(&values, &heat)?;
-        let mut sizes = vec![Grid { x, y, strengths }];
-        while let Some(last) = sizes.last()
-            && last.columns() * last.rows() > 1
-        {
-            let next = last.half();
-            sizes.push(next);
-        }
+        let colourless = strengths.iter().zip(&values).filter(|(s, _)| **s == 0);
+        let (missing, others): (Vec<_>, Vec<_>) = colourless.partition(|(_, v)| !v.is_finite());
+        let is_hatched = !missing.is_empty() && others.is_empty();
+        let sizes = sizes_of(Grid { x, y, strengths }, u8::max);
         Ok(Self(Arc::new(Inner {
             values,
             extent,
             heat,
             span,
+            is_hatched,
             sizes,
         })))
+    }
+
+    /// With the cell that is `kept` where there are more cells than pixels.
+    #[must_use]
+    pub fn keeping(self, kept: Kept) -> Self {
+        let inner = Arc::unwrap_or_clone(self.0);
+        // on a reversed axis the strongest colour is the lowest value
+        let is_strongest = (kept == Kept::Highest) != inner.heat.reversed;
+        let full = inner.sizes.into_iter().next();
+        let sizes = full.map_or_else(Vec::new, |full| {
+            sizes_of(full, if is_strongest { u8::max } else { u8::min })
+        });
+        Self(Arc::new(Inner { sizes, ..inner }))
+    }
+
+    /// Whether every cell without a colour is a missing one, and there are some.
+    pub(crate) fn is_hatched(&self) -> bool {
+        self.0.is_hatched
     }
 
     /// What its values are, and which of them have the faintest and the strongest colour.
@@ -175,6 +210,18 @@ impl Cells {
     }
 }
 
+/// The grid `full`, then each of half the size of the one before.
+fn sizes_of(full: Grid, picks: fn(u8, u8) -> u8) -> Vec<Grid> {
+    let mut sizes = vec![full];
+    while let Some(last) = sizes.last()
+        && last.columns() * last.rows() > 1
+    {
+        let next = last.half(picks);
+        sizes.push(next);
+    }
+    sizes
+}
+
 /// What `values` reach, which of them `heat` gives the faintest and the strongest colour, and the strength of each.
 pub(super) fn strengths(values: &[f64], heat: &Axis) -> Result<(Extent, Span, Vec<u8>), DataError> {
     let mut extent = Extent::default();
@@ -202,6 +249,25 @@ fn strength_of(place: &Placed, value: f64) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_smaller_copy_keeps_the_rare_low_cell_when_asked() {
+        let mut values = vec![9.0; 16];
+        (values[5], values[0]) = (1.0, f64::NAN);
+        let even = Column::Even {
+            start: 0.0,
+            step: 1.0,
+            len: 5,
+        };
+        let make = |heat| Cells::new(even.clone(), even.clone(), values.clone(), heat).unwrap();
+        let strongest = |cells: &Cells| cells.sizes().last().unwrap().strength(0, 0);
+        let cells = make(Axis::default());
+        assert!(cells.is_hatched());
+        assert_eq!(strongest(&cells), 255);
+        assert_eq!(strongest(&cells.keeping(Kept::Lowest)), 1);
+        let turned = make(Axis::default().reversed());
+        assert_eq!(strongest(&turned.keeping(Kept::Lowest)), 255);
+    }
 
     #[test]
     fn a_smaller_copy_keeps_the_rare_high_cell() {

@@ -15,8 +15,8 @@ use std::sync::Arc;
 
 pub use boxes::Boxes;
 pub(crate) use boxes::Hull;
-pub use cells::Cells;
 pub(crate) use cells::Grid;
+pub use cells::{Cells, Kept};
 pub use contours::{Contour, Contours};
 pub(crate) use levels::{Levels, Order, RADIX};
 pub use shades::Shades;

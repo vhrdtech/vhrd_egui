@@ -29,7 +29,7 @@ pub use chart::{
 pub use check::{Fault, check, check_palette, check_still};
 pub use data::{
     Band, Bins, Boxes, Cells, Column, Contour, Contours, DataError, Error, Extent, GAPS_MAX, Gap,
-    GapWhy, Series, Shades,
+    GapWhy, Kept, Series, Shades,
 };
 pub use fold::Folds;
 pub use hit::{Hit, Reading, describe, hit, read, rows_between};

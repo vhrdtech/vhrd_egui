@@ -1,9 +1,9 @@
 //! What each mark becomes, where pictures would not show a fault.
 
 use ve_chart::{
-    Axis, AxisOf, Bins, Canvas, Chart, ChartError, Column, Error, Form, Gap, GapWhy, Grow, Layer,
-    Layout, Look, Mark, Name, Pane, Part, Relation, Role, Rule, Scale, Second, Series, Shades,
-    Side, Words, Xy, check, hit,
+    Axis, AxisOf, Bins, Canvas, Cells, Chart, ChartError, Column, Error, Form, Gap, GapWhy, Grow,
+    Layer, Layout, Look, Mark, Name, Pane, Part, Relation, Role, Rule, Scale, Scene, Second,
+    Series, Shades, Side, Words, Xy, check, hit,
 };
 
 use crate::charts::{even, lay_out, noise, series, span};
@@ -383,6 +383,39 @@ fn many_coloured_points_are_a_raster() {
         }
     }
     assert!(found);
+}
+
+#[test]
+fn a_missing_cell_among_many_is_hatched() {
+    let cells = |missing: usize| {
+        let mut values = vec![1.0; 100 * 100];
+        values[..missing].fill(f64::NAN);
+        let cells = Cells::new(
+            even(0.0, 1.0, 101),
+            even(0.0, 1.0, 101),
+            values,
+            Axis::default(),
+        );
+        let cells = cells.unwrap();
+        lay_out(
+            &one(Mark::Cells {
+                cells,
+                written: false,
+            }),
+            SIZE,
+        )
+    };
+    let forms = |scene: &Scene| {
+        let all = scene.shapes().iter();
+        let of = all.filter(|s| matches!(s.part, Part::Layer(0) | Part::Gap(0)));
+        of.map(|s| s.form).collect::<Vec<_>>()
+    };
+    let under = forms(&cells(1));
+    assert!(
+        matches!(under[..], [Form::Hatch { .. }, Form::Raster { .. }]),
+        "{under:?}"
+    );
+    assert!(matches!(forms(&cells(0))[..], [Form::Raster { .. }]));
 }
 
 #[test]
