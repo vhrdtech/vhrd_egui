@@ -5,7 +5,7 @@ use ve_chart::{Axis, Chart, Error, Layer, Look, Mark, Pane, Scale, Series, Unit,
 use super::{Input, Made, same_length, wrong};
 use crate::error::{DocError, Why};
 use crate::read::Read;
-use crate::take::{At, Measured, Numbers, Text, choices, inputs};
+use crate::take::{At, BesideColumn, Measured, Text, choices, inputs};
 use crate::units;
 
 /// How the points of a curve are drawn.
@@ -60,7 +60,7 @@ inputs! {
         /// How it is drawn.
         draw: As = As::Line;
         /// The error of each value.
-        errors: Option<Numbers> ["*"];
+        errors: Option<BesideColumn> ["*"];
         /// Whether it counts on the axis at the right.
         right: bool = false;
     }
@@ -144,18 +144,23 @@ impl Input for Lines {
             };
             let unit = axis.map(|a| a.unit.symbol()).unwrap_or_default();
             let mut y = curve.y.values;
+            let errors = curve
+                .errors
+                .map(|e| e.turned(&curve.y.units, &at.field("errors", "")));
+            let mut errors = errors.transpose()?;
             if curve.y.unit != unit && !(curve.y.unit.is_empty() || unit.is_empty()) {
                 let k = units::factor(&curve.y.unit, unit).ok_or_else(|| {
                     let (got, want) = (curve.y.unit.clone(), unit.to_owned());
                     at.field("y", "").fail(Why::Unit { got, want })
                 })?;
-                y.iter_mut().for_each(|v| *v = units::scaled(*v, k));
+                let all = y.iter_mut().chain(errors.iter_mut().flatten());
+                all.for_each(|v| *v = units::scaled(*v, k));
             }
             let name = curve.name.map_or_else(String::new, |t| t.0);
             say(&mut read, &name, i, (&self.x, &y), unit);
             let series = Series::new(self.x.values.clone(), y);
-            let series = series.and_then(|s| match curve.errors {
-                Some(Numbers(errors)) => s.measured(Error::Each(errors.into())),
+            let series = series.and_then(|s| match errors {
+                Some(errors) => s.measured(Error::Each(errors.into())),
                 None => Ok(s),
             });
             let series = series.map_err(|e| wrong(&at, "errors", e))?;

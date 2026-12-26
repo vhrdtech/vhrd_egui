@@ -7,10 +7,10 @@ use ve_chart_kinds::science::{
 };
 
 use super::{place, span};
-use crate::error::Why;
+use crate::error::{DocError, Why};
 use crate::kinds::{Input, Made, at_most, same_length};
 use crate::read::{Read, ReadCell};
-use crate::take::{At, Measured, Numbers, Text, choices, inputs};
+use crate::take::{At, Beside, BesideColumn, Measured, Numbers, Text, Units, choices, inputs};
 
 /// A technique by its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,9 +82,9 @@ inputs! {
         /// Its name.
         name: Text;
         /// The places across, all rising or all falling.
-        x: Numbers ["*"];
+        x: BesideColumn ["*"];
         /// The values.
-        y: Numbers ["*"];
+        y: BesideColumn ["*"];
     }
 
     /// A named stretch.
@@ -92,7 +92,7 @@ inputs! {
         /// Its name.
         name: Text;
         /// Its two ends.
-        ends: [f64; 2] ["*"];
+        ends: [Beside; 2] ["*"];
     }
 
     /// The signal of a detector behind a column.
@@ -106,7 +106,7 @@ inputs! {
         /// Substances and when each is expected.
         substances: Option<Vec<Substance>>;
         /// How far a peak has to stand out.
-        least: Option<f64> ["*"], else "ten times the noise and 1 % of the highest peak";
+        least: Option<Beside> ["*"], else "ten times the noise and 1 % of the highest peak";
     }
 
     /// A substance.
@@ -215,18 +215,38 @@ impl Input for Spectrum {
         let mut spectrum = science::Spectrum::new(technique);
         spectrum.given = self.given.unwrap_or(spectrum.given);
         spectrum.shown = self.shown.or(self.given).unwrap_or(spectrum.shown);
+        let across = Units::kept(match self.technique {
+            By::Infrared | By::Raman => "cm⁻¹",
+            By::UvVis | By::Fluorescence => "nm",
+        });
+        let up = Units::kept(match spectrum.given {
+            Light::Percent => "%",
+            // a scale of its own: that of the first curve
+            Light::Intensity => self
+                .curves
+                .first()
+                .and_then(|c| c.y.unit())
+                .unwrap_or_default(),
+            _ => "",
+        });
         let list = at.field("curves", "");
         for (i, curve) in self.curves.into_iter().enumerate() {
-            same_length(&list.entry(i), curve.x.0.len(), &[("y", curve.y.0.len())])?;
-            spectrum = spectrum.curve(SpectrumCurve::new(curve.name.0, curve.x.0, curve.y.0));
+            let at = list.entry(i);
+            same_length(&at, curve.x.len(), &[("y", curve.y.len())])?;
+            let x = curve.x.turned(&across, &at.field("x", ""))?;
+            let y = curve.y.turned(&up, &at.field("y", ""))?;
+            spectrum = spectrum.curve(SpectrumCurve::new(curve.name.0, x, y));
         }
         let bands = self.bands.unwrap_or_default();
         at_most(at, "bands", "bands", bands.len(), 100)?;
-        spectrum = spectrum.bands(
-            bands
-                .into_iter()
-                .map(|b| SpectrumBand::new(b.name.0, b.ends)),
-        );
+        let list = at.field("bands", "");
+        let band = |(i, band): (usize, Band)| {
+            let at = list.entry(i);
+            let ends = Beside::all(&band.ends, &across, &at.field("ends", ""))?;
+            Ok(SpectrumBand::new(band.name.0, ends))
+        };
+        let bands = bands.into_iter().enumerate().map(band);
+        spectrum = spectrum.bands(bands.collect::<Result<Vec<_>, DocError>>()?);
         spectrum.is_stacked = self.stacked;
         let places = [
             ("curves", "curves"),
@@ -272,8 +292,12 @@ impl Input for Chromatogram {
             &[("signal", self.signal.values.len())],
         )?;
         let unit = self.signal.unit.clone();
+        let least = self
+            .least
+            .map(|l| l.turned(&self.signal.units, &at.field("least", "")));
+        let least = least.transpose()?;
         let mut run = science::Chromatogram::new(self.time.0, self.signal.quantity());
-        (run.void, run.least) = (self.void, self.least);
+        (run.void, run.least) = (self.void, least);
         let substances = self.substances.unwrap_or_default();
         at_most(at, "substances", "substances", substances.len(), 200)?;
         run.substances = substances.into_iter().map(|s| (s.name.0, s.time)).collect();

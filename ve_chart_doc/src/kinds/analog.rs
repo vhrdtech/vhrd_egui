@@ -6,7 +6,7 @@ use ve_chart_kinds::analog::{self, AnalogError, Critical, PhaseGiven};
 use super::{Input, Made, same_length, wrong, wrong_entry};
 use crate::error::DocError;
 use crate::read::Read;
-use crate::take::{At, Measured, Numbers, choices, inputs};
+use crate::take::{At, Beside, BesideColumn, Measured, Numbers, choices, inputs};
 
 /// Which phase is the edge of stability, if any.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,15 +57,15 @@ inputs! {
         /// When the step was asked for: settling counts from it.
         start: Option<f64> ["s"], else "not given, so no settling time is read";
         /// The level before the step.
-        from: Option<f64> ["*"], else "the mean before the start, or of the first tenth";
+        from: Option<Beside> ["*"], else "the mean before the start, or of the first tenth";
         /// The level it settles to.
-        to: Option<f64> ["*"], else "the mean of the last tenth";
+        to: Option<Beside> ["*"], else "the mean of the last tenth";
         /// How far a settled value may be from its last level, as a part of the step.
         band: f64 = 0.02;
         /// Between which parts of the step the rise time is.
         rise: [f64; 2] = [0.1, 0.9];
         /// Values of other steps at the same times, drawn quietly and not measured.
-        others: Option<Vec<Numbers>> ["*"];
+        others: Option<Vec<BesideColumn>> ["*"];
     }
 }
 
@@ -174,6 +174,11 @@ impl Input for Step {
         let rows = self.time.0.len();
         same_length(at, rows, &[("value", self.value.values.len())])?;
         let unit = self.value.unit;
+        let units = self.value.units;
+        let level = |level: Option<Beside>, name: &str| {
+            let level = level.map(|l| l.turned(&units, &at.field(name, "")));
+            level.transpose()
+        };
         let time = ve_chart::Column::from(self.time.0);
         let mut step = analog::Step::new(
             self.value.title,
@@ -181,10 +186,12 @@ impl Input for Step {
             time.clone(),
             self.value.values,
         );
-        (step.start, step.from, step.to) = (self.start, self.from, self.to);
+        step.start = self.start;
+        (step.from, step.to) = (level(self.from, "from")?, level(self.to, "to")?);
         (step.band, step.rise) = (self.band, self.rise);
         for (i, other) in self.others.into_iter().flatten().enumerate() {
-            let series = ve_chart::Series::new(time.clone(), other.0);
+            let other = other.turned(&units, &at.field("others", "").entry(i))?;
+            let series = ve_chart::Series::new(time.clone(), other);
             step.others
                 .push(series.map_err(|e| wrong_entry(at, "others", i, e))?);
         }

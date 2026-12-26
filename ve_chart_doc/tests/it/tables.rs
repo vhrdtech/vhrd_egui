@@ -183,3 +183,74 @@ fn a_table_of_the_app_is_read_by_the_columns_that_the_chart_takes() {
         "data.table: no tables are kept here, so not `runs/iv`"
     );
 }
+
+/// The same points in volts and in millivolts, each with what stands beside them.
+#[test]
+fn what_stands_beside_values_is_in_their_unit_or_in_one_of_its_own() {
+    let line = |y: &str, more: &str| {
+        let json = format!(
+            r#"{{"chart": 1, "kind": "fit", "input": {{"x": {{"unit": "s", "values": [1, 2, 3, 4, 5]}}, "y": {y}, {more}}}}}"#
+        );
+        let made = make(&json).unwrap_or_else(|e| panic!("{more}: {e}"));
+        fact(&made, "chi-square")
+    };
+    let volts = r#"{"unit": "V", "values": [0.001, 0.0021, 0.0029, 0.0041, 0.005]}"#;
+    let millivolts = r#"{"unit": "mV", "values": [1, 2.1, 2.9, 4.1, 5]}"#;
+    let want = line(volts, r#""error": 0.0001"#);
+    let same = [
+        (volts, r#""error": "0.1 mV""#),
+        (
+            volts,
+            r#""errors": {"values": [100, 100, 100, 100, 100], "unit": "µV"}"#,
+        ),
+        (millivolts, r#""error": 0.1"#),
+        (millivolts, r#""error": "100 µV""#),
+        (millivolts, r#""errors": [0.1, 0.1, 0.1, 0.1, 0.1]"#),
+        (millivolts, r#""error": 0.1, "over": ["0 ms", "9000 ms"]"#),
+    ];
+    for (y, more) in same {
+        let got = line(y, more);
+        assert!((got / want - 1.0).abs() < 1e-9, "{more}: {got}, not {want}");
+    }
+    let json = format!(
+        r#"{{"chart": 1, "kind": "fit", "input": {{"x": [1, 2, 3], "y": {volts}, "error": "1 A"}}}}"#
+    );
+    let error = make(&json.replace("[1, 2, 3]", "[1, 2, 3, 4, 5]")).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "input.error: `A` cannot be turned into V"
+    );
+}
+
+#[test]
+fn groups_and_spectra_turn_the_units_of_their_columns() {
+    let json = r#"{"chart": 1, "kind": "groups", "data": {"columns": {"a (V)": [1, 2, 3], "b (mV)": [1000, 2000, 3000]}}}"#;
+    let of = |more: &str| make(&json.replace("}}}", &format!("}}}}{more}}}"))).unwrap();
+    let named =
+        r#", "input": {"groups": [{"name": "a", "values": "a"}, {"name": "b", "values": "b"}]}"#;
+    for more in ["", named] {
+        let made = of(more);
+        let mean = |row: usize| match made.read.tables[0].rows[row][3] {
+            ReadCell::Number(v) => v,
+            _ => panic!("a mean"),
+        };
+        assert!((mean(0) - mean(1)).abs() < 1e-12, "{} {}", mean(0), mean(1));
+    }
+
+    let spectrum = |x: &str| {
+        let json = format!(
+            r#"{{"chart": 1, "kind": "spectrum", "input": {{"technique": "uv-vis", "curves": [{{"name": "dye", "x": {x},
+            "y": [0, 0, 0, 0.2, 1, 0.2, 0, 0, 0]}}]}}}}"#
+        );
+        let made = make(&json).unwrap_or_else(|e| panic!("{x}: {e}"));
+        match made.read.tables[0].rows[0][1] {
+            ReadCell::Number(v) => v,
+            _ => panic!("a place"),
+        }
+    };
+    let nanometres = spectrum(r#"{"from": 400, "step": 10, "count": 9}"#);
+    let micrometres = spectrum(r#"{"from": 0.4, "step": 0.01, "count": 9, "unit": "µm"}"#);
+    let own = spectrum(r#"{"from": "0.4 µm", "step": "10 nm", "count": 9}"#);
+    assert!((nanometres - micrometres).abs() < 1e-6, "{micrometres}");
+    assert!((nanometres - own).abs() < 1e-6, "{own}");
+}

@@ -10,8 +10,7 @@ use ve_chart_kinds::science::{self, Errors, FitRead, InputError, Model, POWER_MA
 use super::{Input, Made, same_length, wrong, wrong_entry};
 use crate::error::{DocError, Why};
 use crate::read::{Read, ReadCell};
-use crate::take::{At, Measured, Numbers, Text, choices, inputs};
-use crate::units;
+use crate::take::{At, Beside, BesideColumn, Measured, Text, Units, choices, inputs};
 
 pub(crate) use matter::{
     Chromatogram, Diffraction, Impedance, MassSpectrum, Spectrum, Voltammogram,
@@ -52,13 +51,13 @@ inputs! {
         /// The highest power of a polynomial, from 1 to 5.
         power: Option<u32>;
         /// One standard error for all values.
-        error: Option<f64> ["*"];
+        error: Option<Beside> ["*"];
         /// One standard error for each value.
-        errors: Option<Numbers> ["*"];
+        errors: Option<BesideColumn> ["*"];
         /// Whether the values are counts, whose errors follow from the curve.
         counts: bool = false;
         /// The x that take part in the fit; the others are drawn, but quiet.
-        over: Option<[f64; 2]> ["*"];
+        over: Option<[Beside; 2]> ["*"];
         /// The scale of x.
         x_scale: Scale = Scale::Linear;
         /// The scale of y.
@@ -72,7 +71,7 @@ inputs! {
         /// Their responses.
         response: Measured;
         /// Responses of blanks, whose scatter then sets the detection limit.
-        blanks: Option<Numbers> ["*"], else "none; the scatter about the line sets the detection limit";
+        blanks: Option<BesideColumn> ["*"], else "none; the scatter about the line sets the detection limit";
         /// Samples whose amount is wanted.
         unknowns: Option<Vec<Unknown>>;
     }
@@ -82,7 +81,7 @@ inputs! {
         /// What it is called.
         name: Text;
         /// Its responses, one for each time it was measured.
-        responses: Numbers ["*"];
+        responses: BesideColumn ["*"];
     }
 
     /// Groups of values to compare.
@@ -100,7 +99,7 @@ inputs! {
         /// Its name.
         name: Text;
         /// Its values; `null` for a missing one.
-        values: Numbers ["*"];
+        values: BesideColumn ["*"];
     }
 
     /// One sample of values.
@@ -213,14 +212,19 @@ impl Input for Fit {
                     .fail(Why::Value("only a polynomial has a power")));
             }
         };
+        let has_one_error = self.error.is_some();
         let errors = match (self.error, self.errors, self.counts) {
             (None, None, false) => {
                 at.field("error", "")
                     .assume("unknown and alike, read from the scatter about the curve");
                 Errors::Unknown
             }
-            (Some(error), None, false) => Errors::Same(error),
-            (None, Some(errors), false) => Errors::Each(errors.0),
+            (Some(error), None, false) => {
+                Errors::Same(error.turned(&self.y.units, &at.field("error", ""))?)
+            }
+            (None, Some(errors), false) => {
+                Errors::Each(errors.turned(&self.y.units, &at.field("errors", ""))?)
+            }
             (None, None, true) => Errors::Counts,
             _ => {
                 return Err(at.field("errors", "").fail(Why::Value(
@@ -228,15 +232,14 @@ impl Input for Fit {
                 )));
             }
         };
+        let over = at.field("over", "");
+        let over = self.over.map(|o| Beside::all(&o, &self.x.units, &over));
+        let over = over.transpose()?;
         let mut fit = science::Fit::new(self.x.quantity(), self.y.quantity(), model)
             .errors(errors)
             .scales([self.x_scale, self.y_scale]);
-        fit.over = span(self.over, at, "over")?;
-        let error = if self.error.is_some() {
-            "error!"
-        } else {
-            "errors"
-        };
+        fit.over = span(over, at, "over")?;
+        let error = if has_one_error { "error!" } else { "errors" };
         let places = [
             ("x", "x"),
             ("y", "y"),
@@ -262,10 +265,18 @@ impl Input for Calibration {
         let unit = self.amount.unit.clone();
         let unknowns = self.unknowns.unwrap_or_default();
         super::at_most(at, "unknowns", "unknowns", unknowns.len(), 100)?;
-        let unknowns = unknowns
-            .into_iter()
-            .map(|u| science::Unknown::new(u.name.0, u.responses.0));
-        let blanks = self.blanks.map(|b| b.0).unwrap_or_default();
+        let units = &self.response.units;
+        let list = at.field("unknowns", "");
+        let unknown = |(i, u): (usize, Unknown)| {
+            let responses = u.responses.turned(units, &list.entry(i))?;
+            Ok(science::Unknown::new(u.name.0, responses))
+        };
+        let unknowns = unknowns.into_iter().enumerate().map(unknown);
+        let unknowns = unknowns.collect::<Result<Vec<_>, DocError>>()?;
+        let blanks = self
+            .blanks
+            .map(|b| b.turned(units, &at.field("blanks", "")));
+        let blanks = blanks.transpose()?.unwrap_or_default();
         let calibration =
             science::Calibration::new(self.amount.quantity(), self.response.quantity())
                 .blanks(blanks)
@@ -307,7 +318,12 @@ impl Input for Groups {
         let mut said = self.unit.map(|u| u.0);
         let mut groups = Vec::new();
         match (self.groups, at.around.data.as_ref()) {
-            (Some(list), _) => groups.extend(list.into_iter().map(|g| (g.name.0, g.values.0))),
+            (Some(list), _) => {
+                for group in list {
+                    said = said.or_else(|| group.values.unit().map(str::to_owned));
+                    groups.push((group.name.0, group.values));
+                }
+            }
             (None, Some(table)) => {
                 for (i, column) in table.columns.iter().enumerate() {
                     let values = at.around.values(table, i);
@@ -319,7 +335,7 @@ impl Input for Groups {
                     } else {
                         name.to_owned()
                     };
-                    groups.push((name, values.into_owned()));
+                    groups.push((name, BesideColumn::new(values.into_owned(), unit)));
                 }
             }
             (None, None) => {
@@ -329,10 +345,15 @@ impl Input for Groups {
             }
         }
         super::at_most(at, "groups", "groups", groups.len(), 100)?;
-        let (unit, k) = units::bare(&said.unwrap_or_default());
-        for (_, values) in &mut groups {
-            values.iter_mut().for_each(|v| *v = units::scaled(*v, k));
-        }
+        // all of them on one axis: that of the unit asked for, else of the first one
+        let to = Units::bared(&said.unwrap_or_default());
+        let list = at.field("groups", "");
+        let turned = |(i, (name, values)): (usize, (String, BesideColumn))| {
+            Ok((name, values.turned(&to, &list.entry(i))?))
+        };
+        let groups = groups.into_iter().enumerate().map(turned);
+        let groups = groups.collect::<Result<Vec<_>, DocError>>()?;
+        let unit = to.now().to_owned();
         let mut chart = science::Groups::new(self.title.0, unit.as_str());
         chart.groups = groups;
         let places = [

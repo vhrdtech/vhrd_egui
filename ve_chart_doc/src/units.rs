@@ -5,12 +5,15 @@ use exact_units::registry::ParsedUnit;
 use ve_chart::Unit;
 
 /// Ratios and lengths of print that the registry does not have, by the first one, with how many of the second they are.
-const EXTRA: [(&str, &str, f64); 13] = [
+const EXTRA: [(&str, &str, f64); 15] = [
     ("%", "", 0.01),
     ("ppm", "", 1e-6),
     ("", "%", 100.0),
     // what is counted has no unit of its own
     ("counts", "", 1.0),
+    // absorbance, which is a logarithm
+    ("AU", "", 1.0),
+    ("mAU", "", 1e-3),
     ("rad", "°", 180.0 / std::f64::consts::PI),
     ("deg", "°", 1.0),
     ("Ohm", "Ω", 1.0),
@@ -95,6 +98,10 @@ mod tests {
         assert_eq!(factor("nm", "Å"), Some(10.0));
         assert_eq!(factor("%", ""), Some(0.01));
         assert_eq!(factor("counts", ""), Some(1.0));
+        assert_eq!(factor("mAU", ""), Some(1e-3));
+        for wavenumber in ["cm⁻¹", "1/cm", "cm^-1", "cm-1"] {
+            assert_eq!(factor(wavenumber, "cm⁻¹"), Some(1.0), "{wavenumber}");
+        }
         for (from, to) in [
             ("V", "A"),
             ("dB", "dBm"),

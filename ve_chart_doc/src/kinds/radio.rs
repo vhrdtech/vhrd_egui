@@ -12,7 +12,9 @@ use super::{Input, Made, at_most, same_length};
 use crate::error::{DocError, RadioError, Why};
 use crate::limits::NUMBERS_MAX;
 use crate::read::{Read, ReadCell};
-use crate::take::{At, LongText, Numbers, Shape, Take, Text, choices, inputs};
+use crate::take::{
+    At, Beside, BesideColumn, LongText, Numbers, Shape, Take, Text, Units, choices, inputs,
+};
 use crate::tree::Tree;
 
 /// What a circle on a Smith chart is of.
@@ -212,7 +214,7 @@ inputs! {
         /// The frequencies, rising.
         frequency: Numbers ["Hz"];
         /// The level at each; `null` for one not measured.
-        level: Numbers ["*"];
+        level: BesideColumn ["*"];
         /// The unit of the levels: decibels of something.
         unit: Text = Text("dBm".to_owned());
         /// The mask: `[frequency in Hz from center, highest level]`, rising; the same frequency twice is a step.
@@ -224,7 +226,7 @@ inputs! {
         /// What the levels of the mask count from.
         reference: From = From::Absolute;
         /// The level that the mask counts from, instead of `reference`.
-        reference_level: Option<f64> ["*"];
+        reference_level: Option<Beside> ["*"];
     }
 
     /// Levels over frequency and time.
@@ -245,7 +247,7 @@ inputs! {
         /// The row whose spectrum is shown, counted from 0.
         row: Option<u32>;
         /// The levels with the faintest and the strongest colour.
-        colours: Option<[f64; 2]> ["*"], else "from the middle level to the highest";
+        colours: Option<[Beside; 2]> ["*"], else "from the middle level to the highest";
     }
 }
 
@@ -317,7 +319,11 @@ impl Input for Waterfall {
         let mut waterfall =
             radio::Waterfall::new(frequency, time, grid.columns, grid.values, unit.as_str());
         waterfall.row = self.row.map(|r| r as usize);
-        waterfall.colours = self.colours;
+        let colours = at.field("colours", "");
+        let colours = self
+            .colours
+            .map(|c| Beside::all(&c, &Units::kept(&unit), &colours));
+        waterfall.colours = colours.transpose()?;
         let (chart, got) = waterfall.draw().map_err(|e| match e {
             WaterfallError::Row(_) => wrong(at, "row", e),
             WaterfallError::Colours => wrong(at, "colours", e),
@@ -832,17 +838,21 @@ impl Input for Constellation {
 
 impl Input for SpectralMask {
     fn make(self, at: &At<'_>) -> Made {
-        same_length(at, self.frequency.0.len(), &[("level", self.level.0.len())])?;
+        same_length(at, self.frequency.0.len(), &[("level", self.level.len())])?;
         let unit = self.unit.0;
-        let reference = match (self.reference_level, self.reference) {
+        let units = Units::kept(&unit);
+        let level = self.level.turned(&units, &at.field("level", ""))?;
+        let reference_level = self
+            .reference_level
+            .map(|l| l.turned(&units, &at.field("reference_level", "")));
+        let reference = match (reference_level.transpose()?, self.reference) {
             (Some(level), _) => Level::Of(level),
             (None, From::Absolute) => Level::Absolute,
             (None, From::Highest) => Level::Highest,
         };
-        let mut mask =
-            radio::SpectralMask::new(self.frequency.0, self.level.0, unit.as_str(), self.mask)
-                .about(self.center)
-                .from_level(reference);
+        let mut mask = radio::SpectralMask::new(self.frequency.0, level, unit.as_str(), self.mask)
+            .about(self.center)
+            .from_level(reference);
         if self.mirrored {
             mask = mask.mirrored();
         }

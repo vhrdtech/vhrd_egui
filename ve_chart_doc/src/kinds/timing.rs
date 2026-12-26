@@ -6,7 +6,7 @@ use ve_chart_kinds::timing::{self, BitClock, Clock, Quantity, TimingError};
 use super::{Input, Made, at_most, wrong, wrong_entry};
 use crate::error::{DocError, Why};
 use crate::read::Read;
-use crate::take::{At, Measured, Numbers, choices, inputs};
+use crate::take::{At, Beside, Measured, Numbers, Units, choices, inputs};
 
 choices! {
     Quantity {
@@ -44,7 +44,7 @@ inputs! {
         /// The moments at which a clock line takes each bit, instead of `bit`.
         clock_edges: Option<Numbers> ["s"];
         /// The level between 0 and 1.
-        threshold: Option<f64> ["*"], else "midway between the two levels";
+        threshold: Option<Beside> ["*"], else "midway between the two levels";
         /// Where no trace may go.
         mask: Option<EyeMask>;
     }
@@ -54,9 +54,9 @@ inputs! {
         /// A hexagon in the middle.
         hexagon: Option<Hexagon>;
         /// The levels that are forbidden everywhere: under the first and over the second.
-        limits: Option<[f64; 2]> ["*"];
+        limits: Option<[Beside; 2]> ["*"];
         /// Closed outlines of `[place, level]`.
-        outlines: Option<Vec<Vec<[f64; 2]>>> ["*"];
+        outlines: Option<Vec<Vec<[Beside; 2]>>> ["*"];
     }
 
     /// A hexagon with two tips at half its height.
@@ -66,7 +66,7 @@ inputs! {
         /// Between which places its upper and lower side are.
         flat: [f64; 2];
         /// Its lowest and its highest level.
-        levels: [f64; 2] ["*"];
+        levels: [Beside; 2] ["*"];
     }
 
     /// How far edges are from their places.
@@ -125,19 +125,29 @@ impl Input for EdgeTiming {
 }
 
 impl EyeMask {
-    fn mask(self, at: &At<'_>) -> Result<timing::Mask, DocError> {
+    fn mask(self, units: &Units, at: &At<'_>) -> Result<timing::Mask, DocError> {
         /// The most corners of a mask: each is compared with each bit.
         const CORNERS_MAX: usize = 256;
         let outlines = self.outlines.unwrap_or_default();
         let corners = outlines.iter().map(Vec::len).sum();
         at_most(at, "outlines", "corners of a mask", corners, CORNERS_MAX)?;
+        let list = at.field("outlines", "");
+        let corner = |[place, level]: [Beside; 2]| {
+            let place = place.turned(&Units::kept(""), &list)?;
+            Ok([place, level.turned(units, &list)?])
+        };
+        let outline = |o: Vec<[Beside; 2]>| o.into_iter().map(corner).collect();
+        let outlines = outlines.into_iter().map(outline);
+        let outlines = outlines.collect::<Result<Vec<Vec<_>>, DocError>>()?;
         let mut mask = timing::Mask::new(outlines);
         if let Some(h) = self.hexagon {
+            let levels = at.field("hexagon", "");
+            let levels = Beside::all(&h.levels, units, &levels.field("levels", ""))?;
             mask.parts
-                .extend(timing::Mask::hexagon(h.tips, h.flat, h.levels).parts);
+                .extend(timing::Mask::hexagon(h.tips, h.flat, levels).parts);
         }
         if let Some(limits) = self.limits {
-            mask = mask.forbid(limits);
+            mask = mask.forbid(Beside::all(&limits, units, &at.field("limits", ""))?);
         }
         if mask.parts.is_empty() {
             return Err(at.fail(Why::Value(
@@ -174,12 +184,16 @@ impl Input for Eye {
             }
         };
         let unit = self.value.unit;
+        let units = self.value.units;
         let mut eye =
             timing::Eye::new(self.start, self.step, self.value.values, clock).unit(unit.as_str());
-        eye.threshold = self.threshold;
+        let threshold = self
+            .threshold
+            .map(|t| t.turned(&units, &at.field("threshold", "")));
+        eye.threshold = threshold.transpose()?;
         eye.mask = self
             .mask
-            .map(|m| m.mask(&at.field("mask", "")))
+            .map(|m| m.mask(&units, &at.field("mask", "")))
             .transpose()?;
         let (chart, got) = eye.draw().map_err(|e| place(at, "value", "step", e))?;
         let mut read = Read::default();

@@ -609,7 +609,7 @@ impl Take for u32 {
     }
 }
 
-impl<const N: usize> Take for [f64; N] {
+impl<T: Take, const N: usize> Take for [T; N] {
     const SHAPE: Shape = Shape::Few(N);
 
     fn take(tree: &Tree, at: &At<'_>) -> Result<Self, DocError> {
@@ -618,15 +618,15 @@ impl<const N: usize> Take for [f64; N] {
         if got != N {
             return Err(at.fail(Why::Lengths { want: N, got }));
         }
-        let mut out = [0.0; N];
-        for (i, tree) in entries.enumerate() {
-            out[i] = f64::take(&tree, &at.entry(i))?;
-        }
-        Ok(out)
+        let entry = |(i, tree): (usize, Cow<'_, Tree>)| T::take(&tree, &at.entry(i));
+        let entries = entries.enumerate().map(entry);
+        let entries = entries.collect::<Result<Vec<T>, _>>()?;
+        let count = |_| at.fail(Why::Lengths { want: N, got });
+        entries.try_into().map_err(count)
     }
 
     fn give(&self) -> Tree {
-        Tree::Numbers(self.to_vec())
+        Tree::List(self.iter().map(Take::give).collect())
     }
 }
 
@@ -745,9 +745,9 @@ inputs! {
         /// The CSV file of that column; without it, `data` of the document.
         csv: Option<Text>;
         /// The first of evenly spaced numbers.
-        from: Option<f64> ["*"];
+        from: Option<Beside> ["*"];
         /// From one evenly spaced number to the next.
-        step: Option<f64> ["*"];
+        step: Option<Beside> ["*"];
         /// How many evenly spaced numbers.
         count: Option<u32>;
         /// The unit they are given in, where it is another than that of the field: `kHz`.
@@ -797,7 +797,7 @@ impl Take for ColumnName {
 }
 
 /// Numbers as they stand somewhere, with what is said of them there.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Raw {
     values: Vec<f64>,
     unit: Option<String>,
@@ -820,6 +820,7 @@ impl Raw {
     }
 
     fn given(from: ColumnFrom, at: &At<'_>) -> Result<Self, DocError> {
+        let from_unit = from.unit.as_ref().map(|t| t.0.clone());
         let mut out = match (from.values, &from.column, from.from, from.step, from.count) {
             (Some(Plain(values)), None, None, None, None) if from.csv.is_none() => Self {
                 values,
@@ -834,9 +835,16 @@ impl Raw {
                     let most = NUMBERS_MAX;
                     return Err(at.fail(Why::TooMuch { what, most }));
                 }
+                // in the unit of the column, else in the one that either has
+                let unit = from_unit.or_else(|| from.unit.clone());
+                let unit = unit.or_else(|| step.unit.clone());
+                let to = Units::kept(unit.as_deref().unwrap_or_default());
+                let from = from.turned(&to, &at.field("from", "*"))?;
+                let step = step.turned(&to, &at.field("step", "*"))?;
                 let value = |i| from + step * f64::from(i);
                 Self {
                     values: (0..count).map(value).collect(),
+                    unit,
                     ..Self::default()
                 }
             }
@@ -953,11 +961,143 @@ impl Take for Numbers {
     }
 }
 
+/// The unit that values were given in, and the one that they have now.
+#[derive(Clone, Debug)]
+pub(crate) struct Units {
+    given: String,
+    now: String,
+}
+
+impl Units {
+    /// Values given in `given`, and turned into its bare unit.
+    pub(crate) fn bared(given: &str) -> Self {
+        Self {
+            given: given.to_owned(),
+            now: units::bare(given).0,
+        }
+    }
+
+    /// Values that stay in the unit `unit` that they were given in.
+    pub(crate) fn kept(unit: &str) -> Self {
+        Self {
+            given: unit.to_owned(),
+            now: unit.to_owned(),
+        }
+    }
+
+    /// The unit that the values have now.
+    pub(crate) fn now(&self) -> &str {
+        &self.now
+    }
+
+    /// What a value in the unit `own`, or without one in that of the values, is multiplied by.
+    fn factor(&self, own: Option<&str>, at: &At<'_>) -> Result<f64, DocError> {
+        let from = own.unwrap_or(&self.given);
+        units::factor(from, &self.now).ok_or_else(|| {
+            at.fail(Why::Unit {
+                got: shown(from),
+                want: shown(&self.now),
+            })
+        })
+    }
+}
+
+/// A number that goes with values: in the unit that those were given in, or in one of its own.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Beside {
+    value: f64,
+    unit: Option<String>,
+}
+
+impl Beside {
+    /// It as the values are now.
+    pub(crate) fn turned(&self, to: &Units, at: &At<'_>) -> Result<f64, DocError> {
+        let k = to.factor(self.unit.as_deref(), at)?;
+        Ok(units::scaled(self.value, k))
+    }
+
+    /// Two or more of them, those of the field `name` of `at`.
+    pub(crate) fn all<const N: usize>(
+        list: &[Self; N],
+        to: &Units,
+        at: &At<'_>,
+    ) -> Result<[f64; N], DocError> {
+        let mut out = [0.0; N];
+        for (i, (one, out)) in list.iter().zip(&mut out).enumerate() {
+            *out = one.turned(to, &at.entry(i))?;
+        }
+        Ok(out)
+    }
+}
+
+impl Take for Beside {
+    const SHAPE: Shape = Shape::Number;
+
+    fn take(tree: &Tree, at: &At<'_>) -> Result<Self, DocError> {
+        let (value, unit) = match tree {
+            Tree::Text(text) => number_and_unit(text)
+                .ok_or_else(|| at.fail(Why::Value("a number with a unit, as `3.3 kHz`")))?,
+            _ => (f64::take(tree, at)?, ""),
+        };
+        let unit = (!unit.is_empty()).then(|| unit.to_owned());
+        Ok(Self { value, unit })
+    }
+}
+
+/// Numbers that go with values, as [`Beside`] does.
+#[derive(Clone, Debug)]
+pub(crate) struct BesideColumn(Raw);
+
+impl BesideColumn {
+    /// `values` in `unit`, where they have one.
+    pub(crate) fn new(values: Vec<f64>, unit: Option<&str>) -> Self {
+        Self(Raw {
+            values,
+            unit: unit.map(str::to_owned),
+            title: None,
+        })
+    }
+
+    /// How many there are.
+    pub(crate) fn len(&self) -> usize {
+        self.0.values.len()
+    }
+
+    /// The unit that they were given in.
+    pub(crate) fn unit(&self) -> Option<&str> {
+        self.0.unit.as_deref()
+    }
+
+    /// They as the values are now.
+    pub(crate) fn turned(self, to: &Units, at: &At<'_>) -> Result<Vec<f64>, DocError> {
+        let k = to.factor(self.unit(), at)?;
+        let mut values = self.0.values;
+        if k != 1.0 {
+            values.iter_mut().for_each(|v| *v = units::scaled(*v, k));
+        }
+        Ok(values)
+    }
+}
+
+impl Take for BesideColumn {
+    const SHAPE: Shape = Shape::Column;
+
+    fn take(tree: &Tree, at: &At<'_>) -> Result<Self, DocError> {
+        Raw::take(tree, at).map(Self)
+    }
+
+    fn absent(at: &At<'_>) -> Result<Option<Self>, DocError> {
+        Ok(Raw::absent(at)?.map(Self))
+    }
+}
+
 /// A column of numbers with what they count and their unit.
 #[derive(Clone, Debug)]
 pub(crate) struct Measured {
     pub(crate) title: String,
     pub(crate) unit: String,
+    /// The unit that they were given in, and [`Self::unit`].
+    pub(crate) units: Units,
     pub(crate) values: Vec<f64>,
 }
 
@@ -996,14 +1136,20 @@ impl Measured {
             }
             name
         });
-        let (unit, k) = units::bare(&raw.unit.unwrap_or_default());
+        let given = raw.unit.unwrap_or_default();
+        let (unit, k) = units::bare(&given);
         let mut values = raw.values;
         if k != 1.0 {
             values.iter_mut().for_each(|v| *v = units::scaled(*v, k));
         }
+        let units = Units {
+            given,
+            now: unit.clone(),
+        };
         Self {
             title,
             unit,
+            units,
             values,
         }
     }
