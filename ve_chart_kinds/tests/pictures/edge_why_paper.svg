@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="260" viewBox="0 0 480 260" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>edge_why</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="418" height="192"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="480" height="260" fill="#ffffff"/>
+<path d="M75.9 23L75.9 215M96.8 23L96.8 215M117.7 23L117.7 215M159.5 23L159.5 215M180.4 23L180.4 215M201.3 23L201.3 215M243.1 23L243.1 215M264 23L264 215M284.9 23L284.9 215M326.7 23L326.7 215M347.6 23L347.6 215M368.5 23L368.5 215M410.3 23L410.3 215M431.2 23L431.2 215M452.1 23L452.1 215M55 205.4L473 205.4M55 195.8L473 195.8M55 186.2L473 186.2M55 176.6L473 176.6M55 157.4L473 157.4M55 147.8L473 147.8M55 138.2L473 138.2M55 128.6L473 128.6M55 109.4L473 109.4M55 99.8L473 99.8M55 90.2L473 90.2M55 80.6L473 80.6M55 61.4L473 61.4M55 51.8L473 51.8M55 42.2L473 42.2M55 32.6L473 32.6" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M138.6 23L138.6 215M222.2 23L222.2 215M305.8 23L305.8 215M389.4 23L389.4 215M473 23L473 215M55 215L473 215M55 167L473 167M55 71L473 71M55 23L473 23" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L55 215M55 119L473 119" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L473 23L473 215L55 215L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="23.92" y="219.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−1.0</text>
+<text x="23.92" y="171.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−0.5</text>
+<text x="31.12" y="123.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.0</text>
+<text x="31.12" y="75.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.5</text>
+<text x="31.12" y="27.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.0</text>
+<text x="55" y="19.1" font-size="12" textLength="140.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Change of the period, ms</text>
+<text x="51.4" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="135" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2</text>
+<text x="218.6" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">4</text>
+<text x="302.2" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">6</text>
+<text x="385.8" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">8</text>
+<text x="464.6" y="232.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
+<text x="430.16" y="248.5" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, s</text>
+<text x="162.42" y="111.68" font-size="12" textLength="203.16" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0 pairs of periods, at least 2 needed</text>
+</svg>
