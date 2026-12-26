@@ -5,7 +5,7 @@ use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _, by};
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
-use ve_chart::{AxisSide, Hit, Place, Side, check, hit};
+use ve_chart::{AxisSide, Hit, Mark, Place, Rule, Side, check, hit};
 use ve_demo::pages::chart::{Page, Shown};
 
 const SIZE: Vec2 = vec2(1000.0, 600.0);
@@ -213,6 +213,20 @@ fn a_box_zooms_and_the_middle_button_moves() {
 }
 
 #[test]
+fn a_limit_is_dragged_before_anything_else() {
+    let mut h = page(Shown::Gain);
+    let from = at(&h, [1e3, -3.0]);
+    let to = at(&h, [1e3, -10.0]);
+    drag(&mut h, from, to, PointerButton::Primary);
+    let moved = h.state().chart().panes[0].layers.last().map(|l| &l.mark);
+    let Some(Mark::Rule(Rule::Y(value))) = moved else {
+        panic!("the limit is the last layer: {moved:?}");
+    };
+    assert!((value + 10.0).abs() < 0.2, "{value}");
+    assert!(h.state().view.view().is_whole(), "no box was drawn");
+}
+
+#[test]
 fn the_keyboard_reads_pins_and_zooms() {
     let mut h = page(Shown::Jitter);
     h.get(by().role(Role::GraphicsDocument)).focus();
@@ -303,4 +317,18 @@ fn every_sample_of_a_million_is_within_reach() {
     let found: Option<Hit> = hit(chart, scene, on.into(), 20.0);
     assert!(found.is_some_and(|h| h.row.is_some()));
     assert!(chart.axis(1, AxisSide::Up).is_some(), "both panes share it");
+}
+
+#[test]
+fn a_power_of_ten_has_its_raised_minus() {
+    let h = page(Shown::Gain);
+    let size = egui::FontId::proportional(12.0);
+    for letter in "10⁻⁶".chars() {
+        let has = h.ctx.fonts_mut(|fonts| fonts.has_glyph(&size, letter));
+        assert!(has, "a glyph for {letter}");
+    }
+    let has_all = h
+        .ctx
+        .fonts_mut(|fonts| fonts.has_glyph(&size, '\u{10fffd}'));
+    assert!(!has_all, "a letter that no font has is not found");
 }

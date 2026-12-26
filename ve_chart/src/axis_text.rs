@@ -21,11 +21,7 @@ impl Axis {
     pub fn write_value(&self, out: &mut String, value: f64, words: &Words) {
         match self.scale {
             Scale::Names => {
-                let row = value.round();
-                let is_row = row >= 0.0 && row < self.names.len() as f64;
-                if is_row && let Some(name) = self.names.get(row as usize) {
-                    out.push_str(name);
-                }
+                out.push_str(self.name_at(value).unwrap_or_default());
             }
             Scale::Time(TimeOrigin::Calendar { epoch }) => write_moment(out, epoch, value, words),
             Scale::Time(TimeOrigin::Start) => write_duration(out, value, words),
@@ -75,5 +71,7 @@ mod tests {
         let names = Axis::of_names("Sender", ["host", "motor"]);
         assert_eq!(text(&names, 1.2), "motor");
         assert_eq!(text(&names, 7.0), "");
+        let few = Axis::of_names_at("Row", [(4.0, "a"), (4.0, "twice"), (900.0, "b")]);
+        assert_eq!(["a", "", "b"], [4.2, 5.0, 900.0].map(|v| text(&few, v)));
     }
 }

@@ -119,6 +119,10 @@ pub(crate) struct Line<'a> {
     lo: f64,
     hi: f64,
     names: &'a [String],
+    /// Where they stand; empty for 0, 1, 2 and on.
+    names_at: &'a [f64],
+    /// Whether only whole values have a tick.
+    is_whole: bool,
 }
 
 impl<'a> Line<'a> {
@@ -130,13 +134,17 @@ impl<'a> Line<'a> {
             lo: span.lo(),
             hi: span.hi(),
             names: &[],
+            names_at: &[],
+            is_whole: false,
         }
     }
 
-    /// An axis with a name at each whole value.
-    pub(crate) fn named(placed: &'a Placed, names: &'a [String]) -> Self {
+    /// An axis with its names, or with ticks at whole values only.
+    pub(crate) fn named(placed: &'a Placed, axis: &'a crate::Axis) -> Self {
         Self {
-            names,
+            names: &axis.names,
+            names_at: &axis.names_at,
+            is_whole: axis.is_whole,
             ..Self::of(placed)
         }
     }
@@ -151,6 +159,8 @@ impl<'a> Line<'a> {
             lo: a.min(b),
             hi: a.max(b),
             names: &[],
+            names_at: &[],
+            is_whole: false,
         })
     }
 
@@ -350,7 +360,8 @@ impl Ticks {
     }
 
     fn push(&mut self, line: &Line<'_>, (value, shown): (f64, f64), weight: Weight) {
-        if self.list.len() >= TICKS_MAX || !line.holds(value) {
+        let is_between = line.is_whole && shown.fract() != 0.0;
+        if self.list.len() >= TICKS_MAX || is_between || !line.holds(value) {
             return;
         }
         if let Some(px) = line.px(value) {

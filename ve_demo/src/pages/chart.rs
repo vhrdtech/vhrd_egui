@@ -67,7 +67,7 @@ fn gain() -> Chart {
         Layer::new("before", Mark::Points(before), Look::series(0).unnamed()),
         Layer::new("after", Mark::Line(after.clone()), dashed),
         Layer::new("after", Mark::Points(after), Look::series(1).unnamed()),
-        limit("limit", Rule::Y(-3.0), Dash::Dotted).over(),
+        limit("limit", Rule::Y(-3.0), Dash::Dotted).over().movable(),
     ];
     let across = Axis::new("Frequency", "Hz").scale(Scale::Log);
     Chart::new([Pane::new(Xy::new(across, Axis::new("Gain", "dB")), layers)])
@@ -101,7 +101,9 @@ fn jitter() -> Chart {
         limit("p95", Rule::X(11e-9), Dash::Dashed),
         limit("p99", Rule::X(17e-9), Dash::Dashed),
     ];
-    let up = Axis::new("Edges", "counts").scale(Scale::SquareRoot);
+    let up = Axis::new("Edges", "counts")
+        .whole()
+        .scale(Scale::SquareRoot);
     Chart::new([Pane::new(Xy::new(Axis::new("Jitter", "s"), up), layers)])
 }
 
@@ -185,7 +187,7 @@ fn supply() -> Chart {
         grow: Grow::Right,
     };
     let left = Xy::new(Axis::new("", "").scale(day), Axis::new("Supply", "V"));
-    let right = Xy::new(Axis::new("Samples", "counts"), AxisOf::Before);
+    let right = Xy::new(Axis::new("Samples", "counts").whole(), AxisOf::Before);
     Chart::new([
         Pane::new(left, [Layer::new("3V3", trace, Look::series(0))]).share(3.0),
         Pane::new(
@@ -206,7 +208,7 @@ fn errors() -> Chart {
         even(1.0, 0.2, columns + 1),
         even(-40.0, 15.0, rows + 1),
         (0..columns * rows).map(hill).collect::<Vec<_>>(),
-        Axis::new("Errors", "counts"),
+        Axis::new("Errors", "counts").whole(),
     );
     let mark = Mark::Cells {
         cells: cells.expect("a value a cell"),
@@ -339,6 +341,10 @@ impl Page {
             ui.vertical(|ui| {
                 let r = self.view.show(ui, &self.chart);
                 self.clicked = r.clicked.or(self.clicked);
+                if let Some(moved) = r.moved {
+                    let layer = &mut self.chart.panes[moved.pane].layers[moved.layer];
+                    layer.mark = Mark::Rule(Rule::Y(moved.value));
+                }
             });
         });
     }

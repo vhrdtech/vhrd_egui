@@ -134,6 +134,9 @@ impl<'a> Pen<'a> {
             Mark::Line(s) => {
                 self.gaps(s, true);
                 self.curve(s);
+                if look.marked {
+                    self.along(s, look);
+                }
             }
             Mark::Points(s) => {
                 self.gaps(s, false);

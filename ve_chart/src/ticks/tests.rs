@@ -233,3 +233,27 @@ fn every_scale_has_two_numbers_and_no_overlap_at_any_length() {
         }
     }
 }
+
+#[test]
+fn an_axis_of_counts_has_ticks_at_whole_values_only() {
+    let scales = [Scale::Linear, Scale::Log, Scale::SquareRoot];
+    for scale in scales {
+        for (lo, hi) in [(1.0, 3.0), (1.0, 2.0), (0.5, 4.2), (2.0, 90.0), (3.0, 4e4)] {
+            let axis = crate::Axis::new("Edges", "").scale(scale).whole();
+            let placed = Placed::new(scale, Span::new(lo, hi).unwrap(), [0.0, 400.0]).unwrap();
+            let mut ticks = Ticks::default();
+            ticks.update(
+                &Line::named(&placed, &axis),
+                &axis.unit,
+                &room(&Words::default(), Along::Across, 400.0),
+            );
+            let of = format!("{scale:?} from {lo} to {hi}: {:?}", numbers(&ticks));
+            assert!(ticks.list().iter().all(|t| t.value.fract() == 0.0), "{of}");
+            assert!(numbers(&ticks).len() >= 2, "{of}");
+            if hi <= 3.0 {
+                let whole = (lo as u32..=hi as u32).map(|n| n.to_string());
+                assert_eq!(numbers(&ticks), whole.collect::<Vec<_>>(), "{of}");
+            }
+        }
+    }
+}

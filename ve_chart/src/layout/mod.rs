@@ -373,8 +373,8 @@ impl Layout {
                 let [Some(ax), Some(ay), ar] = axes else {
                     continue;
                 };
-                state.ticks[X].update(&Line::named(x, &ax.names), &ax.unit, &across);
-                state.ticks[Y].update(&Line::named(y, &ay.names), &ay.unit, &up);
+                state.ticks[X].update(&Line::named(x, ax), &ax.unit, &across);
+                state.ticks[Y].update(&Line::named(y, ay), &ay.unit, &up);
                 if let Some((second, line)) = ax
                     .second
                     .as_ref()
@@ -389,11 +389,7 @@ impl Layout {
                 }
                 match (right, ar, second_up(chart, at, y)) {
                     (Some(right), Some(axis), _) => {
-                        state.ticks[FAR_SIDE].update(
-                            &Line::named(right, &axis.names),
-                            &axis.unit,
-                            &up,
-                        );
+                        state.ticks[FAR_SIDE].update(&Line::named(right, axis), &axis.unit, &up);
                         need[1] = widest(&state.ticks[FAR_SIDE]).max(long) + NUMBER_GAP;
                     }
                     (_, _, Some((second, line))) => {
@@ -407,7 +403,7 @@ impl Layout {
             if let Some((heat, span)) = heat_of(&chart.panes[at])
                 && let Some(colours) = Placed::new(heat.scale, span, ends)
             {
-                state.ticks[COLOURS].update(&Line::of(&colours), &heat.unit, &up);
+                state.ticks[COLOURS].update(&Line::named(&colours, heat), &heat.unit, &up);
                 need[1] +=
                     NUMBER_GAP * 2.0 + BAR + widest(&state.ticks[COLOURS]).max(long) + NUMBER_GAP;
             }
@@ -797,6 +793,11 @@ impl Sheet<'_> {
 
     /// Writes the text of the sheet as a title at `at`, which is its left end for a `share` of 0, its right one for 1.
     fn title(&mut self, edge: Edge, at: [f32; 2], share: f32) {
+        self.title_in(edge, [at], share);
+    }
+
+    /// As [`Self::title`], at the first of `all` that has room.
+    fn title_in<const N: usize>(&mut self, edge: Edge, all: [[f32; 2]; N], share: f32) {
         let wanted = Wanted {
             text: self.text,
             size: self.canvas.font,
@@ -812,7 +813,10 @@ impl Sheet<'_> {
             },
             about: None,
         };
-        let places = |width: f32| std::iter::once([at[0] + width * (0.5 - share), at[1]]);
+        let places = |width: f32| {
+            all.into_iter()
+                .map(move |at| [at[0] + width * (0.5 - share), at[1]])
+        };
         place(
             (self.scene, self.taken, self.canvas.measure),
             &wanted,
@@ -928,8 +932,11 @@ impl Sheet<'_> {
     fn xy(&mut self, chart: &Chart, state: &State, rect: &Rect, is_second_up: bool) {
         let at = self.pane;
         let ticks = &state.ticks;
+        // an axis without a number leaves the lines to the one at the right
+        let is_bare = ticks[Y].list().is_empty() && state.spans[RIGHT].is_some();
+        let up = if is_bare { FAR_SIDE } else { Y };
         for weight in [Weight::Fine, Weight::Main, Weight::Zero] {
-            self.lines([Some(&ticks[X]), Some(&ticks[Y])], weight, rect);
+            self.lines([Some(&ticks[X]), Some(&ticks[up])], weight, rect);
         }
         let ([x0, y0], [x1, y1]) = (rect.min, rect.max);
         let points = self
@@ -1048,6 +1055,8 @@ impl Sheet<'_> {
         self.numbers(ticks, Edge::Right, left + BAR + NUMBER_GAP);
         self.titled(title, ticks.unit());
         let y = state.area.min[1] - state.bands[0] + self.row() / 2.0;
-        self.title(Edge::Right, [state.area.max[0] + state.gutters[1], y], 1.0);
+        // a number at the very top is in the way, but not over the bar
+        let ends = [state.area.max[0] + state.gutters[1], left + BAR];
+        self.title_in(Edge::Right, ends.map(|x| [x, y]), 1.0);
     }
 }

@@ -13,8 +13,8 @@ pub fn palette(tokens: &Tokens) -> Palette {
         Palette::LIGHT
     };
     let ground = rgb(c.bg);
-    let mut heat = base.heat;
-    heat[0] = ground;
+    let mut heat = base.heat.clone();
+    heat.to_mut()[0] = ground;
     Palette {
         ground,
         text: rgb(c.text),

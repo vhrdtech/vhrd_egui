@@ -105,7 +105,7 @@ impl PictureLook {
             busy: strong,
             warning: strong,
             fault: strong,
-            heat: [mix(0), mix(1), mix(2), mix(3), mix(4), mix(5)],
+            heat: vec![mix(0), mix(1), mix(2), mix(3), mix(4), mix(5)].into(),
             ..palette
         }
     }

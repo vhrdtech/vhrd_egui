@@ -1,9 +1,9 @@
 //! What each mark becomes, where pictures would not show a fault.
 
 use ve_chart::{
-    Axis, AxisOf, Bins, Canvas, Chart, ChartError, Column, Error, Form, Gap, GapWhy, Grow, Layer,
-    Layout, Look, Mark, Name, Pane, Part, Relation, Role, Rule, Scale, Second, Series, Shades,
-    Side, Words, Xy, check, hit,
+    Axis, AxisOf, Bins, Canvas, Cells, Chart, ChartError, Column, Error, Form, Gap, GapWhy, Grow,
+    Layer, Layout, Look, Mark, Name, Pane, Part, Relation, Role, Rule, Scale, Scene, Second,
+    Series, Shades, Side, Weight, Words, Xy, check, hit,
 };
 
 use crate::charts::{even, lay_out, noise, series, span};
@@ -386,6 +386,39 @@ fn many_coloured_points_are_a_raster() {
 }
 
 #[test]
+fn a_missing_cell_among_many_is_hatched() {
+    let cells = |missing: usize| {
+        let mut values = vec![1.0; 100 * 100];
+        values[..missing].fill(f64::NAN);
+        let cells = Cells::new(
+            even(0.0, 1.0, 101),
+            even(0.0, 1.0, 101),
+            values,
+            Axis::default(),
+        );
+        let cells = cells.unwrap();
+        lay_out(
+            &one(Mark::Cells {
+                cells,
+                written: false,
+            }),
+            SIZE,
+        )
+    };
+    let forms = |scene: &Scene| {
+        let all = scene.shapes().iter();
+        let of = all.filter(|s| matches!(s.part, Part::Layer(0) | Part::Gap(0)));
+        of.map(|s| s.form).collect::<Vec<_>>()
+    };
+    let under = forms(&cells(1));
+    assert!(
+        matches!(under[..], [Form::Hatch { .. }, Form::Raster { .. }]),
+        "{under:?}"
+    );
+    assert!(matches!(forms(&cells(0))[..], [Form::Raster { .. }]));
+}
+
+#[test]
 fn values_past_all_places_stay_numbers() {
     let far = Bins::new(vec![0.0, 1.0], vec![1.0])
         .unwrap()
@@ -473,4 +506,154 @@ fn an_axis_of_too_many_names_tells_some_whole() {
         let scene = lay_out(&chart, [width, 200.0]);
         assert_eq!(check(&chart, &scene), [], "{width}");
     }
+}
+
+/// The symbols of a layer.
+fn symbols(scene: &ve_chart::Scene, layer: usize) -> Vec<[f32; 2]> {
+    let of = |s: &&ve_chart::Shape| s.part == ve_chart::Part::Layer(layer);
+    let all = scene
+        .shapes()
+        .iter()
+        .filter(of)
+        .filter_map(|s| match s.form {
+            ve_chart::Form::Symbols { points, .. } => Some(scene.points(points).to_vec()),
+            _ => None,
+        });
+    all.flatten().collect()
+}
+
+#[test]
+fn marked_lines_on_each_other_have_their_symbols_apart() {
+    use ve_chart::{
+        Axis, Canvas, Chart, Column, Layer, Layout, Look, Mark, Pane, Series, Words, Xy,
+    };
+    let x: Column = (0..100_000).map(f64::from).collect();
+    let back: Column = (0..500)
+        .map(|i| 5e4 + 4e4 * libm::cos(f64::from(i) * 0.02))
+        .collect();
+    let flat = |x: Column| {
+        let y = vec![1.0; x.len()];
+        Mark::Line(Series::new(x, y).unwrap())
+    };
+    let layer = |mark, n| Layer::new(format!("{n}"), mark, Look::series(n).marked());
+    let layers = [
+        layer(flat(x.clone()), 0),
+        layer(flat(x), 1),
+        layer(flat(back), 2),
+    ];
+    let plane = Xy::new(Axis::new("x", ""), Axis::new("y", ""));
+    let chart = Chart::new([Pane::new(plane, layers)]);
+    let words = Words::default();
+    let mut layout = Layout::new();
+    let scene = layout
+        .update(&chart, &Canvas::new([700.0, 300.0], &words))
+        .unwrap();
+    let all = [0, 1, 2].map(|layer| symbols(scene, layer));
+    for symbols in &all {
+        assert!((3..=40).contains(&symbols.len()), "{}", symbols.len());
+    }
+    let apart = |a: &[f32; 2], b: &[f32; 2]| (a[0] - b[0]).abs() > 10.0;
+    assert!(all[0].iter().all(|a| all[1].iter().all(|b| apart(a, b))));
+}
+
+#[test]
+fn close_errors_are_one_from_the_lowest_to_the_highest() {
+    use ve_chart::{
+        Axis, Canvas, Chart, Column, Error, Layer, Layout, Look, Mark, Pane, Series, Words, Xy,
+    };
+    let y: Column = (0..2_000)
+        .map(|i| if i == 1_000 { 5.0 } else { 0.0 })
+        .collect();
+    let x: Column = (0..2_000).map(f64::from).collect();
+    let series = Series::new(x, y)
+        .unwrap()
+        .measured(Error::Same(1.0))
+        .unwrap();
+    let plane = Xy::new(Axis::new("x", ""), Axis::new("y", ""));
+    let layer = Layer::new("a", Mark::Points(series), Look::series(0));
+    let chart = Chart::new([Pane::new(plane, [layer])]);
+    let words = Words::default();
+    let mut layout = Layout::new();
+    let scene = layout
+        .update(&chart, &Canvas::new([700.0, 300.0], &words))
+        .unwrap();
+    let place = &scene.panes()[0].place;
+    let up = |v: f64| place.px(ve_chart::Side::Left, [0.0, v]).unwrap()[1] as f32;
+    let errors = scene.shapes().iter().find_map(|s| match s.form {
+        ve_chart::Form::Segments { points, stroke }
+            if stroke.width == 1.0 && s.part == ve_chart::Part::Layer(0) =>
+        {
+            Some(scene.points(points))
+        }
+        _ => None,
+    });
+    let bars: Vec<_> = errors.unwrap().as_chunks::<2>().0.to_vec();
+    assert!((100..=300).contains(&bars.len()), "{}", bars.len());
+    let tall = |[a, b]: &&[[f32; 2]; 2]| {
+        (a[1].min(b[1]) - up(6.0)).abs() < 0.5 && (a[1].max(b[1]) - up(-1.0)).abs() < 0.5
+    };
+    assert_eq!(bars.iter().filter(tall).count(), 1);
+}
+
+#[test]
+fn the_axis_at_the_right_has_the_lines_where_none_stands_at_the_left() {
+    let line = Mark::Line(series(even(0.0, 1.0, 3), |x| 5.0 * x));
+    let layer = Layer::new("a", line, Look::series(0)).right();
+    let bare = Axis::of_names_at("", Vec::<(f64, String)>::new()).over(span(0.0, 1.0));
+    let plane = Xy::new(Axis::new("Time", "s"), bare).right(Axis::new("Level", "V"));
+    let chart = Chart::new([Pane::new(plane, [layer])]);
+    let lying = [Weight::Main, Weight::Zero]
+        .iter()
+        .flat_map(|weight| forms(&chart, Part::Grid(*weight)).concat())
+        .collect::<Vec<_>>()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|line| line[0][1] == line[1][1])
+        .count();
+    let beside = |t: &&ve_chart::Shape| t.part == Part::Number(ve_chart::Edge::Right);
+    let scene = lay_out(&chart, SIZE);
+    let numbers = scene.shapes().iter().filter(beside).count();
+    assert!(
+        lying > 2 && lying == numbers,
+        "{lying} lines for {numbers} numbers"
+    );
+}
+
+#[test]
+fn a_scale_of_colours_keeps_its_title_with_a_number_at_its_top() {
+    for most in [1.6, 1.63] {
+        let heat = Axis::new("level", "V").over(span(0.8, most));
+        let edges = even(0.0, 1.0, 3);
+        let cells = Cells::new(edges.clone(), edges, vec![0.8, 1.0, 1.2, 1.6], heat).unwrap();
+        let mark = Mark::Cells {
+            cells,
+            written: false,
+        };
+        let layer = Layer::new("level", mark, Look::series(0));
+        let plane = Xy::new(Axis::default(), Axis::default());
+        let scene = lay_out(&Chart::new([Pane::new(plane, [layer])]), SIZE);
+        let is_title = |t: &&ve_chart::Shape| t.part == Part::Title(ve_chart::Edge::Right);
+        let title = scene.shapes().iter().find(is_title);
+        assert!(title.is_some(), "a title for colours up to {most}");
+    }
+}
+
+#[test]
+fn the_pane_under_the_pointer_is_read_before_one_beside_it() {
+    let pane = || {
+        let plane = Xy::new(Axis::new("Time", "s"), Axis::new("Level", "V"));
+        let line = Mark::Line(series(even(0.0, 1.0, 11), |x| x));
+        Pane::new(plane, [Layer::new("a", line, Look::series(0))])
+    };
+    let chart = Chart::new([pane(), pane()]).flow(ve_chart::Flow::Across);
+    let scene = lay_out(&chart, SIZE);
+    let [left, right] = [0, 1].map(|at| scene.panes()[at].rect);
+    let apart = right.min[0] - left.max[0];
+    let inside = [right.min[0] + 1.0, right.max[1] - 1.0];
+    let found = hit(&chart, &scene, inside, apart + 5.0).unwrap();
+    assert_eq!(found.pane, 1);
+    // between the two, the first that is within reach still answers
+    let between = [left.max[0] + 1.0, left.min[1] + 1.0];
+    assert_eq!(hit(&chart, &scene, between, 30.0).unwrap().pane, 0);
 }

@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_chart`: `Axis::whole`, an axis of counts with ticks at whole values only (CHART-1).
 - `ve_chart_doc`: a chart as a JSON document: 26 kinds, units, CSV, what was read, a look for paper (CHART-10).
 - `ve_chart_doc`: SVG, and PNG and PDF in pure Rust with the feature `print` (CHART-10).
 - `ve_chart_typst`: the Typst package `scopewright-charts` draws every chart while a page is compiled, in its font (CHART-11).
@@ -15,6 +16,18 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - A ladder has a dot at each partner that a message to all passes on its way (CHART-9).
 - `ve_chart_kinds::radio`: a waterfall under its mean, highest and chosen spectrum (CHART-9).
 - `ve_chart_ui`: `ChartView` shows a chart in egui with a card, zoom, pan, pins and the keyboard (CHART-3).
+- `ve_chart`: `WheelKeys`, `StripKeys` and `WheelPreset`, one type for the wheel's keys of every view (CHART-3).
+- `ve_chart_ui`: `WheelTurn`, `ChartTurn`, `StripTurn` and `zoom_factor` read the wheel with those keys (CHART-3).
+- `ve_chart_ui`: `Drag::Pan` moves a chart with a drag, Shift draws a box; an axis is stretched by its numbers (CHART-3).
+- `ve_chart_ui`: `ChartView::zooms` says which axes the wheel zooms; a move along one axis leaves the others (CHART-3).
+- `ve_chart_ui`: a layer that is `movable` is dragged; `ChartResponse` tells its value and the pointer's (CHART-3).
+- `ve_chart_ui`: `Dress` paints under the marks, `set_heat` takes a map's colours, `swatch` draws a look (CHART-3).
+- `ve_chart_ui`: `ChartView::set_name` names a chart for a screen reader, `follow` keeps its marks when rows are read anew (CHART-3).
+- `ve_chart`: where no curve stands at the left, the grid lines belong to the axis at the right (CHART-1).
+- `ve_chart_ui`: the wheel zooms a chart also over a handle that an app lays on it (CHART-3).
+- `ve_chart`: `Cells::keeping` keeps the lowest of many cells in a pixel; missing cells among many are hatched too (CHART-1).
+- `ve_chart`: `View::is_open` lets a person go past the ends of the data (CHART-3).
+- `ve_chart`: `Look::marked` lines have symbols; `Axis::of_names_at` has names at values here and there (CHART-1).
 - `ve_chart`: `Layer::over` lays a limit over the data that makes no room for itself; the checker finds two colour scales on one bar (CHART-1).
 - `ve_chart`: `View` shows a part of a chart; `step`, `next_peak` and `next_fault` go from mark to mark (CHART-3).
 - `ve_chart_kinds::science`: boxes with points, distributions, optical and mass spectra, chromatograms, voltammograms, cell impedance and diffraction (CHART-8).
@@ -193,6 +206,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart_ui`: the raised minus of `10⁻⁶` is drawn, not a box (CHART-3).
+- `ve_chart`: the pointer reads the pane it is in, not one close beside it (CHART-1).
+- `ve_chart`: a scale of colours keeps its title and unit where a number stands at its very top (CHART-1).
 - `ve_chart`: a name keeps off upright bars as narrow as its letters are high (CHART-4).
 - `ve_chart`: values past all places, tiny second axes and thousands of names no longer panic, hang or slow a frame (CHART-1).
 - `ve_chart`: a dense line has no notch beside a steep peak; a missing first value draws no stray line (CHART-1).

@@ -51,10 +51,12 @@ pub enum Reading {
 /// The mark at `px`, or the nearest within `reach` points of it. Points and lines come before the areas under them, and
 /// upper layers before lower ones; what lies [over](Layer::over) the data comes last.
 pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit> {
-    let pane = scene
-        .panes()
-        .iter()
-        .position(|p| p.rect.grown(reach).holds(px))?;
+    let pane_within = |by: f32| {
+        let mut panes = scene.panes().iter();
+        panes.position(|p| p.rect.grown(by).holds(px))
+    };
+    // the pane under the pointer before one that is only close by
+    let pane = pane_within(0.0).or_else(|| pane_within(reach))?;
     let layers = &chart.panes.get(pane)?.layers;
     let mut best: Option<Hit> = None;
     for (layer, l) in layers.iter().enumerate().rev() {
@@ -147,7 +149,7 @@ pub fn read(layer: &Layer, x: f64) -> Option<Reading> {
 }
 
 /// The row whose x is nearest; `None` past the ends.
-fn nearest_row(s: &Series, x: f64) -> Option<usize> {
+pub(crate) fn nearest_row(s: &Series, x: f64) -> Option<usize> {
     if s.levels().order() == Order::Free || s.is_empty() || !x.is_finite() {
         return None;
     }

@@ -187,7 +187,7 @@ impl Sheet<'_> {
             measure: self.canvas.measure,
             words: self.canvas.words,
         };
-        ticks.update(&Line::of(out), &polar.radius.unit, &room);
+        ticks.update(&Line::named(out, &polar.radius), &polar.radius.unit, &room);
         for tick in ticks.list().iter().filter(|t| t.at > 1.0) {
             let weight = if tick.weight == Weight::Fine {
                 Weight::Fine

@@ -11,7 +11,7 @@ use ve_theme::Tokens;
 use ve_theme::icons::ph;
 use ve_theme::menu::{IconButton, Picture};
 
-use super::{ChartView, Frame, ICON};
+use super::{ChartView, Frame, Held, ICON};
 use crate::card::Card;
 
 /// How long the pointer rests before the first card, in seconds.
@@ -42,10 +42,10 @@ impl ChartView {
             }
         }
         let to = painter.ctx().input(|i| i.pointer.latest_pos());
-        if let (Some((from, pane)), Some(to)) = (self.boxing, to)
+        if let (Some(Held::Box { from, pane, .. }), Some(to)) = (self.held, to)
             && let Some(area) = self.layout.scene().panes().get(pane)
         {
-            let drawn = Rect::from_two_pos(from, to).intersect(frame.rect_of(&area.rect));
+            let drawn = self.box_between([from, to], frame.rect_of(&area.rect));
             painter.rect(drawn, 0.0, tokens.colors.wash, hair, StrokeKind::Inside);
         }
     }
@@ -191,11 +191,10 @@ impl ChartView {
         fill: &mut impl FnMut(&Hit, &mut Card),
     ) {
         let label = || {
-            if self.title.is_empty() {
-                t!("chart")
-            } else {
-                self.title.clone()
-            }
+            let named = [&self.name, &self.title]
+                .into_iter()
+                .find(|n| !n.is_empty());
+            named.cloned().unwrap_or_else(|| t!("chart"))
         };
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, label()));
         ui.ctx().accesskit_node_builder(response.id, |node| {

@@ -41,9 +41,12 @@ impl Tile {
 | Ctrl and wheel, or a pinch | zooms about the pointer |
 | Shift and wheel, or the wheel sideways | moves along the axis across |
 | Alt with either | five times as fast |
-| drag | shows what is in the box, or hands it to the app (`BoxDoes`) |
+| drag | shows what is in the box, or hands it to the app, or moves the chart (`Drag`) |
+| drag with Shift, where a drag moves the chart | hands the box to the app; with Ctrl too it adds to the choice |
 | drag with the middle or right button | moves the chart |
-| double click | shows the whole chart |
+| drag of a movable rule | moves it, before all else |
+| drag of the numbers of an axis | stretches that axis |
+| double click | shows the whole chart; over the numbers of an axis, all of that axis |
 | left, right | reads the next mark; with Shift the next row, with Ctrl a longer step |
 | up, down | reads another layer |
 | N, Shift and N | next peak, the one before |
@@ -52,12 +55,19 @@ impl Tile {
 | P | pins the card, or removes it |
 | Esc | stops reading |
 
-The wheel keys are a setting, `Gestures`: an app gives a chart the keys of its other views.
+The wheel keys are a setting, `ve_chart::WheelKeys` and `StripKeys`: an app gives a chart the keys of its other views.
 
 ## What an app does
 
 - `ChartView::show_with` changes a card before it shows: more rows, what a click does.
-- `ChartResponse` tells the mark under the pointer, the click and the box. The chart itself only shows.
+- `ChartView::show_dressed` takes a `Dress`, which also paints under the marks.
+- `ChartResponse` tells the mark under the pointer, the values there, the click, the box and the rule that is moved. The
+  chart itself only shows.
+- `View::is_open` lets a person go past the ends of the data. `ChartView::set_wheel_moves_up` gives the chart the plain
+  wheel.
+- `ChartView::strip` is the room of an axis' numbers, `ChartView::set_heat` the colours of a map, `swatch` the look of a
+  layer for a legend.
+- `WheelTurn`, `ChartTurn`, `StripTurn` and `zoom_factor` read the wheel for a view of another kind with the same keys.
 - `ChartView::link_x` marks a moment that another view points at; `ChartResponse::reading` is the way back.
 - `ChartView::highlight` lets one layer stand out.
 - `ChartView::to_svg` gives the picture as it is shown, for paper or a report.

@@ -20,6 +20,7 @@ mod ticks;
 mod unit;
 mod view;
 mod walk;
+mod wheel;
 
 pub use chart::{
     Axis, AxisOf, Chart, ChartError, Circle, Dash, Flow, Grow, Layer, Look, Mark, Name, Pane,
@@ -28,7 +29,7 @@ pub use chart::{
 pub use check::{Fault, check, check_palette, check_still};
 pub use data::{
     Band, Bins, Boxes, Cells, Column, Contour, Contours, DataError, Error, Extent, GAPS_MAX, Gap,
-    GapWhy, Series, Shades,
+    GapWhy, Kept, Series, Shades,
 };
 pub use fold::Folds;
 pub use hit::{Hit, Reading, describe, hit, read, rows_between};
@@ -43,3 +44,7 @@ pub use ticks::{Along, Relation, Room, Tick, Ticks, Weight};
 pub use unit::Unit;
 pub use view::{AxisSide, View};
 pub use walk::{Way, mark_at, next_fault, next_peak, peaks, start, step};
+pub use wheel::{
+    FAST_WHEEL, GestureKey, GestureKeys, GestureKeysError, StripAction, StripKeys, StripKeysError,
+    StripWheel, WheelGesture, WheelKey, WheelKeys, WheelKeysError, WheelPreset, strip_wheel,
+};

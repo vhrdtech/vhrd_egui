@@ -6,3 +6,4 @@ mod marks;
 mod pictures;
 mod pointer;
 mod view;
+mod wheel;

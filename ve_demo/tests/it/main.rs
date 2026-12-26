@@ -10,6 +10,7 @@ mod app;
 mod bits;
 mod calls;
 mod chart;
+mod chart_hands;
 mod cli;
 mod device;
 mod diagram;

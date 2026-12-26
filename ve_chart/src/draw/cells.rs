@@ -23,7 +23,7 @@ struct Seen {
 
 impl Pen<'_> {
     /// Cells as rectangles where they are few, else as a raster of about a pixel each, where every pixel has the
-    /// highest value under it.
+    /// highest value under it, or the lowest.
     pub(super) fn cells(&mut self, cells: &Cells, is_written: bool) {
         let Place::Xy { x, y, .. } = self.place.clone() else {
             return;
@@ -50,6 +50,9 @@ impl Pen<'_> {
         let Some((grid, sx, sy)) = found else { return };
         let count = (sx.to - sx.from) * (sy.to - sy.from);
         if count > RECTS_MAX {
+            if cells.is_hatched() {
+                self.hatch_under(cells, (&x, &y));
+            }
             self.raster((&x, &y), grid, size);
             return;
         }
@@ -86,6 +89,26 @@ impl Pen<'_> {
             }
         }
         self.line.from = self.scene.points.len();
+    }
+
+    /// A hatch under all of `cells`, which shows where a raster has no colour.
+    fn hatch_under(&mut self, cells: &Cells, (x, y): (&Placed, &Placed)) {
+        let [across, up] = cells.edges();
+        let ends = |edges: &Column, axis: &Placed| {
+            let [a, b] = [edges.at(0), edges.at(edges.len() - 1)];
+            let (a, b) = (axis.px(a).unwrap_or(axis.ends()[0]), axis.px(b)?);
+            Some([a.min(b) as f32, a.max(b) as f32])
+        };
+        let (Some(a), Some(b)) = (ends(across, x), ends(up, y)) else {
+            return;
+        };
+        let rect = Rect {
+            min: [0, 1].map(|i| [a, b][i][0].max(self.rect.min[i])),
+            max: [0, 1].map(|i| [a, b][i][1].min(self.rect.max[i])),
+        };
+        let why = GapWhy::NotRecorded;
+        self.scene
+            .add(self.pane, Part::Gap(self.layer), Form::Hatch { rect, why });
     }
 
     /// The value of a cell in it, where it has room.
