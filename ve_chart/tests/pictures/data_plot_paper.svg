@@ -42,6 +42,6 @@
 <path d="M55 52.06L633 52.06" fill="none" stroke="#3a3a3c" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="1.5 3"/>
 </g>
 <text x="326" y="34.07" font-size="12" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">before</text>
-<text x="264.76" y="69.04" font-size="12" textLength="27.12" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">after</text>
+<text x="553.76" y="248.46" font-size="12" textLength="27.12" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">after</text>
 <text x="547.85" y="44.76" font-size="12" textLength="25.8" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">limit</text>
 </svg>

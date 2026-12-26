@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>stacked</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="578" height="252"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="640" height="320" fill="#ffffff"/>
+<path d="M55 262.78L633 262.78M55 250.55L633 250.55M55 238.33L633 238.33M55 226.11L633 226.11M55 201.66L633 201.66M55 189.44L633 189.44M55 177.21L633 177.21M55 164.99L633 164.99M55 140.55L633 140.55M55 128.32L633 128.32M55 116.1L633 116.1M55 103.88L633 103.88M55 79.43L633 79.43M55 67.21L633 67.21M55 54.98L633 54.98M55 42.76L633 42.76" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M103.17 23L103.17 275M199.5 23L199.5 275M295.83 23L295.83 275M392.17 23L392.17 275M488.5 23L488.5 275M584.83 23L584.83 275M55 213.88L633 213.88M55 152.77L633 152.77M55 91.65L633 91.65M55 30.54L633 30.54" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 275L633 275" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L633 23L633 275L55 275L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="41.8" y="279.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="41.8" y="218.08" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">5</text>
+<text x="34.6" y="156.97" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
+<text x="34.6" y="95.85" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">15</text>
+<text x="34.6" y="34.74" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">20</text>
+<text x="55" y="19.1" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, s</text>
+<text x="84.75" y="292.3" font-size="12" textLength="36.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">import</text>
+<text x="184.32" y="292.3" font-size="12" textLength="30.36" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">place</text>
+<text x="281.19" y="292.3" font-size="12" textLength="29.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">route</text>
+<text x="375.37" y="292.3" font-size="12" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">check</text>
+<text x="470.5" y="292.3" font-size="12" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">export</text>
+<text x="565.33" y="292.3" font-size="12" textLength="39" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">review</text>
+<g clip-path="url(#p0)">
+<path d="M55.5 217.18H150.83V275H55.5ZM151.83 181.54H247.17V275H151.83ZM248.17 227.44H343.5V275H248.17ZM344.5 230.12H439.83V275H344.5ZM440.83 244.72H536.17V275H440.83ZM537.17 246.21H632.5V275H537.17Z" fill="#714ca6" fill-opacity="0.75"/>
+<path d="M55.5 147.13H150.83V217.18H55.5ZM151.83 152.83H247.17V181.54H151.83ZM248.17 157.17H343.5V227.44H248.17ZM344.5 194.1H439.83V230.12H344.5ZM440.83 221.16H536.17V244.72H440.83ZM537.17 131.29H632.5V246.21H537.17Z" fill="#008081" fill-opacity="0.75"/>
+<path d="M55.5 74.67H150.83V147.13H55.5ZM151.83 132.7H247.17V152.83H151.83ZM248.17 44.6H343.5V157.17H248.17ZM344.5 105.22H439.83V194.1H344.5ZM440.83 135.95H536.17V221.16H440.83ZM537.17 35H632.5V131.29H537.17Z" fill="#256bb1" fill-opacity="0.75"/>
+</g>
+<text x="572.59" y="238.91" font-size="12" textLength="24.48" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">CPU</text>
+<text x="573.01" y="123.99" font-size="12" textLength="23.64" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">disk</text>
+<text x="467.26" y="128.65" font-size="12" textLength="42.48" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">waiting</text>
+</svg>

@@ -6,7 +6,7 @@ use crate::data::{Order, RADIX, Series};
 use crate::scale::Placed;
 
 /// The pixels of an axis in the order of the rows.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct Sweep<'a> {
     series: &'a Series,
     order: Order,
@@ -64,9 +64,10 @@ impl<'a> Sweep<'a> {
     /// The rows of `run`, which is within [`Self::rows`], pixel by pixel with the middle of each; pixels without a row
     /// are left out.
     pub(crate) fn pixels(
-        self,
+        &self,
         run: Range<usize>,
     ) -> impl Iterator<Item = (f64, Range<usize>)> + 'a {
+        let sweep = self.clone();
         let first = self
             .axis
             .px(self.series.x().at(run.start))
@@ -78,12 +79,12 @@ impl<'a> Sweep<'a> {
         let mut hint = 1;
         std::iter::from_fn(move || {
             while from < run.end {
-                let middle = self.start + (f64::from(k) + 0.5) * self.step;
+                let middle = sweep.start + (f64::from(k) + 0.5) * sweep.step;
                 k += 1;
-                let to = if k >= self.count {
+                let to = if k >= sweep.count {
                     run.end
                 } else {
-                    self.first_from(k, from..run.end, hint)
+                    sweep.first_from(k, from..run.end, hint)
                 };
                 if to > from {
                     let rows = from..to;
@@ -190,7 +191,7 @@ mod tests {
             for ends in [[10.0, 110.0], [110.0, 10.0]] {
                 let axis =
                     Placed::new(Scale::Linear, Span::new(100.0, 700.0).unwrap(), ends).unwrap();
-                let sweep = Sweep::new(&s, axis, ends, 2.0).unwrap();
+                let sweep = Sweep::new(&s, axis.clone(), ends, 2.0).unwrap();
                 let rows = sweep.rows();
                 let inside = (0..column.len()).filter(|r| axis.span().holds(column.at(*r)));
                 assert_eq!(rows.len(), inside.count(), "{order:?} {ends:?}");

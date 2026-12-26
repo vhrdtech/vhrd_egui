@@ -106,6 +106,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_chart`: the core of every chart, without egui or a GPU: scales, ticks, marks, panes, names, hit test (CHART-1).
 - `ve_chart`: the types of a chart are stable: built with constructors, later fields and marks break no caller (CHART-1).
 - `ve_chart`: `svg` writes a chart for paper, `check` finds what a chart must not have (CHART-1).
+- `ve_chart`: an axis of names, folded pauses with their length, and `Axis::text` for one value (CHART-4).
+- `ve_chart`: a steep line has no steps, and names keep off points and their errors (CHART-1).
+- `ve_chart`: bars on bars, boxes, points and circles coloured by a value, notes under the panes (CHART-4).
 - `ve_shell::saved`: a saved state read down to the field; what does not read falls back alone (CHR-72).
 - `ve_shell`: values that did not read are kept beside the state and named in one message (CHR-72).
 - `ve_app::settings::Saved` reads an app's settings from eframe's storage field by field (CHR-72).

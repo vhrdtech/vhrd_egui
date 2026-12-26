@@ -297,7 +297,13 @@ fn numbers(chart: &Chart, scene: &Scene, faults: &mut Vec<Fault>) {
     }
     for (shape, text) in scene.texts() {
         let text = scene.text(text.run);
-        if matches!(shape.part, Part::Number(_)) && is_raw(text) {
+        let is_number = match shape.part {
+            Part::Number(edge) => {
+                axis_at(chart, shape.pane, edge).is_none_or(|a| a.scale != crate::Scale::Names)
+            }
+            _ => false,
+        };
+        if is_number && is_raw(text) {
             faults.push(Fault::RawNumber {
                 pane: shape.pane,
                 text: text.to_owned(),
@@ -335,6 +341,17 @@ fn unit_of(text: &str) -> &str {
     text.trim_start_matches(is_number).trim_start()
 }
 
+/// The axis whose numbers stand at `edge` of a pane.
+fn axis_at(chart: &Chart, pane: usize, edge: Edge) -> Option<&crate::Axis> {
+    use crate::layout::{ACROSS, RIGHT, UP, axis_of};
+    match edge {
+        Edge::Below => axis_of(chart, pane, ACROSS),
+        Edge::Left => axis_of(chart, pane, UP),
+        Edge::Right => axis_of(chart, pane, RIGHT),
+        _ => None,
+    }
+}
+
 fn units(
     chart: &Chart,
     (pane, edge): (usize, Edge),
@@ -342,14 +359,12 @@ fn units(
     title: Option<&str>,
     faults: &mut Vec<Fault>,
 ) {
-    use crate::layout::{ACROSS, RIGHT, UP, axis_of};
-    let axis = match edge {
-        Edge::Below => axis_of(chart, pane, ACROSS),
-        Edge::Left => axis_of(chart, pane, UP),
-        Edge::Right => axis_of(chart, pane, RIGHT),
-        _ => None,
+    let Some(axis) = axis_at(chart, pane, edge) else {
+        return;
     };
-    let Some(axis) = axis else { return };
+    if axis.scale == crate::Scale::Names {
+        return;
+    }
     // over decades each number has its own prefix, and dates and times are no units
     let is_alone = matches!(axis.scale, crate::Scale::Log | crate::Scale::Time(_));
     let mut units = all.iter().map(|t| unit_of(t));

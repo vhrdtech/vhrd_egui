@@ -25,7 +25,7 @@ impl Pen<'_> {
     /// Cells as rectangles where they are few, else as a raster of about a pixel each, where every pixel has the
     /// highest value under it.
     pub(super) fn cells(&mut self, cells: &Cells, is_written: bool) {
-        let Place::Xy { x, y, .. } = self.place else {
+        let Place::Xy { x, y, .. } = self.place.clone() else {
             return;
         };
         let across = [self.rect.min[0], self.rect.max[0]].map(f64::from);

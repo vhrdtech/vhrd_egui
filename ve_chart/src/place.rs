@@ -63,7 +63,14 @@ impl Rect {
 }
 
 /// The plane of a pane, placed on screen.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(
+        clippy::large_enum_variant,
+        reason = "a scene has one a pane, and a box would allocate in every frame"
+    )
+)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Place {
     /// Two axes at a right angle, and the second one at the right.
     Xy {

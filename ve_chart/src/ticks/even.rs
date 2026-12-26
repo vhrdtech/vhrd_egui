@@ -70,7 +70,7 @@ pub(super) fn fine_of(table: &'static [u32], main: Step, apart: f64) -> Option<(
 
 impl Ticks {
     /// Ticks at even steps of the shown number; gives the main step.
-    pub(super) fn even(&mut self, line: &Line, scale: Scale, want: f64) -> f64 {
+    pub(super) fn even(&mut self, line: &Line<'_>, scale: Scale, want: f64) -> f64 {
         let table: &'static [u32] = match scale {
             Scale::Decibel(_) => &DECIBELS,
             Scale::Angle(_) => &DEGREES,
@@ -81,7 +81,7 @@ impl Ticks {
 
     pub(super) fn steps(
         &mut self,
-        line: &Line,
+        line: &Line<'_>,
         scale: Scale,
         table: &'static [u32],
         want: f64,
@@ -93,31 +93,43 @@ impl Ticks {
                 v
             }
         };
-        let (lo, hi) = (shown(line.lo), shown(line.hi));
-        let per_px = (hi - lo) / line.placed.len();
+        let whole = shown(line.hi) - shown(line.lo);
+        let per_px = line.per_px() * whole / (line.hi - line.lo);
         let least = want * per_px;
+        if !least.is_finite() {
+            return whole;
+        }
         let Some(main) = ladder(table, least).find(|s| s.value() >= least) else {
-            return hi - lo;
+            return whole;
         };
         let (step, parts) = fine_of(table, main, FINE * per_px).unwrap_or((main, 1.0));
         let slack = 1e-9;
-        let first = (lo / step.value() - slack).ceil();
-        let count =
-            ((hi / step.value() + slack).floor() - first + 1.0).clamp(0.0, super::TICKS_MAX as f64);
-        for k in 0..count as u32 {
-            let n = first + f64::from(k);
-            let at = step.times(n);
-            let is_main = n.rem_euclid(parts) == 0.0;
-            // the value of a linear axis is the shown number itself, not a rounding of it
-            let value = match scale {
-                Scale::Linear | Scale::Time(_) | Scale::Decibel(DecibelOf::Level) => at,
-                _ => scale.value(at),
-            };
-            self.push(
-                line,
-                (value, at),
-                if is_main { Weight::Main } else { Weight::Fine },
-            );
+        for ends in (0..).map_while(|i| line.stretch(i)) {
+            let [lo, hi] = ends.map(shown);
+            let first = (lo / step.value() - slack).ceil();
+            let count = ((hi / step.value() + slack).floor() - first + 1.0)
+                .clamp(0.0, super::TICKS_MAX as f64);
+            for k in 0..count as u32 {
+                let n = first + f64::from(k);
+                let at = step.times(n);
+                let is_main = n.rem_euclid(parts) == 0.0;
+                // the value of a linear axis is the shown number itself, not a rounding of it
+                let value = match scale {
+                    Scale::Linear
+                    | Scale::Time(_)
+                    | Scale::Decibel(DecibelOf::Level)
+                    | Scale::Names => at,
+                    _ => scale.value(at),
+                };
+                self.push(
+                    line,
+                    (value, at),
+                    if is_main { Weight::Main } else { Weight::Fine },
+                );
+            }
+        }
+        if line.placed.has_folds() {
+            self.sort();
         }
         main.value()
     }

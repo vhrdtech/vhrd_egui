@@ -7,7 +7,7 @@ use super::{Line, Room, Ticks};
 use crate::math::decimal;
 use crate::scale::Scale;
 use crate::text::Words;
-use crate::unit::{Numbers, Unit};
+use crate::unit::{Numbers, Unit, write_alone};
 
 const MINUTE: f64 = 60.0;
 const HOUR: f64 = 3_600.0;
@@ -100,9 +100,31 @@ fn put_duration(out: &mut String, seconds: f64, form: Form) {
     }
 }
 
+// spirit-level: allow(exact-units-quantity) a value of an axis, which is f64 in its own unit
+/// Writes a duration that stands alone: `1.5 ms`, `4:30 min:s`, `2:15 h:min`.
+pub(crate) fn write_duration(out: &mut String, seconds: f64, words: &Words) {
+    let most = seconds.abs();
+    let form = if most < 2.0 * MINUTE {
+        Form::Seconds
+    } else if most < 2.0 * HOUR {
+        Form::Minutes { decimals: 0 }
+    } else if most < 10.0 * DAY {
+        Form::Hours
+    } else {
+        Form::Days
+    };
+    if form == Form::Seconds {
+        write_alone(out, seconds, &Unit::new("s"), true);
+    } else {
+        put_duration(out, seconds, form);
+        out.push(' ');
+        out.push_str(form.unit(words));
+    }
+}
+
 impl Ticks {
     /// Ticks of an axis of durations.
-    pub(super) fn durations(&mut self, line: &Line, room: &Room<'_>, want: f64) {
+    pub(super) fn durations(&mut self, line: &Line<'_>, room: &Room<'_>, want: f64) {
         let step = self.steps(line, Scale::Linear, &SECONDS, want);
         let form = Form::of(line.lo.abs().max(line.hi.abs()), step);
         if form == Form::Seconds {

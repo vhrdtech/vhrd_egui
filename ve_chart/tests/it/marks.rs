@@ -1,8 +1,8 @@
 //! What each mark becomes, where pictures would not show a fault.
 
 use ve_chart::{
-    Axis, AxisOf, Bins, Canvas, Chart, ChartError, Column, Form, Gap, GapWhy, Grow, Layer, Layout,
-    Look, Mark, Name, Pane, Part, Scale, Series, Side, Words, Xy, check,
+    Axis, AxisOf, Bins, Canvas, Chart, ChartError, Column, Error, Form, Gap, GapWhy, Grow, Layer,
+    Layout, Look, Mark, Name, Pane, Part, Scale, Series, Shades, Side, Words, Xy, check,
 };
 
 use crate::charts::{even, lay_out, noise, series, span};
@@ -258,4 +258,111 @@ fn noise_all_over_the_pane_is_where_it_lies() {
     assert!((2..10_000).contains(&points), "{points}");
     let [top, bottom] = reach(&boxes.concat());
     assert!(bottom - top > 200.0, "{top} to {bottom}");
+}
+
+#[test]
+fn bars_on_bars_start_where_the_others_end() {
+    let edges = || even(0.0, 1.0, 4);
+    let below = Bins::new(edges(), vec![1.0, 2.0, 3.0]).unwrap();
+    let above = Bins::new(edges(), vec![4.0, 0.0, 1.0])
+        .unwrap()
+        .on(&below)
+        .unwrap();
+    assert_eq!(above.bin(0), Some(([0.0, 1.0], 4.0)), "its own height");
+    assert_eq!(above.base(2), 3.0);
+    let bars = |bins| Mark::Bars {
+        bins,
+        grow: Grow::Up,
+    };
+    let look = Look::series(0).unnamed();
+    let mut chart = one(bars(below));
+    chart.panes[0]
+        .layers
+        .push(Layer::new("b", bars(above.clone()), look));
+    let (low, high) = (forms(&chart, Part::Layer(0)), forms(&chart, Part::Layer(1)));
+    assert_eq!(high[0].len(), 4, "a bar of 0 is none");
+    assert_eq!(low[0][0][1], high[0][1][1], "the first stands on the first");
+    let other = Bins::new(even(0.0, 2.0, 4), vec![1.0; 3]).unwrap();
+    assert!(other.on(&above).is_err());
+}
+
+#[test]
+fn many_boxes_in_the_same_pixels_are_one() {
+    let boxes = (0..100_000).map(|i| {
+        let x = f64::from(i);
+        [[x, 0.0], [x + 0.9, 1.0]]
+    });
+    let drawn = forms(
+        &one(Mark::Boxes(boxes.collect::<Vec<_>>().into())),
+        Part::Layer(0),
+    );
+    assert_eq!(drawn.len(), 1);
+    assert!(drawn[0].len() < 1_000, "{} points", drawn[0].len());
+}
+
+#[test]
+fn a_steep_slope_with_many_samples_has_no_steps() {
+    let len = 10_000;
+    let s = series(even(0.0, 1.0, len), |x| {
+        1.0 / (1.0 + libm::exp(-(x - 5_000.0) / 100.0))
+    });
+    let line = &forms(&one(Mark::Line(s)), Part::Layer(0))[0];
+    let steep = line.windows(2).filter(|w| {
+        let middle = w[0][1].midpoint(w[1][1]);
+        (100.0..150.0).contains(&middle)
+    });
+    for w in steep {
+        assert!(w[1][1] < w[0][1], "flat at {w:?}");
+        assert!(w[1][0] > w[0][0], "upright at {w:?}");
+    }
+}
+
+#[test]
+fn a_name_keeps_off_points_and_their_errors() {
+    let len = 24;
+    let s = series(even(0.0, 1.0, len), |x| 5.0 + noise(x as usize));
+    let s = s.measured(Error::Same(0.6)).unwrap();
+    let mut chart = one(Mark::Points(s));
+    chart.panes[0].layers[0].look = Look::series(0);
+    chart.panes[0].layers[0].name = "measured".to_owned();
+    let scene = lay_out(&chart, SIZE);
+    let (_, name) = scene
+        .texts()
+        .find(|(s, _)| s.part == Part::Name(0))
+        .unwrap();
+    let name = name.rect();
+    for points in forms(&chart, Part::Layer(0)) {
+        assert!(points.iter().all(|p| !name.holds(*p)), "on {name:?}");
+    }
+}
+
+#[test]
+fn many_coloured_points_are_a_raster() {
+    let len = 20_000;
+    let y: Column = (0..len).map(noise).collect();
+    let mut values = vec![1.0; len];
+    values[777] = 9.0;
+    let mut chart = one(Mark::Points(Series::new(even(0.0, 1.0, len), y).unwrap()));
+    let shades = Shades::new(values, Axis::new("Heat", "K")).unwrap();
+    chart.panes[0].layers[0].shades = Some(shades);
+    let scene = lay_out(&chart, SIZE);
+    let mut found = false;
+    for shape in scene.shapes().iter().filter(|s| s.part == Part::Layer(0)) {
+        if let Form::Raster { bytes, .. } = shape.form {
+            // the one strong value among the weak ones is never lost
+            found = scene.bytes(bytes).contains(&255);
+        }
+    }
+    assert!(found);
+}
+
+#[test]
+fn an_axis_of_too_many_names_tells_some_whole() {
+    let names = (0..200).map(|i| format!("sender number {i}"));
+    let mut chart = one(Mark::Boxes(vec![[[-0.4, 0.0], [0.4, 1.0]]].into()));
+    chart.panes[0].plane = Xy::new(Axis::of_names("Sender", names), Axis::new("a", "V")).into();
+    for width in [300.0, 500.0, 1_500.0] {
+        let scene = lay_out(&chart, [width, 200.0]);
+        assert_eq!(check(&chart, &scene), [], "{width}");
+    }
 }

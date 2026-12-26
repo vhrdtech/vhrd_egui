@@ -3,8 +3,10 @@
 use std::fmt::Write as _;
 use std::ops::Range;
 
-use crate::chart::{Chart, Circle, Grow, Layer, Mark, Rule, Side};
-use crate::data::{Band, Bins, Cells, Contours, Gap, GapWhy, Levels, Order, RADIX, Series};
+use crate::chart::{Axis, Chart, Circle, Grow, Layer, Mark, Rule, Side};
+use crate::data::{
+    Band, Bins, Boxes, Cells, Contours, Extent, Gap, GapWhy, Hull, Levels, Order, RADIX, Series,
+};
 use crate::draw::cell_of;
 use crate::draw::sweep::Sweep;
 use crate::layout::{ACROSS, RIGHT, UP, axis_of};
@@ -12,7 +14,7 @@ use crate::math::hypot;
 use crate::place::Place;
 use crate::scale::Placed;
 use crate::scene::Scene;
-use crate::unit::Unit;
+use crate::text::Words;
 
 /// A mark under the pointer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,7 +63,7 @@ pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit
             .filter(|b| !b.is_area(layers))
             .map_or(reach, |b| b.distance);
         let probe = Probe {
-            place: scene.panes()[pane].place,
+            place: &scene.panes()[pane].place,
             side: l.side,
             lift: l.lift,
             px: px.map(f64::from),
@@ -71,8 +73,9 @@ pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit
         };
         let is_better = best.is_none_or(|b| match (b.is_area(layers), is_area(&l.mark)) {
             (true, false) => true,
-            (true, true) | (false, true) => false,
-            (false, false) => found.distance < f64::from(b.distance),
+            (false, true) => false,
+            // the box under the pointer, not one beside it that lies higher
+            (true, true) | (false, false) => found.distance < f64::from(b.distance),
         });
         if is_better {
             best = Some(Hit {
@@ -97,7 +100,11 @@ impl Hit {
 fn is_area(mark: &Mark) -> bool {
     matches!(
         mark,
-        Mark::Bars { .. } | Mark::Cells { .. } | Mark::Region { .. } | Mark::Band(_)
+        Mark::Bars { .. }
+            | Mark::Boxes(_)
+            | Mark::Cells { .. }
+            | Mark::Region { .. }
+            | Mark::Band(_)
     )
 }
 
@@ -175,14 +182,14 @@ struct Found {
 }
 
 /// The pointer in a pane.
-struct Probe {
-    place: Place,
+struct Probe<'a> {
+    place: &'a Place,
     side: Side,
     lift: f64,
     px: [f64; 2],
 }
 
-impl Probe {
+impl Probe<'_> {
     fn at(&self, [x, y]: [f64; 2]) -> Option<[f64; 2]> {
         self.place.px(self.side, [x, y + self.lift])
     }
@@ -222,6 +229,7 @@ impl Probe {
             }
             Mark::Cells { cells, .. } => self.on_cell(cells),
             Mark::Contours(contours) => self.on_contour(contours, reach),
+            Mark::Boxes(boxes) => self.on_box(boxes, reach),
             Mark::Circles(list) => self.on_circle(list, reach),
             Mark::Arrows(list) => self.on_arrow(list, reach),
             Mark::Names(list) => nearest_of(
@@ -244,14 +252,70 @@ impl Probe {
         let (along, height) = if grow == Grow::Up { (x, y) } else { (y, x) };
         let row = cell_of(bins.series().x(), along)?;
         let ([a, b], tall) = bins.bin(row)?;
-        let is_in = tall != 0.0 && self.is_under(height, tall, grow, reach);
+        let ends = [bins.base(row), bins.base(row) + tall];
+        let is_in = tall != 0.0 && self.is_under(height, ends, grow, reach);
         let middle = a.midpoint(b);
-        let values = if grow == Grow::Up {
-            [middle, tall]
-        } else {
-            [tall, middle]
+        let of = |tall: f64| match grow {
+            Grow::Up => [middle, tall],
+            Grow::Right => [tall, middle],
         };
-        is_in.then(|| self.within(Some(row), values))
+        // it says its own height and is at its top
+        is_in.then(|| Found {
+            values: of(tall),
+            ..self.within(Some(row), of(ends[1]))
+        })
+    }
+
+    /// The uppermost box under the pointer, else the nearest.
+    fn on_box(&self, boxes: &Boxes, reach: f64) -> Option<Found> {
+        let mut best = None;
+        self.in_group(boxes, (boxes.depth() - 1, 0), reach, &mut best);
+        let (distance, row) = best?;
+        let hull = boxes.one(row);
+        let values = [0, 1].map(|i| hull.lo[i].midpoint(hull.hi[i]));
+        Some(Found {
+            distance,
+            ..self.within(Some(row), values)
+        })
+    }
+
+    /// Looks for a nearer box in a group, with its distance and row.
+    fn in_group(
+        &self,
+        boxes: &Boxes,
+        (level, at): (usize, usize),
+        reach: f64,
+        best: &mut Option<(f64, usize)>,
+    ) {
+        let Some(hull) = boxes.hull(level, at) else {
+            return;
+        };
+        if self.off(hull) > best.map_or(reach, |b| b.0) {
+            return;
+        }
+        if let Some(level) = level.checked_sub(1) {
+            Boxes::under(at).for_each(|at| self.in_group(boxes, (level, at), reach, best));
+            return;
+        }
+        for row in boxes.rows(0, at) {
+            let distance = self.off(&boxes.one(*row));
+            let is_better = best.map_or(distance <= reach, |(least, upper)| {
+                distance < least || (distance == least && *row > upper)
+            });
+            if is_better {
+                *best = Some((distance, *row));
+            }
+        }
+    }
+
+    /// How far a box is from the pointer; 0 within, and for one that has no place, whose parts may.
+    fn off(&self, hull: &Hull) -> f64 {
+        let up = |[x, y]: [f64; 2]| [x, y + self.lift];
+        let ends = self.place.hull(self.side, up(hull.lo), up(hull.hi));
+        ends.map_or(0.0, |[lo, hi]| {
+            let off = |i: usize| (lo[i] - self.px[i]).max(self.px[i] - hi[i]).max(0.0);
+            hypot(off(0), off(1))
+        })
     }
 
     fn on_cell(&self, cells: &Cells) -> Option<Found> {
@@ -327,12 +391,12 @@ impl Probe {
         })
     }
 
-    /// Whether the pointer is on a bar `tall` high, or close to one too low to point at.
-    fn is_under(&self, height: f64, tall: f64, grow: Grow, reach: f64) -> bool {
-        let Place::Xy { x, y, right } = &self.place else {
+    /// Whether the pointer is on a bar from `foot` to `top`, or close to one too low to point at.
+    fn is_under(&self, height: f64, [foot, top]: [f64; 2], grow: Grow, reach: f64) -> bool {
+        let Place::Xy { x, y, right } = self.place else {
             return false;
         };
-        if height.signum() == tall.signum() && height.abs() <= tall.abs() {
+        if foot.min(top) <= height && height <= foot.max(top) {
             return true;
         }
         let (axis, px): (&Placed, f64) = match (grow, self.side) {
@@ -344,7 +408,7 @@ impl Probe {
             },
         };
         let lift = if grow == Grow::Up { self.lift } else { 0.0 };
-        axis.px(tall + lift)
+        axis.px(top + lift)
             .is_some_and(|top| (top - px).abs() <= reach)
     }
 
@@ -532,25 +596,28 @@ pub fn rows_between(layer: &Layer, x: [f64; 2]) -> Range<usize> {
 pub fn describe(chart: &Chart) -> String {
     let mut out = String::new();
     for (at, pane) in chart.panes.iter().enumerate() {
-        let units = [ACROSS, UP, RIGHT].map(|i| axis_of(chart, at, i));
-        let title = |i: usize| units[i].map_or("", |a| a.title.as_str());
+        let axes = [ACROSS, UP, RIGHT].map(|i| axis_of(chart, at, i));
+        let title = |i: usize| axes[i].map_or("", |a| a.title.as_str());
         // Writing into a `String` cannot fail.
         let _ = writeln!(out, "pane {}: {} over {}", at + 1, title(UP), title(ACROSS));
         for layer in &pane.layers {
             let up = if layer.side == Side::Right {
-                units[RIGHT]
+                axes[RIGHT]
             } else {
-                units[UP]
+                axes[UP]
             };
-            let none = Unit::none();
-            let units = [units[ACROSS], up].map(|a| a.map_or(&none, |a| &a.unit));
-            describe_layer(&mut out, layer, units);
+            let none = Axis::default();
+            let axes = [axes[ACROSS], up].map(|a| a.unwrap_or(&none));
+            describe_layer(&mut out, layer, axes);
         }
+    }
+    for note in &chart.notes {
+        let _ = writeln!(out, "note: {note}");
     }
     out
 }
 
-fn describe_layer(out: &mut String, layer: &Layer, [x, y]: [&Unit; 2]) {
+fn describe_layer(out: &mut String, layer: &Layer, [x, y]: [&Axis; 2]) {
     let (kind, series) = match &layer.mark {
         Mark::Line(s) => ("line", Some(s)),
         Mark::Points(s) => ("points", Some(s)),
@@ -563,6 +630,7 @@ fn describe_layer(out: &mut String, layer: &Layer, [x, y]: [&Unit; 2]) {
         Mark::Cells { .. } => ("cells", None),
         Mark::Contours(_) => ("contours", None),
         Mark::Circles(_) => ("circles", None),
+        Mark::Boxes(_) => ("boxes", None),
         Mark::Outline(s) => ("outline", Some(s)),
         Mark::Arrows(_) => ("arrows", None),
         Mark::Names(_) => ("names", None),
@@ -579,23 +647,27 @@ fn describe_layer(out: &mut String, layer: &Layer, [x, y]: [&Unit; 2]) {
             ..
         }
     );
-    let units = if is_right { [y, x] } else { [x, y] };
+    let axes = if is_right { [y, x] } else { [x, y] };
     if let Some(s) = series {
-        describe_series(out, s, units);
+        describe_series(out, s, axes);
     }
     describe_values(out, &layer.mark, [x, y]);
+    if let Some(shades) = &layer.shades {
+        describe_heat(out, shades.heat().0, shades.extent());
+    }
     out.push('\n');
 }
 
 /// What a series reaches and its gaps.
-fn describe_series(out: &mut String, s: &Series, units: [&Unit; 2]) {
-    for (extent, (unit, name)) in s.extent().iter().zip(units.into_iter().zip(["x", "y"])) {
+fn describe_series(out: &mut String, s: &Series, axes: [&Axis; 2]) {
+    let words = Words::default();
+    for (extent, (axis, name)) in s.extent().iter().zip(axes.into_iter().zip(["x", "y"])) {
         if extent.lo <= extent.hi {
             let _ = write!(
                 out,
                 ", {name} {} to {}",
-                unit.text(extent.lo),
-                unit.text(extent.hi)
+                axis.text(extent.lo, &words),
+                axis.text(extent.hi, &words)
             );
         }
     }
@@ -612,22 +684,24 @@ fn describe_series(out: &mut String, s: &Series, units: [&Unit; 2]) {
     }
 }
 
+/// What the colours of a layer reach.
+fn describe_heat(out: &mut String, heat: &Axis, extent: Extent) {
+    if extent.lo <= extent.hi {
+        let words = Words::default();
+        let (lo, hi) = (heat.text(extent.lo, &words), heat.text(extent.hi, &words));
+        // Writing into a `String` cannot fail.
+        let _ = write!(out, ", {lo} to {hi}");
+    }
+}
+
 /// The values of marks that have few.
-fn describe_values(out: &mut String, mark: &Mark, [x, y]: [&Unit; 2]) {
+fn describe_values(out: &mut String, mark: &Mark, [x, y]: [&Axis; 2]) {
+    let words = Words::default();
     match mark {
-        Mark::Rule(Rule::X(v)) => out.push_str(&format!(", x {}", x.text(*v))),
-        Mark::Rule(Rule::Y(v)) => out.push_str(&format!(", y {}", y.text(*v))),
+        Mark::Rule(Rule::X(v)) => out.push_str(&format!(", x {}", x.text(*v, &words))),
+        Mark::Rule(Rule::Y(v)) => out.push_str(&format!(", y {}", y.text(*v, &words))),
         Mark::Cells { cells, .. } => {
-            let (heat, _) = cells.heat();
-            let extent = cells.extent();
-            if extent.lo <= extent.hi {
-                let _ = write!(
-                    out,
-                    ", {} to {}",
-                    heat.unit.text(extent.lo),
-                    heat.unit.text(extent.hi)
-                );
-            }
+            describe_heat(out, cells.heat().0, cells.extent());
         }
         Mark::Names(names) => {
             for name in names {
@@ -635,8 +709,8 @@ fn describe_values(out: &mut String, mark: &Mark, [x, y]: [&Unit; 2]) {
                     out,
                     ", {} at {} and {}",
                     name.text,
-                    x.text(name.at[0]),
-                    y.text(name.at[1])
+                    x.text(name.at[0], &words),
+                    y.text(name.at[1], &words)
                 );
             }
         }

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>ladder</title>
+<defs>
+<clipPath id="p0"><rect x="163" y="23" width="590" height="232"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="760" height="300" fill="#ffffff"/>
+<path d="M322.47 23H338.47V255H322.47Z" fill="#76767a" fill-opacity="0.25"/>
+<text x="312.41" y="33.67" font-size="10.2" textLength="36.11" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1.785 s</text>
+<path d="M539.62 23H555.62V255H539.62Z" fill="#76767a" fill-opacity="0.25"/>
+<text x="529.57" y="33.67" font-size="10.2" textLength="36.11" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1.835 s</text>
+<path d="M174.95 23L174.95 255M201.77 23L201.77 255M215.18 23L215.18 255M228.59 23L228.59 255M242.01 23L242.01 255M255.42 23L255.42 255M268.83 23L268.83 255M282.24 23L282.24 255M295.65 23L295.65 255M309.06 23L309.06 255M338.47 23L338.47 255M351.88 23L351.88 255M365.29 23L365.29 255M378.7 23L378.7 255M392.11 23L392.11 255M418.93 23L418.93 255M432.34 23L432.34 255M445.75 23L445.75 255M459.16 23L459.16 255M472.57 23L472.57 255M485.98 23L485.98 255M499.39 23L499.39 255M512.8 23L512.8 255M526.21 23L526.21 255M555.62 23L555.62 255M569.03 23L569.03 255M582.44 23L582.44 255M595.85 23L595.85 255M609.26 23L609.26 255M636.08 23L636.08 255M649.49 23L649.49 255M662.9 23L662.9 255M676.32 23L676.32 255M689.73 23L689.73 255M703.14 23L703.14 255M716.55 23L716.55 255M729.96 23L729.96 255M743.37 23L743.37 255" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M322.47 23L322.47 255M405.52 23L405.52 255M539.62 23L539.62 255M622.67 23L622.67 255M163 46.2L753 46.2M163 92.6L753 92.6M163 139L753 139M163 185.4L753 185.4M163 231.8L753 231.8" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M188.36 23L188.36 255" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M163 23L753 23L753 255L163 255L163 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="132.28" y="50.4" font-size="12" textLength="24.72" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">host</text>
+<text x="100.84" y="96.8" font-size="12" textLength="56.16" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">motor left</text>
+<text x="94.12" y="143.2" font-size="12" textLength="62.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">motor right</text>
+<text x="117.52" y="189.6" font-size="12" textLength="39.48" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">gripper</text>
+<text x="7.84" y="236" font-size="12" textLength="149.16" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">a sensor with a long name</text>
+<text x="163" y="19.1" font-size="12" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Sender</text>
+<text x="175.82" y="272.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.00</text>
+<text x="309.93" y="272.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.01</text>
+<text x="392.98" y="272.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.80</text>
+<text x="527.08" y="272.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.81</text>
+<text x="610.13" y="272.3" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">3.65</text>
+<text x="710.16" y="288.5" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, s</text>
+<g clip-path="url(#p0)">
+<path d="M410.88 32.28H412.96V60.12H410.88ZM426.98 32.28H430.9V60.12H426.98ZM443.07 32.28H446.1V60.12H443.07ZM507.44 32.28H510.42V60.12H507.44ZM665.59 32.28H667.76V60.12H665.59ZM188.36 78.68H191.98V106.52H188.36ZM204.46 78.68H206.19V106.52H204.46ZM491.34 78.68H493.4V106.52H491.34ZM697.77 78.68H699.81V106.52H697.77ZM713.86 78.68H717.35V106.52H713.86ZM268.83 125.08H272.8V152.92H268.83ZM284.92 125.08H287.87V152.92H284.92ZM220.55 171.48H224.52V199.32H220.55ZM252.73 171.48H255.78V199.32H252.73ZM649.49 171.48H651.96V199.32H649.49ZM681.68 171.48H685.79V199.32H681.68ZM236.64 217.88H239.71V245.72H236.64ZM459.16 217.88H460.79V245.72H459.16ZM475.25 217.88H478.4V245.72H475.25ZM633.4 217.88H635.87V245.72H633.4Z" fill="#714ca6" fill-opacity="0.75"/>
+<path d="M209.82 32.28H213.6V60.12H209.82ZM448.43 32.28H452.65V60.12H448.43ZM719.23 32.28H721.57V60.12H719.23ZM225.91 78.68H229.3V106.52H225.91ZM242.01 78.68H244.25V106.52H242.01ZM258.1 78.68H262.38V106.52H258.1ZM496.71 78.68H499.16V106.52H496.71ZM274.19 125.08H276.57V152.92H274.19ZM416.25 125.08H418.12V152.92H416.25ZM480.62 125.08H482.36V152.92H480.62ZM622.67 125.08H626.05V152.92H622.67ZM654.86 125.08H657.17V152.92H654.86ZM687.04 125.08H689.87V152.92H687.04ZM193.73 171.48H197.4V199.32H193.73ZM290.28 171.48H292.51V199.32H290.28ZM638.77 171.48H641.43V199.32H638.77ZM703.14 171.48H707.22V199.32H703.14ZM432.34 217.88H435.43V245.72H432.34ZM464.52 217.88H466.83V245.72H464.52ZM670.95 217.88H672.68V245.72H670.95Z" fill="#008081" fill-opacity="0.75"/>
+<path d="M215.18 32.28H216.87V60.12H215.18ZM263.46 32.28H266.9V60.12H263.46ZM421.61 32.28H425.31V60.12H421.61ZM453.8 32.28H456.19V60.12H453.8ZM628.04 32.28H631V60.12H628.04ZM692.41 32.28H694.62V60.12H692.41ZM199.09 78.68H200.83V106.52H199.09ZM231.28 78.68H234.14V106.52H231.28ZM437.7 78.68H440.08V106.52H437.7ZM660.22 78.68H662.28V106.52H660.22ZM279.55 125.08H282.87V152.92H279.55ZM405.52 125.08H407.96V152.92H405.52ZM676.32 125.08H679.1V152.92H676.32ZM247.37 171.48H249.29V199.32H247.37ZM469.89 171.48H473.9V199.32H469.89ZM644.13 171.48H647.88V199.32H644.13ZM724.59 171.48H727.64V199.32H724.59ZM485.98 217.88H490.17V245.72H485.98ZM502.07 217.88H504.74V245.72H502.07ZM708.5 217.88H712.28V245.72H708.5Z" fill="#256bb1" fill-opacity="0.75"/>
+</g>
+<text x="622.28" y="210.58" font-size="12" textLength="24.72" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">read</text>
+<text x="609.3" y="117.78" font-size="12" textLength="30.12" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">write</text>
+<text x="482.29" y="210.58" font-size="12" textLength="42.24" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">answer</text>
+</svg>

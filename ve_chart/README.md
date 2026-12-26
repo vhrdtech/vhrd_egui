@@ -37,6 +37,10 @@ let picture = svg(scene, &Palette::PAPER, "Gain of the filter");
   noise all over the pane is drawn as the boxes it lies in.
 - **Gaps**: not recorded, not trusted and left out are hatched each in its way, values off the pane are marked at its
   edge, and no line crosses a gap.
+- **Names on an axis**: `Axis::of_names` for senders, steps, materials. Names that have no room are shortened, then every
+  second or fifth is written.
+- **Pauses**: `Axis::folded` draws a stretch where nothing happens as a narrow band with its length on it.
+- **A third value**: `Layer::shaded` gives each point, circle or box the colour of its value, with a bar of the colours.
 - **Names**: a name moves, then it is shortened, then it is listed in `Scene::left_out` for a card.
 - **The same picture everywhere**: every sine and logarithm is libm's, so a scene has the same bits on a desk PC and
   in wasm32.
@@ -45,12 +49,12 @@ let picture = svg(scene, &Palette::PAPER, "Gain of the filter");
 
 | File | What |
 |---|---|
-| `scale.rs`, `ticks/`, `unit.rs` | where a value lies, its ticks, its number |
-| `data/` | columns, series with gaps and errors, bins, cells, contours |
+| `scale.rs`, `fold.rs`, `ticks/`, `unit.rs`, `axis_text.rs` | where a value lies, its ticks, its number |
+| `data/` | columns, series with gaps and errors, bins, cells, contours, a colour for each mark |
 | `chart.rs` | what a chart is: panes, axes, layers, marks, looks |
 | `layout/`, `draw/`, `labels.rs` | from a chart to a scene |
 | `scene.rs`, `svg.rs`, `palette.rs` | the shapes, and SVG with colours of its own |
 | `hit.rs` | the mark under the pointer, the reading at an x, the chart in words |
 | `check.rs` | the checker |
 
-The types of `chart.rs` are close to a document, but not frozen: no format reads or writes them yet.
+The types of `chart.rs` are close to a document. Their names and meaning stay; new fields, marks and scales come at the end.

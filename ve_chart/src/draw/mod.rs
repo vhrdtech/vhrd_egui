@@ -4,6 +4,7 @@
 mod cells;
 mod curve;
 mod marks;
+mod shaded;
 mod sleeve;
 pub(crate) mod sweep;
 
@@ -58,6 +59,8 @@ pub(crate) struct Pen<'a> {
     pub(crate) layer: usize,
     pub(crate) side: Side,
     pub(crate) lift: f64,
+    /// How far a symbol reaches from its point.
+    pub(crate) reach: f32,
     pub(crate) stroke: Stroke,
     /// Device pixels in a point.
     pub(crate) pixels: f64,
@@ -93,7 +96,7 @@ pub(crate) struct Ground<'a> {
 impl<'a> Pen<'a> {
     /// For `layer`, number `at` of `pane`, whose area is in the scene.
     pub(crate) fn new(ground: Ground<'a>, pane: usize, (at, layer): (usize, &Layer)) -> Self {
-        let area = ground.scene.panes[pane];
+        let area = ground.scene.panes[pane].clone();
         *ground.anchors = Anchors::default();
         ground.beyond.clear();
         ground.taken.start_layer();
@@ -111,6 +114,7 @@ impl<'a> Pen<'a> {
             layer: at,
             side: layer.side,
             lift: layer.lift,
+            reach: layer.look.size / 2.0,
             stroke: Stroke {
                 ink: Ink::Role(layer.look.role),
                 width: layer.look.width,
@@ -134,7 +138,10 @@ impl<'a> Pen<'a> {
             Mark::Points(s) => {
                 self.gaps(s, false);
                 self.errors(s);
-                self.symbols(s, look.symbol, look.size);
+                match &layer.shades {
+                    Some(shades) => self.shaded(s, shades, look.symbol, look.size),
+                    None => self.symbols(s, look.symbol, look.size),
+                }
             }
             Mark::Bars { bins, grow } => self.bars(bins, *grow),
             Mark::Sticks(s) => {
@@ -151,7 +158,11 @@ impl<'a> Pen<'a> {
             Mark::Rule(rule) => self.rule(*rule),
             Mark::Cells { cells, written } => self.cells(cells, *written),
             Mark::Contours(contours) => self.contours(contours),
-            Mark::Circles(list) => list.iter().for_each(|c| self.circle(c)),
+            Mark::Circles(list) => match &layer.shades {
+                Some(shades) => self.discs(list, shades),
+                None => list.iter().for_each(|c| self.circle(c)),
+            },
+            Mark::Boxes(boxes) => self.boxes(boxes, layer.shades.as_ref()),
             Mark::Outline(s) => {
                 self.fill(s, 0.12);
                 self.curve(s);
@@ -191,11 +202,11 @@ impl<'a> Pen<'a> {
 
     /// The rows of `s` by pixel, on axes at a right angle with a sorted x.
     fn sweep<'s>(&self, s: &'s Series) -> Option<Sweep<'s>> {
-        let Place::Xy { x, .. } = self.place else {
+        let Place::Xy { x, .. } = &self.place else {
             return None;
         };
         let ends = [self.rect.min[0], self.rect.max[0]].map(f64::from);
-        Sweep::new(s, x, ends, self.pixels)
+        Sweep::new(s, x.clone(), ends, self.pixels)
     }
 
     fn add(&mut self, form: Form) {
