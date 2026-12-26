@@ -102,6 +102,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve-release web-publish` moves a site to a published version, newer or older, and goes on after a broken upload (CHR-70).
 - A site takes only the web build of a signed release, built from the commit its signed manifest names (CHR-70).
 - The web upload signs in only to a server whose key is in `known_hosts`; the upload key goes into no agent (CHR-70).
+- `ve_native`: a state file cut short loses only its damaged entries; the file of the last start fills them (PLT-28).
 
 ### Changed
 

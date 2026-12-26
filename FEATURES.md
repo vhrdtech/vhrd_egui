@@ -323,6 +323,14 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - In a browser the private way is always off.
   - Code: `ve_report_ui/src/`; the demo page `ve_demo/src/pages/report.rs`.
   - Tests: `ve_report_ui/tests/it/`, `ve_demo/tests/it/report.rs`.
+- ✅ **PLT-28 state-file-mended**: a cut or broken `app.ron` costs only the entries that are damaged.
+  - `run_native` and `run_windows` check the file before it is opened. Of one that does not parse, every whole entry is
+    taken, the others come from `app.ron.before`, the file of the last start, and the broken file stays as
+    `app.ron.unread`.
+  - On Wayland the file is written beside itself, synced and then renamed. eframe's own writer elsewhere is not atomic; the
+    check at the next start covers it.
+  - `MENDED_KEY` in the storage tells the app; the shell says it in its one message (CHR-72).
+  - Code: `ve_native/src/mend.rs`. Tests: unit tests there, with a file cut at every byte.
 
 ## Widgets (`WID`)
 

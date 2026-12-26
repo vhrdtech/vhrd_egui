@@ -27,6 +27,14 @@ pub fn run_native(
     options: NativeOptions,
     app_creator: AppCreator<'_>,
 ) -> eframe::Result {
+    #[cfg(feature = "persistence")]
+    {
+        let app_id = options.viewport.app_id.as_deref().unwrap_or(app_name);
+        // eframe opens the file itself, and starts with nothing when it was cut short
+        if let Some(path) = crate::mend::file(app_id, options.persistence_path.as_deref()) {
+            crate::mend::mend(&path);
+        }
+    }
     #[cfg(all(
         unix,
         not(any(target_os = "macos", target_os = "ios", target_os = "android"))

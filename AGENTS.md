@@ -182,7 +182,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_native/` — what every app starts with: the eframe `NativeOptions` (`native_options()`: vsync off on Wayland, where
   a hidden window gets no frame callbacks and a vsync swap would block the loop; `Session` for hosts on raw wgpu) and
   the event loop (`run_native` in `run.rs`, its rules in `pace.rs`: hidden windows neither freeze the others nor
-  cost anything; `show_window` for the app's other windows). Apps and examples use both, never
+  cost anything; `show_window` for the app's other windows; a broken state file in `mend.rs`). Apps and examples use both, never
   `NativeOptions::default()`, `eframe::run_native` or `show_viewport_immediate`. `run_windows` (`windows/`) is the loop
   of windows that do not wait for each other: `WindowApp`, `Windows`; a thread per window on Wayland (`threads/`:
   `window.rs`, its rules in `pace.rs`, `painter.rs`, `store.rs`), eframe elsewhere (`hosted.rs`). `ve_native_fixture/`
