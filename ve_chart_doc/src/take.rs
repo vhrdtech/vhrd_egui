@@ -10,7 +10,8 @@ use serde::{Serialize, Serializer};
 
 use crate::error::{DocError, Why, shown};
 use crate::limits::{
-    ENTRIES_MAX, FILE_BYTES_MAX, FILES_MAX, NUMBERS_MAX, TABLE_NUMBERS_MAX, TEXT_BYTES_MAX,
+    ENTRIES_MAX, FILE_BYTES_MAX, FILES_MAX, NUMBERS_MAX, TABLE_NUMBERS_MAX, TABLES_MAX,
+    TEXT_BYTES_MAX,
 };
 use crate::sources::Sources;
 use crate::table::{Style, Table};
@@ -24,6 +25,8 @@ pub(crate) struct Around<'a> {
     pub(crate) data: Option<Rc<Table>>,
     pub(crate) style: Style,
     files: RefCell<Vec<(String, Rc<Table>)>>,
+    /// The tables of the caller that columns name.
+    tables: RefCell<Vec<(String, Rc<Table>)>>,
     names: Cell<usize>,
     numbers: Cell<usize>,
     table_numbers: Cell<usize>,
@@ -40,6 +43,7 @@ impl<'a> Around<'a> {
             data: None,
             style: Style::default(),
             files: RefCell::default(),
+            tables: RefCell::default(),
             names: Cell::new(0),
             numbers: Cell::new(0),
             table_numbers: Cell::new(0),
@@ -77,6 +81,24 @@ impl<'a> Around<'a> {
         self.files
             .borrow_mut()
             .push((name.to_owned(), Rc::clone(&table)));
+        Ok(table)
+    }
+
+    /// The table `name` that the caller keeps, opened once.
+    fn kept(&self, name: &str) -> Result<Rc<Table>, Why> {
+        let mut known = self.tables.borrow_mut();
+        if let Some((_, table)) = known.iter().find(|(n, _)| n == name) {
+            return Ok(Rc::clone(table));
+        }
+        if known.len() >= TABLES_MAX {
+            return Err(Why::TooMuch {
+                what: "tables",
+                most: TABLES_MAX,
+            });
+        }
+        let table = self.sources.table(name).map_err(Why::File)?;
+        let table = Rc::new(Table::kept(table)?);
+        known.push((name.to_owned(), Rc::clone(&table)));
         Ok(table)
     }
 
@@ -744,6 +766,8 @@ inputs! {
         column: Option<ColumnName>;
         /// The CSV file of that column; without it, `data` of the document.
         csv: Option<Text>;
+        /// The table of the app with that column; without it, `data` of the document.
+        table: Option<Text>;
         /// The first of evenly spaced numbers.
         from: Option<Beside> ["*"];
         /// From one evenly spaced number to the next.
@@ -822,12 +846,25 @@ impl Raw {
     fn given(from: ColumnFrom, at: &At<'_>) -> Result<Self, DocError> {
         let from_unit = from.unit.as_ref().map(|t| t.0.clone());
         let mut out = match (from.values, &from.column, from.from, from.step, from.count) {
-            (Some(Plain(values)), None, None, None, None) if from.csv.is_none() => Self {
-                values,
-                ..Self::default()
-            },
+            (Some(Plain(values)), None, None, None, None)
+                if from.csv.is_none() && from.table.is_none() =>
+            {
+                Self {
+                    values,
+                    ..Self::default()
+                }
+            }
             (None, Some(name), None, None, None) => {
-                Self::named(name, from.csv.as_ref().map(|t| t.0.as_str()), at)?
+                let table = match (&from.csv, &from.table) {
+                    (None, None) => None,
+                    (Some(Text(csv)), None) => Some(at.around.csv(csv)),
+                    (None, Some(Text(table))) => Some(at.around.kept(table)),
+                    (Some(_), Some(_)) => {
+                        let why = "a column is of one place: `csv` or `table`, not both";
+                        Some(Err(Why::Value(why)))
+                    }
+                };
+                Self::named(name, table.transpose().map_err(|why| at.fail(why))?, at)?
             }
             (None, None, Some(from), Some(step), Some(count)) => {
                 if count as usize > NUMBERS_MAX {
@@ -863,12 +900,9 @@ impl Raw {
         Ok(out)
     }
 
-    fn named(name: &ColumnName, csv: Option<&str>, at: &At<'_>) -> Result<Self, DocError> {
-        let table = match csv {
-            Some(csv) => Some(at.around.csv(csv).map_err(|why| at.fail(why))?),
-            None => at.around.data.clone(),
-        };
-        let table = table.ok_or_else(|| {
+    /// The column `name` of `table`, or of the table of the document.
+    fn named(name: &ColumnName, table: Option<Rc<Table>>, at: &At<'_>) -> Result<Self, DocError> {
+        let table = table.or_else(|| at.around.data.clone()).ok_or_else(|| {
             at.fail(Why::Value(
                 "a column is named, but the document has no `data` to look for it in",
             ))

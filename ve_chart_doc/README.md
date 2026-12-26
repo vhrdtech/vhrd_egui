@@ -26,7 +26,7 @@ let svg = made.draw()?.svg();
 - **Data** stand in the document, or in a table: a CSV text or file, rows, named columns. A column left out of `input`
   is the one of its name in `data`. Units are turned: a column `f (kHz)` fits a field in Hz. A caller says which files
   can be read, and may keep tables of its own, of which only the columns that a chart takes are read (`Sources`); the
-  crate opens none.
+  crate opens none. A column of another table than `data` names it: `{"column": "gain", "table": "runs/cold"}`.
 - **What was read** comes beside the picture, as data and as text: margins, peaks, a fit with its errors. `assumed`
   lists every default that was taken.
 - **Looks:** `paper` (white, thin lines, curves told apart without their colours, sizes in mm and pt), `light`, `dark`.

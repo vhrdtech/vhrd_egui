@@ -10,6 +10,8 @@ pub const NODES_MAX: usize = 1_000_000;
 pub const FILE_BYTES_MAX: usize = 64 * 1024 * 1024;
 /// The most files that a document names.
 pub const FILES_MAX: usize = 16;
+/// The most tables of the app that the columns of a document name, beside the one of `data`.
+pub const TABLES_MAX: usize = 64;
 /// The most numbers in all columns that a chart is made of.
 pub const NUMBERS_MAX: usize = 2_000_000;
 /// The most numbers in all tables of a document.

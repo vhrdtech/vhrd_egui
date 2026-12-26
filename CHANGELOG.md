@@ -11,6 +11,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_chart`: `Axis::whole`, an axis of counts with ticks at whole values only (CHART-1).
 - `ve_chart_doc`: a chart as a JSON document: 26 kinds, units, CSV, what was read, a look for paper (CHART-10).
 - `ve_chart_doc`: `data.table` names a table of the app, read by column through `Sources::table` (CHART-10).
+- `ve_chart_doc`: a column may name its own table, `{"column": "gain", "table": "runs/cold"}`, so one chart compares several (CHART-10).
 - `ve_chart_doc`: `Kind::fields` gives the inputs of a kind one by one, for a form (CHART-10).
 - `ve_chart_doc`: SVG, and PNG and PDF in pure Rust with the feature `print` (CHART-10).
 - `ve_chart_typst`: the Typst package `scopewright-charts` draws every chart while a page is compiled, in its font (CHART-11).

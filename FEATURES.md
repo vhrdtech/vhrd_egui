@@ -4265,6 +4265,7 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - Every kind of `ve_chart_kinds` and a plain one, `lines`. Data inline, in a table within the document, or in a CSV file
     that the caller gives; units are turned into those of the field.
   - A table that the app keeps, `"data": {"table": name}`: only the columns that the chart takes are read.
+  - A column of another table names it, `{"column": "gain", "table": name}`: one chart compares several, at most 64.
   - `Kind::fields` gives the inputs one by one, for an app with a form.
   - Answers with a picture, with what was read as data and as text, and with every default that was taken.
   - `Schema` lists each kind with its fields, units, defaults and an example, made from the code that reads them.

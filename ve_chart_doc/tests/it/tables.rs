@@ -184,6 +184,115 @@ fn a_table_of_the_app_is_read_by_the_columns_that_the_chart_takes() {
     );
 }
 
+/// Two runs of one shape, `runs/warm` and `runs/cold`; notes each time that one is opened.
+#[derive(Default)]
+struct Runs(RefCell<Vec<String>>);
+
+/// The offsets of a run, in the unit it was kept in.
+struct Run(&'static str, [f64; 3]);
+
+impl Sources for Runs {
+    fn text(&self, name: &str) -> Result<String, FileError> {
+        Err(FileError(format!("no file {name}")))
+    }
+
+    fn table(&self, name: &str) -> Result<Box<dyn SourceTable>, FileError> {
+        self.0.borrow_mut().push(name.to_owned());
+        match name {
+            "runs/warm" => Ok(Box::new(Run("mV", [1.0, 2.0, 3.0]))),
+            "runs/cold" => Ok(Box::new(Run("V", [0.004, 0.005, 0.006]))),
+            _ if name.starts_with("runs/more") => Ok(Box::new(Run("V", [0.0, 1.0, 2.0]))),
+            _ => Err(FileError(format!("no table {name}"))),
+        }
+    }
+}
+
+impl SourceTable for Run {
+    fn columns(&self) -> Vec<SourceColumn> {
+        vec![SourceColumn {
+            name: "offset".to_owned(),
+            unit: self.0.to_owned(),
+        }]
+    }
+
+    fn row_count(&self) -> usize {
+        3
+    }
+
+    fn values(&self, _column: usize) -> Result<Vec<f64>, FileError> {
+        Ok(self.1.to_vec())
+    }
+}
+
+fn runs(groups: &str) -> String {
+    format!(
+        r#"{{"chart": 1, "kind": "groups", "data": {{"table": "runs/warm"}}, "input": {{"groups": [{groups}]}}}}"#
+    )
+}
+
+#[test]
+fn a_column_of_another_table_stands_beside_those_of_the_data() {
+    let kept = Runs::default();
+    let cold = r#"{"column": "offset", "table": "runs/cold"}"#;
+    let json = runs(&format!(
+        r#"{{"name": "warm", "values": "offset"}}, {{"name": "cold", "values": {cold}}}, {{"name": "again", "values": {cold}}}"#
+    ));
+    let made = Document::read(&json).unwrap().make(&kept).unwrap();
+    // both in one unit, though one table has volts
+    let rows = &made.read.tables[0].rows;
+    let told = format!("{rows:?}");
+    assert_eq!(rows.len(), 3, "{told}");
+    assert!(told.contains("cold"), "{told}");
+    let values = |row: usize| format!("{:?}", &rows[row][1..]);
+    assert_eq!(values(1), values(2), "{told}");
+    assert_ne!(values(0), values(1), "{told}");
+    assert_eq!(
+        *kept.0.borrow(),
+        ["runs/warm", "runs/cold"],
+        "each opened once"
+    );
+
+    let alone = json.replace(r#""data": {"table": "runs/warm"}, "#, "");
+    let alone = alone.replace(r#"{"name": "warm", "values": "offset"}, "#, "");
+    let made = Document::read(&alone).unwrap().make(&Runs::default());
+    assert_eq!(
+        made.unwrap().read.tables[0].rows.len(),
+        2,
+        "it needs no data"
+    );
+}
+
+#[test]
+fn a_column_of_no_table_or_of_two_places_is_refused() {
+    let wrong = |values: &str| {
+        let json = runs(&format!(r#"{{"name": "a", "values": {values}}}"#));
+        let made = Document::read(&json).unwrap().make(&Runs::default());
+        made.unwrap_err().to_string()
+    };
+    assert_eq!(
+        wrong(r#"{"column": "offset", "table": "runs/gone"}"#),
+        "input.groups[0].values: no table runs/gone"
+    );
+    assert_eq!(
+        wrong(r#"{"column": "gain", "table": "runs/cold"}"#),
+        "input.groups[0].values: `gain` is not known; there is `offset (V)`"
+    );
+    assert_eq!(
+        wrong(r#"{"column": "offset", "table": "runs/cold", "csv": "a.csv"}"#),
+        "input.groups[0].values: a column is of one place: `csv` or `table`, not both"
+    );
+    assert!(
+        wrong(r#"{"values": [1, 2], "table": "runs/cold"}"#).contains("one of these belongs here")
+    );
+    let many = (0..=ve_chart_doc::limits::TABLES_MAX).map(|n| {
+        format!(r#"{{"name": "{n}", "values": {{"column": "offset", "table": "runs/more{n}"}}}}"#)
+    });
+    let json = runs(&many.collect::<Vec<_>>().join(", "));
+    let made = Document::read(&json).unwrap().make(&Runs::default());
+    let error = made.unwrap_err().to_string();
+    assert!(error.contains("tables"), "{error}");
+}
+
 /// The same points in volts and in millivolts, each with what stands beside them.
 #[test]
 fn what_stands_beside_values_is_in_their_unit_or_in_one_of_its_own() {

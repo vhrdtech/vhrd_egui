@@ -8,7 +8,8 @@ pub trait Sources {
     /// longer than [`FILE_BYTES_MAX`](crate::limits::FILE_BYTES_MAX) should be refused before it is read.
     fn text(&self, name: &str) -> Result<String, FileError>;
 
-    /// The table `name` that the caller keeps, for `"data": {"table": name}`. Without a method of its own there is none.
+    /// The table `name` that the caller keeps, for `"data": {"table": name}` and for a column of another table,
+    /// `{"column": "gain", "table": name}`. Without a method of its own there is none.
     fn table(&self, name: &str) -> Result<Box<dyn SourceTable>, FileError> {
         let name = shown(name);
         Err(FileError(format!(
