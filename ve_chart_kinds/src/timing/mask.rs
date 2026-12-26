@@ -62,7 +62,7 @@ impl Mask {
         &self,
         samples: &Samples<'_>,
         (bit, start): (usize, f64),
-        period: f64,
+        period: f64, // spirit-level: allow(C0033) seconds, in the plain numbers of a chart's columns
         hits: &mut Vec<Hit>,
     ) {
         let end = start + period;

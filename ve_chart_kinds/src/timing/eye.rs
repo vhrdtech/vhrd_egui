@@ -59,7 +59,7 @@ pub enum BitClock {
         /// The begin of a bit.
         start: f64,
         /// The time of a bit.
-        period: f64,
+        period: f64, // spirit-level: allow(C0033) seconds, in the plain numbers of a chart's columns
     },
     /// The moments in seconds at which a clock line takes each bit, rising: each is the middle of its bit.
     Sampled(Vec<f64>),
@@ -108,24 +108,12 @@ impl Eye {
 
     /// Finds the bits, reads their levels and edges, and tests the mask.
     pub fn read(&self) -> Result<EyeReading, TimingError> {
-        if !(self.step > 0.0 && self.step.is_finite() && self.start.is_finite()) {
-            return Err(TimingError::Setting("the samples have no even times"));
-        }
-        if self.threshold.is_some_and(|t| !t.is_finite()) {
-            return Err(TimingError::Setting("the threshold is not a number"));
-        }
-        if let Some(mask) = &self.mask {
-            mask.check()?;
-        }
+        self.check()?;
         let samples = Samples {
             start: self.start,
             step: self.step,
             values: &self.values,
         };
-        let end = samples.time(self.values.len());
-        if 4.0 * f64::EPSILON * self.start.abs().max(end.abs()) > 0.01 * self.step {
-            return Err(TimingError::Resolution);
-        }
         let found = levels(&self.values, self.threshold)?;
         let edges = crossings(&samples, found);
         let (starts, period) = self.starts(&samples, &edges)?;
@@ -175,6 +163,24 @@ impl Eye {
             mask,
             bits,
         })
+    }
+
+    /// Checks the settings, and that the times of the samples have digits enough.
+    fn check(&self) -> Result<(), TimingError> {
+        if !(self.step > 0.0 && self.step.is_finite() && self.start.is_finite()) {
+            return Err(TimingError::Setting("the samples have no even times"));
+        }
+        if self.threshold.is_some_and(|t| !t.is_finite()) {
+            return Err(TimingError::Setting("the threshold is not a number"));
+        }
+        if let Some(mask) = &self.mask {
+            mask.check()?;
+        }
+        let end = self.start + self.step * self.values.len() as f64;
+        if 4.0 * f64::EPSILON * self.start.abs().max(end.abs()) > 0.01 * self.step {
+            return Err(TimingError::Resolution);
+        }
+        Ok(())
     }
 
     /// Where the bits begin, and how long one is.
@@ -311,7 +317,7 @@ impl Crossings {
 fn heights(
     samples: &Samples<'_>,
     bits: &[f64],
-    period: f64,
+    period: f64, // spirit-level: allow(C0033) seconds, in the plain numbers of a chart's columns
     threshold: f64,
 ) -> (
     [Result<Level, TimingError>; 2],
@@ -368,7 +374,7 @@ fn heights(
 fn density(
     samples: &Samples<'_>,
     bits: &[f64],
-    period: f64,
+    period: f64, // spirit-level: allow(C0033) seconds, in the plain numbers of a chart's columns
     mask: Option<&Mask>,
 ) -> Result<Cells, TimingError> {
     let levels = mask

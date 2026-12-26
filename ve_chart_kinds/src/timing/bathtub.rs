@@ -31,7 +31,7 @@ pub struct Bathtub {
     /// How much later than its place each edge comes, in seconds, in the order of time.
     pub late: Vec<f64>,
     /// The time of a bit, in seconds.
-    pub period: f64,
+    pub period: f64, // spirit-level: allow(C0033) seconds, in the plain numbers of a chart's columns
     /// How often a bit ends with an edge: 1 for a clock, about 0.5 for data. Without an edge no bit is wrong.
     pub edges_a_bit: f64,
     /// The share of wrong bits that the margin is asked for.
@@ -41,6 +41,7 @@ pub struct Bathtub {
 impl Bathtub {
     /// Edges `late` by so many seconds, for bits of `period` seconds of which every second ends with an edge, down to
     /// one wrong bit in 10¹².
+    // spirit-level: allow(C0033) seconds, in the plain numbers of a chart's columns
     pub fn new(late: impl Into<Vec<f64>>, period: f64) -> Self {
         Self {
             late: late.into(),
@@ -406,7 +407,7 @@ pub struct BathtubReading {
     /// The margin at the target, or why it cannot be told.
     pub margin: Result<Margin, TimingError>,
     /// The time of a bit, in seconds.
-    pub period: f64,
+    pub period: f64, // spirit-level: allow(C0033) seconds, in the plain numbers of a chart's columns
     /// How often a bit ends with an edge.
     pub edges_a_bit: f64,
     /// The share of wrong bits of the margin.

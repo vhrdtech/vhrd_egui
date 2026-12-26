@@ -63,24 +63,7 @@ pub(super) fn fit(edges: &[f64], near: Option<f64>, pause: f64) -> Result<Fit, T
     }
     let period = closer(steps(), about);
 
-    let mut runs = Vec::new();
-    let mut index = vec![0.0];
-    let mut from = 0;
-    for (i, step) in steps().enumerate() {
-        let periods = step / period;
-        if periods > pause {
-            runs.push(from..i + 1);
-            from = i + 1;
-            index.push(0.0);
-            continue;
-        }
-        let whole = periods.round();
-        if whole < 1.0 || (periods - whole).abs() > OFF_MAX {
-            return Err(TimingError::OffGrid { at: i + 1, periods });
-        }
-        index.push(index[i] + whole);
-    }
-    runs.push(from..edges.len());
+    let (runs, index) = count(edges, period, pause)?;
 
     // each run about its own middle, so that all of them share the slope
     let mut middles = Vec::with_capacity(runs.len());
@@ -131,6 +114,33 @@ pub(super) fn fit(edges: &[f64], near: Option<f64>, pause: f64) -> Result<Fit, T
         late,
         resolution,
     })
+}
+
+/// The runs of `edges` between pauses, and which period of its run each edge is in.
+fn count(
+    edges: &[f64],
+    period: f64, // spirit-level: allow(C0033) seconds, in the plain numbers of a chart's columns
+    pause: f64,
+) -> Result<(Vec<Range<usize>>, Vec<f64>), TimingError> {
+    let mut runs = Vec::new();
+    let mut index = vec![0.0];
+    let mut from = 0;
+    for (i, step) in edges.windows(2).map(|w| w[1] - w[0]).enumerate() {
+        let periods = step / period;
+        if periods > pause {
+            runs.push(from..i + 1);
+            from = i + 1;
+            index.push(0.0);
+            continue;
+        }
+        let whole = periods.round();
+        if whole < 1.0 || (periods - whole).abs() > OFF_MAX {
+            return Err(TimingError::OffGrid { at: i + 1, periods });
+        }
+        index.push(index[i] + whole);
+    }
+    runs.push(from..edges.len());
+    Ok((runs, index))
 }
 
 /// The mean period over the short steps, which `about` counts safely.

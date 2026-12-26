@@ -290,19 +290,7 @@ impl EdgeReading {
         let up = Axis::new(title, "s");
         let spread = match spread {
             Ok(spread) => spread,
-            Err(why) => {
-                let times = &self.track(Quantity::Error).times;
-                let ends = times.first().zip(times.last());
-                let shown = ends.and_then(|(a, b)| Span::new(*a, *b));
-                let shown = shown.ok_or(TimingError::Resolution)?;
-                let middle = f64::midpoint(shown.lo(), shown.hi());
-                let half = self.period.value * STILL;
-                let why = said(&why.to_string(), |share| {
-                    [middle, half * (2.0 * share - 1.0)]
-                });
-                let plane = Xy::new(time.over(shown), up.over(about_zero(half)?));
-                return Ok(Chart::new([Pane::new(plane, [why])]));
-            }
+            Err(why) => return self.why_chart(time, up, why),
         };
         let track = self.track(quantity);
         let middle = if quantity == Quantity::Period {
@@ -344,19 +332,7 @@ impl EdgeReading {
         let middle = ends.map_or(0.0, |(a, b)| f64::midpoint(*a, *b));
         let read = Mark::Names(vec![Name::new([middle, head], text)]);
         let read = Layer::new("read", read, Look::role(Role::Outline).unnamed());
-        let look = Look::series(0).unnamed();
-        let trace = if track.breaks.len() > GAPS_MAX {
-            // more pauses than a line can leave out: no line at all
-            let points = Series::new(track.times.clone(), values)?;
-            Layer::new(title, Mark::Points(points), look.size(2.0))
-        } else {
-            let gaps = track.breaks.iter().map(|row| Gap {
-                rows: *row..*row,
-                why: GapWhy::NotRecorded,
-            });
-            let line = Series::with_gaps(track.times.clone(), values, gaps.collect())?;
-            Layer::new(title, Mark::Line(line), look.width(1.0))
-        };
+        let trace = trace_of(title, track, values)?;
         let bars = Mark::Bars {
             bins,
             grow: Grow::Right,
@@ -369,6 +345,37 @@ impl EdgeReading {
         ])
         .flow(Flow::Across))
     }
+
+    /// An empty chart over the time of the edges that says `why`.
+    fn why_chart(&self, time: Axis, up: Axis, why: &TimingError) -> Result<Chart, TimingError> {
+        let times = &self.track(Quantity::Error).times;
+        let ends = times.first().zip(times.last());
+        let shown = ends.and_then(|(a, b)| Span::new(*a, *b));
+        let shown = shown.ok_or(TimingError::Resolution)?;
+        let middle = f64::midpoint(shown.lo(), shown.hi());
+        let half = self.period.value * STILL;
+        let why = said(&why.to_string(), |share| {
+            [middle, half * (2.0 * share - 1.0)]
+        });
+        let plane = Xy::new(time.over(shown), up.over(about_zero(half)?));
+        Ok(Chart::new([Pane::new(plane, [why])]))
+    }
+}
+
+/// The `values` of `track` as a line that no pause is crossed by.
+fn trace_of(title: &str, track: &Track, values: Vec<f64>) -> Result<Layer, TimingError> {
+    let look = Look::series(0).unnamed();
+    if track.breaks.len() > GAPS_MAX {
+        // more pauses than a line can leave out: no line at all
+        let points = Series::new(track.times.clone(), values)?;
+        return Ok(Layer::new(title, Mark::Points(points), look.size(2.0)));
+    }
+    let gaps = track.breaks.iter().map(|row| Gap {
+        rows: *row..*row,
+        why: GapWhy::NotRecorded,
+    });
+    let line = Series::with_gaps(track.times.clone(), values, gaps.collect())?;
+    Ok(Layer::new(title, Mark::Line(line), look.width(1.0)))
 }
 
 /// As far to both sides of 0.
