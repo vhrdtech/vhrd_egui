@@ -57,6 +57,12 @@ impl Tile {
 
 The wheel keys are a setting, `ve_chart::WheelKeys` and `StripKeys`: an app gives a chart the keys of its other views.
 
+## Features
+
+`view`, on by default, is the chart itself, with the fonts and the icon font of `ve_theme`. An app that turns the default
+features off and wants a chart names it. Without it the crate has only the readers of the wheel, for a view that draws
+itself.
+
 ## What an app does
 
 - `ChartView::show_with` changes a card before it shows: more rows, what a click does.

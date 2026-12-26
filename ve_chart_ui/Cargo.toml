@@ -9,11 +9,19 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+default = ["view"]
+# The chart itself: `ChartView` and `ChartPainter`, with ve_theme's fonts and icon font. Without it only the readers of
+# the wheel are there, for a view that draws itself.
+view = ["dep:ve_i18n", "dep:ve_theme"]
+
 [dependencies]
 egui.workspace = true
 ve_chart.workspace = true
-ve_i18n = { path = "../ve_i18n", version = "0.82" }
-ve_theme = { path = "../ve_theme", version = "0.82" }
+ve_i18n = { path = "../ve_i18n", version = "0.82", optional = true }
+ve_theme = { path = "../ve_theme", version = "0.82", default-features = false, features = [
+    "phosphor",
+], optional = true }
 
 [lints]
 workspace = true

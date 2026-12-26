@@ -4189,7 +4189,8 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
     middle button moves, a drag of the numbers stretches their axis; `zooms` says which axes the wheel takes. The keyboard reads mark by mark, by peaks and by
     faults.
   - The wheel's keys are one type for every view of an app: `WheelKeys`, `StripKeys` and `WheelPreset` in the core, read
-    by `WheelTurn`, `ChartTurn` and `StripTurn` here.
+    by `WheelTurn`, `ChartTurn` and `StripTurn` here. These need no theme: without the default feature `view` the crate
+    has nothing else, no fonts and no icons.
   - `Layer::movable`: a cursor or a limit that a person drags. `Dress`: an app paints under the marks and fills the card.
     `View::is_open`: past the ends of the data. `set_heat`: an app's colours of a map. `swatch`: a look in a legend.
     `set_name`: what a chart without a title is called; `follow`: its marks in rows that were read anew.
