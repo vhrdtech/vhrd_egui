@@ -4189,10 +4189,33 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - Missing: a frame looks at every coloured point in the pane, and reads the colour of every box in it. 10 million
     boxes in eight rows take about 7 ms a frame at 3000 pixels.
   - Code: `ve_chart/src/` (`fold.rs`, `axis_text.rs`, `ticks/names.rs`, `draw/shaded.rs`, `layout/notes.rs`).
-- 📋 **CHART-5 analog-kinds**: loops as Bode plots with their margins, steps with rise, overshoot and settling.
-- 📋 **CHART-6 timing-kinds**: edge timing, eyes with a mask, bathtubs.
+- ✅ **CHART-5 analog-kinds**: loops as Bode plots with their margins, steps with rise, overshoot and settling.
+  - `Bode`: every crossing of 0 dB and of the critical phase with its margin, the phase unwrapped; a step of over 90°, a
+    gap or low coherence hides a crossing, and the chart says so. No verdict on stability.
+  - `Step`: levels with their noise, rise time, overshoot, settling into a band; a reason where one cannot be read.
+  - Code: `ve_chart_kinds/src/analog/`. Tests: `ve_chart_kinds/tests/it/analog/`.
+- ✅ **CHART-6 timing-kinds**: edge timing, eyes with a mask, bathtubs, from edges or samples in memory.
+  - Edge timing: time interval error, period and cycle to cycle over time with a histogram beside them. The clock is a
+    least-squares line; it starts anew after a pause. Errors come from blocks, so they hold for wander too.
+  - Eye: clock recovered, given or from a clock line; levels, height, width; each mask hit names its bit and moment.
+  - Bathtub: counted part solid, dual-Dirac fit of the ends dashed. Ends that do not fall off as random jitter does are
+    not extrapolated, and the chart says why.
+  - `Value` (`value.rs`): a number with its standard error, for all kinds.
+  - Missing: a clock recovery that follows slow wander, as a receiver's loop does.
+  - Code: `ve_chart_kinds/src/timing/`. Tests: there, `ve_chart_kinds/tests/it/timing.rs` (jitter put in, pictures).
 - 📋 **CHART-7 radio-kinds**: Smith charts with circles, S-parameters, constellations with their error.
-- 📋 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
+- 🚧 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
+  - Fit with residuals (`Fit`): line, polynomial, decay, saturation, power, Gaussian, Lorentzian; errors unknown, given or
+    of counts; a 95 % band, chi-square or scatter. Checked against the certified values of NIST.
+  - Calibration line (`Calibration`): detection and quantification limits, unknowns read back with their error.
+  - Gamma spectrum (`Gamma`): energy scale, net area over its background, position and width of each line, or the
+    detection limit.
+  - Decay curve (`Decay`): half-life with its error, dead time, background, decay within a count.
+  - A reading that the data do not allow says why, in the chart too. `notes()` gives equation, values and assumptions as
+    text.
+  - Missing: box with points, distribution and normal plot; optical spectra, chromatogram, mass spectrum, cyclic
+    voltammogram, impedance of a cell, diffraction; calibration with weights; `notes()` under the chart itself.
+  - Code: `ve_chart_kinds/src/science/`. Tests: `ve_chart_kinds/tests/it/science.rs`.
 
 ## Terminal (`TERM`)
 

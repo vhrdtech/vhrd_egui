@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_chart_kinds::analog`: Bode plots with every margin, step responses with rise time, overshoot and settling (CHART-5).
 - `ve_report_ui`: `Draft::ask` presses a way out for the person; a report shows several pictures (PLT-27).
 - `ve_update`: `CrashNotice::report` adds a button that starts a bug report with the crash note (PLT-27).
 - `ve_report_ui`: `Draft::fill` takes words an agent wrote and marks them; what the person changed stays (PLT-27).
@@ -116,6 +117,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: layouts of the shell formats 1 to 3 open instead of starting fresh (WID-28).
 - `ve_widget`: `Widget::replacement` lets a widget put another one in its place (WID-28).
 - `ve_native`: a state file cut short loses only its damaged entries; the file of the last start fills them (PLT-28).
+- `ve_chart_kinds::timing`: edge timing with jitter, eyes with a mask, bathtubs with the extrapolated part apart (CHART-6).
+- `ve_chart_kinds`: fits with residuals, calibration lines, gamma spectra and decay curves, read with their errors (CHART-8).
 
 ### Changed
 

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="380" viewBox="0 0 460 380" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>bode_unsure</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="398" height="142"/></clipPath>
+<clipPath id="p1"><rect x="55" y="193" width="398" height="142"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="460" height="380" fill="#ffffff"/>
+<path d="M59.7 23L59.7 165M85.82 23L85.82 165M97.97 23L97.97 165M109.57 23L109.57 165M120.68 23L120.68 165M131.33 23L131.33 165M141.57 23L141.57 165M151.42 23L151.42 165M160.91 23L160.91 165M195.76 23L195.76 165M211.58 23L211.58 165M226.5 23L226.5 165M240.61 23L240.61 165M266.73 23L266.73 165M278.88 23L278.88 165M290.48 23L290.48 165M301.59 23L301.59 165M312.24 23L312.24 165M322.48 23L322.48 165M332.33 23L332.33 165M341.82 23L341.82 165M376.67 23L376.67 165M392.49 23L392.49 165M407.41 23L407.41 165M421.52 23L421.52 165M447.64 23L447.64 165M55 145.64L453 145.64M55 132.73L453 132.73M55 119.82L453 119.82M55 106.91L453 106.91M55 81.09L453 81.09M55 68.18L453 68.18M55 55.27L453 55.27M55 42.36L453 42.36" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M73.09 23L73.09 165M178.92 23L178.92 165M254 23L254 165M359.83 23L359.83 165M434.91 23L434.91 165M55 158.55L453 158.55M55 29.45L453 29.45" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 94L453 94" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L453 23L453 165L55 165L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="27.4" y="162.75" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−10</text>
+<text x="41.8" y="98.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="34.6" y="33.65" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
+<text x="55" y="19.1" font-size="12" textLength="46.92" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Gain, dB</text>
+<path d="M59.7 193L59.7 335M85.82 193L85.82 335M97.97 193L97.97 335M109.57 193L109.57 335M120.68 193L120.68 335M131.33 193L131.33 335M141.57 193L141.57 335M151.42 193L151.42 335M160.91 193L160.91 335M195.76 193L195.76 335M211.58 193L211.58 335M226.5 193L226.5 335M240.61 193L240.61 335M266.73 193L266.73 335M278.88 193L278.88 335M290.48 193L290.48 335M301.59 193L301.59 335M312.24 193L312.24 335M322.48 193L322.48 335M332.33 193L332.33 335M341.82 193L341.82 335M376.67 193L376.67 335M392.49 193L392.49 335M407.41 193L407.41 335M421.52 193L421.52 335M447.64 193L447.64 335M55 328.55L453 328.55M55 318.35L453 318.35M55 297.97L453 297.97M55 287.78L453 287.78M55 277.59L453 277.59M55 267.4L453 267.4M55 257.21L453 257.21M55 236.82L453 236.82M55 226.63L453 226.63M55 216.44L453 216.44M55 206.25L453 206.25M55 196.06L453 196.06" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M73.09 193L73.09 335M178.92 193L178.92 335M254 193L254 335M359.83 193L359.83 335M434.91 193L434.91 335M55 308.16L453 308.16M55 247.01L453 247.01" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 193L453 193L453 335L55 335L55 193" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<text x="20.2" y="312.36" font-size="12" textLength="28.8" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−180</text>
+<text x="27.4" y="251.21" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−90</text>
+<text x="55" y="189.1" font-size="12" textLength="46.56" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Phase, °</text>
+<text x="53.11" y="352.3" font-size="12" textLength="39.96" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">100 Hz</text>
+<text x="158.94" y="352.3" font-size="12" textLength="39.96" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">150 Hz</text>
+<text x="234.02" y="352.3" font-size="12" textLength="39.96" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">200 Hz</text>
+<text x="339.85" y="352.3" font-size="12" textLength="39.96" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">300 Hz</text>
+<text x="414.93" y="352.3" font-size="12" textLength="39.96" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">400 Hz</text>
+<text x="393.24" y="368.5" font-size="12" textLength="59.76" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Frequency</text>
+<g clip-path="url(#p0)">
+<path d="M73.09 29.45L254 61.73L359.83 126.27L434.91 158.55" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M55 94L453 94" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round" stroke-dasharray="5 3"/>
+</g>
+<rect x="254" y="193" width="105.83" height="142" fill="url(#nt)" opacity="0.6"/>
+<g clip-path="url(#p1)">
+<path d="M73.09 199.45L254 206.25" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M359.83 321.75L434.91 328.55" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M55 308.16L453 308.16" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round" stroke-dasharray="5 3"/>
+</g>
+<text x="197.41" y="43.48" font-size="12" textLength="219" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no phase margin: phase unsure at 0 dB</text>
+<path d="M306.91 94L306.91 46.28" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
+<text x="207.79" y="300.84" font-size="12" textLength="198.24" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no gain margin: phase steps past it</text>
+<text x="313.91" y="210.45" font-size="12" textLength="138.6" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">phase unsure: large step</text>
+</svg>
