@@ -506,3 +506,45 @@ fn a_turned_plug_has_its_contacts_on_the_other_side() {
     assert!(normal.y < turned.y, "A is the lower row once turned");
     assert!(normal.x < turned.x, "and runs from right to left");
 }
+
+/// How many controls have the ground of the pointer: the choices of the test are 200 points wide, their grounds wider.
+fn grounds<T>(h: &Harness<'_, Asks<T>>) -> usize {
+    let is_ground =
+        |shape: &Shape| matches!(shape, Shape::Rect(r) if (201.0..240.0).contains(&r.rect.width()));
+    let shapes = h.output().shapes.iter();
+    shapes.filter(|clipped| is_ground(&clipped.shape)).count()
+}
+
+#[test]
+fn the_light_of_linked_choices_does_not_change_while_a_request_is_on_its_way() {
+    let mut h = harness(State::Ready, |ui, state| {
+        let mode = Choice::new("H0 mode", "", Some(0))
+            .item("Off", "")
+            .item("In", "");
+        let mode = mode
+            .width(200.0)
+            .link("H0")
+            .state(state.clone())
+            .show(ui)
+            .wanted;
+        let speed = Choice::new("H0 speed", "", Some(0))
+            .item("Slow", "")
+            .item("Fast", "");
+        let speed = speed.width(200.0).link("H0").show(ui).wanted;
+        mode.or(speed)
+    });
+    assert_eq!(grounds(&h), 0, "the pointer is elsewhere");
+    h.get_by_label("In").hover();
+    h.run_steps(3);
+    assert_eq!(
+        grounds(&h),
+        2,
+        "the choice under the pointer and the linked one"
+    );
+    h.state_mut().state = State::busy("asked");
+    h.run_steps(3);
+    assert_eq!(grounds(&h), 2, "as before");
+    h.state_mut().state = State::Ready;
+    h.run_steps(3);
+    assert_eq!(grounds(&h), 2, "as before");
+}

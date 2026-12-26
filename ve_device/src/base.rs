@@ -2,6 +2,7 @@
 //! keyboard and the tooltip.
 
 use egui::accesskit::{Role, Toggled};
+use egui::response::Flags;
 use egui::{
     EventFilter, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
     WidgetType,
@@ -77,20 +78,40 @@ impl<'a> Base<'a> {
 
     /// The ground, the outline, the tooltip and the name for a screen reader, after the part is painted.
     pub fn finish(&self, ui: &Ui, response: Response, said: Said) -> Response {
-        let linked = self
-            .link
-            .is_some_and(|key| hover_link_outline(ui, key, &response, Stroke::NONE, 0));
-        ground(ui, response.rect.expand2(REACH), &response, linked);
+        self.light(ui, response.rect.expand2(REACH), &response);
+        self.tooltip(ui, response, said)
+    }
+
+    /// As [`Self::finish`] for a part whose pieces take the clicks: with the pointer on one of them (`on_piece`) it is
+    /// on the part too, so the ground is the same whether the pieces take a click now or not.
+    pub fn finish_around(
+        &self,
+        ui: &Ui,
+        response: Response,
+        on_piece: bool,
+        said: Said,
+    ) -> Response {
+        let mut pointed = response.clone();
+        pointed
+            .flags
+            .set(Flags::HOVERED, response.hovered() || on_piece);
+        self.light(ui, pointed.rect.expand2(REACH), &pointed);
+        // the piece has a tooltip of its own
         self.tooltip(ui, response, said)
     }
 
     /// As [`Self::finish`] for a part whose target is its own size: the ground does not reach past it.
     pub fn finish_in(&self, ui: &Ui, response: Response, said: Said) -> Response {
+        self.light(ui, response.rect, &response);
+        self.tooltip(ui, response, said)
+    }
+
+    /// The ground at `rect` while `response` or a part with its link is pointed at, and the outline of the keyboard.
+    fn light(&self, ui: &Ui, rect: Rect, response: &Response) {
         let linked = self
             .link
-            .is_some_and(|key| hover_link_outline(ui, key, &response, Stroke::NONE, 0));
-        ground(ui, response.rect, &response, linked);
-        self.tooltip(ui, response, said)
+            .is_some_and(|key| hover_link_outline(ui, key, response, Stroke::NONE, 0));
+        ground(ui, rect, response, linked);
     }
 
     /// The tooltip and the name for a screen reader alone, for a piece of a part.

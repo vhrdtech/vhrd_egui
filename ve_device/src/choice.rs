@@ -94,6 +94,7 @@ impl<'a> Choice<'a> {
         let edge = look.edge(&self.base.state);
         look.plate(ui.painter(), rect, look.well(), edge);
         let mut wanted = None;
+        let mut on_item = false;
         let mut left = rect.left();
         for (index, (item, width)) in self.items.iter().zip(&widths).enumerate() {
             let cell = Rect::from_min_size(pos2(left, rect.top()), vec2(*width, rect.height()));
@@ -107,6 +108,7 @@ impl<'a> Choice<'a> {
                 Sense::hover()
             };
             let cell_response = ui.interact(cell, id, sense);
+            on_item |= cell_response.hovered();
             if cell_response.clicked() {
                 response.request_focus();
                 wanted = (self.picked != Some(index)).then_some(index);
@@ -123,9 +125,8 @@ impl<'a> Choice<'a> {
         }
         let said = self.picked.and_then(|i| self.items.get(i));
         let said = said.map_or(crate::number::NOTHING, |item| item.label);
-        let response = self
-            .base
-            .finish(ui, response, Said::new(Role::RadioGroup, said));
+        let said = Said::new(Role::RadioGroup, said);
+        let response = self.base.finish_around(ui, response, on_item, said);
         Asked {
             wanted,
             held: None,

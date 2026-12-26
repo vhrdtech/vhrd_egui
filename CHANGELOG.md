@@ -210,6 +210,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_device`: a `Choice` and what is linked to it stay lit under the pointer while a request is on its way (DEV-2).
 - `ve_chart_doc`: errors, limits and curves beside values are read in the unit of those, or in their own (CHART-10).
 - `ve_chart_ui`: the raised minus of `10⁻⁶` is drawn, not a box (CHART-3).
 - `ve_chart`: the pointer reads the pane it is in, not one close beside it (CHART-1).
