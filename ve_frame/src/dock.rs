@@ -21,6 +21,22 @@ pub struct Slot<W> {
     pub id: SlotId,
     pub widget: W,
     pub frame: FrameState,
+    /// What the host saves with the widget beside its own state, such as values of another build of the app. It goes
+    /// wherever the widget goes in this process; nothing here reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried: Option<String>,
+}
+
+impl<W> Slot<W> {
+    /// `widget` with `frame`, nothing carried.
+    pub fn new(id: SlotId, widget: W, frame: FrameState) -> Self {
+        Self {
+            id,
+            widget,
+            frame,
+            carried: None,
+        }
+    }
 }
 
 /// What [`Dock::apply`] did, or what is left for the host to do.
@@ -121,13 +137,27 @@ impl<W> Dock<W> {
 
     /// Add a widget with a given state (a restored one, one that arrived in a [`Parcel`]).
     pub fn add_with(&mut self, widget: W, frame: FrameState) -> SlotId {
+        self.add_slot(Slot::new(SlotId(0), widget, frame))
+    }
+
+    /// Add the widget of another dock with all it had there but the id.
+    pub fn add_slot(&mut self, slot: Slot<W>) -> SlotId {
         let id = match &self.link {
             Some(link) => link.windows.next_id(),
             None => SlotId(self.next_free()),
         };
         self.next_id = id.0 + 1;
-        self.slots.push(Slot { id, widget, frame });
+        self.slots.push(Slot { id, ..slot });
         id
+    }
+
+    /// The dock with `slots` as they were saved, its next widget past `next_id` and every id in them.
+    pub fn restored(slots: Vec<Slot<W>>, next_id: u64) -> Self {
+        Self {
+            slots,
+            next_id,
+            ..Self::default()
+        }
     }
 
     /// Past every id here: a save put together from several windows can hold some that `next_id` missed.

@@ -675,6 +675,9 @@ pub(crate) fn close(
     reason = "the dock hands out the widget as it holds it"
 )]
 pub(crate) fn pack(widget: &Box<dyn ve_widget::Widget>) -> Result<(String, String), String> {
+    if crate::restore::is_unread(widget.as_ref()) {
+        return Err(ve_i18n::t!("unread-stays"));
+    }
     let json = serde_json::to_string(widget).map_err(|e| e.to_string())?;
     Ok((widget.widget_text().text().to_owned(), json))
 }

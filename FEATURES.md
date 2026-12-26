@@ -351,8 +351,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     per `group_path` segment, filtered by `ShellOptions::widget_filter` (e.g. by tags).
   - Calls `logic` on every widget each frame; each pane sits in a `ve_frame::WidgetFrame` and can leave the tiles
     (WID-10).
-  - Saves and restores the layout through eframe storage (JSON); a save that no longer deserializes or carries
-    another `layout_version` is dropped.
+  - Saves and restores the layout through eframe storage (JSON); it is read part by part
+    (WID-28).
   - Code: `ve_app/src/tiles.rs`, `ve_app/src/widget_menu.rs`, `ve_app/src/state.rs`.
   - Tests: `ve_app/tests/ui.rs` (`open_widget_menu_follows_group_paths`,
     `layout_is_saved_and_restored_with_version_guard`, `a_save_from_before_the_split_keeps_its_widgets`).
@@ -492,7 +492,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - A widget without an owner of its own stays on the desk it was opened on; it is not shared between owners.
   - The id a widget is drawn with holds its desk, so the widgets of two owners or pages share no egui state.
   - The OS windows of every owner stay open. A page an owner never showed gets its fresh layout.
-  - Saved with the shell (`SHELL_VERSION` 4: older layouts are dropped). Which owner is in front is not saved: the app
+  - Saved with the shell (`SHELL_VERSION` 4: older layouts go to the main owner, WID-28). Which owner is in front is not saved: the app
     says it after a start. `Shell::owners` lists the layouts kept, `Shell::close_owner` closes and forgets one.
   - Code: `ve_app/src/state.rs` (`Desks`, `Page`), `ve_app/src/body.rs`, `ve_app/src/lib.rs`. Tests:
     `ve_app/tests/ui/desks.rs`.
@@ -560,6 +560,18 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - `ve_frame::Dock::place` puts a widget into any window, also under a number nobody has.
   - Code: `ve_app/src/grid.rs`, `ve_app/src/windows.rs` (`MainShare::set`). Tests: `ve_app/tests/ui/grid.rs`,
     `ve_app/tests/ui/windows.rs`.
+- ✅ **WID-28 layout-by-part**: a saved layout that does not read whole loses only the broken part.
+  - A widget that does not read keeps its tile, its frame and its saved data. The tile says so, why, and has *Start
+    afresh*, off with the reason when this build has no such widget. Every start tries the data again.
+  - Of a widget that reads in part, only the fields that do not are reset. Fields a newer build added stay in the save
+    (`Slot::carried`, which goes with the widget to other desks and windows, not to another machine).
+  - A tile tree that does not read is made anew from its widgets, a tab each. A desk without widgets starts fresh alone.
+  - `restore::migrate` takes the shell formats 1 to 3 to 4. `ShellOptions::migrate_layout` is the app's own step when it
+    raises `layout_version`; without one the tiles start fresh and the old layout is kept beside.
+  - `Shell::arrange` and `arrange_beside` read the same way; another version or no arrangement at all is still an error.
+  - What was reset is kept and told as in CHR-72. `Widget::replacement` lets any widget put another in its place.
+  - Code: `ve_app/src/restore.rs`, `ve_app/src/state.rs`. Tests: `ve_app/tests/ui/restore.rs`, with the storage two
+    releases of an app wrote in `ve_app/tests/fixtures/saved/`.
 
 ## Dashboard building blocks (`DASH`)
 

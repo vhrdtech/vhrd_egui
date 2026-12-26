@@ -87,7 +87,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   part under a frame budget (`resume/`: `ResumeGuard`, the warm gate `part`), the keys and frame recorders of other OS
   windows (`shortcuts.rs`, `window_frames.rs`).
 - `ve_app/` — the shell of eframe apps: `Shell` (an `eframe::App`) on `ve_shell`'s chrome with egui_tiles of
-  widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`; its other OS
+  widgets from the `WidgetInfo` registry as its body, persisted layout; eframe adapters in `host.rs`; saved widgets that do not read and older formats in `restore.rs`; the app's own settings in `settings.rs`; its other OS
   windows, each by itself (`windows.rs`, `Shell::in_window`);
   `ve_app::prelude` for widget code, the `shell_demo` and `slots_demo` examples.
 - `ve_spacemouse/` — 3D mouse input through spacenavd: `SpaceMouse` (the socket client on a thread, `client.rs`;
