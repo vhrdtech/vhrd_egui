@@ -6,6 +6,7 @@ use crate::math::{decimal, exp, exp10, ln, log10, normal_place, normal_share};
 ///
 /// Any scale can run the other way ([`Axis::reversed`](crate::Axis::reversed)).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub enum Scale {
     /// Even steps.
     #[default]
@@ -74,6 +75,7 @@ pub enum TimeOrigin {
 
 /// The distribution that a probability scale draws as a straight line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Distribution {
     /// The normal one.
     Normal,

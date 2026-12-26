@@ -103,6 +103,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - A site takes only the web build of a signed release, built from the commit its signed manifest names (CHR-70).
 - The web upload signs in only to a server whose key is in `known_hosts`; the upload key goes into no agent (CHR-70).
 - `ve_chart`: the core of every chart, without egui or a GPU: scales, ticks, marks, panes, names, hit test (CHART-1).
+- `ve_chart`: the types of a chart are stable: built with constructors, later fields and marks break no caller (CHART-1).
 - `ve_chart`: `svg` writes a chart for paper, `check` finds what a chart must not have (CHART-1).
 - `ve_shell::saved`: a saved state read down to the field; what does not read falls back alone (CHR-72).
 - `ve_shell`: values that did not read are kept beside the state and named in one message (CHR-72).

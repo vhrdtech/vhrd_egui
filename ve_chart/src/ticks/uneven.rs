@@ -6,6 +6,7 @@ use crate::scale::Span;
 
 /// How a second axis follows from the first: the same place, another number.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Relation {
     /// `factor · v + plus`: °F beside °C, energy beside a channel.
     Linear {

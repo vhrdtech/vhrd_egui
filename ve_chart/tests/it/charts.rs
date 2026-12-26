@@ -137,23 +137,11 @@ pub fn smith() -> Chart {
     let column = |k: usize| (0..201).map(|i| at(i)[k]).collect::<Column>();
     let trace = Series::new(column(0), column(1)).unwrap();
     let markers = Mark::Names(vec![
-        Name {
-            at: at(0),
-            text: "800 MHz".into(),
-        },
-        Name {
-            at: at(100),
-            text: "1 GHz".into(),
-        },
-        Name {
-            at: at(200),
-            text: "1.2 GHz".into(),
-        },
+        Name::new(at(0), "800 MHz"),
+        Name::new(at(100), "1 GHz"),
+        Name::new(at(200), "1.2 GHz"),
     ]);
-    let circle = Mark::Circles(vec![Circle {
-        center: [0.0, 0.0],
-        radius: 1.0 / 3.0,
-    }]);
+    let circle = Mark::Circles(vec![Circle::new([0.0, 0.0], 1.0 / 3.0)]);
     let layers = [
         Layer::new(
             "SWR 2",
@@ -163,9 +151,7 @@ pub fn smith() -> Chart {
         Layer::new("S11", Mark::Line(trace), Look::series(0)),
         Layer::new("", markers, Look::role(Role::Outline)),
     ];
-    let plane = Smith {
-        reference: Some(50.0),
-    };
+    let plane = Smith::in_ohms(50.0);
     Chart::new([Pane::new(plane, layers)])
 }
 
@@ -226,21 +212,15 @@ pub fn spectrum() -> Chart {
         })
     };
     let lines = [("Hβ", 486.1), ("Na", 588.0), ("Na′", 589.6), ("Hα", 656.3)];
-    let names = lines.map(|(text, x)| Name {
-        at: [x, 1.0],
-        text: text.into(),
-    });
+    let names = lines.map(|(text, x)| Name::new([x, 1.0], text));
     let layers = [
         Layer::new("cold", Mark::Line(one(0.0)), Look::series(0)),
         Layer::new("warm", Mark::Line(one(1.0)), Look::series(1)).lift(0.5),
         Layer::new("hot", Mark::Line(one(2.0)), Look::series(2)).lift(1.0),
         Layer::new("", Mark::Names(names.into()), Look::role(Role::Outline)),
     ];
-    let wavelength = Axis::new("Wavelength", "nm").second(Second {
-        title: "Energy".into(),
-        unit: "eV".into(),
-        relation: Relation::PHOTON_ENERGY,
-    });
+    let wavelength =
+        Axis::new("Wavelength", "nm").second(Second::new("Energy", "eV", Relation::PHOTON_ENERGY));
     Chart::new([Pane::new(
         Xy::new(wavelength, Axis::new("Intensity", "")),
         layers,
@@ -309,10 +289,7 @@ pub fn trace_and_values() -> Chart {
             Look::series(0).unnamed(),
         )],
     );
-    Chart {
-        flow: Flow::Across,
-        ..Chart::new([left, right])
-    }
+    Chart::new([left, right]).flow(Flow::Across)
 }
 
 /// The pattern of an antenna.
@@ -322,11 +299,11 @@ pub fn polar() -> Chart {
         (20.0 * libm::log10((c.abs() * (0.6 + 0.4 * c)).max(1e-3))).max(-40.0)
     };
     let gain = series(even(0.0, 1.0, 361), pattern);
-    let plane = Polar {
-        angle: AngleUnit::Degrees,
-        zero: Zero::Up,
-        radius: Axis::new("Gain", "dBi").over(span(-40.0, 0.0)),
-    };
+    let plane = Polar::new(
+        AngleUnit::Degrees,
+        Zero::Up,
+        Axis::new("Gain", "dBi").over(span(-40.0, 0.0)),
+    );
     Chart::new([Pane::new(
         plane,
         [Layer::new("2.4 GHz", Mark::Area(gain), Look::series(0))],
@@ -337,10 +314,7 @@ pub fn polar() -> Chart {
 pub fn triangle() -> Chart {
     let points = Series::new(vec![20.0, 35.0, 50.0, 62.0], vec![60.0, 40.0, 25.0, 12.0]).unwrap();
     let mask = Series::new(vec![10.0, 40.0, 30.0, 10.0], vec![70.0, 45.0, 20.0, 40.0]).unwrap();
-    let plane = Triangle {
-        corners: ["Water".into(), "Ethanol".into(), "Glycerol".into()],
-        whole: 100.0,
-    };
+    let plane = Triangle::new(["Water", "Ethanol", "Glycerol"], 100.0);
     Chart::new([Pane::new(
         plane,
         [

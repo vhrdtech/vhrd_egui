@@ -161,10 +161,7 @@ fn an_unsorted_cloud_costs_no_more_than_a_frame_has() {
 
 #[test]
 fn names_make_room_and_the_rest_is_listed() {
-    let names = (0..60).map(|i| Name {
-        at: [100.0 + f64::from(i) * 0.01, 1.0],
-        text: format!("line {i}"),
-    });
+    let names = (0..60).map(|i| Name::new([100.0 + f64::from(i) * 0.01, 1.0], format!("line {i}")));
     let peaks = Layer::new("", Mark::Names(names.collect()), Look::series(0));
     let base = Layer::new(
         "a",

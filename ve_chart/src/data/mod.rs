@@ -97,6 +97,7 @@ pub struct Gap {
 
 /// What is wrong with the data given.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum DataError {
     /// Two columns that belong together differ in length.
     Lengths {
