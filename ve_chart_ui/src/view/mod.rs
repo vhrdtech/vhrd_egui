@@ -119,6 +119,8 @@ pub struct ChartView {
     title: String,
     keys: (WheelKeys, StripKeys),
     does_wheel_move_up: bool,
+    /// The axes that the wheel and the keyboard zoom.
+    zooms: &'static [AxisSide],
     drag: Drag,
     /// The one way a box is drawn, whole the other way.
     box_along: Option<AxisSide>,
@@ -190,6 +192,7 @@ impl ChartView {
             title: String::new(),
             keys: Default::default(),
             does_wheel_move_up: false,
+            zooms: &AxisSide::ALL,
             drag: Drag::default(),
             box_along: None,
             heat: None,
@@ -239,6 +242,14 @@ impl ChartView {
     /// An app sets it while a part of the height is shown.
     pub fn set_wheel_moves_up(&mut self, moves: bool) {
         self.does_wheel_move_up = moves;
+    }
+
+    /// With the axes that a zoom over the marks changes, by the wheel or a key: a curve over a long time is zoomed across
+    /// alone. Every axis is still zoomed over its own numbers. Without it, all of them.
+    #[must_use]
+    pub fn zooms(mut self, sides: &'static [AxisSide]) -> Self {
+        self.zooms = sides;
+        self
     }
 
     /// With what a drag does.

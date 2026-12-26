@@ -68,7 +68,7 @@ impl ChartView {
         } else if let Some(pane) = self.pane_at(at) {
             let turn = ChartTurn::take(ui, id, self.keys.0, self.does_wheel_move_up);
             let pan = [-turn.across_px, -turn.down_px];
-            (pane, &AxisSide::ALL[..], turn.zoom, pan)
+            (pane, self.zooms, turn.zoom, pan)
         } else {
             return;
         };
@@ -409,7 +409,7 @@ impl ChartView {
                 None => return,
             },
         };
-        let what = (&AxisSide::ALL[..], at);
+        let what = (self.zooms, at);
         self.has_moved |= self.view.zoom(chart, &self.layout, pane, what, by);
     }
 

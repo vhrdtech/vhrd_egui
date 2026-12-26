@@ -4185,7 +4185,7 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - `ChartView`: a card at the mark that is read, at most three rows until P pins it; a ring on every mark at a linked
     moment; a layer that stands out; buttons for the fine grid lines and the whole chart; `to_svg` of what is shown.
   - The wheel zooms with its key or over the numbers of an axis, a drag draws a box or moves the chart (`Drag`), the
-    middle button moves, a drag of the numbers stretches their axis. The keyboard reads mark by mark, by peaks and by
+    middle button moves, a drag of the numbers stretches their axis; `zooms` says which axes the wheel takes. The keyboard reads mark by mark, by peaks and by
     faults.
   - The wheel's keys are one type for every view of an app: `WheelKeys`, `StripKeys` and `WheelPreset` in the core, read
     by `WheelTurn`, `ChartTurn` and `StripTurn` here.

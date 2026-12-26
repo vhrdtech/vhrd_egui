@@ -18,8 +18,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_chart`: `WheelKeys`, `StripKeys` and `WheelPreset`, one type for the wheel's keys of every view (CHART-3).
 - `ve_chart_ui`: `WheelTurn`, `ChartTurn`, `StripTurn` and `zoom_factor` read the wheel with those keys (CHART-3).
 - `ve_chart_ui`: `Drag::Pan` moves a chart with a drag, Shift draws a box; an axis is stretched by its numbers (CHART-3).
+- `ve_chart_ui`: `ChartView::zooms` says which axes the wheel zooms; a move along one axis leaves the others (CHART-3).
 - `ve_chart_ui`: a layer that is `movable` is dragged; `ChartResponse` tells its value and the pointer's (CHART-3).
 - `ve_chart_ui`: `Dress` paints under the marks, `set_heat` takes a map's colours, `swatch` draws a look (CHART-3).
+- `ve_chart`: `Cells::keeping` keeps the lowest of many cells in a pixel; missing cells among many are hatched too (CHART-1).
 - `ve_chart`: `View::is_open` lets a person go past the ends of the data (CHART-3).
 - `ve_chart`: `Look::marked` lines have symbols; `Axis::of_names_at` has names at values here and there (CHART-1).
 - `ve_chart`: `Layer::over` lays a limit over the data that makes no room for itself; the checker finds two colour scales on one bar (CHART-1).

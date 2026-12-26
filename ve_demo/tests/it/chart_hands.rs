@@ -235,6 +235,23 @@ fn the_wheel_takes_the_keys_of_the_app_and_moves_up_when_told() {
 }
 
 #[test]
+fn a_chart_that_zooms_across_leaves_its_height() {
+    let view = ChartView::new("moving").zooms(&[AxisSide::Across]);
+    let mut open = tile(view, ramp());
+    open.state_mut().view.set_view(View::open());
+    let preset = WheelPreset::Resolve;
+    let view = &mut open.state_mut().view;
+    view.set_wheel_keys(preset.keys(), preset.strip_keys());
+    let middle = pane(&open).center();
+    open.hover_at(middle);
+    open.step();
+    wheel(&mut open, vec2(0.0, 40.0), Modifiers::ALT);
+    wheel(&mut open, vec2(0.0, -40.0), Modifiers::COMMAND);
+    assert!(part(&open, AxisSide::Across).is_some());
+    assert_eq!(part(&open, AxisSide::Up), None);
+}
+
+#[test]
 fn the_pointer_is_told_where_no_mark_is_near() {
     let mut h = moving();
     let corner = pane(&h).left_top() + vec2(10.0, 10.0);

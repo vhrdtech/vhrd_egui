@@ -134,9 +134,16 @@ impl View {
         self.turn(chart, layout, pane, (sides, Some(at)), to)
     }
 
-    /// Moves `pane` by `by` points, as a hand on the paper: to the right shows what is further left.
+    /// Moves `pane` by `by` points, as a hand on the paper: to the right shows what is further left. An axis it does not
+    /// move keeps fitting its data.
     pub fn pan(&mut self, chart: &Chart, layout: &Layout, pane: usize, by: [f32; 2]) -> bool {
-        self.turn(chart, layout, pane, (&AxisSide::ALL, None), |side, end| {
+        let sides: &[AxisSide] = match by {
+            [0.0, 0.0] => return false,
+            [_, 0.0] => &[AxisSide::Across],
+            [0.0, _] => &[AxisSide::Up, AxisSide::Right],
+            _ => &AxisSide::ALL,
+        };
+        self.turn(chart, layout, pane, (sides, None), |side, end| {
             end - f64::from(by[side.way()])
         })
     }
