@@ -619,3 +619,22 @@ fn the_axis_at_the_right_has_the_lines_where_none_stands_at_the_left() {
         "{lying} lines for {numbers} numbers"
     );
 }
+
+#[test]
+fn a_scale_of_colours_keeps_its_title_with_a_number_at_its_top() {
+    for most in [1.6, 1.63] {
+        let heat = Axis::new("level", "V").over(span(0.8, most));
+        let edges = even(0.0, 1.0, 3);
+        let cells = Cells::new(edges.clone(), edges, vec![0.8, 1.0, 1.2, 1.6], heat).unwrap();
+        let mark = Mark::Cells {
+            cells,
+            written: false,
+        };
+        let layer = Layer::new("level", mark, Look::series(0));
+        let plane = Xy::new(Axis::default(), Axis::default());
+        let scene = lay_out(&Chart::new([Pane::new(plane, [layer])]), SIZE);
+        let is_title = |t: &&ve_chart::Shape| t.part == Part::Title(ve_chart::Edge::Right);
+        let title = scene.shapes().iter().find(is_title);
+        assert!(title.is_some(), "a title for colours up to {most}");
+    }
+}

@@ -793,6 +793,11 @@ impl Sheet<'_> {
 
     /// Writes the text of the sheet as a title at `at`, which is its left end for a `share` of 0, its right one for 1.
     fn title(&mut self, edge: Edge, at: [f32; 2], share: f32) {
+        self.title_in(edge, [at], share);
+    }
+
+    /// As [`Self::title`], at the first of `all` that has room.
+    fn title_in<const N: usize>(&mut self, edge: Edge, all: [[f32; 2]; N], share: f32) {
         let wanted = Wanted {
             text: self.text,
             size: self.canvas.font,
@@ -808,7 +813,10 @@ impl Sheet<'_> {
             },
             about: None,
         };
-        let places = |width: f32| std::iter::once([at[0] + width * (0.5 - share), at[1]]);
+        let places = |width: f32| {
+            all.into_iter()
+                .map(move |at| [at[0] + width * (0.5 - share), at[1]])
+        };
         place(
             (self.scene, self.taken, self.canvas.measure),
             &wanted,
@@ -1047,6 +1055,8 @@ impl Sheet<'_> {
         self.numbers(ticks, Edge::Right, left + BAR + NUMBER_GAP);
         self.titled(title, ticks.unit());
         let y = state.area.min[1] - state.bands[0] + self.row() / 2.0;
-        self.title(Edge::Right, [state.area.max[0] + state.gutters[1], y], 1.0);
+        // a number at the very top is in the way, but not over the bar
+        let ends = [state.area.max[0] + state.gutters[1], left + BAR];
+        self.title_in(Edge::Right, ends.map(|x| [x, y]), 1.0);
     }
 }
