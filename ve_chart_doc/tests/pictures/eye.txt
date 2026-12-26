@@ -1,0 +1,92 @@
+A lane of 1 Gb/s behind a cable.
+
+time of a bit: 1.00087 ns
+bits: 62
+bits left out: 0
+threshold: 791.536 µV
+level of 0: −388.567 mV
+level of 1: 388.781 mV
+height, less three deviations of each level: 689.919 mV
+height that was seen: 713 mV
+width, less six deviations: 766.606 ps
+width that was seen: 860.429 ps
+bits that touch the mask: 0
+
+Assumed:
+start: 0 s (The moment of the first sample)
+threshold: midway between the two levels
+bit: a rough one; the clock is recovered from the edges
+
+pane 1: Level over Time in the bit, clock recovered
+  bits: cells, 16000 rows, 0 to 18
+  0: −388.567 mV: rule, y −388.567 mV
+  1: 388.781 mV: rule, y 388.781 mV
+  no hit in 62 bits, <4.7 % at 95 %: outline, 6 rows, x 0.25 UI to 0.75 UI, y −150 mV to 150 mV
+
+{
+  "facts": [
+    {
+      "name": "time of a bit",
+      "value": 1.0008651938910197e-9,
+      "unit": "s",
+      "text": "1.00087 ns"
+    },
+    {
+      "name": "bits",
+      "value": 62.0,
+      "text": "62"
+    },
+    {
+      "name": "bits left out",
+      "value": 0.0,
+      "text": "0"
+    },
+    {
+      "name": "threshold",
+      "value": 0.0007915364583336304,
+      "unit": "V",
+      "text": "791.536 µV"
+    },
+    {
+      "name": "level of 0",
+      "value": -0.38856666666666684,
+      "unit": "V",
+      "text": "−388.567 mV"
+    },
+    {
+      "name": "level of 1",
+      "value": 0.3887812500000002,
+      "unit": "V",
+      "text": "388.781 mV"
+    },
+    {
+      "name": "height, less three deviations of each level",
+      "value": 0.6899192223637433,
+      "unit": "V",
+      "text": "689.919 mV"
+    },
+    {
+      "name": "height that was seen",
+      "value": 0.713,
+      "unit": "V",
+      "text": "713 mV"
+    },
+    {
+      "name": "width, less six deviations",
+      "value": 7.666063631896666e-10,
+      "unit": "s",
+      "text": "766.606 ps"
+    },
+    {
+      "name": "width that was seen",
+      "value": 8.604285447658135e-10,
+      "unit": "s",
+      "text": "860.429 ps"
+    },
+    {
+      "name": "bits that touch the mask",
+      "value": 0.0,
+      "text": "0"
+    }
+  ]
+}

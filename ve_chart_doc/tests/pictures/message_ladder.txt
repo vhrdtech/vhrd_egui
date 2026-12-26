@@ -1,0 +1,108 @@
+A sensor that answers late once.
+
+answers: 2
+answers over the limit: 1
+questions without an answer: 1
+messages that went wrong: 0
+silences folded: 1
+answers:
+  to read 0x10, answer 21.4 °C, wait 700 µs
+  to read 0x10, answer 21.5 °C, wait 3.7 ms, late yes
+without an answer:
+  message, from 0 5, name status
+
+Assumed:
+pause: silences much longer than usual are folded
+
+pane 1: Time over 
+  waits: boxes, 1 rows
+  waits: boxes, 1 rows
+  messages: arrows, 3 rows
+  messages: arrows, 2 rows
+  messages: arrows, 1 rows
+  names: names, 1 rows, status: no answer at Sensor and 55.85 ms
+  names: names, 3 rows, read 0x10 at Sensor and 250 µs, show 21.4 at Sensor and 2.65 ms, read 0x10 at Sensor and 50.25 ms
+  names: names, 2 rows, 21.4 °C at Sensor and 1.5 ms, 21.5 °C at Sensor and 54.5 ms
+  answer times: names, 1 rows, 700 µs at Sensor and 850 µs
+  answer times: names, 1 rows, 3.7 ms at Sensor and 52.35 ms
+
+{
+  "facts": [
+    {
+      "name": "answers",
+      "value": 2.0,
+      "text": "2"
+    },
+    {
+      "name": "answers over the limit",
+      "value": 1.0,
+      "text": "1"
+    },
+    {
+      "name": "questions without an answer",
+      "value": 1.0,
+      "text": "1"
+    },
+    {
+      "name": "messages that went wrong",
+      "value": 0.0,
+      "text": "0"
+    },
+    {
+      "name": "silences folded",
+      "value": 1.0,
+      "text": "1"
+    }
+  ],
+  "tables": [
+    {
+      "name": "answers",
+      "columns": [
+        {
+          "name": "to"
+        },
+        {
+          "name": "answer"
+        },
+        {
+          "name": "wait",
+          "unit": "s"
+        },
+        {
+          "name": "late"
+        }
+      ],
+      "rows": [
+        [
+          "read 0x10",
+          "21.4 °C",
+          0.0006999999999999999,
+          null
+        ],
+        [
+          "read 0x10",
+          "21.5 °C",
+          0.003699999999999995,
+          "yes"
+        ]
+      ]
+    },
+    {
+      "name": "without an answer",
+      "columns": [
+        {
+          "name": "message, from 0"
+        },
+        {
+          "name": "name"
+        }
+      ],
+      "rows": [
+        [
+          5.0,
+          "status"
+        ]
+      ]
+    }
+  ]
+}

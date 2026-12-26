@@ -1,0 +1,137 @@
+Four substances on a C18 column.
+
+peaks: 4
+noise: 0.322803 mAU
+peaks:
+  time 1.20025 min, height 40.2642 mAU, area 3.07345 mAU·min, part of all areas 4.99862 %, width at half height 0.0705772 min, plates 1 603.73, tailing 1.01866, retention factor 2.1097·10⁻⁴
+  name Theobromine, time 2.59974 min, height 210.143 mAU, area 23.7312 mAU·min, part of all areas 38.5961 %, width at half height 0.106426 min, plates 3 308.91, tailing 0.998662, retention factor 1.16645, resolution from the one before 9.30931
+  name Theophylline, time 3.1 min, height 140.266 mAU, area 17.6417 mAU·min, part of all areas 28.6923 %, width at half height 0.117656 min, plates 3 849.53, tailing 0.997939, retention factor 1.58333, resolution from the one before 2.62853
+  name Caffeine, time 4.90024 min, height 90.0789 mAU, area 17.0396 mAU·min, part of all areas 27.713 %, width at half height 0.177452 min, plates 4 228.53, tailing 0.992655, retention factor 3.08353, resolution from the one before 7.18251
+
+Assumed:
+least: ten times the noise and 1 % of the highest peak
+
+pane 1: Absorbance over Time
+  area: band, 17 rows, x 1.04 min to 1.36 min, y −0.295221 mAU to −0.0302794 mAU
+  baseline: line, 2 rows, x 1.04 min to 1.36 min, y −0.295221 mAU to −0.0302794 mAU
+  area: band, 25 rows, x 2.36 min to 2.84 min, y −0.284896 mAU to 0.00639615 mAU
+  baseline: line, 2 rows, x 2.36 min to 2.84 min, y −0.284896 mAU to 0.00639615 mAU
+  area: band, 23 rows, x 2.9 min to 3.34 min, y −0.286 mAU to −0.242957 mAU
+  baseline: line, 2 rows, x 2.9 min to 3.34 min, y −0.286 mAU to −0.242957 mAU
+  area: band, 36 rows, x 4.54 min to 5.24 min, y −0.193191 mAU to −0.062886 mAU
+  baseline: line, 2 rows, x 4.54 min to 5.24 min, y −0.193191 mAU to −0.062886 mAU
+  signal: line, 320 rows, x 0 min to 6.38 min, y −0.736 mAU to 210 mAU
+  void time: rule, x 1.2 min
+  : names, 4 rows, 1.20, 5.0 % at 1.20025 min and 40.1013 mAU, Theobromine 2.60, 38.6 % at 2.59974 min and 210.003 mAU, Theophylline 3.10, 28.7 % at 3.1 min and 140 mAU, Caffeine 4.90, 27.7 % at 4.90024 min and 89.949 mAU
+note: 1.200 min: area 3.073 mAU·min ± 0.058 mAU·min, 1 600 plates, tailing 1.02, retention factor 0.00
+note: Theobromine 2.600 min: area 23.731 mAU·min ± 0.071 mAU·min, 3 310 plates, tailing 1.00, retention factor 1.17, resolution from the one before 9.31
+note: Theophylline 3.100 min: area 17.642 mAU·min ± 0.087 mAU·min, 3 850 plates, tailing 1.00, retention factor 1.58, resolution from the one before 2.63
+note: Caffeine 4.900 min: area 17.040 mAU·min ± 0.085 mAU·min, 4 230 plates, tailing 0.99, retention factor 3.08, resolution from the one before 7.18
+
+{
+  "facts": [
+    {
+      "name": "peaks",
+      "value": 4.0,
+      "text": "4"
+    },
+    {
+      "name": "noise",
+      "value": 0.32280250101190094,
+      "unit": "mAU",
+      "text": "0.322803 mAU"
+    }
+  ],
+  "tables": [
+    {
+      "name": "peaks",
+      "columns": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "time",
+          "unit": "min"
+        },
+        {
+          "name": "height",
+          "unit": "mAU"
+        },
+        {
+          "name": "area",
+          "unit": "mAU·min"
+        },
+        {
+          "name": "part of all areas",
+          "unit": "%"
+        },
+        {
+          "name": "width at half height",
+          "unit": "min"
+        },
+        {
+          "name": "plates"
+        },
+        {
+          "name": "tailing"
+        },
+        {
+          "name": "retention factor"
+        },
+        {
+          "name": "resolution from the one before"
+        }
+      ],
+      "rows": [
+        [
+          null,
+          1.2002531644195078,
+          40.26422542803215,
+          3.073448000000001,
+          4.99861664318539,
+          0.07057718627149967,
+          1603.7345553557573,
+          1.0186617742099737,
+          0.0002109703495898711,
+          null
+        ],
+        [
+          "Theobromine",
+          2.5997435890690697,
+          210.14261073347964,
+          23.731196200000017,
+          38.59611494582565,
+          0.10642558077543951,
+          3308.9059417736826,
+          0.9986616316576516,
+          1.1664529908908914,
+          9.309312390352973
+        ],
+        [
+          "Theophylline",
+          3.0999999992811706,
+          140.26643478267906,
+          17.641720434782624,
+          28.692269197243025,
+          0.1176564028171998,
+          3849.5299504063128,
+          0.9979390301369305,
+          1.5833333327343089,
+          2.6285331010015573
+        ],
+        [
+          "Caffeine",
+          4.9002361437076525,
+          90.07892837984106,
+          17.039606772727286,
+          27.712999213745952,
+          0.1774515662268774,
+          4228.53366842874,
+          0.9926552264171418,
+          3.083530119756377,
+          7.182510476447927
+        ]
+      ]
+    }
+  ]
+}

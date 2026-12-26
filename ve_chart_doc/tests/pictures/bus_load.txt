@@ -1,0 +1,106 @@
+A CAN bus with a burst.
+
+time taken: 8.45278 %
+time free: 91.5472 %
+fullest window: 19.5 %
+start of the fullest window: 245.87 ms
+length of a window: 20 ms
+time that two frames claim: 0 s
+time not recorded: 0 s
+owners:
+  name 256, frames 85, share 5.46455 %
+  name 257, frames 41, share 2.24535 %
+  name 512, frames 24, share 0.742893 %
+
+Assumed:
+span: from the first frame to the end of the last
+
+pane 1: Bus load over Time
+  256: bars, 21 rows, x 5.87 ms to 425.85 ms, y 1.35 % to 14.85 %
+  257: bars, 21 rows, x 5.87 ms to 425.85 ms, y 2.5 % to 18.3 %
+  512: bars, 21 rows, x 5.87 ms to 425.85 ms, y 2.5 % to 19.5 %
+  mean 8.45 %: rule, y 8.45278 %
+  : names, 1 rows, free 91.5 % at 375.87 ms and 51.25 %
+  : names, 1 rows, peak 19.5 % at 255.87 ms and 19.5 %
+note: Each load is over 20 ms. The mean is over all the time recorded.
+
+{
+  "facts": [
+    {
+      "name": "time taken",
+      "value": 8.452783465879408,
+      "unit": "%",
+      "text": "8.45278 %"
+    },
+    {
+      "name": "time free",
+      "value": 91.5472165341206,
+      "unit": "%",
+      "text": "91.5472 %"
+    },
+    {
+      "name": "fullest window",
+      "value": 19.499999999999503,
+      "unit": "%",
+      "text": "19.5 %"
+    },
+    {
+      "name": "start of the fullest window",
+      "value": 0.24586999999999998,
+      "unit": "s",
+      "text": "245.87 ms"
+    },
+    {
+      "name": "length of a window",
+      "value": 0.02,
+      "unit": "s",
+      "text": "20 ms"
+    },
+    {
+      "name": "time that two frames claim",
+      "value": 0.0,
+      "unit": "s",
+      "text": "0 s"
+    },
+    {
+      "name": "time not recorded",
+      "value": 0.0,
+      "unit": "s",
+      "text": "0 s"
+    }
+  ],
+  "tables": [
+    {
+      "name": "owners",
+      "columns": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "frames"
+        },
+        {
+          "name": "share",
+          "unit": "%"
+        }
+      ],
+      "rows": [
+        [
+          "256",
+          85.0,
+          5.464545930758638
+        ],
+        [
+          "257",
+          41.0,
+          2.245345016429385
+        ],
+        [
+          "512",
+          24.0,
+          0.7428925186913858
+        ]
+      ]
+    }
+  ]
+}

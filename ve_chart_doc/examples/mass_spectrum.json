@@ -1,0 +1,10 @@
+{
+  "chart": 1,
+  "kind": "mass_spectrum",
+  "title": "Caffeine with a proton",
+  "input": {
+    "mz": [110.07, 138.07, 195.09, 196.09, 197.09],
+    "intensity": [9100, 46000, 310000, 29000, 2600],
+    "formula": "C8H11N4O2"
+  }
+}

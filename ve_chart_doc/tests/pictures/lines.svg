@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="75mm" viewBox="0 0 510.24 318.9" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>Warm-up of a supply</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="400" height="251"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="510.24" height="318.9" fill="#ffffff"/>
+<path d="M71.67 23L71.67 274M88.33 23L88.33 274M105 23L105 274M138.33 23L138.33 274M155 23L155 274M171.67 23L171.67 274M205 23L205 274M221.67 23L221.67 274M238.33 23L238.33 274M271.67 23L271.67 274M288.33 23L288.33 274M305 23L305 274M338.33 23L338.33 274M355 23L355 274M371.67 23L371.67 274M405 23L405 274M421.67 23L421.67 274M438.33 23L438.33 274M55 262.59L455 262.59M55 251.43L455 251.43M55 240.27L455 240.27M55 229.12L455 229.12M55 206.8L455 206.8M55 195.64L455 195.64M55 184.48L455 184.48M55 173.33L455 173.33M55 151.01L455 151.01M55 139.85L455 139.85M55 128.69L455 128.69M55 117.54L455 117.54M55 95.22L455 95.22M55 84.06L455 84.06M55 72.9L455 72.9M55 61.75L455 61.75M55 39.43L455 39.43M55 28.27L455 28.27" fill="none" stroke="#e8e8ea" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M121.67 23L121.67 274M188.33 23L188.33 274M255 23L255 274M321.67 23L321.67 274M388.33 23L388.33 274M455 23L455 274M55 273.75L455 273.75M55 217.96L455 217.96M55 162.17L455 162.17M55 106.38L455 106.38M55 50.59L455 50.59" fill="none" stroke="#d4d4d6" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M55 23L55 274" fill="none" stroke="#a0a0a4" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M55 23L455 23L455 274L55 274L55 23" fill="none" stroke="#8e8e92" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="34.6" y="277.95" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">20</text>
+<text x="34.6" y="222.16" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">30</text>
+<text x="34.6" y="166.37" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">40</text>
+<text x="34.6" y="110.58" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">50</text>
+<text x="34.6" y="54.79" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">60</text>
+<text x="55" y="19.1" font-size="12" textLength="92.64" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Temperature, °C</text>
+<text x="461" y="246.24" font-size="12" textLength="31.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1 000</text>
+<text x="461" y="204.71" font-size="12" textLength="31.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1 200</text>
+<text x="461" y="163.19" font-size="12" textLength="31.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1 400</text>
+<text x="461" y="121.66" font-size="12" textLength="31.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1 600</text>
+<text x="461" y="80.13" font-size="12" textLength="31.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1 800</text>
+<text x="461" y="38.61" font-size="12" textLength="31.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2 000</text>
+<text x="395.84" y="19.1" font-size="12" textLength="59.16" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Fan, min⁻¹</text>
+<text x="51.4" y="291.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="118.07" y="291.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2</text>
+<text x="184.73" y="291.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">4</text>
+<text x="251.4" y="291.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">6</text>
+<text x="318.07" y="291.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">8</text>
+<text x="381.13" y="291.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
+<text x="447.8" y="291.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">12</text>
+<text x="397.88" y="307.5" font-size="12" textLength="57.12" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, min</text>
+<g clip-path="url(#p0)">
+<path d="M55 262.59L71.67 250.87L88.33 240.27L105 231.35L121.67 222.98L138.33 215.73L155 209.59L171.67 204.01L188.33 198.99L205 194.53L221.67 191.18L238.33 187.83L255 184.48L271.67 181.7L288.33 179.46L305 177.79L321.67 175.56L338.33 173.88L355 172.77L371.67 171.65L388.33 170.54L405 169.42L421.67 168.86L438.33 167.75L455 167.19" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M55 262.59L71.67 211.82L88.33 172.77L105 142.08L121.67 118.09L138.33 99.13L155 84.62L171.67 73.46L188.33 64.54L205 57.84L221.67 52.82L238.33 48.36L255 45.01L271.67 42.78L288.33 40.55L305 39.43L321.67 38.31L338.33 37.2L355 36.64L371.67 36.08L388.33 35.52L405 34.97L421.67 34.97L438.33 34.41L455 34.41" fill="none" stroke="#008081" stroke-width="0.9" stroke-linejoin="round" stroke-dasharray="7.5 4.5"/>
+<path d="M55 262.59L71.67 262.38L88.33 261.97L105 261.14L121.67 259.48L138.33 256.15L155 249.72L171.67 237.88L188.33 217.12L205 188.05L221.67 148.6L238.33 109.15L255 80.09L271.67 59.32L288.33 46.87L305 40.64L321.67 38.56L338.33 36.49L355 34.41L371.67 34.41L388.33 34.41L405 34.41L421.67 34.41L438.33 34.41L455 34.41" fill="none" stroke="#256bb1" stroke-width="0.9" stroke-linejoin="round" stroke-dasharray="7.5 3 1.5 3"/>
+</g>
+<text x="407.51" y="161.56" font-size="12" textLength="28.32" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Case</text>
+<text x="261.69" y="33.25" font-size="12" textLength="53.28" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Heat sink</text>
+<text x="110.87" y="252.18" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Fan</text>
+</svg>

@@ -1,0 +1,13 @@
+{
+  "chart": 1,
+  "kind": "calibration",
+  "title": "Caffeine by absorbance at 273 nm",
+  "input": {
+    "amount": {"title": "Concentration", "unit": "mg/L", "values": [0, 2, 4, 8, 12, 16]},
+    "response": {"title": "Absorbance", "values": [0.004, 0.103, 0.211, 0.409, 0.618, 0.815]},
+    "unknowns": [
+      {"name": "Cola", "responses": [0.497, 0.503, 0.499]},
+      {"name": "Tea", "responses": [0.712, 0.705]}
+    ]
+  }
+}

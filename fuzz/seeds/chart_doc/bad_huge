@@ -1,0 +1,1 @@
+{"chart":1,"kind":"lines","input":{"x":{"from":0,"step":1e308,"count":3000},"curves":[{"y":{"from":-1e308,"step":1e305,"count":3000}}]}}

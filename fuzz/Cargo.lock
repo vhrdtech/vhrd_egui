@@ -849,6 +849,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_chart_doc"
+version = "0.82.0"
+dependencies = [
+ "exact_units",
+ "libm",
+ "serde",
+ "serde_json",
+ "ve_chart",
+ "ve_chart_kinds",
+]
+
+[[package]]
 name = "ve_chart_kinds"
 version = "0.82.0"
 dependencies = [
@@ -882,7 +894,9 @@ dependencies = [
  "flate2",
  "libfuzzer-sys",
  "minisign",
+ "serde_json",
  "tempfile",
+ "ve_chart_doc",
  "ve_chart_kinds",
  "ve_release",
  "ve_report",

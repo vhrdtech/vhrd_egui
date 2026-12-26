@@ -1,0 +1,54 @@
+Sixteen seconds of a band at 868 MHz.
+
+strongest level: −56 dBm
+its frequency: 868.25 MHz
+its time: 12.2 s
+middle level: −104 dBm
+moments without a value: 0
+
+Assumed:
+unit: dBm (The unit of the levels)
+time_start: 0 s (When the first row starts)
+colours: from the middle level to the highest
+
+pane 1: Level over Frequency
+  highest: line, 48 rows, x 867.5 MHz to 868.675 MHz, y −102 dBm to −56 dBm
+  mean: line, 48 rows, x 867.5 MHz to 868.675 MHz, y −104.213 dBm to −58.0313 dBm
+pane 2: Time over Frequency
+  levels: cells, 1920 rows, −108 dBm to −56 dBm
+  strongest: points, 1 rows, x 868.25 MHz to 868.25 MHz, y 12.2 s to 12.2 s
+  : names, 1 rows, strongest −56 dBm at 868.25 MHz and 12.2 s
+
+{
+  "facts": [
+    {
+      "name": "strongest level",
+      "value": -56.0,
+      "unit": "dBm",
+      "text": "−56 dBm"
+    },
+    {
+      "name": "its frequency",
+      "value": 868250000.0,
+      "unit": "Hz",
+      "text": "868.25 MHz"
+    },
+    {
+      "name": "its time",
+      "value": 12.200000000000001,
+      "unit": "s",
+      "text": "12.2 s"
+    },
+    {
+      "name": "middle level",
+      "value": -104.0,
+      "unit": "dBm",
+      "text": "−104 dBm"
+    },
+    {
+      "name": "moments without a value",
+      "value": 0.0,
+      "text": "0"
+    }
+  ]
+}

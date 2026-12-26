@@ -1,0 +1,82 @@
+Loop of a step-down converter at 2 A. simulated, 5 V out.
+
+phase margin: 79.9222 °
+crossover frequency: 48.8351 kHz
+gain margin: not read: −180° not reached
+frequency of the gain margin: not read: −180° not reached
+gain passes 0 dB:
+  frequency 48.8351 kHz, gain 0 dB, phase −100.078 °, margin 79.9222 °
+
+Assumed:
+frequency: the column `Frequency (kHz)` of the data
+gain: the column `Gain (dB)` of the data
+phase: the column `Phase (°)` of the data
+phase_given: folded (How the phase is given)
+
+pane 1: Gain over Frequency
+  gain: line, 41 rows, x 100 Hz to 1 MHz, y −42.17 dB to 45.62 dB
+  0 dB: rule, y 0 dB
+  margin: rule, x 48.8351 kHz
+  crossings: points, 1 rows, x 48.8351 kHz to 48.8351 kHz, y 0 dB to 0 dB
+pane 2: Phase over Frequency
+  phase: line, 41 rows, x 100 Hz to 1 MHz, y −171.1° to −64.6°
+  critical phase: rule, y −180°
+  crossings: points, 1 rows, x 48.8351 kHz to 48.8351 kHz, y −100.078° to −100.078°
+  margins: arrows, 1 rows
+  phase margins: names, 2 rows, phase margin 79.9° at 48.8 kHz at 48.8351 kHz and −140.039°, no gain margin: −180° not reached at 10 kHz and −180°
+
+{
+  "facts": [
+    {
+      "name": "phase margin",
+      "value": 79.92222222222222,
+      "unit": "°",
+      "text": "79.9222 °"
+    },
+    {
+      "name": "crossover frequency",
+      "value": 48835.05185694805,
+      "unit": "Hz",
+      "text": "48.8351 kHz"
+    },
+    {
+      "name": "gain margin",
+      "text": "not read: −180° not reached"
+    },
+    {
+      "name": "frequency of the gain margin",
+      "text": "not read: −180° not reached"
+    }
+  ],
+  "tables": [
+    {
+      "name": "gain passes 0 dB",
+      "columns": [
+        {
+          "name": "frequency",
+          "unit": "Hz"
+        },
+        {
+          "name": "gain",
+          "unit": "dB"
+        },
+        {
+          "name": "phase",
+          "unit": "°"
+        },
+        {
+          "name": "margin",
+          "unit": "°"
+        }
+      ],
+      "rows": [
+        [
+          48835.05185694805,
+          0.0,
+          -100.07777777777778,
+          79.92222222222222
+        ]
+      ]
+    }
+  ]
+}

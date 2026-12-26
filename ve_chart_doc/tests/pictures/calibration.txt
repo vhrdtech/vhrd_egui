@@ -1,0 +1,96 @@
+Caffeine by absorbance at 273 nm.
+
+detection limit: 216.805 µg/L
+quantification limit: 656.984 µg/L
+Cola: 9.748 mg/L ± 0.048 mg/L
+Tea: 13.856 mg/L ± 0.063 mg/L
+curve: y = a + b·x
+a: 0.0042 ± 0.0022
+b: 50.83 L/g ± 0.24 L/g
+R²: 0.999909
+degrees of freedom: 4
+points in the fit: 6
+
+Assumed:
+blanks: none; the scatter about the line sets the detection limit
+
+pane 1: Absorbance over Concentration
+  95 % band: band, 257 rows, x 0 g/L to 16 mg/L, y −0.0018626 to 0.810344
+  y = a + b·x: line, 257 rows, x 0 g/L to 16 mg/L, y 0.00417895 to 0.817484
+  detection limit: rule, x 216.805 µg/L
+  : line, 3 rows, x 0 g/L to 9.74764 mg/L, y 0.004 to 0.499667
+  Cola: 9.748 mg/L ± 0.048 mg/L: points, 1 rows, x 9.74764 mg/L to 9.74764 mg/L, y 0.499667 to 0.499667
+  : line, 3 rows, x 0 g/L to 13.856 mg/L, y 0.004 to 0.7085
+  Tea: 13.856 mg/L ± 0.063 mg/L: points, 1 rows, x 13.856 mg/L to 13.856 mg/L, y 0.7085 to 0.7085
+  standards: points, 6 rows, x 0 g/L to 16 mg/L, y 0.004 to 0.815
+pane 2: Residual over Concentration
+  : rule, y 0
+  residuals: points, 6 rows, x 0 g/L to 16 mg/L, y −0.00284211 to 0.00384211
+note: y = a + b·x: a = 0.0042 ± 0.0022, b = 50.83 L/g ± 0.24 L/g
+note: standard deviation about the curve 0.00333956, R² = 0.99991; errors taken from the scatter
+note: detection limit 217 µg/L (3.3·s/b), quantification limit 657 µg/L (10·s/b)
+note: Cola: 9.748 mg/L ± 0.048 mg/L, 95 % within ± 134 µg/L
+note: Tea: 13.856 mg/L ± 0.063 mg/L, 95 % within ± 174 µg/L
+
+{
+  "facts": [
+    {
+      "name": "detection limit",
+      "value": 0.00021680486215657442,
+      "unit": "g/L",
+      "text": "216.805 µg/L"
+    },
+    {
+      "name": "quantification limit",
+      "value": 0.0006569844307774983,
+      "unit": "g/L",
+      "text": "656.984 µg/L"
+    },
+    {
+      "name": "Cola",
+      "value": 0.009747635811417132,
+      "error": 0.00004826641651377936,
+      "unit": "g/L",
+      "text": "9.748 mg/L ± 0.048 mg/L"
+    },
+    {
+      "name": "Tea",
+      "value": 0.013855974321805756,
+      "error": 0.00006281190902568631,
+      "unit": "g/L",
+      "text": "13.856 mg/L ± 0.063 mg/L"
+    },
+    {
+      "name": "curve",
+      "text": "y = a + b·x"
+    },
+    {
+      "name": "a",
+      "value": 0.004178947368421058,
+      "error": 0.002176000210471997,
+      "text": "0.0042 ± 0.0022"
+    },
+    {
+      "name": "b",
+      "value": 50.83157894736842,
+      "error": 0.24227682708387244,
+      "unit": "1/(g/L)",
+      "text": "50.83 L/g ± 0.24 L/g"
+    },
+    {
+      "name": "R²",
+      "value": 0.9999091390896586,
+      "text": "0.999909"
+    },
+    {
+      "name": "degrees of freedom",
+      "value": 4.0,
+      "text": "4"
+    },
+    {
+      "name": "points in the fit",
+      "value": 6.0,
+      "text": "6"
+    }
+  ]
+}

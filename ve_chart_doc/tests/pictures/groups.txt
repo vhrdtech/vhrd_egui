@@ -1,0 +1,86 @@
+Three solders, eight joints each.
+
+groups:
+  name Alloy A, values 8, missing 0, mean 38.6625 MPa, its error 638.899 kPa, deviation 1.80708 MPa, median 38.6 MPa
+  name Alloy B, values 8, missing 0, mean 44.35 MPa, its error 650 kPa, deviation 1.83848 MPa, median 44.6 MPa
+  name Alloy C, values 8, missing 0, mean 36.375 MPa, its error 553.802 kPa, deviation 1.56639 MPa, median 36.3 MPa
+
+Assumed:
+groups: every column of the data is a group
+
+pane 1: Shear strength over 
+  middle half: outline, 4 rows, x Alloy A, n = 8 to Alloy A, n = 8, y 37.5 MPa to 40.35 MPa
+  middle half: outline, 4 rows, x Alloy B, n = 8 to Alloy B, n = 8, y 43.6 MPa to 45.425 MPa
+  middle half: outline, 4 rows, x Alloy C, n = 8 to Alloy C, n = 8, y 35.125 MPa to 37.425 MPa
+  whiskers: line, 35 rows, x Alloy A, n = 8 to Alloy C, n = 8, y 34.5 MPa to 46.9 MPa
+  median: line, 8 rows, x Alloy A, n = 8 to Alloy C, n = 8, y 36.3 MPa to 44.6 MPa
+  values: points, 24 rows, x Alloy A, n = 8 to Alloy C, n = 8, y 34.5 MPa to 46.9 MPa
+note: Alloy A: median 38.6 MPa, mean 38.66 MPa ± 0.64 MPa, standard deviation 1.81 MPa
+note: Alloy B: median 44.6 MPa, mean 44.35 MPa ± 0.65 MPa, standard deviation 1.84 MPa
+note: Alloy C: median 36.3 MPa, mean 36.38 MPa ± 0.55 MPa, standard deviation 1.57 MPa
+note: A box holds the middle half of the values, its line is the median. Whiskers reach to the last value within 1.5 heights of the box.
+
+{
+  "facts": [],
+  "tables": [
+    {
+      "name": "groups",
+      "columns": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "values"
+        },
+        {
+          "name": "missing"
+        },
+        {
+          "name": "mean",
+          "unit": "Pa"
+        },
+        {
+          "name": "its error",
+          "unit": "Pa"
+        },
+        {
+          "name": "deviation",
+          "unit": "Pa"
+        },
+        {
+          "name": "median",
+          "unit": "Pa"
+        }
+      ],
+      "rows": [
+        [
+          "Alloy A",
+          8.0,
+          0.0,
+          38662500.0,
+          638899.0251093785,
+          1807079.3325932634,
+          38600000.0
+        ],
+        [
+          "Alloy B",
+          8.0,
+          0.0,
+          44350000.0,
+          649999.9999999999,
+          1838477.6310850235,
+          44600000.0
+        ],
+        [
+          "Alloy C",
+          8.0,
+          0.0,
+          36375000.0,
+          553801.7953848006,
+          1566388.0197995096,
+          36300000.0
+        ]
+      ]
+    }
+  ]
+}

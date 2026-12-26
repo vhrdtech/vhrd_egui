@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_chart_doc`: a chart as a JSON document: 26 kinds, units, CSV, what was read, a look for paper (CHART-10).
+- `ve_chart_doc`: SVG, and PNG and PDF in pure Rust with the feature `print` (CHART-10).
+- `ve_chart::Svg`: size in millimetres, thinner lines, fonts, and a picture without its texts (CHART-10).
 - `ve_chart_kinds::protocol`: ladders of messages, answer times with percentiles, bus load by address or message id (CHART-9).
 - `ve_chart_kinds::radio`: a waterfall under its mean, highest and chosen spectrum (CHART-9).
 - `ve_chart_kinds::science`: boxes with points, distributions, optical and mass spectra, chromatograms, voltammograms, cell impedance and diffraction (CHART-8).

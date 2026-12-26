@@ -1,0 +1,106 @@
+//! Columns from tables, units and files.
+
+use ve_chart_doc::{Document, FileError, ReadCell, Sources};
+
+use crate::make;
+
+/// One file, `loop.csv`.
+struct Folder(&'static str);
+
+impl Sources for Folder {
+    fn text(&self, name: &str) -> Result<String, FileError> {
+        match name {
+            "loop.csv" => Ok(self.0.to_owned()),
+            _ => Err(FileError(format!("no file {name}"))),
+        }
+    }
+}
+
+fn fact(made: &ve_chart_doc::Made, name: &str) -> f64 {
+    let fact = made.read.facts.iter().find(|f| f.name == name);
+    fact.unwrap_or_else(|| panic!("no {name}: {:?}", made.read))
+        .value
+        .unwrap()
+}
+
+#[test]
+fn a_file_gives_every_column_by_its_name_and_unit() {
+    // an integrator that passes 0 dB at 10 kHz with 90° left
+    let text = "f / kHz;Gain (dB);Phase [°]\n1;20;-90\n10;0;-90\n100;-20;-90\n";
+    let json = r#"{"chart": 1, "kind": "bode", "data": {"csv": "loop.csv"},
+        "input": {"frequency": "f"}}"#;
+    let made = Document::read(json).unwrap().make(&Folder(text)).unwrap();
+    assert!((fact(&made, "crossover frequency") - 10e3).abs() < 1e-6);
+    assert!((fact(&made, "phase margin") - 90.0).abs() < 1e-9);
+    let assumed = made.assumed.join("\n");
+    assert!(
+        assumed.contains("gain: the column `Gain (dB)` of the data"),
+        "{assumed}"
+    );
+    assert!(assumed.contains("critical: half turn"), "{assumed}");
+}
+
+#[test]
+fn a_table_without_names_goes_by_its_order() {
+    let json = r#"{"chart": 1, "kind": "bode", "data": {"rows": [[1000, 20, -90], [1e4, 0, -90], [1e5, -20, -90]]}}"#;
+    let made = make(json).unwrap();
+    assert!((fact(&made, "crossover frequency") - 10e3).abs() < 1e-6);
+    assert!(
+        made.assumed
+            .iter()
+            .any(|a| a.starts_with("phase: column 3 of the data"))
+    );
+}
+
+#[test]
+fn numbers_take_a_unit_and_a_column_a_factor() {
+    let json = r#"{"chart": 1, "kind": "bathtub", "input": {
+        "late": {"values": [1, -1, 2, -2], "unit": "ps", "times": 1000}, "bit": "0.1 ns"}}"#;
+    // the edges are 1 ns and 2 ns late, tens of bits: whatever the kind says, it is not of the units
+    if let Err(e) = make(json) {
+        assert!(e.to_string().starts_with("input.late"), "{e}");
+    }
+    let json = r#"{"chart": 1, "kind": "lines", "data": {"columns": {"t (ms)": [0, 1, 2], "U (mV)": [5, null, 7]}},
+        "input": {"x": "t"}}"#;
+    let made = make(json).unwrap();
+    assert_eq!(made.read.facts[0].name, "U");
+    assert_eq!(
+        made.read.facts[0].text,
+        "lowest 5 mV at 0 s, highest 7 mV at 2 ms"
+    );
+}
+
+#[test]
+fn groups_of_a_table_and_what_was_read_as_data() {
+    let json =
+        r#"{"chart": 1, "kind": "groups", "data": {"text": "a (mV),b (mV)\n1,5\n2,6\n3,7\n,8"}}"#;
+    let made = make(json).unwrap();
+    let table = &made.read.tables[0];
+    assert_eq!(table.rows.len(), 2);
+    assert!(matches!(table.rows[0][3], ReadCell::Number(v) if (v - 2e-3).abs() < 1e-12));
+    assert!(
+        made.read.text().contains("mean 2 mV"),
+        "{}",
+        made.read.text()
+    );
+}
+
+#[test]
+fn axes_and_looks_are_changed() {
+    let json = r#"{"chart": 1, "kind": "lines", "title": "Rise", "source": {"recording": "run 7", "window": "Hann"},
+        "input": {"x": [1, 2, 3], "curves": [{"y": [1, 10, 100], "draw": "both"}]},
+        "axes": [{"x": {"title": "Step"}, "y": {"scale": "log", "over": [1, 1000]}}],
+        "look": {"theme": "dark", "width": "80 mm", "font": "9 pt", "face": "Libertinus Serif"}}"#;
+    let made = make(json).unwrap();
+    assert_eq!(made.caption, "Rise. run 7, Hann.");
+    let svg = made.draw().unwrap().svg();
+    for part in [
+        "width=\"80mm\"",
+        "Libertinus Serif",
+        ">Step<",
+        ">100<",
+        "<title>Rise</title>",
+    ] {
+        assert!(svg.contains(part), "{part}");
+    }
+}

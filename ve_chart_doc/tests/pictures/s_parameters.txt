@@ -1,0 +1,115 @@
+Low-pass filter of 1 GHz.
+
+curves:
+  name S21, lowest −41.9379 dB, at 5 GHz, highest 1.6403·10⁻⁴ dB, at 62.95 MHz, rows without a delay 0
+  name S11, lowest −78.0601 dB, at 50 MHz, highest −1.43797·10⁻⁴ dB, at 4.456 GHz, rows without a delay 0
+markers:
+  curve S21, frequency 1 GHz, level −3.01429 dB, phase −134.985 °, group delay 394.884 ps
+  curve S11, frequency 1 GHz, level −3.01577 dB, phase 135.017 °, group delay 394.924 ps
+
+Assumed:
+views: ["magnitude","phase"] (The panes from the top down)
+
+pane 1: Magnitude over Frequency
+  1 GHz: rule, x 1 GHz
+  S21: line, 41 rows, x 50 MHz to 5 GHz, y −41.9379 dB to 1.6403·10⁻⁴ dB
+  S11: line, 41 rows, x 50 MHz to 5 GHz, y −78.0601 dB to −1.43797·10⁻⁴ dB
+  markers: points, 2 rows, x 1 GHz to 1 GHz, y −3.01577 dB to −3.01429 dB
+  : names, 2 rows, S21 −3.01 dB at 1 GHz and −3.01429 dB, S11 −3.02 dB at 1 GHz and −3.01577 dB
+pane 2: Phase over Frequency
+  1 GHz: rule, x 1 GHz
+  S21: line, 44 rows, x 50 MHz to 5 GHz, y −180° to 180°
+  S11: line, 44 rows, x 50 MHz to 5 GHz, y −180° to 180°
+  markers: points, 2 rows, x 1 GHz to 1 GHz, y −134.985° to 135.017°
+  : names, 2 rows, S21 −135 ° at 1 GHz and −134.985°, S11 135 ° at 1 GHz and 135.017°
+
+{
+  "facts": [],
+  "tables": [
+    {
+      "name": "curves",
+      "columns": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "lowest",
+          "unit": "dB"
+        },
+        {
+          "name": "at",
+          "unit": "Hz"
+        },
+        {
+          "name": "highest",
+          "unit": "dB"
+        },
+        {
+          "name": "at",
+          "unit": "Hz"
+        },
+        {
+          "name": "rows without a delay"
+        }
+      ],
+      "rows": [
+        [
+          "S21",
+          -41.93792232058669,
+          5000000000.0,
+          0.0001640299281293384,
+          62950000.0,
+          0.0
+        ],
+        [
+          "S11",
+          -78.06010169551917,
+          50000000.0,
+          -0.00014379728353501768,
+          4456000000.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "markers",
+      "columns": [
+        {
+          "name": "curve"
+        },
+        {
+          "name": "frequency",
+          "unit": "Hz"
+        },
+        {
+          "name": "level",
+          "unit": "dB"
+        },
+        {
+          "name": "phase",
+          "unit": "°"
+        },
+        {
+          "name": "group delay",
+          "unit": "s"
+        }
+      ],
+      "rows": [
+        [
+          "S21",
+          1000000000.0,
+          -3.014286337230334,
+          -134.98527397804324,
+          3.9488367703792184e-10
+        ],
+        [
+          "S11",
+          1000000000.0,
+          -3.015768295704859,
+          135.01704869187728,
+          3.949241507522065e-10
+        ]
+      ]
+    }
+  ]
+}

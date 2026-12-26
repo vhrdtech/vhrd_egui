@@ -1,0 +1,70 @@
+Clock of 100 MHz with a slow wander.
+
+period: 9.999974 ns ± 0.000068 ns
+error, root mean square: 23.9 ps ± 1.6 ps
+error, peak to peak: 109.898 ps
+period jitter, root mean square: 18 ps ± 1 ps
+cycle to cycle jitter, root mean square: 31.3 ps ± 2.1 ps
+runs of edges between pauses: 1
+periods without an edge: 0
+
+Assumed:
+period: one edge a period, as a clock has
+pause: 64 (After more than this many periods without an edge the clock starts anew)
+show: error (What the chart shows)
+
+pane 1: Edge later than its place over Time
+  rms: region
+  Edge later than its place: line, 200 rows, x 3.8984 ps to 1.98997 µs, y −65.2819 ps to 44.6159 ps
+  read: names, 1 rows, rms 23.9 ps ± 1.6 ps at 994.987 ns and 57.8037 ps
+pane 2: Edge later than its place over Count
+  histogram: bars, 8 rows, x −65.2819 ps to 44.6159 ps, y 1 to 43
+
+{
+  "facts": [
+    {
+      "name": "period",
+      "value": 9.999974142802072e-9,
+      "error": 6.836969695595579e-14,
+      "unit": "s",
+      "text": "9.999974 ns ± 0.000068 ns"
+    },
+    {
+      "name": "error, root mean square",
+      "value": 2.3894884354497983e-11,
+      "error": 1.5689214926243243e-12,
+      "unit": "s",
+      "text": "23.9 ps ± 1.6 ps"
+    },
+    {
+      "name": "error, peak to peak",
+      "value": 1.098978618237465e-10,
+      "unit": "s",
+      "text": "109.898 ps"
+    },
+    {
+      "name": "period jitter, root mean square",
+      "value": 1.8134994264377293e-11,
+      "error": 1.0129547889878794e-12,
+      "unit": "s",
+      "text": "18 ps ± 1 ps"
+    },
+    {
+      "name": "cycle to cycle jitter, root mean square",
+      "value": 3.12896341031793e-11,
+      "error": 2.120461870482598e-12,
+      "unit": "s",
+      "text": "31.3 ps ± 2.1 ps"
+    },
+    {
+      "name": "runs of edges between pauses",
+      "value": 1.0,
+      "text": "1"
+    },
+    {
+      "name": "periods without an edge",
+      "value": 0.0,
+      "text": "0"
+    }
+  ]
+}

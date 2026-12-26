@@ -1,0 +1,61 @@
+Output after its set point rose.
+
+rise time: 11.3199 µs
+overshoot: 20.4142 %
+settling time: 60.572 µs
+level before, with its noise: 3.3002 V ± 0.0011 V
+level after, with its noise: 5.0000 V ± 0.0024 V
+
+Assumed:
+from: the mean before the start, or of the first tenth
+to: the mean of the last tenth
+band: 0.02 (How far a settled value may be from its last level, as a part of the step)
+rise: [0.1,0.9] (Between which parts of the step the rise time is)
+
+pane 1: Output voltage over Time
+  band: region
+  level: rule, y 3.3002 V
+  level: rule, y 5 V
+  moment: rule, x 0 s
+  moment: rule, x 60.572 µs
+  Output voltage: line, 100 rows, x −20 µs to 178 µs, y 3.298 V to 5.347 V
+  rise: points, 2 rows, x 3.44026 µs to 14.7602 µs, y 3.47018 V to 4.83002 V
+  overshoot: arrows, 1 rows
+  measures: names, 3 rows, rise 11.3 µs (10 to 90 %) at 9.10023 µs and 4.1501 V, overshoot 20.4 % at 26 µs and 5.347 V, settled to ±2 % after 60.6 µs at 60.572 µs and 4.1501 V
+
+{
+  "facts": [
+    {
+      "name": "rise time",
+      "value": 0.000011319938562091508,
+      "unit": "s",
+      "text": "11.3199 µs"
+    },
+    {
+      "name": "overshoot",
+      "value": 20.414166372514497,
+      "unit": "%",
+      "text": "20.4142 %"
+    },
+    {
+      "name": "settling time",
+      "value": 0.0000605719999999999,
+      "unit": "s",
+      "text": "60.572 µs"
+    },
+    {
+      "name": "level before, with its noise",
+      "value": 3.3001999999999994,
+      "error": 0.001072380529476429,
+      "unit": "V",
+      "text": "3.3002 V ± 0.0011 V"
+    },
+    {
+      "name": "level after, with its noise",
+      "value": 4.999999999999999,
+      "error": 0.0023889627157288253,
+      "unit": "V",
+      "text": "5.0000 V ± 0.0024 V"
+    }
+  ]
+}

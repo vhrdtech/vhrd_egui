@@ -1,0 +1,99 @@
+A check source of Cs-137, ten minutes.
+
+net area of Cs-137 at 661.7 keV: 14 710 counts ± 150 counts
+net area of K-40 at 1 460.8 keV: 3871 counts ± 74 counts
+all counts: 73 141 counts
+part of the time that the detector was dead: 1.96078 %
+shapes of the lines:
+  name Cs-137, energy 661.825 keV, its error 0.193696 keV, width 46.5207 keV, area 14 750.7 counts, chance fits worse, probability 0.585925
+  name K-40, energy 1 460.75 keV, its error 0.548562 keV, width 69.3073 keV, area 3 917.1 counts, chance fits worse, probability 0.687831
+
+Assumed:
+scale: root (The axis of the counts)
+
+pane 1: Counts per channel over Energy
+  net area of Cs-137: band, 96 rows, x 589.5 keV to 733.5 keV, y 51.4651 to 76.2016
+  net area of K-40: band, 138 rows, x 1 357.5 keV to 1 564.5 keV, y 7.20652 to 12.0978
+  counts: line, 1120 rows, x −1.5 keV to 1 678.5 keV, y 2 to 1 017
+  : names, 2 rows, Cs-137 661.7 keV at 661.7 keV and 1 017, K-40 1460.8 keV at 1 460.8 keV and 182
+note: Cs-137 661.7 keV: 14 710 ± 150 counts over a background of 3060 ± 70; at 661.82 keV ± 0.19 keV, 46.5 keV ± 0.4 keV wide at half height
+note: K-40 1460.8 keV: 3871 ± 74 counts over a background of 666 ± 32; at 1460.75 keV ± 0.55 keV, 69.3 keV ± 1.1 keV wide at half height
+note: the detector was dead for 1.96 % of the time
+
+{
+  "facts": [
+    {
+      "name": "net area of Cs-137 at 661.7 keV",
+      "value": 14711.0,
+      "error": 150.59017232210076,
+      "unit": "counts",
+      "text": "14 710 counts ± 150 counts"
+    },
+    {
+      "name": "net area of K-40 at 1 460.8 keV",
+      "value": 3871.0,
+      "error": 74.4043009509531,
+      "unit": "counts",
+      "text": "3871 counts ± 74 counts"
+    },
+    {
+      "name": "all counts",
+      "value": 73141.0,
+      "unit": "counts",
+      "text": "73 141 counts"
+    },
+    {
+      "name": "part of the time that the detector was dead",
+      "value": 1.9607843137254943,
+      "unit": "%",
+      "text": "1.96078 %"
+    }
+  ],
+  "tables": [
+    {
+      "name": "shapes of the lines",
+      "columns": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "energy",
+          "unit": "keV"
+        },
+        {
+          "name": "its error",
+          "unit": "keV"
+        },
+        {
+          "name": "width",
+          "unit": "keV"
+        },
+        {
+          "name": "area",
+          "unit": "counts"
+        },
+        {
+          "name": "chance fits worse, probability"
+        }
+      ],
+      "rows": [
+        [
+          "Cs-137",
+          661.8247372423551,
+          0.19369597315080744,
+          46.52073270235757,
+          14750.719083548194,
+          0.5859246127034011
+        ],
+        [
+          "K-40",
+          1460.746815278557,
+          0.548561922536122,
+          69.3073384911087,
+          3917.1000186761007,
+          0.6878306301319886
+        ]
+      ]
+    }
+  ]
+}

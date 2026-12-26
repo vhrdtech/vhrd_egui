@@ -1,0 +1,62 @@
+Edges of a link of 10 Gb/s.
+
+target, share of wrong bits: 10⁻¹²
+counted down to, share of wrong bits: 3.33333·10⁻⁴
+open at the target: 73.8 ps ± 1.3 ps
+jitter at the target: 26.2 ps ± 1.3 ps
+random jitter, deviation: 1.44 ps ± 0.12 ps
+bounded jitter of the model: 6.57 ps ± 0.39 ps
+
+Assumed:
+edges_a_bit: 0.5 (How often a bit ends with an edge)
+target: 1e-12 (The share of wrong bits that the margin is asked for)
+
+pane 1: Share of wrong bits over Sampled at
+  counted: line, 750 rows, x 0.00131 UI to 0.0791 UI, y 3.33333·10⁻⁴ to 0.25
+  counted: line, 750 rows, x 0.9145 UI to 1.00129 UI, y 3.33333·10⁻⁴ to 0.25
+  fitted, dual-Dirac: line, 120 rows, x 0.0513509 UI to 0.135848 UI, y 10⁻¹³ to 0.025
+  fitted, dual-Dirac: line, 120 rows, x 0.864318 UI to 0.948815 UI, y 10·10⁻¹⁴ to 0.025
+  0.738 UI ± 0.013 UI open at 10⁻¹²: rule, y 10⁻¹²
+
+{
+  "facts": [
+    {
+      "name": "target, share of wrong bits",
+      "value": 1e-12,
+      "text": "10⁻¹²"
+    },
+    {
+      "name": "counted down to, share of wrong bits",
+      "value": 0.0003333333333333333,
+      "text": "3.33333·10⁻⁴"
+    },
+    {
+      "name": "open at the target",
+      "value": 7.377430317843024e-11,
+      "error": 1.2716464323303355e-12,
+      "unit": "s",
+      "text": "73.8 ps ± 1.3 ps"
+    },
+    {
+      "name": "jitter at the target",
+      "value": 2.6225696821569762e-11,
+      "error": 1.2716464323303355e-12,
+      "unit": "s",
+      "text": "26.2 ps ± 1.3 ps"
+    },
+    {
+      "name": "random jitter, deviation",
+      "value": 1.4371197936859651e-12,
+      "error": 1.2016304956189955e-13,
+      "unit": "s",
+      "text": "1.44 ps ± 0.12 ps"
+    },
+    {
+      "name": "bounded jitter of the model",
+      "value": 6.5700721607806265e-12,
+      "error": 3.905423264398678e-13,
+      "unit": "s",
+      "text": "6.57 ps ± 0.39 ps"
+    }
+  ]
+}
