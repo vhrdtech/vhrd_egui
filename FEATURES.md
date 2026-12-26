@@ -4013,6 +4013,7 @@ draws what the app passes and hands back what the person asked for; none talks t
     the person wants; the value changes when the device answers.
   - `Kind`: one colour (THM-60), one sign and one name per kind of value. `link` lights up everything about one value.
   - With the pointer on an item of a `Choice` the whole control is lit, also while it takes no click, so nothing flickers.
+  - A sample of a `Lane` that is not a number leaves its place empty.
   - Tab, Enter and the arrow keys work every control; names, values and reasons reach a screen reader.
   - Smaller forms of a panel: `PanelLine`, 28 points with the one control used most (when the room gets short the second
     fact goes, then the lane, then the name), and `Strip`, 64 points for a narrow edge.

@@ -548,3 +548,27 @@ fn the_light_of_linked_choices_does_not_change_while_a_request_is_on_its_way() {
     h.run_steps(3);
     assert_eq!(grounds(&h), 2, "as before");
 }
+
+#[test]
+fn a_trace_is_not_drawn_where_it_has_no_value() {
+    let samples = [f32::NAN, f32::NAN, f32::NAN, 0.5, 0.6];
+    let h = harness::<()>(State::Ready, move |ui, _| {
+        let lane = Lane::new("Current", "").trace(Kind::Current, &samples, 1.0);
+        ui.add(lane.size(vec2(200.0, 40.0)));
+        None
+    });
+    let lane = h.get_by_label("Current").rect();
+    let shapes = h.output().shapes.iter();
+    let traces: Vec<_> = shapes
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Path(path) => Some(path.visual_bounding_rect()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(traces.len(), 1, "one line");
+    assert!(
+        traces[0].left() > lane.center().x,
+        "{:?} in {lane:?}",
+        traces[0]
+    );
+}
