@@ -16,6 +16,8 @@ workspace = true
 ve_chart.workspace = true
 
 [dev-dependencies]
+egui.workspace = true
+ve_chart_ui.workspace = true
 ve_alloc_count.workspace = true
 
 [[test]]

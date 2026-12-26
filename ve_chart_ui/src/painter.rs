@@ -11,7 +11,7 @@ use egui::{
 use ve_chart::{Form, Measure, Palette, Part, Run, Scene, Text};
 
 use crate::colours::paint;
-use crate::pencil::{Pencil, Tools};
+use crate::pencil::{Pencil, Tools, empty};
 
 /// How strong the layers are that are not looked at while another is.
 const DIMMED: f32 = 0.25;
@@ -36,8 +36,8 @@ impl Measure for Fonts<'_> {
 pub struct Paint<'a> {
     /// The colours, of [`palette`](crate::palette()) mostly.
     pub palette: &'a Palette,
-    /// The layer that stands out, by its pane and its number.
-    pub lit: Option<[usize; 2]>,
+    /// The layers that stand out, by their pane and their number; none for all alike.
+    pub lit: &'a [[usize; 2]],
 }
 
 /// Paints scenes. It keeps its triangles, texts and pictures from frame to frame, so a warm frame allocates nothing.
@@ -107,9 +107,9 @@ impl ChartPainter {
             let pane = scene.panes().get(shape.pane);
             let clip = pane.filter(|_| matches!(shape.part, Part::Layer(_)));
             let clip = clip.map(|p| screen(&p.rect, origin));
-            let strength = match (how.lit, shape.part) {
-                (Some(lit), Part::Layer(l) | Part::Name(l) | Part::Gap(l) | Part::Outside(l))
-                    if lit != [shape.pane, l] =>
+            let strength = match shape.part {
+                Part::Layer(l) | Part::Name(l) | Part::Gap(l) | Part::Outside(l)
+                    if !how.lit.is_empty() && !how.lit.contains(&[shape.pane, l]) =>
                 {
                     DIMMED
                 }
@@ -220,7 +220,7 @@ impl ChartPainter {
             match self.meshes.get_mut(at) {
                 // egui is done with the last frame's mesh, so its memory is free again
                 Some(kept) => match Arc::get_mut(kept) {
-                    Some(mesh) => mesh.clear(),
+                    Some(mesh) => empty(mesh),
                     None => *kept = Arc::default(),
                 },
                 None => self.meshes.push(Arc::default()),

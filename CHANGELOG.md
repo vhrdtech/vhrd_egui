@@ -186,6 +186,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart`: a name keeps off upright bars as narrow as its letters are high (CHART-4).
 - `ve_chart`: values past all places, tiny second axes and thousands of names no longer panic, hang or slow a frame (CHART-1).
 - `ve_chart`: a dense line has no notch beside a steep peak; a missing first value draws no stray line (CHART-1).
 - `ve_chart`: `check` takes one name as enough for an axis of names (CHART-1).

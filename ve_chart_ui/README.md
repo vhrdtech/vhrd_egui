@@ -57,8 +57,8 @@ The wheel keys are a setting, `Gestures`: an app gives a chart the keys of its o
 ## What an app does
 
 - `ChartView::show_with` changes a card before it shows: more rows, what a click does.
-- `ChartResponse` says what is read, what was clicked and which box was drawn. The chart itself only shows.
-- `ChartView::link_x` marks a moment that is pointed at elsewhere; `ChartResponse::reading` is the way back.
+- `ChartResponse` tells the mark under the pointer, the click and the box. The chart itself only shows.
+- `ChartView::link_x` marks a moment that another view points at; `ChartResponse::reading` is the way back.
 - `ChartView::highlight` lets one layer stand out.
 - `ChartView::to_svg` gives the picture as it is shown, for paper or a report.
 - `ChartPainter` alone paints a `Scene`, for a widget of another kind.

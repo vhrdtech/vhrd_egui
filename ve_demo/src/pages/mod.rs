@@ -5,6 +5,7 @@ pub mod backdrop;
 pub mod bits;
 pub mod bottom_bar;
 pub mod calls;
+pub mod chart;
 pub mod dash;
 pub mod device;
 pub mod diagram;
@@ -169,6 +170,8 @@ pub enum Key {
     Device,
     /// ve_graph: an agent graph on the force-directed layout.
     Graph,
+    /// ve_chart_ui: the charts of a bench.
+    Chart,
     /// ve_diagram: a bench's supplies, layered from left to right.
     Diagram,
     /// ve_terminal and ve_pty: a recorded screen and a shell.
@@ -340,6 +343,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::GRAPH,
     ),
     page(
+        "chart",
+        "ve_chart_ui",
+        "Charts",
+        "Lines, a histogram, a Smith chart, a fit, a million samples and a heat map: card, zoom, pins, keyboard, SVG",
+        ph::CHART_LINE,
+    ),
+    page(
         "diagram",
         "ve_diagram",
         "Layered diagram",
@@ -387,7 +397,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -408,6 +418,7 @@ impl Key {
         Self::Bits,
         Self::Device,
         Self::Graph,
+        Self::Chart,
         Self::Diagram,
         Self::Terminal,
         Self::Report,
@@ -458,6 +469,7 @@ impl Key {
             Self::Bits => Box::new(bits::Demo::new()),
             Self::Device => Box::new(device::Page),
             Self::Graph => Box::new(graph::Page::new()),
+            Self::Chart => Box::new(chart::Page::default()),
             Self::Diagram => Box::new(diagram::Page::default()),
             Self::Terminal => Box::new(terminal::Page::default()),
             Self::Report => Box::new(report::Page::default()),

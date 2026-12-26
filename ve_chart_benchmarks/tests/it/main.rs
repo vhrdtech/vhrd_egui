@@ -22,6 +22,24 @@ fn a_warm_frame_allocates_nothing_and_follows_its_pixels() {
         for _ in 0..2 {
             layout.update(&chart, &canvas).unwrap();
         }
+        let ctx = egui::Context::default();
+        let colours = ve_chart::Palette::DARK;
+        let mut painter = ve_chart_ui::ChartPainter::default();
+        let mut on_paint = 0;
+        // the fonts are there from the first pass on
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let paint = ve_chart_ui::Paint {
+                palette: &colours,
+                lit: &[],
+            };
+            let mut build = || painter.build(ui.ctx(), layout.scene(), paint, egui::Pos2::ZERO);
+            (0..2).for_each(|_| build());
+            let before = thread_allocs();
+            build();
+            on_paint = thread_allocs() - before;
+        });
+        out.textures_delta.clear();
+        assert_eq!(on_paint, 0, "{name} painted");
         let before = thread_allocs();
         layout.update(&chart, &canvas).unwrap();
         hit(&chart, layout.scene(), [900.0, 300.0], 12.0);

@@ -1,5 +1,5 @@
 //! Headless UI tests of the demo's pages through egui_kittest, each driven like a person. They test the crates
-//! the pages show off: ve_basics' calls, ve_bits, ve_diagram, ve_frame, ve_graph, ve_settle (with ve_frame's widgets),
+//! the pages show off: ve_basics' calls, ve_bits, ve_chart_ui, ve_diagram, ve_frame, ve_graph, ve_settle (with ve_frame's widgets),
 //! ve_spacemouse's pie menu and the puck the pages share. `host.rs` puts the whole app into the harness.
 //! `cli.rs` runs the binary for its command line.
 //!
@@ -9,6 +9,7 @@
 mod app;
 mod bits;
 mod calls;
+mod chart;
 mod cli;
 mod device;
 mod diagram;

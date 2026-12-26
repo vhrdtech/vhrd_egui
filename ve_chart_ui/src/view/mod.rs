@@ -80,6 +80,8 @@ pub struct ChartView {
     pins: Vec<Hit>,
     link_x: Option<f64>,
     lit: Option<[usize; 2]>,
+    /// That layer, and those of its pane that go by its name.
+    all_lit: Vec<[usize; 2]>,
     has_moved: bool,
 }
 
@@ -132,6 +134,7 @@ impl ChartView {
             pins: Vec::new(),
             link_x: None,
             lit: None,
+            all_lit: Vec::new(),
             has_moved: false,
         }
     }
@@ -184,7 +187,8 @@ impl ChartView {
         self.link_x = x;
     }
 
-    /// Lets a layer stand out, by its pane and its number; `None` for all alike.
+    /// Lets a layer stand out, by its pane and its number, with those of its name: a line and its points. `None` for all
+    /// alike.
     pub fn highlight(&mut self, layer: Option<[usize; 2]>) {
         self.lit = layer;
     }
@@ -245,9 +249,10 @@ impl ChartView {
             ui.put(rect.shrink(8.0), egui::Label::new(problem(error)));
         } else {
             self.settle(ui, &response, frame);
+            self.light(chart);
             let how = Paint {
                 palette: &colours,
-                lit: self.lit,
+                lit: &self.all_lit,
             };
             self.painter
                 .build(ui.ctx(), self.layout.scene(), how, rect.min);
@@ -273,6 +278,21 @@ impl ChartView {
             error,
             response,
         }
+    }
+
+    /// Which layers stand out.
+    fn light(&mut self, chart: &Chart) {
+        self.all_lit.clear();
+        let Some([pane, layer]) = self.lit else {
+            return;
+        };
+        let layers = chart.panes.get(pane).map_or(&[][..], |p| &p.layers);
+        let Some(name) = layers.get(layer).map(|l| &l.name) else {
+            return;
+        };
+        let is_it = |i: usize| i == layer || (!name.is_empty() && layers[i].name == *name);
+        let all = (0..layers.len()).filter(|i| is_it(*i));
+        self.all_lit.extend(all.map(|i| [pane, i]));
     }
 
     /// The title and the buttons.

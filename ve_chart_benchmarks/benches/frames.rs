@@ -1,12 +1,14 @@
-//! The time of a warm frame of 10 million points, and of a hit test in it, against the budget of 1 ms.
+//! The time of a warm frame of 10 million points, of its shapes for egui and of a hit test in it, against the budget of 1 ms.
 //!
 //! `cargo bench -p ve_chart_benchmarks`
 
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use ve_chart::{Layout, Words, hit};
+use egui::{Context, Pos2, RawInput};
+use ve_chart::{Layout, Palette, Words, hit};
 use ve_chart_benchmarks::{canvas, charts};
+use ve_chart_ui::{ChartPainter, Paint};
 
 const POINTS: usize = 10_000_000;
 const WARM: usize = 5;
@@ -49,9 +51,23 @@ fn main() {
         let [find, _] = times(|| {
             black_box(hit(chart, scene, black_box([w * 0.6, h * 0.45]), 12.0));
         });
-        let verdict = if frame <= BUDGET { "within" } else { "OVER" };
+        let mut paint = Duration::ZERO;
+        let mut painter = ChartPainter::default();
+        let mut out = Context::default().run_ui(RawInput::default(), |ui| {
+            let how = Paint {
+                palette: &Palette::DARK,
+                lit: &[],
+            };
+            paint = times(|| painter.build(ui.ctx(), black_box(scene), how, Pos2::ZERO))[0];
+        });
+        out.textures_delta.clear();
+        let verdict = if frame + paint <= BUDGET {
+            "within"
+        } else {
+            "OVER"
+        };
         println!(
-            "{name:20} frame {frame:>10.1?} {verdict:6} least {least:>10.1?}  hit {find:>10.1?}  shapes {}",
+            "{name:20} frame {frame:>9.1?} least {least:>9.1?}  paint {paint:>9.1?} {verdict:6}  hit {find:>10.1?}  shapes {}",
             scene.shapes().len()
         );
     }

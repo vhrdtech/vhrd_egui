@@ -1,6 +1,6 @@
 //! What a mark says: its name, its value and what else is there.
 
-use egui::{RichText, Ui};
+use egui::{RichText, Stroke, Ui};
 use ve_chart::{
     AxisSide, Chart, GapWhy, Hit, Layer, Mark, Plane, Reading, Side, Smith, Unit, Words, read,
 };
@@ -122,8 +122,17 @@ impl Card {
                 );
             }
         }
-        let others = chart.panes[hit.pane].layers.iter().enumerate();
-        for (_, other) in others.filter(|(i, _)| *i != hit.layer) {
+        // the points on a line go by its name, and say the same
+        let layers = &chart.panes[hit.pane].layers;
+        let is_said = |i: usize, other: &Layer| {
+            let mut before = layers[..i].iter().map(|l| &l.name);
+            other.name == layer.name || before.any(|name| *name == other.name)
+        };
+        for (_, other) in layers
+            .iter()
+            .enumerate()
+            .filter(|(i, other)| !is_said(*i, other))
+        {
             let Some(axis) = up(other) else { continue };
             match read(other, x) {
                 Some(Reading::Point { values, .. }) if is_near(chart, hit, values[0], other) => {
@@ -177,7 +186,7 @@ impl Card {
         } else {
             ROWS_MAX.min(self.rows.len())
         };
-        egui::Grid::new("card")
+        let table = egui::Grid::new("card")
             .num_columns(2)
             .spacing([14.0, 2.0])
             .show(ui, |ui| {
@@ -199,7 +208,11 @@ impl Card {
         } else {
             t!("card-pin")
         };
-        ui.separator();
+        ui.add_space(4.0);
+        let hair = Stroke::new(tokens.stroke.thin, tokens.colors.line);
+        let across = table.response.rect.x_range();
+        ui.painter().hline(across, ui.cursor().top(), hair);
+        ui.add_space(4.0);
         if let Some(click) = &self.click {
             ui.label(RichText::new(click).small().color(soft));
         }
