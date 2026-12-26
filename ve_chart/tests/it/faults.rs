@@ -71,6 +71,15 @@ fn numbers() {
 }
 
 #[test]
+fn one_name_is_enough_for_an_axis_of_names() {
+    let plane = Xy::new(Axis::of_names("Phase", ["alpha"]), Axis::new("Share", ""));
+    let points = Series::new(vec![0.0, 0.0], vec![0.2, 0.7]).unwrap();
+    let layer = Layer::new("samples", Mark::Points(points), Look::series(0));
+    let chart = Chart::new([Pane::new(plane, [layer])]);
+    assert_eq!(check(&chart, &lay_out(&chart, [320.0, 240.0])), []);
+}
+
+#[test]
 fn an_axis_without_its_unit() {
     // the chart says volts, the scene was laid out without them
     let chart = |unit: &str| {

@@ -182,6 +182,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart`: `check` takes one name as enough for an axis of names (CHART-1).
 - `ve_app`: a tile that moves keeps the keyboard focus and the scroll positions inside it (WID-27).
 - `ve_report`: `code` and `fenced` keep text as text in Markdown; versions in an issue stay as given (PLT-26).
 - `ve_report_ui`: an issue and a file say who filled words in; an issue shows them as plain text (PLT-27).
