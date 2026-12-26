@@ -4240,6 +4240,17 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - Missing: calibration with weights; the Kramers-Kronig test and inductors for impedances; several scan rates in one
     voltammogram; mass spectra as profiles; the second line of an X-ray tube; peaks on a wide hump in a chromatogram.
   - Code: `ve_chart_kinds/src/science/`. Tests: `ve_chart_kinds/tests/it/science/`, `ve_chart_kinds/tests/it/science.rs`.
+- ✅ **CHART-9 protocol-kinds**: `ve_chart_kinds::protocol`, and the waterfall with its spectrum in `radio`.
+  - `Ladder`: messages as arrows with time running down, answer times at their bar, tries bracketed, errors crossed, late
+    and missing answers marked, long silences folded with their length. Each row of a layer names its message.
+  - `AnswerTimes`: histogram with percentiles and a limit over the answers one by one, the slowest named. A percentile
+    needs an answer beyond it; else the chart says why it is missing. Questions without an answer are told apart.
+  - `BusLoad`: stacked by the five largest addresses or ids and the rest, with peak, mean and free part over a stated
+    window. Time not recorded is neither taken nor free; two frames at once count once.
+  - `Waterfall`: mean power, highest level and a chosen row above the levels over time, on one axis of frequency.
+  - Missing: a ladder of over 10 000 messages; the caller gives a stretch.
+  - Code: `ve_chart_kinds/src/protocol/`, `src/radio/waterfall.rs`. Tests: `ve_chart_kinds/tests/it/protocol/`,
+    `radio/waterfall.rs`.
 
 ## Terminal (`TERM`)
 
