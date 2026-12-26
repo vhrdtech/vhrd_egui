@@ -100,17 +100,19 @@ fn a_tab_that_pops_out_shows_the_one_before_it() {
 #[test]
 fn a_tab_sent_away_shows_the_one_before_it() {
     let sent = Rc::new(RefCell::new(Vec::new()));
-    let layout = || Layout::Tabs(["a", "b", "c"].map(|n| Layout::Widget(pad(n))).into());
+    // Long names: in the middle of a tab with one letter is its close button.
+    let names = ["first", "second", "third"];
+    let layout = move || Layout::Tabs(names.map(|n| Layout::Widget(pad(n))).into());
     let options = crate::options()
         .remote(crate::Wire(Rc::clone(&sent)))
         .default_layout(layout);
     let mut h = crate::harness(options);
-    show(&mut h, "b");
-    show(&mut h, "c");
+    show(&mut h, "second");
+    show(&mut h, "third");
     crate::pick(&mut h, &["Send to another machine ⏵", "bench PC"]);
     h.run();
     assert_eq!(sent.borrow().len(), 1);
-    assert_shown(&h, "b", "a");
+    assert_shown(&h, "second", "first");
 }
 
 #[test]
