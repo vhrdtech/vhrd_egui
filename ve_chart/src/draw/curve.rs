@@ -44,6 +44,7 @@ impl Pen<'_> {
         }
         for run in s.runs(rows) {
             let mut before = None;
+            let mut is_slope = false;
             for (middle, rows) in sweep.pixels(run) {
                 if rows.len() <= ROWS_A_PIXEL {
                     rows.for_each(|row| self.to(self.at(s.point(row))));
@@ -57,14 +58,25 @@ impl Pen<'_> {
                 let Some((lo, hi)) = self.up(found.lo).zip(self.up(found.hi)) else {
                     continue;
                 };
-                // values that all lie past those of the pixel before are a slope, not a step a pixel
-                let is_past = before.is_some_and(|(lo, hi)| hi < found.lo || found.hi < lo);
+                // noise reaches what the pixel before did, and its rows are not worth a look
+                let is_new = before.is_some_and(|(lo, hi): (f64, f64)| {
+                    hi.min(found.hi) - lo.max(found.lo) < (found.hi - found.lo) / 2.0
+                });
                 before = Some((found.lo, found.hi));
-                if is_past && !found.holes {
-                    let ends = [rows.start, rows.end - 1].map(|row| s.point(row));
-                    let [first, last] = ends.map(|p| p[1]);
-                    if first.min(last) == found.lo && first.max(last) == found.hi {
-                        ends.into_iter().for_each(|p| self.to(self.at(p)));
+                is_slope = (is_new || is_slope) && !found.holes;
+                if is_slope {
+                    let [first, last] = [rows.start, rows.end - 1].map(|row| s.point(row));
+                    let ends = [first[1].min(last[1]), first[1].max(last[1])];
+                    // a slope or the tip of a peak, not a stroke a pixel: each end where it is
+                    let past = [(ends[0] > found.lo, lo), (ends[1] < found.hi, hi)];
+                    is_slope = !(past[0].0 && past[1].0);
+                    if is_slope {
+                        self.to(self.at(first));
+                        for (_, tip) in past.into_iter().filter(|(is_past, _)| *is_past) {
+                            self.on_to(Some([middle, tip]));
+                            self.anchor([middle, tip]);
+                        }
+                        self.to(self.at(last));
                         continue;
                     }
                 }

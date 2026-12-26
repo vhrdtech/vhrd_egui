@@ -318,6 +318,34 @@ fn a_steep_slope_with_many_samples_has_no_steps() {
 }
 
 #[test]
+fn a_dense_peak_has_no_notch_beside_its_tip() {
+    let peak = |i: usize| {
+        let t = (i as f64 - 4_203.0) / 24.0;
+        1.0 / (1.0 + t * t)
+    };
+    let y: Vec<f64> = (0..8_400).map(peak).collect();
+    let line = forms(
+        &one(Mark::Line(Series::new(even(0.0, 1.0, y.len()), y).unwrap())),
+        Part::Layer(0),
+    );
+    assert_eq!(line.len(), 1);
+    for pair in line[0].windows(2) {
+        let [across, up] = [0, 1].map(|i| (pair[1][i] - pair[0][i]).abs());
+        assert!(across > 0.05 || up < 3.0, "a step at {pair:?}");
+    }
+}
+
+#[test]
+fn a_series_that_starts_with_a_missing_value_draws_only_its_own() {
+    let y = vec![f64::NAN, 1.0, 2.0];
+    let line = forms(
+        &one(Mark::Line(Series::new(even(0.0, 1.0, y.len()), y).unwrap())),
+        Part::Layer(0),
+    );
+    assert_eq!(line.iter().map(Vec::len).collect::<Vec<_>>(), [2]);
+}
+
+#[test]
 fn a_name_keeps_off_points_and_their_errors() {
     let len = 24;
     let s = series(even(0.0, 1.0, len), |x| 5.0 + noise(x as usize));

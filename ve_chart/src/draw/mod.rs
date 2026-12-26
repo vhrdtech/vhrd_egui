@@ -263,8 +263,12 @@ impl<'a> Pen<'a> {
 
     /// Ends the line. A lone sample between two gaps is a dot.
     fn end(&mut self) {
-        if let (Some(p), true) = (self.line.last, self.line.is_alone) {
-            let p = p.map(|v| v as f32);
+        // no line is open: the points so far are those of others
+        let Some(last) = self.line.last.take() else {
+            return;
+        };
+        if self.line.is_alone {
+            let p = last.map(|v| v as f32);
             if self.rect.holds(p) {
                 let points = self.scene.add_points([p]);
                 self.add(Form::Symbols {
@@ -276,7 +280,6 @@ impl<'a> Pen<'a> {
             }
         }
         self.flush();
-        self.line.last = None;
     }
 
     /// Makes a shape of the points so far.
