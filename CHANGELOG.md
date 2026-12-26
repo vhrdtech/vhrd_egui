@@ -114,6 +114,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_app`: layouts of the shell formats 1 to 3 open instead of starting fresh (WID-28).
 - `ve_widget`: `Widget::replacement` lets a widget put another one in its place (WID-28).
 - `ve_native`: a state file cut short loses only its damaged entries; the file of the last start fills them (PLT-28).
+- `ve_chart_kinds::timing`: edge timing with jitter, eyes with a mask, bathtubs with the extrapolated part apart (CHART-6).
 
 ### Changed
 

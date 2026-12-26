@@ -4188,7 +4188,15 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
     gap or low coherence hides a crossing, and the chart says so. No verdict on stability.
   - `Step`: levels with their noise, rise time, overshoot, settling into a band; a reason where one cannot be read.
   - Code: `ve_chart_kinds/src/analog/`. Tests: `ve_chart_kinds/tests/it/analog/`.
-- 📋 **CHART-6 timing-kinds**: edge timing, eyes with a mask, bathtubs.
+- ✅ **CHART-6 timing-kinds**: edge timing, eyes with a mask, bathtubs, from edges or samples in memory.
+  - Edge timing: time interval error, period and cycle to cycle over time with a histogram beside them. The clock is a
+    least-squares line; it starts anew after a pause. Errors come from blocks, so they hold for wander too.
+  - Eye: clock recovered, given or from a clock line; levels, height, width; each mask hit names its bit and moment.
+  - Bathtub: counted part solid, dual-Dirac fit of the ends dashed. Ends that do not fall off as random jitter does are
+    not extrapolated, and the chart says why.
+  - `Value` (`value.rs`): a number with its standard error, for all kinds.
+  - Missing: a clock recovery that follows slow wander, as a receiver's loop does.
+  - Code: `ve_chart_kinds/src/timing/`. Tests: there, `ve_chart_kinds/tests/it/timing.rs` (jitter put in, pictures).
 - 📋 **CHART-7 radio-kinds**: Smith charts with circles, S-parameters, constellations with their error.
 - 📋 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
 
