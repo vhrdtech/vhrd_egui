@@ -1,0 +1,94 @@
+Ferrocene in acetonitrile.
+
+forward peak, potential: 267.568 mV
+forward peak, current: 13.5506 µA
+peak back, potential: 189.437 mV
+peak back, current: −9.33874 µA
+height of the forward peak over its base line: 13.3831 µA
+distance of the peaks: 78.1314 mV
+distance of a fast exchange: 56.9861 mV
+half-wave potential: 228.502 mV
+peak back over the forward one: 1.00784
+sweeps: 2
+
+Assumed:
+electrons: 1 (How many electrons a molecule gives or takes)
+temperature: 298.15 K (The temperature)
+cycle: 0 (Which cycle is read, counted from 0)
+convention: iupac (Which way the axes run)
+
+pane 1: Current over Potential against Ag/AgCl
+  cycle: line, 200 rows, x 0 V to 500 mV, y −9.355 µA to 13.54 µA
+  way: arrows, 2 rows
+  base line: line, 2 rows, x 5 mV to 267.568 mV, y −3.8313 nA to 167.539 nA
+  peak current: line, 2 rows, x 267.568 mV to 267.568 mV, y 167.539 nA to 13.5506 µA
+  : names, 2 rows, 268 mV at 267.568 mV and 13.5506 µA, 189 mV at 189.437 mV and −9.33874 µA
+note: 100 mV/s, first to higher potential, 2 sweeps
+note: forward: peak at 268 mV, 13.6 µA from 0
+note: back: peak at 189 mV, −9.34 µA from 0
+note: forward peak current 13.4 µA over the base line, which goes on straight from the start of the sweep
+note: half-wave potential 228.5 mV, peaks 78 mV apart; a fast exchange gives 57 mV
+note: peak currents back over forward 1.01, after Nicholson; 1 where nothing of the product is lost
+
+{
+  "facts": [
+    {
+      "name": "forward peak, potential",
+      "value": 0.26756796591133153,
+      "unit": "V",
+      "text": "267.568 mV"
+    },
+    {
+      "name": "forward peak, current",
+      "value": 0.000013550597374434747,
+      "unit": "A",
+      "text": "13.5506 µA"
+    },
+    {
+      "name": "peak back, potential",
+      "value": 0.1894365180955651,
+      "unit": "V",
+      "text": "189.437 mV"
+    },
+    {
+      "name": "peak back, current",
+      "value": -9.33874105668376e-6,
+      "unit": "A",
+      "text": "−9.33874 µA"
+    },
+    {
+      "name": "height of the forward peak over its base line",
+      "value": 0.000013383058201425247,
+      "unit": "A",
+      "text": "13.3831 µA"
+    },
+    {
+      "name": "distance of the peaks",
+      "value": 0.07813144781576642,
+      "unit": "V",
+      "text": "78.1314 mV"
+    },
+    {
+      "name": "distance of a fast exchange",
+      "value": 0.05698614048960835,
+      "unit": "V",
+      "text": "56.9861 mV"
+    },
+    {
+      "name": "half-wave potential",
+      "value": 0.22850224200344832,
+      "unit": "V",
+      "text": "228.502 mV"
+    },
+    {
+      "name": "peak back over the forward one",
+      "value": 1.0078379589330273,
+      "text": "1.00784"
+    },
+    {
+      "name": "sweeps",
+      "value": 2.0,
+      "text": "2"
+    }
+  ]
+}

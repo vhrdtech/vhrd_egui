@@ -1,0 +1,76 @@
+Caffeine with a proton.
+
+base peak, mass over charge: 195.09
+its intensity: 3.1·10⁵
+likeness of the isotope pattern, from 0 to 1: 0.999955
+isotope pattern:
+  computed m/z 195.088, expected 100 %, measured m/z 195.09, measured 100.089 %
+  computed m/z 196.09, expected 10.3166 %, measured m/z 196.09, measured 9.36318 %
+
+Assumed:
+charge: 1 (The charge of that ion)
+tolerance: 0.3 (How far a peak may lie from an expected one, in mass over charge)
+
+pane 1: Relative intensity over m/z
+  measured: sticks, 5 rows, x 110.07 to 197.09, y 0.83871 % to 100 %
+  : names, 3 rows, 195.1 at 195.09 and 100 %, 138.1 at 138.07 and 14.8387 %, 196.1 at 196.09 and 9.35484 %
+pane 2: Of the highest over m/z
+  measured: sticks, 2 rows, x 195.09 to 196.09, y 9.36318 % to 100.089 %
+  C8H11N4O2 computed: points, 2 rows, x 195.088 to 196.09, y 10.3166 % to 100 %
+note: base peak at m/z 195.0900
+note: C8H11N4O2, charge 1+, computed: 195.0877 100.0 % (100.1 % seen, +12 ppm), 196.0902 10.3 % (9.4 % seen, −1 ppm); likeness 1.000
+
+{
+  "facts": [
+    {
+      "name": "base peak, mass over charge",
+      "value": 195.09,
+      "text": "195.09"
+    },
+    {
+      "name": "its intensity",
+      "value": 310000.0,
+      "text": "3.1·10⁵"
+    },
+    {
+      "name": "likeness of the isotope pattern, from 0 to 1",
+      "value": 0.9999546336506194,
+      "text": "0.999955"
+    }
+  ],
+  "tables": [
+    {
+      "name": "isotope pattern",
+      "columns": [
+        {
+          "name": "computed m/z"
+        },
+        {
+          "name": "expected",
+          "unit": "%"
+        },
+        {
+          "name": "measured m/z"
+        },
+        {
+          "name": "measured",
+          "unit": "%"
+        }
+      ],
+      "rows": [
+        [
+          195.08765203148099,
+          100.0,
+          195.09,
+          100.08919082350012
+        ],
+        [
+          196.09015386357706,
+          10.316601515119412,
+          196.09,
+          9.363182367359688
+        ]
+      ]
+    }
+  ]
+}

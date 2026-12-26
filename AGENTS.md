@@ -129,6 +129,10 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   (`labels.rs`), `Scene` (`scene.rs`), `svg.rs`, `hit.rs`, the checker (`check.rs`). Floats only through `math.rs` (libm).
   `ve_chart_benchmarks/` times 10 million points and checks that a warm frame allocates nothing.
   The Touchstone reader of `ve_chart_kinds` has the fuzz target `touchstone`.
+- `ve_chart_doc/` — a chart as a JSON document (`document.rs`): the values as written (`tree.rs`), fields with their
+  schema from one macro (`take.rs`), tables and units (`table.rs`, `units.rs`), looks (`look.rs`), what was read
+  (`read.rs`), PNG and PDF (`print.rs`). A new kind of `ve_chart_kinds` gets its inputs in `src/kinds/`, a line in
+  `kinds.rs` and an example in `examples/`. Fuzz target `chart_doc`.
 - `ve_diagram/` — the layered diagram, on `ve_graph::canvas` and `ve_device`'s `State`: `Diagram` (`model.rs`), what a
   node looks like inside (`boxes.rs`), `Layout` (`layout/`: per frame `columns`, `order`, `place`, `route`), the shapes
   that canvas and SVG share (`picture.rs`, `svg.rs`), `DiagramView` (`view.rs`).
@@ -216,7 +220,7 @@ just test        # nextest, the doctests, a short run of the fuzz targets; a pla
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just book        # the style book into site/, opens without a server; `just book-pictures` draws its pictures again
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_chart, ve_diagram, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_chart, ve_chart_doc, ve_diagram, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't

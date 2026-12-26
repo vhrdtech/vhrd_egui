@@ -1,0 +1,32 @@
+Warm-up of a supply.
+
+Case: lowest 22 °C at 0 min, highest 39.1 °C at 12 min
+Heat sink: lowest 22 °C at 0 min, highest 62.9 °C at 12 min
+Fan: lowest 901 min⁻¹ at 0 min, highest 2 000 min⁻¹ at 12 min
+
+Assumed:
+curves[0].draw: line (How it is drawn)
+curves[1].draw: line (How it is drawn)
+curves[2].draw: line (How it is drawn)
+
+pane 1: Temperature over Time
+  Case: line, 25 rows, x 0 min to 12 min, y 22 °C to 39.1 °C
+  Heat sink: line, 25 rows, x 0 min to 12 min, y 22 °C to 62.9 °C
+  Fan: line, 25 rows, x 0 min to 12 min, y 901 min⁻¹ to 2 000 min⁻¹
+
+{
+  "facts": [
+    {
+      "name": "Case",
+      "text": "lowest 22 °C at 0 min, highest 39.1 °C at 12 min"
+    },
+    {
+      "name": "Heat sink",
+      "text": "lowest 22 °C at 0 min, highest 62.9 °C at 12 min"
+    },
+    {
+      "name": "Fan",
+      "text": "lowest 901 min⁻¹ at 0 min, highest 2 000 min⁻¹ at 12 min"
+    }
+  ]
+}

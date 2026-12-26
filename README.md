@@ -43,6 +43,7 @@ time and frame rate on screen (README in the crate).
 
 Charts: `ve_chart` turns data into the shapes of a chart: scales, ticks with units, panes with a shared axis, names that
 make room, millions of points in a millisecond, SVG for paper and a checker. It has no egui and no GPU in it.
+`ve_chart_kinds` has ready kinds of charts over it, and `ve_chart_doc` draws one from a small JSON document.
 
 Layered diagram: `ve_diagram` draws what feeds what from left to right: nodes with rows and ports in nested frames,
 right-angled edges that keep clear of them, switches in edges, folding, and an SVG export. Try it with

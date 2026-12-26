@@ -1,0 +1,66 @@
+Discharge of a capacitor over 47 kΩ.
+
+curve: y = a·exp(−k·x)
+a: 4.994 V ± 0.039 V
+k: 211.3 ks⁻¹ ± 3.3 ks⁻¹
+chi-square: 3.71867
+degrees of freedom: 9
+chance alone leaves more, probability: 0.928935
+points in the fit: 11
+
+Assumed:
+x_scale: linear (The scale of x)
+y_scale: linear (The scale of y)
+
+pane 1: Voltage over Time
+  95 % band: band, 257 rows, x 0 s to 20 s, y 64.2847 mV to 4.91708 V
+  y = a·exp(−k·x): line, 257 rows, x 0 s to 20 s, y 73.0294 mV to 4.99426 V
+  measured: points, 11 rows, x 0 s to 20 s, y 70 mV to 5.03 V
+pane 2: Residual over Time
+  : rule, y 0 σ
+  residuals: points, 11 rows, x 0 s to 20 s, y −1.26355 σ to 0.714717 σ
+note: y = a·exp(−k·x): a = 4.994 V ± 0.039 V, k = 211.3 ks⁻¹ ± 3.3 ks⁻¹
+note: χ² = 3.7 for 9 degrees of freedom, p = 0.929
+
+{
+  "facts": [
+    {
+      "name": "curve",
+      "text": "y = a·exp(−k·x)"
+    },
+    {
+      "name": "a",
+      "value": 4.994264151858107,
+      "error": 0.039378143823767045,
+      "unit": "V",
+      "text": "4.994 V ± 0.039 V"
+    },
+    {
+      "name": "k",
+      "value": 0.2112591452815722,
+      "error": 0.003288540399137009,
+      "unit": "1/s",
+      "text": "211.3 ks⁻¹ ± 3.3 ks⁻¹"
+    },
+    {
+      "name": "chi-square",
+      "value": 3.7186697841740246,
+      "text": "3.71867"
+    },
+    {
+      "name": "degrees of freedom",
+      "value": 9.0,
+      "text": "9"
+    },
+    {
+      "name": "chance alone leaves more, probability",
+      "value": 0.9289346810971338,
+      "text": "0.928935"
+    },
+    {
+      "name": "points in the fit",
+      "value": 11.0,
+      "text": "11"
+    }
+  ]
+}

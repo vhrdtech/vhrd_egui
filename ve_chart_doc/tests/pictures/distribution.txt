@@ -1,0 +1,54 @@
+Resistors of one reel.
+
+mean: 9.9898 kΩ ± 0.0012 kΩ
+standard deviation: 13.104 Ω
+median: 9.9892 kΩ
+values: 120
+normal values lie further off, probability: 0.889759
+
+Assumed:
+
+
+pane 1: Values per bin over Resistance
+  values: bars, 11 rows, x 9.95841 kΩ to 10.0277 kΩ, y 0 to 24
+  normal curve: line, 129 rows, x 9.94391 kΩ to 10.0356 kΩ, y 0.0503398 to 23.0126
+pane 2: Values below over Resistance
+  95 % of normal values: outline, 148 rows, x 9.94357 kΩ to 10.036 kΩ, y 0.575958 % to 99.424 %
+  normal: line, 2 rows, x 9.95666 kΩ to 10.0229 kΩ, y 0.575958 % to 99.424 %
+  values: points, 120 rows, x 9.95841 kΩ to 10.0277 kΩ, y 0.575958 % to 99.424 %
+note: n = 120, mean 9.9898 kΩ ± 0.0012 kΩ, median 9.9892 kΩ, standard deviation 13.1 Ω
+note: Anderson-Darling A² = 0.196, p = 0.890: nothing speaks against a normal distribution
+
+{
+  "facts": [
+    {
+      "name": "mean",
+      "value": 9989.769916666666,
+      "error": 1.1962275406766447,
+      "unit": "Ω",
+      "text": "9.9898 kΩ ± 0.0012 kΩ"
+    },
+    {
+      "name": "standard deviation",
+      "value": 13.10401615875054,
+      "unit": "Ω",
+      "text": "13.104 Ω"
+    },
+    {
+      "name": "median",
+      "value": 9989.2,
+      "unit": "Ω",
+      "text": "9.9892 kΩ"
+    },
+    {
+      "name": "values",
+      "value": 120.0,
+      "text": "120"
+    },
+    {
+      "name": "normal values lie further off, probability",
+      "value": 0.8897585949544213,
+      "text": "0.889759"
+    }
+  ]
+}

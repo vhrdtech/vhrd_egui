@@ -1,0 +1,123 @@
+A received burst of 16-QAM.
+
+error vector magnitude: 6.74319 %
+error vector magnitude in decibels: −23.4227 dB
+largest error: 14.4198 %
+symbol of the largest error, from 0: 15
+gain: 1.0279 ± 0.0034
+rotation: 2.39 ° ± 0.19 °
+offset of i: 0.0019 ± 0.0024
+offset of q: 0.0032 ± 0.0024
+imbalance of q over i: 0.021 dB ± 0.041 dB
+skew of q: −0.49 ° ± 0.27 °
+faults, the largest first:
+  fault noise, error it makes alone 4.70982 %
+  fault rotation, error it makes alone 4.17219 %
+  fault gain, error it makes alone 2.79465 %
+
+Assumed:
+sent: the nearest point, which hides errors that reach the next one
+
+pane 1: Q over I
+  decision regions: line, 72 rows, x −1.199 to 1.199, y −1.199 to 1.199
+  symbols: points, 192 rows, x −1.05 to 1.07, y −1.08 to 1.09
+  largest errors: arrows, 16 rows
+  ideal points: points, 16 rows, x −0.948683 to 0.948683, y −0.948683 to 0.948683
+pane 2: Error over Symbol
+  error: points, 192 rows, x 0 to 191, y 0.623193 % to 14.4198 %
+  rms 6.74 %: rule, y 6.74319 %
+
+{
+  "facts": [
+    {
+      "name": "error vector magnitude",
+      "value": 6.743190750039277,
+      "unit": "%",
+      "text": "6.74319 %"
+    },
+    {
+      "name": "error vector magnitude in decibels",
+      "value": -23.42269109827273,
+      "unit": "dB",
+      "text": "−23.4227 dB"
+    },
+    {
+      "name": "largest error",
+      "value": 14.419827265586282,
+      "unit": "%",
+      "text": "14.4198 %"
+    },
+    {
+      "name": "symbol of the largest error, from 0",
+      "value": 15.0,
+      "text": "15"
+    },
+    {
+      "name": "gain",
+      "value": 1.0279464656811739,
+      "error": 0.003425890999638745,
+      "text": "1.0279 ± 0.0034"
+    },
+    {
+      "name": "rotation",
+      "value": 2.3906600777692413,
+      "error": 0.19095264384325963,
+      "unit": "°",
+      "text": "2.39 ° ± 0.19 °"
+    },
+    {
+      "name": "offset of i",
+      "value": 0.0019218749999999896,
+      "error": 0.0024224707574505176,
+      "text": "0.0019 ± 0.0024"
+    },
+    {
+      "name": "offset of q",
+      "value": 0.003223958333333325,
+      "error": 0.0024224707574505176,
+      "text": "0.0032 ± 0.0024"
+    },
+    {
+      "name": "imbalance of q over i",
+      "value": 0.021295161550169032,
+      "error": 0.04083829388269751,
+      "unit": "dB",
+      "text": "0.021 dB ± 0.041 dB"
+    },
+    {
+      "name": "skew of q",
+      "value": -0.49265552510832444,
+      "error": 0.26938655445716075,
+      "unit": "°",
+      "text": "−0.49 ° ± 0.27 °"
+    }
+  ],
+  "tables": [
+    {
+      "name": "faults, the largest first",
+      "columns": [
+        {
+          "name": "fault"
+        },
+        {
+          "name": "error it makes alone",
+          "unit": "%"
+        }
+      ],
+      "rows": [
+        [
+          "noise",
+          4.709821448553752
+        ],
+        [
+          "rotation",
+          4.172186298427346
+        ],
+        [
+          "gain",
+          2.794646568117387
+        ]
+      ]
+    }
+  ]
+}

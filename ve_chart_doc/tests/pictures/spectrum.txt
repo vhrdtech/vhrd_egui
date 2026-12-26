@@ -1,0 +1,77 @@
+A dye at two concentrations.
+
+peaks:
+  curve 5 µM, at 280 nm, value 0.49, stands out by 0.4766, bands aromatic
+  curve 5 µM, at 520 nm, value 0.339429, stands out by 0.33, bands visible
+  curve 10 µM, at 280 nm, value 0.97, stands out by 0.9531, bands aromatic
+  curve 10 µM, at 520 nm, value 0.669238, stands out by 0.66, bands visible
+
+Assumed:
+given: absorbance, or intensity for Raman and fluorescence
+
+pane 1: Absorbance over Wavelength
+  aromatic: region
+  visible: region
+  5 µM: line, 93 rows, x 240 nm to 700 nm, y 0.01 to 0.49
+  : names, 2 rows, 280 at 280 nm and 0.49, 520 at 520 nm and 0.339429
+  10 µM: line, 93 rows, x 240 nm to 700 nm, y 0.01 to 0.97
+  : names, 2 rows, 280 at 280 nm and 0.97, 520 at 520 nm and 0.669238
+note: 5 µM: peaks at 280 (aromatic), 520 (visible) nm
+note: 10 µM: peaks at 280 (aromatic), 520 (visible) nm
+
+{
+  "facts": [],
+  "tables": [
+    {
+      "name": "peaks",
+      "columns": [
+        {
+          "name": "curve"
+        },
+        {
+          "name": "at",
+          "unit": "nm"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "stands out by"
+        },
+        {
+          "name": "bands"
+        }
+      ],
+      "rows": [
+        [
+          "5 µM",
+          279.9999998611727,
+          0.48999999999999994,
+          0.47659999999999997,
+          "aromatic"
+        ],
+        [
+          "5 µM",
+          519.9999996376989,
+          0.33942857142857136,
+          0.33,
+          "visible"
+        ],
+        [
+          "10 µM",
+          279.99999986019776,
+          0.97,
+          0.9531,
+          "aromatic"
+        ],
+        [
+          "10 µM",
+          519.9999996368745,
+          0.6692380952380952,
+          0.66,
+          "visible"
+        ]
+      ]
+    }
+  ]
+}

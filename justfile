@@ -30,7 +30,7 @@ fuzz_host_triple := `rustc -vV | sed -n 's/^host: //p'`
 # libFuzzer's limits: 1 GiB of memory, no allocation over 128 MiB, 10 s an input; past one is a crash
 fuzz_limits := "-rss_limit_mb=1024 -malloc_limit_mb=128 -timeout=10"
 
-# The tests of ve_release, ve_report and ve_chart_kinds replay every seed; this runs each target past them, new inputs
+# The tests of ve_release, ve_report, ve_chart_kinds and ve_chart_doc replay every seed; this runs each target past them, new inputs
 # in fuzz/smoke.
 # Every fuzz target for 300 runs from its seeds: part of `just test`
 fuzz-smoke:
@@ -39,6 +39,7 @@ fuzz-smoke:
     just fuzz unpack smoke -runs=300
     just fuzz report smoke -runs=300
     just fuzz touchstone smoke -runs=300
+    just fuzz chart_doc smoke -runs=300
 
 # New inputs grow in fuzz/DIR/TARGET (corpus by default), a crash lands in fuzz/artifacts, both out of git; a finding
 # goes to the seeds once fixed.
@@ -82,7 +83,7 @@ check-features:
 # as one bundle for every page has it (GPU-9), ve_backdrop's shader in that one. ve_shell and ve_app for a web app on the
 # shell (PLT-23), with eframe's wgpu renderer, which the app picks.
 check-wasm:
-    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_chart -p ve_chart_kinds -p ve_chart_ui -p ve_diagram -p ve_terminal -p ve_settings -p ve_i18n -p ve_picture -p ve_report -p ve_report_ui --features ve_picture/png,ve_settle/frame,ve_settle/serde -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_chart -p ve_chart_kinds -p ve_chart_doc -p ve_chart_ui -p ve_diagram -p ve_terminal -p ve_settings -p ve_i18n -p ve_picture -p ve_report -p ve_report_ui --features ve_picture/png,ve_settle/frame,ve_settle/serde -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_shell -p ve_app --features eframe/wgpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --features wgpu -- -D warnings

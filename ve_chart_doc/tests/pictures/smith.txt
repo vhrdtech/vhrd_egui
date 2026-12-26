@@ -1,0 +1,97 @@
+Antenna of 2.4 GHz.
+
+circles:
+  of standing wave ratio 2, middle, real 0, middle, imaginary 0, radius 0.333333
+markers:
+  curve Antenna, frequency 2.4 GHz, resistance 41.9992 Ω, reactance −9.58236 Ω, standing wave ratio 1.31203, return loss 17.3959 dB
+  curve Antenna, frequency 2.48 GHz, resistance 41.9926 Ω, reactance 15.2147 Ω, standing wave ratio 1.45216, return loss 14.6851 dB
+
+Assumed:
+reference: 50 Ω (The resistance of its middle)
+end: source (Which end of the network it shows)
+
+pane 1:  over 
+  SWR 2: line, 181 rows, x −0.333333 to 0.333333, y −0.333333 to 0.333333
+  Antenna: line, 31 rows, x −0.0859 to 0.539, y −0.533 to 0.543
+  markers: points, 2 rows, x −0.0753 to −0.0581, y −0.112 to 0.175
+  : names, 2 rows, 2.4 GHz at −0.0753 and −0.112, 2.48 GHz at −0.0581 and 0.175
+
+{
+  "facts": [],
+  "tables": [
+    {
+      "name": "circles",
+      "columns": [
+        {
+          "name": "of"
+        },
+        {
+          "name": "middle, real"
+        },
+        {
+          "name": "middle, imaginary"
+        },
+        {
+          "name": "radius"
+        },
+        {
+          "name": "why there is none"
+        }
+      ],
+      "rows": [
+        [
+          "standing wave ratio 2",
+          0.0,
+          0.0,
+          0.3333333333333333,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "markers",
+      "columns": [
+        {
+          "name": "curve"
+        },
+        {
+          "name": "frequency",
+          "unit": "Hz"
+        },
+        {
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "name": "reactance",
+          "unit": "Ω"
+        },
+        {
+          "name": "standing wave ratio"
+        },
+        {
+          "name": "return loss",
+          "unit": "dB"
+        }
+      ],
+      "rows": [
+        [
+          "Antenna",
+          2400000000.0,
+          41.99923317146184,
+          -9.582362238634673,
+          1.3120307084943386,
+          17.39592521806133
+        ],
+        [
+          "Antenna",
+          2480000000.0,
+          41.99264813465885,
+          15.21473719267093,
+          1.4521600230682907,
+          14.68513291273708
+        ]
+      ]
+    }
+  ]
+}

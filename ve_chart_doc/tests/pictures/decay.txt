@@ -1,0 +1,72 @@
+Ba-137m from a generator.
+
+half-life: 151.6 s ± 1.5 s
+rate at the time 0: 182.5 counts/s ± 1.8 counts/s
+background: 0.90 counts/s ± 0.05 counts/s
+chi-square: 9.28893
+degrees of freedom: 18
+chance alone leaves more, probability: 0.952669
+largest part of a count in the dead time: 1.733 %
+
+Assumed:
+
+
+pane 1: Rate over Time
+  95 % band: band, 257 rows, x 0 s to 9:50 min:s, y 12.7238 counts/s to 179.9 counts/s
+  half-life 2.526 min ± 0.024 min: line, 257 rows, x 0 s to 9:50 min:s, y 13.1915 counts/s to 183.417 counts/s
+  background: rule, y 0.902104 counts/s
+  measured: points, 20 rows, x 10 s to 9:40 min:s, y 13.7188 counts/s to 176.356 counts/s
+pane 2: Residual over Time
+  : rule, y 0 σ
+  residuals: points, 20 rows, x 10 s to 9:40 min:s, y −1.72717 σ to 1.54006 σ
+note: half-life 2.526 min ± 0.024 min
+note: rate at 0 182.5 counts/s ± 1.8 counts/s, background 0.90 counts/s ± 0.05 counts/s
+note: χ² = 9.3 for 18 degrees of freedom, p = 0.953
+note: dead time took at most 1.73 % of a count, and is corrected
+
+{
+  "facts": [
+    {
+      "name": "half-life",
+      "value": 151.57256683448057,
+      "error": 1.4571711489130448,
+      "unit": "s",
+      "text": "151.6 s ± 1.5 s"
+    },
+    {
+      "name": "rate at the time 0",
+      "value": 182.51462806822016,
+      "error": 1.7935588965537872,
+      "unit": "counts/s",
+      "text": "182.5 counts/s ± 1.8 counts/s"
+    },
+    {
+      "name": "background",
+      "value": 0.9021044363606758,
+      "error": 0.049961159569628176,
+      "unit": "counts/s",
+      "text": "0.90 counts/s ± 0.05 counts/s"
+    },
+    {
+      "name": "chi-square",
+      "value": 9.288926329820157,
+      "text": "9.28893"
+    },
+    {
+      "name": "degrees of freedom",
+      "value": 18.0,
+      "text": "18"
+    },
+    {
+      "name": "chance alone leaves more, probability",
+      "value": 0.952669175022925,
+      "text": "0.952669"
+    },
+    {
+      "name": "largest part of a count in the dead time",
+      "value": 1.733,
+      "unit": "%",
+      "text": "1.733 %"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+A meter asked every quarter of a second.
+
+50 % of answers took at most: 1.42 ms
+90 % of answers took at most: 2.19 ms
+99 % of answers took at most: 10.2 ms
+shortest wait: 904 µs
+longest wait: 10.7 ms
+answers: 120
+answers over the limit: 2
+questions without an answer: 1
+slowest answers:
+  name 41, at 11.05 s, wait 10.7 ms
+  name 84, at 22.08 s, wait 10.2 ms
+  name 64, at 16.36 s, wait 4.93 ms
+  name 99, at 25.43 s, wait 2.83 ms
+  name 59, at 15.54 s, wait 2.36 ms
+
+Assumed:
+percentiles: [50,90,99] % (Which percentiles are read, above 0 and under 100)
+named: 5 (How many of the slowest are named)
+
+pane 1: Answers over Answer time
+  answers: bars, 21 rows, x 500 µs to 11 ms, y 0 to 45
+  median: rule, x 1.42 ms
+  90 %: rule, x 2.19 ms
+  99 %: rule, x 10.2 ms
+  limit: rule, x 5 ms
+  : names, 3 rows, median 1.42 ms at 1.42 ms and 56.25, 90 % 2.19 ms at 2.19 ms and 56.25, 99 % 10.2 ms at 10.2 ms and 56.25
+  : names, 1 rows, limit 5 ms at 5 ms and 56.25
+pane 2: Asked at over Answer time
+  answers: points, 120 rows, x 904 µs to 10.7 ms, y 190 ms to 29.5 s
+  limit: rule, x 5 ms
+  slowest: points, 5 rows, x 2.36 ms to 10.7 ms, y 11.05 s to 25.43 s
+  : names, 5 rows, 41 10.7 ms at 10.7 ms and 11.05 s, 84 10.2 ms at 10.2 ms and 22.08 s, 64 4.93 ms at 4.93 ms and 16.36 s, 99 2.83 ms at 2.83 ms and 25.43 s, 59 2.36 ms at 2.36 ms and 15.54 s
+note: Questions without an answer: 1. The percentiles are of the 120 answers that came.
+note: Over the limit: 2 of 120.
+
+{
+  "facts": [
+    {
+      "name": "50 % of answers took at most",
+      "value": 0.0014199999999999998,
+      "unit": "s",
+      "text": "1.42 ms"
+    },
+    {
+      "name": "90 % of answers took at most",
+      "value": 0.00219,
+      "unit": "s",
+      "text": "2.19 ms"
+    },
+    {
+      "name": "99 % of answers took at most",
+      "value": 0.010199999999999999,
+      "unit": "s",
+      "text": "10.2 ms"
+    },
+    {
+      "name": "shortest wait",
+      "value": 0.0009040000000000001,
+      "unit": "s",
+      "text": "904 µs"
+    },
+    {
+      "name": "longest wait",
+      "value": 0.0107,
+      "unit": "s",
+      "text": "10.7 ms"
+    },
+    {
+      "name": "answers",
+      "value": 120.0,
+      "text": "120"
+    },
+    {
+      "name": "answers over the limit",
+      "value": 2.0,
+      "text": "2"
+    },
+    {
+      "name": "questions without an answer",
+      "value": 1.0,
+      "text": "1"
+    }
+  ],
+  "tables": [
+    {
+      "name": "slowest answers",
+      "columns": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "at",
+          "unit": "s"
+        },
+        {
+          "name": "wait",
+          "unit": "s"
+        }
+      ],
+      "rows": [
+        [
+          "41",
+          11.05,
+          0.0107
+        ],
+        [
+          "84",
+          22.08,
+          0.010199999999999999
+        ],
+        [
+          "64",
+          16.36,
+          0.0049299999999999995
+        ],
+        [
+          "99",
+          25.43,
+          0.00283
+        ],
+        [
+          "59",
+          15.54,
+          0.0023599999999999997
+        ]
+      ]
+    }
+  ]
+}

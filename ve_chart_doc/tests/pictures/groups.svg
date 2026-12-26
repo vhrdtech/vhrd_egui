@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="80mm" viewBox="0 0 510.24 340.16" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>Three solders, eight joints each</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="448" height="190"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="510.24" height="340.16" fill="#ffffff"/>
+<text x="7.2" y="268.7" font-size="10.8" textLength="438.26" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Alloy A: median 38.6 MPa, mean 38.66 MPa ± 0.64 MPa, standard deviation 1.81 MPa</text>
+<text x="7.2" y="283.82" font-size="10.8" textLength="438.26" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Alloy B: median 44.6 MPa, mean 44.35 MPa ± 0.65 MPa, standard deviation 1.84 MPa</text>
+<text x="7.2" y="298.94" font-size="10.8" textLength="438.26" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Alloy C: median 36.3 MPa, mean 36.38 MPa ± 0.55 MPa, standard deviation 1.57 MPa</text>
+<text x="7.2" y="314.06" font-size="10.8" textLength="490.54" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">A box holds the middle half of the values, its line is the median. Whiskers reach to the last value</text>
+<text x="7.2" y="329.18" font-size="10.8" textLength="149.04" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">within 1.5 heights of the box.</text>
+<path d="M55 211.33L503 211.33M55 183.47L503 183.47M55 169.54L503 169.54M55 155.61L503 155.61M55 141.68L503 141.68M55 113.82L503 113.82M55 99.89L503 99.89M55 85.96L503 85.96M55 72.03L503 72.03M55 44.17L503 44.17M55 30.24L503 30.24" fill="none" stroke="#e8e8ea" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M129.67 23L129.67 213M279 23L279 213M428.33 23L428.33 213M55 197.4L503 197.4M55 127.75L503 127.75M55 58.1L503 58.1" fill="none" stroke="#d4d4d6" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M55 23L503 23L503 213L55 213L55 23" fill="none" stroke="#8e8e92" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="34.6" y="201.6" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">35</text>
+<text x="34.6" y="131.95" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">40</text>
+<text x="34.6" y="62.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">45</text>
+<text x="55" y="19.1" font-size="12" textLength="116.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Shear strength, MPa</text>
+<text x="92.05" y="230.3" font-size="12" textLength="75.24" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Alloy A, n = 8</text>
+<text x="241.38" y="230.3" font-size="12" textLength="75.24" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Alloy B, n = 8</text>
+<text x="390.71" y="230.3" font-size="12" textLength="75.24" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Alloy C, n = 8</text>
+<g clip-path="url(#p0)">
+<path d="M78.89 162.57L180.44 162.57L180.44 122.88L78.89 122.88Z" fill-rule="evenodd" fill="#008081" fill-opacity="0.12"/>
+<path d="M78.89 162.57L180.44 162.57L180.44 122.88L78.89 122.88" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M78.89 122.88L78.89 162.57" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M228.23 77.6L329.77 77.6L329.77 52.18L228.23 52.18Z" fill-rule="evenodd" fill="#008081" fill-opacity="0.12"/>
+<path d="M228.23 77.6L329.77 77.6L329.77 52.18L228.23 52.18" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M228.23 52.18L228.23 77.6" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M377.56 195.66L479.11 195.66L479.11 163.62L377.56 163.62Z" fill-rule="evenodd" fill="#008081" fill-opacity="0.12"/>
+<path d="M377.56 195.66L479.11 195.66L479.11 163.62L377.56 163.62" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M377.56 163.62L377.56 195.66" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M129.67 162.57L129.67 187.65" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M112.74 187.65L146.59 187.65" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M129.67 122.88L129.67 116.61" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M112.74 116.61L146.59 116.61" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M279 77.6L279 111.04" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M262.08 111.04L295.92 111.04" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M279 52.18L279 31.64" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M262.08 31.64L295.92 31.64" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M428.33 195.66L428.33 204.36" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M411.41 204.36L445.26 204.36" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M428.33 163.62L428.33 143.07" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M411.41 143.07L445.26 143.07" fill="none" stroke="#008081" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M78.89 147.25L180.44 147.25" fill="none" stroke="#008081" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M228.23 63.67L329.77 63.67" fill="none" stroke="#008081" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M377.56 179.29L479.11 179.29" fill="none" stroke="#008081" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M127.67 187.65a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM127.67 166.75a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM127.67 161.18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM127.67 151.43a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM127.67 143.07a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM123.93 123.57a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM131.4 120.79a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM127.67 116.61a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM277 111.04a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM277 94.32a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM277 72.03a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM277 67.85a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM277 59.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM277 53.92a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM277 46.96a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM277 31.64a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM422.6 204.36a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM430.07 202.97a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM426.33 193.22a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM426.33 182.08a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM426.33 176.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM426.33 165.36a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM426.33 158.4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM426.33 143.07a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z" fill="none" stroke="#714ca6" stroke-width="0.78"/>
+</g>
+</svg>

@@ -1,0 +1,36 @@
+A transmitter against its limit.
+
+verdict: passes
+least margin: 6.4 dB
+frequency of the least margin: 20 MHz
+
+Assumed:
+unit: dBm (The unit of the levels)
+center: 0 Hz (Where the frequencies of the mask count from)
+
+pane 1: Level over Frequency
+  spectrum: line, 121 rows, x −30 MHz to 30 MHz, y −73.7 dBm to −17.4 dBm
+  mask: line, 9 rows, x −30 MHz to 30 MHz, y −57.4 dBm to −17.4 dBm
+  least margin: points, 1 rows, x 20 MHz to 20 MHz, y −51.8 dBm to −51.8 dBm
+  : names, 1 rows, margin 6.4 dB at 20 MHz and −51.8 dBm
+
+{
+  "facts": [
+    {
+      "name": "verdict",
+      "text": "passes"
+    },
+    {
+      "name": "least margin",
+      "value": 6.399999999999999,
+      "unit": "dB",
+      "text": "6.4 dB"
+    },
+    {
+      "name": "frequency of the least margin",
+      "value": 20000000.0,
+      "unit": "Hz",
+      "text": "20 MHz"
+    }
+  ]
+}

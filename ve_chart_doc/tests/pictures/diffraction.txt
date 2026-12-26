@@ -1,0 +1,88 @@
+Silicon powder with a little salt.
+
+peaks of no phase: 0
+peaks:
+  2θ 28.4418 °, spacing 3.1356 Å, stands out by 941 counts, lines Si (1 1 1)
+  2θ 31.6925 °, spacing 2.82101 Å, stands out by 253 counts, lines NaCl (2 0 0)
+  2θ 47.307 °, spacing 1.91996 Å, stands out by 591 counts, lines Si (2 2 0)
+  2θ 56.119 °, spacing 1.63758 Å, stands out by 335 counts, lines Si (3 1 1)
+  2θ 76.3667 °, spacing 1.24607 Å, stands out by 116 counts, lines Si (3 3 1)
+
+Assumed:
+wavelength: 1.5405929 Å (The wavelength)
+parameters: 0 (How many parameters of the model were refined)
+phases[0].angles: [90,90,90] ° (The angles α, β and γ)
+phases[1].angles: [90,90,90] ° (The angles α, β and γ)
+tolerance: 0.2 ° (How far a peak may lie from a line of a phase)
+
+pane 1: Counts over 2θ
+  measured: line, 701 rows, x 20 ° to 90 °, y 15 to 969
+  : names, 5 rows, Si 111 at 28.4418 ° and 969, Si 220 at 47.307 ° and 610, Si 311 at 56.119 ° and 352, NaCl 200 at 31.6925 ° and 281, Si 331 at 76.3667 ° and 133
+pane 2:  over 2θ
+  lines of the phases: line, 45 rows, x 27.3661 ° to 88.0307 °, y Si to NaCl
+note: peaks at 2θ (spacing of the planes): 28.442° (3.1356 Å, Si 111), 31.692° (2.8210 Å, NaCl 200), 47.307° (1.9200 Å, Si 220), 56.119° (1.6376 Å, Si 311), 76.367° (1.2461 Å, Si 331)
+note: wavelength 1.54059 Å
+
+{
+  "facts": [
+    {
+      "name": "peaks of no phase",
+      "value": 0.0,
+      "text": "0"
+    }
+  ],
+  "tables": [
+    {
+      "name": "peaks",
+      "columns": [
+        {
+          "name": "2θ",
+          "unit": "°"
+        },
+        {
+          "name": "spacing",
+          "unit": "Å"
+        },
+        {
+          "name": "stands out by",
+          "unit": "counts"
+        },
+        {
+          "name": "lines"
+        }
+      ],
+      "rows": [
+        [
+          28.44182692103914,
+          3.1356045230439498,
+          941.0,
+          "Si (1 1 1)"
+        ],
+        [
+          31.692499996258125,
+          2.8210110093725445,
+          253.0,
+          "NaCl (2 0 0)"
+        ],
+        [
+          47.30702479246245,
+          1.9199586375746902,
+          591.0,
+          "Si (2 2 0)"
+        ],
+        [
+          56.11903553118928,
+          1.637575009764302,
+          335.0,
+          "Si (3 1 1)"
+        ],
+        [
+          76.36666666828246,
+          1.2460719098430035,
+          116.0,
+          "Si (3 3 1)"
+        ]
+      ]
+    }
+  ]
+}

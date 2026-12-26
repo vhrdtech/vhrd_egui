@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110mm" height="85mm" viewBox="0 0 467.72 361.42" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>Ferrocene in acetonitrile</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="406" height="166"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="467.72" height="361.42" fill="#ffffff"/>
+<text x="7.2" y="244.6" font-size="10.8" textLength="229.07" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">100 mV/s, first to higher potential, 2 sweeps</text>
+<text x="7.2" y="259.72" font-size="10.8" textLength="209.41" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">forward: peak at 268 mV, 13.6 µA from 0</text>
+<text x="7.2" y="274.84" font-size="10.8" textLength="199.91" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">back: peak at 189 mV, −9.34 µA from 0</text>
+<text x="7.2" y="289.96" font-size="10.8" textLength="440.1" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">forward peak current 13.4 µA over the base line, which goes on straight from the start</text>
+<text x="7.2" y="305.08" font-size="10.8" textLength="66.53" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">of the sweep</text>
+<text x="7.2" y="320.2" font-size="10.8" textLength="407.81" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">half-wave potential 228.5 mV, peaks 78 mV apart; a fast exchange gives 57 mV</text>
+<text x="7.2" y="335.32" font-size="10.8" textLength="450.25" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">peak currents back over forward 1.01, after Nicholson; 1 where nothing of the product is</text>
+<text x="7.2" y="350.44" font-size="10.8" textLength="19.33" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">lost</text>
+<path d="M58.69 23L58.69 189M88.22 23L88.22 189M102.98 23L102.98 189M117.75 23L117.75 189M132.51 23L132.51 189M162.04 23L162.04 189M176.8 23L176.8 189M191.56 23L191.56 189M206.33 23L206.33 189M235.85 23L235.85 189M250.62 23L250.62 189M265.38 23L265.38 189M280.15 23L280.15 189M309.67 23L309.67 189M324.44 23L324.44 189M339.2 23L339.2 189M353.96 23L353.96 189M383.49 23L383.49 189M398.25 23L398.25 189M413.02 23L413.02 189M427.78 23L427.78 189M457.31 23L457.31 189M55 172.53L461 172.53M55 159.35L461 159.35M55 146.17L461 146.17M55 133L461 133M55 106.64L461 106.64M55 93.47L461 93.47M55 80.29L461 80.29M55 67.11L461 67.11M55 40.76L461 40.76M55 27.58L461 27.58" fill="none" stroke="#e8e8ea" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M147.27 23L147.27 189M221.09 23L221.09 189M294.91 23L294.91 189M368.73 23L368.73 189M442.55 23L442.55 189M55 185.7L461 185.7M55 53.94L461 53.94" fill="none" stroke="#d4d4d6" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M73.45 23L73.45 189M55 119.82L461 119.82" fill="none" stroke="#a0a0a4" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M55 23L461 23L461 189L55 189L55 23" fill="none" stroke="#8e8e92" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="27.4" y="189.9" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−10</text>
+<text x="41.8" y="124.02" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="34.6" y="58.14" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
+<text x="55" y="19.1" font-size="12" textLength="64.56" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Current, µA</text>
+<text x="69.85" y="206.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="136.47" y="206.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">100</text>
+<text x="210.29" y="206.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">200</text>
+<text x="284.11" y="206.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">300</text>
+<text x="357.93" y="206.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">400</text>
+<text x="431.75" y="206.3" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">500</text>
+<text x="289.4" y="222.5" font-size="12" textLength="171.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Potential against Ag/AgCl, mV</text>
+<g clip-path="url(#p0)">
+<path d="M77.15 119.77L80.84 119.78L84.53 119.77L88.22 119.77L91.91 119.76L95.6 119.75L99.29 119.73L102.98 119.72L106.67 119.7L110.36 119.67L114.05 119.64L117.75 119.6L121.44 119.55L125.13 119.49L128.82 119.42L132.51 119.34L136.2 119.24L139.89 119.11L143.58 118.96L147.27 118.78L150.96 118.56L154.65 118.29L158.35 117.96L162.04 117.57L165.73 117.1L169.42 116.53L173.11 115.84L176.8 115.02L180.49 114.03L184.18 112.86L187.87 111.45L191.56 109.79L195.25 107.84L198.95 105.54L202.64 102.88L206.33 99.81L210.02 96.29L213.71 92.33L217.4 87.92L221.09 83.08L224.78 77.88L228.47 72.39L232.16 66.71L235.85 61.01L239.55 55.43L243.24 50.12L246.93 45.31L250.62 41.02L254.31 37.47L258 34.63L261.69 32.53L265.38 31.21L269.07 30.62L272.76 30.62L276.45 31.14L280.15 32.06L283.84 33.38L287.53 34.9L291.22 36.68L294.91 38.52L298.6 40.43L302.29 42.34L305.98 44.32L309.67 46.23L313.36 48.07L317.05 49.85L320.75 51.57L324.44 53.21L328.13 54.79L331.82 56.28L335.51 57.7L339.2 59.04L342.89 60.31L346.58 61.51L350.27 62.65L353.96 63.73L357.65 64.76L361.35 65.74L365.04 66.66L368.73 67.54L372.42 68.38L376.11 69.18L379.8 69.94L383.49 70.67L387.18 71.36L390.87 72.03L394.56 72.67L398.25 73.27L401.95 73.87L405.64 74.43L409.33 74.97L413.02 75.49L416.71 76L420.4 76.49L424.09 76.96L427.78 77.41L431.47 77.85L435.16 78.28L438.85 78.69L442.55 79.09L438.85 79.48L435.16 79.86L431.47 80.23L427.78 80.59L424.09 80.94L420.4 81.28L416.71 81.61L413.02 81.93L409.33 82.25L405.64 82.56L401.95 82.86L398.25 83.16L394.56 83.45L390.87 83.74L387.18 84.02L383.49 84.3L379.8 84.58L376.11 84.86L372.42 85.13L368.73 85.42L365.04 85.7L361.35 85.99L357.65 86.29L353.96 86.59L350.27 86.91L346.58 87.25L342.89 87.61L339.2 88L335.51 88.42L331.82 88.89L328.13 89.4L324.44 89.99L320.75 90.65L317.05 91.41L313.36 92.27L309.67 93.27L305.98 94.43L302.29 95.78L298.6 97.35L294.91 99.18L291.22 101.29L287.53 103.75L283.84 106.58L280.15 109.81L276.45 113.47L272.76 117.58L269.07 122.14L265.38 127.13L261.69 132.48L258 138.12L254.31 143.93L250.62 149.76L246.93 155.48L243.24 160.91L239.55 165.89L235.85 170.28L232.16 173.98L228.47 176.94L224.78 179.13L221.09 180.57L217.4 181.32L213.71 181.45L210.02 181.06L206.33 180.22L202.64 179.04L198.95 177.61L195.25 175.98L191.56 174.24L187.87 172.43L184.18 170.59L180.49 168.76L176.8 166.96L173.11 165.21L169.42 163.53L165.73 161.91L162.04 160.37L158.35 158.9L154.65 157.51L150.96 156.19L147.27 154.94L143.58 153.77L139.89 152.66L136.2 151.61L132.51 150.62L128.82 149.69L125.13 148.8L121.44 147.97L117.75 147.18L114.05 146.42L110.36 145.71L106.67 145.04L102.98 144.4L99.29 143.78L95.6 143.2L91.91 142.65L88.22 142.12L84.53 141.61L80.84 141.12L77.15 140.66L73.45 140.21" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M291.22 36.68L313.36 48.07" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M306.93 47.46L313.36 48.07L309.13 43.19Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
+<path d="M387.18 84.02L365.04 85.7" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M370.84 82.85L365.04 85.7L371.2 87.64Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
+<path d="M77.15 119.85L270.97 118.72" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round" stroke-dasharray="5 3"/>
+<path d="M270.97 118.72L270.97 30.55" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
+</g>
+<text x="277.97" y="77.95" font-size="12" textLength="44.04" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">268 mV</text>
+<path d="M270.97 30.55L277.97 66.75" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="191.27" y="159.63" font-size="12" textLength="44.04" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">189 mV</text>
+<path d="M213.29 181.35L213.29 162.43" fill="none" stroke="#3a3a3c" stroke-width="0.6" stroke-linejoin="round"/>
+</svg>

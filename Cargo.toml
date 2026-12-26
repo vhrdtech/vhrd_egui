@@ -52,6 +52,7 @@ members = [
     "ve_picture",
     "ve_chart",
     "ve_chart_benchmarks",
+    "ve_chart_doc",
     "ve_chart_kinds",
     "ve_chart_ui",
     "ve_demo",
@@ -86,12 +87,15 @@ im_promise = { git = "https://github.com/romixlab/im_promise", default-features 
 # ve_dash (DASH-28) and ve_device (DEV-2): numbers with their SI prefix and unit, fixed decimals.
 ve_alloc_count = { path = "ve_alloc_count" }
 ve_chart = { path = "ve_chart" }
+ve_chart_kinds = { path = "ve_chart_kinds" }
 exact_units = { git = "https://github.com/romixlab/exact_units", default-features = false }
 toml = { version = "1", default-features = false }
 # ve_chart (CHART-1): sines and logarithms in pure Rust, so a chart has the same bits on every target.
 libm = { version = "0.2", default-features = false }
 # ve_theme icons (CHR-7): SVG to coverage masks, no text, no system fonts, no raster images.
 resvg = { version = "0.45", default-features = false }
+# an SVG as PDF, pure Rust; the version that takes the same usvg
+svg2pdf = { version = "0.13", default-features = false }
 # the paths of an SVG; the version resvg takes
 svgtypes = "0.15"
 egui-phosphor = { version = "0.14", default-features = false, features = ["regular"] }

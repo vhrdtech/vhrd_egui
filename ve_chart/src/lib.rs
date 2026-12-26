@@ -37,7 +37,7 @@ pub use palette::{Palette, Rgb, contrast, is_alarming};
 pub use place::{Place, Rect};
 pub use scale::{AngleUnit, DecibelOf, Distribution, Placed, Scale, Span, TimeOrigin};
 pub use scene::{Edge, Form, Ink, LeftOut, PaneArea, Part, Run, Scene, Shape, Stroke, Text};
-pub use svg::svg;
+pub use svg::{Svg, svg};
 pub use text::{Measure, PlainFont, Words};
 pub use ticks::{Along, Relation, Room, Tick, Ticks, Weight};
 pub use unit::Unit;

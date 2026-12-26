@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="110mm" viewBox="0 0 510.24 467.72" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>A sensor that answers late once</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="448" height="400"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="510.24" height="467.72" fill="#ffffff"/>
+<path d="M55 152.94H503V168.94H55Z" fill="#76767a" fill-opacity="0.25"/>
+<text x="57" y="164.51" font-size="10.2" textLength="39.17" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">47.1 ms</text>
+<path d="M55 59.85L503 59.85M55 98.64L503 98.64M55 137.42L503 137.42M55 188.33L503 188.33M55 227.12L503 227.12M55 265.91L503 265.91M55 304.7L503 304.7M55 343.48L503 343.48M55 382.27L503 382.27M55 421.06L503 421.06" fill="none" stroke="#e8e8ea" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M129.67 23L129.67 423M279 23L279 423M428.33 23L428.33 423M55 79.24L503 79.24M55 118.03L503 118.03M55 168.94L503 168.94M55 207.73L503 207.73M55 246.52L503 246.52M55 285.3L503 285.3M55 324.09L503 324.09M55 362.88L503 362.88M55 401.67L503 401.67" fill="none" stroke="#d4d4d6" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M55 40.45L503 40.45" fill="none" stroke="#a0a0a4" stroke-width="0.6" stroke-linejoin="round"/>
+<path d="M55 23L503 23L503 423L55 423L55 23" fill="none" stroke="#8e8e92" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="41.8" y="44.65" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="41.8" y="83.44" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1</text>
+<text x="41.8" y="122.23" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2</text>
+<text x="34.6" y="173.14" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">50</text>
+<text x="34.6" y="211.93" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">51</text>
+<text x="34.6" y="250.72" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">52</text>
+<text x="34.6" y="289.5" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">53</text>
+<text x="34.6" y="328.29" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">54</text>
+<text x="34.6" y="367.08" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">55</text>
+<text x="34.6" y="405.87" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">56</text>
+<text x="55" y="19.1" font-size="12" textLength="53.64" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, ms</text>
+<text x="101.83" y="440.3" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Controller</text>
+<text x="259.2" y="440.3" font-size="12" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Sensor</text>
+<text x="407.33" y="440.3" font-size="12" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Display</text>
+<g clip-path="url(#p0)">
+<path d="M276.01 59.85H281.99V87H276.01Z" fill="#76767a" fill-opacity="0.75"/>
+<path d="M276.01 188.33H281.99V331.85H276.01Z" fill="#775403" fill-opacity="0.75"/>
+<path d="M129.67 40.45L279 59.85" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M272.74 61.46L279 59.85L273.36 56.7Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
+<path d="M129.67 133.55L428.33 152.94" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M422.19 154.95L428.33 152.94L422.5 150.16Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
+<path d="M129.67 168.94L279 188.33" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M272.74 189.94L279 188.33L273.36 185.18Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
+<path d="M279 87L129.67 110.27" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round" stroke-dasharray="7.5 4.5"/>
+<path d="M135.23 106.98L129.67 110.27L135.96 111.72Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
+<path d="M279 331.85L129.67 355.12" fill="none" stroke="#714ca6" stroke-width="0.9" stroke-linejoin="round" stroke-dasharray="7.5 4.5"/>
+<path d="M135.23 351.83L129.67 355.12L135.96 356.57Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
+<path d="M129.67 386.15L428.33 405.55" fill="none" stroke="#775403" stroke-width="0.9" stroke-linejoin="round" stroke-dasharray="1.5 3"/>
+<path d="M422.19 407.55L428.33 405.55L422.5 402.76Z" fill-rule="evenodd" fill="#775403" fill-opacity="1"/>
+</g>
+<text x="227.94" y="388.53" font-size="12" textLength="102.12" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">status: no answer</text>
+<text x="209.33" y="42.83" font-size="12" textLength="56.52" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">read 0x10</text>
+<text x="249.24" y="135.92" font-size="12" textLength="59.52" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">show 21.4</text>
+<text x="209.33" y="171.32" font-size="12" textLength="56.52" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">read 0x10</text>
+<text x="158.05" y="91.32" font-size="12" textLength="41.28" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">21.4 °C</text>
+<text x="158.05" y="336.16" font-size="12" textLength="41.28" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">21.5 °C</text>
+<text x="284" y="66.1" font-size="12" textLength="39.24" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">700 µs</text>
+<text x="259.56" y="252.77" font-size="12" textLength="38.88" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">3.7 ms</text>
+</svg>

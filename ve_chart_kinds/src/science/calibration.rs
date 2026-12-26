@@ -359,7 +359,10 @@ impl Calibration {
                     Layer::new(
                         "",
                         Mark::Line(way),
-                        look.width(1.0).dash(Dash::Dashed).unnamed(),
+                        Look::role(Role::Quiet)
+                            .width(1.0)
+                            .dash(Dash::Dashed)
+                            .unnamed(),
                     ),
                     Layer::new(name, Mark::Points(point.with_errors([reach, None])?), look),
                 ])
