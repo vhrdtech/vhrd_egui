@@ -50,7 +50,7 @@
 <text x="336.64" y="112.12" font-size="12" textLength="36.84" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">−130 °</text>
 <text x="336.64" y="212.18" font-size="12" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">27.8 ps</text>
 <text x="110.88" y="197.78" font-size="12" textLength="246.24" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">the frequencies are too far apart for a delay</text>
-<path d="M234 219.5L234 200.58" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
+<path d="M234 219.5L234 199.58" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
 <text x="184.59" y="52.2" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">3 GHz</text>
 <text x="314.78" y="52.2" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">5 GHz</text>
 <text x="125.08" y="74.81" font-size="12" textLength="22.56" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21</text>

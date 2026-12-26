@@ -18,6 +18,7 @@ use crate::text::{Measure, PlainFont, Words};
 use crate::ticks::time::write_duration;
 use crate::ticks::{Along, Line, Room, Ticks, Weight};
 use crate::unit::write_alone;
+use crate::view::View;
 use range::{Need, owner, xy_of};
 
 /// The least height and width of a pane, in points.
@@ -46,6 +47,8 @@ pub struct Canvas<'a> {
     pub measure: &'a dyn Measure,
     /// The words the chart itself writes.
     pub words: &'a Words,
+    /// Which part of the chart is shown.
+    pub view: &'a View,
 }
 
 impl<'a> Canvas<'a> {
@@ -57,6 +60,7 @@ impl<'a> Canvas<'a> {
             pixels: 1.0,
             measure: &PlainFont,
             words,
+            view: View::WHOLE,
         }
     }
 }
@@ -80,7 +84,9 @@ struct State {
     bands: [f32; 2],
     /// The pane without its gutters and bands.
     area: Rect,
+    /// What its axes show, and what they have in all.
     spans: [Option<Span>; 3],
+    whole: [Option<Span>; 3],
     has_heat: bool,
 }
 
@@ -99,6 +105,7 @@ pub struct Layout {
     font: f32,
     /// The height of the notes at the foot.
     foot: f32,
+    has_fine: bool,
 }
 
 /// A pane being drawn, without its marks.
@@ -122,6 +129,19 @@ impl Layout {
         &self.scene
     }
 
+    /// The plane of `pane` with all that its axes have, where the pane is now; `None` for one that is always whole.
+    pub(crate) fn whole(&self, chart: &Chart, pane: usize) -> Option<Place> {
+        let xy = xy_of(chart, pane)?;
+        let state = self.states.get(pane)?;
+        xy_place(chart, pane, xy, &state.whole, &state.area)
+    }
+
+    /// Whether a step is as long on both axes of `pane`.
+    pub(crate) fn is_square(&self, chart: &Chart, pane: usize) -> bool {
+        let axes = [ACROSS, UP].map(|i| axis_of(chart, pane, i));
+        xy_of(chart, pane).is_some_and(|xy| is_square(xy, &axes))
+    }
+
     /// Lays `chart` out for `canvas`.
     pub fn update(&mut self, chart: &Chart, canvas: &Canvas<'_>) -> Result<&Scene, ChartError> {
         self.scene.clear(canvas.size);
@@ -134,7 +154,8 @@ impl Layout {
             self.states.resize_with(chart.panes.len(), State::default);
             self.font = canvas.font;
         }
-        self.ranges(chart)?;
+        self.has_fine = canvas.view.fine_lines.unwrap_or(chart.fine_lines);
+        self.ranges(chart, canvas.view)?;
         self.foot = self.notes(chart, canvas);
         // the numbers decide the gutters, the gutters the panes, and these the numbers: settled after a turn or two
         const TURNS: usize = 4;
@@ -154,12 +175,13 @@ impl Layout {
     }
 
     /// The values that every axis shows.
-    fn ranges(&mut self, chart: &Chart) -> Result<(), ChartError> {
+    fn ranges(&mut self, chart: &Chart, view: &View) -> Result<(), ChartError> {
         range::collect(chart, &mut self.needs)?;
         for (at, pane) in chart.panes.iter().enumerate() {
             let state = &mut self.states[at];
             let no_range = ChartError::NoRange { pane: at };
-            state.spans = [None; 3];
+            state.whole = [None; 3];
+            let mut parts = [None; 3];
             match &pane.plane {
                 Plane::Xy(xy) => {
                     let axes = [
@@ -169,12 +191,14 @@ impl Layout {
                     ];
                     for (i, axis) in axes.into_iter().enumerate() {
                         let Some((axis, owner)) = axis else { continue };
-                        let span = range::span(axis, &self.needs[owner?][i]);
-                        state.spans[i] = Some(span.ok_or(no_range)?);
+                        let owner = owner?;
+                        let span = range::span(axis, &self.needs[owner][i]);
+                        state.whole[i] = Some(span.ok_or(no_range)?);
+                        parts[i] = view.part_of(owner, i).filter(|s| axis.scale.has(*s));
                     }
                 }
                 Plane::Polar(polar) => {
-                    state.spans[UP] =
+                    state.whole[UP] =
                         Some(range::span(&polar.radius, &self.needs[at][UP]).ok_or(no_range)?);
                 }
                 Plane::Smith(_) => {}
@@ -184,6 +208,7 @@ impl Layout {
                     }
                 }
             }
+            state.spans = [0, 1, 2].map(|i| parts[i].or(state.whole[i]));
             state.has_heat = heat_of(pane).is_some();
             let kind = [
                 xy_of(chart, at).is_some(),
@@ -274,12 +299,12 @@ impl Layout {
                 text: &mut self.text,
                 canvas,
                 pane: at,
-                has_fine: chart.fine_lines,
+                has_fine: self.has_fine,
             };
             let place = match &pane.plane {
                 Plane::Xy(xy) => {
                     let no_range = ChartError::NoRange { pane: at };
-                    xy_place(chart, at, xy, state, &rect).ok_or(no_range)?
+                    xy_place(chart, at, xy, &state.spans, &rect).ok_or(no_range)?
                 }
                 Plane::Smith(smith) => sheet.smith_place(smith, &rect).ok_or(ChartError::NoRoom)?,
                 Plane::Polar(polar) => {
@@ -325,7 +350,7 @@ impl Layout {
                 along: Along::Up,
                 size: canvas.font,
                 within: [rect.min[1] - half, rect.max[1] + half],
-                fine: chart.fine_lines,
+                fine: self.has_fine,
                 measure: canvas.measure,
                 words: canvas.words,
             };
@@ -407,7 +432,7 @@ impl Layout {
             text: &mut self.text,
             canvas,
             pane: at,
-            has_fine: chart.fine_lines,
+            has_fine: self.has_fine,
         };
         match (&chart.panes[at].plane, &place) {
             (Plane::Xy(_), Place::Xy { y, .. }) => {
@@ -486,10 +511,6 @@ impl Layout {
                 if !l.look.named || matches!(l.mark, Mark::Names(_) | Mark::Cells { .. }) {
                     continue;
                 }
-                if anchors.places().next().is_none() {
-                    // nothing of it is in the pane
-                    continue;
-                }
                 let wanted = Wanted {
                     text: &l.name,
                     size: canvas.font,
@@ -500,18 +521,28 @@ impl Layout {
                         row: None,
                     },
                     within,
+                    about: None,
                 };
-                let mark = match l.mark {
-                    Mark::Points(_) => l.look.size / 2.0,
-                    _ => l.look.width,
+                if anchors.places().next().is_none() {
+                    // no point of it is in the pane, though a part of an area may be
+                    let part = Part::Layer(layer);
+                    let mut shapes = self.scene.shapes.iter();
+                    if shapes.any(|s| s.pane == at && s.part == part) {
+                        self.scene.left_out.push(wanted.or);
+                    }
+                    continue;
+                }
+                // points lie about their own: a row further off is still theirs, past a line it is another's
+                let (mark, rows): (f32, &[f32]) = match l.mark {
+                    Mark::Points(_) => (l.look.size / 2.0, &[0.0, 1.0]),
+                    _ => (l.look.width, &[0.0]),
                 };
                 let off = canvas.font * 0.5 + 4.0 + mark;
                 let places = |width: f32| {
                     let half = width / 2.0 + 2.0;
                     let (lo, hi) = (within.min[0] + half, within.max[0] - half);
                     let x = move |x: f32| x.min(hi).max(lo);
-                    // beside the marks, and a row further off where others are there
-                    [0.0, 1.0].into_iter().flat_map(move |k| {
+                    rows.iter().flat_map(move |k| {
                         let off = off + k * canvas.font * 1.2;
                         let over = anchors.places().map(move |[a, y]| [x(a), y - off]);
                         let under = anchors.places().map(move |[a, y]| [x(a), y + off]);
@@ -558,6 +589,7 @@ impl Layout {
                 row: Some(row),
             },
             within: rect,
+            about: Some(p),
         };
         let step = canvas.font * 1.2;
         let places = |width: f32| {
@@ -579,12 +611,11 @@ impl Layout {
         ) else {
             return;
         };
-        let near = [
-            p[0].clamp(found.min[0], found.max[0]),
-            p[1].clamp(found.min[1] - 1.0, found.max[1] + 1.0),
-        ];
+        let near = found.near(p);
         let off = (near[0] - p[0]).abs().max((near[1] - p[1]).abs());
-        if off > canvas.font && self.taken.is_open(p, near) {
+        // along a mark it would look like one
+        let [passed, steps] = self.taken.passed(p, near);
+        if off > canvas.font && passed * 4 <= steps && self.taken.is_open(p, near) {
             let points = self.scene.add_points([p, near]);
             let stroke = Stroke::thin(ink);
             self.scene
@@ -595,10 +626,16 @@ impl Layout {
 }
 
 /// The axes of pane `at` over `rect`.
-fn xy_place(chart: &Chart, at: usize, xy: &Xy, state: &State, rect: &Rect) -> Option<Place> {
-    let mut spans = [state.spans[ACROSS]?, state.spans[UP]?];
+fn xy_place(
+    chart: &Chart,
+    at: usize,
+    xy: &Xy,
+    all: &[Option<Span>; 3],
+    rect: &Rect,
+) -> Option<Place> {
+    let mut spans = [all[ACROSS]?, all[UP]?];
     let axes = [ACROSS, UP].map(|i| axis_of(chart, at, i));
-    if xy.square && axes.iter().flatten().all(|a| range::is_even(a)) {
+    if is_square(xy, &axes) {
         spans = range::square(spans, rect.size().map(f64::from))?;
     }
     let placed = |axis: Option<&crate::Axis>, span: Span, i: usize| {
@@ -615,17 +652,29 @@ fn xy_place(chart: &Chart, at: usize, xy: &Xy, state: &State, rect: &Rect) -> Op
     Some(Place::Xy {
         x: placed(axes[0], spans[0], 0)?,
         y: placed(axes[1], spans[1], 1)?,
-        right: state.spans[RIGHT].and_then(|span| placed(xy.right.as_ref(), span, 1)),
+        right: all[RIGHT].and_then(|span| placed(xy.right.as_ref(), span, 1)),
     })
+}
+
+/// Whether a step is as long on both axes.
+fn is_square(xy: &Xy, axes: &[Option<&Axis>; 2]) -> bool {
+    xy.square && axes.iter().flatten().all(|a| range::is_even(a))
 }
 
 /// The axis of the colours of a pane's first layer that has them, and the values it shows.
 fn heat_of(pane: &Pane) -> Option<(&crate::Axis, Span)> {
-    pane.layers.iter().find_map(|l| match (&l.mark, &l.shades) {
-        (Mark::Cells { cells, .. }, _) => Some(cells.heat()),
-        (_, Some(shades)) => Some(shades.heat()),
-        _ => None,
-    })
+    heats(pane).next()
+}
+
+/// The axes of the colours of a pane's layers, and the values they show.
+pub(crate) fn heats(pane: &Pane) -> impl Iterator<Item = (&crate::Axis, Span)> {
+    pane.layers
+        .iter()
+        .filter_map(|l| match (&l.mark, &l.shades) {
+            (Mark::Cells { cells, .. }, _) => Some(cells.heat()),
+            (_, Some(shades)) => Some(shades.heat()),
+            _ => None,
+        })
 }
 
 /// The second axis of the axis up, which stands at the right unless another one does.
@@ -761,6 +810,7 @@ impl Sheet<'_> {
                 min: [0.0; 2],
                 max: self.canvas.size,
             },
+            about: None,
         };
         let places = |width: f32| std::iter::once([at[0] + width * (0.5 - share), at[1]]);
         place(
@@ -850,6 +900,7 @@ impl Sheet<'_> {
                 row: Some(row),
             },
             within: *rect,
+            about: None,
         };
         let step = size * 1.4;
         let places = |width: f32| {

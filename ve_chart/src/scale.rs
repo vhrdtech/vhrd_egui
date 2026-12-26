@@ -55,7 +55,7 @@ pub enum AngleUnit {
 
 impl AngleUnit {
     /// Degrees in one of the unit.
-    pub(crate) fn degrees(self) -> f64 {
+    pub fn degrees(self) -> f64 {
         match self {
             Self::Degrees => 1.0,
             Self::Radians => 180.0 / std::f64::consts::PI,
@@ -124,6 +124,11 @@ impl Scale {
             Self::Probability(Distribution::Normal) => normal_share(place),
             Self::Probability(Distribution::Weibull) => -libm::expm1(-exp(place)),
         }
+    }
+
+    /// Whether both ends of `span` have a place.
+    pub(crate) fn has(self, span: Span) -> bool {
+        self.place(span.lo).is_some() && self.place(span.hi).is_some()
     }
 
     /// Whether only values above 0 have a place.
@@ -199,6 +204,9 @@ pub struct Placed {
     folded: Option<Folded>,
 }
 
+/// Places further off the screen than this are here: a painter's `f32` has them, and sums of them.
+const FURTHEST: f64 = 1e7;
+
 impl Placed {
     /// `span` on `scale` from the point `ends[0]` to `ends[1]`; `None` where the scale has no place for an end, or the
     /// ends are not apart.
@@ -223,6 +231,25 @@ impl Placed {
             placed.folded = folds.and_then(|f| Folded::new(f, span, ends[1] - ends[0]));
         }
         Some(placed)
+    }
+
+    /// The ends of a part so that what `now`, another part of it, has at `px` stays there: a fold is as wide in every
+    /// part, so its ends alone do not say where the rest is.
+    pub(crate) fn held(&self, now: &Self, mut ends: [f64; 2], px: f64) -> [f64; 2] {
+        const TURNS: usize = 4;
+        let Some(folded) = &self.folded else {
+            return ends;
+        };
+        let v = now.value(px);
+        for _ in 0..TURNS {
+            let part = Span::new(ends[0], ends[1])
+                .and_then(|span| Self::folded(self.scale, span, self.ends(), Some(folded.folds())));
+            let Some((part, at)) = part.and_then(|p| p.px(v).map(|at| (p, at))) else {
+                break;
+            };
+            ends = part.ends().map(|end| part.value(end + at - px));
+        }
+        ends
     }
 
     /// Whether a part of it is folded.
@@ -254,12 +281,14 @@ impl Placed {
         self.span
     }
 
-    /// Where `v` is, in points; `None` where the scale has no place for it.
+    /// Where `v` is, in points, at most ten million of them away; `None` where the scale has no place for it.
     pub fn px(&self, v: f64) -> Option<f64> {
         if let Some(folded) = &self.folded {
-            return v.is_finite().then(|| self.from + folded.px(v));
+            return v.is_finite().then(|| near(self.from + folded.px(v)));
         }
-        Some(self.from + (self.scale.place(v)? - self.place) * self.per_place)
+        Some(near(
+            self.from + (self.scale.place(v)? - self.place) * self.per_place,
+        ))
     }
 
     /// How many points on screen a step of 1 in the value is, where that is the same everywhere.
@@ -295,6 +324,11 @@ impl Placed {
         let [a, b] = self.ends();
         (b - a).abs()
     }
+}
+
+/// `px`, pulled in where it is further than [`FURTHEST`].
+pub(crate) fn near(px: f64) -> f64 {
+    px.clamp(-FURTHEST, FURTHEST)
 }
 
 #[cfg(test)]

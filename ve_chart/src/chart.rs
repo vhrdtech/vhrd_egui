@@ -8,9 +8,11 @@ use std::fmt;
 
 use crate::data::{Band, Bins, Boxes, Cells, Contours, Series, Shades};
 use crate::fold::Folds;
+use crate::layout::axis_of;
 use crate::scale::{AngleUnit, Scale, Span};
 use crate::ticks::Relation;
 use crate::unit::Unit;
+use crate::view::AxisSide;
 
 /// A chart.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +54,11 @@ impl Chart {
     pub fn flow(mut self, flow: Flow) -> Self {
         self.flow = flow;
         self
+    }
+
+    /// The axis of `pane` at `side`, its own or the one it shares; `None` where it has none.
+    pub fn axis(&self, pane: usize, side: AxisSide) -> Option<&Axis> {
+        axis_of(self, pane, side.index())
     }
 
     /// With `notes` under its panes.
@@ -425,6 +432,9 @@ pub struct Layer {
     pub lift: f64,
     /// A value for each point, circle or box, which gives it its colour. Other marks have none.
     pub shades: Option<Shades>,
+    /// Whether it lies over the data without being any: the axes do not make room for it, and the pointer means it
+    /// last.
+    pub is_over: bool,
 }
 
 impl Layer {
@@ -437,7 +447,16 @@ impl Layer {
             side: Side::Left,
             lift: 0.0,
             shades: None,
+            is_over: false,
         }
+    }
+
+    /// Over the data without being any: a limit or a mark from elsewhere, for which the axes make no room and which the
+    /// pointer means last.
+    #[must_use]
+    pub fn over(mut self) -> Self {
+        self.is_over = true;
+        self
     }
 
     /// With a value for each point, circle or box as its colour.

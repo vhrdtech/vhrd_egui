@@ -79,6 +79,6 @@
 </g>
 <text x="52.09" y="323.6" font-size="12" textLength="113.64" lengthAdjust="spacingAndGlyphs" fill="#76767a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no unstable sources</text>
 <text x="163.89" y="68.43" font-size="12" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">noise 2 dB</text>
-<text x="220.55" y="130.83" font-size="12" textLength="106.92" lengthAdjust="spacingAndGlyphs" fill="#b2548d" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">available gain 8 dB</text>
-<text x="254.12" y="82.76" font-size="12" textLength="81.48" lengthAdjust="spacingAndGlyphs" fill="#727d0a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">matching 1 dB</text>
+<text x="220.55" y="116.43" font-size="12" textLength="106.92" lengthAdjust="spacingAndGlyphs" fill="#b2548d" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">available gain 8 dB</text>
+<text x="254.12" y="97.16" font-size="12" textLength="81.48" lengthAdjust="spacingAndGlyphs" fill="#727d0a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">matching 1 dB</text>
 </svg>

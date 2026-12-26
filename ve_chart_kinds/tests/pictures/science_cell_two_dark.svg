@@ -68,13 +68,12 @@
 </g>
 <text x="473" y="214.52" font-size="12" textLength="50.76" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">100 mHz</text>
 <text x="516.3" y="154.59" font-size="12" textLength="25.56" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1 Hz</text>
-<path d="M529.08 219.51L529.08 157.39" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 <text x="506.8" y="126.74" font-size="12" textLength="32.76" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">10 Hz</text>
 <text x="347.54" y="124.6" font-size="12" textLength="39.96" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">100 Hz</text>
 <text x="341.95" y="206.23" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1 kHz</text>
 <text x="205.65" y="83.33" font-size="12" textLength="39.48" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">10 kHz</text>
 <text x="84.67" y="195.59" font-size="12" textLength="46.68" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">100 kHz</text>
-<text x="385.84" y="107.42" font-size="12" textLength="152.16" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + (R1 ∥ C1) + (R2 ∥ C2)</text>
+<text x="398.84" y="178.88" font-size="12" textLength="152.16" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + (R1 ∥ C1) + (R2 ∥ C2)</text>
 <text x="105.31" y="375.94" font-size="12" textLength="152.16" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + (R1 ∥ C1) + (R2 ∥ C2)</text>
-<text x="256.22" y="567.68" font-size="12" textLength="152.16" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + (R1 ∥ C1) + (R2 ∥ C2)</text>
+<text x="57" y="537.02" font-size="12" textLength="152.16" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + (R1 ∥ C1) + (R2 ∥ C2)</text>
 </svg>

@@ -10,6 +10,7 @@ use crate::chart::{Chart, Dash, Layer, Look, Mark, Role};
 use crate::data::{GapWhy, Order};
 use crate::palette::{Palette, contrast, is_alarming};
 use crate::place::{Place, Rect};
+use crate::scale::Scale;
 use crate::scene::{Edge, Form, Ink, Part, Scene, Text};
 
 /// The least contrast of a text with its ground, and of a line.
@@ -25,7 +26,7 @@ const STILL: f32 = 0.01;
 /// What is wrong with a scene.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Fault {
-    /// An axis with fewer than two numbers, which says no scale.
+    /// An axis with fewer than two numbers, which says no scale. An axis of names needs one.
     FewNumbers {
         /// Its pane.
         pane: usize,
@@ -139,6 +140,11 @@ pub enum Fault {
         /// Which pane.
         pane: usize,
     },
+    /// Layers whose colours mean different values beside the one bar of their pane.
+    TwoHeats {
+        /// Their pane.
+        pane: usize,
+    },
 }
 
 impl fmt::Display for Fault {
@@ -187,6 +193,9 @@ impl fmt::Display for Fault {
                 "pane {pane}: the name of layer {layer} is neither drawn nor listed"
             ),
             Self::Moved { pane } => write!(f, "pane {pane} moved although only values changed"),
+            Self::TwoHeats { pane } => {
+                write!(f, "pane {pane}: one bar of colours for two scales")
+            }
         }
     }
 }
@@ -202,6 +211,11 @@ pub fn check(chart: &Chart, scene: &Scene) -> Vec<Fault> {
             continue;
         };
         looks(chart, scene, pane, &mut faults);
+        let mut heats = crate::layout::heats(p);
+        let first = heats.next();
+        if heats.any(|heat| Some(heat) != first) {
+            faults.push(Fault::TwoHeats { pane });
+        }
         for (layer, l) in p.layers.iter().enumerate() {
             gaps(
                 scene,
@@ -279,7 +293,10 @@ fn numbers(chart: &Chart, scene: &Scene, faults: &mut Vec<Fault>) {
             if all.is_empty() && title.is_none() {
                 continue;
             }
-            if all.len() < 2 {
+            // the name of one group is no scale, and says all there is
+            let is_names = axis_at(chart, pane, edge).is_some_and(|a| a.scale == Scale::Names);
+            let least = if is_names { 1 } else { 2 };
+            if all.len() < least {
                 faults.push(Fault::FewNumbers {
                     pane,
                     edge,
@@ -299,7 +316,7 @@ fn numbers(chart: &Chart, scene: &Scene, faults: &mut Vec<Fault>) {
         let text = scene.text(text.run);
         let is_number = match shape.part {
             Part::Number(edge) => {
-                axis_at(chart, shape.pane, edge).is_none_or(|a| a.scale != crate::Scale::Names)
+                axis_at(chart, shape.pane, edge).is_none_or(|a| a.scale != Scale::Names)
             }
             _ => false,
         };

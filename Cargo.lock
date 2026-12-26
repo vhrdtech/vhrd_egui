@@ -4786,6 +4786,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_chart_ui"
+version = "0.82.0"
+dependencies = [
+ "egui",
+ "ve_chart",
+ "ve_i18n",
+ "ve_theme",
+]
+
+[[package]]
 name = "ve_dash"
 version = "0.82.0"
 dependencies = [

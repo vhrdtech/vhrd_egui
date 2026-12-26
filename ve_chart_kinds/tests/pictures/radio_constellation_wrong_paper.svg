@@ -73,5 +73,5 @@
 <path d="M374 169.05L633 169.05" fill="none" stroke="#3a3a3c" stroke-width="1.5" stroke-linejoin="round"/>
 </g>
 <text x="226.98" y="64.77" font-size="12" textLength="35.52" lengthAdjust="spacingAndGlyphs" fill="#a9043e" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">wrong</text>
-<text x="376" y="147.35" font-size="12" textLength="72.12" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">rms 23.73 %</text>
+<text x="376" y="161.75" font-size="12" textLength="72.12" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">rms 23.73 %</text>
 </svg>

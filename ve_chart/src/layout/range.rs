@@ -178,7 +178,11 @@ pub(crate) fn collect(chart: &Chart, out: &mut Vec<[Need; 3]>) -> Result<(), Cha
             None => [at, at],
         };
         for (layer, l) in pane.layers.iter().enumerate() {
-            let [x, y] = needs(l);
+            let [x, y] = if l.is_over {
+                [Need::default(); 2]
+            } else {
+                needs(l)
+            };
             out[owners[ACROSS]][ACROSS].join(x);
             match l.side {
                 Side::Left => out[owners[UP]][UP].join(y),
@@ -193,11 +197,7 @@ pub(crate) fn collect(chart: &Chart, out: &mut Vec<[Need; 3]>) -> Result<(), Cha
 /// The values that `axis` shows for `need`; `None` where its scale has no place for them.
 pub(crate) fn span(axis: &Axis, need: &Need) -> Option<Span> {
     match axis.range {
-        Range::Fixed(span) => {
-            let has_place =
-                axis.scale.place(span.lo()).is_some() && axis.scale.place(span.hi()).is_some();
-            has_place.then_some(span)
-        }
+        Range::Fixed(span) => axis.scale.has(span).then_some(span),
         // half a step about the first and the last name
         Range::Fit if axis.scale == Scale::Names && !axis.names.is_empty() => {
             Span::new(-0.5, axis.names.len() as f64 - 0.5)

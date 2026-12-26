@@ -1,8 +1,8 @@
 //! Faults planted into good scenes: the checker finds each.
 
 use ve_chart::{
-    Axis, Chart, Dash, Edge, Fault, Form, Ink, Layer, Look, Mark, Pane, Part, Role, Scene, Series,
-    Stroke, Symbol, Text, Xy, check,
+    Axis, Cells, Chart, Dash, Edge, Fault, Form, Ink, Layer, Look, Mark, Pane, Part, Role, Scene,
+    Series, Stroke, Symbol, Text, Xy, check,
 };
 
 use crate::charts::{data_plot, even, histogram, lay_out, series};
@@ -68,6 +68,15 @@ fn numbers() {
             count: 1
         }]
     );
+}
+
+#[test]
+fn one_name_is_enough_for_an_axis_of_names() {
+    let plane = Xy::new(Axis::of_names("Phase", ["alpha"]), Axis::new("Share", ""));
+    let points = Series::new(vec![0.0, 0.0], vec![0.2, 0.7]).unwrap();
+    let layer = Layer::new("samples", Mark::Points(points), Look::series(0));
+    let chart = Chart::new([Pane::new(plane, [layer])]);
+    assert_eq!(check(&chart, &lay_out(&chart, [320.0, 240.0])), []);
 }
 
 #[test]
@@ -169,6 +178,26 @@ fn looks_that_only_colour_tells_apart() {
     let named = chart(true, Dash::Solid);
     let scene = lay_out(&chart(false, Dash::Solid), [400.0, 300.0]);
     assert!(check(&named, &scene).contains(&Fault::LostName { pane: 0, layer: 1 }));
+}
+
+#[test]
+fn one_bar_of_colours_for_two_scales() {
+    let cells = |high: f64| {
+        let heat = Axis::new("Hits", "counts");
+        let cells = Cells::new(even(0.0, 1.0, 3), even(0.0, 1.0, 2), vec![1.0, high], heat);
+        let mark = Mark::Cells {
+            cells: cells.unwrap(),
+            written: false,
+        };
+        Layer::new("", mark, Look::series(0))
+    };
+    let of = |high: f64| {
+        let plane = Xy::new(Axis::new("Time", "s"), Axis::new("Level", "V"));
+        let chart = Chart::new([Pane::new(plane, [cells(5.0), cells(high)])]);
+        check(&chart, &lay_out(&chart, [400.0, 300.0]))
+    };
+    assert!(of(500.0).contains(&Fault::TwoHeats { pane: 0 }));
+    assert!(!of(5.0).contains(&Fault::TwoHeats { pane: 0 }));
 }
 
 #[test]

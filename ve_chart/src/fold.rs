@@ -107,6 +107,11 @@ impl Folded {
         })
     }
 
+    /// All folds of the axis.
+    pub(crate) fn folds(&self) -> &Folds {
+        &self.folds
+    }
+
     /// How far `v` is from the low end, in points.
     pub(crate) fn px(&self, v: f64) -> f64 {
         self.way * self.along(self.folds.place(v))

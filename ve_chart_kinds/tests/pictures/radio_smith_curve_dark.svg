@@ -81,6 +81,6 @@
 <text x="233.4" y="313.38" font-size="12" textLength="44.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1.5 GHz</text>
 <text x="161.01" y="228.6" font-size="12" textLength="73.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">3.55881 GHz</text>
 <text x="191.1" y="146.72" font-size="12" textLength="37.8" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">SWR 2</text>
-<text x="233.09" y="115.58" font-size="12" textLength="37.8" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">SWR 3</text>
+<text x="214.25" y="121.98" font-size="12" textLength="37.8" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">SWR 3</text>
 <text x="251.64" y="90.53" font-size="12" textLength="44.88" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">antenna</text>
 </svg>

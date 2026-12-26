@@ -39,8 +39,7 @@
 <path d="M77.64 175.71L320.2 175.2" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round" stroke-dasharray="5 3"/>
 <path d="M320.2 175.2L320.2 35.47" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 </g>
-<text x="327.2" y="111.67" font-size="12" textLength="44.04" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">171 mV</text>
-<path d="M320.2 35.47L327.2 100.47" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<text x="327.2" y="39.67" font-size="12" textLength="44.04" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">171 mV</text>
 <text x="265.55" y="234.01" font-size="12" textLength="44.04" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">229 mV</text>
-<path d="M287.57 284.53L287.57 236.81" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M287.57 284.53L287.57 235.81" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 </svg>

@@ -4,7 +4,7 @@ use std::f64::consts::PI;
 
 use crate::chart::{Side, Zero};
 use crate::math::{atan2, cos, hypot, sin};
-use crate::scale::{AngleUnit, Placed};
+use crate::scale::{AngleUnit, Placed, near};
 
 /// A rectangle on screen, in points, y down.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -39,11 +39,16 @@ impl Rect {
     }
 
     /// Grown by `by` on every side.
-    pub(crate) fn grown(&self, by: f32) -> Self {
+    pub fn grown(&self, by: f32) -> Self {
         Self {
             min: self.min.map(|v| v - by),
             max: self.max.map(|v| v + by),
         }
+    }
+
+    /// The point of it nearest to `p`.
+    pub(crate) fn near(&self, p: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|i| p[i].max(self.min[i]).min(self.max[i]))
     }
 
     /// Whether `p` lies in it or on its edge.
@@ -141,7 +146,7 @@ impl Place {
                 [at(0), at(1)]
             }
         };
-        at.iter().all(|v| v.is_finite()).then_some(at)
+        (!at.iter().any(|v| v.is_nan())).then(|| at.map(near))
     }
 
     /// Which point of the plane is at `px`; `None` outside a circle or a triangle.

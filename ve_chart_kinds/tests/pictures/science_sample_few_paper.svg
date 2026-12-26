@@ -47,7 +47,7 @@
 <path d="M230.08 363.53a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM269.02 300a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM346.9 236.47a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z" fill="#714ca6"/>
 </g>
 <text x="140.16" y="220.68" font-size="12" textLength="261.72" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">too few values to judge the distribution, 3 of 8</text>
-<path d="M271.02 300L271.02 223.48" fill="none" stroke="#775403" stroke-width="1" stroke-linejoin="round"/>
+<path d="M271.02 300L271.02 222.48" fill="none" stroke="#775403" stroke-width="1" stroke-linejoin="round"/>
 <text x="247.04" y="82.19" font-size="12" textLength="73.92" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">normal curve</text>
-<text x="313.23" y="266.57" font-size="12" textLength="39" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">normal</text>
+<text x="313.23" y="252.17" font-size="12" textLength="39" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">normal</text>
 </svg>

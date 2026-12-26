@@ -59,11 +59,10 @@
 <path d="M269.5 203.95L268.72 202.01L267.95 203.95Z" fill-rule="evenodd" fill="#d4d4d6" fill-opacity="1"/>
 </g>
 <text x="229.47" y="70.08" font-size="12" textLength="156.36" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">gain margin 8 dB at 2.5 kHz</text>
-<path d="M307.65 106.2L307.65 72.88" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M307.65 106.2L307.65 71.88" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 <text x="320.1" y="53.47" font-size="12" textLength="111.84" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">21.9 dB at 12.5 kHz</text>
 <text x="350.41" y="86.73" font-size="12" textLength="101.16" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">27 dB at 22.5 kHz</text>
-<path d="M400.99 122.85L400.99 89.53" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 <text x="299.77" y="118.31" font-size="12" textLength="111.84" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">30.2 dB at 32.5 kHz</text>
 <text x="275.72" y="251.35" font-size="12" textLength="149.04" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">phase margin 54° at 1 kHz</text>
-<path d="M268.72 203.95L275.72 240.15" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M268.72 203.95L275.72 241.15" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 </svg>

@@ -233,7 +233,9 @@ impl Ticks {
     fn split(&mut self, line: &Line<'_>, stretch: Stretch, pass: Pass, depth: u32) {
         let Stretch { start, width, e } = stretch;
         let at = |n: f64| decimal(n, e);
-        if depth > DEPTH_MAX || at(start) > line.hi || at(start + f64::from(width)) < line.lo {
+        let (from, to) = (at(start), at(start + f64::from(width)));
+        // where the digits of a float end, all round values are the same
+        if depth > DEPTH_MAX || from >= to || from > line.hi || to < line.lo {
             return;
         }
         let steps: &[u8] = match width {

@@ -9,6 +9,8 @@ const CELL: f32 = 4.0;
 /// The most columns of cells that the lines of a layer take, upright ones aside. A layer with more is lines all over the
 /// pane, where one more changes nothing.
 const COLUMNS_MAX: usize = 65_536;
+/// The side of a square by which texts are found, in points: a text lies in few of them, and few texts in one.
+const BLOCK: f32 = 32.0;
 /// The room about a text, in points.
 const APART: f32 = 2.0;
 /// The fewest characters of a shortened name, the ellipsis aside.
@@ -18,6 +20,12 @@ const SHORTEST: usize = 3;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Taken {
     texts: Vec<Rect>,
+    /// By block, row by row: where its list in `links` starts, from 1; 0 for none.
+    blocks: Vec<u32>,
+    /// A text and the next link of its block, from 1.
+    links: Vec<[u32; 2]>,
+    /// The blocks across and up.
+    grid: [usize; 2],
     /// One bit a cell of [`CELL`], column by column, so that an upright stroke is a word or two.
     lines: Vec<u64>,
     columns: usize,
@@ -34,6 +42,10 @@ impl Taken {
     /// Empties it for a picture of `size`.
     pub(crate) fn clear(&mut self, size: [f32; 2]) {
         self.texts.clear();
+        self.links.clear();
+        self.grid = size.map(|s| (s / BLOCK).ceil().clamp(1.0, 1_024.0) as usize);
+        self.blocks.clear();
+        self.blocks.resize(self.grid[0] * self.grid[1], 0);
         let cells = size.map(|s| (s / CELL).ceil().clamp(0.0, 16_384.0) as usize);
         [self.columns, self.rows] = cells;
         self.lines.clear();
@@ -102,15 +114,29 @@ impl Taken {
 
     /// Takes the place of a text that stands where it must.
     pub(crate) fn text(&mut self, rect: Rect) {
+        let text = self.texts.len() as u32;
         self.texts.push(rect);
+        for block in blocks(self.grid, &rect.grown(APART)) {
+            self.links.push([text, self.blocks[block]]);
+            self.blocks[block] = self.links.len() as u32;
+        }
+    }
+
+    /// The texts of the blocks that `rect` lies in, some of them twice. What is off the picture counts to the block at
+    /// its edge.
+    fn texts_near(&self, rect: &Rect) -> impl Iterator<Item = &Rect> {
+        blocks(self.grid, rect).flat_map(|block| {
+            let link = |at: u32| Some(self.links[at.checked_sub(1)? as usize]);
+            std::iter::successors(link(self.blocks[block]), move |[_, next]| link(*next))
+                .map(|[text, _]| &self.texts[text as usize])
+        })
     }
 
     /// Whether no text is at `rect`.
     pub(crate) fn is_free(&self, rect: &Rect) -> bool {
         let rect = rect.grown(APART / 2.0);
         !self
-            .texts
-            .iter()
+            .texts_near(&rect)
             .any(|t| t.grown(APART / 2.0).overlaps(&rect))
     }
 
@@ -120,17 +146,34 @@ impl Taken {
         (0..STEPS).all(|k| {
             let t = k as f32 / STEPS as f32;
             let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            !self.texts.iter().any(|text| text.holds(p))
+            let point = Rect { min: p, max: p };
+            !self.texts_near(&point).any(|text| text.holds(p))
         })
     }
 
-    /// The best of the places for a text of `size`: in `within`, clear of every text, with the fewest lines under it,
-    /// and of equal ones the first.
+    /// How many of the steps from `a` to `b` have a line close by, the marks at `a` aside, and how many steps there are.
+    pub(crate) fn passed(&self, a: [f32; 2], b: [f32; 2]) -> [u32; 2] {
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let steps = (d[0].abs().max(d[1].abs()) / CELL) as u32;
+        let is_taken = |k: &u32| {
+            let t = *k as f32 / steps as f32;
+            let p = [a[0] + d[0] * t, a[1] + d[1] * t];
+            let [column, row] = p.map(|v| (v / CELL).max(0.0) as usize);
+            let columns = column.saturating_sub(1)..(column + 2).min(self.columns);
+            let is_in = |column| self.lines[column * self.words + row / 64] >> (row % 64) & 1 == 1;
+            row < self.rows && columns.into_iter().any(is_in)
+        };
+        [(2..steps).filter(is_taken).count() as u32, steps]
+    }
+
+    /// The best of the places for a text of `size`: in `within`, clear of every text, with the fewest lines under it
+    /// and along the way to the point it is about, and of equal ones the first.
     pub(crate) fn best(
         &self,
         places: impl Iterator<Item = [f32; 2]>,
         size: [f32; 2],
         within: &Rect,
+        about: Option<[f32; 2]>,
     ) -> Option<[f32; 2]> {
         let mut best: Option<(u32, [f32; 2])> = None;
         for at in places {
@@ -138,7 +181,8 @@ impl Taken {
             if !within.holds_all(&rect) || !self.is_free(&rect) {
                 continue;
             }
-            let lines = self.lines_under(&rect);
+            let way = about.map_or(0, |a| self.passed(a, rect.near(a))[0]);
+            let lines = self.lines_under(&rect) + way;
             if best.is_none_or(|(least, _)| lines < least) {
                 best = Some((lines, at));
             }
@@ -148,6 +192,14 @@ impl Taken {
         }
         best.map(|(_, at)| at)
     }
+}
+
+/// The blocks of a grid that `rect` lies in.
+fn blocks(grid: [usize; 2], rect: &Rect) -> impl Iterator<Item = usize> + use<> {
+    let at = |v: f32, i: usize| ((v / BLOCK).max(0.0) as usize).min(grid[i].max(1) - 1);
+    let columns = at(rect.min[0], 0)..=at(rect.max[0], 0);
+    let rows = at(rect.min[1], 1)..=at(rect.max[1], 1);
+    rows.flat_map(move |row| columns.clone().map(move |column| row * grid[0] + column))
 }
 
 /// The words that the bits `from..to` lie in, with those bits.
@@ -173,6 +225,8 @@ pub(crate) struct Wanted<'a> {
     /// Where it is noted when it has no room.
     pub(crate) or: LeftOut,
     pub(crate) within: Rect,
+    /// The point it is about, which a line may join it to.
+    pub(crate) about: Option<[f32; 2]>,
 }
 
 /// Places a name at the best of `places`, which a width gives; shortened where the whole name has no room, and noted as
@@ -202,7 +256,7 @@ pub(crate) fn place<P: Iterator<Item = [f32; 2]>>(
         };
         let width = measure.width(text, wanted.size);
         let size = [width, wanted.size];
-        if let Some(at) = taken.best(places(width), size, &wanted.within) {
+        if let Some(at) = taken.best(places(width), size, &wanted.within, wanted.about) {
             let run = scene.add_text(text);
             let text = Text {
                 at,
@@ -242,6 +296,7 @@ mod tests {
                 row: None,
             },
             within,
+            about: None,
         };
         let places =
             |width: f32| [[width / 2.0 + 1.0, 10.0], [width / 2.0 + 1.0, 30.0]].into_iter();

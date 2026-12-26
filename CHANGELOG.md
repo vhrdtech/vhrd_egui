@@ -9,6 +9,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 - `ve_chart_kinds::protocol`: ladders of messages, answer times with percentiles, bus load by address or message id (CHART-9).
 - `ve_chart_kinds::radio`: a waterfall under its mean, highest and chosen spectrum (CHART-9).
+- `ve_chart_ui`: `ChartView` shows a chart in egui with a card, zoom, pan, pins and the keyboard (CHART-3).
+- `ve_chart`: `Layer::over` lays a limit over the data that makes no room for itself; the checker finds two colour scales on one bar (CHART-1).
+- `ve_chart`: `View` shows a part of a chart; `step`, `next_peak` and `next_fault` go from mark to mark (CHART-3).
 - `ve_chart_kinds::science`: boxes with points, distributions, optical and mass spectra, chromatograms, voltammograms, cell impedance and diffraction (CHART-8).
 - `ve_chart_kinds::analog`: Bode plots with every margin, step responses with rise time, overshoot and settling (CHART-5).
 - `ve_report_ui`: `Draft::ask` presses a way out for the person; a report shows several pictures (PLT-27).
@@ -185,6 +188,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart`: values past all places, tiny second axes and thousands of names no longer panic, hang or slow a frame (CHART-1).
+- `ve_chart`: a dense line has no notch beside a steep peak; a missing first value draws no stray line (CHART-1).
+- `ve_chart`: `check` takes one name as enough for an axis of names (CHART-1).
 - `ve_app`: a tile that moves keeps the keyboard focus and the scroll positions inside it (WID-27).
 - `ve_report`: `code` and `fenced` keep text as text in Markdown; versions in an issue stay as given (PLT-26).
 - `ve_report_ui`: an issue and a file say who filled words in; an issue shows them as plain text (PLT-27).

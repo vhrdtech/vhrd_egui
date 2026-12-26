@@ -35,8 +35,8 @@
 <path d="M338.87 143.38L332.97 146.03L339.07 148.18Z" fill-rule="evenodd" fill="#714ca6" fill-opacity="1"/>
 </g>
 <text x="201.18" y="98" font-size="12" textLength="44.04" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">229 mV</text>
-<path d="M194.18 36.2L201.18 86.8" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
+<path d="M194.18 36.2L201.18 87.8" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
 <text x="119.95" y="278.1" font-size="12" textLength="44.04" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">171 mV</text>
-<path d="M141.97 299.82L141.97 280.9" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
+<path d="M141.97 299.82L141.97 279.9" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
 <text x="201.18" y="40.4" font-size="12" textLength="307.56" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no peak current, the sweep starts too near to the peak</text>
 </svg>

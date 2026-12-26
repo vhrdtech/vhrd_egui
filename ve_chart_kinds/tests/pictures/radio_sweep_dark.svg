@@ -135,24 +135,20 @@
 </g>
 <text x="197.89" y="37.76" font-size="12" textLength="76.68" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21 −3.01 dB</text>
 <text x="320.9" y="93.96" font-size="12" textLength="76.68" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21 −18.1 dB</text>
-<path d="M313.9 60.96L320.9 82.76" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 <text x="111.21" y="37.76" font-size="12" textLength="76.68" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S11 −3.01 dB</text>
 <text x="318.9" y="34.66" font-size="12" textLength="91.08" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S11 −0.0673 dB</text>
 <text x="197.89" y="315.56" font-size="12" textLength="62.88" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21 −135 °</text>
 <text x="320.9" y="226.58" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21 150 °</text>
 <text x="199.89" y="247.13" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S11 135 °</text>
-<path d="M192.89 214.13L199.89 235.93" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
-<text x="249.74" y="222.51" font-size="12" textLength="59.16" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S11 60.3 °</text>
-<path d="M313.9 244.23L308.9 225.31" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<text x="320.9" y="262.83" font-size="12" textLength="59.16" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S11 60.3 °</text>
 <text x="197.89" y="381.05" font-size="12" textLength="64.56" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21 398 ps</text>
 <text x="318.9" y="481.84" font-size="12" textLength="57.36" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21 93 ps</text>
 <text x="199.89" y="406.97" font-size="12" textLength="64.56" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S11 398 ps</text>
 <text x="318.9" y="467.44" font-size="12" textLength="57.36" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S11 93 ps</text>
-<path d="M313.9 489.16L318.9 470.24" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
 <text x="150.88" y="636.28" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1 GHz</text>
 <text x="324.41" y="644.43" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">2 GHz</text>
-<path d="M317.41 597.03L324.41 633.23" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
-<text x="176.03" y="70.72" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1 GHz</text>
+<path d="M317.41 597.03L324.41 634.23" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<text x="176.03" y="56.33" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1 GHz</text>
 <text x="297.04" y="56.33" font-size="12" textLength="33.72" lengthAdjust="spacingAndGlyphs" fill="#8e8e92" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">2 GHz</text>
 <text x="392.17" y="62.22" font-size="12" textLength="22.56" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S21</text>
 <text x="416.37" y="34.62" font-size="12" textLength="22.56" lengthAdjust="spacingAndGlyphs" fill="#50bfbe" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S11</text>
