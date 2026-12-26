@@ -96,7 +96,10 @@ mod tests {
     #[test]
     fn a_value_has_the_digits_of_its_error() {
         let s = Unit::new("s");
-        assert_eq!(Value::new(3.0217e-12, 3.04e-14).text(&s), "3.022 ps ± 30 fs");
+        assert_eq!(
+            Value::new(3.0217e-12, 3.04e-14).text(&s),
+            "3.022 ps ± 30 fs"
+        );
         assert_eq!(Value::exact(2.5e-9).text(&s), "2.5 ns");
         assert_eq!(Value::new(1e-15, 2e-12).text(&s), "0 s ± 2 ps");
         assert_eq!(
