@@ -506,3 +506,99 @@ fn a_turned_plug_has_its_contacts_on_the_other_side() {
     assert!(normal.y < turned.y, "A is the lower row once turned");
     assert!(normal.x < turned.x, "and runs from right to left");
 }
+
+/// How many controls have the ground of the pointer: the choices of the test are 200 points wide, their grounds wider.
+fn grounds<T>(h: &Harness<'_, Asks<T>>) -> usize {
+    let is_ground =
+        |shape: &Shape| matches!(shape, Shape::Rect(r) if (201.0..240.0).contains(&r.rect.width()));
+    let shapes = h.output().shapes.iter();
+    shapes.filter(|clipped| is_ground(&clipped.shape)).count()
+}
+
+#[test]
+fn the_light_of_linked_choices_does_not_change_while_a_request_is_on_its_way() {
+    let mut h = harness(State::Ready, |ui, state| {
+        let mode = Choice::new("H0 mode", "", Some(0))
+            .item("Off", "")
+            .item("In", "");
+        let mode = mode
+            .width(200.0)
+            .link("H0")
+            .state(state.clone())
+            .show(ui)
+            .wanted;
+        let speed = Choice::new("H0 speed", "", Some(0))
+            .item("Slow", "")
+            .item("Fast", "");
+        let speed = speed.width(200.0).link("H0").show(ui).wanted;
+        mode.or(speed)
+    });
+    assert_eq!(grounds(&h), 0, "the pointer is elsewhere");
+    h.get_by_label("In").hover();
+    h.run_steps(3);
+    assert_eq!(
+        grounds(&h),
+        2,
+        "the choice under the pointer and the linked one"
+    );
+    h.state_mut().state = State::busy("asked");
+    h.run_steps(3);
+    assert_eq!(grounds(&h), 2, "as before");
+    h.state_mut().state = State::Ready;
+    h.run_steps(3);
+    assert_eq!(grounds(&h), 2, "as before");
+}
+
+#[test]
+fn notes_that_wrap_grow_and_enter_still_sends_them() {
+    let long =
+        "Bench 2, left shelf. The header is wired to the board under test, so leave VIO at 1.8 V.";
+    let notes = |state| {
+        let mut h = harness(state, move |ui, state| {
+            let entry = TextEntry::new("notes", "", long).width(180.0).wrapped();
+            entry.state(state.clone()).show(ui).wanted
+        });
+        h.run_steps(2);
+        h
+    };
+    let mut h = notes(State::Ready);
+    let height = h.get_by_label("notes").rect().height();
+    assert!(height > 50.0, "a line is 24 points high at most: {height}");
+    let still = notes(State::gone("away"))
+        .get_by_label("notes")
+        .rect()
+        .height();
+    assert!(
+        (still - height).abs() < 2.0,
+        "{still}, {height}: nothing moves when the device leaves"
+    );
+    h.get_by_label("notes").focus();
+    h.run_steps(2);
+    h.get_by_label("notes").type_text(" Ask first.");
+    press(&mut h, Key::Enter);
+    assert_eq!(h.state().asked, [format!("{long} Ask first.")]);
+}
+
+#[test]
+fn a_trace_is_not_drawn_where_it_has_no_value() {
+    let samples = [f32::NAN, f32::NAN, f32::NAN, 0.5, 0.6];
+    let h = harness::<()>(State::Ready, move |ui, _| {
+        let lane = Lane::new("Current", "").trace(Kind::Current, &samples, 1.0);
+        ui.add(lane.size(vec2(200.0, 40.0)));
+        None
+    });
+    let lane = h.get_by_label("Current").rect();
+    let shapes = h.output().shapes.iter();
+    let traces: Vec<_> = shapes
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Path(path) => Some(path.visual_bounding_rect()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(traces.len(), 1, "one line");
+    assert!(
+        traces[0].left() > lane.center().x,
+        "{:?} in {lane:?}",
+        traces[0]
+    );
+}

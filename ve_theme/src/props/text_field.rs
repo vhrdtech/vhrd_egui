@@ -50,6 +50,7 @@ pub struct TextField<'a> {
     fill: Option<Color32>,
     focus_edge: Option<Color32>,
     has_tooltip: bool,
+    is_wrapped: bool,
 }
 
 /// What a [`TextField`] did this frame.
@@ -106,6 +107,7 @@ impl<'a> TextField<'a> {
             fill: None,
             focus_edge: None,
             has_tooltip: true,
+            is_wrapped: false,
         }
     }
 
@@ -181,6 +183,13 @@ impl<'a> TextField<'a> {
         self
     }
 
+    /// A text longer than the width goes on in the next line and the field grows with it; the height is that of the
+    /// first line. Enter still commits; a line break comes in only with a text that is pasted or has one.
+    pub fn wrapped(mut self) -> Self {
+        self.is_wrapped = true;
+        self
+    }
+
     /// Draws the field and gives what was committed.
     pub fn show(self, ui: &mut Ui) -> TextFieldResponse {
         let t = Tokens::of_ui(ui);
@@ -198,7 +207,13 @@ impl<'a> TextField<'a> {
             .as_ref()
             .map_or_else(|| self.current.to_owned(), |d| d.text.clone());
         let hint = self.hint.clone().unwrap_or_default();
-        let edit = TextEdit::singleline(&mut text)
+        let edit = if self.is_wrapped {
+            let edit = TextEdit::multiline(&mut text).desired_rows(1);
+            edit.return_key(None)
+        } else {
+            TextEdit::singleline(&mut text)
+        };
+        let edit = edit
             .id(id)
             .hint_text(hint)
             .char_limit(self.char_limit)
@@ -209,7 +224,15 @@ impl<'a> TextField<'a> {
         let size = vec2(w, self.height.unwrap_or_else(|| field_height(ui, &t)));
         let response = ui
             .add_enabled_ui(enabled, |ui| {
-                let field = ui.add_sized(size, edit);
+                let field = if self.is_wrapped {
+                    let field = ui.add(edit.desired_width(w).min_size(size));
+                    if field.has_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                        field.surrender_focus();
+                    }
+                    field
+                } else {
+                    ui.add_sized(size, edit)
+                };
                 super::focus_edge(ui, &field, self.focus_edge.unwrap_or(t.colors.focus));
                 field
             })

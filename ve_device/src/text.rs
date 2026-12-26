@@ -27,6 +27,7 @@ pub struct TextEntry<'a> {
     base: Base<'a>,
     current: &'a str,
     width: f32,
+    is_wrapped: bool,
 }
 
 impl<'a> TextEntry<'a> {
@@ -36,6 +37,7 @@ impl<'a> TextEntry<'a> {
             base: Base::new(name, about),
             current,
             width: CONTROL_WIDTH,
+            is_wrapped: false,
         }
     }
 
@@ -44,6 +46,12 @@ impl<'a> TextEntry<'a> {
     /// The width; 96 points by default.
     pub fn width(mut self, width: f32) -> Self {
         self.width = width;
+        self
+    }
+
+    /// A text longer than the width goes on in the next line, and the entry grows with it: for notes.
+    pub fn wrapped(mut self) -> Self {
+        self.is_wrapped = true;
         self
     }
 
@@ -108,7 +116,13 @@ impl<'a> TextEntry<'a> {
             if let State::Trouble { .. } = state {
                 style.visuals.override_text_color = Some(look.t.colors.crit);
             }
-            TextField::new(self.current)
+            let field = TextField::new(self.current);
+            let field = if self.is_wrapped {
+                field.wrapped()
+            } else {
+                field
+            };
+            field
                 .id_salt(self.base.name)
                 .width(self.width)
                 .height(CONTROL_HEIGHT)
@@ -123,31 +137,50 @@ impl<'a> TextEntry<'a> {
 
     /// The field while it cannot be edited.
     fn still(&self, ui: &mut Ui, look: &Look) -> egui::Response {
-        let size = vec2(self.width, CONTROL_HEIGHT);
-        let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
         let state = &self.base.state;
-        let painter = ui.painter();
-        look.plate(painter, rect, look.well(), look.edge(state));
-        let mut text = rect.shrink2(vec2(8.0, 0.0));
         let is_busy = matches!(state, State::Busy { .. });
-        if is_busy {
-            text.max.x -= 12.0;
-        }
         let shown = match state {
             State::Unread(_) => NOTHING,
             _ => self.current,
         };
-        if matches!(state, State::NotNow(_)) {
-            let label = vec2(look.width(ui, shown, Font::Word), 14.0);
-            let label = Rect::from_min_size(pos2(text.left(), rect.center().y - 7.0), label);
-            look.hatch(painter, rect, &[label]);
-        }
         let ink = if state.is_dim() {
             look.quiet()
         } else {
             look.ink()
         };
-        look.text_within(ui, text, Align2::LEFT_CENTER, shown, (Font::Word, ink));
+        let lines = self.is_wrapped.then(|| {
+            // as in the field: beside its margins, whether work is under way or not
+            let width = self.width - 2.0 * f32::from(look.t.space.m as i8);
+            let font = look.font(ui, Font::Word);
+            ui.painter().layout(shown.to_owned(), font, ink, width)
+        });
+        let margins = 2.0 * f32::from(look.t.space.xs as i8);
+        let height = lines
+            .as_ref()
+            .map_or(0.0, |lines| lines.size().y + margins)
+            .max(CONTROL_HEIGHT);
+        let size = vec2(self.width, height);
+        let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+        let painter = ui.painter();
+        look.plate(painter, rect, look.well(), look.edge(state));
+        let mut text = rect.shrink2(vec2(8.0, 0.0));
+        if is_busy {
+            text.max.x -= 12.0;
+        }
+        if matches!(state, State::NotNow(_)) {
+            let label = vec2(look.width(ui, shown, Font::Word), 14.0);
+            let label = Rect::from_min_size(pos2(text.left(), rect.center().y - 7.0), label);
+            look.hatch(painter, rect, &[label]);
+        }
+        match lines {
+            Some(lines) => {
+                let at = Align2::LEFT_CENTER.align_size_within_rect(lines.size(), text);
+                painter.galley(at.min, lines, ink);
+            }
+            None => {
+                look.text_within(ui, text, Align2::LEFT_CENTER, shown, (Font::Word, ink));
+            }
+        }
         if is_busy {
             let at = pos2(rect.right() - 12.0, rect.center().y);
             look.light(painter, at, false, state);
