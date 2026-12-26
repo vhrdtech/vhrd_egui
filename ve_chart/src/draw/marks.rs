@@ -81,10 +81,11 @@ impl Pen<'_> {
         }
     }
 
-    fn bar(&mut self, grow: Grow, [a, b]: [f64; 2], tall: &Placed, base: f64, height: f64) {
+    fn bar(&mut self, grow: Grow, sides: [f64; 2], tall: &Placed, base: f64, height: f64) {
         if height == 0.0 || !height.is_finite() {
             return;
         }
+        let [a, b, base] = [sides[0], sides[1], base].map(|v| v.clamp(-FAR, FAR));
         let mut top = tall.px(height).unwrap_or(tall.ends()[0]).clamp(-FAR, FAR);
         let least = 1.0 / self.pixels;
         if (top - base).abs() < least {

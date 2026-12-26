@@ -48,8 +48,8 @@ pub enum Reading {
     Gap(GapWhy),
 }
 
-/// The mark at `px`, or the nearest within `reach` points of it. Points and lines come before the areas under them, and
-/// upper layers before lower ones; what lies [over](Layer::over) the data comes last.
+/// The mark at `px`, or the nearest within `reach` points of it. Points and lines come before areas and shaded marks,
+/// and upper layers before lower ones; what lies [over](Layer::over) the data comes last.
 pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit> {
     let pane_within = |by: f32| {
         let mut panes = scene.panes().iter();
@@ -92,19 +92,21 @@ pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit
     best
 }
 
-/// Which marks the pointer means first: lines and points, then areas, then what is over the data.
+/// Which marks the pointer means first: lines and points, then areas and marks with a colour of their own each, then
+/// what is over the data.
 fn rank(layer: &Layer) -> u8 {
     if layer.is_over {
         2
     } else {
-        u8::from(is_area(&layer.mark))
+        u8::from(is_area(&layer.mark) || layer.shades.is_some())
     }
 }
 
 fn is_area(mark: &Mark) -> bool {
     matches!(
         mark,
-        Mark::Bars { .. }
+        Mark::Area(_)
+            | Mark::Bars { .. }
             | Mark::Boxes(_)
             | Mark::Cells { .. }
             | Mark::Region { .. }

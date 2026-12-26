@@ -489,7 +489,8 @@ impl Layout {
         }
     }
 
-    /// The names of points, then those of the layers, where the marks leave room.
+    /// The names of points, then those of the layers, where the marks leave room. Where a pane has no room for all,
+    /// its upper layers come first.
     fn names(&mut self, chart: &Chart, canvas: &Canvas<'_>) {
         for (at, pane) in chart.panes.iter().enumerate() {
             for (layer, l) in pane.layers.iter().enumerate() {
@@ -500,58 +501,97 @@ impl Layout {
                 }
             }
         }
-        let mut all = self.anchors.iter();
+        let mut first = 0;
         for (at, pane) in chart.panes.iter().enumerate() {
-            let within = self.scene.panes[at].rect;
-            for ((layer, l), anchors) in pane.layers.iter().enumerate().zip(all.by_ref()) {
-                if !l.look.named || matches!(l.mark, Mark::Names(_) | Mark::Cells { .. }) {
-                    continue;
-                }
-                let wanted = Wanted {
-                    text: &l.name,
-                    size: canvas.font,
-                    ink: Ink::Role(l.look.role),
-                    or: LeftOut {
-                        pane: at,
-                        part: Part::Name(layer),
-                        row: None,
-                    },
-                    within,
-                    about: None,
-                };
-                if anchors.places().next().is_none() {
-                    // no point of it is in the pane, though a part of an area may be
-                    let part = Part::Layer(layer);
-                    let mut shapes = self.scene.shapes.iter();
-                    if shapes.any(|s| s.pane == at && s.part == part) {
-                        self.scene.left_out.push(wanted.or);
-                    }
-                    continue;
-                }
-                // points lie about their own: a row further off is still theirs, past a line it is another's
-                let (mark, rows): (f32, &[f32]) = match l.mark {
-                    Mark::Points(_) => (l.look.size / 2.0, &[0.0, 1.0]),
-                    _ => (l.look.width, &[0.0]),
-                };
-                let off = canvas.font * 0.5 + 4.0 + mark;
-                let places = |width: f32| {
-                    let half = width / 2.0 + 2.0;
-                    let (lo, hi) = (within.min[0] + half, within.max[0] - half);
-                    let x = move |x: f32| x.min(hi).max(lo);
-                    rows.iter().flat_map(move |k| {
-                        let off = off + k * canvas.font * 1.2;
-                        let over = anchors.places().map(move |[a, y]| [x(a), y - off]);
-                        let under = anchors.places().map(move |[a, y]| [x(a), y + off]);
-                        over.chain(under)
-                    })
-                };
-                place(
-                    (&mut self.scene, &mut self.taken, canvas.measure),
-                    &wanted,
-                    places,
-                );
+            let before = (
+                self.scene.shapes.len(),
+                self.scene.texts.len(),
+                self.scene.left_out.len(),
+                self.taken.count(),
+            );
+            if self.layer_names(canvas, (at, pane), first, Order::Upward) {
+                first += pane.layers.len();
+                continue;
             }
+            self.scene.shapes.truncate(before.0);
+            self.scene.texts.truncate(before.1);
+            self.scene.left_out.truncate(before.2);
+            self.taken.back_to(before.3);
+            self.layer_names(canvas, (at, pane), first, Order::Downward);
+            first += pane.layers.len();
+            // in the scene they stand as the layers do
+            self.scene.shapes[before.0..].reverse();
+            self.scene.left_out[before.2..].reverse();
         }
+    }
+
+    /// The names of a pane's layers. Returns whether each found room.
+    fn layer_names(
+        &mut self,
+        canvas: &Canvas<'_>,
+        (at, pane): (usize, &Pane),
+        first: usize,
+        order: Order,
+    ) -> bool {
+        let within = self.scene.panes[at].rect;
+        let count = pane.layers.len();
+        let mut is_all = true;
+        for i in 0..count {
+            let layer = match order {
+                Order::Upward => i,
+                Order::Downward => count - 1 - i,
+            };
+            let l = &pane.layers[layer];
+            let anchors = &self.anchors[first + layer];
+            if !l.look.named || matches!(l.mark, Mark::Names(_) | Mark::Cells { .. }) {
+                continue;
+            }
+            let wanted = Wanted {
+                text: &l.name,
+                size: canvas.font,
+                ink: Ink::Role(l.look.role),
+                or: LeftOut {
+                    pane: at,
+                    part: Part::Name(layer),
+                    row: None,
+                },
+                within,
+                about: None,
+            };
+            if anchors.places().next().is_none() {
+                // no point of it is in the pane, though a part of an area may be
+                let part = Part::Layer(layer);
+                let mut shapes = self.scene.shapes.iter();
+                if shapes.any(|s| s.pane == at && s.part == part) {
+                    self.scene.left_out.push(wanted.or);
+                }
+                continue;
+            }
+            // points lie about their own: a row further off is still theirs, past a line it is another's
+            let (mark, rows): (f32, &[f32]) = match l.mark {
+                Mark::Points(_) => (l.look.size / 2.0, &[0.0, 1.0]),
+                _ => (l.look.width, &[0.0]),
+            };
+            let off = canvas.font * 0.5 + 4.0 + mark;
+            let places = |width: f32| {
+                let half = width / 2.0 + 2.0;
+                let (lo, hi) = (within.min[0] + half, within.max[0] - half);
+                let x = move |x: f32| x.min(hi).max(lo);
+                rows.iter().flat_map(move |k| {
+                    let off = off + k * canvas.font * 1.2;
+                    let over = anchors.places().map(move |[a, y]| [x(a), y - off]);
+                    let under = anchors.places().map(move |[a, y]| [x(a), y + off]);
+                    over.chain(under)
+                })
+            };
+            let found = place(
+                (&mut self.scene, &mut self.taken, canvas.measure),
+                &wanted,
+                places,
+            );
+            is_all &= found.is_some() || l.name.is_empty();
+        }
+        is_all
     }
 
     /// A name beside its point, further off with a line to it where others are in the way.
@@ -619,6 +659,15 @@ impl Layout {
             self.taken.line(p, near);
         }
     }
+}
+
+/// Which layers get their names first.
+#[derive(Clone, Copy)]
+enum Order {
+    /// The lowest.
+    Upward,
+    /// The uppermost.
+    Downward,
 }
 
 /// The axes of pane `at` over `rect`.

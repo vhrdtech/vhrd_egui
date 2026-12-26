@@ -657,3 +657,46 @@ fn the_pane_under_the_pointer_is_read_before_one_beside_it() {
     let between = [left.max[0] + 1.0, left.min[1] + 1.0];
     assert_eq!(hit(&chart, &scene, between, 30.0).unwrap().pane, 0);
 }
+
+#[test]
+fn bars_far_past_a_fixed_range_are_cut_near_the_pane() {
+    let up = Bins::new(vec![-1e200, 0.5, 1e200], vec![2e300, 2e300])
+        .unwrap()
+        .with_base(vec![-1e300, -1e300])
+        .unwrap();
+    for grow in [Grow::Up, Grow::Right] {
+        let bins = up.clone();
+        let plane = Xy::new(
+            Axis::new("Time", "s").over(span(0.0, 1.0)),
+            Axis::new("Level", "V").over(span(0.0, 1.0)),
+        );
+        let look = Look::series(0).unnamed();
+        let bars = Layer::new("a", Mark::Bars { bins, grow }, look);
+        let chart = Chart::new([Pane::new(plane, [bars])]);
+        for points in forms(&chart, Part::Layer(0)) {
+            let is_near = |p: &[f32; 2]| p.iter().all(|v| v.abs() <= 1e5);
+            assert!(points.iter().all(is_near), "{grow:?}: {points:?}");
+        }
+        let scene = lay_out(&chart, SIZE);
+        let found = hit(&chart, &scene, [250.0, 100.0], 5.0).expect("a bar under the pointer");
+        assert!(found.at.iter().all(|v| v.is_finite()), "{found:?}");
+    }
+}
+
+#[test]
+fn upper_layers_get_their_names_first() {
+    let layer = |i: usize| {
+        let line = Series::new(vec![0.0, 1.0], vec![0.5, 0.5]).unwrap();
+        Layer::new(
+            format!("a long name {i}"),
+            Mark::Line(line),
+            Look::series(0),
+        )
+    };
+    let plane = Xy::new(Axis::new("Time", "s"), Axis::new("Level", "V"));
+    let chart = Chart::new([Pane::new(plane, (0..60).map(layer))]);
+    let scene = lay_out(&chart, SIZE);
+    let is_left_out = |i: usize| scene.left_out().iter().any(|l| l.part == Part::Name(i));
+    assert!(is_left_out(0), "no room for all");
+    assert!(!is_left_out(59), "{:?}", scene.left_out());
+}

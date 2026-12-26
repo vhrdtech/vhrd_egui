@@ -122,6 +122,25 @@ impl Taken {
         }
     }
 
+    /// How many texts there are.
+    pub(crate) fn count(&self) -> usize {
+        self.texts.len()
+    }
+
+    /// Forgets all texts after the first `count`.
+    pub(crate) fn back_to(&mut self, count: usize) {
+        while self.texts.len() > count
+            && let Some(rect) = self.texts.pop()
+        {
+            // the last text heads the list of each of its blocks
+            for block in blocks(self.grid, &rect.grown(APART)) {
+                self.blocks[block] = self.links[self.blocks[block] as usize - 1][1];
+            }
+        }
+        let is_kept = |link: &[u32; 2]| (link[0] as usize) < count;
+        self.links.truncate(self.links.partition_point(is_kept));
+    }
+
     /// The texts of the blocks that `rect` lies in, some of them twice. What is off the picture counts to the block at
     /// its edge.
     fn texts_near(&self, rect: &Rect) -> impl Iterator<Item = &Rect> {
@@ -353,5 +372,22 @@ mod tests {
         put(&mut taken, &mut scene, "a long name", narrow).unwrap();
         let (_, last) = scene.texts().last().unwrap();
         assert_eq!(scene.text(last.run), "a long…");
+    }
+
+    #[test]
+    fn texts_taken_back_leave_their_place_free() {
+        let mut taken = Taken::default();
+        taken.clear([200.0, 100.0]);
+        let first = Rect::about([50.0, 50.0], [60.0, 10.0]);
+        let second = Rect::about([70.0, 64.0], [60.0, 10.0]);
+        taken.text(first);
+        for _ in 0..2 {
+            taken.text(second);
+            assert!(!taken.is_free(&second), "taken");
+            taken.back_to(1);
+            assert!(taken.is_free(&second), "free again");
+            assert!(!taken.is_free(&first), "the first stays");
+        }
+        assert_eq!(taken.count(), 1);
     }
 }

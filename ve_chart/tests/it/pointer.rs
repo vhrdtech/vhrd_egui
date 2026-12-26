@@ -2,7 +2,7 @@
 
 use ve_chart::{Chart, GapWhy, Mark, Reading, Side, describe, hit, read, rows_between};
 
-use crate::charts::{all, data_plot, even, histogram, lay_out, maps, noise, smith};
+use crate::charts::{all, data_plot, even, histogram, lay_out, maps, noise, smith, span};
 
 /// Where a point of the first pane is on screen.
 fn px(chart: &Chart, size: [f32; 2], point: [f64; 2]) -> [f32; 2] {
@@ -168,4 +168,36 @@ fn a_box_and_a_stacked_bar_are_found() {
     let found = hit(&chart, &scene, px.map(|v| v as f32), 4.0).unwrap();
     assert_eq!((found.layer, found.row), (2, Some(4)));
     assert_eq!(found.values, [4.0, height]);
+}
+
+#[test]
+fn areas_and_shaded_marks_give_way_to_a_line_close_by() {
+    use ve_chart::{Axis, Circle, Layer, Look, Pane, Series, Shades, Xy};
+    let flat = |y: f64| Series::new(vec![0.0, 1.0, 2.0], vec![y; 3]).unwrap();
+    let shades = || {
+        let values = vec![1.0, 2.0, 3.0];
+        Shades::new(values, Axis::new("Heat", "K")).unwrap()
+    };
+    let look = || Look::series(0).unnamed();
+    let discs = [0.0, 1.0, 2.0].map(|x| Circle::new([x, 1.0], 0.1)).to_vec();
+    let above = [
+        Layer::new("area", Mark::Area(flat(1.0)), look()),
+        Layer::new("points", Mark::Points(flat(1.0)), look()).shaded(shades()),
+        Layer::new("discs", Mark::Circles(discs), look()).shaded(shades()),
+    ];
+    for upper in above {
+        let name = upper.name.clone();
+        let line = Layer::new("line", Mark::Line(flat(1.02)), look());
+        let plane = Xy::new(
+            Axis::new("Time", "s"),
+            Axis::new("Level", "V").over(span(0.0, 2.0)),
+        );
+        let chart = Chart::new([Pane::new(plane, [line, upper])]);
+        let size = [500.0, 300.0];
+        let scene = lay_out(&chart, size);
+        // on the upper mark, the line a few points off
+        let at = px(&chart, size, [1.0, 1.0]);
+        let found = hit(&chart, &scene, at, 10.0).unwrap();
+        assert_eq!(found.layer, 0, "{name}: {found:?}");
+    }
 }
