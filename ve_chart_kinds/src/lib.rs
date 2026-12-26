@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 pub mod analog;
+pub mod protocol;
 pub mod radio;
 pub mod science;
 pub mod timing;

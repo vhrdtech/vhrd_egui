@@ -10,7 +10,8 @@ sines and logarithms are libm's, so a chart is the same on every target.
 |---|---|
 | `analog` | loops, steps |
 | `timing` | edges, eyes, bathtubs |
-| `radio` | Smith charts with circles, S-parameters, constellations, spectral masks; a reader of Touchstone files |
+| `protocol` | ladders of messages, answer times, bus load |
+| `radio` | Smith charts with circles, S-parameters, constellations, spectral masks, waterfalls with their spectrum; a reader of Touchstone files |
 | `science` | fits, spectra, decays, diffraction and other charts of the sciences |
 
 Every kind has a picture in `tests/pictures/` and passes the checker of `ve_chart` at several sizes.
