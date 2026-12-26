@@ -35,7 +35,13 @@ fn every_row_drawn_is_found_where_it_is() {
                         .map(|v| v as f32);
                     let found = hit(&chart, &scene, at, 6.0)
                         .unwrap_or_else(|| panic!("{name} {layer} {row}"));
-                    assert!(found.distance < 0.01, "{name} {layer} {row}: {found:?}");
+                    // a point that lies over the row of a line comes before it
+                    let is_under_point = matches!(l.mark, Mark::Line(_))
+                        && matches!(p.layers[found.layer].mark, Mark::Points(_));
+                    assert!(
+                        found.distance < 0.01 || is_under_point,
+                        "{name} {layer} {row}: {found:?}"
+                    );
                 }
             }
         }
@@ -199,5 +205,36 @@ fn areas_and_shaded_marks_give_way_to_a_line_close_by() {
         let at = px(&chart, size, [1.0, 1.0]);
         let found = hit(&chart, &scene, at, 10.0).unwrap();
         assert_eq!(found.layer, 0, "{name}: {found:?}");
+    }
+}
+
+#[test]
+fn a_point_under_the_pointer_comes_before_a_line_through_it() {
+    use ve_chart::{Axis, Layer, Look, Pane, Series, Xy};
+    let size = [500.0, 300.0];
+    for is_upper in [true, false] {
+        let slope = Series::new(vec![0.0, 1.0, 2.0], vec![0.0, 1.0, 2.0]).unwrap();
+        let line = Layer::new("line", Mark::Line(slope), Look::series(0));
+        let dot = Series::new(vec![1.2], vec![1.2]).unwrap();
+        let dot = Layer::new("dot", Mark::Points(dot), Look::series(1).size(8.0));
+        let plane = Xy::new(Axis::new("Time", "s"), Axis::new("Level", "V"));
+        let layers = if is_upper { [line, dot] } else { [dot, line] };
+        let chart = Chart::new([Pane::new(plane, layers)]);
+        let scene = lay_out(&chart, size);
+        let [x, y] = px(&chart, size, [1.2, 1.2]);
+        let name = |at| {
+            let found = hit(&chart, &scene, at, 20.0).unwrap();
+            chart.panes[0].layers[found.layer].name.clone()
+        };
+        // on the dot the line is nearer, but for its very middle
+        for off in [[0.0, 0.0], [3.0, 0.0], [0.0, 4.0], [-4.0, -2.0]] {
+            assert_eq!(
+                name([x + off[0], y + off[1]]),
+                "dot",
+                "{off:?}, upper: {is_upper}"
+            );
+        }
+        // beside it, still within reach of both
+        assert_eq!(name([x + 12.0, y]), "line", "upper: {is_upper}");
     }
 }

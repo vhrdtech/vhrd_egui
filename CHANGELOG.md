@@ -217,6 +217,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_chart`: a name keeps off upright bars as narrow as its letters are high (CHART-4).
 - `ve_chart`: bars far outside a fixed range are cut near the pane (CHART-1).
 - `ve_chart`: `hit` finds a line before an area or a shaded mark close by (CHART-1).
+- `ve_chart`: `hit` finds a point under the pointer before a line through it (CHART-1).
 - `ve_chart`: where names have no room for all, the upper layers keep theirs (CHART-1).
 - `ve_chart`: values past all places, tiny second axes and thousands of names no longer panic, hang or slow a frame (CHART-1).
 - `ve_chart`: a dense line has no notch beside a steep peak; a missing first value draws no stray line (CHART-1).

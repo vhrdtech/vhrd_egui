@@ -48,8 +48,9 @@ pub enum Reading {
     Gap(GapWhy),
 }
 
-/// The mark at `px`, or the nearest within `reach` points of it. Points and lines come before areas and shaded marks,
-/// and upper layers before lower ones; what lies [over](Layer::over) the data comes last.
+/// The mark at `px`, or the nearest within `reach` points of it. A point under the pointer comes first, also before a
+/// line through it; then points and lines, then areas and shaded marks. Upper layers come before lower ones; what lies
+/// [over](Layer::over) the data comes last.
 pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit> {
     let pane_within = |by: f32| {
         let mut panes = scene.panes().iter();
@@ -58,12 +59,13 @@ pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit
     // the pane under the pointer before one that is only close by
     let pane = pane_within(0.0).or_else(|| pane_within(reach))?;
     let layers = &chart.panes.get(pane)?.layers;
-    let mut best: Option<Hit> = None;
+    let mut best: Option<(Rank, Hit)> = None;
     for (layer, l) in layers.iter().enumerate().rev() {
-        // an area under the pointer gives way to a line close by, and what is over the data to both
+        // an area under the pointer gives way to a line close by, what is over the data to both, and a line to a point
+        // under the pointer that is further off
         let most = best
-            .filter(|b| rank(&layers[b.layer]) == 0)
-            .map_or(reach, |b| b.distance);
+            .filter(|(rank, _)| *rank <= Rank::Curve)
+            .map_or(reach, |(_, b)| b.distance.max(grasp(l)).min(reach));
         let probe = Probe {
             place: &scene.panes()[pane].place,
             side: l.side,
@@ -73,32 +75,61 @@ pub fn hit(chart: &Chart, scene: &Scene, px: [f32; 2], reach: f32) -> Option<Hit
         let Some(found) = probe.nearest(&l.mark, f64::from(most)) else {
             continue;
         };
-        let is_better = best.is_none_or(|b| {
-            let ranks = rank(l).cmp(&rank(&layers[b.layer]));
+        let rank = rank(l, found.distance);
+        let is_better = best.is_none_or(|(least, b)| {
             // of the same rank the box under the pointer, not one beside it that lies higher
-            ranks.is_lt() || (ranks.is_eq() && found.distance < f64::from(b.distance))
+            rank < least || (rank == least && found.distance < f64::from(b.distance))
         });
         if is_better {
-            best = Some(Hit {
+            let hit = Hit {
                 pane,
                 layer,
                 row: found.row,
                 values: found.values,
                 at: found.at.map(|v| v as f32),
                 distance: found.distance as f32,
-            });
+            };
+            best = Some((rank, hit));
         }
     }
-    best
+    best.map(|(_, hit)| hit)
 }
 
-/// Which marks the pointer means first: lines and points, then areas and marks with a colour of their own each, then
-/// what is over the data.
-fn rank(layer: &Layer) -> u8 {
+/// Which marks the pointer means first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Rank {
+    /// A point under the pointer. A line through it is nearly always nearer.
+    Point,
+    /// Lines, and points close by.
+    Curve,
+    /// Areas, and marks with a colour of their own each.
+    Area,
+    /// What is over the data.
+    Over,
+}
+
+/// The rank of `layer`, whose mark is `distance` points from the pointer.
+fn rank(layer: &Layer, distance: f64) -> Rank {
     if layer.is_over {
-        2
+        Rank::Over
+    } else if is_area(&layer.mark) || layer.shades.is_some() {
+        Rank::Area
+    } else if matches!(layer.mark, Mark::Points(_)) && distance <= f64::from(grasp(layer)) {
+        Rank::Point
     } else {
-        u8::from(is_area(&layer.mark) || layer.shades.is_some())
+        Rank::Curve
+    }
+}
+
+/// How far beside the symbol of a point the pointer is still on it, in points.
+const GRASP: f32 = 3.0;
+
+/// How far from the middle of a point of `layer` the pointer is on it, in points; 0 for other marks.
+fn grasp(layer: &Layer) -> f32 {
+    if matches!(layer.mark, Mark::Points(_)) {
+        layer.look.size / 2.0 + GRASP
+    } else {
+        0.0
     }
 }
 
