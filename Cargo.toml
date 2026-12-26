@@ -52,6 +52,7 @@ members = [
     "ve_picture",
     "ve_chart",
     "ve_chart_benchmarks",
+    "ve_chart_kinds",
     "ve_demo",
     "ve_i18n",
     "ve_i18n_ftl",

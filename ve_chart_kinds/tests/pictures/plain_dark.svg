@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>plain</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="23" width="258" height="132"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#8e8e92" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#8e8e92" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#8e8e92" fill="none"/></pattern>
+</defs>
+<rect width="320" height="200" fill="#0f0f10"/>
+<path d="M67.9 23L67.9 155M80.8 23L80.8 155M93.7 23L93.7 155M106.6 23L106.6 155M119.5 23L119.5 155M132.4 23L132.4 155M145.3 23L145.3 155M158.2 23L158.2 155M171.1 23L171.1 155M196.9 23L196.9 155M209.8 23L209.8 155M222.7 23L222.7 155M235.6 23L235.6 155M248.5 23L248.5 155M261.4 23L261.4 155M274.3 23L274.3 155M287.2 23L287.2 155M300.1 23L300.1 155M55 137L313 137M55 125L313 125M55 113L313 113M55 101L313 101M55 77L313 77M55 65L313 65M55 53L313 53M55 41L313 41" fill="none" stroke="#1f1f21" stroke-width="1" stroke-linejoin="round"/>
+<path d="M184 23L184 155M313 23L313 155M55 89L313 89M55 29L313 29" fill="none" stroke="#303033" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L55 155M55 149L313 149" fill="none" stroke="#5c5c60" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 23L313 23L313 155L55 155L55 23" fill="none" stroke="#6a6a6e" stroke-width="1" stroke-linejoin="round"/>
+<text x="41.8" y="153.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">0</text>
+<text x="34.6" y="93.2" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">50</text>
+<text x="27.4" y="33.2" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">100</text>
+<text x="55" y="19.1" font-size="12" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Way, m</text>
+<text x="51.4" y="172.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">0</text>
+<text x="180.4" y="172.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">5</text>
+<text x="304.6" y="172.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">10</text>
+<text x="270.16" y="188.5" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, s</text>
+<g clip-path="url(#p0)">
+<path d="M55 149L80.8 147.8L106.6 144.2L132.4 138.2L158.2 129.8L184 119L209.8 105.8L235.6 90.2L261.4 72.2L287.2 51.8L313 29" fill="none" stroke="#b494ed" stroke-width="1.5" stroke-linejoin="round"/>
+</g>
+<text x="61.72" y="140.5" font-size="12" textLength="38.16" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">square</text>
+</svg>

@@ -62,6 +62,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_report_ui` | The window of a bug report: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
 | `ve_chart` | The core of every chart, without egui or a GPU: scales, ticks with units, marks, panes, names, hit test, reduction to pixels, SVG, a checker. |
 | `ve_chart_benchmarks` | Benchmarks of `ve_chart`: frames and hit tests of 10 million points against 1 ms; a warm frame's allocations. |
+| `ve_chart_kinds` | Ready kinds of charts over `ve_chart`: analog, timing, radio, the sciences. Numbers in, a chart and its readings out. |
 | `ve_diagram` | Layered diagram: nodes with rows and ports in nested frames, right-angled edges clear of them, switches, SVG export. |
 | `ve_terminal` | A terminal's screen: escape codes onto a grid with scrollback, painted in the theme's colours, with keys, selection, search and links. |
 | `ve_pty` | A program in a pseudoterminal on a thread of its own; one unsafe call. |
@@ -4182,6 +4183,10 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   of the timeline.
 - 📋 **CHART-4 chart-kinds-needs**: what the ready kinds need from the core: an axis of names, folded pauses on a time
   axis, bars on bars, many boxes in one layer, points and circles coloured by a value.
+- 📋 **CHART-5 analog-kinds**: loops as Bode plots with their margins, steps with rise, overshoot and settling.
+- 📋 **CHART-6 timing-kinds**: edge timing, eyes with a mask, bathtubs.
+- 📋 **CHART-7 radio-kinds**: Smith charts with circles, S-parameters, constellations with their error.
+- 📋 **CHART-8 science-kinds**: the most used charts of chemistry, nuclear physics and materials.
 
 ## Terminal (`TERM`)
 

@@ -4778,6 +4778,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_chart_kinds"
+version = "0.82.0"
+dependencies = [
+ "libm",
+ "ve_chart",
+]
+
+[[package]]
 name = "ve_dash"
 version = "0.82.0"
 dependencies = [
