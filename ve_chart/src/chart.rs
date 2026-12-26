@@ -1,4 +1,8 @@
-//! What a chart is: panes with a plane each, and layers of marks on them. Plain data, which a caller builds in full.
+//! What a chart is: panes with a plane each, and layers of marks on them. Plain data.
+//!
+//! These types are stable: what is here keeps its name and its meaning. New fields, marks and scales come at the end, so
+//! the types that can grow are `non_exhaustive` and are built with their constructors. [`Role`], [`Dash`] and [`Symbol`]
+//! are closed on purpose: a painter that misses a new one must not compile.
 
 use std::fmt;
 
@@ -9,6 +13,7 @@ use crate::unit::Unit;
 
 /// A chart.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Chart {
     /// Its panes, from the top down or from the left.
     pub panes: Vec<Pane>,
@@ -37,6 +42,20 @@ impl Chart {
             ..Self::default()
         }
     }
+
+    /// With its panes beside each other or over each other.
+    #[must_use]
+    pub fn flow(mut self, flow: Flow) -> Self {
+        self.flow = flow;
+        self
+    }
+
+    /// With or without the fine lines of the grid.
+    #[must_use]
+    pub fn fine_lines(mut self, fine_lines: bool) -> Self {
+        self.fine_lines = fine_lines;
+        self
+    }
 }
 
 /// Which way the panes of a chart follow each other, and so which axis they can share.
@@ -50,6 +69,7 @@ pub enum Flow {
 
 /// A part of a chart with a plane of its own.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Pane {
     /// Its axes.
     pub plane: Plane,
@@ -79,6 +99,7 @@ impl Pane {
 
 /// Where the points of a pane lie.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Plane {
     /// Two axes at a right angle.
     Xy(Box<Xy>),
@@ -93,6 +114,7 @@ pub enum Plane {
 
 /// Two axes at a right angle.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Xy {
     /// The axis across.
     pub x: AxisOf,
@@ -153,6 +175,7 @@ impl From<Axis> for AxisOf {
 
 /// One axis: what it counts, on which scale, over which values.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Axis {
     /// What it counts, without the unit.
     pub title: String,
@@ -209,6 +232,7 @@ impl Axis {
 
 /// The values an axis shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub enum Range {
     /// All of its data, with a little room.
     #[default]
@@ -219,6 +243,7 @@ pub enum Range {
 
 /// A second axis, computed from the first.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Second {
     /// What it counts.
     pub title: String,
@@ -228,14 +253,33 @@ pub struct Second {
     pub relation: Relation,
 }
 
+impl Second {
+    /// `title` in `unit`, which follows from the first axis by `relation`.
+    pub fn new(title: impl Into<String>, unit: impl Into<Unit>, relation: Relation) -> Self {
+        Self {
+            title: title.into(),
+            unit: unit.into(),
+            relation,
+        }
+    }
+}
+
 /// The grid of a Smith chart.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Smith {
     /// The impedance of the middle in ohms, for numbers in ohms; `None` for parts of it.
     pub reference: Option<f64>,
 }
 
 impl Smith {
+    /// A grid with numbers in ohms, for an impedance of `reference` ohms in the middle.
+    pub fn in_ohms(reference: f64) -> Self {
+        Self {
+            reference: Some(reference),
+        }
+    }
+
     /// The reflection coefficient of an impedance `[r, x]`, in parts of the reference.
     pub fn reflection([r, x]: [f64; 2]) -> [f64; 2] {
         let under = (r + 1.0) * (r + 1.0) + x * x;
@@ -257,6 +301,7 @@ impl From<Smith> for Plane {
 
 /// An angle and a radius: patterns of antennas, of loudspeakers.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Polar {
     /// The unit of the angles.
     pub angle: AngleUnit,
@@ -275,6 +320,17 @@ pub enum Zero {
     Up,
 }
 
+impl Polar {
+    /// Angles in `angle` from `zero`, and `radius` from the middle outwards.
+    pub fn new(angle: AngleUnit, zero: Zero, radius: Axis) -> Self {
+        Self {
+            angle,
+            zero,
+            radius,
+        }
+    }
+}
+
 impl From<Polar> for Plane {
     fn from(polar: Polar) -> Self {
         Self::Polar(Box::new(polar))
@@ -283,11 +339,22 @@ impl From<Polar> for Plane {
 
 /// Three parts of a whole.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Triangle {
     /// The names of the corners: right, top, left.
     pub corners: [String; 3],
     /// What the parts of a point add up to, 1 or 100.
     pub whole: f64,
+}
+
+impl Triangle {
+    /// The `corners` right, top and left, for points whose parts add up to `whole`.
+    pub fn new(corners: [impl Into<String>; 3], whole: f64) -> Self {
+        Self {
+            corners: corners.map(Into::into),
+            whole,
+        }
+    }
 }
 
 impl From<Triangle> for Plane {
@@ -308,6 +375,7 @@ pub enum Side {
 
 /// Marks of one kind with one look.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Layer {
     /// What it is called: at its line, on the card, in a list.
     pub name: String,
@@ -350,6 +418,7 @@ impl Layer {
 
 /// What is drawn. Places are values of the axes; sizes are points where they say so.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Mark {
     /// A line through the points of a series, broken at its gaps.
     Line(Series),
@@ -407,6 +476,7 @@ pub enum Grow {
 
 /// A line through the whole pane.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Rule {
     /// Upright at this x.
     X(f64),
@@ -416,6 +486,7 @@ pub enum Rule {
 
 /// A circle.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Circle {
     /// Its middle.
     pub center: [f64; 2],
@@ -423,8 +494,16 @@ pub struct Circle {
     pub radius: f64,
 }
 
+impl Circle {
+    /// A circle of `radius` about `center`.
+    pub fn new(center: [f64; 2], radius: f64) -> Self {
+        Self { center, radius }
+    }
+}
+
 /// A text at a point.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Name {
     /// The point.
     pub at: [f64; 2],
@@ -432,8 +511,19 @@ pub struct Name {
     pub text: String,
 }
 
+impl Name {
+    /// `text` at the point `at`.
+    pub fn new(at: [f64; 2], text: impl Into<String>) -> Self {
+        Self {
+            at,
+            text: text.into(),
+        }
+    }
+}
+
 /// How marks look: what they mean, never a colour.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Look {
     /// What they mean.
     pub role: Role,
@@ -475,6 +565,27 @@ impl Look {
     #[must_use]
     pub fn dash(mut self, dash: Dash) -> Self {
         self.dash = dash;
+        self
+    }
+
+    /// With `symbol` at each point.
+    #[must_use]
+    pub fn symbol(mut self, symbol: Symbol) -> Self {
+        self.symbol = symbol;
+        self
+    }
+
+    /// With lines `width` points wide.
+    #[must_use]
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// With symbols of `size` points.
+    #[must_use]
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = size;
         self
     }
 
@@ -584,6 +695,7 @@ impl Mark {
 
 /// Why a chart cannot be drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChartError {
     /// It has no pane.
     NoPane,

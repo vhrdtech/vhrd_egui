@@ -4173,12 +4173,15 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - Speed: 10 million sorted points, bins or cells take under 1 ms a frame; a warm frame allocates nothing. An unsorted
     curve is simplified to a quarter of a pixel, and drawn as boxes where it is too much for a frame.
   - `hit`, `read` and `describe` for a pointer, a cursor and an agent; `check` finds the faults a chart must not have.
+  - The types of `chart.rs` keep their names and meaning. New fields, marks and scales come at the end.
   - Missing: an unsorted curve of 10 million points with many turns can take a little over 1 ms.
   - Code: `ve_chart/src/`. Tests: there, `ve_chart/tests/it/` (SVG pictures), `ve_chart_benchmarks/`.
 - 📋 **CHART-2 live-data**: append rows to a `Series` without making its extremes again, for a trace that is recorded
   while it is shown.
 - 📋 **CHART-3 chart-painter**: `ve_chart_ui`, the widget that paints a `Scene` in the theme's colours, with the gestures
   of the timeline.
+- 📋 **CHART-4 chart-kinds-needs**: what the ready kinds need from the core: an axis of names, folded pauses on a time
+  axis, bars on bars, many boxes in one layer, points and circles coloured by a value.
 
 ## Terminal (`TERM`)
 

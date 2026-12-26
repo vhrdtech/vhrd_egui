@@ -144,9 +144,9 @@ fn a_line_over_a_gap_and_a_gap_untold() {
 fn looks_that_only_colour_tells_apart() {
     let s = |k: f64| series(even(0.0, 1.0, 9), move |x| x * k);
     let chart = |named: bool, dash: Dash| {
-        let look = |n: u8| Look {
-            named,
-            ..Look::series(n)
+        let look = |n: u8| {
+            let look = Look::series(n);
+            if named { look } else { look.unnamed() }
         };
         let layers = [
             Layer::new("a", Mark::Line(s(1.0)), look(0)),
