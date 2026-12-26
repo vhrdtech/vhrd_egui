@@ -1,6 +1,7 @@
 //! From the values of a document to the inputs of a kind. A struct made with `inputs!` is all there is of its fields: it
 //! reads them, names what is wrong with them, and gives the schema.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -82,6 +83,21 @@ impl<'a> Around<'a> {
     /// `table`, where all tables together are not too much.
     pub(crate) fn counted(&self, table: Table) -> Result<Table, Why> {
         let size: usize = table.columns.iter().map(|c| c.values.len()).sum();
+        self.count_table(size)?;
+        Ok(table)
+    }
+
+    /// The values of the column at `at` of `table`. Those that the caller keeps count now, as they were not read before.
+    pub(crate) fn values<'t>(&self, table: &'t Table, at: usize) -> Result<Cow<'t, [f64]>, Why> {
+        let values = table.values(at)?;
+        if table.kept.is_some() {
+            self.count_table(values.len())?;
+        }
+        Ok(values)
+    }
+
+    /// Counts `size` more numbers of tables.
+    fn count_table(&self, size: usize) -> Result<(), Why> {
         let all = self.table_numbers.get().saturating_add(size);
         self.table_numbers.set(all);
         if all > TABLE_NUMBERS_MAX {
@@ -90,7 +106,7 @@ impl<'a> Around<'a> {
                 most: TABLE_NUMBERS_MAX,
             });
         }
-        Ok(table)
+        Ok(())
     }
 
     fn count_numbers(&self, more: usize) -> Result<(), Why> {
@@ -863,13 +879,11 @@ impl Raw {
     }
 
     fn column(table: &Table, column: usize, at: &At<'_>) -> Result<Self, DocError> {
-        let column = &table.columns[column];
-        if let Some((line, text)) = column.wrong.clone() {
-            return Err(at.fail(Why::Cell { line, text }));
-        }
-        let (title, unit) = units::header(&column.header);
+        let values = at.around.values(table, column);
+        let values = values.map_err(|why| at.fail(why))?;
+        let (title, unit) = table.columns[column].named();
         Ok(Self {
-            values: column.values.clone(),
+            values: values.into_owned(),
             unit: unit.map(str::to_owned),
             title: (!title.is_empty()).then(|| title.to_owned()),
         })

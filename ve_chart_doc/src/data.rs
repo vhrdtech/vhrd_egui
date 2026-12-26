@@ -25,6 +25,8 @@ inputs! {
     struct Data {
         /// The name of a CSV file. Its first line may name the columns, with units: `Gain (dB)`.
         csv: Option<Text>;
+        /// The name of a table that the app keeps, where it has any.
+        table: Option<Text>;
         /// The text of a CSV file.
         text: Option<LongText>;
         /// Rows of cells; the first may name the columns.
@@ -91,7 +93,7 @@ impl Take for Columns {
             Tree::Numbers(values) => Ok(TableColumn {
                 header: Text::take(&Tree::Text(name.clone()), at)?.0,
                 values: values.clone(),
-                wrong: None,
+                ..TableColumn::default()
             }),
             other => Err(at.field(name, "").wrong("a list of numbers", other)),
         };
@@ -123,21 +125,26 @@ impl Data {
             separator,
             has_comma: self.decimal == Some(Decimal::Comma),
         };
-        let table = match (self.csv, self.text, self.rows, self.columns) {
-            (Some(Text(name)), None, None, None) => {
+        let table = match (self.csv, self.table, self.text, self.rows, self.columns) {
+            (Some(Text(name)), None, None, None, None) => {
                 let text = around
                     .file(&name)
                     .map_err(|why| at.field("csv", "").fail(why))?;
                 Table::csv(&text, style)
             }
-            (None, Some(LongText(text)), None, None) => Table::csv(&text, style),
-            (None, None, Some(Rows(rows)), None) => {
+            (None, Some(Text(name)), None, None, None) => {
+                let kept = around.sources.table(&name).map_err(Why::File);
+                let kept = kept.map_err(|why| at.field("table", "").fail(why))?;
+                Table::kept(kept)
+            }
+            (None, None, Some(LongText(text)), None, None) => Table::csv(&text, style),
+            (None, None, None, Some(Rows(rows)), None) => {
                 let mut table = Table::default();
                 let mut rows = rows.iter().enumerate();
                 let added = rows.try_for_each(|(i, row)| table.add(i + 1, row, style.has_comma));
                 added.map(|()| table)
             }
-            (None, None, None, Some(Columns(columns))) => Ok(Table {
+            (None, None, None, None, Some(Columns(columns))) => Ok(Table {
                 rows: columns
                     .iter()
                     .map(|c| c.values.len())
@@ -145,9 +152,10 @@ impl Data {
                     .unwrap_or_default(),
                 has_header: true,
                 columns,
+                kept: None,
             }),
             _ => Err(Why::Value(
-                "one of these belongs here: csv, text, rows, columns",
+                "one of these belongs here: csv, table, text, rows, columns",
             )),
         };
         let table = table.and_then(|t| around.counted(t));

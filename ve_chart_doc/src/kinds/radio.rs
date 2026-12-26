@@ -291,10 +291,10 @@ impl Grid {
         };
         let cells = table.columns.len().saturating_mul(table.rows);
         at_most(at, "levels", "levels", cells, NUMBERS_MAX)?;
-        if let Some((line, text)) = table.columns.iter().find_map(|c| c.wrong.clone()) {
-            return Err(at.field("levels", "").fail(Why::Cell { line, text }));
-        }
-        let row = |row: usize| table.columns.iter().map(move |c| c.values.get(row));
+        let columns = (0..table.columns.len()).map(|c| at.around.values(table, c));
+        let columns = columns.collect::<Result<Vec<_>, _>>();
+        let columns = columns.map_err(|why| at.field("levels", "").fail(why))?;
+        let row = |row: usize| columns.iter().map(move |c| c.get(row));
         let values = (0..table.rows)
             .flat_map(row)
             .map(|v| v.copied().unwrap_or(f64::NAN));

@@ -1,7 +1,12 @@
 //! Tables of numbers: a CSV file, or rows of cells.
 
-use crate::error::{Why, shown};
-use crate::limits::{TABLE_COLUMNS_MAX, TABLE_NUMBERS_MAX};
+use std::borrow::Cow;
+use std::fmt;
+use std::rc::Rc;
+
+use crate::error::{FileError, Why, shown};
+use crate::limits::{NUMBERS_MAX, TABLE_COLUMNS_MAX, TABLE_NUMBERS_MAX};
+use crate::sources::SourceTable;
 use crate::units::header;
 
 /// How a table is written.
@@ -21,6 +26,18 @@ pub(crate) struct Table {
     pub(crate) has_header: bool,
     /// Its rows so far, without the header.
     pub(crate) rows: usize,
+    /// Where the values of its columns are read when they are asked for; the columns themselves have none then.
+    pub(crate) kept: Option<Kept>,
+}
+
+/// A table of the caller.
+#[derive(Clone)]
+pub(crate) struct Kept(Rc<dyn SourceTable>);
+
+impl fmt::Debug for Kept {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Kept")
+    }
 }
 
 /// A column.
@@ -32,6 +49,18 @@ pub(crate) struct TableColumn {
     pub(crate) values: Vec<f64>,
     /// The first cell that is no number: its line and its text.
     pub(crate) wrong: Option<(usize, String)>,
+    /// Its name and its unit, where they are known apart from its header.
+    pub(crate) told: Option<(String, Option<String>)>,
+}
+
+impl TableColumn {
+    /// Its name and its unit.
+    pub(crate) fn named(&self) -> (&str, Option<&str>) {
+        match &self.told {
+            Some((name, unit)) => (name, unit.as_deref()),
+            None => header(&self.header),
+        }
+    }
 }
 
 /// A cell of a row.
@@ -42,6 +71,58 @@ pub(crate) enum Cell {
 }
 
 impl Table {
+    /// The table that a caller keeps, none of its values read yet.
+    pub(crate) fn kept(source: Box<dyn SourceTable>) -> Result<Self, Why> {
+        let columns = source.columns();
+        if columns.len() > TABLE_COLUMNS_MAX {
+            return Err(Why::TooMuch {
+                what: "columns in a table",
+                most: TABLE_COLUMNS_MAX,
+            });
+        }
+        let column = |c: crate::SourceColumn| TableColumn {
+            header: if c.unit.is_empty() {
+                c.name.clone()
+            } else {
+                format!("{} ({})", c.name, c.unit)
+            },
+            told: Some((c.name, (!c.unit.is_empty()).then_some(c.unit))),
+            ..TableColumn::default()
+        };
+        Ok(Self {
+            columns: columns.into_iter().map(column).collect(),
+            has_header: true,
+            rows: source.row_count(),
+            kept: Some(Kept(source.into())),
+        })
+    }
+
+    /// The values of the column at `at`, read now where the caller keeps them.
+    pub(crate) fn values(&self, at: usize) -> Result<Cow<'_, [f64]>, Why> {
+        let column = &self.columns[at];
+        if let Some((line, text)) = column.wrong.clone() {
+            return Err(Why::Cell { line, text });
+        }
+        let Some(Kept(source)) = &self.kept else {
+            return Ok(Cow::Borrowed(&column.values));
+        };
+        if self.rows > NUMBERS_MAX {
+            return Err(Why::TooMuch {
+                what: "rows of a table",
+                most: NUMBERS_MAX,
+            });
+        }
+        let mut values = source.values(at).map_err(Why::File)?;
+        if values.len() != self.rows {
+            let (want, got) = (self.rows, values.len());
+            let told = format!("the table gave {got} of its {want} rows");
+            return Err(Why::File(FileError(told)));
+        }
+        let endless = values.iter_mut().filter(|v| !v.is_finite());
+        endless.for_each(|v| *v = f64::NAN);
+        Ok(Cow::Owned(values))
+    }
+
     /// Reads CSV: cells may stand in quotes, `#` begins a comment, empty lines are skipped.
     pub(crate) fn csv(text: &str, style: Style) -> Result<Self, Why> {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
@@ -132,7 +213,9 @@ impl Table {
     /// The column whose header is `name`, with or without its unit; case and spaces do not count.
     pub(crate) fn find(&self, name: &str) -> Option<usize> {
         let exact = self.columns.iter().position(|c| c.header == name.trim());
-        let alike = |c: &TableColumn| plain(header(&c.header).0) == plain(header(name).0);
+        let told = |c: &TableColumn| c.told.as_ref().is_some_and(|(n, _)| n == name.trim());
+        let exact = exact.or_else(|| self.columns.iter().position(told));
+        let alike = |c: &TableColumn| plain(c.named().0) == plain(header(name).0);
         exact.or_else(|| {
             let is_name = !name.trim().is_empty() && self.has_header;
             is_name.then(|| self.columns.iter().position(alike))?

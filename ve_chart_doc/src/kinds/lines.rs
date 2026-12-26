@@ -81,7 +81,7 @@ fn every_column(x: &Measured, at: &At<'_>) -> Result<Vec<Curve>, DocError> {
             .iter()
             .zip(&x.values)
             .all(|(a, b)| a == b || a.is_nan());
-        units::header(&column.header).0 == x.title || (!table.has_header && alike)
+        column.named().0 == x.title || (!table.has_header && alike)
     };
     let of = |i: usize| {
         let name = crate::tree::Tree::Number((i + 1) as f64);

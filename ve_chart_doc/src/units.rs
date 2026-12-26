@@ -5,10 +5,12 @@ use exact_units::registry::ParsedUnit;
 use ve_chart::Unit;
 
 /// Ratios and lengths of print that the registry does not have, by the first one, with how many of the second they are.
-const EXTRA: [(&str, &str, f64); 12] = [
+const EXTRA: [(&str, &str, f64); 13] = [
     ("%", "", 0.01),
     ("ppm", "", 1e-6),
     ("", "%", 100.0),
+    // what is counted has no unit of its own
+    ("counts", "", 1.0),
     ("rad", "°", 180.0 / std::f64::consts::PI),
     ("deg", "°", 1.0),
     ("Ohm", "Ω", 1.0),
@@ -92,6 +94,7 @@ mod tests {
         assert_eq!(factor("eV", "keV"), Some(1e-3));
         assert_eq!(factor("nm", "Å"), Some(10.0));
         assert_eq!(factor("%", ""), Some(0.01));
+        assert_eq!(factor("counts", ""), Some(1.0));
         for (from, to) in [
             ("V", "A"),
             ("dB", "dBm"),

@@ -2,6 +2,7 @@
 
 mod errors;
 mod examples;
+mod fields;
 mod print;
 mod tables;
 

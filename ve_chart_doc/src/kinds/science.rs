@@ -310,20 +310,16 @@ impl Input for Groups {
             (Some(list), _) => groups.extend(list.into_iter().map(|g| (g.name.0, g.values.0))),
             (None, Some(table)) => {
                 for (i, column) in table.columns.iter().enumerate() {
-                    if let Some((line, text)) = column.wrong.clone() {
-                        return Err(at
-                            .field("groups", "")
-                            .entry(i)
-                            .fail(Why::Cell { line, text }));
-                    }
-                    let (name, unit) = units::header(&column.header);
+                    let values = at.around.values(table, i);
+                    let values = values.map_err(|why| at.field("groups", "").entry(i).fail(why))?;
+                    let (name, unit) = column.named();
                     said = said.or_else(|| unit.map(str::to_owned));
                     let name = if name.is_empty() {
                         (i + 1).to_string()
                     } else {
                         name.to_owned()
                     };
-                    groups.push((name, column.values.clone()));
+                    groups.push((name, values.into_owned()));
                 }
             }
             (None, None) => {

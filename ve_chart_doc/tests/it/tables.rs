@@ -1,6 +1,9 @@
 //! Columns from tables, units and files.
 
-use ve_chart_doc::{Document, FileError, ReadCell, Sources};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ve_chart_doc::{Document, FileError, ReadCell, SourceColumn, SourceTable, Sources};
 
 use crate::make;
 
@@ -103,4 +106,80 @@ fn axes_and_looks_are_changed() {
     ] {
         assert!(svg.contains(part), "{part}");
     }
+}
+
+/// An app with one table, `runs/iv`, which notes the columns that are read.
+#[derive(Clone, Default)]
+struct Kept(Rc<RefCell<Vec<usize>>>);
+
+impl Sources for Kept {
+    fn text(&self, name: &str) -> Result<String, FileError> {
+        Err(FileError(format!("no file {name}")))
+    }
+
+    fn table(&self, name: &str) -> Result<Box<dyn SourceTable>, FileError> {
+        match name {
+            "runs/iv" => Ok(Box::new(self.clone())),
+            _ => Err(FileError(format!("no table {name}"))),
+        }
+    }
+}
+
+impl SourceTable for Kept {
+    fn columns(&self) -> Vec<SourceColumn> {
+        let column = |name: &str, unit: &str| SourceColumn {
+            name: name.to_owned(),
+            unit: unit.to_owned(),
+        };
+        vec![
+            column("sense (low)", "mA"),
+            column("drop", "V"),
+            column("damaged", ""),
+        ]
+    }
+
+    fn row_count(&self) -> usize {
+        4
+    }
+
+    fn values(&self, column: usize) -> Result<Vec<f64>, FileError> {
+        self.0.borrow_mut().push(column);
+        match column {
+            0 => Ok(vec![1.0, 2.0, 3.0, f64::INFINITY]),
+            1 => Ok(vec![0.5, 1.0, 1.6, 2.0]),
+            _ => Err(FileError("the disk gives none".to_owned())),
+        }
+    }
+}
+
+#[test]
+fn a_table_of_the_app_is_read_by_the_columns_that_the_chart_takes() {
+    let kept = Kept::default();
+    let json = |table: &str, y: &str| {
+        format!(
+            r#"{{"chart": 1, "kind": "fit", "data": {{"table": "{table}"}}, "input": {{"x": "sense (low)", "y": "{y}"}}}}"#
+        )
+    };
+    let made = |json: String| Document::read(&json).unwrap().make(&kept);
+    let fit = made(json("runs/iv", "drop")).unwrap();
+    // `b` of a + b·x: 0.55 V a milliampere, and the endless value is a missing one
+    assert!((fact(&fit, "b") - 550.0).abs() < 1e-6, "{:?}", fit.read);
+    assert_eq!(*kept.0.borrow(), [0, 1]);
+
+    let errors = [
+        (json("runs/iv", "damaged"), "input.y: the disk gives none"),
+        (
+            json("runs/iv", "power"),
+            "input.y: `power` is not known; there is `sense (low) (mA)`, `drop (V)`, `damaged`",
+        ),
+        (json("runs/no", "drop"), "data.table: no table runs/no"),
+    ];
+    for (json, want) in errors {
+        assert_eq!(made(json).unwrap_err().to_string(), want);
+    }
+    let none = make(&json("runs/iv", "drop")).unwrap_err().to_string();
+    assert_eq!(
+        none,
+        "data.table: no tables are kept here, so not `runs/iv`"
+    );
 }

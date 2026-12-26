@@ -4264,11 +4264,13 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
 - ✅ **CHART-10 chart-document**: `ve_chart_doc`: a chart as a JSON document, for agents, reports and the command line.
   - Every kind of `ve_chart_kinds` and a plain one, `lines`. Data inline, in a table within the document, or in a CSV file
     that the caller gives; units are turned into those of the field.
+  - A table that the app keeps, `"data": {"table": name}`: only the columns that the chart takes are read.
+  - `Kind::fields` gives the inputs one by one, for an app with a form.
   - Answers with a picture, with what was read as data and as text, and with every default that was taken.
   - `Schema` lists each kind with its fields, units, defaults and an example, made from the code that reads them.
   - `paper` look: white, thin lines, curves told apart without their colours, sizes in mm and pt. SVG; PNG and PDF with
     the feature `print`, in pure Rust. Named limits, errors with the field, fuzz target `chart_doc`.
-  - Missing: tables and tracks of a store as sources; error bars across and in two directions in `lines`.
+  - Missing: tracks of a store as sources; error bars across and in two directions in `lines`.
   - Code: `ve_chart_doc/`; a kind: `src/kinds/` and `examples/`. Tests: `ve_chart_doc/tests/it/`, `fuzz/props/chart_doc.rs`.
 - ✅ **CHART-11 chart-typst**: `ve_chart_typst`: the Typst package `scopewright-charts`, the same code as a wasm plugin.
   - A function for each kind, `chart` for a whole document, `answer` for what was read, `schema` for all of it.
