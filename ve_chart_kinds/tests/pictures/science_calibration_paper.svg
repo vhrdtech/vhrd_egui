@@ -50,9 +50,9 @@
 </g>
 <text x="572.32" y="60.2" font-size="12" textLength="58.68" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">y = a + b·x</text>
 <text x="57" y="49.83" font-size="12" textLength="82.2" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">detection limit</text>
-<text x="230.35" y="166.38" font-size="12" textLength="208.92" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">sample: 0.2413 mg/L ± 0.0024 mg/L</text>
+<text x="230.35" y="165.38" font-size="12" textLength="208.92" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">sample: 0.2413 mg/L ± 0.0024 mg/L</text>
 <text x="409.66" y="50.61" font-size="12" textLength="157.68" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">strong: above the standards</text>
 <text x="451.48" y="263.53" font-size="12" textLength="179.52" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">weak: below the detection limit</text>
 <text x="114.06" y="276.79" font-size="12" textLength="170.88" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">negative: below the standards</text>
-<text x="473.56" y="100.22" font-size="12" textLength="56.16" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">standards</text>
+<text x="473.56" y="84.82" font-size="12" textLength="56.16" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">standards</text>
 </svg>

@@ -39,7 +39,7 @@
 <path d="M55 308.16L453 308.16" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round" stroke-dasharray="5 3"/>
 </g>
 <text x="197.41" y="43.48" font-size="12" textLength="219" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no phase margin: phase unsure at 0 dB</text>
-<path d="M306.91 94L306.91 46.28" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
+<path d="M306.91 94L306.91 45.28" fill="none" stroke="#3a3a3c" stroke-width="1" stroke-linejoin="round"/>
 <text x="207.79" y="300.84" font-size="12" textLength="198.24" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no gain margin: phase steps past it</text>
 <text x="313.91" y="210.45" font-size="12" textLength="138.6" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">phase unsure: large step</text>
 </svg>

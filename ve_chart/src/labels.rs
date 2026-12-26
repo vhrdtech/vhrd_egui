@@ -124,13 +124,29 @@ impl Taken {
         })
     }
 
-    /// The best of the places for a text of `size`: in `within`, clear of every text, with the fewest lines under it,
-    /// and of equal ones the first.
+    /// How many of the steps from `a` to `b` have a line close by, the marks at `a` aside, and how many steps there are.
+    pub(crate) fn passed(&self, a: [f32; 2], b: [f32; 2]) -> [u32; 2] {
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let steps = (d[0].abs().max(d[1].abs()) / CELL) as u32;
+        let is_taken = |k: &u32| {
+            let t = *k as f32 / steps as f32;
+            let p = [a[0] + d[0] * t, a[1] + d[1] * t];
+            let [column, row] = p.map(|v| (v / CELL).max(0.0) as usize);
+            let columns = column.saturating_sub(1)..(column + 2).min(self.columns);
+            let is_in = |column| self.lines[column * self.words + row / 64] >> (row % 64) & 1 == 1;
+            row < self.rows && columns.into_iter().any(is_in)
+        };
+        [(2..steps).filter(is_taken).count() as u32, steps]
+    }
+
+    /// The best of the places for a text of `size`: in `within`, clear of every text, with the fewest lines under it
+    /// and along the way to the point it is about, and of equal ones the first.
     pub(crate) fn best(
         &self,
         places: impl Iterator<Item = [f32; 2]>,
         size: [f32; 2],
         within: &Rect,
+        about: Option<[f32; 2]>,
     ) -> Option<[f32; 2]> {
         let mut best: Option<(u32, [f32; 2])> = None;
         for at in places {
@@ -138,7 +154,8 @@ impl Taken {
             if !within.holds_all(&rect) || !self.is_free(&rect) {
                 continue;
             }
-            let lines = self.lines_under(&rect);
+            let way = about.map_or(0, |a| self.passed(a, rect.near(a))[0]);
+            let lines = self.lines_under(&rect) + way;
             if best.is_none_or(|(least, _)| lines < least) {
                 best = Some((lines, at));
             }
@@ -173,6 +190,8 @@ pub(crate) struct Wanted<'a> {
     /// Where it is noted when it has no room.
     pub(crate) or: LeftOut,
     pub(crate) within: Rect,
+    /// The point it is about, which a line may join it to.
+    pub(crate) about: Option<[f32; 2]>,
 }
 
 /// Places a name at the best of `places`, which a width gives; shortened where the whole name has no room, and noted as
@@ -202,7 +221,7 @@ pub(crate) fn place<P: Iterator<Item = [f32; 2]>>(
         };
         let width = measure.width(text, wanted.size);
         let size = [width, wanted.size];
-        if let Some(at) = taken.best(places(width), size, &wanted.within) {
+        if let Some(at) = taken.best(places(width), size, &wanted.within, wanted.about) {
             let run = scene.add_text(text);
             let text = Text {
                 at,
@@ -242,6 +261,7 @@ mod tests {
                 row: None,
             },
             within,
+            about: None,
         };
         let places =
             |width: f32| [[width / 2.0 + 1.0, 10.0], [width / 2.0 + 1.0, 30.0]].into_iter();

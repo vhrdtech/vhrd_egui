@@ -126,6 +126,11 @@ impl Scale {
         }
     }
 
+    /// Whether both ends of `span` have a place.
+    pub(crate) fn has(self, span: Span) -> bool {
+        self.place(span.lo).is_some() && self.place(span.hi).is_some()
+    }
+
     /// Whether only values above 0 have a place.
     pub(crate) fn needs_positive(self) -> bool {
         matches!(
@@ -223,6 +228,25 @@ impl Placed {
             placed.folded = folds.and_then(|f| Folded::new(f, span, ends[1] - ends[0]));
         }
         Some(placed)
+    }
+
+    /// The ends of a part so that what `now`, another part of it, has at `px` stays there: a fold is as wide in every
+    /// part, so its ends alone do not say where the rest is.
+    pub(crate) fn held(&self, now: &Self, mut ends: [f64; 2], px: f64) -> [f64; 2] {
+        const TURNS: usize = 4;
+        let Some(folded) = &self.folded else {
+            return ends;
+        };
+        let v = now.value(px);
+        for _ in 0..TURNS {
+            let part = Span::new(ends[0], ends[1])
+                .and_then(|span| Self::folded(self.scale, span, self.ends(), Some(folded.folds())));
+            let Some((part, at)) = part.and_then(|p| p.px(v).map(|at| (p, at))) else {
+                break;
+            };
+            ends = part.ends().map(|end| part.value(end + at - px));
+        }
+        ends
     }
 
     /// Whether a part of it is folded.

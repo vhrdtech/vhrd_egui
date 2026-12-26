@@ -4179,8 +4179,12 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - Code: `ve_chart/src/`. Tests: there, `ve_chart/tests/it/` (SVG pictures), `ve_chart_benchmarks/`.
 - 📋 **CHART-2 live-data**: append rows to a `Series` without making its extremes again, for a trace that is recorded
   while it is shown.
-- 📋 **CHART-3 chart-painter**: `ve_chart_ui`, the widget that paints a `Scene` in the theme's colours, with the gestures
+- 🚧 **CHART-3 chart-painter**: `ve_chart_ui`, the widget that paints a `Scene` in the theme's colours, with the gestures
   of the timeline.
+  - In the core: `View`, the part of each axis that is shown, with zoom about a point, pan and a box; it never leaves the
+    chart. `step`, `next_peak` and `next_fault`: how a keyboard goes from mark to mark.
+  - Missing: a Smith chart, a polar one and a triangle do not zoom.
+  - Code: `ve_chart/src/view.rs`, `ve_chart/src/walk.rs`. Tests: `ve_chart/tests/it/view.rs`.
 - ✅ **CHART-4 chart-kinds-needs**: what the ready kinds need from the core.
   - `Axis::of_names`: a line for each name, as many names as have room. `Axis::folded`: a pause as a narrow band with
     its length. `Axis::text`: one value as the axis counts it.

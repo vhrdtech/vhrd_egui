@@ -43,5 +43,5 @@
 <text x="531.56" y="154.01" font-size="12" textLength="101.88" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Co-60 1173.2 keV</text>
 <text x="598.95" y="176.67" font-size="12" textLength="101.88" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Co-60 1332.5 keV</text>
 <text x="518.8" y="279.26" font-size="12" textLength="180.36" lengthAdjust="spacingAndGlyphs" fill="#e4a409" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">K-40: not seen, under 49 counts</text>
-<path d="M704.16 315.38L699.16 282.06" fill="none" stroke="#e4a409" stroke-width="1" stroke-linejoin="round"/>
+<path d="M704.16 315.38L699.16 281.06" fill="none" stroke="#e4a409" stroke-width="1" stroke-linejoin="round"/>
 </svg>

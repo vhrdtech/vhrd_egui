@@ -190,6 +190,7 @@ impl Pen<'_> {
                     row: Some(row),
                 },
                 within: self.rect,
+                about: None,
             };
             place((self.scene, self.taken, self.measure), &wanted, places);
             *self.text = number;

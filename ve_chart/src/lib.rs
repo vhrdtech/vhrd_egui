@@ -18,6 +18,8 @@ mod svg;
 mod text;
 mod ticks;
 mod unit;
+mod view;
+mod walk;
 
 pub use chart::{
     Axis, AxisOf, Chart, ChartError, Circle, Dash, Flow, Grow, Layer, Look, Mark, Name, Pane,
@@ -39,3 +41,5 @@ pub use svg::svg;
 pub use text::{Measure, PlainFont, Words};
 pub use ticks::{Along, Relation, Room, Tick, Ticks, Weight};
 pub use unit::Unit;
+pub use view::{AxisSide, View};
+pub use walk::{Way, mark_at, next_fault, next_peak, peaks, start, step};

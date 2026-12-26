@@ -46,6 +46,11 @@ impl Rect {
         }
     }
 
+    /// The point of it nearest to `p`.
+    pub(crate) fn near(&self, p: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|i| p[i].max(self.min[i]).min(self.max[i]))
+    }
+
     /// Whether `p` lies in it or on its edge.
     pub fn holds(&self, p: [f32; 2]) -> bool {
         (0..2).all(|i| self.min[i] <= p[i] && p[i] <= self.max[i])

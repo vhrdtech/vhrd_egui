@@ -26,5 +26,5 @@
 <path d="M231.5 109a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" fill="#714ca6"/>
 </g>
 <text x="154.98" y="101.68" font-size="12" textLength="158.04" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">no fit: too few points, 1 of 2</text>
-<text x="206.16" y="124.7" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">measured</text>
+<text x="206.16" y="125.7" font-size="12" textLength="55.68" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">measured</text>
 </svg>
