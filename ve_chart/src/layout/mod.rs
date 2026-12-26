@@ -1,18 +1,23 @@
 //! From a chart to a scene: ranges, room for the numbers, panes, grids, marks, and names that make room.
 
+mod notes;
 pub(crate) mod range;
 mod round;
 
 pub(crate) use range::{ACROSS, RIGHT, UP, axis_of};
 
-use crate::chart::{AxisOf, Chart, ChartError, Dash, Flow, Layer, Mark, Pane, Plane, Xy};
+use crate::chart::{
+    Axis, AxisOf, Chart, ChartError, Dash, Flow, Layer, Mark, Pane, Plane, Role, Xy,
+};
 use crate::draw::{Anchors, Ground, Pen};
 use crate::labels::{Taken, Wanted, place};
 use crate::place::{Place, Rect};
 use crate::scale::{Placed, Scale, Span};
 use crate::scene::{Edge, Form, Ink, LeftOut, PaneArea, Part, Scene, Stroke, Text};
 use crate::text::{Measure, PlainFont, Words};
+use crate::ticks::time::write_duration;
 use crate::ticks::{Along, Line, Room, Ticks, Weight};
+use crate::unit::write_alone;
 use range::{Need, owner, xy_of};
 
 /// The least height and width of a pane, in points.
@@ -92,6 +97,8 @@ pub struct Layout {
     beyond: Vec<(usize, [f32; 2])>,
     text: String,
     font: f32,
+    /// The height of the notes at the foot.
+    foot: f32,
 }
 
 /// A pane being drawn, without its marks.
@@ -128,6 +135,7 @@ impl Layout {
             self.font = canvas.font;
         }
         self.ranges(chart)?;
+        self.foot = self.notes(chart, canvas);
         // the numbers decide the gutters, the gutters the panes, and these the numbers: settled after a turn or two
         const TURNS: usize = 4;
         for _ in 0..TURNS {
@@ -196,6 +204,7 @@ impl Layout {
         for (at, state) in self.states.iter_mut().enumerate() {
             state.bands = bands(chart, at, row);
         }
+        let size = [canvas.size[0], canvas.size[1] - self.foot];
         let states = &mut self.states;
         let most =
             |states: &[State], get: fn(&State) -> f32| states.iter().map(get).fold(0.0, f32::max);
@@ -211,7 +220,7 @@ impl Layout {
             let bands = [most(states, |s| s.bands[0]), most(states, |s| s.bands[1])];
             states.iter_mut().for_each(|s| s.bands = bands);
         }
-        let pad = canvas.font * 0.6;
+        let pad = notes::pad(canvas);
         let share = |p: &Pane| {
             if p.share.is_finite() {
                 p.share.max(0.01)
@@ -225,16 +234,16 @@ impl Layout {
         let edge = |s: &State, i: usize| if i == 0 { s.gutters } else { s.bands };
         let taken: f32 = states.iter().map(|s| edge(s, i)[0] + edge(s, i)[1]).sum();
         let gaps = PANE_GAP * (chart.panes.len() - 1) as f32;
-        let free = canvas.size[i] - 2.0 * pad - taken - gaps;
+        let free = size[i] - 2.0 * pad - taken - gaps;
         let mut at = pad;
         for (state, pane) in states.iter_mut().zip(&chart.panes) {
             let (along, over) = (edge(state, i), edge(state, j));
-            let size = free * share(pane) / shares;
+            let long = free * share(pane) / shares;
             let (mut min, mut max) = ([0.0; 2], [0.0; 2]);
             min[i] = at + along[0];
-            max[i] = min[i] + size;
+            max[i] = min[i] + long;
             min[j] = pad + over[0];
-            max[j] = canvas.size[j] - pad - over[1];
+            max[j] = size[j] - pad - over[1];
             at = max[i] + along[1] + PANE_GAP;
             // on whole points, so that the lines of the frame are sharp
             state.area = Rect {
@@ -311,7 +320,7 @@ impl Layout {
         let half = canvas.font / 2.0;
         let long = canvas.measure.width(LONG_NUMBER, canvas.font);
         for (at, state) in self.states.iter_mut().enumerate() {
-            let PaneArea { rect, place } = self.scene.panes[at];
+            let PaneArea { rect, place } = self.scene.panes[at].clone();
             let up = Room {
                 along: Along::Up,
                 size: canvas.font,
@@ -339,8 +348,8 @@ impl Layout {
                 let [Some(ax), Some(ay), ar] = axes else {
                     continue;
                 };
-                state.ticks[X].update(&Line::of(x), &ax.unit, &across);
-                state.ticks[Y].update(&Line::of(y), &ay.unit, &up);
+                state.ticks[X].update(&Line::named(x, &ax.names), &ax.unit, &across);
+                state.ticks[Y].update(&Line::named(y, &ay.names), &ay.unit, &up);
                 if let Some((second, line)) = ax
                     .second
                     .as_ref()
@@ -355,7 +364,11 @@ impl Layout {
                 }
                 match (right, ar, second_up(chart, at, y)) {
                     (Some(right), Some(axis), _) => {
-                        state.ticks[FAR_SIDE].update(&Line::of(right), &axis.unit, &up);
+                        state.ticks[FAR_SIDE].update(
+                            &Line::named(right, &axis.names),
+                            &axis.unit,
+                            &up,
+                        );
                         need[1] = widest(&state.ticks[FAR_SIDE]).max(long) + NUMBER_GAP;
                     }
                     (_, _, Some((second, line))) => {
@@ -386,7 +399,7 @@ impl Layout {
 
     /// The grid, the frame, the numbers and the titles of a pane.
     fn sheet(&mut self, chart: &Chart, canvas: &Canvas<'_>, at: usize) {
-        let PaneArea { rect, place } = self.scene.panes[at];
+        let PaneArea { rect, place } = self.scene.panes[at].clone();
         let state = &mut self.states[at];
         let mut sheet = Sheet {
             scene: &mut self.scene,
@@ -398,7 +411,8 @@ impl Layout {
         };
         match (&chart.panes[at].plane, &place) {
             (Plane::Xy(_), Place::Xy { y, .. }) => {
-                sheet.xy(chart, state, &rect, second_up(chart, at, y).is_some())
+                sheet.folds(chart, &place, &rect);
+                sheet.xy(chart, state, &rect, second_up(chart, at, y).is_some());
             }
             (Plane::Smith(smith), Place::Smith { center, radius }) => {
                 sheet.smith_grid(smith, *center, *radius);
@@ -487,14 +501,22 @@ impl Layout {
                     },
                     within,
                 };
-                let off = canvas.font * 0.5 + 4.0 + l.look.width;
+                let mark = match l.mark {
+                    Mark::Points(_) => l.look.size / 2.0,
+                    _ => l.look.width,
+                };
+                let off = canvas.font * 0.5 + 4.0 + mark;
                 let places = |width: f32| {
                     let half = width / 2.0 + 2.0;
                     let (lo, hi) = (within.min[0] + half, within.max[0] - half);
                     let x = move |x: f32| x.min(hi).max(lo);
-                    let over = anchors.places().map(move |[a, y]| [x(a), y - off]);
-                    let under = anchors.places().map(move |[a, y]| [x(a), y + off]);
-                    over.chain(under)
+                    // beside the marks, and a row further off where others are there
+                    [0.0, 1.0].into_iter().flat_map(move |k| {
+                        let off = off + k * canvas.font * 1.2;
+                        let over = anchors.places().map(move |[a, y]| [x(a), y - off]);
+                        let under = anchors.places().map(move |[a, y]| [x(a), y + off]);
+                        over.chain(under)
+                    })
                 };
                 place(
                     (&mut self.scene, &mut self.taken, canvas.measure),
@@ -513,7 +535,7 @@ impl Layout {
         l: &Layer,
         name: &crate::Name,
     ) {
-        let PaneArea { rect, place: plane } = self.scene.panes[pane];
+        let PaneArea { rect, place: plane } = self.scene.panes[pane].clone();
         let [x, y] = name.at;
         let Some(p) = plane
             .px(l.side, [x, y + l.lift])
@@ -588,7 +610,7 @@ fn xy_place(chart: &Chart, at: usize, xy: &Xy, state: &State, rect: &Rect) -> Op
         } else {
             [lo, hi]
         };
-        Placed::new(axis.scale, span, ends)
+        Placed::folded(axis.scale, span, ends, axis.folds.as_ref())
     };
     Some(Place::Xy {
         x: placed(axes[0], spans[0], 0)?,
@@ -597,16 +619,21 @@ fn xy_place(chart: &Chart, at: usize, xy: &Xy, state: &State, rect: &Rect) -> Op
     })
 }
 
-/// The axis of the colours of a pane's first cells, and the values it shows.
+/// The axis of the colours of a pane's first layer that has them, and the values it shows.
 fn heat_of(pane: &Pane) -> Option<(&crate::Axis, Span)> {
-    pane.layers.iter().find_map(|l| match &l.mark {
-        Mark::Cells { cells, .. } => Some(cells.heat()),
+    pane.layers.iter().find_map(|l| match (&l.mark, &l.shades) {
+        (Mark::Cells { cells, .. }, _) => Some(cells.heat()),
+        (_, Some(shades)) => Some(shades.heat()),
         _ => None,
     })
 }
 
 /// The second axis of the axis up, which stands at the right unless another one does.
-fn second_up<'a>(chart: &'a Chart, at: usize, y: &Placed) -> Option<(&'a crate::Second, Line)> {
+fn second_up<'a>(
+    chart: &'a Chart,
+    at: usize,
+    y: &'a Placed,
+) -> Option<(&'a crate::Second, Line<'a>)> {
     if xy_of(chart, at)?.right.is_some() {
         return None;
     }
@@ -640,7 +667,7 @@ fn bands(chart: &Chart, at: usize, row: f32) -> [f32; 2] {
         axis.is_some_and(|a| {
             !a.title.is_empty()
                 || !a.unit.symbol().is_empty()
-                || !matches!(a.scale, Scale::Linear | Scale::Log)
+                || !matches!(a.scale, Scale::Linear | Scale::Log | Scale::Names)
         })
     };
     let (x, y) = (axis_of(chart, at, ACROSS), axis_of(chart, at, UP));
@@ -766,6 +793,85 @@ impl Sheet<'_> {
                 Form::Segments { points, stroke },
             );
         }
+    }
+
+    /// A band over each folded stretch, with how long it is where its axis has its numbers.
+    fn folds(&mut self, chart: &Chart, place: &Place, rect: &Rect) {
+        let Place::Xy { x, y, .. } = place else {
+            return;
+        };
+        for (i, placed) in [(ACROSS, x), (UP, y)] {
+            let Some(axis) = axis_of(chart, self.pane, i) else {
+                continue;
+            };
+            let is_told = i == UP || has_first(chart, self.pane);
+            for (row, [from, to]) in placed.folds().enumerate() {
+                let Some((a, b)) = placed.px(from).zip(placed.px(to)) else {
+                    continue;
+                };
+                let mut band = *rect;
+                band.min[i] = band.min[i].max(a.min(b) as f32);
+                band.max[i] = band.max[i].min(a.max(b) as f32);
+                let points = self.scene.add_points([band.min, band.max]);
+                let form = Form::Rects {
+                    points,
+                    ink: Ink::Role(Role::Quiet),
+                    strength: 0.25,
+                };
+                self.scene.add(self.pane, Part::Fold, form);
+                if is_told {
+                    self.fold_length(axis, (i, row, to - from), &band, rect);
+                }
+            }
+        }
+    }
+
+    /// Writes how long a fold is over its band, in the first row that has room.
+    fn fold_length(
+        &mut self,
+        axis: &Axis,
+        (i, row, len): (usize, usize, f64),
+        band: &Rect,
+        rect: &Rect,
+    ) {
+        self.text.clear();
+        match axis.scale {
+            Scale::Time(_) => write_duration(self.text, len, self.canvas.words),
+            _ => write_alone(self.text, len, &axis.unit, true),
+        }
+        let size = self.canvas.font * 0.85;
+        let wanted = Wanted {
+            text: self.text,
+            size,
+            ink: Ink::Text,
+            or: LeftOut {
+                pane: self.pane,
+                part: Part::Fold,
+                row: Some(row),
+            },
+            within: *rect,
+        };
+        let step = size * 1.4;
+        let places = |width: f32| {
+            let half = [width / 2.0 + 2.0, size / 2.0 + 2.0];
+            let (lo, hi) = (rect.min[0] + half[0], rect.max[0] - half[0]);
+            (0..4).map(move |k| {
+                let k = k as f32;
+                if i == ACROSS {
+                    [
+                        band.middle()[0].min(hi).max(lo),
+                        rect.min[1] + half[1] + step * k,
+                    ]
+                } else {
+                    [lo + (width + 6.0) * k, band.middle()[1]]
+                }
+            })
+        };
+        place(
+            (self.scene, self.taken, self.canvas.measure),
+            &wanted,
+            places,
+        );
     }
 
     fn xy(&mut self, chart: &Chart, state: &State, rect: &Rect, is_second_up: bool) {

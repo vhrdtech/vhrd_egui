@@ -43,6 +43,7 @@ impl Pen<'_> {
             return;
         }
         for run in s.runs(rows) {
+            let mut before = None;
             for (middle, rows) in sweep.pixels(run) {
                 if rows.len() <= ROWS_A_PIXEL {
                     rows.for_each(|row| self.to(self.at(s.point(row))));
@@ -56,6 +57,17 @@ impl Pen<'_> {
                 let Some((lo, hi)) = self.up(found.lo).zip(self.up(found.hi)) else {
                     continue;
                 };
+                // values that all lie past those of the pixel before are a slope, not a step a pixel
+                let is_past = before.is_some_and(|(lo, hi)| hi < found.lo || found.hi < lo);
+                before = Some((found.lo, found.hi));
+                if is_past && !found.holes {
+                    let ends = [rows.start, rows.end - 1].map(|row| s.point(row));
+                    let [first, last] = ends.map(|p| p[1]);
+                    if first.min(last) == found.lo && first.max(last) == found.hi {
+                        ends.into_iter().for_each(|p| self.to(self.at(p)));
+                        continue;
+                    }
+                }
                 // on from the end that is nearer, so that no stroke doubles back
                 let last = self.line.last.map_or(lo, |p| p[1]);
                 let (a, b) = if (lo - last).abs() <= (hi - last).abs() {
@@ -314,7 +326,7 @@ impl Pen<'_> {
         self.end_symbols(from, Symbol::Ring, size, Ink::Role(Role::Quiet));
     }
 
-    fn symbol(&mut self, point: [f64; 2]) {
+    pub(super) fn symbol(&mut self, point: [f64; 2]) {
         let Some(p) = self.at(point) else { return };
         self.note(p);
         self.line.from = self.scene.points.len();
@@ -322,12 +334,14 @@ impl Pen<'_> {
         if self.rect.holds(at) {
             self.scene.points.push(at);
             self.line.from += 1;
-            self.taken.line(at, at);
+            let r = self.reach;
+            self.taken.line([at[0], at[1] - r], [at[0], at[1] + r]);
+            self.taken.line([at[0] - r, at[1]], [at[0] + r, at[1]]);
             self.anchor(p);
         }
     }
 
-    fn end_symbols(&mut self, from: usize, symbol: Symbol, size: f32, ink: Ink) {
+    pub(super) fn end_symbols(&mut self, from: usize, symbol: Symbol, size: f32, ink: Ink) {
         if let Some(points) = self.since(from) {
             self.add(Form::Symbols {
                 points,
@@ -402,7 +416,9 @@ impl Pen<'_> {
                 }));
                 for [a, b] in lines {
                     if let Some(line) = super::clip(&self.rect, a, b) {
-                        self.scene.points.extend(line.map(|p| p.map(|v| v as f32)));
+                        let line = line.map(|p| p.map(|v| v as f32));
+                        self.scene.points.extend(line);
+                        self.taken.line(line[0], line[1]);
                     }
                 }
             }

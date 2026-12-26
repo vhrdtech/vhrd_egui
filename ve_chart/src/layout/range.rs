@@ -4,6 +4,7 @@ use crate::chart::{
     Axis, AxisOf, Chart, ChartError, Grow, Layer, Mark, Plane, Range, Rule, Side, Xy,
 };
 use crate::data::{Extent, Series};
+use crate::fold::Folds;
 use crate::scale::{DecibelOf, Scale, Span};
 
 /// The room beyond the data on each side, as a part of them.
@@ -86,7 +87,10 @@ fn needs(layer: &Layer) -> [Need; 2] {
             [x, y.base()]
         }
         Mark::Bars { bins, grow } => {
-            let [x, y] = line(bins.series());
+            let [x, mut y] = line(bins.series());
+            if let Some(lows) = bins.lows() {
+                y.join(line(lows)[1]);
+            }
             match grow {
                 Grow::Up => [x, y.base()],
                 Grow::Right => [y.base(), x],
@@ -123,6 +127,7 @@ fn needs(layer: &Layer) -> [Need; 2] {
             )
         }),
         Mark::Arrows(list) => [0, 1].map(|i| Need::values(list.iter().flatten().map(|p| p[i]))),
+        Mark::Boxes(boxes) => boxes.extent().map(|e| Need::of(e).loose()),
         Mark::Names(list) => [0, 1].map(|i| Need::values(list.iter().map(|n| n.at[i]))),
     };
     [x, y.lifted(layer.lift)]
@@ -193,7 +198,11 @@ pub(crate) fn span(axis: &Axis, need: &Need) -> Option<Span> {
                 axis.scale.place(span.lo()).is_some() && axis.scale.place(span.hi()).is_some();
             has_place.then_some(span)
         }
-        Range::Fit => fit(axis.scale, need),
+        // half a step about the first and the last name
+        Range::Fit if axis.scale == Scale::Names && !axis.names.is_empty() => {
+            Span::new(-0.5, axis.names.len() as f64 - 0.5)
+        }
+        Range::Fit => fit(axis.scale, need, axis.folds.as_ref()),
     }
 }
 
@@ -202,7 +211,7 @@ pub(crate) fn heat_span(heat: &Axis, extent: Extent) -> Option<Span> {
     span(heat, &Need::of(extent))
 }
 
-fn fit(scale: Scale, need: &Need) -> Option<Span> {
+fn fit(scale: Scale, need: &Need, folds: Option<&Folds>) -> Option<Span> {
     if need.extent.lo > need.extent.hi {
         // nothing to show: an axis all the same
         return match scale {
@@ -217,7 +226,9 @@ fn fit(scale: Scale, need: &Need) -> Option<Span> {
     }
     let all = Span::new(lo, hi).or_else(|| Span::about(lo))?;
     if need.is_loose {
-        loose(scale, need, all).or(Some(all))
+        // the margin is a share of what is shown
+        let folded = folds.map_or(0.0, |f| f.within(all));
+        loose(scale, need, all, folded).or(Some(all))
     } else {
         Some(all)
     }
@@ -256,9 +267,9 @@ fn about(scale: Scale, v: f64) -> Option<Span> {
 }
 
 /// `all` with a margin at each end that is not the base line.
-fn loose(scale: Scale, need: &Need, all: Span) -> Option<Span> {
+fn loose(scale: Scale, need: &Need, all: Span, folded: f64) -> Option<Span> {
     let (a, b) = (scale.place(all.lo())?, scale.place(all.hi())?);
-    let more = (b - a) * MARGIN;
+    let more = (b - a - folded) * MARGIN;
     let low = match scale {
         _ if need.has_base && all.lo() == 0.0 => a,
         Scale::SquareRoot => (a - more).max(0.0),
@@ -287,7 +298,7 @@ pub(crate) fn square(spans: [Span; 2], size: [f64; 2]) -> Option<[Span; 2]> {
 
 /// Whether an axis can be made square with another.
 pub(crate) fn is_even(axis: &Axis) -> bool {
-    matches!(axis.scale, Scale::Linear | Scale::Decibel(DecibelOf::Level))
+    axis.folds.is_none() && matches!(axis.scale, Scale::Linear | Scale::Decibel(DecibelOf::Level))
 }
 
 #[cfg(test)]
@@ -301,7 +312,7 @@ mod tests {
 
     #[test]
     fn a_range_fits_its_data_on_every_scale() {
-        let span = |scale, need: &Need| fit(scale, need).map(|s| (s.lo(), s.hi()));
+        let span = |scale, need: &Need| fit(scale, need, None).map(|s| (s.lo(), s.hi()));
         assert_eq!(span(Scale::Linear, &need(&[0.0, 10.0])), Some((-0.5, 10.5)));
         assert_eq!(
             span(Scale::Linear, &need(&[2.0, 10.0]).base()),

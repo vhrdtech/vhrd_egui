@@ -6,7 +6,8 @@
 
 use std::fmt;
 
-use crate::data::{Band, Bins, Cells, Contours, Series};
+use crate::data::{Band, Bins, Boxes, Cells, Contours, Series, Shades};
+use crate::fold::Folds;
 use crate::scale::{AngleUnit, Scale, Span};
 use crate::ticks::Relation;
 use crate::unit::Unit;
@@ -22,6 +23,8 @@ pub struct Chart {
     /// Whether the fine lines of the grid are drawn. On by default: on a log axis they are the only way to see where
     /// 3 kHz is.
     pub fine_lines: bool,
+    /// Lines of plain text under the panes, wrapped to the width: values of a fit, what was assumed.
+    pub notes: Vec<String>,
 }
 
 impl Default for Chart {
@@ -30,6 +33,7 @@ impl Default for Chart {
             panes: Vec::new(),
             flow: Flow::Down,
             fine_lines: true,
+            notes: Vec::new(),
         }
     }
 }
@@ -47,6 +51,13 @@ impl Chart {
     #[must_use]
     pub fn flow(mut self, flow: Flow) -> Self {
         self.flow = flow;
+        self
+    }
+
+    /// With `notes` under its panes.
+    #[must_use]
+    pub fn notes(mut self, notes: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.notes = notes.into_iter().map(Into::into).collect();
         self
     }
 
@@ -189,6 +200,10 @@ pub struct Axis {
     pub reversed: bool,
     /// Other numbers for the same places, at the far side.
     pub second: Option<Second>,
+    /// The names of an axis on [`Scale::Names`], the first at 0.
+    pub names: Vec<String>,
+    /// Stretches drawn short, each marked with its length: pauses of a time axis.
+    pub folds: Option<Folds>,
 }
 
 impl Axis {
@@ -199,6 +214,27 @@ impl Axis {
             unit: unit.into(),
             ..Self::default()
         }
+    }
+
+    /// The axis of `title` with a name at each whole value from 0 up. It shows all of them; [`Self::reversed`] puts the
+    /// first at the top.
+    pub fn of_names(
+        title: impl Into<String>,
+        names: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        Self {
+            title: title.into(),
+            scale: Scale::Names,
+            names: names.into_iter().map(Into::into).collect(),
+            ..Self::default()
+        }
+    }
+
+    /// With `folds` drawn short. Only [`Scale::Linear`] and [`Scale::Time`] can fold.
+    #[must_use]
+    pub fn folded(mut self, folds: Folds) -> Self {
+        self.folds = Some(folds);
+        self
     }
 
     /// On `scale`.
@@ -387,6 +423,8 @@ pub struct Layer {
     pub side: Side,
     /// How far its values are moved up, in the unit of the axis: curves over each other.
     pub lift: f64,
+    /// A value for each point, circle or box, which gives it its colour. Other marks have none.
+    pub shades: Option<Shades>,
 }
 
 impl Layer {
@@ -398,7 +436,15 @@ impl Layer {
             look,
             side: Side::Left,
             lift: 0.0,
+            shades: None,
         }
+    }
+
+    /// With a value for each point, circle or box as its colour.
+    #[must_use]
+    pub fn shaded(mut self, shades: Shades) -> Self {
+        self.shades = Some(shades);
+        self
     }
 
     /// On the axis at the right.
@@ -463,6 +509,8 @@ pub enum Mark {
     Arrows(Vec<[[f64; 2]; 2]>),
     /// Texts at points, which make room for each other.
     Names(Vec<Name>),
+    /// Filled boxes, two corners each: the frames of a bus, the tasks of a plan.
+    Boxes(Boxes),
 }
 
 /// Which way bars grow.
@@ -498,6 +546,19 @@ impl Circle {
     /// A circle of `radius` about `center`.
     pub fn new(center: [f64; 2], radius: f64) -> Self {
         Self { center, radius }
+    }
+
+    /// Points along it, the first again at the end.
+    pub(crate) fn corners(&self) -> impl Iterator<Item = [f64; 2]> + use<> {
+        const PARTS: u32 = 96;
+        let ([x, y], radius) = (self.center, self.radius);
+        (0..=PARTS).map(move |k| {
+            let a = f64::from(k % PARTS) / f64::from(PARTS) * 2.0 * std::f64::consts::PI;
+            [
+                x + radius * crate::math::cos(a),
+                y + radius * crate::math::sin(a),
+            ]
+        })
     }
 }
 
@@ -688,6 +749,7 @@ impl Mark {
             Self::Circles(list) => list.len(),
             Self::Arrows(list) => list.len(),
             Self::Names(list) => list.len(),
+            Self::Boxes(boxes) => boxes.list().len(),
             Self::Region { .. } | Self::Rule(_) | Self::Contours(_) => 0,
         }
     }

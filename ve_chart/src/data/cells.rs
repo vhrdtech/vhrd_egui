@@ -118,16 +118,7 @@ impl Cells {
                 got: values.len(),
             });
         }
-        let mut extent = Extent::default();
-        values.iter().for_each(|v| extent.add(*v));
-        let span = heat_span(&heat, extent).ok_or(DataError::Colours)?;
-        let ends = if heat.reversed {
-            [255.0, 1.0]
-        } else {
-            [1.0, 255.0]
-        };
-        let place = Placed::new(heat.scale, span, ends).ok_or(DataError::Colours)?;
-        let strengths = values.iter().map(|v| strength_of(&place, *v)).collect();
+        let (extent, span, strengths) = strengths(&values, &heat)?;
         let mut sizes = vec![Grid { x, y, strengths }];
         while let Some(last) = sizes.last()
             && last.columns() * last.rows() > 1
@@ -182,6 +173,21 @@ impl Cells {
     pub(crate) fn sizes(&self) -> &[Grid] {
         &self.0.sizes
     }
+}
+
+/// What `values` reach, which of them `heat` gives the faintest and the strongest colour, and the strength of each.
+pub(super) fn strengths(values: &[f64], heat: &Axis) -> Result<(Extent, Span, Vec<u8>), DataError> {
+    let mut extent = Extent::default();
+    values.iter().for_each(|v| extent.add(*v));
+    let span = heat_span(heat, extent).ok_or(DataError::Colours)?;
+    let ends = if heat.reversed {
+        [255.0, 1.0]
+    } else {
+        [1.0, 255.0]
+    };
+    let place = Placed::new(heat.scale, span, ends).ok_or(DataError::Colours)?;
+    let strengths = values.iter().map(|v| strength_of(&place, *v)).collect();
+    Ok((extent, span, strengths))
 }
 
 /// The strength of the colour of `value`; 0 for one that has no place, as a count of 0 on a log scale, or is missing.

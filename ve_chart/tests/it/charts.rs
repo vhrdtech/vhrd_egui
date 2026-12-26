@@ -2,9 +2,9 @@
 
 use ve_chart::{
     AngleUnit, Axis, AxisOf, Band, Bins, Canvas, Cells, Chart, Circle, Column, Contours, Dash,
-    DecibelOf, Error, Flow, Gap, GapWhy, Grow, Layer, Layout, Look, Mark, Name, Pane, Polar,
-    Relation, Role, Rule, Scale, Scene, Second, Series, Smith, Span, TimeOrigin, Triangle, Words,
-    Xy, Zero,
+    DecibelOf, Error, Flow, Folds, Gap, GapWhy, Grow, Layer, Layout, Look, Mark, Name, Pane, Polar,
+    Relation, Role, Rule, Scale, Scene, Second, Series, Shades, Smith, Span, TimeOrigin, Triangle,
+    Words, Xy, Zero,
 };
 
 pub fn span(lo: f64, hi: f64) -> Span {
@@ -325,7 +325,123 @@ pub fn triangle() -> Chart {
 }
 
 /// Every chart with the size it is drawn in.
-pub fn all() -> [(&'static str, Chart, [f32; 2]); 9] {
+/// The frames of a bus by sender over time, two pauses folded; each colour is what a frame does.
+pub fn ladder() -> Chart {
+    let senders = [
+        "host",
+        "motor left",
+        "motor right",
+        "gripper",
+        "a sensor with a long name",
+    ];
+    let starts = [0.0, 1.8, 3.65];
+    let frames = |kind: usize| {
+        let all = (0..60).filter(move |i| i % 3 == kind).map(move |i| {
+            let from = starts[i / 20] + 0.4e-3 * (i % 20) as f64;
+            let row = ((noise(i) + 1.0) * 2.5).floor();
+            let len = 0.12e-3 + 0.1e-3 * (noise(i + 500) + 1.0);
+            [[from, row - 0.3], [from + len, row + 0.3]]
+        });
+        Mark::Boxes(all.collect::<Vec<_>>().into())
+    };
+    let folds = Folds::new([[0.01, 1.795], [1.81, 3.645]]).unwrap();
+    let plane = Xy::new(
+        Axis::new("Time", "s")
+            .scale(Scale::Time(TimeOrigin::Start))
+            .folded(folds),
+        Axis::of_names("Sender", senders).reversed(),
+    );
+    let layers = ["read", "write", "answer"]
+        .into_iter()
+        .enumerate()
+        .map(|(k, name)| Layer::new(name, frames(k), Look::series(k as u8)));
+    Chart::new([Pane::new(plane, layers)])
+}
+
+/// Where the time of each step goes, over names.
+pub fn stacked() -> Chart {
+    let steps = ["import", "place", "route", "check", "export", "review"];
+    let edges = || even(-0.5, 1.0, 7);
+    let times = |at: usize| {
+        (0..6)
+            .map(move |i| (noise(i + at) + 1.4) * 4.0)
+            .collect::<Column>()
+    };
+    let cpu = Bins::new(edges(), times(0)).unwrap();
+    let disk = Bins::new(edges(), times(20)).unwrap().on(&cpu).unwrap();
+    let wait = Bins::new(edges(), times(40)).unwrap().on(&disk).unwrap();
+    let layers = [("CPU", cpu), ("disk", disk), ("waiting", wait)]
+        .into_iter()
+        .enumerate()
+        .map(|(k, (name, bins))| {
+            let grow = Grow::Up;
+            Layer::new(name, Mark::Bars { bins, grow }, Look::series(k as u8))
+        });
+    let plane = Xy::new(Axis::of_names("", steps), Axis::new("Time", "s"));
+    Chart::new([Pane::new(plane, layers)])
+}
+
+/// Points and circles that have a colour for a third value, with notes at the foot.
+pub fn shaded() -> Chart {
+    let x: Column = (0..300).map(|i| 3.0 * noise(i)).collect();
+    let y: Column = (0..300).map(|i| 2.0 * noise(i + 1_000)).collect();
+    let far: Vec<f64> = (0..300)
+        .map(|i| {
+            let (x, y) = (3.0 * noise(i), 2.0 * noise(i + 1_000));
+            if i == 7 {
+                f64::NAN
+            } else {
+                20.0 + 6.0 * libm::hypot(x, y)
+            }
+        })
+        .collect();
+    let heat = || Axis::new("Temperature", "°C").over(span(20.0, 45.0));
+    let circles = vec![Circle::new([4.5, 1.0], 0.4), Circle::new([4.5, -1.0], 0.6)];
+    let layers = [
+        Layer::new(
+            "holes",
+            Mark::Points(Series::new(x, y).unwrap()),
+            Look::series(0),
+        )
+        .shaded(Shades::new(far, heat()).unwrap()),
+        Layer::new("vias", Mark::Circles(circles), Look::series(1))
+            .shaded(Shades::new(vec![24.0, 41.0], heat()).unwrap()),
+    ];
+    let plane = Xy::new(Axis::new("x", "mm"), Axis::new("y", "mm"));
+    Chart::new([Pane::new(plane, layers)]).notes([
+        "T = 20 °C + 6 °C/mm · r, a made field: the middle is the coolest and the corners are the warmest.",
+        "One point has no value and is grey.",
+    ])
+}
+
+/// A day's log on a calendar axis with the nights folded.
+pub fn log_with_pauses() -> Chart {
+    const DAY: f64 = 86_400.0;
+    let x: Column = (0..3 * 600)
+        .map(|i| DAY * f64::from(i / 600) + 9.0 * 3_600.0 + 60.0 * f64::from(i % 600))
+        .collect();
+    let s = series(x, |t| 21.0 + 2.0 * libm::sin(t / 9_000.0) + t / DAY);
+    let night = |day: f64| {
+        [
+            DAY * day + 19.0 * 3_600.0,
+            DAY * (day + 1.0) + 9.0 * 3_600.0,
+        ]
+    };
+    let plane = Xy::new(
+        Axis::new("Time", "s")
+            .scale(Scale::Time(TimeOrigin::Calendar {
+                epoch: 1_791_936_000,
+            }))
+            .folded(Folds::new([night(0.0), night(1.0)]).unwrap()),
+        Axis::new("Temperature", "°C"),
+    );
+    Chart::new([Pane::new(
+        plane,
+        [Layer::new("room", Mark::Line(s), Look::series(0))],
+    )])
+}
+
+pub fn all() -> [(&'static str, Chart, [f32; 2]); 13] {
     [
         ("data_plot", data_plot(), [640.0, 360.0]),
         ("histogram", histogram(), [640.0, 320.0]),
@@ -336,5 +452,9 @@ pub fn all() -> [(&'static str, Chart, [f32; 2]); 9] {
         ("trace_and_values", trace_and_values(), [760.0, 300.0]),
         ("polar", polar(), [420.0, 400.0]),
         ("triangle", triangle(), [440.0, 400.0]),
+        ("ladder", ladder(), [760.0, 300.0]),
+        ("stacked", stacked(), [640.0, 320.0]),
+        ("shaded", shaded(), [640.0, 360.0]),
+        ("log_with_pauses", log_with_pauses(), [640.0, 260.0]),
     ]
 }

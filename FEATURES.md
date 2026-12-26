@@ -4181,8 +4181,14 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   while it is shown.
 - 📋 **CHART-3 chart-painter**: `ve_chart_ui`, the widget that paints a `Scene` in the theme's colours, with the gestures
   of the timeline.
-- 📋 **CHART-4 chart-kinds-needs**: what the ready kinds need from the core: an axis of names, folded pauses on a time
-  axis, bars on bars, many boxes in one layer, points and circles coloured by a value.
+- ✅ **CHART-4 chart-kinds-needs**: what the ready kinds need from the core.
+  - `Axis::of_names`: a line for each name, as many names as have room. `Axis::folded`: a pause as a narrow band with
+    its length. `Axis::text`: one value as the axis counts it.
+  - `Bins::on` and `Bins::with_base`: bars on bars. `Mark::Boxes`: many boxes in one layer. `Layer::shaded`: points,
+    circles and boxes in the colour of a value. `Chart::notes`: text under the panes, wrapped.
+  - Missing: a frame looks at every coloured point in the pane, and reads the colour of every box in it. 10 million
+    boxes in eight rows take about 7 ms a frame at 3000 pixels.
+  - Code: `ve_chart/src/` (`fold.rs`, `axis_text.rs`, `ticks/names.rs`, `draw/shaded.rs`, `layout/notes.rs`).
 - 📋 **CHART-5 analog-kinds**: loops as Bode plots with their margins, steps with rise, overshoot and settling.
 - 📋 **CHART-6 timing-kinds**: edge timing, eyes with a mask, bathtubs.
 - 📋 **CHART-7 radio-kinds**: Smith charts with circles, S-parameters, constellations with their error.

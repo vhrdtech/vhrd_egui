@@ -4,9 +4,10 @@
 //! The rules are the timeline's: a line appears from some points apart, every main line is a step of the fine ones, and
 //! a number has room or is not written.
 
-mod calendar;
+pub(crate) mod calendar;
 mod even;
-mod time;
+mod names;
+pub(crate) mod time;
 mod uneven;
 
 #[cfg(test)]
@@ -112,33 +113,44 @@ impl Room<'_> {
 
 /// The axis that ticks are made for: a placed axis, or a second one computed from it.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Line {
-    placed: Placed,
+pub(crate) struct Line<'a> {
+    placed: &'a Placed,
     relation: Option<Relation>,
     lo: f64,
     hi: f64,
+    names: &'a [String],
 }
 
-impl Line {
-    pub(crate) fn of(placed: &Placed) -> Self {
+impl<'a> Line<'a> {
+    pub(crate) fn of(placed: &'a Placed) -> Self {
         let span = placed.span();
         Self {
-            placed: *placed,
+            placed,
             relation: None,
             lo: span.lo(),
             hi: span.hi(),
+            names: &[],
+        }
+    }
+
+    /// An axis with a name at each whole value.
+    pub(crate) fn named(placed: &'a Placed, names: &'a [String]) -> Self {
+        Self {
+            names,
+            ..Self::of(placed)
         }
     }
 
     /// The second axis that `relation` makes of `placed`; `None` where the relation breaks within its range.
-    pub(crate) fn second(placed: &Placed, relation: Relation) -> Option<Self> {
+    pub(crate) fn second(placed: &'a Placed, relation: Relation) -> Option<Self> {
         let span = placed.span();
         let (a, b) = relation.ends(span)?;
         Some(Self {
-            placed: *placed,
+            placed,
             relation: Some(relation),
             lo: a.min(b),
             hi: a.max(b),
+            names: &[],
         })
     }
 
@@ -147,6 +159,35 @@ impl Line {
             Some(relation) => self.placed.px(relation.back(v)),
             None => self.placed.px(v),
         }
+    }
+
+    /// The stretch number `i` between two folds, by its lowest and highest value; `None` past the last. Without folds
+    /// there is one.
+    fn stretch(&self, i: usize) -> Option<[f64; 2]> {
+        let folds = self.placed.folds();
+        let count = folds.len();
+        if count == 0 {
+            return (i == 0).then_some([self.lo, self.hi]);
+        }
+        if i > count {
+            return None;
+        }
+        let (lo, hi) = (self.placed.span().lo(), self.placed.span().hi());
+        let mut near = folds.skip(i.saturating_sub(1));
+        let from = if i == 0 { lo } else { near.next()?[1] };
+        let to = near.next().map_or(hi, |f| f[0]);
+        let ends = [from.clamp(lo, hi), to.clamp(from.clamp(lo, hi), hi)];
+        let ends = match self.relation {
+            Some(relation) => ends.map(|v| relation.of(v)),
+            None => ends,
+        };
+        Some([ends[0].min(ends[1]), ends[0].max(ends[1])])
+    }
+
+    /// How much of the value is in a point of the screen, folds aside.
+    fn per_px(&self) -> f64 {
+        let whole = self.placed.span().hi() - self.placed.span().lo();
+        self.placed.step() * (self.hi - self.lo) / whole
     }
 
     fn holds(&self, v: f64) -> bool {
@@ -223,21 +264,35 @@ impl Ticks {
     }
 
     /// Makes the ticks anew.
-    pub(crate) fn update(&mut self, line: &Line, unit: &Unit, room: &Room<'_>) {
+    pub(crate) fn update(&mut self, line: &Line<'_>, unit: &Unit, room: &Room<'_>) {
         const TRIES: u32 = 16;
         self.clear();
         if line.placed.len() < LENGTH_MIN {
             return;
         }
+        if !line.names.is_empty() {
+            self.named(line, room);
+            if !room.fine {
+                self.list.retain(|t| t.weight != Weight::Fine);
+            }
+            return;
+        }
+        let has_folds = line.placed.has_folds();
+        // beside a fold two numbers can be close at any step: there one of them goes
+        let tries = if has_folds { 3 } else { TRIES };
         let mut want = match room.along {
             Along::Across => MAIN_ACROSS,
             Along::Up => MAIN_UP,
         };
         let mut before = 0;
-        for _ in 0..TRIES {
+        for k in 1..=tries {
             let count = self.make(line, unit, room, want);
             if self.is_clear(room) {
                 before = count;
+                break;
+            }
+            if has_folds && k == tries {
+                before = self.thin(room);
                 break;
             }
             want *= 1.3;
@@ -247,7 +302,9 @@ impl Ticks {
         while before < 2 && closer > FINE {
             closer *= 0.7;
             before = self.make(line, unit, room, closer);
-            if !self.is_clear(room) {
+            if has_folds {
+                before = self.thin(room);
+            } else if !self.is_clear(room) {
                 self.make(line, unit, room, want);
                 break;
             }
@@ -258,13 +315,13 @@ impl Ticks {
     }
 
     /// Makes the ticks with main lines at least `want` points apart, and counts their numbers.
-    fn make(&mut self, line: &Line, unit: &Unit, room: &Room<'_>, want: f64) -> usize {
+    fn make(&mut self, line: &Line<'_>, unit: &Unit, room: &Room<'_>, want: f64) -> usize {
         self.clear();
         let scale = line.scale();
         match scale {
             Scale::Time(TimeOrigin::Calendar { epoch }) => self.calendar(line, epoch, room, want),
             Scale::Time(TimeOrigin::Start) => self.durations(line, room, want),
-            Scale::Linear | Scale::Decibel(_) | Scale::Angle(_) => {
+            Scale::Linear | Scale::Decibel(_) | Scale::Angle(_) | Scale::Names => {
                 let step = self.even(line, scale, want);
                 self.even_numbers(line, scale, unit, step);
             }
@@ -292,7 +349,7 @@ impl Ticks {
         self.list.iter().filter(|t| t.label.is_some()).count()
     }
 
-    fn push(&mut self, line: &Line, (value, shown): (f64, f64), weight: Weight) {
+    fn push(&mut self, line: &Line<'_>, (value, shown): (f64, f64), weight: Weight) {
         if self.list.len() >= TICKS_MAX || !line.holds(value) {
             return;
         }
@@ -326,7 +383,7 @@ impl Ticks {
         }
     }
 
-    fn even_numbers(&mut self, line: &Line, scale: Scale, unit: &Unit, step: f64) {
+    fn even_numbers(&mut self, line: &Line<'_>, scale: Scale, unit: &Unit, step: f64) {
         let own;
         let unit = match scale {
             Scale::Angle(_) => {
@@ -340,7 +397,7 @@ impl Ticks {
             _ => unit,
         };
         let shown = |v: f64| match scale {
-            Scale::Angle(AngleUnit::Degrees) | Scale::Linear => v,
+            Scale::Angle(AngleUnit::Degrees) | Scale::Linear | Scale::Names => v,
             _ => scale.place(v).unwrap_or(v),
         };
         let mut numbers = self.numbers;
@@ -351,7 +408,7 @@ impl Ticks {
     }
 
     /// Numbers of round values at uneven places: as many decimals as the closest two need.
-    fn shared_numbers(&mut self, line: &Line, unit: &Unit) {
+    fn shared_numbers(&mut self, line: &Line<'_>, unit: &Unit) {
         let mut step = f64::INFINITY;
         let mut last: Option<f64> = None;
         for tick in self.list.iter().filter(|t| t.weight != Weight::Fine) {
@@ -381,6 +438,28 @@ impl Ticks {
         if !has_unit {
             self.unit.push_str(unit.symbol());
         }
+    }
+
+    /// Takes the numbers away that have no room beside the one before. Gives how many are left.
+    fn thin(&mut self, room: &Room<'_>) -> usize {
+        let gap = match room.along {
+            Along::Across => GAP_ACROSS,
+            Along::Up => GAP_UP,
+        };
+        let mut last: Option<(f32, f32)> = None;
+        let mut count = 0;
+        for tick in &mut self.list {
+            let Some(label) = tick.label else { continue };
+            let half = room.length(label.width) / 2.0;
+            if last.is_some_and(|(at, before)| (label.at - at).abs() < half + before + gap) {
+                tick.label = None;
+                tick.weight = Weight::Fine;
+            } else {
+                last = Some((label.at, half));
+                count += 1;
+            }
+        }
+        count
     }
 
     /// Whether every number has its room and none is there twice.
