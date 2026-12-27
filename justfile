@@ -111,8 +111,7 @@ brand-check:
 # Local install: the app template command (the crates themselves are depended on, not installed)
 install:
     cargo build --profile deploy --locked -p ve_template
-    # With tpm on PATH: tpm install (kept-releases stack, one copy on PATH); otherwise: cargo install
-    if command -v tpm >/dev/null; then tpm install target/deploy/ve_template; else cargo install --locked --path ve_template; fi
+    cargo install --locked --path ve_template
 
 # Frame rates and memory of windows, hidden, slow and many, on each event loop (PLT-24, PLT-25): needs sway and a GPU
 hidden-windows:
