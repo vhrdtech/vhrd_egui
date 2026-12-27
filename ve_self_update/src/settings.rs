@@ -57,6 +57,19 @@ impl Mib {
     }
 }
 
+/// What names the channel of the [`Settings`], and so whether it is a person's choice.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ChannelFrom {
+    /// A settings file that reads: the install follows it, also to and from nightly.
+    #[default]
+    File,
+    /// Only a default, a variable or a flag, which may be gone at the next start or stand in for a file that is: it
+    /// takes no install off nightly.
+    Elsewhere,
+    /// The settings file, or the channel in it, did not read: the install stays on the channel it follows.
+    Unread,
+}
+
 /// How and how often the updater checks, what it downloads, and how long it waits on the network.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -67,10 +80,9 @@ pub struct Settings {
     /// The release channel: `stable`; `beta`, which offers the newer of the latest beta and stable release; or
     /// `nightly`, the newest work, in a build that has that channel
     pub channel: Channel,
-    /// The settings file, or the channel in it, did not read, so `channel` is a fallback: the install stays on the
-    /// channel it follows. The app sets it; no settings file does.
+    /// What names `channel`. The app sets it; no settings file does.
     #[serde(skip)]
-    pub channel_unread: bool,
+    pub channel_from: ChannelFrom,
     /// Hours between checks, after the first one at the start
     pub check_interval: Hours,
     /// Releases kept besides the installed, the running and the last good one
@@ -103,7 +115,7 @@ impl Default for Settings {
         Self {
             mode: Mode::default(),
             channel: Channel::Stable,
-            channel_unread: false,
+            channel_from: ChannelFrom::File,
             check_interval: Hours(CHECK_INTERVAL_DEFAULT),
             keep_releases: KEEP_RELEASES_DEFAULT,
             download_max: Mib(DOWNLOAD_MAX_DEFAULT),

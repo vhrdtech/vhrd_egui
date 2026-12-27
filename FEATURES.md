@@ -3855,8 +3855,11 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - A person's choice of the channel moves the install to or from nightly at once, also to a release that semver
     orders lower, and to a kept one without a download. A manifest older than the last one seen on that channel
     stays refused. A switch to a kept release of the other kind holds.
-  - Only settings that read are a choice: with `Settings::channel_unread` the install stays on its channel and the bar
-    says why. A nightly installed by hand follows nightlies until another channel is chosen.
+  - An install leaves nightly only because a settings file that reads names another channel. The app says what names the
+    channel (`Settings::channel_from`): with `Unread` the install stays on its channel, with `Elsewhere` (a default, a
+    variable, a flag) it stays on nightly, and the bar says why.
+  - A nightly installed by hand follows nightlies until the setting changes, also where the app never kept a channel. A
+    stable or beta install whose settings name nightly moves there at the first start.
   - What was seen on nightly sits in `ROOT/updates-nightly.json`, the highest serial per key: older releases refuse an
     `updates.json` that names the channel.
   - `ve-release manifest --channel nightly` writes one; `ve-release sign` refuses a nightly, its build service signs it.

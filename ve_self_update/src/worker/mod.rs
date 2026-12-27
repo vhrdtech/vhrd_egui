@@ -24,7 +24,7 @@ use crate::managed::Source;
 use crate::pace::Pace;
 use crate::record::Record;
 use crate::schedule::Schedule;
-use crate::settings::{Mode, Settings};
+use crate::settings::{ChannelFrom, Mode, Settings};
 use crate::stored::Stored;
 use update::{Found, Job, Work, release_id};
 
@@ -145,8 +145,8 @@ pub(crate) struct Worker {
     source: Arc<Source>,
     /// With the channel the install follows, which [`Self::follow_channel`] finds.
     settings: Settings,
-    /// The channel the settings name; `None` when they did not read.
-    asked: Option<Channel>,
+    /// The channel of the settings, and what it comes from.
+    named: (Channel, ChannelFrom),
     schedule: Schedule,
     /// When the next check is due, in Unix seconds.
     next_check_unix: Option<i64>,
@@ -201,7 +201,7 @@ impl Worker {
             layout,
             running,
             source: Arc::new(source),
-            asked: asked(&settings),
+            named: (settings.channel, settings.channel_from),
             settings,
             schedule,
             next_check_unix: None,
@@ -365,7 +365,7 @@ impl Worker {
     /// checks that channel at once; Download starts the download that waits for a click. A download that runs goes
     /// on under Notify, and takes the other settings at its next try.
     fn set(&mut self, settings: Settings) {
-        self.asked = asked(&settings);
+        self.named = (settings.channel, settings.channel_from);
         let before = std::mem::replace(&mut self.settings, settings);
         self.follow_channel();
         self.reschedule();
@@ -406,13 +406,37 @@ impl Worker {
         self.plan();
     }
 
+    /// The channel the settings ask for. `None` when they did not read, or when they would take the install off nightly
+    /// without a file that says so; a nightly a person switched to for a look follows the settings all the same.
+    fn asked(&self) -> Option<Channel> {
+        let (channel, from) = self.named;
+        let installed = self.installed.as_deref().and_then(|i| self.version_of(i));
+        // an unreadable choice holds the install, which is no switch of a person
+        let follows_updates = self.choice.release.is_none() || self.choice_unread;
+        let on_nightly = self.choice.channel == Some(Channel::Nightly)
+            || (follows_updates && installed.is_some_and(|v| is_nightly(&v)));
+        let counts = match from {
+            ChannelFrom::File => true,
+            ChannelFrom::Elsewhere => channel == Channel::Nightly || !on_nightly,
+            ChannelFrom::Unread => false,
+        };
+        counts.then_some(channel)
+    }
+
     /// Finds the channel the install follows: the one the settings name, unless they do not read or the installed
     /// release is of the other side, nightly or not, and nobody chose to go there. Such a release was installed by hand,
     /// and the install follows that release's channel.
     fn follow_channel(&mut self) {
-        let kept = self.choice.channel.unwrap_or(Settings::default().channel);
-        let asked = self.asked.unwrap_or(kept);
         let installed = self.installed.as_deref().and_then(|i| self.version_of(i));
+        let on_nightly = installed.as_ref().is_some_and(is_nightly);
+        let named = self.asked();
+        // a nightly over an app that kept no channel was installed by hand: what the settings say was said before it
+        let kept = match self.choice.channel {
+            Some(kept) => kept,
+            None if on_nightly => named.unwrap_or(Channel::Nightly),
+            None => Settings::default().channel,
+        };
+        let asked = named.unwrap_or(kept);
         let is_there = |v: &Version| is_nightly(v) == (asked == Channel::Nightly);
         let crosses = installed.as_ref().is_some_and(|v| !is_there(v));
         let mut moves = self.choice.moves;
@@ -423,7 +447,12 @@ impl Worker {
         if !crosses && good.as_ref().is_some_and(is_there) {
             moves = false;
         }
-        let channel = self.asked.or(self.choice.channel);
+        let stays = self.named.1 == ChannelFrom::Elsewhere && on_nightly && !moves;
+        let channel = match named {
+            None if stays => Some(Channel::Nightly),
+            None => self.choice.channel,
+            named => named,
+        };
         if self.choice.channel != channel || self.choice.moves != moves {
             let change = |c: &mut Choice| {
                 c.channel = channel;
@@ -877,7 +906,7 @@ impl Worker {
     /// Updates are followed again: on to the newest release if it is kept, else a check for it.
     fn follow(&mut self) {
         let asked = self
-            .asked
+            .asked()
             .or(self.choice.channel)
             .unwrap_or(self.settings.channel);
         let installed = self.installed.as_deref().and_then(|i| self.version_of(i));
@@ -1020,11 +1049,6 @@ fn channel_of(version: &Version) -> Channel {
     } else {
         Channel::Beta
     }
-}
-
-/// The channel `settings` name; `None` when they did not read.
-fn asked(settings: &Settings) -> Option<Channel> {
-    (!settings.channel_unread).then_some(settings.channel)
 }
 
 /// A failed check's or download's state.

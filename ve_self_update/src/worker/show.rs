@@ -6,7 +6,7 @@ use ve_release::manifest::Version;
 use ve_release::view::{Fate, Newest, Release, Running, Tone, Updates, View};
 
 use super::{Worker, unix};
-use crate::settings::Mode;
+use crate::settings::{ChannelFrom, Mode};
 
 /// Why a build without release keys never checks, as the bar's menu says.
 const NO_KEYS: &str = "This build carries no release keys, so it cannot check for updates.";
@@ -61,7 +61,12 @@ impl Worker {
     fn about(&self) -> String {
         let about = self.settings.about();
         let follows = self.settings.channel;
-        match self.asked {
+        match self.asked() {
+            None if self.named.1 == ChannelFrom::Elsewhere => format!(
+                "{about} The channel {} is in no settings file, so this install stays on {follows} until one names \
+                 another channel.",
+                self.named.0
+            ),
             None => format!(
                 "{about} The channel in the settings could not be read, so this install stays on {follows}."
             ),

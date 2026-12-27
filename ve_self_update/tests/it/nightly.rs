@@ -7,7 +7,7 @@ use minisign::KeyPair;
 use ve_release::manifest::Channel;
 use ve_release::trial;
 use ve_release::view::{Releases, UpdateState};
-use ve_self_update::{Mode, Settings};
+use ve_self_update::{ChannelFrom, Mode, Settings};
 
 use crate::server::Reply;
 use crate::support::{Fixture, NEW, RUNNING, Watched, archive, id, manifest, settings};
@@ -368,7 +368,7 @@ fn settings_that_do_not_read_move_nothing_off_nightly() {
     );
     check_and_wait(&w);
     let unread = Settings {
-        channel_unread: true,
+        channel_from: ChannelFrom::Unread,
         ..on(Channel::Stable, Mode::Download)
     };
     w.releases.set_settings(unread.clone());
@@ -383,7 +383,7 @@ fn settings_that_do_not_read_move_nothing_to_nightly() {
     f.publish_nightly(1);
     f.publish_new();
     let unread = Settings {
-        channel_unread: true,
+        channel_from: ChannelFrom::Unread,
         ..on(Channel::Nightly, Mode::Download)
     };
     let w = Watched::start(f.nightly_config(RUNNING), unread);
@@ -437,4 +437,99 @@ fn a_nightly_installed_by_hand_under_a_running_app_stays() {
             && matches!(state(v), Some(UpdateState::UpToDate { .. }))
     });
     assert_eq!(v.installed.as_deref(), Some(FIRST));
+}
+
+/// An install from before the app kept its channel: the setting says beta, and a nightly is put over the beta by hand.
+#[test]
+fn a_nightly_installed_by_hand_over_a_beta_stays_until_the_channel_is_changed() {
+    let f = on_nightly();
+    publish_beta(&f);
+    f.publish_nightly(1);
+    let w = Watched::start(f.nightly_config(FIRST), on(Channel::Beta, Mode::Download));
+    let v = check_and_wait(&w);
+    assert_eq!(state(&v), Some(&UpdateState::UpToDate { manual: true }));
+    assert_eq!(v.installed.as_deref(), Some(FIRST));
+    f.publish_nightly(2);
+    w.releases.check();
+    installed(&w, SECOND);
+    assert_eq!(f.server.hits("/beta.json"), 0);
+
+    publish_stable_below(&f);
+    w.releases.set_settings(on(Channel::Stable, Mode::Download));
+    installed(&w, "0.27.5-ef34aa0");
+}
+
+/// The setting names nightly before the app ever kept a channel.
+#[test]
+fn a_beta_whose_settings_say_nightly_moves_there_at_the_first_start() {
+    let f = Fixture::new();
+    let beta = f.add_release("0.28.0-beta.3", "ef34aa0");
+    f.layout.switch(&beta).expect("installed");
+    trial::mark_good(&f.layout, &beta).expect("proved itself");
+    f.publish_nightly(1);
+    let w = Watched::start(f.nightly_config(BETA), on(Channel::Nightly, Mode::Download));
+    w.releases.check();
+    installed(&w, FIRST);
+}
+
+fn unnamed(channel: Channel) -> Settings {
+    Settings {
+        channel_from: ChannelFrom::Elsewhere,
+        ..on(channel, Mode::Download)
+    }
+}
+
+/// The settings file is gone or empty: the default is nobody's choice to leave nightly.
+#[test]
+fn only_a_file_that_names_another_channel_takes_an_install_off_nightly() {
+    for chosen in [true, false] {
+        let f = on_nightly();
+        publish_stable_below(&f);
+        f.publish_nightly(1);
+        if chosen {
+            let w = Watched::start(
+                f.nightly_config(FIRST),
+                on(Channel::Nightly, Mode::Download),
+            );
+            check_and_wait(&w);
+            w.releases.set_settings(unnamed(Channel::Stable));
+        }
+        stays_on_nightly(&f, unnamed(Channel::Stable));
+
+        let w = Watched::start(f.nightly_config(SECOND), unnamed(Channel::Stable));
+        let v = w.until("the updater to read the install", |v| v.updates.is_some());
+        let about = &v.updates.as_ref().expect("the updates").about;
+        assert!(about.contains("stable is in no settings file"), "{about}");
+        // the same channel, now in the file
+        w.releases.set_settings(on(Channel::Stable, Mode::Download));
+        installed(&w, "0.27.5-ef34aa0");
+    }
+}
+
+/// Off nightly a channel that no file names counts as before.
+#[test]
+fn a_default_channel_still_takes_an_install_from_beta_to_stable() {
+    let f = Fixture::new();
+    publish_beta_as(&f, 4, 5);
+    f.publish_new();
+    let w = Watched::start(f.nightly_config(RUNNING), on(Channel::Beta, Mode::Off));
+    w.until("the updater to read the install", |v| v.updates.is_some());
+    w.releases.set_settings(unnamed(Channel::Stable));
+    w.releases.check();
+    installed(&w, NEW);
+    assert_eq!(f.server.hits("/beta.json"), 0);
+}
+
+/// The settings file and the kept choice are both lost.
+#[test]
+fn an_unreadable_choice_without_a_settings_file_leaves_no_nightly() {
+    let f = on_nightly();
+    publish_stable_below(&f);
+    f.publish_nightly(1);
+    fs::write(f.root.path().join("choice.json"), "{ broken").expect("a broken choice");
+    let w = Watched::start(f.nightly_config(FIRST), unnamed(Channel::Stable));
+    check_and_wait(&w);
+    drop(w);
+    assert_eq!(f.layout.state().expect("state").current, Some(id(FIRST)));
+    assert_eq!(f.server.hits("/stable.json"), 0);
 }

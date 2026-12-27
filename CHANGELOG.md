@@ -12,7 +12,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_release`: the backup key counts on nightly too, so a new nightly key reaches apps with one update (CHR-73).
 - **Breaking:** `ve_release`: `Expect::now` and `Refused::Ahead`: a nightly dated over two days ahead is refused (CHR-73).
 - `ve_self_update`: serials seen on nightly are kept per key; a new key counts anew (CHR-73).
-- `ve_self_update`: `Settings::channel_unread` keeps the install on its channel while the settings do not read (CHR-73).
+- `ve_self_update`: `Settings::channel_from`: only a settings file that names another channel takes an install off nightly (CHR-73).
 - `ve_settings`: `Layered::reset_writes`: Reset writes a setting's default into the file instead of removing the line (CHR-35).
 - `ve-release manifest --channel nightly` writes the manifest of a nightly, version `X.Y.Z-nightly.YYYYMMDD.N` (CHR-73).
 - `ve_device`: `BoardPart::shape` gives a part its real outline, `pin` and `first_pin` place pins anywhere (DEV-3).

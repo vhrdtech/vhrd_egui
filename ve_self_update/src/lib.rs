@@ -21,7 +21,7 @@
 //!   added and offered, never switched to, until the person switches to the newest or follows updates again.
 //! - **Nightly:** an app that embeds a nightly key has a third channel, whose updates are nightlies only. A person's
 //!   choice of the channel moves the install there or back, also to a release that semver orders lower; no update
-//!   does, and neither do settings that did not read ([`Settings::channel_unread`]). A nightly installed by hand
+//!   does, and neither do settings that did not read or that no file holds ([`ChannelFrom`]). A nightly installed by hand
 //!   follows nightlies until a person chooses another channel. The highest serial of each key seen there is kept in
 //!   `ROOT/updates-nightly.json`, so a new key counts anew.
 //! - **Never in the way:** every file and network step runs on the updater's threads, with connect, manifest and
@@ -73,6 +73,6 @@ pub use fetch::{DownloadError, FetchError};
 #[cfg(target_os = "linux")]
 pub use managed::Place;
 pub use managed::{Config, Install, SelfManaged, TARGET, detect};
-pub use settings::{Hours, Mib, Mode, Secs, Settings};
+pub use settings::{ChannelFrom, Hours, Mib, Mode, Secs, Settings};
 pub use stored::RecordError;
 pub use worker::UpdateError;
