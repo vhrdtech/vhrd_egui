@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use egui::accesskit::{Node, NodeId, Role, TreeUpdate};
 use egui::epaint::ClippedShape;
@@ -31,6 +31,10 @@ pub struct Part {
     pub(crate) layer: Option<LayerId>,
 }
 
+/// The most passes a frame keeps to read later. Past it they are read at once: a frame that never comes must not
+/// collect the trees of three seconds.
+const LEAVES_MAX: usize = 8;
+
 /// Something that floats: a window, a popup, a tooltip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Float {
@@ -41,10 +45,17 @@ pub(crate) struct Float {
 /// What a pass knows of its widgets before its accessibility tree is out.
 pub(crate) struct Pass {
     pixels_per_point: f32,
-    /// Visible rectangle and layer of every widget.
-    rects: HashMap<NodeId, (Rect, LayerId)>,
+    /// Visible rectangle and layer of every widget, layer by layer.
+    rects: Vec<(NodeId, Rect, LayerId)>,
     floats: Vec<Float>,
     marked: Option<Marked>,
+}
+
+/// A pass with its accessibility tree. The widgets are read from it when a picture needs them, on the thread that does.
+pub(crate) struct Leaf {
+    pass: Pass,
+    tree: TreeUpdate,
+    page: OnceLock<Arc<Page>>,
 }
 
 /// One frame's widgets.
@@ -61,7 +72,9 @@ pub(crate) struct Page {
 /// The frames between asking for the pixels and having them.
 #[derive(Default)]
 pub(crate) struct Seen {
-    newest: Option<Arc<Page>>,
+    /// Those not read yet, the newest last.
+    leaves: Vec<Arc<Leaf>>,
+    /// The password fields of the others.
     secrets: Vec<Rect>,
     /// What floated, back to front, once per arrangement.
     floats: Vec<Vec<Float>>,
@@ -94,19 +107,27 @@ impl Pass {
                 })
                 .collect()
         });
-        let mut rects: HashMap<_, _> = ctx.viewport(|v| {
-            let layers = v.this_pass.widgets.layers();
-            layers
-                .flat_map(|(layer, widgets)| widgets.iter().map(move |w| (*layer, w)))
-                .map(|(layer, w)| (w.id.accesskit_id(), (w.interact_rect, layer)))
-                .collect()
+        let mut rects = Vec::new();
+        ctx.viewport(|v| {
+            for (layer, widgets) in v.this_pass.widgets.layers() {
+                let widget = |w: &egui::WidgetRect| (w.id.accesskit_id(), w.interact_rect, *layer);
+                rects.extend(widgets.iter().map(widget));
+            }
         });
         // a layer can be moved and scaled as a whole
-        let floats_in = floats.iter_mut().map(|f| (&mut f.rect, f.layer));
-        let rects_in = rects.values_mut().map(|(rect, layer)| (rect, *layer));
-        for (rect, layer) in rects_in.chain(floats_in) {
-            if let Some(to_global) = ctx.layer_transform_to_global(layer) {
-                *rect = to_global * *rect;
+        for float in &mut floats {
+            if let Some(to_global) = ctx.layer_transform_to_global(float.layer) {
+                float.rect = to_global * float.rect;
+            }
+        }
+        for widgets in rects.chunk_by_mut(|a, b| a.2 == b.2) {
+            let to_global = widgets
+                .first()
+                .and_then(|(_, _, layer)| ctx.layer_transform_to_global(*layer));
+            if let Some(to_global) = to_global {
+                widgets
+                    .iter_mut()
+                    .for_each(|(_, rect, _)| *rect = to_global * *rect);
             }
         }
         Self {
@@ -126,15 +147,19 @@ impl Pass {
         self.marked.take()?.read(ctx, shapes)
     }
 
-    pub(crate) fn page(self, tree: &TreeUpdate) -> Page {
+    fn page(&self, tree: &TreeUpdate) -> Page {
         let mut page = Page {
             pixels_per_point: self.pixels_per_point,
             parts: Vec::new(),
             left_out: 0,
             parents: HashMap::new(),
-            rects: self.rects,
+            rects: self
+                .rects
+                .iter()
+                .map(|(id, rect, layer)| (*id, (*rect, *layer)))
+                .collect(),
             secrets: Vec::new(),
-            floats: self.floats,
+            floats: self.floats.clone(),
         };
         for (id, node) in &tree.nodes {
             page.parents
@@ -202,25 +227,54 @@ pub(crate) fn clip(text: &str) -> String {
     }
 }
 
-impl Seen {
-    pub(crate) fn add(&mut self, page: &Arc<Page>, ground: Option<Vec<Sheet>>) {
-        self.grounds.add(ground);
-        for secret in &page.secrets {
-            if !self.secrets.contains(secret) {
-                self.secrets.push(*secret);
-            }
-        }
-        if self.floats.last() != Some(&page.floats) {
-            self.floats.push(page.floats.clone());
-        }
-        self.newest = Some(Arc::clone(page));
+impl Leaf {
+    pub(crate) fn new(pass: Pass, tree: TreeUpdate) -> Arc<Self> {
+        Arc::new(Self {
+            pass,
+            tree,
+            page: OnceLock::new(),
+        })
     }
 
-    pub(crate) fn shot(self, window: ViewportId, image: &Arc<ColorImage>) -> Option<Shot> {
+    fn page(&self) -> &Arc<Page> {
+        self.page
+            .get_or_init(|| Arc::new(self.pass.page(&self.tree)))
+    }
+}
+
+impl Seen {
+    pub(crate) fn add(&mut self, leaf: &Arc<Leaf>, ground: Option<Vec<Sheet>>) {
+        self.grounds.add(ground);
+        if self.floats.last() != Some(&leaf.pass.floats) {
+            self.floats.push(leaf.pass.floats.clone());
+        }
+        if self.leaves.len() >= LEAVES_MAX {
+            self.read();
+        }
+        self.leaves.push(Arc::clone(leaf));
+    }
+
+    /// Reads all passes; the widgets of the newest one.
+    fn read(&mut self) -> Option<Arc<Page>> {
+        let mut newest = None;
+        for leaf in self.leaves.drain(..) {
+            let page = leaf.page();
+            for secret in &page.secrets {
+                if !self.secrets.contains(secret) {
+                    self.secrets.push(*secret);
+                }
+            }
+            newest = Some(Arc::clone(page));
+        }
+        newest
+    }
+
+    /// The frame with the pixels `image`. It reads the widgets of every pass since it was asked for.
+    pub(crate) fn shot(mut self, window: ViewportId, image: &Arc<ColorImage>) -> Option<Shot> {
         Some(Shot {
             window,
             image: Arc::clone(image),
-            page: self.newest?,
+            page: self.read()?,
             secrets: self.secrets,
             floats: self.floats,
             grounds: self.grounds,

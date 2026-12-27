@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use egui::{Color32, Rect, ViewportId, pos2, vec2};
+use egui::{Color32, ColorImage, Event, Rect, ViewportCommand, ViewportId, pos2, vec2};
 use egui_kittest::Harness;
 use ve_picture::{
     Blank, PictureError, REEL_FRAMES_MAX, REELS_MAX, Reel, ReelFrame, What, end_reel, next_frame,
@@ -214,6 +214,82 @@ fn a_reel_that_nobody_reads_holds_few_frames_and_goes_on() {
     };
     assert_eq!(bar(next), 250.0, "what the window shows by now");
     assert!(next.missed > 40, "{} are told as left out", next.missed);
+}
+
+#[test]
+fn a_reader_that_is_late_gets_the_last_change() {
+    let mut h = window(Moving::default());
+    let reel = film(&h, 60.0);
+    for at in 1_u8..=20 {
+        h.state_mut().at = f32::from(at) * 5.0;
+        h.step();
+    }
+    let mut frames = all(&h, reel);
+    // nothing moves any more: the reader asks for the pass that was left out
+    for _ in 0..10 {
+        h.step();
+        frames.extend(all(&h, reel));
+    }
+    assert_eq!(frames.last().map(bar), Some(100.0));
+    let missed: u64 = frames.iter().map(|frame| frame.missed).sum();
+    assert!((10..20).contains(&missed), "{missed} are told as left out");
+}
+
+#[test]
+fn a_password_is_blanked_wherever_it_was_until_the_pixels_came() {
+    let ctx = egui::Context::default();
+    let reel = reel(&ctx, ViewportId::ROOT, 60.0, || ()).expect("room for a reel");
+    let place =
+        |at: usize| Rect::from_min_size(pos2(10.0, 10.0 + 30.0 * at as f32), vec2(80.0, 20.0));
+    // more passes than a frame keeps unread
+    let passes = 20;
+    let pass = |at: usize, events: Vec<Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(100.0, 700.0))),
+            time: Some(at as f64 * STEP),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let mut secret = "secret".to_owned();
+            ui.put(
+                place(at),
+                egui::TextEdit::singleline(&mut secret).password(true),
+            );
+        });
+        output.textures_delta.clear();
+        output.viewport_output[&ViewportId::ROOT].commands.clone()
+    };
+    let mut asked = Vec::new();
+    for at in 0..passes {
+        let commands = pass(at, Vec::new()).into_iter();
+        let pictures = commands.filter(|c| matches!(c, ViewportCommand::Screenshot(_)));
+        asked.extend(pictures.map(|command| (at, command)));
+    }
+    let (first, ViewportCommand::Screenshot(user_data)) = asked.remove(0) else {
+        panic!("a picture is asked for");
+    };
+    pass(
+        passes,
+        vec![Event::Screenshot {
+            viewport_id: ViewportId::ROOT,
+            user_data,
+            image: ColorImage::filled([100, 700], Color32::RED).into(),
+        }],
+    );
+    let frame = next_frame(&ctx, reel).expect("a frame");
+    let picture = frame
+        .shot
+        .picture_without(Blank::NOTHING, What::Window, 1.0, PIXELS_MAX);
+    let picture = picture.expect("a window");
+    for at in first..passes {
+        assert_ne!(
+            pixel(&picture, place(at).center()),
+            Color32::RED,
+            "pass {at}"
+        );
+    }
+    assert_eq!(pixel(&picture, pos2(95.0, 695.0)), Color32::RED);
 }
 
 #[test]

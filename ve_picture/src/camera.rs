@@ -4,13 +4,11 @@
 //! every frame between the asking and the answer is read: the widgets are those of the newest one, and what must
 //! be blanked is blanked where any of them had it.
 
-use std::sync::Arc;
-
 use egui::{Context, Event, FullOutput, RawInput, Ui, UserData, ViewportCommand, ViewportId};
 
 use crate::PictureError;
 use crate::reel::Reels;
-use crate::shot::{Pass, Seen, Shot};
+use crate::shot::{Leaf, Pass, Seen, Shot};
 
 /// How long a window has to draw its frame, in seconds of egui's clock.
 pub const WAIT_SECS: f64 = 3.0;
@@ -159,13 +157,13 @@ impl egui::Plugin for Camera {
             update.clone()
         };
         let Some(tree) = tree else { return };
-        let page = Arc::new(pass.page(&tree));
+        let leaf = Leaf::new(pass, tree);
         for asked in &mut self.asked {
             if asked.window == window && asked.sent && asked.shot.is_none() {
-                asked.seen.add(&page, ground.clone());
+                asked.seen.add(&leaf, ground.clone());
             }
         }
-        let frames = self.reels.pass(ctx, window, now, &page, ground.as_ref());
+        let frames = self.reels.pass(ctx, window, now, &leaf, ground.as_ref());
         // not with `send_viewport_cmd_to`, which has the window draw once more
         if let Some(out) = output.viewport_output.get_mut(&window) {
             out.commands.extend(frames);

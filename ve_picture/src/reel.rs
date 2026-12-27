@@ -4,6 +4,9 @@
 //! filmed for ever, each picture the cause of the next. A reel therefore compares: once two pictures in a row are
 //! the same, a pass that brings a picture is not filmed, and one second later the reel looks again. A pass that
 //! brings none was drawn for another reason and is filmed at once.
+//!
+//! The window's thread only collects. The pictures are compared, and their widgets read, by [`next_frame`] on the
+//! thread that calls it.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -13,7 +16,7 @@ use egui::{ColorImage, Context, Event, RawInput, UserData, ViewportCommand, View
 
 use crate::blank::Sheet;
 use crate::camera::with_camera;
-use crate::shot::{Page, Seen};
+use crate::shot::{Leaf, Seen};
 use crate::{PictureError, Shot, WAIT_SECS};
 
 /// The most frames of a reel that nobody read yet, those on their way from the GPU among them.
@@ -55,6 +58,12 @@ struct Flying {
     seen: Seen,
 }
 
+/// A frame whose pixels came; whether it shows something new is not known yet.
+struct Came {
+    frame: Flying,
+    image: Arc<ColorImage>,
+}
+
 struct Running {
     reel: Reel,
     window: ViewportId,
@@ -64,14 +73,20 @@ struct Running {
     next: f64,
     number: u64,
     flying: Vec<Flying>,
-    ready: VecDeque<ReelFrame>,
+    ready: VecDeque<Came>,
     /// The picture given last.
     last: Option<Arc<ColorImage>>,
     /// Whether the last two pictures were the same.
     rests: bool,
+    /// The newest frame when the window last drew for a reason of its own. One up to it says nothing about a rest.
+    stirred: u64,
+    /// Whether a pass was left out for want of room, and none filmed since.
+    is_behind: bool,
     /// Whether this pass brings one of its pictures.
     is_answer: bool,
     missed: u64,
+    /// Those left out before pictures that showed nothing new.
+    missed_same: u64,
     wake: Arc<dyn Fn() + Send + Sync>,
 }
 
@@ -84,8 +99,9 @@ pub(crate) struct Reels {
 
 /// Films `window` from its next frame on: at most `rate_max` frames a second, and none while its picture stays the same.
 ///
-/// `wake` is called when a frame can be read. It runs while the window draws: it only signals, such as to a channel,
-/// and never calls egui. Read with [`next_frame`], from any thread, and end it with [`end_reel`].
+/// `wake` is called when a picture came; [`next_frame`] may still find that it shows nothing new. It runs while the
+/// window draws: it only signals, such as to a channel, and never calls egui. Read with [`next_frame`], from any
+/// thread, and end it with [`end_reel`].
 ///
 /// # Errors
 ///
@@ -114,8 +130,11 @@ pub fn reel(
             ready: VecDeque::new(),
             last: None,
             rests: false,
+            stirred: 0,
+            is_behind: false,
             is_answer: false,
             missed: 0,
+            missed_same: 0,
             wake: Arc::new(wake),
         });
         Some(reel)
@@ -125,17 +144,39 @@ pub fn reel(
 }
 
 /// The oldest frame of `reel` that was not read yet; `None` when there is none, or the reel has ended.
+///
+/// It compares the picture with the one before and reads the widgets: call it on the thread that works on the film, not
+/// on the window's. One thread reads a reel.
 pub fn next_frame(ctx: &Context, reel: Reel) -> Option<ReelFrame> {
-    let (frame, behind) = with_camera(ctx, |camera| {
-        let running = camera.reels.of(reel)?;
-        let frame = running.ready.pop_front();
-        Some((frame, (running.missed > 0).then_some(running.window)))
-    })?;
-    // what the window shows by now was left out: there is room for it again
-    if let Some(window) = behind.filter(|_| frame.is_some()) {
-        ctx.request_repaint_of(window);
+    loop {
+        let (came, last, window, is_behind) = with_camera(ctx, |camera| {
+            let running = camera.reels.of(reel)?;
+            let came = running.ready.pop_front()?;
+            let is_behind = std::mem::take(&mut running.is_behind);
+            Some((came, running.last.clone(), running.window, is_behind))
+        })?;
+        if is_behind {
+            // what the window shows by now was left out: there is room for it again
+            ctx.request_repaint_of(window);
+        }
+        let Came { frame, image } = came;
+        let is_same = last.as_ref() == Some(&image);
+        // the picture before goes when no lock is held: the window's thread may wait for it
+        let (_before, missed) = with_camera(ctx, |camera| {
+            let running = camera.reels.of(reel)?;
+            Some(running.compared(&frame, &image, is_same))
+        })?;
+        if is_same {
+            continue;
+        }
+        if let Some(shot) = frame.seen.shot(window, &image) {
+            return Some(ReelFrame {
+                at: frame.at,
+                shot,
+                missed,
+            });
+        }
     }
-    frame
 }
 
 /// Ends `reel`; frames that were not read are gone.
@@ -192,14 +233,14 @@ impl Reels {
         ctx: &Context,
         window: ViewportId,
         now: f64,
-        page: &Arc<Page>,
+        leaf: &Arc<Leaf>,
         ground: Option<&Vec<Sheet>>,
     ) -> Vec<ViewportCommand> {
         let mut asked = Vec::new();
         for running in self.running.iter_mut().filter(|r| r.window == window) {
             asked.extend(running.film(ctx, now));
             for frame in &mut running.flying {
-                frame.seen.add(page, ground.cloned());
+                frame.seen.add(leaf, ground.cloned());
             }
         }
         asked
@@ -211,12 +252,17 @@ impl Running {
     fn film(&mut self, ctx: &Context, now: f64) -> Option<ViewportCommand> {
         // the backend lost those, as when the window was hidden
         self.flying.retain(|frame| now - frame.at <= WAIT_SECS);
-        if self.rests && self.is_answer {
+        if !self.is_answer {
+            self.stirred = self.number;
+            self.rests = false;
+        }
+        if self.rests {
             ctx.request_repaint_after_for(REST, self.window);
             return None;
         }
         if self.flying.len() + self.ready.len() >= REEL_FRAMES_MAX {
             self.missed += 1;
+            self.is_behind = true;
             return None;
         }
         // a frame that comes a little early is on time
@@ -229,6 +275,7 @@ impl Running {
         }
         self.next = (self.next + self.every).max(now);
         self.number += 1;
+        self.is_behind = false;
         self.flying.push(Flying {
             number: self.number,
             at: now,
@@ -242,26 +289,34 @@ impl Running {
         Some(ViewportCommand::Screenshot(UserData::new(of)))
     }
 
-    /// Takes the pixels of frame `number`. They are given out when they show something new.
+    /// Takes the pixels of frame `number`.
     fn take(&mut self, number: u64, image: &Arc<ColorImage>) {
         self.is_answer = true;
         let Some(at) = self.flying.iter().position(|f| f.number == number) else {
             return;
         };
-        let frame = self.flying.remove(at);
-        self.rests = self.last.as_ref().is_some_and(|last| last == image);
-        if self.rests {
-            self.missed += frame.missed;
-            return;
+        self.ready.push_back(Came {
+            frame: self.flying.remove(at),
+            image: Arc::clone(image),
+        });
+        (self.wake)();
+    }
+
+    /// Notes whether the picture of `frame` is the one before it; the one no longer needed, and how many frames were
+    /// left out before this one.
+    fn compared(
+        &mut self,
+        frame: &Flying,
+        image: &Arc<ColorImage>,
+        is_same: bool,
+    ) -> (Option<Arc<ColorImage>>, u64) {
+        self.missed_same += frame.missed;
+        if is_same {
+            self.rests |= frame.number > self.stirred;
+            return (None, self.missed_same);
         }
-        self.last = Some(Arc::clone(image));
-        if let Some(shot) = frame.seen.shot(self.window, image) {
-            self.ready.push_back(ReelFrame {
-                at: frame.at,
-                shot,
-                missed: frame.missed,
-            });
-            (self.wake)();
-        }
+        self.rests = false;
+        let before = self.last.replace(Arc::clone(image));
+        (before, std::mem::take(&mut self.missed_same))
     }
 }
