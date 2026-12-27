@@ -3686,6 +3686,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   lists the slot by `name` with its widgets under it.
   - Code: `ve_dash/src/bar/` (`ItemKind::Slot`, `Popover::Slot`, `draw_slot`). Tests: `ve_dash/tests/ui/bar_slot.rs`
     (`a_slot_holds_the_apps_widgets`, `a_slot_cell_is_no_button`, `a_folded_slot_keeps_its_widgets`).
+  - `Item::pinned(least)`: a slot that never folds. On a narrow bar all else folds first, then it narrows to `least`
+    points: for what must stay in reach, as the button that stops a recording. Tests: `a_pinned_slot_*` there.
 
 - ✅ **CHR-42 search-beside-tabs**: with document tabs the command field stays a full box centred on the bar; the
   tabs take the room between the left group and the field, and fold what does not fit there.
@@ -4481,6 +4483,15 @@ one.
   - Code: `ve_picture/src/reel.rs`, `ve_native/src/windows/threads/{pictures,ring}.rs`. Tests:
     `ve_picture/tests/ui/reel.rs`, `ve_native_fixture/tests/it/threads.rs` with a real window;
     `ve_native/examples/reel_cost.rs` measures.
+- ✅ **PIC-7 float-owner**: what floats on a picture, each with the tile that drew it.
+  - An app that may not show every tile covers what those floated beyond themselves: a link card, a menu, a tooltip.
+  - `FloatsOf::begin` and `end` go around what a tile draws; `ve_frame` calls them for every frame. A layer whose widgets
+    all came in between is of that tile's `Place::root`.
+  - `Shot::floats` gives layer, rectangle and owner in every frame between asking and the pixels. No owner: the app's own
+    windows and notices, and a layer that several draw on.
+  - Missing: what is only painted on a layer without an area, as a splitter's grip or the readout of `ve_dash`'s
+    sparkline, is not listed. egui does not tell which such layers there are.
+  - Code: `ve_picture/src/owner.rs`. Tests: `{ve_picture/tests/ui/owner,ve_app/tests/ui/pictures}.rs`.
 
 ## OS facts (`OS`)
 

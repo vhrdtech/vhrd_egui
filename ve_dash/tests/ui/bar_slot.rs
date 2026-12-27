@@ -15,6 +15,8 @@ struct App {
     jobs: Jobs,
     messages: Messages,
     picks: u32,
+    /// The least width of the slot, which never folds then.
+    pinned: Option<f32>,
     out: Option<BarOutput>,
 }
 
@@ -23,9 +25,15 @@ impl App {
         let bar_h = Tokens::of_ui(ui).chrome.bottom_bar;
         ui.add_space(ui.available_height() - bar_h);
         let picks = &mut self.picks;
+        let tools = Item::slot("tools", "View tools", SLOT_PX);
+        let tools = match self.pinned {
+            Some(least) => tools.pinned(least),
+            None => tools,
+        };
         let out = BottomBar::new(&mut self.settings, &self.jobs, &self.messages)
             .left(Item::text("Connected to dev0"))
-            .right(Item::slot("tools", "View tools", SLOT_PX))
+            .left(Item::text("untitled.sw"))
+            .right(tools)
             .right(Item::readout("frame", "frame", "4.2 ms", 7))
             .content("tools", move |ui| {
                 if ui.button("Pick").on_hover_text("Pick a tool").clicked() {
@@ -43,6 +51,10 @@ impl App {
 }
 
 fn harness(width: f32) -> Harness<'static, App> {
+    harness_with(width, None)
+}
+
+fn harness_with(width: f32, pinned: Option<f32>) -> Harness<'static, App> {
     let mut h = Harness::builder()
         .with_size(vec2(width, 320.0))
         .with_theme(Theme::Dark)
@@ -53,6 +65,7 @@ fn harness(width: f32) -> Harness<'static, App> {
                 jobs: Jobs::default(),
                 messages: Messages::default(),
                 picks: 0,
+                pinned,
                 out: None,
             },
         );
@@ -116,6 +129,40 @@ fn a_folded_slot_keeps_its_widgets() {
     h.get_by_label("Pick").click();
     h.run();
     assert_eq!(h.state().picks, 1);
+}
+
+/// Narrow, everything but the pinned slot folds, and its button works.
+#[test]
+fn a_pinned_slot_stays_while_all_else_folds() {
+    let mut h = harness_with(220.0, Some(60.0));
+    let cell = h.state().item("tools").expect("it is on the bar");
+    assert!(cell.width() >= SLOT_PX, "there is room for it: {cell:?}");
+    h.get_by_label("Pick").click();
+    h.run();
+    assert_eq!(h.state().picks, 1);
+    h.get_by_label_contains("more items").click();
+    h.run();
+    for folded in ["Connected to dev0", "untitled.sw"] {
+        assert!(h.query_by_label_contains(folded).is_some(), "{folded}");
+    }
+    assert!(h.query_by_label("View tools").is_some(), "the cell alone");
+}
+
+/// Narrower than that, it gives up room down to its least width.
+#[test]
+fn a_pinned_slot_narrows_and_never_goes() {
+    const LEAST: f32 = 60.0;
+    let mut last = f32::INFINITY;
+    for width in [220.0, 180.0, 150.0, 120.0, 80.0] {
+        let h = harness_with(width, Some(LEAST));
+        let cell = h.state().item("tools").expect("it is on the bar").width();
+        assert!(
+            (LEAST..=last).contains(&cell),
+            "{width}: {cell} after {last}"
+        );
+        last = cell;
+    }
+    assert!(last < SLOT_PX, "it narrowed: {last}");
 }
 
 /// BAS-20: a job and a message list held by a thread wake the bar's window and never keep its context.

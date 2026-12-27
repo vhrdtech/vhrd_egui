@@ -101,6 +101,8 @@ pub(super) struct Cell {
     pub disabled: Option<String>,
     /// No room beside the content: a slot whose content reaches the dividers.
     pub flush: bool,
+    /// A slot that never folds, and the least width of its content.
+    pub least: Option<f32>,
 }
 
 impl Cell {
@@ -259,6 +261,7 @@ fn cell(id: &str, label: String, tooltip: String, segs: Vec<Seg>, popover: Popov
         readout: false,
         disabled: None,
         flush: false,
+        least: None,
     }
 }
 
@@ -336,10 +339,16 @@ fn control(ui: &Ui, m: &Metrics, key: Id, it: &Item) -> Option<Cell> {
             cl.line = (label.clone(), value);
             cl
         }
-        ItemKind::Slot { name, width, flush } => {
+        ItemKind::Slot {
+            name,
+            width,
+            flush,
+            least,
+        } => {
             let room = vec![Seg::Room(width.max(0.0))];
             let mut cl = cell(&it.id, name.clone(), tooltip, room, Popover::Slot);
             cl.flush = *flush;
+            cl.least = *least;
             cl
         }
         _ => return None,
@@ -590,7 +599,7 @@ fn right_cells(ui: &Ui, m: &Metrics, inp: &Inputs) -> Vec<Cell> {
 }
 
 /// Fold the first `n` units into one item: the right items from the left, then the left items from the last.
-/// Every item can fold, so the last step leaves only the fold item; it keeps what each item can do.
+/// Every item but a pinned slot can fold, so the last step leaves those and the fold item; it keeps what each item can do.
 fn fold(ui: &Ui, m: &Metrics, n: usize, left: &mut Vec<Cell>, right: &mut Vec<Cell>) {
     if n == 0 {
         return;
@@ -603,17 +612,27 @@ fn fold(ui: &Ui, m: &Metrics, n: usize, left: &mut Vec<Cell>, right: &mut Vec<Ce
         content: c.popover,
         disabled: c.disabled,
     };
-    let take = n.min(right.len());
-    let mut rows: Vec<FoldRow> = right.drain(..take).map(row).collect();
-    let mut from_left: Vec<FoldRow> = Vec::new();
-    for _ in 0..n - take {
-        match left.pop() {
-            Some(c) => from_left.push(row(c)),
-            None => break,
+    let can_fold = |c: &Cell| c.least.is_none();
+    let on_right = right.iter().filter(|c| can_fold(c)).count();
+    let take = n.min(on_right);
+    let mut to_go = take;
+    let mut goes = |c: &mut Cell| {
+        let does = to_go > 0 && can_fold(c);
+        to_go -= usize::from(does);
+        does
+    };
+    let mut rows: Vec<FoldRow> = right.extract_if(.., &mut goes).map(row).collect();
+    let on_left = left.iter().filter(|c| can_fold(c)).count();
+    let mut to_stay = on_left.saturating_sub(n - take);
+    let from_left = left.extract_if(.., |c| {
+        if !can_fold(c) {
+            return false;
         }
-    }
-    from_left.reverse();
-    rows.extend(from_left);
+        let stays = to_stay > 0;
+        to_stay -= usize::from(stays);
+        !stays
+    });
+    rows.extend(from_left.map(row));
     let count = rows.len();
     let mut fold = cell(
         "fold",
@@ -630,7 +649,21 @@ fn fold(ui: &Ui, m: &Metrics, n: usize, left: &mut Vec<Cell>, right: &mut Vec<Ce
     right.insert(0, fold);
 }
 
-/// The cells at one step of the ladder: `(left, right)`, plus how many left cells there are before folding.
+/// Narrows the pinned slots by `over` points in all, none under its least width.
+pub(super) fn narrow<'c>(cells: impl Iterator<Item = &'c mut Cell>, mut over: f32) {
+    for cell in cells {
+        let Some(least) = cell.least else { continue };
+        for seg in &mut cell.segs {
+            if let Seg::Room(width) = seg {
+                let by = over.min(*width - least).max(0.0);
+                *width -= by;
+                over -= by;
+            }
+        }
+    }
+}
+
+/// The cells at one step of the ladder: `(left, right)`, plus how many of them can fold.
 pub(super) fn build(
     ui: &Ui,
     m: &Metrics,
@@ -641,7 +674,11 @@ pub(super) fn build(
     left.push(messages_cell(ui, m, inp, ladder));
     left.extend(jobs_cell(ui, m, inp, ladder));
     let mut right = right_cells(ui, m, inp);
-    let units = left.len() + right.len();
+    let units = left
+        .iter()
+        .chain(&right)
+        .filter(|c| c.least.is_none())
+        .count();
     fold(ui, m, ladder.folded, &mut left, &mut right);
     (left, right, units)
 }

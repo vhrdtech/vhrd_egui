@@ -334,8 +334,8 @@ fn draw_slot(ui: &mut Ui, m: &Metrics, cell: &Cell, rect: Rect, contents: &mut C
     add(&mut child);
 }
 
-/// The first step of the ladder that fits `width`; the last step (everything folded) is taken whatever the
-/// width, and the bar is clipped to its rectangle.
+/// The first step of the ladder that fits `width`; the last step (all folded that can) is taken whatever the
+/// width: the pinned slots narrow there, and the bar is clipped to its rectangle.
 fn fit(ui: &Ui, m: &Metrics, inp: &Inputs, width: f32) -> (Ladder, Vec<Cell>, Vec<Cell>) {
     let (mut left, mut right, units) = build(ui, m, inp, Ladder::step(0));
     let max_step = 3 + units;
@@ -349,6 +349,7 @@ fn fit(ui: &Ui, m: &Metrics, inp: &Inputs, width: f32) -> (Ladder, Vec<Cell>, Ve
             .sum::<f32>()
             + 2.0 * m.tokens.space.xs;
         if used <= width || n >= max_step {
+            cells::narrow(left.iter_mut().chain(&mut right), used - width);
             return (ladder, left, right);
         }
         n += 1;

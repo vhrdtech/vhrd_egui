@@ -596,9 +596,11 @@ impl<'a> WidgetFrame<'a> {
         };
         let status = self.led.as_ref().map(|(status, _)| *status);
         let mut root = ui.unique_id();
+        let floats = ve_picture::FloatsOf::begin(ui.ctx());
         let draw = |ui: &mut Ui, state: &mut FrameState| {
             ui.push_id(("ve_frame", salt), |ui| {
                 root = ui.unique_id();
+                crate::key::note_root(ui.ctx(), root);
                 match shape {
                     Shape::Rect => {
                         let mem = (mem, last_place);
@@ -660,6 +662,7 @@ impl<'a> WidgetFrame<'a> {
         }
         state.drawn = Some(r.response.rect);
         state.place = Some(ve_picture::Place::of(ui, r.response.rect, root));
+        floats.end(ui.ctx(), root);
         state.body = Some(r.body_rect);
         if full.is_none() && !state.settling {
             state.open_size = Some(r.response.rect.size().into());
