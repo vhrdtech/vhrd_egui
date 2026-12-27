@@ -93,6 +93,7 @@ impl<'a> Lane<'a> {
     shared_builders!();
 
     /// The `samples` of a value of `kind`, the newest last and evenly spaced; `top` is the value at the lane's top.
+    /// Where a sample is not a number (`f32::NAN`) nothing is drawn: there was no value yet, or it is lost.
     pub fn trace(mut self, kind: Kind, samples: &'a [f32], top: f32) -> Self {
         self.trace = Some((kind, samples, top));
         self
@@ -278,11 +279,25 @@ fn paint_trace(ui: &Ui, axis: &Axis, samples: &[f32], ink: Color32) {
         .iter()
         .enumerate()
         .map(|(i, v)| {
-            let value = if v.is_finite() { *v } else { 0.0 };
-            pos2(rect.left() + i as f32 * step, axis.y(value))
+            let at = pos2(rect.left() + i as f32 * step, axis.y(*v));
+            v.is_finite().then_some(at)
         })
         .collect();
-    let zero = axis.y(0.0);
+    for run in points.split(Option::is_none) {
+        paint_run(
+            ui,
+            run.iter().flatten().copied().collect(),
+            axis.y(0.0),
+            ink,
+        );
+    }
+}
+
+/// A stretch of a trace without a gap, and the area between it and `zero`.
+fn paint_run(ui: &Ui, points: Vec<Pos2>, zero: f32, ink: Color32) {
+    if points.len() < 2 {
+        return;
+    }
     let area = ink.gamma_multiply(AREA);
     let mut mesh = Mesh::default();
     for (i, p) in (0_u32..).zip(with_crossings(&points, zero)) {

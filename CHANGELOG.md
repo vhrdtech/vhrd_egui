@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_picture`: `reel` films a window: every frame it draws, blanked as a picture, none while it rests (PIC-6).
+- `TextEntry::wrapped` and `TextField::wrapped`: a long text goes on in the next line and the field grows (DEV-2).
 - **Breaking:** `ve_chart_ui`: `ChartView` and `ChartPainter` need the feature `view`, on by default; the wheel's readers do not (CHART-3).
 - `ve_chart`: `Axis::whole`, an axis of counts with ticks at whole values only (CHART-1).
 - `ve_chart_doc`: a chart as a JSON document: 26 kinds, units, CSV, what was read, a look for paper (CHART-10).
@@ -212,6 +213,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Fixed
 
 - `ve_app`: closing, popping out or sending the open tab shows the tab shown before it, not the first (WID-29).
+- `ve_device`: a `Choice` and what is linked to it stay lit under the pointer while a request is on its way (DEV-2).
+- `ve_device`: a `Lane` draws nothing where a sample is not a number, where it drew zero (DEV-2).
 - `ve_chart_doc`: errors, limits and curves beside values are read in the unit of those, or in their own (CHART-10).
 - `ve_chart_ui`: the raised minus of `10⁻⁶` is drawn, not a box (CHART-3).
 - `ve_chart`: the pointer reads the pane it is in, not one close beside it (CHART-1).
