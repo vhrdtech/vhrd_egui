@@ -89,8 +89,8 @@ pub enum Channel {
     Stable,
     /// Pre-releases (`X.Y.Z-beta.N`) cut ahead of the next stable release.
     Beta,
-    /// The newest work, built each night (`X.Y.Z-nightly.YYYYMMDD.N`) and signed by the build service with a key of
-    /// its own. Only an app that embeds that key ([`Keys::with_nightly`]) has this channel.
+    /// The newest work, built when somebody starts a build (`X.Y.Z-nightly.YYYYMMDD.N`) and signed by the build
+    /// service with a key of its own. Only an app that embeds that key ([`Keys::with_nightly`]) has this channel.
     Nightly,
 }
 
