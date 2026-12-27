@@ -156,6 +156,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- Takes shrink_wrap 8081630, as wire_weaver 0.26.0 does; the bytes of a report stay the same (REP-1).
 - The bottom bar counts only warnings and errors not on screen yet; its list says how many are left (CHR-5).
 - **Breaking:** `ve_terminal::Chip` has a field `icon`, the kind of its target; `None` draws the name alone (TERM-4).
 - `ve_terminal`: a chip without room for its name shows the link's number, never a stump of the name (TERM-4).
