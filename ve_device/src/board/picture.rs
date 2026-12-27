@@ -6,7 +6,7 @@ use egui::{
     pos2, vec2,
 };
 
-use super::{Board, BoardPart, Body, ContactShape};
+use super::{Board, BoardPart, Body, ContactShape, Filled};
 use crate::base::{Base, Said, shared_builders};
 use crate::look::{Font, Look};
 use crate::{BandTone, State};
@@ -224,13 +224,7 @@ impl Pen<'_> {
     fn ground(&self, board: &Board) {
         let c = &self.look.t.colors;
         let painter = self.ui.painter();
-        let outline: Vec<Pos2> = board.outline.iter().map(|p| self.at(*p)).collect();
-        let mut inside = Mesh::default();
-        for corner in &outline {
-            inside.colored_vertex(*corner, self.look.well());
-        }
-        inside.indices.clone_from(&board.inside);
-        painter.add(Shape::mesh(inside));
+        let outline = self.fill(&board.outline, self.look.well());
         painter.add(Shape::closed_line(outline, Stroke::new(1.4, c.line_strong)));
         for small in &board.small {
             painter.rect_filled(self.rect(*small), CORNER, c.line.gamma_multiply(0.6));
@@ -242,13 +236,33 @@ impl Pen<'_> {
         }
     }
 
+    /// Fills `shape` and answers its corners on the screen.
+    fn fill(&self, shape: &Filled, color: Color32) -> Vec<Pos2> {
+        let corners: Vec<Pos2> = shape.corners.iter().map(|p| self.at(*p)).collect();
+        let mut inside = Mesh::default();
+        for corner in &corners {
+            inside.colored_vertex(*corner, color);
+        }
+        inside.indices.clone_from(&shape.inside);
+        self.ui.painter().add(Shape::mesh(inside));
+        corners
+    }
+
     fn body(&self, part: &BoardPart, tone: Option<Color32>, is_named: bool) {
         let c = &self.look.t.colors;
         let painter = self.ui.painter();
         let rect = self.rect(part.body);
-        painter.rect_filled(rect, CORNER, c.surface_raised);
+        let shape = part.shape.as_ref();
+        let outline = shape.map(|shape| self.fill(shape, c.surface_raised));
+        if outline.is_none() {
+            painter.rect_filled(rect, CORNER, c.surface_raised);
+        }
         if part.kind == Body::Shell {
-            painter.add(rims(rect, self.look.ink()));
+            let inside = match (shape, &outline) {
+                (Some(shape), Some(corners)) => triangles_of(corners, &shape.inside),
+                _ => triangles_of(&corners_of(rect), &[0, 1, 2, 0, 2, 3]),
+            };
+            painter.add(rims(&inside, rect, self.look.ink()));
         }
         let line = Stroke::new(0.75, self.look.quiet().gamma_multiply(LINE_WORK));
         for points in &part.lines {
@@ -261,7 +275,14 @@ impl Pen<'_> {
             (None, _) if is_named => Stroke::new(1.2, self.look.quiet()),
             (None, _) => Stroke::new(1.0, self.look.dim()),
         };
-        painter.rect_stroke(rect, CORNER, edge, StrokeKind::Middle);
+        match outline {
+            Some(corners) => {
+                painter.add(Shape::closed_line(corners, edge));
+            }
+            None => {
+                painter.rect_stroke(rect, CORNER, edge, StrokeKind::Middle);
+            }
+        }
     }
 
     fn pad(&self, place: Rect, carries: Option<Color32>) {
@@ -310,28 +331,69 @@ impl Pen<'_> {
     }
 }
 
-/// The dark rims of a round metal shell, above and below.
-fn rims(rect: Rect, ink: Color32) -> Shape {
+fn corners_of(rect: Rect) -> [Pos2; 4] {
+    [
+        rect.left_top(),
+        rect.right_top(),
+        rect.right_bottom(),
+        rect.left_bottom(),
+    ]
+}
+
+/// The triangles that `inside` lists as places in `corners`, three each.
+fn triangles_of(corners: &[Pos2], inside: &[u32]) -> Vec<[Pos2; 3]> {
+    let corner = |at: u32| corners.get(usize::try_from(at).ok()?).copied();
+    let triangle = |of: &[u32; 3]| Some([corner(of[0])?, corner(of[1])?, corner(of[2])?]);
+    inside
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter_map(triangle)
+        .collect()
+}
+
+/// The dark rims of a round metal shell that reaches over `rect`, above and below: darkest at the edge, gone after
+/// their share of its height, and only inside the shape of these `triangles`.
+fn rims(triangles: &[[Pos2; 3]], rect: Rect, ink: Color32) -> Shape {
     let (dark, share) = RIM;
+    let reach = rect.height() * share;
+    let above = |p: Pos2| (rect.top() + reach - p.y) / reach;
+    let below = |p: Pos2| (p.y - rect.bottom() + reach) / reach;
     let mut mesh = Mesh::default();
-    let mut rim = |edge: f32, inner: f32| {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "the mesh has at most eight corners"
-        )]
-        let first = mesh.vertices.len() as u32;
-        for (y, share) in [(edge, dark), (inner, 0.0)] {
-            for x in [rect.left(), rect.right()] {
-                mesh.colored_vertex(pos2(x, y), ink.gamma_multiply(share));
+    for triangle in triangles {
+        for corners in [
+            cut(triangle.map(|p| (p, above(p)))),
+            cut(triangle.map(|p| (p, below(p)))),
+        ] {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "an outline has some hundred corners"
+            )]
+            let (first, count) = (mesh.vertices.len() as u32, corners.len() as u32);
+            for (at, depth) in corners {
+                mesh.colored_vertex(at, ink.gamma_multiply(dark * depth));
+            }
+            for k in 2..count {
+                mesh.add_triangle(first, first + k - 1, first + k);
             }
         }
-        mesh.add_triangle(first, first + 1, first + 2);
-        mesh.add_triangle(first + 1, first + 2, first + 3);
-    };
-    let reach = rect.height() * share;
-    rim(rect.top(), rect.top() + reach);
-    rim(rect.bottom(), rect.bottom() - reach);
+    }
     Shape::mesh(mesh)
+}
+
+/// What is left of a triangle where the number at its corners is not negative.
+fn cut(corners: [(Pos2, f32); 3]) -> Vec<(Pos2, f32)> {
+    let [a, b, c] = corners;
+    let mut left = Vec::with_capacity(4);
+    for ((from, start), (to, end)) in [(a, b), (b, c), (c, a)] {
+        if start >= 0.0 {
+            left.push((from, start));
+        }
+        if (start >= 0.0) != (end >= 0.0) {
+            left.push((from.lerp(to, start / (start - end)), 0.0));
+        }
+    }
+    left
 }
 
 /// A drawn [`BoardPicture`]: where things are, and names and tooltips for them.
@@ -390,5 +452,52 @@ impl BoardShown<'_> {
         let mut base = Base::new(name, about);
         base.state = self.state.clone();
         base.finish_in(ui, response, Said::new(Role::Image, ""))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rim_stays_inside_the_shape() {
+        // an L: nothing of it lies right of 4 above 6
+        let corners = [
+            (0.0, 0.0),
+            (4.0, 0.0),
+            (4.0, 6.0),
+            (10.0, 6.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+        ];
+        let corners = corners.map(|(x, y)| pos2(x, y));
+        let inside = super::super::triangles::fill(&corners).expect("a shape");
+        let rect = Rect::from_points(&corners);
+        let Shape::Mesh(mesh) = rims(&triangles_of(&corners, &inside), rect, Color32::BLACK) else {
+            panic!("the rims are a mesh");
+        };
+        assert!(!mesh.vertices.is_empty(), "no rim");
+        for corner in &mesh.vertices {
+            let at = corner.pos;
+            assert!(at.x <= 4.01 || at.y >= 5.99, "{at:?} is outside");
+            assert!(at.y <= 2.21 || at.y >= 7.79, "{at:?} is not on a rim");
+        }
+    }
+
+    #[test]
+    fn a_triangle_is_cut_where_its_number_gets_negative() {
+        let whole = [
+            (pos2(0.0, 0.0), 1.0),
+            (pos2(2.0, 0.0), 1.0),
+            (pos2(0.0, 2.0), 1.0),
+        ];
+        assert_eq!(cut(whole).len(), 3);
+        let half = [
+            (pos2(0.0, 0.0), 1.0),
+            (pos2(2.0, 0.0), 1.0),
+            (pos2(0.0, 2.0), -1.0),
+        ];
+        assert!(cut(half).iter().all(|(at, _)| at.y <= 1.0));
+        assert!(cut(whole.map(|(at, _)| (at, -1.0))).is_empty());
     }
 }

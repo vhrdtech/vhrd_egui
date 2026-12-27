@@ -4032,6 +4032,8 @@ draws what the app passes and hands back what the person asked for; none talks t
   in the colour of what they carry (`BandTone`).
   - `Board`: the outline, parts, contacts and holes in millimetres, the outline and the line work as SVG paths; a path
     that cannot be read is a `PathError`. Built once, outside the frame.
+  - A `BoardPart` is a box, or has the outline of its `shape`. `header` is a row of pins, `pin` and `first_pin` place
+    pins anywhere, such as two rows.
   - `BoardPicture` colours contacts, copper and chips, and names the pins of a header. `BoardShown` puts names and
     tooltips on parts and contacts and says where a millimetre is on the screen, so a control can sit there.
   - `PlugFront`: 24 `PlugContact`s, each with a tooltip; `turned` shows the plug the other way round.

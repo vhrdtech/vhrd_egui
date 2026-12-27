@@ -30,9 +30,7 @@ const CURVE_PIECES: u8 = 8;
 /// ```
 #[derive(Clone, Debug)]
 pub struct Board {
-    outline: Vec<Pos2>,
-    /// The inside of the outline, as corners of `outline`, three a triangle.
-    inside: Vec<u32>,
+    outline: Filled,
     holes: Vec<(Pos2, f32)>,
     small: Vec<Rect>,
     parts: Vec<BoardPart>,
@@ -44,18 +42,8 @@ impl Board {
     /// # Errors
     /// The path cannot be read, or it encloses nothing.
     pub fn new(outline: &str) -> Result<Self, PathError> {
-        let mut lines = read_path(outline)?;
-        if lines.len() != 1 {
-            return Err(PathError::NotOneShape(lines.len()));
-        }
-        let mut outline = lines.remove(0);
-        if outline.first() == outline.last() {
-            outline.pop();
-        }
-        let inside = triangles::fill(&outline).ok_or(PathError::NoInside)?;
         Ok(Self {
-            outline,
-            inside,
+            outline: Filled::read(outline)?,
             holes: Vec::new(),
             small: Vec::new(),
             parts: Vec::new(),
@@ -86,7 +74,7 @@ impl Board {
     /// What the board covers with the parts that reach past its edge.
     #[must_use]
     pub fn bounds(&self) -> Rect {
-        let outline = Rect::from_points(&self.outline);
+        let outline = self.outline.bounds();
         self.parts
             .iter()
             .fold(outline, |all, part| all.union(part.body))
@@ -96,6 +84,34 @@ impl Board {
     #[must_use]
     pub fn body(&self, name: &str) -> Option<Rect> {
         self.parts.iter().find(|p| p.name == name).map(|p| p.body)
+    }
+}
+
+/// A closed shape and its inside.
+#[derive(Clone, Debug)]
+struct Filled {
+    corners: Vec<Pos2>,
+    /// The inside, as places in `corners`, three a triangle.
+    inside: Vec<u32>,
+}
+
+impl Filled {
+    /// The one closed shape of an SVG path.
+    fn read(path: &str) -> Result<Self, PathError> {
+        let mut lines = read_path(path)?;
+        if lines.len() != 1 {
+            return Err(PathError::NotOneShape(lines.len()));
+        }
+        let mut corners = lines.remove(0);
+        if corners.first() == corners.last() {
+            corners.pop();
+        }
+        let inside = triangles::fill(&corners).ok_or(PathError::NoInside)?;
+        Ok(Self { corners, inside })
+    }
+
+    fn bounds(&self) -> Rect {
+        Rect::from_points(&self.corners)
     }
 }
 
@@ -133,6 +149,8 @@ struct Contact {
 pub struct BoardPart {
     name: String,
     body: Rect,
+    /// Its real outline; without one it is the box `body`.
+    shape: Option<Filled>,
     kind: Body,
     lines: Vec<Vec<Pos2>>,
     contacts: Vec<Contact>,
@@ -143,6 +161,7 @@ impl BoardPart {
         Self {
             name: name.to_owned(),
             body,
+            shape: None,
             kind,
             lines: Vec::new(),
             contacts: Vec::new(),
@@ -181,6 +200,17 @@ impl BoardPart {
         part
     }
 
+    /// Gives the part the outline of an SVG path in place of its box. The part then covers what the outline covers.
+    ///
+    /// # Errors
+    /// The path cannot be read, or it encloses nothing.
+    pub fn shape(mut self, outline: &str) -> Result<Self, PathError> {
+        let shape = Filled::read(outline)?;
+        self.body = shape.bounds();
+        self.shape = Some(shape);
+        Ok(self)
+    }
+
     /// Adds the line work of the part, an SVG path: what one sees of it from above.
     ///
     /// # Errors
@@ -197,6 +227,27 @@ impl BoardPart {
             name: name.to_owned(),
             place: rect(place),
             shape: ContactShape::Pad,
+        });
+        self
+    }
+
+    /// Adds a round pin through the board with its middle at `[x, y]`, for a header of any arrangement.
+    #[must_use]
+    pub fn pin(self, name: &str, middle: [f32; 2], diameter: f32) -> Self {
+        self.through(name, middle, diameter, false)
+    }
+
+    /// As [`Self::pin`], but square: how a board marks the first pin.
+    #[must_use]
+    pub fn first_pin(self, name: &str, middle: [f32; 2], width: f32) -> Self {
+        self.through(name, middle, width, true)
+    }
+
+    fn through(mut self, name: &str, [x, y]: [f32; 2], width: f32, first: bool) -> Self {
+        self.contacts.push(Contact {
+            name: name.to_owned(),
+            place: Rect::from_center_size(pos2(x, y), vec2(width, width)),
+            shape: ContactShape::Pin { first },
         });
         self
     }
@@ -310,5 +361,17 @@ mod tests {
         assert_eq!(board.bounds().left(), -7.0);
         assert_eq!(board.body("J1").map(|b| b.width()), Some(9.0));
         assert_eq!(board.body("J2"), None);
+    }
+
+    #[test]
+    fn a_part_covers_its_outline_and_not_its_box() {
+        let part = BoardPart::plug("J1", [0.0, 0.0, 9.0, 9.0]).shape("M1 1H4V3H2V5H1Z");
+        let part = part.expect("a path");
+        assert_eq!(
+            part.body,
+            Rect::from_min_max(pos2(1.0, 1.0), pos2(4.0, 5.0))
+        );
+        let refused = BoardPart::chip("U1", [0.0, 0.0, 1.0, 1.0]).shape("M0 0H4H0Z");
+        assert_eq!(refused.map(|_| ()), Err(PathError::NoInside));
     }
 }

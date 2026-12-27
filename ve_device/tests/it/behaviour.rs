@@ -493,6 +493,27 @@ fn a_pin_of_a_board_has_a_name_and_a_tooltip() {
 }
 
 #[test]
+fn a_header_of_two_rows_has_a_name_on_each_pin() {
+    let header = BoardPart::chip("J4", [4.0, 4.0, 6.0, 6.0])
+        .first_pin("1", [5.5, 5.5], 1.7)
+        .pin("2", [5.5, 8.0], 1.7);
+    let board = Board::new("M0 0H40V20H0Z").expect("a path").part(header);
+    let h = harness::<()>(State::Ready, move |ui, _| {
+        let shown = BoardPicture::new("Board", "From above.", &board).show(ui);
+        shown.contact(ui, ("J4", "1"), "IO", "");
+        shown.contact(ui, ("J4", "2"), "Inhibit", "");
+        None
+    });
+    let place = |label| h.get_by_label(label).rect().center();
+    let (first, second) = (place("IO"), place("Inhibit"));
+    assert!((first.x - second.x).abs() < 0.5, "one is under the other");
+    assert!(
+        (second.y - first.y - 15.0).abs() < 0.5,
+        "2.5 mm at 6 points a millimetre"
+    );
+}
+
+#[test]
 fn a_turned_plug_has_its_contacts_on_the_other_side() {
     let place = |turned| {
         let h = harness::<()>(State::Ready, move |ui, _| {
