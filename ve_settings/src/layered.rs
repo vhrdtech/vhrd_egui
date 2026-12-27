@@ -1,7 +1,7 @@
 //! [`Layered`]: the settings from their layers, and their rows on the settings panel.
 
 use serde::Serialize;
-use vc_settings::{Edit, Entry, Key, Layer, Loaded, Problem, SaveError, Settings, Tool};
+use vc_settings::{Edit, Entry, Key, Layer, Loaded, Problem, SaveError, Settings, Shown, Tool};
 use ve_theme::settings::{Setting, SettingsUi};
 
 use crate::row::{self, Changed};
@@ -14,6 +14,8 @@ pub struct Layered<T> {
     keys: Vec<Key>,
     sources: Sources,
     loaded: Loaded<T>,
+    /// The settings whose Reset writes the default instead of taking the line out of the file, each with its default.
+    written: Vec<(String, Shown)>,
     /// Transient: the changes on the rows that were not saved, for the app to say.
     failed: Vec<WriteError>,
 }
@@ -28,8 +30,27 @@ impl<T: Settings> Layered<T> {
             keys,
             sources,
             loaded,
+            written: Vec::new(),
             failed: Vec::new(),
         }
+    }
+
+    /// Has Reset on the row of `key` write the default into the user's file, for a setting where "the file says the
+    /// default" is a choice and "no file says anything" is none.
+    ///
+    /// # Panics
+    ///
+    /// `key` is no setting with a default.
+    #[must_use]
+    pub fn reset_writes(mut self, key: &str) -> Self {
+        let defaults = Sources::default().layers(&self.tool).resolve().entries;
+        let default = defaults.into_iter().find(|e| e.key == key);
+        let default = default
+            .map(|e| e.value)
+            .filter(|v| matches!(v, Shown::Value(_)));
+        let default = default.unwrap_or_else(|| panic!("{key} is no setting with a default"));
+        self.written.push((key.to_owned(), default));
+        self
     }
 
     /// The defaults of `tool` alone, without files, variables or flags: a test, the web.
@@ -137,7 +158,7 @@ impl<T: Settings> Layered<T> {
             .tooltip(format!("{}: from the {origin}", entry.key))
             .problem(problem)
             .disabled_because(why.clone())
-            .modified(entry.origin.layer == Layer::User);
+            .modified(entry.origin.layer == Layer::User && !self.is_written_default(entry));
         if let Some(key) = declared {
             setting = setting.keywords(&[key.env.as_str()]);
             if let Some(default) = key.default.as_deref() {
@@ -150,7 +171,7 @@ impl<T: Settings> Layered<T> {
             return;
         };
         let done = match &row.inner {
-            _ if row.reset_clicked => Some(self.unset(&entry.key)),
+            _ if row.reset_clicked => Some(self.reset(&entry.key)),
             Changed::Switched(on) => Some(self.set(&entry.key, on)),
             Changed::Typed(r) => r
                 .committed
@@ -164,6 +185,22 @@ impl<T: Settings> Layered<T> {
             }
             self.failed.push(error);
         }
+    }
+
+    /// Puts the default of `key` back: without its line in the user's file, or with the default in it.
+    fn reset(&mut self, key: &str) -> Result<(), WriteError> {
+        let written = self.written.iter().find(|(k, _)| k == key);
+        match written.map(|(_, default)| default.clone()) {
+            Some(Shown::Value(default)) => self.set(key, default),
+            _ => self.unset(key),
+        }
+    }
+
+    /// Whether `entry` holds the default that its Reset writes, so that nothing is left to reset.
+    fn is_written_default(&self, entry: &Entry) -> bool {
+        self.written
+            .iter()
+            .any(|(key, default)| *key == entry.key && entry.value == *default)
     }
 
     /// Why the row of `entry` cannot change it: no user file, or a later layer that wins over it.

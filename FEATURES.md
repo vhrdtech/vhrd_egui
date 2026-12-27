@@ -3599,6 +3599,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `true`). A change goes into the user's file, which keeps its comments, and the layers load again.
   - A later layer (a variable, a `--set` flag) fixes the row and says so: "Comes from the environment X, which wins
     over your settings file: change it there". Without a user file (the web) every row is off with `NO_USER_FILE`.
+  - `Layered::reset_writes(key)`: Reset writes the default into the file, where "the file says so" differs from silence.
   - A change not saved stays in its field as a draft and comes back from `take_failed` as a `WriteError`.
   - Code: `ve_settings/src/` (`layered.rs`, `row.rs`, `sources.rs`). Tests: `ve_settings/tests/it/main.rs` (a
     switch and a number written with comments kept, Reset, a text, a refused value, later layers, a bad value at

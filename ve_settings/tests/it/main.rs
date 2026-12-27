@@ -189,6 +189,23 @@ fn a_number_typed_is_saved_and_reset_takes_it_out() {
     assert!(!home.text().contains("samples_max"), "{}", home.text());
 }
 
+/// For a setting where the default in the file is a choice of its own.
+#[test]
+fn reset_writes_the_default_where_the_app_asks_for_it() {
+    let home = Home::with("[bench]\nname = \"rig a\"\nsamples_max = 77\n");
+    let layered = home.layered(&[], &[]).reset_writes("bench.name");
+    let mut h = page(layered);
+    h.get_by_label("Reset bench.name").click();
+    h.run_steps(4);
+    assert_eq!(home.text(), "[bench]\nname = \"bench\"\nsamples_max = 77\n");
+    let reset = h.get_by_label("Reset bench.name");
+    assert!(
+        reset.accesskit_node().is_disabled(),
+        "nothing is left to reset"
+    );
+    assert!(h.state().failed.is_empty(), "{:?}", h.state().failed);
+}
+
 #[test]
 fn a_text_typed_is_saved_as_a_text() {
     let home = Home::with("");
