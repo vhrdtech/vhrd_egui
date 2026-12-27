@@ -113,7 +113,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   `base.rs`; `gallery/` draws all of them in every state, `gallery/power.rs` is the panel to copy.
 - `ve_graph/` — the graph canvas: `Graph` of nodes, edges, hyperedges and clusters (`model.rs`), the
   force-directed `Layout` in own code (`layout/`), `GraphView` with pan, zoom, hover and selection (`view/`).
-- `ve_picture/` — pictures of the app from its own frame: `take` and `answer` (`camera.rs`), the frame with its widgets
+- `ve_picture/` — pictures of the app from its own frame: `take` and `answer` (`camera.rs`), every frame for a film (`reel.rs`), the frame with its widgets
   (`shot.rs`), crop, blanks and PNG (`cut.rs`), the drawing tools (`drawing/`,
   `outline.rs`, `mark.rs`), a menu's place (`beside.rs`), where a tile is (`place.rs`), what the widgets say they hold
   (`context.rs`) and the blanking by it (`blank.rs`).

@@ -8,6 +8,8 @@ points at anything. For an agent that has to see what the person sees, or a bug 
 - `Shot::picture` cuts out the whole window, a `Place` (a tile, a part of one) or a drawn shape, scaled down to a
   limit. Password fields are blanked, and in a place's picture what floats over it.
 - `Picture::parts` names each visible widget: role, name, value, rectangle in the picture's pixels.
+- `reel` films a window: `next_frame` gives every frame it draws, at most at a rate and none while it rests, on any
+  thread. `end_reel` ends it.
 - `arm_tool` lets the person draw once over any window: a rectangle, a lasso or a stroke. `tool_ended` gives its
   `Outline`, or the tool back after Esc, a click or the loss of the focus. `Outline::touches` tells what it picks.
 - `beside` places a menu next to the drawing, `Mark` keeps showing it. `Drawing::join` shares the armed tool between

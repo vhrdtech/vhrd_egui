@@ -4,6 +4,7 @@
 //!   them, by name and rectangle, from the accessibility tree. The desktop is never read.
 //! - [`Shot::picture`] cuts the window, one [`Place`] of it (a tile, a part of one) or a drawn shape out of it.
 //!   Password fields are blanked, and what floats over a tile is blanked in the tile's picture.
+//! - [`reel`] films a window: every frame it draws, read with [`next_frame`] on any thread.
 //! - [`arm_tool`] lets the person draw a rectangle, a lasso or a stroke over any window of the app; [`tool_ended`]
 //!   gives the [`Outline`] or the tool back. [`beside`] places its menu, [`Mark`] keeps showing it faintly with its
 //!   name. An app with a context per window shares one [`Drawing`].
@@ -22,6 +23,7 @@ mod error;
 mod mark;
 mod outline;
 mod place;
+mod reel;
 mod shot;
 
 pub use beside::{GAP, beside};
@@ -40,4 +42,5 @@ pub use error::PictureError;
 pub use mark::Mark;
 pub use outline::{DRAG_MIN, MARGIN, Outline, POINTS_MAX, SIDE_MIN, Tool};
 pub use place::Place;
+pub use reel::{REEL_FRAMES_MAX, REELS_MAX, Reel, ReelFrame, end_reel, next_frame, reel};
 pub use shot::{PARTS_MAX, Part, Shot, TEXT_MAX};

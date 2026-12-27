@@ -5280,6 +5280,7 @@ name = "ve_picture"
 version = "0.82.0"
 dependencies = [
  "egui",
+ "egui-wgpu",
  "egui_kittest",
  "png 0.18.1",
  "ve_picture",

@@ -12,6 +12,7 @@ use ve_picture::{Picture, PictureError, Place, Shot, What, Why};
 mod beside;
 mod drawing;
 mod outline;
+mod reel;
 mod windows;
 
 const BLANK: Color32 = Color32::from_rgb(110, 110, 118);
