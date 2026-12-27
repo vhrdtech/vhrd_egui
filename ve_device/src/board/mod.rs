@@ -31,6 +31,8 @@ const CURVE_PIECES: u8 = 8;
 #[derive(Clone, Debug)]
 pub struct Board {
     outline: Filled,
+    /// What is cut out of the board, each a closed line.
+    cutouts: Vec<Filled>,
     holes: Vec<(Pos2, f32)>,
     small: Vec<Rect>,
     parts: Vec<BoardPart>,
@@ -44,10 +46,20 @@ impl Board {
     pub fn new(outline: &str) -> Result<Self, PathError> {
         Ok(Self {
             outline: Filled::read(outline)?,
+            cutouts: Vec::new(),
             holes: Vec::new(),
             small: Vec::new(),
             parts: Vec::new(),
         })
+    }
+
+    /// Cuts the inside of an SVG path out of the board.
+    ///
+    /// # Errors
+    /// The path cannot be read, or it encloses nothing.
+    pub fn cutout(mut self, path: &str) -> Result<Self, PathError> {
+        self.cutouts.push(Filled::read(path)?);
+        Ok(self)
     }
 
     /// Adds a drilled hole at `[x, y]`.
@@ -373,5 +385,16 @@ mod tests {
         );
         let refused = BoardPart::chip("U1", [0.0, 0.0, 1.0, 1.0]).shape("M0 0H4H0Z");
         assert_eq!(refused.map(|_| ()), Err(PathError::NoInside));
+    }
+
+    #[test]
+    fn a_cutout_encloses_something() {
+        let board = Board::new("M0 0H20V10H0Z").expect("a path");
+        let cut = board.clone().cutout("M5 5H8V8H5Z").expect("a path");
+        assert_eq!(cut.cutouts.len(), 1);
+        assert_eq!(
+            board.cutout("M5 5H8H5Z").map(|_| ()),
+            Err(PathError::NoInside)
+        );
     }
 }

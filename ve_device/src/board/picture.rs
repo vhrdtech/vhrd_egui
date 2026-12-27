@@ -226,6 +226,10 @@ impl Pen<'_> {
         let painter = self.ui.painter();
         let outline = self.fill(&board.outline, self.look.well());
         painter.add(Shape::closed_line(outline, Stroke::new(1.4, c.line_strong)));
+        for cutout in &board.cutouts {
+            let edge = self.fill(cutout, c.surface);
+            painter.add(Shape::closed_line(edge, Stroke::new(1.0, c.line_strong)));
+        }
         for small in &board.small {
             painter.rect_filled(self.rect(*small), CORNER, c.line.gamma_multiply(0.6));
         }
