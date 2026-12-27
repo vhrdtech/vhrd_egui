@@ -46,6 +46,8 @@ pub(super) enum ItemKind {
         width: f32,
         /// The content takes the whole cell, up to its dividers.
         flush: bool,
+        /// It never folds, and narrows down to this many points.
+        least: Option<f32>,
     },
 }
 
@@ -202,6 +204,7 @@ impl Item {
                 name,
                 width,
                 flush: false,
+                least: None,
             },
         }
     }
@@ -212,6 +215,16 @@ impl Item {
     pub fn flush(mut self) -> Self {
         if let ItemKind::Slot { flush, .. } = &mut self.kind {
             *flush = true;
+        }
+        self
+    }
+
+    /// The slot never folds away: on a narrow bar everything else folds first, then the slot narrows down to `least`
+    /// points, and what its closure cannot do without fits there. For what must stay in reach, as the button that stops a
+    /// recording. Ignored on other items.
+    pub fn pinned(mut self, least: f32) -> Self {
+        if let ItemKind::Slot { least: at, .. } = &mut self.kind {
+            *at = Some(least);
         }
         self
     }

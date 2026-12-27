@@ -3686,6 +3686,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   lists the slot by `name` with its widgets under it.
   - Code: `ve_dash/src/bar/` (`ItemKind::Slot`, `Popover::Slot`, `draw_slot`). Tests: `ve_dash/tests/ui/bar_slot.rs`
     (`a_slot_holds_the_apps_widgets`, `a_slot_cell_is_no_button`, `a_folded_slot_keeps_its_widgets`).
+  - `Item::pinned(least)`: a slot that never folds. On a narrow bar all else folds first, then it narrows to `least`
+    points: for what must stay in reach, as the button that stops a recording. Tests: `a_pinned_slot_*` there.
 
 - ✅ **CHR-42 search-beside-tabs**: with document tabs the command field stays a full box centred on the bar; the
   tabs take the room between the left group and the field, and fold what does not fit there.
