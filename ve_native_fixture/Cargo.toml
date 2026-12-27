@@ -22,6 +22,8 @@ serde.workspace = true
 serde_json.workspace = true
 typetag.workspace = true
 ve_app = { path = "../ve_app", version = "0.82" }
+# films a window through its painter
+ve_picture = { path = "../ve_picture", version = "0.82" }
 ve_basics = { path = "../ve_basics", version = "0.82" }
 
 [dev-dependencies]

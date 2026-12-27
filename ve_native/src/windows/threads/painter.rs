@@ -8,15 +8,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 use std::time::Instant;
 
-use eframe::egui_wgpu::capture::{CaptureReceiver, CaptureSender, CaptureState, capture_channel};
 use eframe::egui_wgpu::{
     RenderState, Renderer, RendererOptions, ScreenDescriptor, SurfaceErrorAction, WgpuConfiguration,
 };
 use eframe::wgpu;
-use egui::{ClippedPrimitive, Context, Event, TexturesDelta, UserData, ViewportId};
+use egui::{ClippedPrimitive, Context, Event, TexturesDelta, UserData};
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
+use super::pictures::Pictures;
 use crate::windows::AppError;
 
 /// How often a surface is configured before the frame is given up. Each attempt waits for the GPU, and fails only if
@@ -62,7 +62,6 @@ struct Attachments {
 }
 
 pub(super) struct Painter {
-    ctx: Context,
     window: Arc<Window>,
     graphics: Arc<Graphics>,
     pub(super) render_state: RenderState,
@@ -76,8 +75,8 @@ pub(super) struct Painter {
     is_lost: bool,
     /// How many frames were presented; the main thread reads it to tell which of them a redraw knows of.
     presented: Arc<AtomicU64>,
-    capture: Option<CaptureState>,
-    captures: (CaptureSender, CaptureReceiver),
+    ctx: Context,
+    pictures: Pictures,
 }
 
 impl Painter {
@@ -110,7 +109,6 @@ impl Painter {
         };
         Ok(Self {
             size: window.inner_size(),
-            ctx,
             window,
             graphics,
             render_state,
@@ -120,8 +118,8 @@ impl Painter {
             is_stale: true,
             is_lost: false,
             presented,
-            capture: None,
-            captures: capture_channel(),
+            pictures: Pictures::new(ctx.clone()),
+            ctx,
         })
     }
 
@@ -142,14 +140,7 @@ impl Painter {
 
     /// Screenshots taken since the last call.
     pub(super) fn screenshots(&self, events: &mut Vec<Event>) {
-        for (viewport_id, asked, image) in self.captures.1.try_iter() {
-            let image = Arc::new(image);
-            events.extend(asked.into_iter().map(|user_data| Event::Screenshot {
-                viewport_id,
-                user_data,
-                image: Arc::clone(&image),
-            }));
-        }
+        self.pictures.give(events);
     }
 
     /// A window without an area has nothing to paint on.
@@ -293,6 +284,10 @@ impl Painter {
         let start = Instant::now();
         let frame = self.acquire();
         let waited = start.elapsed().as_secs_f32();
+        self.pictures.ask(screenshots);
+        let picture = frame
+            .as_ref()
+            .and_then(|frame| self.pictures.target(&self.render_state, &frame.texture));
         let RenderState {
             device,
             queue,
@@ -315,31 +310,19 @@ impl Painter {
             }
             renderer.update_buffers(device, queue, &mut encoder, shapes, &screen)
         };
-        let mut captured = None;
         if let Some(frame) = &frame {
-            let target = if screenshots.is_empty() {
-                &frame.texture
-            } else {
-                let capture = self
-                    .capture
-                    .get_or_insert_with(|| CaptureState::new(device, &frame.texture));
-                capture.update(device, &frame.texture);
-                &capture.texture
-            };
             draw(
                 &mut encoder,
                 &renderer.read(),
-                target,
+                picture.as_ref().unwrap_or(&frame.texture),
                 &self.attachments,
                 self.graphics.options.depth_stencil_format,
                 clear,
                 shapes,
                 &screen,
             );
-            if !screenshots.is_empty()
-                && let Some(capture) = &mut self.capture
-            {
-                captured = Some(capture.copy_textures(device, frame, &mut encoder));
+            if picture.is_some() {
+                self.pictures.copy(device, &mut encoder, frame);
             }
         }
         commands.push(encoder.finish());
@@ -348,16 +331,7 @@ impl Painter {
             let _submits = submits.unwrap_or_else(PoisonError::into_inner);
             // without a frame too: it carries the uploads
             queue.submit(commands);
-            if let (Some(buffer), Some(capture)) = (captured, &mut self.capture) {
-                let send = self.captures.0.clone();
-                capture.read_screen_rgba(
-                    self.ctx.clone(),
-                    buffer,
-                    screenshots,
-                    send,
-                    ViewportId::ROOT,
-                );
-            }
+            self.pictures.read();
             if let Some(frame) = frame {
                 // winit asks for the callback that lets the next redraw through
                 self.window.pre_present_notify();

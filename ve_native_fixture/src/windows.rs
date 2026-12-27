@@ -17,6 +17,8 @@ pub(crate) struct Args {
     /// The other windows open from the start.
     pub(crate) windows: usize,
     pub(crate) main_rests: bool,
+    /// Whether each other window films itself.
+    pub(crate) is_filmed: bool,
     /// How long the ui of each other window takes.
     pub(crate) slow: Duration,
 }
@@ -52,12 +54,18 @@ struct Other {
     counts: Arc<Counts>,
     slow: Duration,
     text: String,
+    /// A film of the window that has not begun.
+    films: bool,
 }
 
 impl WindowApp for Other {
     fn ui(&mut self, ui: &mut egui::Ui, _window: &mut WindowFrame<'_>) {
         let gpu = ve_native::render_state(ui.ctx());
         assert!(gpu.is_some(), "a context leads to its window's GPU");
+        if std::mem::take(&mut self.films) {
+            crate::film::start(ui.ctx(), &self.counts);
+        }
+        crate::film::paint(ui.ctx());
         let passes = self.counts.other.fetch_add(1, Relaxed);
         let pressed = |e: &egui::Event| matches!(e, egui::Event::Key { pressed: true, .. });
         let keys = ui.input(|i| i.events.iter().filter(|e| pressed(e)).count());
@@ -75,15 +83,16 @@ impl WindowApp for Other {
     }
 }
 
-fn open(windows: &Windows, n: usize, counts: &Arc<Counts>, slow: Duration) {
+fn open(windows: &Windows, n: usize, counts: &Arc<Counts>, args: Args) {
     let builder = egui::ViewportBuilder::default().with_title(format!("other {n}"));
     let counts = Arc::clone(counts);
     windows.open(WindowKey::new(("other", n)), builder, move |_| {
         Box::new(Other {
             n,
             counts,
-            slow,
+            slow: args.slow,
             text: String::new(),
+            films: args.is_filmed,
         })
     });
 }
@@ -103,7 +112,7 @@ pub(crate) fn make(cx: &WindowCx<'_>, args: Args, counts: Arc<Counts>) -> Box<dy
         });
     }
     for n in 1..=args.windows {
-        open(&cx.windows, n, &counts, args.slow);
+        open(&cx.windows, n, &counts, args);
     }
     let (windows, opened) = (cx.windows.clone(), Arc::clone(&counts));
     std::thread::spawn(move || {
@@ -111,7 +120,7 @@ pub(crate) fn make(cx: &WindowCx<'_>, args: Args, counts: Arc<Counts>) -> Box<dy
         for line in std::io::stdin().lines().map_while(Result::ok) {
             let n = line.parse().unwrap_or(last + 1);
             last = last.max(n);
-            open(&windows, n, &opened, args.slow);
+            open(&windows, n, &opened, args);
         }
     });
     Box::new(Main {

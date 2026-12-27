@@ -1,15 +1,15 @@
 //! A main window and windows drawn inside its frame, all moving, that count their frames (PLT-24).
 //!
-//! `two_windows [--threads | --hosted | --eframe] [--immediate] [--windows N] [--main-rests] [--slow MS]`: `--threads`
+//! `two_windows [--threads | --hosted | --eframe] [--immediate] [--windows N] [--main-rests] [--slow MS] [--film]`: `--threads`
 //! runs on `ve_native::run_windows`, `--hosted` the same app inside eframe (`windows.rs`); in these the ui of the other
 //! windows takes `--slow` milliseconds and a line with a number opens that window (again); with `--shell` they show a
-//! `ve_app::Shell` instead (`shell.rs`). `--eframe` runs on `eframe::run_native`
+//! `ve_app::Shell` instead (`shell.rs`); with `--film` each films itself (`film.rs`). `--eframe` runs on `eframe::run_native`
 //! instead of `ve_native::run_native`; `--immediate` shows the other windows with egui's own
 //! `show_viewport_immediate`, as a library without `ve_native` does; with `--main-rests` only the other windows ask
 //! for frames and no thread sends. A line on stdin pops out one more window. A window told to close goes. Every 100 ms
 //! a line on stdout with the totals since the start: `ms` of time, passes of the main window's `ui` and of `logic`,
 //! passes of the `other` windows together, items a thread `sent` and the logic `took`, `keys` pressed in the other
-//! windows, characters `typed` into one of them, `cpu_ms` of the event loop's thread.
+//! windows, characters `typed` into one of them, frames `filmed` and those of them that are `wrong`, `cpu_ms` of the event loop's thread.
 //! `tests/it/main.rs` moves the windows to hidden workspaces and reads the lines.
 
 use std::sync::Arc;
@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
+mod film;
 mod shell;
 mod windows;
 
@@ -31,6 +32,8 @@ struct Counts {
     took: AtomicU64,
     keys: AtomicU64,
     typed: AtomicU64,
+    filmed: AtomicU64,
+    wrong: AtomicU64,
 }
 
 struct App {
@@ -117,7 +120,7 @@ fn cpu_ms() -> u64 {
 
 fn report(counts: &Counts, start: Instant) {
     println!(
-        "ms={} main={} logic={} other={} sent={} took={} keys={} typed={} cpu_ms={}",
+        "ms={} main={} logic={} other={} sent={} took={} keys={} typed={} filmed={} wrong={} cpu_ms={}",
         start.elapsed().as_millis(),
         counts.main.load(Relaxed),
         counts.logic.load(Relaxed),
@@ -126,6 +129,8 @@ fn report(counts: &Counts, start: Instant) {
         counts.took.load(Relaxed),
         counts.keys.load(Relaxed),
         counts.typed.load(Relaxed),
+        counts.filmed.load(Relaxed),
+        counts.wrong.load(Relaxed),
         cpu_ms(),
     );
 }
@@ -164,6 +169,7 @@ fn main() -> eframe::Result {
         let args = windows::Args {
             windows,
             main_rests,
+            is_filmed: args.iter().any(|a| a == "--film"),
             slow: Duration::from_millis(number("--slow").unwrap_or(0)),
         };
         let with_shell = std::env::args().any(|a| a == "--shell");

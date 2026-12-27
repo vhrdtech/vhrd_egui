@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_picture`: `reel` films a window: every frame it draws, blanked as a picture, none while it rests (PIC-6).
+- `ve_native`: a window with its own thread is filmed for under 2 ms a frame, except on OpenGL (PIC-6).
 - `TextEntry::wrapped` and `TextField::wrapped`: a long text goes on in the next line and the field grows (DEV-2).
 - **Breaking:** `ve_chart_ui`: `ChartView` and `ChartPainter` need the feature `view`, on by default; the wheel's readers do not (CHART-3).
 - `ve_chart`: `Axis::whole`, an axis of counts with ticks at whole values only (CHART-1).

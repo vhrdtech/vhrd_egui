@@ -261,6 +261,7 @@ impl<B: Bed> App<B> {
             logic: rate("logic"),
             other: rate("other"),
             took: rate("took"),
+            filmed: rate("filmed"),
             cpu_ms: rate("cpu_ms"),
         })
     }
@@ -287,6 +288,7 @@ struct Rates {
     logic: f64,
     other: f64,
     took: f64,
+    filmed: f64,
     cpu_ms: f64,
 }
 

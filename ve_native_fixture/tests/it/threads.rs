@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::time::Duration;
 
-use super::{App, Bed, LIVELY, PACED, Running, Sway, apart, has, missing, wait_for};
+use super::{App, Bed, LIVELY, PACED, Rates, Running, Sway, apart, has, missing, wait_for};
 
 /// Says what is missing and returns from the test.
 macro_rules! need {
@@ -65,6 +65,54 @@ fn a_window_resized_as_it_hides_does_not_block_opengl() {
             (LIVELY..PACED).contains(&r.main) && r.other > 1.0
         });
     }
+}
+
+/// Films a window at the display's rate through its painter, also while it changes its size and after it was hidden; how
+/// many frames were not whole.
+fn film(backend: &str) -> Option<f64> {
+    if let Some(what) = missing() {
+        println!("skipped: {what} missing");
+        return None;
+    }
+    let app = App::start_with(&["--threads", "--film"], backend);
+    let at_rate = |r: &Rates| {
+        (LIVELY..PACED).contains(&r.main)
+            && (LIVELY..PACED).contains(&r.other)
+            && r.filmed >= LIVELY
+    };
+    app.until("filmed", at_rate);
+    let sway = |command: &str| {
+        let (ok, text) = app.bed.msg(&[&format!("[title=\"^other 1$\"] {command}")]);
+        assert!(ok, "{command}: {text}");
+    };
+    sway("floating enable");
+    for round in 0..20 {
+        let filmed = app.total("filmed");
+        sway(&format!(
+            "resize set {} {}",
+            301 + 37 * round,
+            700 - 23 * round
+        ));
+        wait_for("a frame", || (app.total("filmed") > filmed).then_some(()));
+    }
+    app.until("filmed again", at_rate);
+    app.bed.send("other 1", 2);
+    app.until("hidden", |r| r.other == 0.0 && r.filmed == 0.0);
+    app.bed.send("other 1", 1);
+    app.until("filmed when back", at_rate);
+    Some(app.total("wrong"))
+}
+
+#[test]
+fn a_film_keeps_the_rate_on_opengl() {
+    // not whole ones: Mesa's software renderer can leave out tiles (PIC-6)
+    film("gl");
+}
+
+#[test]
+fn a_film_keeps_the_rate_and_whole_frames_on_vulkan() {
+    let wrong = film("vulkan");
+    assert!(wrong.is_none_or(|n| n == 0.0), "{wrong:?} are not whole");
 }
 
 /// A shell whose second OS window is slow: the main one keeps its rate, a widget opens beside the slow one there, and

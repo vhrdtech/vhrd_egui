@@ -27,6 +27,8 @@ use window::{Parts, ToWindow};
 
 mod pace;
 mod painter;
+mod pictures;
+mod ring;
 #[cfg(feature = "persistence")]
 mod store;
 mod window;
