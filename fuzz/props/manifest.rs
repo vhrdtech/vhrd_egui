@@ -1,17 +1,18 @@
 //! The manifest parser's fuzz property, shared by the fuzz target and the seed replay in ve_release's tests.
 //!
 //! Any bytes are a refusal or a manifest. A manifest writes and reads back as itself, and once signed by a key the
-//! app embeds, `check` accepts it with its own app, channel, serial and target, refuses it for another app and as a
-//! replay of a higher serial, and refuses the same bytes under a key the app does not hold.
+//! app embeds for its channel, `check` accepts it with its own app, channel, serial and target, refuses it for another app and as a
+//! replay of a higher serial, and refuses the same bytes under a key of the other channels or one the app does not hold.
 
 use std::sync::OnceLock;
 
 use minisign::{KeyAlgorithm, KeyPair};
-use ve_release::manifest::{Expect, Keys, Manifest, Refused, check};
+use ve_release::manifest::{Channel, Expect, Keys, Manifest, Refused, check};
 
-/// Throwaway keys made once per process: the trusted pair and a stranger.
+/// Throwaway keys made once per process: the trusted ones and a stranger.
 struct TestKeys {
     release: KeyPair,
+    nightly: KeyPair,
     stranger: KeyPair,
     keys: Keys,
 }
@@ -24,11 +25,13 @@ fn test_keys() -> &'static TestKeys {
             KeyPair::generate_unencrypted_keypair(KeyAlgorithm::Ed25519)
                 .expect("a throwaway key pair")
         };
-        let (release, backup, stranger) = (pair(), pair(), pair());
-        let keys =
-            Keys::new(&release.pk.to_base64(), &backup.pk.to_base64()).expect("two test keys");
+        let (release, backup, nightly, stranger) = (pair(), pair(), pair(), pair());
+        let keys = Keys::new(&release.pk.to_base64(), &backup.pk.to_base64())
+            .and_then(|k| k.with_nightly(&nightly.pk.to_base64()))
+            .expect("three test keys");
         TestKeys {
             release,
+            nightly,
             stranger,
             keys,
         }
@@ -54,6 +57,11 @@ pub fn manifest(data: &[u8]) {
     );
 
     let keys = test_keys();
+    let (its, foreign) = if manifest.channel == Channel::Nightly {
+        (&keys.nightly, &keys.release)
+    } else {
+        (&keys.release, &keys.nightly)
+    };
     let (target, entry) = manifest
         .targets
         .iter()
@@ -66,13 +74,13 @@ pub fn manifest(data: &[u8]) {
         target,
         download_max: entry.size,
     };
-    let verified = check(data, &sign(&keys.release, data), &keys.keys, &expect)
-        .expect("a signed manifest passes");
+    let verified =
+        check(data, &sign(its, data), &keys.keys, &expect).expect("a signed manifest passes");
     assert_eq!(verified.manifest(), &manifest);
     if let Some(higher) = manifest.serial.checked_add(1) {
         let replayed = check(
             data,
-            &sign(&keys.release, data),
+            &sign(its, data),
             &keys.keys,
             &Expect {
                 serial_seen: Some(higher),
@@ -91,7 +99,7 @@ pub fn manifest(data: &[u8]) {
     };
     let elsewhere = check(
         data,
-        &sign(&keys.release, data),
+        &sign(its, data),
         &keys.keys,
         &Expect {
             app: other_app,
@@ -102,9 +110,8 @@ pub fn manifest(data: &[u8]) {
         matches!(elsewhere, Err(Refused::App { .. })),
         "{elsewhere:?}"
     );
-    let stranger = check(data, &sign(&keys.stranger, data), &keys.keys, &expect);
-    assert!(
-        matches!(stranger, Err(Refused::Signature(_))),
-        "{stranger:?}"
-    );
+    for key in [foreign, &keys.stranger] {
+        let refused = check(data, &sign(key, data), &keys.keys, &expect);
+        assert!(matches!(refused, Err(Refused::Signature(_))), "{refused:?}");
+    }
 }

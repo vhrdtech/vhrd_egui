@@ -30,10 +30,11 @@ pub const NEW: &str = "0.28.0-ef34aa0";
 /// How long a test waits for a change of the view before it fails: far beyond any step, never part of an outcome.
 const PATIENCE: Duration = Duration::from_secs(60);
 
-/// The release key, the backup key and a key the app does not trust.
+/// The release key, the backup key, the nightly key and a key the app does not trust.
 pub struct TestKeys {
     pub release: KeyPair,
     pub backup: KeyPair,
+    pub nightly: KeyPair,
     pub stranger: KeyPair,
 }
 
@@ -46,12 +47,20 @@ impl TestKeys {
         Self {
             release: pair(),
             backup: pair(),
+            nightly: pair(),
             stranger: pair(),
         }
     }
 
     pub fn keys(&self) -> Keys {
         Keys::new(&self.release.pk.to_base64(), &self.backup.pk.to_base64()).expect("two test keys")
+    }
+
+    /// The keys of an app with a nightly channel.
+    pub fn with_nightly(&self) -> Keys {
+        self.keys()
+            .with_nightly(&self.nightly.pk.to_base64())
+            .expect("a third test key")
     }
 }
 
@@ -170,6 +179,25 @@ impl Fixture {
         );
         self.server
             .route(&payload_path(&manifest.version.to_string()), payload);
+    }
+
+    /// Publishes nightly `count` of 27 Dec 2026, signed by the nightly key; its version.
+    pub fn publish_nightly(&self, count: u64) -> String {
+        let version = format!("0.28.0-nightly.20261227.{count}");
+        let payload = archive(&version);
+        let serial = 202_612_270_000 + count;
+        let m = manifest(&self.server, Channel::Nightly, serial, &version, &payload);
+        self.publish(&m, &self.keys.nightly, Reply::Body(payload));
+        version
+    }
+
+    /// The updater's configuration of an app with a nightly channel, `running` running.
+    pub fn nightly_config(&self, running: &str) -> Config {
+        Config {
+            exe: self.layout.program(&id(running)),
+            keys: Some(self.keys.with_nightly()),
+            ..self.config()
+        }
     }
 
     /// Publishes release 0.28.0 on stable with serial 41, signed by the release key, with its payload.

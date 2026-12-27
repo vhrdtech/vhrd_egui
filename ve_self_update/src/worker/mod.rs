@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ve_release::layout::{Kept, Layout, LayoutError, ReleaseId, Source as From};
-use ve_release::manifest::{Verified, Version};
+use ve_release::manifest::{Channel, Keys, Nightly, Verified, Version};
 use ve_release::trial;
 use ve_release::view::{Fate, Line, Release, Running, UpdateState, View};
 
@@ -189,7 +189,7 @@ impl Worker {
             Instant::now(),
             settings.start_delay.duration(),
             settings.check_interval.duration(),
-            settings.mode != Mode::Off && source.keys.is_some(),
+            settings.mode != Mode::Off && keys_for(&source, settings.channel).is_some(),
         );
         let mut worker = Self {
             layout,
@@ -242,10 +242,7 @@ impl Worker {
             Ok(None) => {}
             Err(e) => self.problem = Some(e.to_string()),
         }
-        match Record::read(self.layout.root()) {
-            Ok(record) => self.record = record,
-            Err(e) => self.state = failed(&e),
-        }
+        self.read_record();
         self.reload();
         self.publish();
         while !self.shared.stop.load(Ordering::Relaxed) {
@@ -362,16 +359,21 @@ impl Worker {
         self.schedule.set(
             Instant::now(),
             self.settings.check_interval.duration(),
-            self.settings.mode != Mode::Off && self.source.keys.is_some(),
+            self.settings.mode != Mode::Off && self.keys().is_some(),
         );
         self.plan();
         let off = self.settings.mode == Mode::Off;
         let channel = self.settings.channel != before.channel;
-        if off || (channel && (self.checking.is_some() || self.found.is_some())) {
+        // to or from nightly nothing seen before counts, so the way there does not wait for the next check
+        let kind = channel && [before.channel, self.settings.channel].contains(&Channel::Nightly);
+        if off || kind || (channel && (self.checking.is_some() || self.found.is_some())) {
             self.let_go();
             self.found = None;
             self.then_download = false;
             self.state = UpdateState::Idle;
+            if kind {
+                self.read_record();
+            }
             match &mut self.checking {
                 Some(checking) => checking.stale = true,
                 None => self.check(false),
@@ -406,7 +408,7 @@ impl Worker {
 
     /// Starts a check, unless one or a download runs: the next one by itself is then an interval later.
     fn check(&mut self, manual: bool) {
-        let Some(keys) = self.source.keys.clone() else {
+        let Some(keys) = self.keys().cloned() else {
             return;
         };
         if self.settings.mode == Mode::Off {
@@ -456,6 +458,12 @@ impl Worker {
                 return;
             }
         };
+        if self.found.is_none()
+            && let Err(e) = self.move_to_kept()
+        {
+            self.state = failed(&e);
+            return;
+        }
         let Some(v) = &self.found else {
             // a newer release that is kept already is offered, not "up to date"
             self.state = match self.newest() {
@@ -482,7 +490,40 @@ impl Worker {
         }
     }
 
-    /// `v` when it is newer than the installed release, not kept already, and did not fail its trial here.
+    /// Reads what was seen on the channel; a failure shows as the check's state.
+    fn read_record(&mut self) {
+        match Record::read_of(self.layout.root(), self.settings.channel) {
+            Ok(record) => self.record = record,
+            Err(e) => {
+                self.record = Record::default();
+                self.state = failed(&e);
+            }
+        }
+    }
+
+    /// The keys, when the build has the channel chosen.
+    fn keys(&self) -> Option<&Keys> {
+        keys_for(&self.source, self.settings.channel)
+    }
+
+    /// Ends a person's move to or from nightly when the newest release there is kept already, so nothing is left to
+    /// download: under Download it is switched to, as a downloaded one is. Any other kept release waits.
+    fn move_to_kept(&mut self) -> Result<(), UpdateError> {
+        let Some((version, Fate::Ready(id))) = self.newest() else {
+            return Ok(());
+        };
+        let installed = self.installed.as_deref().and_then(|i| self.version_of(i));
+        let moves = installed.is_some_and(|i| is_nightly(&i) != is_nightly(&version));
+        if !moves || self.settings.mode != Mode::Download || self.choice.release.is_some() {
+            return Ok(());
+        }
+        let id = ReleaseId::new(&id).map_err(|bad| UpdateError::Layout(LayoutError::BadId(bad)))?;
+        let settled = self.settle(&id, true);
+        self.reload();
+        settled
+    }
+
+    /// `v` when it [supersedes] the installed release, is not kept already, and did not fail its trial here.
     fn offer(&self, v: Verified) -> Result<Option<Verified>, UpdateError> {
         let id = release_id(&v)?;
         if self.failed.contains(&id) || self.layout.release_dir(&id).exists() {
@@ -490,7 +531,7 @@ impl Worker {
         }
         let installed = self.installed.as_deref().unwrap_or(self.running.as_str());
         Ok(match self.version_of(installed) {
-            Some(version) if !v.is_newer_than(&version) => None,
+            Some(version) if !supersedes(&v.manifest().version, &version) => None,
             _ => Some(v),
         })
     }
@@ -513,7 +554,7 @@ impl Worker {
 
     /// A person asks for the download: it starts or goes on, after a check where none has found a release yet.
     fn download(&mut self) {
-        if self.source.keys.is_none() || self.settings.mode == Mode::Off {
+        if self.keys().is_none() || self.settings.mode == Mode::Off {
             return;
         }
         if self.choice.paused {
@@ -769,7 +810,8 @@ impl Worker {
         }
     }
 
-    /// Whether `id` is a published release at least as new as every one known here, the failed ones aside.
+    /// Whether `id` is a published release of the channel at least as new as every one known here, the failed ones
+    /// aside. A nightly is none of another channel, nor another release one of nightly: a switch to it holds.
     fn is_newest(&self, id: &ReleaseId) -> bool {
         let published = |k: &&Kept| {
             !matches!(&k.info, Ok(info) if info.source == From::Local)
@@ -783,6 +825,10 @@ impl Worker {
         else {
             return false;
         };
+        let nightly = self.settings.channel == Channel::Nightly;
+        if is_nightly(&version) != nightly {
+            return false;
+        }
         let seen = self
             .record
             .newest_seen
@@ -794,6 +840,7 @@ impl Worker {
                 .iter()
                 .filter(published)
                 .filter_map(|k| self.version_of(k.id.as_str()))
+                .filter(|v| is_nightly(v) == nightly)
                 .max_by(Version::cmp_precedence)
         });
         newest.is_none_or(|n| version.cmp_precedence(&n).is_ge())
@@ -849,6 +896,23 @@ impl Worker {
     fn plan(&mut self) {
         self.next_check_unix = self.schedule.wait(Instant::now()).map(in_unix);
     }
+}
+
+/// The keys of `source`, when its build has `channel`.
+fn keys_for(source: &Source, channel: Channel) -> Option<&Keys> {
+    source.keys.as_ref().filter(|keys| keys.has(channel))
+}
+
+/// Whether `version` is a nightly's.
+fn is_nightly(version: &Version) -> bool {
+    Nightly::is_named_by(version)
+}
+
+/// Whether the channel's newest release `new` replaces `installed`: a newer one does; and one of the other kind,
+/// nightly or not, whatever the order of their versions. The kinds differ only after a person chose another channel:
+/// nightly reads no other manifest, and no other channel reads its.
+fn supersedes(new: &Version, installed: &Version) -> bool {
+    is_nightly(new) != is_nightly(installed) || new.cmp_precedence(installed).is_gt()
 }
 
 /// A failed check's or download's state.

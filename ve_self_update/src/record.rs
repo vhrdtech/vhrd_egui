@@ -4,17 +4,24 @@
 //!   serials, and the beta channel reads the stable manifest too, so one serial for both would refuse one of them.
 //! - When the last check ended and the newest release it saw, for the update bar's menu.
 //!
+//! The nightly channel has such a file of its own, `ROOT/updates-nightly.json`: a release from before that channel
+//! refuses an `updates.json` that names it, and would show a nightly's version there as the newest release.
+//!
 //! Changed under `ROOT/updates.lock`, written by rename, so two instances of the app never lose a serial.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use ve_release::manifest::Channel;
 
-use crate::stored::Stored;
+use crate::stored::{RecordError, Stored};
 
 /// The record file.
 const RECORD: &str = "updates.json";
+
+/// The record file of the nightly channel.
+const NIGHTLY: &str = "updates-nightly.json";
 
 /// What the updater saw.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,7 +41,36 @@ impl Stored for Record {
     const FILE: &'static str = RECORD;
 }
 
+/// The [`Record`] of the nightly channel, in its own file.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(transparent)]
+struct NightlyRecord(Record);
+
+impl Stored for NightlyRecord {
+    const FILE: &'static str = NIGHTLY;
+}
+
 impl Record {
+    /// The record an app on `channel` keeps in the install at `root`.
+    pub(crate) fn read_of(root: &Path, channel: Channel) -> Result<Self, RecordError> {
+        match channel {
+            Channel::Stable | Channel::Beta => Self::read(root),
+            Channel::Nightly => NightlyRecord::read(root).map(|r| r.0),
+        }
+    }
+
+    /// Changes the record an app on `channel` keeps in the install at `root`.
+    pub(crate) fn update_of(
+        root: &Path,
+        channel: Channel,
+        change: impl FnOnce(&mut Self),
+    ) -> Result<Self, RecordError> {
+        match channel {
+            Channel::Stable | Channel::Beta => Self::update(root, change),
+            Channel::Nightly => NightlyRecord::update(root, |r| change(&mut r.0)).map(|r| r.0),
+        }
+    }
+
     /// Records the serial of a manifest of `channel` that passed its check; a lower one leaves the record as is.
     pub(crate) fn saw(&mut self, channel: Channel, serial: u64) {
         let seen = self.serials.entry(channel).or_insert(serial);
@@ -47,7 +83,6 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::stored::RecordError;
 
     #[test]
     fn serials_only_rise_per_channel_and_survive_a_new_read() {
@@ -73,6 +108,32 @@ mod tests {
             "a lower one is no change"
         );
         assert_eq!(r.serials.get(&Channel::Beta), Some(&8));
+    }
+
+    /// Releases from before the nightly channel read `updates.json` and know two channel names.
+    #[test]
+    fn a_nightly_leaves_the_record_of_the_other_channels_as_it_is() {
+        let root = tempfile::tempdir().expect("a scratch root");
+        Record::update_of(root.path(), Channel::Beta, |r| r.saw(Channel::Beta, 7))
+            .expect("written");
+        let before = fs::read(root.path().join(RECORD)).expect("the record");
+        Record::update_of(root.path(), Channel::Nightly, |r| {
+            r.saw(Channel::Nightly, 202_612_270_001);
+            r.newest_seen = Some("0.28.0-nightly.20261227.1".to_owned());
+        })
+        .expect("written");
+        assert_eq!(
+            fs::read(root.path().join(RECORD)).expect("the record"),
+            before
+        );
+        let nightly = Record::read_of(root.path(), Channel::Nightly).expect("read");
+        assert_eq!(
+            nightly.serials,
+            BTreeMap::from([(Channel::Nightly, 202_612_270_001)])
+        );
+        let beta = Record::read_of(root.path(), Channel::Beta).expect("read");
+        assert_eq!(beta.serials, BTreeMap::from([(Channel::Beta, 7)]));
+        assert_eq!(beta.newest_seen, None);
     }
 
     #[test]

@@ -64,7 +64,8 @@ pub struct Settings {
     /// What the updater does on its own: `download` (check, download and verify, then offer Restart), `notify`
     /// (check and show; download on click) or `off`
     pub mode: Mode,
-    /// The release channel: `stable`, or `beta`, which offers the newer of the latest beta and stable release
+    /// The release channel: `stable`; `beta`, which offers the newer of the latest beta and stable release; or
+    /// `nightly`, the newest work, in a build that has that channel
     pub channel: Channel,
     /// Hours between checks, after the first one at the start
     pub check_interval: Hours,

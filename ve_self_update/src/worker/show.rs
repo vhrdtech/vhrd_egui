@@ -5,11 +5,15 @@ use ve_release::layout::{Kept, ReleaseId, State};
 use ve_release::manifest::Version;
 use ve_release::view::{Fate, Newest, Release, Running, Tone, Updates, View};
 
-use super::{Worker, unix};
+use super::{Worker, supersedes, unix};
 use crate::settings::Mode;
 
 /// Why a build without release keys never checks, as the bar's menu says.
 const NO_KEYS: &str = "This build carries no release keys, so it cannot check for updates.";
+
+/// Why a build without the nightly key never checks on that channel.
+const NO_NIGHTLY: &str =
+    "This build has no nightly channel: choose another channel to get updates.";
 
 impl Worker {
     /// Shows the updater as it stands.
@@ -38,27 +42,35 @@ impl Worker {
                     fate,
                 }),
                 held: self.choice.release.clone(),
-                check: match (&self.source.keys, self.settings.mode) {
-                    (None, _) => Err(NO_KEYS.to_owned()),
+                check: match (self.keys(), self.settings.mode) {
+                    (None, _) => Err(self.why_no_keys().to_owned()),
                     (Some(_), Mode::Off) => Err(
                         "Updates are off: set updates.mode in the settings to check.".to_owned(),
                     ),
                     (Some(_), Mode::Download | Mode::Notify) => Ok(()),
                 },
-                about: match self.source.keys {
-                    None => NO_KEYS.to_owned(),
+                about: match self.keys() {
+                    None => self.why_no_keys().to_owned(),
                     Some(_) => self.settings.about(),
                 },
             }),
         }
     }
 
-    /// The newest release seen, while it is newer than the installed one, and what happens to it.
+    /// Why the channel has no keys.
+    fn why_no_keys(&self) -> &'static str {
+        match self.source.keys {
+            None => NO_KEYS,
+            Some(_) => NO_NIGHTLY,
+        }
+    }
+
+    /// The newest release seen, while it [supersedes] the installed one, and what happens to it.
     pub(super) fn newest(&self) -> Option<(Version, Fate)> {
         let seen = self.record.newest_seen.as_deref()?;
         let version = Version::parse(seen).ok()?;
         let installed = self.version_of(self.installed.as_deref()?)?;
-        if version.cmp_precedence(&installed).is_le() {
+        if !supersedes(&version, &installed) {
             return None;
         }
         let kept = self.kept.iter().find(

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "app": "scopewright",
+  "channel": "nightly",
+  "serial": 202612270001,
+  "version": "0.28.0-nightly.20261227.1",
+  "commit": "ef34aa0",
+  "published": "2026-12-27T21:17:00Z",
+  "notes_url": "https://example.org/notes",
+  "targets": {
+    "x86_64-unknown-linux-gnu": {
+      "url": "https://example.org/app.tar.gz",
+      "size": 24,
+      "sha256": "abababababababababababababababababababababababababababababababab"
+    }
+  }
+}

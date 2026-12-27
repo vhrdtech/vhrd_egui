@@ -1,0 +1,249 @@
+//! The nightly channel: a person's choice of the channel moves the install there and back whatever the order of the
+//! versions, no update ever does, and a manifest signed with another channel's key changes nothing.
+
+use std::fs;
+
+use minisign::KeyPair;
+use ve_release::manifest::Channel;
+use ve_release::trial;
+use ve_release::view::{Releases, UpdateState};
+use ve_self_update::{Mode, Settings};
+
+use crate::server::Reply;
+use crate::support::{Fixture, NEW, RUNNING, Watched, archive, id, manifest, settings};
+use crate::{check_and_wait, failed, state};
+
+const FIRST: &str = "0.28.0-nightly.20261227.1-ef34aa0";
+const SECOND: &str = "0.28.0-nightly.20261227.2-ef34aa0";
+const BETA: &str = "0.28.0-beta.3-ef34aa0";
+
+fn on(channel: Channel, mode: Mode) -> Settings {
+    Settings {
+        channel,
+        ..settings(mode, false)
+    }
+}
+
+/// Publishes a beta that semver orders below the nightlies of the fixture.
+fn publish_beta(f: &Fixture) {
+    publish_beta_as(f, 3, 5);
+}
+
+fn publish_beta_as(f: &Fixture, beta: u64, serial: u64) {
+    let version = format!("0.28.0-beta.{beta}");
+    let payload = archive(&version);
+    let m = manifest(&f.server, Channel::Beta, serial, &version, &payload);
+    f.publish(&m, &f.keys.release, Reply::Body(payload));
+}
+
+/// An install whose running release is the first nightly, which proved itself.
+fn on_nightly() -> Fixture {
+    let f = Fixture::new();
+    let nightly = f.add_release("0.28.0-nightly.20261227.1", "ef34aa0");
+    f.layout.switch(&nightly).expect("installed");
+    trial::mark_good(&f.layout, &nightly).expect("proved itself");
+    f
+}
+
+fn installed(w: &Watched, release: &str) {
+    w.until(release, |v| v.installed.as_deref() == Some(release));
+}
+
+#[test]
+fn the_choice_of_a_channel_moves_the_install_to_nightly_and_back() {
+    let f = Fixture::new();
+    f.publish_nightly(1);
+    publish_beta(&f);
+    let w = Watched::start(f.nightly_config(RUNNING), on(Channel::Beta, Mode::Download));
+    w.releases.check();
+    installed(&w, BETA);
+    assert_eq!(
+        f.server.hits("/nightly.json"),
+        0,
+        "beta asks for no nightly"
+    );
+
+    // no check by hand: the choice is enough
+    w.releases
+        .set_settings(on(Channel::Nightly, Mode::Download));
+    installed(&w, FIRST);
+
+    // the beta is older than the nightly and kept already: it is switched to without a download
+    w.releases.set_settings(on(Channel::Beta, Mode::Download));
+    installed(&w, BETA);
+}
+
+#[test]
+fn the_way_back_downloads_a_release_that_is_not_kept() {
+    let f = on_nightly();
+    publish_beta(&f);
+    let w = Watched::start(
+        f.nightly_config(FIRST),
+        on(Channel::Nightly, Mode::Download),
+    );
+    w.releases.set_settings(on(Channel::Beta, Mode::Download));
+    installed(&w, BETA);
+}
+
+/// The way back takes a release older than the installed one, but no manifest older than the last one seen there.
+#[test]
+fn the_way_back_refuses_a_manifest_older_than_the_last_one_seen_on_that_channel() {
+    let f = Fixture::new();
+    publish_beta_as(&f, 3, 5);
+    f.publish_nightly(1);
+    let w = Watched::start(f.nightly_config(RUNNING), on(Channel::Beta, Mode::Notify));
+    let v = check_and_wait(&w);
+    assert!(
+        matches!(state(&v), Some(UpdateState::Available { .. })),
+        "{v:#?}"
+    );
+    w.releases
+        .set_settings(on(Channel::Nightly, Mode::Download));
+    installed(&w, FIRST);
+
+    publish_beta_as(&f, 2, 4);
+    w.releases.set_settings(on(Channel::Beta, Mode::Download));
+    let v = w.until("the refusal", |v| failed(v).is_some());
+    let why = failed(&v).expect("a refused manifest");
+    assert!(why.contains("beta manifest was refused"), "{why}");
+    assert_eq!(v.installed.as_deref(), Some(FIRST));
+}
+
+#[test]
+fn an_update_on_nightly_goes_to_the_next_nightly_and_never_to_a_newer_release_of_another_channel() {
+    let f = on_nightly();
+    f.publish_new();
+    publish_beta(&f);
+    f.publish_nightly(1);
+    let w = Watched::start(
+        f.nightly_config(FIRST),
+        on(Channel::Nightly, Mode::Download),
+    );
+    let v = check_and_wait(&w);
+    assert_eq!(state(&v), Some(&UpdateState::UpToDate { manual: true }));
+
+    f.publish_nightly(2);
+    w.releases.check();
+    installed(&w, SECOND);
+    assert_eq!(f.server.hits("/stable.json"), 0);
+    assert_eq!(f.server.hits("/beta.json"), 0);
+}
+
+#[test]
+fn a_nightly_that_a_person_switched_to_holds_on_another_channel() {
+    let f = Fixture::new();
+    f.add_release("0.28.0-nightly.20261227.1", "ef34aa0");
+    f.publish_new();
+    let w = Watched::start(
+        f.nightly_config(RUNNING),
+        on(Channel::Stable, Mode::Download),
+    );
+    w.until("the updater to read the install", |v| v.updates.is_some());
+    w.releases.switch(FIRST);
+    installed(&w, FIRST);
+    w.releases.check();
+    let v = w.until("the stable release kept", |v| {
+        v.releases.iter().any(|r| r.id == NEW)
+    });
+    assert_eq!(v.installed.as_deref(), Some(FIRST), "{v:#?}");
+    assert_eq!(
+        v.updates.as_ref().and_then(|u| u.held.as_deref()),
+        Some(FIRST)
+    );
+}
+
+/// Publishes a manifest of `says` in the place of the channel `asked`, signed by `key`.
+fn misplace(f: &Fixture, says: Channel, asked: Channel, key: &KeyPair) {
+    let (serial, version) = match says {
+        Channel::Nightly => (202_612_270_009, "0.29.0-nightly.20261227.9"),
+        Channel::Stable | Channel::Beta => (900, "0.29.0"),
+    };
+    let payload = archive(version);
+    let m = manifest(&f.server, says, serial, version, &payload);
+    f.publish(&m, key, Reply::Body(payload));
+    let json = m.to_json().expect("a manifest").into_bytes();
+    let path = format!("/{}.json", asked.name());
+    f.server.route(
+        &format!("{path}.minisig"),
+        Reply::Body(crate::support::sign(key, &json)),
+    );
+    f.server.route(&path, Reply::Body(json));
+}
+
+#[test]
+fn a_manifest_of_another_key_or_channel_changes_nothing() {
+    let f = Fixture::new();
+    let (nightly, release, backup) = (&f.keys.nightly, &f.keys.release, &f.keys.backup);
+    let cases = [
+        (Channel::Stable, Channel::Stable, nightly),
+        (Channel::Beta, Channel::Beta, nightly),
+        (Channel::Nightly, Channel::Stable, nightly),
+        (Channel::Nightly, Channel::Stable, release),
+        (Channel::Nightly, Channel::Nightly, release),
+        (Channel::Nightly, Channel::Nightly, backup),
+        (Channel::Stable, Channel::Nightly, nightly),
+        (Channel::Beta, Channel::Nightly, nightly),
+        (Channel::Beta, Channel::Nightly, release),
+    ];
+    let before = f.snapshot();
+    for (says, asked, key) in cases {
+        misplace(&f, says, asked, key);
+        let w = Watched::start(f.nightly_config(RUNNING), on(asked, Mode::Download));
+        let v = check_and_wait(&w);
+        let why = failed(&v).unwrap_or_else(|| panic!("{says} for {asked}: {v:#?}"));
+        assert!(why.contains("manifest was refused"), "{why}");
+        assert_eq!(f.snapshot(), before, "{says} for {asked}");
+    }
+}
+
+#[test]
+fn an_older_nightly_manifest_is_refused_after_a_newer_one() {
+    let f = Fixture::new();
+    f.publish_nightly(2);
+    let config = || f.nightly_config(RUNNING);
+    let w = Watched::start(config(), on(Channel::Nightly, Mode::Notify));
+    check_and_wait(&w);
+    drop(w);
+    assert!(
+        !f.root.path().join("updates.json").exists(),
+        "a release from before the channel would refuse to update"
+    );
+    f.publish_nightly(1);
+    let w = Watched::start(config(), on(Channel::Nightly, Mode::Notify));
+    let v = check_and_wait(&w);
+    let why = failed(&v).expect("a refused manifest");
+    assert!(why.contains("nightly manifest was refused"), "{why}");
+}
+
+#[test]
+fn a_build_without_the_nightly_key_says_so_and_asks_for_nothing() {
+    let f = Fixture::new();
+    f.publish_nightly(1);
+    let w = Watched::start(f.config(), on(Channel::Nightly, Mode::Download));
+    let v = w.until("the updater to read the install", |v| v.updates.is_some());
+    let why = "This build has no nightly channel: choose another channel to get updates.";
+    let updates = v.updates.as_ref().expect("the updates");
+    assert_eq!(updates.check, Err(why.to_owned()));
+    assert_eq!(updates.about, why);
+    w.releases.check();
+    w.releases.download();
+    // the updater takes its commands in order: once it moved to stable, the two before are done
+    f.publish_new();
+    w.releases.set_settings(on(Channel::Stable, Mode::Download));
+    installed(&w, NEW);
+    assert_eq!(f.server.hits("/nightly.json"), 0);
+}
+
+#[test]
+fn the_nightly_record_is_its_own_file() {
+    let f = Fixture::new();
+    let nightly = f.publish_nightly(1);
+    let w = Watched::start(
+        f.nightly_config(RUNNING),
+        on(Channel::Nightly, Mode::Notify),
+    );
+    check_and_wait(&w);
+    let kept = fs::read_to_string(f.root.path().join("updates-nightly.json")).expect("the record");
+    assert!(kept.contains(&nightly), "{kept}");
+    assert_eq!(f.layout.state().expect("state").current, Some(id(RUNNING)));
+}

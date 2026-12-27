@@ -49,7 +49,7 @@ use minisign::SecretKey;
 use vc_prompt::{Person, PromptError, Terminal};
 use vc_steps::Step;
 use ve_release::manifest::{
-    Bytes, Channel, Expect, Manifest, Refused, Sha256Digest, Version, check,
+    Bytes, Channel, Expect, Manifest, Nightly, Refused, Sha256Digest, Version, check,
 };
 
 use self::args::EndArgs;
@@ -740,6 +740,10 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), SignError> {
 impl fmt::Display for SignError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Version(v) if Nightly::is_named_by(v) => write!(
+                f,
+                "{v} is a nightly: its workflow signs it with the nightly key, not a person"
+            ),
             Self::Version(v) => write!(f, "{v} is neither a stable nor a -beta.N version"),
             Self::Secret(e) => e.fmt(f),
             Self::Person(e @ PromptError::NoTerminal) => write!(
@@ -810,6 +814,7 @@ mod tests {
             "0.28.0-beta",
             "0.28.0-beta.x",
             "0.28.0-beta.1.2",
+            "0.28.0-nightly.20261227.1",
         ] {
             assert!(
                 matches!(channel_of(&v(other)), Err(SignError::Version(_))),

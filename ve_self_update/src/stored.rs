@@ -16,7 +16,7 @@ const LOCK: &str = "updates.lock";
 /// The largest file read; each takes a few hundred bytes.
 const STORED_BYTES_MAX: u64 = 16 << 10;
 
-/// Why one of the updater's own files, `updates.json` or `choice.json`, could not be read or written.
+/// Why one of the updater's own files, such as `updates.json` or `choice.json`, could not be read or written.
 #[derive(Debug)]
 pub enum RecordError {
     /// The file could not be read or locked.

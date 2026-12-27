@@ -26,7 +26,8 @@ pub(crate) struct ManifestArgs {
     /// The git commit the release was built from, 7 to 64 lowercase hex digits
     #[arg(long)]
     commit: String,
-    /// Raised by one with every manifest signed for the channel
+    /// Raised by one with every manifest signed for the channel; a nightly's is YYYYMMDDNNNN, the day and count of its
+    /// version
     #[arg(long)]
     serial: u64,
     /// Every target's URL is this, "/" and its file's name
@@ -53,6 +54,7 @@ pub(crate) struct ManifestArgs {
 enum ChannelArg {
     Stable,
     Beta,
+    Nightly,
 }
 
 impl From<ChannelArg> for Channel {
@@ -60,6 +62,7 @@ impl From<ChannelArg> for Channel {
         match channel {
             ChannelArg::Stable => Self::Stable,
             ChannelArg::Beta => Self::Beta,
+            ChannelArg::Nightly => Self::Nightly,
         }
     }
 }

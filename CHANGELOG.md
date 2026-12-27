@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- **Breaking:** `ve_release`: new variant `Channel::Nightly` with a key of its own, `Keys::with_nightly`; apps without that key keep two channels (CHR-73).
+- `ve_self_update`: choosing or leaving the nightly channel moves the install at once; no update ever does (CHR-73).
+- `ve-release manifest --channel nightly` writes the manifest of a nightly, version `X.Y.Z-nightly.YYYYMMDD.N` (CHR-73).
 - `ve_device`: `BoardPart::shape` gives a part its real outline, `pin` and `first_pin` place pins anywhere (DEV-3).
 - `ve_device`: `Board::cutout` shows what is cut out of a board (DEV-3).
 - `ve_picture`: `reel` films a window: every frame it draws, blanked as a picture, none while it rests (PIC-6).

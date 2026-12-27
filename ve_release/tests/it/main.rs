@@ -5,6 +5,7 @@ mod archives;
 mod install;
 mod layout;
 mod manifest;
+mod nightly;
 mod seeds;
 mod support;
 mod unpack;

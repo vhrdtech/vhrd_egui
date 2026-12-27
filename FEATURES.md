@@ -3838,6 +3838,24 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     `worker/show.rs`), `ve_release/src/view.rs` (`Newest`, `Fate`, `Line`), `Layout::switch_if`,
     `ve_update/src/progress.rs`. Tests: `ve_self_update/tests/it/choice.rs` and `resume.rs` on the loopback fixture,
     `ve_update/tests/it/progress.rs` (snapshots `update_menu_*`), unit tests per module.
+- ✅ **CHR-73 nightly-channel**: a third release channel with a key of its own, for an app that embeds that key. On
+  CHR-47 and CHR-51.
+  - Key: `Keys::with_nightly` gives the app the channel. The channel asked for picks the key: the nightly key counts
+    for nightly alone, the release and the backup key never do there. A nightly key equal to one of them is refused.
+    An app without it has no such channel (`Keys::has`), asks for no manifest there and says so.
+  - Version: `X.Y.Z-nightly.YYYYMMDD.N`, read by `Nightly::of`; the manifest's serial must be the one that follows
+    from it (`Nightly::serial`). A stable or beta manifest with a nightly version is refused.
+  - `Channel::manifests`: nightly reads only `nightly.json`, stable and beta never read it, so no update changes the
+    channel.
+  - A person's choice of the channel moves the install to or from nightly at once, also to a release that semver
+    orders lower, and to a kept one without a download. A manifest older than the last one seen on that channel
+    stays refused. A switch to a kept release of the other kind holds.
+  - What was seen on nightly sits in `ROOT/updates-nightly.json`: older releases refuse an `updates.json` that names
+    the channel.
+  - `ve-release manifest --channel nightly` writes one; `ve-release sign` refuses a nightly, its build service signs it.
+  - Code: `ve_release/src/manifest/` (`nightly.rs`, `keys.rs`, `mod.rs`), `ve_self_update/src/` (`record.rs`,
+    `worker/`). Tests: `ve_release/tests/it/nightly.rs` (each key against each manifest and channel),
+    `ve_self_update/tests/it/nightly.rs`, `ve_update/tests/it/badge.rs`, the property in `fuzz/props/manifest.rs`.
 - ✅ **CHR-72 state-by-part**: a saved state is read down to the single field; what does not read falls back alone.
   - `ve_shell::saved::read` tries each field, map entry and list element. It returns the value, what did not read
     (`Unread`) and what to save beside it (`Carried`): fields this build does not know, and old values with what stands in

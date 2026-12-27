@@ -12,10 +12,11 @@ pub const TARGET: &str = "x86_64-unknown-linux-gnu";
 /// The payload the sample manifests describe.
 pub const PAYLOAD: &[u8] = b"a release folder, packed";
 
-/// A release key, a backup key and a key the app does not trust.
+/// A release key, a backup key, a nightly key and a key the app does not trust.
 pub struct TestKeys {
     pub release: KeyPair,
     pub backup: KeyPair,
+    pub nightly: KeyPair,
     pub stranger: KeyPair,
 }
 
@@ -24,6 +25,7 @@ impl TestKeys {
         Self {
             release: pair(KeyAlgorithm::Ed25519),
             backup: pair(KeyAlgorithm::Ed25519),
+            nightly: pair(KeyAlgorithm::Ed25519),
             stranger: pair(KeyAlgorithm::Ed25519),
         }
     }
@@ -31,6 +33,13 @@ impl TestKeys {
     /// The release and backup keys as an app embeds them.
     pub fn keys(&self) -> Keys {
         Keys::new(&self.release.pk.to_base64(), &self.backup.pk.to_base64()).expect("two test keys")
+    }
+
+    /// The keys of an app with a nightly channel.
+    pub fn with_nightly(&self) -> Keys {
+        self.keys()
+            .with_nightly(&self.nightly.pk.to_base64())
+            .expect("a third test key")
     }
 }
 

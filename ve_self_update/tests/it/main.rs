@@ -3,6 +3,7 @@
 //! oversized or altered body and a replay leave the running release untouched.
 
 mod choice;
+mod nightly;
 mod resume;
 mod server;
 mod support;

@@ -19,6 +19,9 @@
 //!   server that gives no exact rest, or bytes that do not add up, begin it again.
 //! - **A person's choice wins:** a switch to an older release is kept in `ROOT/choice.json`; newer releases are then
 //!   added and offered, never switched to, until the person switches to the newest or follows updates again.
+//! - **Nightly:** an app that embeds a nightly key has a third channel, whose updates are nightlies only. A person's
+//!   choice of the channel moves the install there or back, also to a release that semver orders lower; no update
+//!   does. What was seen there is kept in `ROOT/updates-nightly.json`.
 //! - **Never in the way:** every file and network step runs on the updater's threads, with connect, manifest and
 //!   stall timeouts. The UI reads the last [`View`](ve_release::view::View) and sends commands without waiting.
 //!   Nothing of a failed check or download changes what runs or what is installed.

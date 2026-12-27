@@ -12,10 +12,12 @@
 //!
 //! [`check`] accepts it only when, in this order:
 //!
-//! 1. Both files are within [`MANIFEST_MAX`] and [`SIGNATURE_MAX`], and one of the app's two [`Keys`] made the
-//!    signature over the manifest's exact bytes.
+//! 1. Both files are within [`MANIFEST_MAX`] and [`SIGNATURE_MAX`], and a key the app trusts for the channel asked
+//!    for made the signature over the manifest's exact bytes: the release or the backup key for stable and beta, the
+//!    nightly key alone for nightly ([`Keys`]).
 //! 2. It is [`SCHEMA`] 1 and well formed: a semver version, a hex commit, at least one target, each with a URL, a
-//!    size above zero and a SHA-256.
+//!    size above zero and a SHA-256. A nightly has a [`Nightly`] version and that version's serial; no other channel
+//!    carries a nightly version.
 //! 3. It is for this app and the channel asked for. One key may sign the releases of several apps, so a manifest of
 //!    another app, signed as well, cannot install that app's payload here.
 //! 4. Its serial is no lower than the last one the app saw on that channel, so an older manifest replayed by a
@@ -48,6 +50,7 @@
 //! ```
 
 mod keys;
+mod nightly;
 mod payload;
 
 use std::cmp::Ordering;
@@ -57,6 +60,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 pub use keys::{KeyError, Keys, SignatureError, Signer};
+pub use nightly::Nightly;
 pub use payload::{Bytes, DigestParseError, PayloadCheck, PayloadError, Sha256Digest};
 /// A release's version, as `semver` reads it.
 pub use semver::Version;
@@ -82,6 +86,9 @@ pub enum Channel {
     Stable,
     /// Pre-releases (`X.Y.Z-beta.N`) cut ahead of the next stable release.
     Beta,
+    /// The newest work, built each night (`X.Y.Z-nightly.YYYYMMDD.N`) and signed by the build service with a key of
+    /// its own. Only an app that embeds that key ([`Keys::with_nightly`]) has this channel.
+    Nightly,
 }
 
 /// A release manifest of schema 1: the newest release of a channel and its payload per target.
@@ -229,6 +236,11 @@ pub enum Invalid {
     App,
     /// The commit is not 7 to 64 lowercase hex digits.
     Commit,
+    /// The version is not one of the manifest's channel: a nightly's is `X.Y.Z-nightly.YYYYMMDD.N`, and no other
+    /// channel carries a nightly version.
+    Version(Channel),
+    /// A nightly's serial is not the one that follows from its version ([`Nightly::serial`]).
+    NightlySerial,
     /// The manifest lists no target.
     NoTargets,
     /// A target triple is empty or holds a character other than ASCII letters, digits, `_`, `-` and `.`.
@@ -271,7 +283,7 @@ pub fn check(
     within(File::Signature, signature, SIGNATURE_MAX)?;
     within(File::Manifest, manifest, MANIFEST_MAX)?;
     let signer = keys
-        .verify(manifest, signature)
+        .verify(manifest, signature, expect.channel)
         .map_err(Refused::Signature)?;
     let manifest = Manifest::parse(manifest)?;
     if manifest.app != expect.app {
@@ -338,12 +350,14 @@ fn within(file: File, bytes: &[u8], max: Bytes) -> Result<(), Refused> {
 }
 
 impl Channel {
-    /// The manifests an app on this channel reads, its own first: beta reads stable too.
+    /// The manifests an app on this channel reads, its own first: beta reads stable too. Nightly reads only its own, so
+    /// no update moves an app off the channel its user chose.
     #[must_use]
     pub fn manifests(self) -> &'static [Channel] {
         match self {
             Self::Stable => &[Self::Stable],
             Self::Beta => &[Self::Beta, Self::Stable],
+            Self::Nightly => &[Self::Nightly],
         }
     }
 
@@ -353,6 +367,7 @@ impl Channel {
         match self {
             Self::Stable => "stable",
             Self::Beta => "beta",
+            Self::Nightly => "nightly",
         }
     }
 }
@@ -404,6 +419,14 @@ impl Manifest {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
         if !(7..=64).contains(&self.commit.len()) || !commit_hex {
             return Err(Invalid::Commit);
+        }
+        if self.channel == Channel::Nightly {
+            let nightly = Nightly::of(&self.version).ok_or(Invalid::Version(Channel::Nightly))?;
+            if self.serial != nightly.serial() {
+                return Err(Invalid::NightlySerial);
+            }
+        } else if Nightly::is_named_by(&self.version) {
+            return Err(Invalid::Version(self.channel));
         }
         if self.notes_url.as_deref().is_some_and(|url| !url_ok(url)) {
             return Err(Invalid::NotesUrl);
@@ -487,6 +510,18 @@ impl fmt::Display for Invalid {
         match self {
             Self::App => f.write_str("the app's name is not a lowercase name"),
             Self::Commit => f.write_str("the commit is not 7 to 64 lowercase hex digits"),
+            Self::Version(Channel::Nightly) => {
+                f.write_str("the version is not X.Y.Z-nightly.YYYYMMDD.N, as a nightly's is")
+            }
+            Self::Version(channel) => {
+                write!(
+                    f,
+                    "a manifest of the {channel} channel names a nightly version"
+                )
+            }
+            Self::NightlySerial => {
+                f.write_str("the nightly's serial does not follow from its version")
+            }
             Self::NoTargets => f.write_str("the manifest lists no target"),
             Self::TargetName(name) => write!(f, "the target name {name:?} is not a target triple"),
             Self::Url(name) => write!(f, "the URL of {name} is not a URL"),

@@ -113,6 +113,17 @@ fn the_badge_shows_the_channel_and_nothing_beside_when_current() {
 }
 
 #[test]
+fn the_badge_names_the_nightly_channel() {
+    let mut results = SnapshotResults::new();
+    let f = fake(with_channel(
+        checking(UpdateState::Idle, 2 * HOUR),
+        Channel::Nightly,
+    ));
+    let mut h = harness(&f, &Relaunch::new(), &quiet());
+    row(&mut h, "nightly", &mut results);
+}
+
+#[test]
 fn a_newer_install_marks_the_badge_and_restart_relaunches() {
     let mut results = SnapshotResults::new();
     let f = fake(view("b", "c"));

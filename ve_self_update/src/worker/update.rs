@@ -21,7 +21,7 @@ use crate::fetch::{DownloadError, Fetch, FetchError};
 use crate::managed::Source;
 use crate::record::Record;
 use crate::settings::Settings;
-use crate::stored::{RecordError, Stored};
+use crate::stored::RecordError;
 
 /// The longest a download that moves goes without telling the worker.
 const TELL_EVERY: Duration = Duration::from_secs(1);
@@ -107,9 +107,10 @@ impl Work {
     fn find(&self, keys: &Keys) -> Result<Found, UpdateError> {
         let fetch = Fetch::new(&self.settings);
         let root = self.layout.root();
-        let record = Record::read(root).map_err(UpdateError::Record)?;
+        let its = self.settings.channel;
+        let record = Record::read_of(root, its).map_err(UpdateError::Record)?;
         let mut verified = Vec::new();
-        for &channel in self.settings.channel.manifests() {
+        for &channel in its.manifests() {
             let url = format!(
                 "{}/{}.json",
                 self.source.manifests_url.trim_end_matches('/'),
@@ -137,7 +138,7 @@ impl Work {
         }
         let newest = manifest::newest(verified.iter().cloned());
         let newest_seen = newest.as_ref().map(|v| v.manifest().version.to_string());
-        let record = Record::update(root, |r| {
+        let record = Record::update_of(root, its, |r| {
             for v in &verified {
                 r.saw(v.manifest().channel, v.manifest().serial);
             }
