@@ -12,6 +12,7 @@ use ve_picture::{Picture, PictureError, Place, Shot, What, Why};
 mod beside;
 mod drawing;
 mod outline;
+mod owner;
 mod reel;
 mod windows;
 

@@ -4463,6 +4463,15 @@ one.
   - Code: `ve_picture/src/reel.rs`, `ve_native/src/windows/threads/{pictures,ring}.rs`. Tests:
     `ve_picture/tests/ui/reel.rs`, `ve_native_fixture/tests/it/threads.rs` with a real window;
     `ve_native/examples/reel_cost.rs` measures.
+- ✅ **PIC-7 float-owner**: what floats on a picture, each with the tile that drew it.
+  - An app that may not show every tile covers what those floated beyond themselves: a link card, a menu, a tooltip.
+  - `FloatsOf::begin` and `end` go around what a tile draws; `ve_frame` calls them for every frame. A layer whose widgets
+    all came in between is of that tile's `Place::root`.
+  - `Shot::floats` gives layer, rectangle and owner in every frame between asking and the pixels. No owner: the app's own
+    windows and notices, and a layer that several draw on.
+  - Missing: what is only painted on a layer without an area, as a splitter's grip or the readout of `ve_dash`'s
+    sparkline, is not listed. egui does not tell which such layers there are.
+  - Code: `ve_picture/src/owner.rs`. Tests: `{ve_picture/tests/ui/owner,ve_app/tests/ui/pictures}.rs`.
 
 ## OS facts (`OS`)
 

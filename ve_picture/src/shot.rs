@@ -7,6 +7,7 @@ use egui::{ColorImage, Context, Id, LayerId, Rect, ViewportId};
 
 use crate::Blank;
 use crate::blank::{self, Grounds, Marked, Sheet};
+use crate::owner::Owners;
 
 /// The most widgets a [`Shot`] names; the rest is counted ([`crate::Picture::left_out`]).
 pub const PARTS_MAX: usize = 4000;
@@ -37,9 +38,14 @@ const LEAVES_MAX: usize = 8;
 
 /// Something that floats: a window, a popup, a tooltip.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Float {
+pub struct Float {
+    /// Its layer. A tile that floats itself is on one too: compare with [`crate::Place::layer`].
     pub layer: LayerId,
+    /// Its rectangle, in the window's points.
     pub rect: Rect,
+    /// The [`crate::Place::root`] of what drew it ([`crate::FloatsOf`]). `None` for what nobody alone drew: the app's own
+    /// windows and notices, or a layer that several draw on.
+    pub owner: Option<Id>,
 }
 
 /// What a pass knows of its widgets before its accessibility tree is out.
@@ -103,7 +109,11 @@ impl Pass {
                 .filter(|layer| visible.contains(layer))
                 .filter_map(|layer| {
                     let rect = m.area_rect(layer.id)?;
-                    Some(Float { layer, rect })
+                    Some(Float {
+                        layer,
+                        rect,
+                        owner: None,
+                    })
                 })
                 .collect()
         });
@@ -114,8 +124,11 @@ impl Pass {
                 rects.extend(widgets.iter().map(widget));
             }
         });
+        let (owners, counts) = Owners::read(ctx);
         // a layer can be moved and scaled as a whole
         for float in &mut floats {
+            let count = counts.iter().find(|(layer, _)| *layer == float.layer);
+            float.owner = owners.of(float.layer, count.map_or(0, |(_, count)| *count));
             if let Some(to_global) = ctx.layer_transform_to_global(float.layer) {
                 float.rect = to_global * float.rect;
             }
@@ -303,6 +316,20 @@ impl Shot {
 
     pub(crate) fn left_out(&self) -> usize {
         self.page.left_out
+    }
+
+    /// What floated on the window in any of the frames between asking and the pixels, each arrangement once: an app that
+    /// may not show all of its tiles covers what those floated.
+    pub fn floats(&self) -> Vec<Float> {
+        let mut all: Vec<Float> = Vec::new();
+        for float in self.floats.iter().flatten() {
+            // the ground of the window, which egui has among the areas
+            let is_ground = float.layer == LayerId::background();
+            if !is_ground && !all.contains(float) {
+                all.push(*float);
+            }
+        }
+        all
     }
 
     /// The rectangles that floated above `layer` in any of the frames.

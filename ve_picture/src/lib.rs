@@ -22,6 +22,7 @@ mod drawing;
 mod error;
 mod mark;
 mod outline;
+mod owner;
 mod place;
 mod reel;
 mod shot;
@@ -41,6 +42,7 @@ pub use drawing::{
 pub use error::PictureError;
 pub use mark::Mark;
 pub use outline::{DRAG_MIN, MARGIN, Outline, POINTS_MAX, SIDE_MIN, Tool};
+pub use owner::FloatsOf;
 pub use place::Place;
 pub use reel::{REEL_FRAMES_MAX, REELS_MAX, Reel, ReelFrame, end_reel, next_frame, reel};
-pub use shot::{PARTS_MAX, Part, Shot, TEXT_MAX};
+pub use shot::{Float, PARTS_MAX, Part, Shot, TEXT_MAX};
