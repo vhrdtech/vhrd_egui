@@ -665,6 +665,7 @@ fn expect<'a>(
         serial_seen,
         target,
         download_max: Bytes(u64::MAX),
+        now: std::time::SystemTime::now(),
     }
 }
 

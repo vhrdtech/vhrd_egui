@@ -9,14 +9,21 @@ use super::Channel;
 /// The minisign public keys an app trusts: the release key, the offline backup key and, in an app with a nightly
 /// channel, the nightly key.
 ///
-/// The channel asked for picks the key, never the manifest or its signature: the release and the backup key count for
-/// stable and beta, the nightly key for nightly, and none for the other. A lost or leaked release key is replaced by a release signed with the
-/// backup key that embeds the new release key.
+/// The channel asked for picks the keys, never the manifest or its signature: the release key counts for stable and
+/// beta, the nightly key for nightly alone, the backup key for each. A lost or leaked release or nightly key is replaced
+/// by a release of its channel signed with the backup key that embeds the new key.
 #[derive(Clone, Debug)]
 pub struct Keys {
-    release: PublicKey,
-    backup: PublicKey,
-    nightly: Option<PublicKey>,
+    release: Key,
+    backup: Key,
+    nightly: Option<Key>,
+}
+
+/// A public key and its base64 line, which names it.
+#[derive(Clone, Debug)]
+struct Key {
+    line: String,
+    key: PublicKey,
 }
 
 /// Which of the [`Keys`] signed a manifest.
@@ -24,7 +31,7 @@ pub struct Keys {
 pub enum Signer {
     /// The release key, which signs every release.
     Release,
-    /// The offline backup key, which signs only the release that replaces a lost or leaked release key.
+    /// The offline backup key, which signs only the release that replaces a lost or leaked key, on any channel.
     Backup,
     /// The nightly key, which the build service holds and which signs only nightlies.
     Nightly,
@@ -68,7 +75,7 @@ impl Keys {
     pub fn new(release: &str, backup: &str) -> Result<Self, KeyError> {
         let release = decode_key(release).map_err(KeyError::Release)?;
         let backup = decode_key(backup).map_err(KeyError::Backup)?;
-        if release == backup {
+        if release.key == backup.key {
             return Err(KeyError::Same);
         }
         Ok(Self {
@@ -85,7 +92,7 @@ impl Keys {
     /// A key that does not decode, or the release or backup key again.
     pub fn with_nightly(self, nightly: &str) -> Result<Self, KeyError> {
         let nightly = decode_key(nightly).map_err(KeyError::Nightly)?;
-        if nightly == self.release || nightly == self.backup {
+        if nightly.key == self.release.key || nightly.key == self.backup.key {
             return Err(KeyError::NightlySame);
         }
         Ok(Self {
@@ -103,6 +110,18 @@ impl Keys {
         }
     }
 
+    /// The base64 line of the key trusted for `channel` that made `signature` over `data`; `None` when none did. It
+    /// names the key a manifest's serial counts under; [`check`](super::check) still decides on the manifest.
+    #[must_use]
+    pub fn signed_by(&self, data: &[u8], signature: &[u8], channel: Channel) -> Option<&str> {
+        let key = match self.verify(data, signature, channel).ok()? {
+            Signer::Release => &self.release,
+            Signer::Backup => &self.backup,
+            Signer::Nightly => self.nightly.as_ref()?,
+        };
+        Some(&key.line)
+    }
+
     /// Verifies `signature`, the text of a `.minisig` file, over `data` with a key trusted for `channel`.
     ///
     /// Only pre-hashed signatures count, as `minisign -S` makes them by default; the legacy mode is refused.
@@ -114,32 +133,25 @@ impl Keys {
     ) -> Result<Signer, SignatureError> {
         let text = std::str::from_utf8(signature).map_err(SignatureError::NotText)?;
         let signature = Signature::decode(text).map_err(SignatureError::Decode)?;
-        match channel {
-            Channel::Stable | Channel::Beta => self.verify_release(data, &signature),
+        let (own, signer) = match channel {
+            Channel::Stable | Channel::Beta => (&self.release, Signer::Release),
             Channel::Nightly => {
                 let nightly = self.nightly.as_ref().ok_or(SignatureError::NoNightly)?;
-                nightly
-                    .verify(data, &signature, false)
-                    .map(|()| Signer::Nightly)
-                    .map_err(SignatureError::Verify)
+                (nightly, Signer::Nightly)
             }
-        }
-    }
-
-    /// Verifies `signature` over `data` with the release or the backup key.
-    fn verify_release(&self, data: &[u8], signature: &Signature) -> Result<Signer, SignatureError> {
-        let release = match self.release.verify(data, signature, false) {
-            Ok(()) => return Ok(Signer::Release),
+        };
+        let by_own = match own.key.verify(data, &signature, false) {
+            Ok(()) => return Ok(signer),
             Err(e) => e,
         };
-        let backup = match self.backup.verify(data, signature, false) {
+        let by_backup = match self.backup.key.verify(data, &signature, false) {
             Ok(()) => return Ok(Signer::Backup),
             Err(e) => e,
         };
-        let named = if matches!(release, minisign_verify::Error::UnexpectedKeyId) {
-            backup
+        let named = if matches!(by_own, minisign_verify::Error::UnexpectedKeyId) {
+            by_backup
         } else {
-            release
+            by_own
         };
         Err(SignatureError::Verify(named))
     }
@@ -147,9 +159,12 @@ impl Keys {
 
 /// The key from its base64 line, the last line of a `minisign.pub` file; the untrusted comment above it is dropped,
 /// so two copies of a key compare equal whatever their comments.
-fn decode_key(text: &str) -> Result<PublicKey, minisign_verify::Error> {
-    let line = text.trim().lines().last().unwrap_or_default();
-    PublicKey::from_base64(line.trim())
+fn decode_key(text: &str) -> Result<Key, minisign_verify::Error> {
+    let line = text.trim().lines().last().unwrap_or_default().trim();
+    Ok(Key {
+        key: PublicKey::from_base64(line)?,
+        line: line.to_owned(),
+    })
 }
 
 impl fmt::Display for Signer {

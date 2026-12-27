@@ -5,7 +5,8 @@
 //! - When the last check ended and the newest release it saw, for the update bar's menu.
 //!
 //! The nightly channel has such a file of its own, `ROOT/updates-nightly.json`: a release from before that channel
-//! refuses an `updates.json` that names it, and would show a nightly's version there as the newest release.
+//! refuses an `updates.json` that names it, and would show a nightly's version there as the newest release. It counts
+//! the serials per key: what a lost or leaked key signed is no measure for the key in its place.
 //!
 //! Changed under `ROOT/updates.lock`, written by rename, so two instances of the app never lose a serial.
 
@@ -29,6 +30,9 @@ pub(crate) struct Record {
     /// The highest serial of a manifest that passed its check, per channel.
     #[serde(default)]
     pub serials: BTreeMap<Channel, u64>,
+    /// The highest serial of a nightly manifest that passed its check, by the public key that signed it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub nightly_serials: BTreeMap<String, u64>,
     /// When the last check ended, in Unix seconds.
     #[serde(default)]
     pub last_checked_unix: Option<i64>,
@@ -71,9 +75,21 @@ impl Record {
         }
     }
 
-    /// Records the serial of a manifest of `channel` that passed its check; a lower one leaves the record as is.
-    pub(crate) fn saw(&mut self, channel: Channel, serial: u64) {
-        let seen = self.serials.entry(channel).or_insert(serial);
+    /// The highest serial seen on `channel`, for nightly from the key `key`.
+    pub(crate) fn seen(&self, channel: Channel, key: &str) -> Option<u64> {
+        match channel {
+            Channel::Stable | Channel::Beta => self.serials.get(&channel).copied(),
+            Channel::Nightly => self.nightly_serials.get(key).copied(),
+        }
+    }
+
+    /// Records the serial of a manifest of `channel` that `key` signed and that passed its check; a lower one leaves
+    /// the record as is.
+    pub(crate) fn saw(&mut self, channel: Channel, key: &str, serial: u64) {
+        let seen = match channel {
+            Channel::Stable | Channel::Beta => self.serials.entry(channel).or_insert(serial),
+            Channel::Nightly => self.nightly_serials.entry(key.to_owned()).or_insert(serial),
+        };
         *seen = (*seen).max(serial);
     }
 }
@@ -92,13 +108,13 @@ mod tests {
             Record::default()
         );
         Record::update(root.path(), |r| {
-            r.saw(Channel::Stable, 41);
-            r.saw(Channel::Beta, 7);
+            r.saw(Channel::Stable, "a key", 41);
+            r.saw(Channel::Beta, "a key", 7);
         })
         .expect("written");
         Record::update(root.path(), |r| {
-            r.saw(Channel::Stable, 40);
-            r.saw(Channel::Beta, 8);
+            r.saw(Channel::Stable, "a key", 40);
+            r.saw(Channel::Beta, "a key", 8);
         })
         .expect("written");
         let r = Record::read(root.path()).expect("read");
@@ -114,11 +130,13 @@ mod tests {
     #[test]
     fn a_nightly_leaves_the_record_of_the_other_channels_as_it_is() {
         let root = tempfile::tempdir().expect("a scratch root");
-        Record::update_of(root.path(), Channel::Beta, |r| r.saw(Channel::Beta, 7))
-            .expect("written");
+        Record::update_of(root.path(), Channel::Beta, |r| {
+            r.saw(Channel::Beta, "a key", 7)
+        })
+        .expect("written");
         let before = fs::read(root.path().join(RECORD)).expect("the record");
         Record::update_of(root.path(), Channel::Nightly, |r| {
-            r.saw(Channel::Nightly, 202_612_270_001);
+            r.saw(Channel::Nightly, "a key", 202_612_270_001);
             r.newest_seen = Some("0.28.0-nightly.20261227.1".to_owned());
         })
         .expect("written");
@@ -127,10 +145,12 @@ mod tests {
             before
         );
         let nightly = Record::read_of(root.path(), Channel::Nightly).expect("read");
+        assert_eq!(nightly.serials, BTreeMap::new());
         assert_eq!(
-            nightly.serials,
-            BTreeMap::from([(Channel::Nightly, 202_612_270_001)])
+            nightly.seen(Channel::Nightly, "a key"),
+            Some(202_612_270_001)
         );
+        assert_eq!(nightly.seen(Channel::Nightly, "another key"), None);
         let beta = Record::read_of(root.path(), Channel::Beta).expect("read");
         assert_eq!(beta.serials, BTreeMap::from([(Channel::Beta, 7)]));
         assert_eq!(beta.newest_seen, None);
@@ -145,7 +165,7 @@ mod tests {
             Err(RecordError::Malformed { .. })
         ));
         assert!(
-            Record::update(root.path(), |r| r.saw(Channel::Stable, 1)).is_err(),
+            Record::update(root.path(), |r| r.saw(Channel::Stable, "a key", 1)).is_err(),
             "no write over a record that lost its serials"
         );
         fs::write(root.path().join(RECORD), vec![b' '; 20 << 10]).expect("a huge record");

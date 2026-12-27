@@ -73,6 +73,8 @@ pub fn manifest(data: &[u8]) {
         serial_seen: Some(manifest.serial),
         target,
         download_max: entry.size,
+        // the year 10000: no nightly a version can name is ahead of it
+        now: std::time::UNIX_EPOCH + std::time::Duration::from_secs(253_402_300_800),
     };
     let verified =
         check(data, &sign(its, data), &keys.keys, &expect).expect("a signed manifest passes");

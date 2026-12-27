@@ -183,11 +183,16 @@ impl Fixture {
 
     /// Publishes nightly `count` of 27 Dec 2026, signed by the nightly key; its version.
     pub fn publish_nightly(&self, count: u64) -> String {
-        let version = format!("0.28.0-nightly.20261227.{count}");
+        self.publish_nightly_of(20_261_227, count, &self.keys.nightly)
+    }
+
+    /// Publishes nightly `count` of `day`, signed by `key`; its version.
+    pub fn publish_nightly_of(&self, day: u64, count: u64, key: &KeyPair) -> String {
+        let version = format!("0.28.0-nightly.{day}.{count}");
         let payload = archive(&version);
-        let serial = 202_612_270_000 + count;
+        let serial = day * 10_000 + count;
         let m = manifest(&self.server, Channel::Nightly, serial, &version, &payload);
-        self.publish(&m, &self.keys.nightly, Reply::Body(payload));
+        self.publish(&m, key, Reply::Body(payload));
         version
     }
 

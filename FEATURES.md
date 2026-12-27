@@ -3843,17 +3843,21 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
 - ✅ **CHR-73 nightly-channel**: a third release channel with a key of its own, for an app that embeds that key. On
   CHR-47 and CHR-51.
   - Key: `Keys::with_nightly` gives the app the channel. The channel asked for picks the key: the nightly key counts
-    for nightly alone, the release and the backup key never do there. A nightly key equal to one of them is refused.
+    for nightly alone, the release key never does there. The backup key counts there too, so one nightly signed with
+    it carries the app over to a new nightly key. A nightly key equal to one of the others is refused.
     An app without it has no such channel (`Keys::has`), asks for no manifest there and says so.
   - Version: `X.Y.Z-nightly.YYYYMMDD.N`, read by `Nightly::of`; the manifest's serial must be the one that follows
-    from it (`Nightly::serial`). A stable or beta manifest with a nightly version is refused.
+    from it (`Nightly::serial`). A stable or beta manifest with a nightly version is refused. So is a nightly dated
+    more than two days ahead (`Refused::Ahead`), before anything of it is kept.
   - `Channel::manifests`: nightly reads only `nightly.json`, stable and beta never read it, so no update changes the
     channel.
   - A person's choice of the channel moves the install to or from nightly at once, also to a release that semver
     orders lower, and to a kept one without a download. A manifest older than the last one seen on that channel
     stays refused. A switch to a kept release of the other kind holds.
-  - What was seen on nightly sits in `ROOT/updates-nightly.json`: older releases refuse an `updates.json` that names
-    the channel.
+  - Only settings that read are a choice: with `Settings::channel_unread` the install stays on its channel and the bar
+    says why. A nightly installed by hand follows nightlies until another channel is chosen.
+  - What was seen on nightly sits in `ROOT/updates-nightly.json`, the highest serial per key: older releases refuse an
+    `updates.json` that names the channel.
   - `ve-release manifest --channel nightly` writes one; `ve-release sign` refuses a nightly, its build service signs it.
   - Code: `ve_release/src/manifest/` (`nightly.rs`, `keys.rs`, `mod.rs`), `ve_self_update/src/` (`record.rs`,
     `worker/`). Tests: `ve_release/tests/it/nightly.rs` (each key against each manifest and channel),

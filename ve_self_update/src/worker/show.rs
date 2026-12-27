@@ -5,7 +5,7 @@ use ve_release::layout::{Kept, ReleaseId, State};
 use ve_release::manifest::Version;
 use ve_release::view::{Fate, Newest, Release, Running, Tone, Updates, View};
 
-use super::{Worker, supersedes, unix};
+use super::{Worker, unix};
 use crate::settings::Mode;
 
 /// Why a build without release keys never checks, as the bar's menu says.
@@ -51,9 +51,25 @@ impl Worker {
                 },
                 about: match self.keys() {
                     None => self.why_no_keys().to_owned(),
-                    Some(_) => self.settings.about(),
+                    Some(_) => self.about(),
                 },
             }),
+        }
+    }
+
+    /// What a check does, and why the install follows another channel than the settings name.
+    fn about(&self) -> String {
+        let about = self.settings.about();
+        let follows = self.settings.channel;
+        match self.asked {
+            None => format!(
+                "{about} The channel in the settings could not be read, so this install stays on {follows}."
+            ),
+            Some(asked) if asked != follows => format!(
+                "{about} The settings say {asked}, but a release of {follows} was installed by hand, so this install \
+                 follows {follows} until you choose another channel."
+            ),
+            Some(_) => about,
         }
     }
 
@@ -65,12 +81,12 @@ impl Worker {
         }
     }
 
-    /// The newest release seen, while it [supersedes] the installed one, and what happens to it.
+    /// The newest release seen, while it [supersedes](Self::supersedes) the installed one, and what happens to it.
     pub(super) fn newest(&self) -> Option<(Version, Fate)> {
         let seen = self.record.newest_seen.as_deref()?;
         let version = Version::parse(seen).ok()?;
         let installed = self.version_of(self.installed.as_deref()?)?;
-        if !supersedes(&version, &installed) {
+        if !self.supersedes(&version, &installed) {
             return None;
         }
         let kept = self.kept.iter().find(

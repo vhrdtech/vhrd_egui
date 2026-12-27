@@ -125,22 +125,27 @@ impl Work {
             let signature = fetch
                 .small(&format!("{url}.minisig"), SIGNATURE_MAX)
                 .map_err(UpdateError::Fetch)?;
+            // by a key not trusted here it has none, and the check refuses it
+            let key = keys
+                .signed_by(&manifest, &signature, channel)
+                .unwrap_or_default();
             let expect = Expect {
                 app: &self.source.app,
                 channel,
-                serial_seen: record.serials.get(&channel).copied(),
+                serial_seen: record.seen(channel, key),
                 target: &self.source.target,
                 download_max: self.settings.download_max.bytes(),
+                now: SystemTime::now(),
             };
             let checked = manifest::check(&manifest, &signature, keys, &expect)
                 .map_err(|source| UpdateError::Refused { channel, source })?;
-            verified.push(checked);
+            verified.push((checked, key.to_owned()));
         }
-        let newest = manifest::newest(verified.iter().cloned());
+        let newest = manifest::newest(verified.iter().map(|(v, _)| v.clone()));
         let newest_seen = newest.as_ref().map(|v| v.manifest().version.to_string());
         let record = Record::update_of(root, its, |r| {
-            for v in &verified {
-                r.saw(v.manifest().channel, v.manifest().serial);
+            for (v, key) in &verified {
+                r.saw(v.manifest().channel, key, v.manifest().serial);
             }
             r.last_checked_unix = unix(SystemTime::now());
             r.newest_seen = newest_seen;

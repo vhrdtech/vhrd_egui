@@ -143,7 +143,10 @@ pub(crate) struct Worker {
     layout: Layout,
     running: ReleaseId,
     source: Arc<Source>,
+    /// With the channel the install follows, which [`Self::follow_channel`] finds.
     settings: Settings,
+    /// The channel the settings name; `None` when they did not read.
+    asked: Option<Channel>,
     schedule: Schedule,
     /// When the next check is due, in Unix seconds.
     next_check_unix: Option<i64>,
@@ -165,8 +168,11 @@ pub(crate) struct Worker {
     record: Record,
     /// What the person chose, as last read or written.
     choice: Choice,
+    /// The choice's file did not read: it stays as it is until the person chooses again.
+    choice_unread: bool,
     /// The install's releases, as last read.
     installed: Option<String>,
+    good: Option<String>,
     kept: Vec<Kept>,
     failed: Vec<ReleaseId>,
     releases: Vec<Release>,
@@ -195,6 +201,7 @@ impl Worker {
             layout,
             running,
             source: Arc::new(source),
+            asked: asked(&settings),
             settings,
             schedule,
             next_check_unix: None,
@@ -208,7 +215,9 @@ impl Worker {
             job: None,
             record: Record::default(),
             choice: Choice::default(),
+            choice_unread: false,
             installed: None,
+            good: None,
             kept: Vec::new(),
             failed: Vec::new(),
             releases: Vec::new(),
@@ -242,8 +251,9 @@ impl Worker {
             Ok(None) => {}
             Err(e) => self.problem = Some(e.to_string()),
         }
-        self.read_record();
         self.reload();
+        self.reschedule();
+        self.read_record();
         self.publish();
         while !self.shared.stop.load(Ordering::Relaxed) {
             let event = match self.next_due(Instant::now()) {
@@ -355,13 +365,10 @@ impl Worker {
     /// checks that channel at once; Download starts the download that waits for a click. A download that runs goes
     /// on under Notify, and takes the other settings at its next try.
     fn set(&mut self, settings: Settings) {
+        self.asked = asked(&settings);
         let before = std::mem::replace(&mut self.settings, settings);
-        self.schedule.set(
-            Instant::now(),
-            self.settings.check_interval.duration(),
-            self.settings.mode != Mode::Off && self.keys().is_some(),
-        );
-        self.plan();
+        self.follow_channel();
+        self.reschedule();
         let off = self.settings.mode == Mode::Off;
         let channel = self.settings.channel != before.channel;
         // to or from nightly nothing seen before counts, so the way there does not wait for the next check
@@ -386,6 +393,67 @@ impl Worker {
             && !self.choice.paused
         {
             self.go();
+        }
+    }
+
+    /// Plans the next check by the settings.
+    fn reschedule(&mut self) {
+        self.schedule.set(
+            Instant::now(),
+            self.settings.check_interval.duration(),
+            self.settings.mode != Mode::Off && self.keys().is_some(),
+        );
+        self.plan();
+    }
+
+    /// Finds the channel the install follows: the one the settings name, unless they do not read or the installed
+    /// release is of the other side, nightly or not, and nobody chose to go there. Such a release was installed by hand,
+    /// and the install follows that release's channel.
+    fn follow_channel(&mut self) {
+        let kept = self.choice.channel.unwrap_or(Settings::default().channel);
+        let asked = self.asked.unwrap_or(kept);
+        let installed = self.installed.as_deref().and_then(|i| self.version_of(i));
+        let is_there = |v: &Version| is_nightly(v) == (asked == Channel::Nightly);
+        let crosses = installed.as_ref().is_some_and(|v| !is_there(v));
+        let mut moves = self.choice.moves;
+        if asked != kept {
+            moves = crosses;
+        }
+        let good = self.good.as_deref().and_then(|g| self.version_of(g));
+        if !crosses && good.as_ref().is_some_and(is_there) {
+            moves = false;
+        }
+        let channel = self.asked.or(self.choice.channel);
+        if self.choice.channel != channel || self.choice.moves != moves {
+            let change = |c: &mut Choice| {
+                c.channel = channel;
+                c.moves = moves;
+            };
+            if self.choice_unread {
+                change(&mut self.choice);
+            } else {
+                self.choose(change);
+            }
+        }
+        self.settings.channel = match installed {
+            Some(v) if crosses && !self.may_cross() => channel_of(&v),
+            _ => asked,
+        };
+    }
+
+    /// Whether a release of the other side, nightly or not, may come: the person chose to go there, or switched to a
+    /// release that holds against it.
+    fn may_cross(&self) -> bool {
+        self.choice.moves || self.choice.release.is_some()
+    }
+
+    /// Whether the channel's newest release `new` replaces `installed`: a newer one does, and one of the other side,
+    /// nightly or not, whatever the order of their versions, but only where the person chose to go there.
+    fn supersedes(&self, new: &Version, installed: &Version) -> bool {
+        if is_nightly(new) == is_nightly(installed) {
+            new.cmp_precedence(installed).is_gt()
+        } else {
+            self.may_cross()
         }
     }
 
@@ -445,8 +513,15 @@ impl Worker {
             self.check(false);
             return;
         }
-        let then_download = std::mem::take(&mut self.then_download);
+        let channel = self.settings.channel;
         self.reload();
+        if self.settings.channel != channel {
+            // a release installed by hand meanwhile moved the install to another channel
+            self.read_record();
+            self.check(false);
+            return;
+        }
+        let then_download = std::mem::take(&mut self.then_download);
         let newest = answer.and_then(|found| {
             self.record = found.record;
             found.newest.map_or(Ok(None), |v| self.offer(v))
@@ -523,7 +598,7 @@ impl Worker {
         settled
     }
 
-    /// `v` when it [supersedes] the installed release, is not kept already, and did not fail its trial here.
+    /// `v` when it [supersedes](Self::supersedes) the installed release, is not kept already, and did not fail its trial here.
     fn offer(&self, v: Verified) -> Result<Option<Verified>, UpdateError> {
         let id = release_id(&v)?;
         if self.failed.contains(&id) || self.layout.release_dir(&id).exists() {
@@ -531,7 +606,7 @@ impl Worker {
         }
         let installed = self.installed.as_deref().unwrap_or(self.running.as_str());
         Ok(match self.version_of(installed) {
-            Some(version) if !supersedes(&v.manifest().version, &version) => None,
+            Some(version) if !self.supersedes(&v.manifest().version, &version) => None,
             _ => Some(v),
         })
     }
@@ -694,7 +769,17 @@ impl Worker {
         match answer {
             Ok(id) if wanted.as_ref() == Some(&id) => {
                 // paused or let go while it was unpacked: kept and offered, not switched to
-                let install = self.wanted.take().is_some();
+                let wants = self.wanted.take().is_some();
+                self.reload();
+                let version = |id| self.version_of(id);
+                let replaces = match (
+                    version(id.as_str()),
+                    self.installed.as_deref().and_then(version),
+                ) {
+                    (Some(new), Some(installed)) => self.supersedes(&new, &installed),
+                    _ => true,
+                };
+                let install = wants && replaces;
                 self.found = None;
                 self.state = match self.settle(&id, install) {
                     Ok(()) => UpdateState::Idle,
@@ -791,7 +876,16 @@ impl Worker {
 
     /// Updates are followed again: on to the newest release if it is kept, else a check for it.
     fn follow(&mut self) {
-        self.choose(|c| c.release = None);
+        let asked = self
+            .asked
+            .or(self.choice.channel)
+            .unwrap_or(self.settings.channel);
+        let installed = self.installed.as_deref().and_then(|i| self.version_of(i));
+        let crosses = installed.is_some_and(|v| is_nightly(&v) != (asked == Channel::Nightly));
+        self.choose(|c| {
+            c.release = None;
+            c.moves = crosses;
+        });
         if let Some((_, Fate::Ready(id))) = self.newest() {
             self.switch(&id);
         } else {
@@ -802,7 +896,10 @@ impl Worker {
     /// Changes and keeps what the person chose.
     fn choose(&mut self, change: impl Fn(&mut Choice)) {
         match Choice::update(self.layout.root(), &change) {
-            Ok(choice) => self.choice = choice,
+            Ok(choice) => {
+                self.choice = choice;
+                self.choice_unread = false;
+            }
             Err(e) => {
                 change(&mut self.choice);
                 self.problem = Some(format!("Your choice could not be kept: {e}"));
@@ -865,6 +962,7 @@ impl Worker {
         match read {
             Ok((kept, state)) => {
                 self.installed = state.current.as_ref().map(|c| c.as_str().to_owned());
+                self.good = state.good.as_ref().map(|g| g.as_str().to_owned());
                 self.releases = kept.iter().map(|k| show::release(k, &state)).collect();
                 self.kept = kept;
                 self.failed = state.failed;
@@ -872,13 +970,18 @@ impl Worker {
             Err(e) => self.problem = Some(format!("The install's state is unreadable: {e}")),
         }
         match Choice::read(self.layout.root()) {
-            Ok(choice) => self.choice = choice,
+            Ok(choice) => {
+                self.choice = choice;
+                self.choice_unread = false;
+            }
             Err(e) => {
                 // unreadable: nothing is switched by itself until the person chooses
                 self.choice.release = self.installed.clone();
+                self.choice_unread = true;
                 self.problem = Some(format!("Your choice of a release is unreadable: {e}"));
             }
         }
+        self.follow_channel();
     }
 
     /// What a new thread works with.
@@ -908,11 +1011,20 @@ fn is_nightly(version: &Version) -> bool {
     Nightly::is_named_by(version)
 }
 
-/// Whether the channel's newest release `new` replaces `installed`: a newer one does; and one of the other kind,
-/// nightly or not, whatever the order of their versions. The kinds differ only after a person chose another channel:
-/// nightly reads no other manifest, and no other channel reads its.
-fn supersedes(new: &Version, installed: &Version) -> bool {
-    is_nightly(new) != is_nightly(installed) || new.cmp_precedence(installed).is_gt()
+/// The channel a release of `version` belongs to.
+fn channel_of(version: &Version) -> Channel {
+    if is_nightly(version) {
+        Channel::Nightly
+    } else if version.pre.is_empty() {
+        Channel::Stable
+    } else {
+        Channel::Beta
+    }
+}
+
+/// The channel `settings` name; `None` when they did not read.
+fn asked(settings: &Settings) -> Option<Channel> {
+    (!settings.channel_unread).then_some(settings.channel)
 }
 
 /// A failed check's or download's state.

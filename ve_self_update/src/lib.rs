@@ -21,7 +21,9 @@
 //!   added and offered, never switched to, until the person switches to the newest or follows updates again.
 //! - **Nightly:** an app that embeds a nightly key has a third channel, whose updates are nightlies only. A person's
 //!   choice of the channel moves the install there or back, also to a release that semver orders lower; no update
-//!   does. What was seen there is kept in `ROOT/updates-nightly.json`.
+//!   does, and neither do settings that did not read ([`Settings::channel_unread`]). A nightly installed by hand
+//!   follows nightlies until a person chooses another channel. The highest serial of each key seen there is kept in
+//!   `ROOT/updates-nightly.json`, so a new key counts anew.
 //! - **Never in the way:** every file and network step runs on the updater's threads, with connect, manifest and
 //!   stall timeouts. The UI reads the last [`View`](ve_release::view::View) and sends commands without waiting.
 //!   Nothing of a failed check or download changes what runs or what is installed.

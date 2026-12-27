@@ -14,12 +14,13 @@
 //!
 //! 1. Both files are within [`MANIFEST_MAX`] and [`SIGNATURE_MAX`], and a key the app trusts for the channel asked
 //!    for made the signature over the manifest's exact bytes: the release or the backup key for stable and beta, the
-//!    nightly key alone for nightly ([`Keys`]).
+//!    nightly or the backup key for nightly ([`Keys`]).
 //! 2. It is [`SCHEMA`] 1 and well formed: a semver version, a hex commit, at least one target, each with a URL, a
 //!    size above zero and a SHA-256. A nightly has a [`Nightly`] version and that version's serial; no other channel
 //!    carries a nightly version.
 //! 3. It is for this app and the channel asked for. One key may sign the releases of several apps, so a manifest of
 //!    another app, signed as well, cannot install that app's payload here.
+//!    A nightly's day is at most 2 days after today.
 //! 4. Its serial is no lower than the last one the app saw on that channel, so an older manifest replayed by a
 //!    mirror or an attacker cannot push a downgrade. An equal serial is the same release seen again, as after a
 //!    failed download.
@@ -39,6 +40,7 @@
 //!     serial_seen: Some(40),
 //!     target: "x86_64-unknown-linux-gnu",
 //!     download_max: Bytes(512 << 20),
+//!     now: std::time::SystemTime::now(),
 //! };
 //! let verified = check(manifest, signature, &keys, &expect)?;
 //! if verified.is_newer_than(running) {
@@ -56,6 +58,7 @@ mod payload;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
@@ -151,6 +154,8 @@ pub struct Expect<'a> {
     pub target: &'a str,
     /// The largest payload the app downloads.
     pub download_max: Bytes,
+    /// The time of the check, which a nightly's day is held to.
+    pub now: SystemTime,
 }
 
 /// A manifest that passed [`check`], with the entry of the app's target.
@@ -197,6 +202,11 @@ pub enum Refused {
         expected: Channel,
         /// The manifest's channel.
         found: Channel,
+    },
+    /// The nightly is of a day more than 2 days ahead of the check: it would outrank every nightly until then.
+    Ahead {
+        /// The nightly's version.
+        version: Version,
     },
     /// The serial is lower than one seen before: an older manifest replayed.
     Replayed {
@@ -296,6 +306,13 @@ pub fn check(
         return Err(Refused::Channel {
             expected: expect.channel,
             found: manifest.channel,
+        });
+    }
+    if manifest.channel == Channel::Nightly
+        && Nightly::of(&manifest.version).is_some_and(|n| n.is_ahead_of(expect.now))
+    {
+        return Err(Refused::Ahead {
+            version: manifest.version,
         });
     }
     if let Some(seen) = expect.serial_seen
@@ -550,6 +567,9 @@ impl fmt::Display for Refused {
             Self::Channel { expected, found } => {
                 write!(f, "the manifest is for {found}, not {expected}")
             }
+            Self::Ahead { version } => {
+                write!(f, "{version} is of a day still to come by this PC's clock")
+            }
             Self::Replayed { serial, seen } => {
                 write!(
                     f,
@@ -574,6 +594,7 @@ impl std::error::Error for Refused {
             | Self::Schema { .. }
             | Self::App { .. }
             | Self::Channel { .. }
+            | Self::Ahead { .. }
             | Self::Replayed { .. }
             | Self::NoTarget { .. }
             | Self::Oversized { .. } => None,

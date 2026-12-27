@@ -1,4 +1,4 @@
-//! The nightly channel: its key counts for nightly alone and the other keys never do there, its manifests carry a
+//! The nightly channel: its key counts for nightly alone, the release key never there and the backup key there too, its manifests carry a
 //! nightly version and no other channel does, and an app without the key has no such channel.
 
 use minisign::KeyPair;
@@ -45,7 +45,8 @@ fn a_key_counts_only_for_its_channel_and_its_manifest() {
                 let case = format!("{signer:?} signs {says}, {asked} asked");
                 let trusted = match signer {
                     Some(Signer::Nightly) => asked == Channel::Nightly,
-                    Some(Signer::Release | Signer::Backup) => asked != Channel::Nightly,
+                    Some(Signer::Release) => asked != Channel::Nightly,
+                    Some(Signer::Backup) => true,
                     None => false,
                 };
                 match check(&json, &signature, &app, &expect(asked)) {
@@ -110,6 +111,47 @@ fn a_nightly_key_that_is_the_release_or_the_backup_key_is_refused() {
     }
     let refused = keys.keys().with_nightly("not a key");
     assert!(matches!(refused, Err(KeyError::Nightly(_))), "{refused:?}");
+}
+
+#[test]
+fn a_nightly_of_a_day_still_to_come_is_refused() {
+    let keys = TestKeys::new();
+    // the check runs on 27 Dec 2026
+    for (day, passes) in [(20_261_229, true), (20_261_230, false), (99_991_231, false)] {
+        let version = format!("0.28.0-nightly.{day}.1");
+        let nightly = sample(Channel::Nightly, day * 10_000 + 1, &version);
+        for key in [&keys.nightly, &keys.backup] {
+            let (json, signature) = signed(&nightly, key);
+            let checked = check(
+                &json,
+                &signature,
+                &keys.with_nightly(),
+                &expect(Channel::Nightly),
+            );
+            match checked {
+                Ok(_) => assert!(passes, "{day}"),
+                Err(Refused::Ahead { .. }) => assert!(!passes, "{day}"),
+                Err(other) => panic!("{day}: {other}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn the_key_that_signed_is_named_by_its_line_and_only_where_it_counts() {
+    let keys = TestKeys::new();
+    let app = keys.with_nightly();
+    let by = |key: &KeyPair, channel| {
+        let line = app.signed_by(b"data", &sign(key, b"data"), channel);
+        line.map(str::to_owned)
+    };
+    let line = |key: &KeyPair| Some(key.pk.to_base64());
+    assert_eq!(by(&keys.nightly, Channel::Nightly), line(&keys.nightly));
+    assert_eq!(by(&keys.backup, Channel::Nightly), line(&keys.backup));
+    assert_eq!(by(&keys.release, Channel::Stable), line(&keys.release));
+    assert_eq!(by(&keys.release, Channel::Nightly), None);
+    assert_eq!(by(&keys.nightly, Channel::Beta), None);
+    assert_eq!(by(&keys.stranger, Channel::Nightly), None);
 }
 
 #[test]

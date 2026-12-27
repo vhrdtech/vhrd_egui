@@ -330,6 +330,7 @@ impl Bench {
             serial_seen,
             target: TARGET,
             download_max: Bytes(1 << 20),
+            now: std::time::SystemTime::now(),
         };
         check(&manifest, &signature, &keys, &expect).expect("the app accepts the signed manifest")
     }

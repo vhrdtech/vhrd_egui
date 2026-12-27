@@ -5,6 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use ve_release::manifest::Channel;
+
 use crate::stored::Stored;
 
 /// What a person chose about updates.
@@ -16,6 +18,13 @@ pub(crate) struct Choice {
     /// A person paused the download; none starts by itself.
     #[serde(default)]
     pub paused: bool,
+    /// The channel the settings named when they were last read.
+    #[serde(default)]
+    pub channel: Option<Channel>,
+    /// The person chose a channel across the line between nightly and the others, and no release of that side has
+    /// proved itself here yet. Only then does an update cross it.
+    #[serde(default)]
+    pub moves: bool,
 }
 
 impl Stored for Choice {

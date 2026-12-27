@@ -89,7 +89,8 @@ pub fn sample(channel: Channel, serial: u64, version: &str) -> Manifest {
     }
 }
 
-/// What an app on `channel` that saw serial 40 before expects, with a 1 MiB download limit.
+/// What an app on `channel` that saw serial 40 before expects, with a 1 MiB download limit, on
+/// 27 Dec 2026.
 pub fn expect(channel: Channel) -> Expect<'static> {
     Expect {
         app: APP,
@@ -97,6 +98,7 @@ pub fn expect(channel: Channel) -> Expect<'static> {
         serial_seen: Some(40),
         target: TARGET,
         download_max: Bytes(1 << 20),
+        now: std::time::UNIX_EPOCH + std::time::Duration::from_secs(20_814 * 86_400),
     }
 }
 
