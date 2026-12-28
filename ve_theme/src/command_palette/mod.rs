@@ -124,6 +124,7 @@ pub struct Item<'a> {
     id: &'a str,
     title: &'a str,
     detail: &'a str,
+    also: &'a str,
     icon: Option<Icon>,
     keys: &'a [&'a str],
     disabled: Option<&'a str>,
@@ -137,6 +138,7 @@ impl<'a> Item<'a> {
             id,
             title,
             detail: "",
+            also: "",
             icon: None,
             keys: &[],
             disabled: None,
@@ -144,9 +146,16 @@ impl<'a> Item<'a> {
         }
     }
 
-    /// Where it lives, after the title in muted text (`dev0 · motor`). A part of it, such as an id, finds the item too.
+    /// Where it lives, after the title in muted text (`dev0 · motor`).
     pub fn detail(mut self, detail: &'a str) -> Self {
         self.detail = detail;
+        self
+    }
+
+    /// What else finds the item, though the row does not mark it: an id or a date. Unlike the title, a word of the query
+    /// has to stand in it as a whole (`0c56` in `run-0c56751e`); such items come after those the title alone finds.
+    pub fn also(mut self, also: &'a str) -> Self {
+        self.also = also;
         self
     }
 

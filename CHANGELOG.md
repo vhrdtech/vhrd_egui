@@ -164,6 +164,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_chart_kinds::timing`: edge timing with jitter, eyes with a mask, bathtubs with the extrapolated part apart (CHART-6).
 - `ve_chart_kinds`: fits with residuals, calibration lines, gamma spectra and decay curves, read with their errors (CHART-8).
 - `ve_chart_kinds::radio`: Smith charts with circles, S-parameters, constellations and spectral masks; reads Touchstone files (CHART-7).
+- `ve_theme::command_palette`: `Item::also` names what else finds an item, such as an id or a date (CHR-19).
 
 ### Changed
 
@@ -228,7 +229,6 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
-- `ve_theme::command_palette`: an item is found by a part of its detail, such as an id or a date (CHR-19).
 - `ve_app`: closing, popping out or sending the open tab shows the tab shown before it, not the first (WID-29).
 - `ve_device`: a `Choice` and what is linked to it stay lit under the pointer while a request is on its way (DEV-2).
 - `ve_device`: a `Lane` draws nothing where a sample is not a number, where it drew zero (DEV-2).

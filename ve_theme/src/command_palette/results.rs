@@ -113,7 +113,7 @@ pub(crate) fn sections(
                 let (score, hits) = if query.trim().is_empty() {
                     (0, Vec::new())
                 } else {
-                    match_item(item.title, item.detail, query)?
+                    match_item(item.title, item.also, query)?
                 };
                 Some((score, ii, hits))
             })
@@ -147,17 +147,19 @@ pub(crate) fn sections(
     out
 }
 
-/// How `query` matches an item: in its title, else each word in the title or, as a whole, in the detail, where an id or a
-/// date is looked up by a part of it. A match that needs the detail comes after every match of the title alone. The
-/// indices are of the title's chars.
-fn match_item(title: &str, detail: &str, query: &str) -> Option<(i32, Vec<usize>)> {
+/// How `query` matches an item: in its title, else each word in the title or, as a whole, in `also`. A match that needs
+/// `also` comes after every match of the title alone. The indices are of the title's chars.
+fn match_item(title: &str, also: &str, query: &str) -> Option<(i32, Vec<usize>)> {
     if let Some(found) = match_query(title, query) {
         return Some(found);
     }
-    let detail = detail.to_lowercase();
+    if also.is_empty() {
+        return None;
+    }
+    let also = also.to_lowercase();
     let mut hits = Vec::new();
     for word in query.split_whitespace() {
-        if !detail.contains(&word.to_lowercase()) {
+        if !also.contains(&word.to_lowercase()) {
             hits.extend(match_query(title, word)?.1);
         }
     }
@@ -269,11 +271,15 @@ mod tests {
     }
 
     #[test]
-    fn an_item_is_found_by_a_part_of_its_detail_after_the_titles() {
+    fn an_item_is_found_by_a_part_of_what_also_finds_it_after_the_titles() {
         let ctx = egui::Context::default();
         let g = [Group::new("Runs", '#')
-            .item(Item::new("a", "Night run").detail("2026-12-24 · bench-0c56751e"))
-            .item(Item::new("b", "Morning run").detail("2026-12-25 · bench-D0784fe1"))
+            .item(Item::new("a", "Night run").also("2026-12-24 bench-0c56751e"))
+            .item(
+                Item::new("b", "Morning run")
+                    .also("2026-12-25 bench-D0784fe1")
+                    .detail("lab"),
+            )
             .item(Item::new("c", "Plan 2026-12-24"))];
         let found = |query: &str| -> Vec<String> {
             let s = sections(&ctx, None, &g, query);
@@ -286,8 +292,8 @@ mod tests {
         assert_eq!(found("d0784FE1"), ["Morning run"], "case does not matter");
         assert_eq!(found("2026-12-24"), ["Plan 2026-12-24", "Night run"]);
         assert_eq!(found("run 12-25"), ["Morning run"], "one word in each");
-        // the detail is no place for scattered letters
-        assert!(found("bnch").is_empty());
+        assert!(found("bnch").is_empty(), "no scattered letters in it");
+        assert!(found("lab").is_empty(), "the detail alone finds nothing");
         let s = sections(&ctx, None, &g, "night 0c56");
         assert_eq!(
             s[0].rows[0].hits,
