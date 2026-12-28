@@ -228,6 +228,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_theme::command_palette`: an item is found by a part of its detail, such as an id or a date (CHR-19).
 - `ve_app`: closing, popping out or sending the open tab shows the tab shown before it, not the first (WID-29).
 - `ve_device`: a `Choice` and what is linked to it stay lit under the pointer while a request is on its way (DEV-2).
 - `ve_device`: a `Lane` draws nothing where a sample is not a number, where it drew zero (DEV-2).

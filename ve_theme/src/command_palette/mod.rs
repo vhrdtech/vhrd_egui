@@ -144,7 +144,7 @@ impl<'a> Item<'a> {
         }
     }
 
-    /// Where it lives, after the title in muted text (`dev0 · motor`).
+    /// Where it lives, after the title in muted text (`dev0 · motor`). A part of it, such as an id, finds the item too.
     pub fn detail(mut self, detail: &'a str) -> Self {
         self.detail = detail;
         self
