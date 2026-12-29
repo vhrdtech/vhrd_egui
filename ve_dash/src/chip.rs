@@ -102,8 +102,7 @@ impl<'a> ActionChip<'a> {
         let name = content.label().to_owned();
         response.widget_info(|| {
             let label = name.as_str();
-            let mut info =
-                egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label);
+            let mut info = egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label);
             info.current_text_value = content.value();
             info
         });

@@ -138,8 +138,8 @@ impl Playground {
                     Lit::new(r.rect)
                         .corner_radius(f32::from(tokens.radius.m))
                         .focused(top == Some(r.layer_id))
-                        .floating(ve_theme::window::is_moving(ctx, Id::new(title)))
-                        .id(Id::new(title)),
+                        .floating(ve_theme::window::is_moving(ctx, Id::unique(title)))
+                        .id(Id::unique(title)),
                 );
             }
         }
@@ -175,7 +175,7 @@ impl Playground {
                 lit.push(
                     Lit::new(card.response.rect)
                         .corner_radius(f32::from(tokens.radius.m))
-                        .id(Id::new(title)),
+                        .id(Id::unique(title)),
                 );
                 ui.add_space(tokens.space.xl);
             }

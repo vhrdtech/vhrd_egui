@@ -98,7 +98,7 @@ fn why(ended: Option<Ended>) -> Option<Reason> {
 #[test]
 fn a_tool_armed_in_one_window_draws_in_another_of_its_context() {
     let ctx = Context::default();
-    let other = ViewportId(Id::new("other"));
+    let other = ViewportId(Id::unique("other"));
     let open = [ViewportId::ROOT, other];
     pass_of(&ctx, (ViewportId::ROOT, &open), 0.0, vec![]);
     arm_tool(&ctx, Arm::new(Tool::Stroke, "Draw"));
@@ -113,7 +113,7 @@ fn a_tool_armed_in_one_window_draws_in_another_of_its_context() {
 #[test]
 fn a_window_that_closes_while_drawn_in_gives_the_tool_back() {
     let ctx = Context::default();
-    let other = ViewportId(Id::new("other"));
+    let other = ViewportId(Id::unique("other"));
     let open = [ViewportId::ROOT, other];
     arm_tool(&ctx, Arm::new(Tool::Stroke, "Draw"));
     pass_of(&ctx, (other, &open), 0.0, vec![button(FROM, true)]);

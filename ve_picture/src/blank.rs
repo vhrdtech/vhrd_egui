@@ -235,7 +235,7 @@ pub(crate) fn covers(ctx: &Context) -> Vec<(LayerId, Vec<Rect>)> {
                 .into_iter()
                 .flat_map(|l| l.all_entries());
             let mut sheet = Sheet::default();
-            shapes.for_each(|s| sheet.hide(&s.shape, s.clip_rect, pixel));
+            shapes.for_each(|s| sheet.hide(s, pixel));
             sheet.opaque
         });
         let to_global = ctx.layer_transform_to_global(layer).unwrap_or_default();
@@ -266,9 +266,9 @@ impl Sheet {
     /// `pixel` is the size of one, in points.
     fn of(shapes: &[ClippedShape], pixel: f32) -> Self {
         let mut sheet = Self::default();
-        for ClippedShape { clip_rect, shape } in shapes {
-            sheet.paint(shape, *clip_rect);
-            sheet.hide(shape, *clip_rect, pixel);
+        for shape in shapes {
+            sheet.paint(shape);
+            sheet.hide(shape, pixel);
         }
         if sheet.painted.len() > PAINTED_MAX {
             let around = sheet.painted.iter().copied().reduce(Rect::union);
@@ -277,12 +277,21 @@ impl Sheet {
         sheet
     }
 
-    fn paint(&mut self, shape: &Shape, clip: Rect) {
+    fn paint(&mut self, shape: &ClippedShape) {
+        let to_screen = shape.transform_after_tessellation;
+        self.paint_shape(&shape.shape, shape.clip_rect, to_screen);
+    }
+
+    fn paint_shape(&mut self, shape: &Shape, clip: Rect, to_screen: TSTransform) {
         let rect = match shape {
-            Shape::Vec(shapes) => return shapes.iter().for_each(|s| self.paint(s, clip)),
+            Shape::Vec(shapes) => {
+                return shapes
+                    .iter()
+                    .for_each(|s| self.paint_shape(s, clip, to_screen));
+            }
             // a shadow tells nothing
             Shape::Rect(rect) if rect.blur_width > 0.0 && rect.brush.is_none() => return,
-            shape => shape.visual_bounding_rect(),
+            shape => to_screen * shape.visual_bounding_rect(),
         };
         let rect = if rect.any_nan() || clip.any_nan() {
             Rect::EVERYTHING
@@ -300,12 +309,20 @@ impl Sheet {
         }
     }
 
-    fn hide(&mut self, shape: &Shape, clip: Rect, pixel: f32) {
+    fn hide(&mut self, shape: &ClippedShape, pixel: f32) {
+        let to_screen = shape.transform_after_tessellation;
+        self.hide_shape(&shape.shape, shape.clip_rect, to_screen, pixel);
+    }
+
+    fn hide_shape(&mut self, shape: &Shape, clip: Rect, to_screen: TSTransform, pixel: f32) {
         match shape {
-            Shape::Vec(shapes) => shapes.iter().for_each(|s| self.hide(s, clip, pixel)),
+            Shape::Vec(shapes) => shapes
+                .iter()
+                .for_each(|s| self.hide_shape(s, clip, to_screen, pixel)),
             Shape::Rect(rect) => {
                 let room = OPAQUE_MAX.saturating_sub(self.opaque.len());
-                let parts = opaque(rect, pixel).map(|r| r.intersect(clip.shrink(pixel)));
+                let parts =
+                    opaque(rect, pixel).map(|r| (to_screen * r).intersect(clip.shrink(pixel)));
                 let seen = parts
                     .into_iter()
                     .filter(|r| r.is_positive() && !r.any_nan());

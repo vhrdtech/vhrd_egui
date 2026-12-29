@@ -172,7 +172,7 @@ impl Desk {
             serial: next_serial(),
             title: String::new(),
             widgets: Widgets::new(),
-            tree: Tree::empty("ve_app_no_tiles"),
+            tree: Tree::empty(egui::Id::unique("ve_app_no_tiles")),
             extra: BTreeMap::new(),
             shown: Shown::default(),
             share: None,
@@ -225,7 +225,7 @@ impl Desk {
             None => format!("ve_app_tiles_{name}"),
             Some(n) => format!("ve_app_tiles_{name}_{n}"),
         };
-        ve_shell::scoped_id(egui::Id::new(base), scope)
+        ve_shell::scoped_id(egui::Id::unique(base), scope)
     }
 
     /// The scope of the dock of the desk `name` in the shell scoped `scope`: the name alone in an unscoped shell.

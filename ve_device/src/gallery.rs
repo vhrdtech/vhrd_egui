@@ -162,7 +162,7 @@ const ROWS: [(&str, f32, Pos2, Draw); 12] = [
 
 /// Draws every control in every state, [`STATES_SIZE`] large; the controls of the first column work.
 pub fn states(ui: &mut Ui) {
-    let slot = Id::new("ve_device::gallery::states");
+    let slot = Id::unique("ve_device::gallery::states");
     let mut tried = ui.data(|d| d.get_temp::<Tried>(slot)).unwrap_or_default();
     let look = Look::of(ui);
     let (rect, _) = ui.allocate_exact_size(STATES_SIZE, Sense::hover());

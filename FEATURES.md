@@ -83,9 +83,10 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 
 - 🚧 **PLT-1 one-egui-version**: one egui, eframe and egui_kittest version for every crate and app on the vhrd egui
   stack.
-  - Pin: the root `[workspace.dependencies]`, egui / eframe / egui_kittest 0.36 (egui_tiles 0.17 with them).
+  - Pin: the root `[workspace.dependencies]`, egui / eframe / egui_kittest 0.38 (egui_tiles 0.19 with them).
   - On the pin: vhrd_egui, egui_tabular 0.2, an in-house app and the mesh dashboard app.
-  - Policy and porting notes for apps: `egui_app_skill/references/stack.md`.
+  - Policy for apps: `egui_app_skill/references/stack.md`; what an app changes for 0.38:
+    `egui_app_skill/references/egui-0.38.md`.
   - Missing: eventfull and two more in-house apps finish their port from 0.33.
 - 🚧 **PLT-2 app-template-skill**: an agent skill and the `ve_template` command that generate a vhrd egui app and
   keep it upgradable.
@@ -138,7 +139,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     `disallowed-methods` lists catch a new runtime call.
 - 🐛 **PLT-8 template-wasm-build**: a generated app does not compile for `wasm32-unknown-unknown`.
   - Bug: `egui_app_skill/templates/src/main.rs.j2` calls `eframe::storage_dir(APP_ID)` for
-    `ve_basics::StartupGuard::begin` (PLT-4) unconditionally; eframe 0.36 has `storage_dir` only off wasm32.
+    `ve_basics::StartupGuard::begin` (PLT-4) unconditionally; eframe has `storage_dir` only off wasm32.
   - Fix: `cfg(not(target_arch = "wasm32"))` around the call, `None` on the web (as an app without a storage
     dir).
 - ✅ **PLT-9 wasm-gate-frames**: `just check-wasm` also gates `ve_frame` and `ve_settle`, so a web dashboard can
@@ -190,7 +191,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   (`cargo nextest run -p CRATE`) and in the workspace. Alone, egui went without its `default_fonts` (the emoji and
   symbol fallbacks), which the workspace turns on through eframe, so glyphs like ⚙ were missing and seven
   `ve_theme` panel snapshots and the props snapshots differed.
-  - Every crate with kittests takes egui with `default_fonts` as a dev-dependency, as every app has it.
+  - Every crate with kittests takes egui with `default_fonts` and `monochrome_emoji_fonts` as a dev-dependency, as every
+    app has them. egui 0.38 keeps the fallbacks behind the second one; `ve_theme`'s feature `fonts` turns it on.
   - Left: `ve_view3d` does not build alone (winit without a platform feature).
 - ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, its pages
   grouped by crate: the shell's parts first (top bar, bottom bar, settings, tiles), then the theme's
@@ -218,6 +220,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - Off: `ve_app = { ..., default-features = false }`; `cargo tree -p ve_app --no-default-features -e normal -i zbus` is empty.
   - Each crate names what it uses: libraries only `persistence` where needed, examples and tests
     `default_fonts`, `wayland`, `wgpu`, `x11`. `ve_native` takes the workspace's eframe.
+  - `clipboard` is on in the workspace's eframe: since 0.38 the system clipboard is a feature of its own.
   - Not carried over from eframe's defaults: `links`, `web_screen_reader` and `winit/default` (apps choose them).
   - Left: tests and examples of `ve_app`, tests of `ve_settle` and `ve_demo` use `egui_kittest/eframe`, which turns
     AccessKit on in their dev builds.
@@ -857,7 +860,7 @@ Small helpers every app uses, crate `ve_basics`. The UI rules that go with them:
     `fold_rest_split_header_and_default_open`, `fold_rest_header_alone_in_a_grid`, `fold_rest_snapshots`),
     snapshots `fold_rest_folded`, `fold_rest_open`.
 - ✅ **BAS-6 checklist**: a dropdown of checkboxes that stays open while they are ticked.
-  - Only a click outside, Esc or its button closes it; egui 0.36's `ui.menu_button` closes after every click
+  - Only a click outside, Esc or its button closes it; egui 0.38's `ui.menu_button` closes after every click
     inside.
   - `Checklist::new(text).ui(ui, |ui| rows)` (`from_button` for a styled button, `max_height`; the list scrolls),
     `ve_theme::checklist_item(ui, &mut picked, &value, text)` for a plain row (ve_theme has the check box),
@@ -1162,8 +1165,9 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     up.
   - `status_icon(ui, name, tooltip)` draws a status by its config key (an unknown name draws the bare word in the
     neutral tone); `status_icon_with(ui, glyph, tone, tooltip)` draws any glyph for an app's own vocabulary.
-  - egui 0.36 has no colour-glyph support: every glyph is one coverage mask tinted by the text colour, so tinting
-    a status glyph is colouring a label.
+  - The bundled emoji fonts have outlines alone: such a glyph is one coverage mask tinted by the text colour, so
+    tinting a status glyph is colouring a label. egui 0.38 draws a colour font of the system in its own colours; it is
+    asked only for characters the bundled fonts lack.
   - Code: `ve_theme/src/status.rs`.
   - Tests: `status::tests` (`known_name_resolves_and_unknown_does_not`, `names_are_unique`); kittest
     `status_icon_shows_tooltip_and_falls_back_for_unknown_names`, snapshot `status_vocab_color`.
@@ -1413,6 +1417,13 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
     `Ui::checkbox`, `Ui::toggle_value` and `Checkbox` (the root `clippy.toml`, repeated in each crate's own).
   - Code: `ve_theme/src/ui_ext.rs` (`check`, `switch`), `clippy.toml`. Tests: `ve_theme/tests/props/switch.rs`
     (`ui_check_and_switch_are_the_props_controls`).
+- ✅ **THM-70 rows-name-their-controls**: a screen reader and a test find the control of a property row or a settings
+  row by the name of its row.
+  - A control without a label takes the name of its row before its tooltip: egui 0.38 gives a control without a name the
+    text of its tooltip.
+  - Code: `ve_theme/src/props/row_name.rs`. Used by `PropertyRow`, the settings rows, `ScalarField`, `TextField`,
+    `Switch` and `CheckBox`.
+  - Test: `a_setting_a_later_layer_decides_says_why_it_cannot_change_here` (`ve_settings/tests/it/main.rs`).
 - ✅ **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
   UI playground's settings card ("Clip length … [− 45 s +]"); the label column is learned per pane, the control
   keeps its natural width (learned per row), the row stacks when the pane is too narrow for both.
@@ -1796,7 +1807,7 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
   - Refs: the mesh dashboard app APP-108.
 - 💡 **FRM-9 open-ends**: known gaps of the frame, each small.
   - A hexagon cannot `fill` a tile; it keeps its own size.
-  - egui 0.36 has no reduced-motion flag of its own: glow, hop and folding follow `Style::animation_time`.
+  - egui 0.38 has no reduced-motion flag of its own: glow, hop and folding follow `Style::animation_time`.
   - In a wrapping grid the size switch can still move sideways when its cell changes row.
   - The pointer fallback at a screen edge is untried on X11 and Windows and does nothing on Wayland.
   - A folded window has no shadow under its cut edge; a third click soon after two is a triple click in egui and
@@ -2581,6 +2592,12 @@ puts `ve_frame` widgets on its bodies. The mesh dashboard app lays its page out 
     `a_panel_resized_at_the_bottom_edge_grows_past_it`); kittest
     `a_frame_in_the_layout_folds_only_when_the_host_lets_it` (`ve_demo/tests/it/settle.rs`; its `Watch` follows a held body from
     where it is let go); ve_frame's `a_frame_folds_in_a_grid_when_the_layout_asks_for_it`.
+- 🐛 **SETL-45 overlap-while-settling** (bug): at some window widths two frames overlap by up to 0.4 points for a moment
+  while the world settles. At rest they never do.
+  - Trigger: the sandbox's rectangles with a page 890.7 points wide overlap at step 110. With egui 0.36 the same
+    happened at 4 of 16 window widths around 1100 and 1700 points. The cause is not known yet.
+  - Test: `resizing_the_window_keeps_everything_between_the_walls` (`ve_demo/tests/it/settle.rs`) fails in a window
+    1250 points wide; it runs with 1258.
 
 ## Backdrop (`BACK`)
 
@@ -2658,8 +2675,8 @@ backdrop_playground`.
     wasm32.
   - Shader on WebGPU: with `--features wgpu` on wasm32 the crate gives wgpu its WebGPU backend (a wasm32 target section
     in `ve_backdrop/Cargo.toml`: `fragile-send-sync-non-atomic-wasm`, `std`, `webgpu`, `wgsl`, as a dash's WebGPU bundle
-    has it; no naga WebGL path), since the workspace takes egui-wgpu without default features and egui-wgpu 0.36 does
-    not compile on the web without a backend. With `--features webgl` the shader runs on WebGL2 too (GPU-9); a glow
+    has it; no naga WebGL path), since the workspace takes egui-wgpu without default features and egui-wgpu
+    (0.36) did not compile on the web without a backend. With `--features webgl` the shader runs on WebGL2 too (GPU-9); a glow
     bundle uses `--no-default-features` and the CPU painter.
   - Gate: `just check-wasm` clippies `ve_backdrop` twice (`--no-default-features`, `--features wgpu`);
     `ve_backdrop/clippy.toml` has the web crates' disallowed-methods list; the native-only `wallpaper` and `hyprland`

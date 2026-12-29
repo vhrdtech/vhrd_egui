@@ -68,6 +68,9 @@ fn fixture(theme: Theme, width: f32) -> Fixture {
     let fired = Rc::new(RefCell::new(Vec::new()));
     let (a, f) = (actions.clone(), fired.clone());
     let h = Harness::builder()
+        .with_context_setup(|ctx| {
+            ve_theme::setup_with(ctx, Tokens::dark(), Tokens::light());
+        })
         .with_size(vec2(width, 420.0))
         .with_step_dt(0.05)
         .with_theme(theme)
@@ -84,7 +87,6 @@ fn fixture(theme: Theme, width: f32) -> Fixture {
                 .show(ui);
             f.borrow_mut().extend(acts.take_fired());
         });
-    ve_theme::setup_with(&h.ctx, Tokens::dark(), Tokens::light());
     let mut fx = Fixture { h, actions, fired };
     fx.h.run();
     fx

@@ -222,12 +222,12 @@ fn density_keeps_the_lights() {
 #[test]
 fn a_reveal_scrolls_the_tree() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(WIDTH, 360.0))
         .build_ui_state(
             |ui, g: &mut PanelGallery| g.themed(ui, Theme::Dark, 300.0),
             no_states(),
         );
-    ve_theme::setup(&h.ctx);
     settle(&mut h);
     let markers = |h: &Harness<'_, PanelGallery>| h.query_by_label("markers").map(|n| n.rect());
     assert!(
@@ -250,6 +250,7 @@ fn a_reveal_scrolls_the_tree() {
 fn narrow_windows_never_overflow() {
     for width in [320.0, 480.0, 640.0, 216.0] {
         let mut h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
             .with_size(vec2(width, 480.0))
             .build_ui_state(
                 |ui, g: &mut PanelGallery| g.themed(ui, Theme::Dark, 420.0),
@@ -258,7 +259,6 @@ fn narrow_windows_never_overflow() {
                     ..PanelGallery::default()
                 },
             );
-        ve_theme::setup(&h.ctx);
         settle(&mut h);
         let mut found = 0;
         for label in [
@@ -290,6 +290,7 @@ fn steps<S>(h: &mut Harness<'_, S>) {
 
 fn big_list(rows: u32) -> Harness<'static, (ve_theme::panel::SidePanelState, String)> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(WIDTH, HEIGHT))
         .build_ui_state(
             move |ui, (state, filter): &mut (ve_theme::panel::SidePanelState, String)| {
@@ -304,7 +305,6 @@ fn big_list(rows: u32) -> Harness<'static, (ve_theme::panel::SidePanelState, Str
             },
             (ve_theme::panel::SidePanelState::default(), String::new()),
         );
-    ve_theme::setup(&h.ctx);
     steps(&mut h);
     h
 }

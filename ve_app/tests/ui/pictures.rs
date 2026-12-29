@@ -59,7 +59,7 @@ struct Carded(String);
 
 impl Carded {
     fn layer(name: &str) -> LayerId {
-        LayerId::new(Order::Foreground, Id::new(("card of", name)))
+        LayerId::new(Order::Foreground, Id::unique(("card of", name)))
     }
 }
 

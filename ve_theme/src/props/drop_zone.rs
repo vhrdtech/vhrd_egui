@@ -6,8 +6,8 @@
 
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align2, Color32, DroppedFileHandle, Id, Pos2, Rect, Response, Sense, Shape, Stroke, Ui,
-    WidgetInfo, WidgetText, WidgetType, pos2, vec2,
+    Align2, Color32, DroppedFileHandle, Id, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui,
+    WidgetInfo, WidgetText, pos2, vec2,
 };
 
 use super::caption_font;
@@ -145,7 +145,7 @@ impl<'a> DropZone<'a> {
 
     /// Key its state by this (two zones that would otherwise share an automatic id).
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
+        self.id_salt = Some(Id::unique(salt));
         self
     }
 
@@ -163,7 +163,7 @@ impl<'a> DropZone<'a> {
             .unwrap_or_else(|| ui.available_width())
             .max(h * 2.0);
         let (auto_id, rect) = ui.allocate_space(vec2(w, h));
-        let id = self.id_salt.map_or(auto_id, |s| ui.id().with(s));
+        let id = self.id_salt.map_or(auto_id, |s| ui.scope_id().with(s));
         let sense = if enabled {
             Sense::click()
         } else {
@@ -208,7 +208,7 @@ impl<'a> DropZone<'a> {
 
         let browse = enabled && response.clicked();
         let name = self.shown(lit);
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &name));
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
         let response = match &self.disabled_because {
             Some(why) => response.on_hover_text(why.clone()),
             None => response.on_hover_text(self.tip()),
@@ -412,7 +412,7 @@ fn refusal_line(ui: &mut Ui, t: &Tokens, w: f32, refused: &[(String, String)]) {
         return;
     }
     let text = refusal_text(refused);
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+    r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
     let color = t.legible(Tone::Crit.ink(t), ui.visuals().panel_fill);
     let painter = ui.painter_at(rect);
     let g = text_galley(&painter, text, caption_font(t), color, w - t.space.xs);

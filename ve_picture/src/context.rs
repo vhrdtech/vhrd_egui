@@ -371,11 +371,11 @@ impl Spot {
         self.layer == outer.layer
             && outer.rect.contains_rect(self.rect)
             && outer.rect != self.rect
-            && self.has_parent(outer.ui.id)
+            && self.has_parent(outer.ui.unique_id)
     }
 
     fn has_parent(&self, ui: Id) -> bool {
-        self.ui.iter().any(|parent| parent.id == ui)
+        self.ui.iter().any(|parent| parent.unique_id == ui)
     }
 }
 

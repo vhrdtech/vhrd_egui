@@ -10,8 +10,8 @@ use std::sync::Arc;
 
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align, Color32, CornerRadius, Galley, Id, Key, Margin, Pos2, Rect, Response, Sense, Shape,
-    Stroke, StrokeKind, TextEdit, Ui, UiBuilder, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
+    Align, Color32, CornerRadius, Galley, Id, Key, Margin, Pos2, Rect, Response, Role, Sense,
+    Shape, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, WidgetInfo, WidgetText, pos2, vec2,
 };
 
 use super::{caption_font, field_height, input_fill, theme_of};
@@ -235,7 +235,7 @@ impl<'a> PathField<'a> {
 
     /// Key its edit state by this (two fields that would otherwise share an automatic id).
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
+        self.id_salt = Some(Id::unique(salt));
         self
     }
 
@@ -249,7 +249,7 @@ impl<'a> PathField<'a> {
             .unwrap_or_else(|| ui.available_width())
             .max(h * 4.0);
         let (auto_id, rect) = ui.allocate_space(vec2(w, h));
-        let id = self.id_salt.map_or(auto_id, |s| ui.id().with(s));
+        let id = self.id_salt.map_or(auto_id, |s| ui.scope_id().with(s));
         let sense = if enabled {
             Sense::click()
         } else {
@@ -312,7 +312,7 @@ impl<'a> PathField<'a> {
         let path = self.path.clone();
         let label = self.label.clone().unwrap_or_else(|| "Path".to_owned());
         response.widget_info(|| {
-            let mut info = WidgetInfo::labeled(WidgetType::Other, enabled, &label);
+            let mut info = WidgetInfo::labeled(Role::Unknown, enabled, &label);
             info.current_text_value = Some(path.clone());
             info
         });
@@ -466,11 +466,7 @@ impl<'a> PathField<'a> {
             }
             match item {
                 Item::Step(i) => {
-                    let typ = if link {
-                        WidgetType::Link
-                    } else {
-                        WidgetType::Label
-                    };
+                    let typ = if link { Role::Link } else { Role::Label };
                     let prefix = &path[..steps[i].end];
                     r.widget_info(|| WidgetInfo::labeled(typ, enabled, steps[i].name));
                     // The last step is under the field's own tooltip, which names the whole path.
@@ -480,7 +476,7 @@ impl<'a> PathField<'a> {
                     }
                 }
                 Item::Fold(folded) => {
-                    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, FOLD_TEXT));
+                    r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, FOLD_TEXT));
                     picked = picked.or_else(|| self.fold_menu(r, path, &steps[folded]));
                 }
             }
@@ -542,7 +538,8 @@ impl<'a> PathField<'a> {
                 .max_rect(inner)
                 .layout(egui::Layout::left_to_right(Align::Center)),
         );
-        let r = child.add(box_);
+        let name = self.label.as_deref().unwrap_or("Path");
+        let r = child.add(box_).accessible_name(name);
         if r.changed() {
             ed.error = None;
         }
@@ -609,7 +606,7 @@ impl<'a> PathField<'a> {
             t.stroke.thin * 1.25,
             ink,
         );
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, "Browse…"));
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, "Browse…"));
         let tip = self.browse.clone().unwrap_or_default();
         crate::Tip::new("Browse…")
             .text(tip)
@@ -635,7 +632,7 @@ fn hint_line(ui: &mut Ui, t: &Tokens, w: f32, error: Option<&str>, editing: bool
         None if editing => ("Enter applies, Esc keeps the old path", t.colors.text_muted),
         None => return,
     };
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, text));
+    r.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
     let painter = ui.painter_at(rect);
     let mut job = LayoutJob::simple_singleline(text.to_owned(), font, color);
     job.wrap = TextWrapping::truncate_at_width(w);

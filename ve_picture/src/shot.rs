@@ -308,7 +308,7 @@ impl Shot {
 
     /// The whole window, in points.
     pub fn rect(&self) -> Rect {
-        let [w, h] = self.image.size;
+        let [w, h] = self.image.resolution();
         #[expect(clippy::cast_precision_loss, reason = "pixels of a screen")]
         let size = egui::vec2(w as f32, h as f32) / self.pixels_per_point();
         Rect::from_min_size(egui::Pos2::ZERO, size)

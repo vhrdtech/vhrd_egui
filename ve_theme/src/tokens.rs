@@ -838,7 +838,7 @@ impl Tokens {
         v.faint_bg_color = c.surface;
         v.extreme_bg_color = crate::props::input_fill(self, theme);
         v.text_edit_bg_color = Some(v.extreme_bg_color);
-        v.code_bg_color = c.surface;
+        v.code.bg_color = c.surface;
         v.warn_fg_color = self.legible(c.warn, c.bg);
         v.error_fg_color = self.legible(c.crit, c.bg);
 
@@ -854,7 +854,8 @@ impl Tokens {
         v.button_frame = true;
         v.collapsing_header_frame = false;
         v.indent_has_left_vline = true;
-        v.striped = false;
+        v.grid.striped = false;
+        v.table.striped = false;
         v.slider_trailing_fill = true;
         v
     }
@@ -867,7 +868,7 @@ impl Default for Tokens {
 }
 
 fn storage_id(theme: Theme) -> Id {
-    Id::new(("ve_theme::tokens", theme))
+    Id::unique(("ve_theme::tokens", theme))
 }
 
 #[cfg(test)]

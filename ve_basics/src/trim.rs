@@ -233,7 +233,7 @@ impl Default for Shared {
 
 fn shared(ctx: &Context) -> Shared {
     ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<Shared>(Id::new("ve_basics::trim"))
+        d.get_temp_mut_or_default::<Shared>(Id::unique("ve_basics::trim"))
             .clone()
     })
 }

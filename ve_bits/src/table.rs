@@ -45,7 +45,7 @@ impl<'a> FieldTable<'a> {
         Self {
             layout,
             buf,
-            salt: Id::new("ve_bits"),
+            salt: Id::unique("ve_bits"),
             style: BitStyle::default(),
             highlight: None,
         }
@@ -53,7 +53,7 @@ impl<'a> FieldTable<'a> {
 
     /// Views with the same salt light up each other's hovered field.
     pub fn id_salt(mut self, salt: impl Hash + Debug) -> Self {
-        self.salt = Id::new(salt);
+        self.salt = Id::unique(salt);
         self
     }
 
@@ -74,7 +74,7 @@ impl<'a> FieldTable<'a> {
         let tokens = Tokens::of_ui(ui);
         let tokens = &tokens;
         let key = look::link_key(self.salt);
-        let id = ui.id().with(("ve_bits::table", self.salt));
+        let id = ui.scope_id().with(("ve_bits::table", self.salt));
         let lit = self.highlight.or(look::hovered(ui.ctx(), key).field);
         let row_fill = tokens.colors.hover;
         let grid = Grid::new(id)

@@ -43,8 +43,7 @@ pub mod raster;
 
 use egui::emath::GuiRounding as _;
 use egui::{
-    Color32, FontFamily, FontId, Painter, Rect, Response, Sense, Ui, Widget, WidgetInfo,
-    WidgetType, vec2,
+    Color32, FontFamily, FontId, Painter, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, vec2,
 };
 
 use crate::Tokens;
@@ -371,7 +370,7 @@ impl Widget for IconImage {
         }
         let icon = self.icon;
         let enabled = ui.is_enabled();
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Image, enabled, icon.name()));
+        response.widget_info(|| WidgetInfo::labeled(Role::Image, enabled, icon.name()));
         response
     }
 }

@@ -12,6 +12,7 @@ const WHY: &str = "Nothing to save: the draft has no edits";
 /// One button of each role and an icon, off while `off` is set; the state counts clicks per button.
 fn harness(theme: Theme) -> Harness<'static, (bool, [u32; 4])> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(420.0, 60.0))
         .with_theme(theme)
         .build_ui_state(
@@ -33,7 +34,6 @@ fn harness(theme: Theme) -> Harness<'static, (bool, [u32; 4])> {
             },
             (false, [0; 4]),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }
@@ -174,6 +174,7 @@ fn off_buttons_keep_their_size() {
 #[test]
 fn a_button_in_a_disabled_ui_is_off() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(200.0, 60.0))
         .build_ui_state(
             |ui, clicks: &mut u32| {
@@ -188,7 +189,6 @@ fn a_button_in_a_disabled_ui_is_off() {
             },
             0,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     assert!(h.get_by_label("Apply").accesskit_node().is_disabled());
     h.get_by_label("Apply").click();

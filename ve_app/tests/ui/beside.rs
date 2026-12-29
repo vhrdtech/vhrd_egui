@@ -44,7 +44,7 @@ impl Widget for Lanes {
 /// Takes all the room of `ui`, found by `label`.
 fn fill(ui: &mut Ui, label: &str) {
     let body = ui.allocate_response(ui.available_size(), egui::Sense::hover());
-    body.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, label));
+    body.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Unknown, true, label));
 }
 
 fn lanes(name: &str) -> Layout {

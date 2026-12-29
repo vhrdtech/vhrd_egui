@@ -76,7 +76,7 @@ impl<'a> BitRegister<'a> {
         Self {
             layout,
             buf,
-            salt: Id::new("ve_bits"),
+            salt: Id::unique("ve_bits"),
             style: BitStyle::default(),
             word: Word::default(),
             highlight: None,
@@ -91,7 +91,7 @@ impl<'a> BitRegister<'a> {
 
     /// Views with the same salt light up each other's hovered field.
     pub fn id_salt(mut self, salt: impl Hash + Debug) -> Self {
-        self.salt = Id::new(salt);
+        self.salt = Id::unique(salt);
         self
     }
 
@@ -127,7 +127,7 @@ impl<'a> BitRegister<'a> {
         self.style = self.style.resolved();
         let st = self.style;
         let key = look::link_key(self.salt);
-        let id = ui.id().with(("ve_bits::register", self.salt));
+        let id = ui.scope_id().with(("ve_bits::register", self.salt));
         let width = self.word.bits();
         let n_bits = 8 * self.layout.len_bytes().max(self.buf.bytes().len()).max(1);
         let words = n_bits.div_ceil(width);
@@ -226,7 +226,7 @@ impl<'a> BitRegister<'a> {
             ),
             None => format!("word {} bits {}-{low}: missing", row.word, row.high),
         };
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, label.clone()));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Unknown, true, label.clone()));
         self.paint_row(ui, tokens, rect, row, lit, shared.bit);
 
         let mut now = None;

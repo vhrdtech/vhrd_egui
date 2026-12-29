@@ -108,6 +108,7 @@ fn scrolled(h: &mut Harness<'_, Scroll>, events: &[(MouseWheelUnit, f32, TouchPh
     h.state_mut().seen.clear();
     for &(unit, dy, phase) in events {
         h.event(Event::MouseWheel {
+            source: egui::MouseWheelSource::Wheel,
             unit,
             delta: vec2(0.0, dy),
             phase,

@@ -28,8 +28,7 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use egui::{
-    Color32, CornerRadius, Pos2, Rect, Response, Sense, Ui, Widget, WidgetInfo, WidgetType, pos2,
-    vec2,
+    Color32, CornerRadius, Pos2, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, pos2, vec2,
 };
 
 use crate::motion::{self, Motion};
@@ -101,7 +100,7 @@ fn place(
         None => kind.to_owned(),
     };
     response.widget_info(|| {
-        let mut info = WidgetInfo::labeled(WidgetType::ProgressIndicator, true, &label);
+        let mut info = WidgetInfo::labeled(Role::ProgressIndicator, true, &label);
         info.value = value.map(|v| f64::from(v) * 100.0);
         info
     });
@@ -605,7 +604,7 @@ impl Widget for ProgressRing {
 /// every one repaints each frame), and a progress ring that follows the sweep.
 pub fn demo(ui: &mut Ui) {
     let t = Tokens::of_ui(ui);
-    let id = ui.id().with("ve_theme::loading::demo");
+    let id = ui.scope_id().with("ve_theme::loading::demo");
     let mut run = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
     if ui
         .check(&mut run, "Run the loaders")

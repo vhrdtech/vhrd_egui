@@ -308,7 +308,7 @@ impl<A: Clone> PieMenu<A> {
             let (fly, back) = self.style.fly_s;
             open.flights.retain(|(_, t)| now - t < fly + back);
             let tokens = Tokens::of(ctx, ctx.theme());
-            egui::Area::new(Id::new("ve_spacemouse_pie"))
+            egui::Area::new(Id::unique("ve_spacemouse_pie"))
                 .order(Order::Foreground)
                 .fixed_pos(Pos2::ZERO)
                 .show(ctx, |ui| {
@@ -320,11 +320,11 @@ impl<A: Clone> PieMenu<A> {
                         for (k, (rect, text, enabled)) in marks.into_iter().enumerate() {
                             let r = ui.interact(
                                 rect,
-                                Id::new("ve_spacemouse_pie_label").with(k),
+                                Id::unique("ve_spacemouse_pie_label").with(k),
                                 Sense::hover(),
                             );
                             r.widget_info(|| {
-                                egui::WidgetInfo::labeled(egui::WidgetType::Label, enabled, &text)
+                                egui::WidgetInfo::labeled(egui::Role::Label, enabled, &text)
                             });
                         }
                     }
@@ -511,7 +511,7 @@ impl<A: Clone> PieMenu<A> {
         .map(f32::to_bits)
         .hash(&mut h);
         s.max_lines.hash(&mut h);
-        let key = Id::new("ve_spacemouse_pie_fit").with(h.finish());
+        let key = Id::unique("ve_spacemouse_pie_fit").with(h.finish());
         if let Some(fit) = ctx.data(|d| d.get_temp::<Fit>(key)) {
             return fit;
         }

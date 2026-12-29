@@ -77,7 +77,7 @@ fn load_icon_decodes_a_png_and_rejects_garbage() {
         .unwrap();
     let ctx = egui::Context::default();
     let tex = load_icon(&ctx, "test-icon", &png);
-    assert_eq!(tex.map(|t| t.size()), Some([2, 2]));
+    assert_eq!(tex.map(|t| t.resolution()), Some([2, 2]));
     assert!(load_icon(&ctx, "test-icon", b"not a png").is_none());
 }
 
@@ -269,10 +269,10 @@ fn app_menu_snapshot() {
 fn reset_egui_memory_keeps_the_style() {
     let ctx = egui::Context::default();
     ctx.style_mut_of(egui::Theme::Dark, |s| s.spacing.item_spacing.x = 42.0);
-    ctx.data_mut(|d| d.insert_persisted(egui::Id::new("k"), 7u32));
+    ctx.data_mut(|d| d.insert_persisted(egui::Id::unique("k"), 7u32));
     ve_basics::reset_egui_memory(&ctx);
     assert_eq!(
-        ctx.data_mut(|d| d.get_persisted::<u32>(egui::Id::new("k"))),
+        ctx.data_mut(|d| d.get_persisted::<u32>(egui::Id::unique("k"))),
         None
     );
     assert_eq!(ctx.style_of(egui::Theme::Dark).spacing.item_spacing.x, 42.0);
@@ -298,7 +298,7 @@ fn fold_rest_starts_folded_and_opens_to_every_item() {
     let header = h.get_by_label("3 more subagents, not busy");
     assert_eq!(
         header.accesskit_node().role(),
-        egui::accesskit::Role::Button,
+        egui::accesskit::Role::DisclosureTriangle,
         "a clickable header"
     );
     for name in ["idle-a", "idle-b", "idle-c"] {

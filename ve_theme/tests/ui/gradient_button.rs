@@ -9,6 +9,7 @@ use ve_theme::GradientButton;
 
 fn harness(theme: Theme) -> Harness<'static, u32> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(260.0, 48.0))
         .with_theme(theme)
         .with_step_dt(1.0 / 60.0)
@@ -32,7 +33,6 @@ fn harness(theme: Theme) -> Harness<'static, u32> {
             },
             0,
         );
-    ve_theme::setup(&h.ctx);
     // kittest starts with animations off (reduced motion); egui's default is 1/12 s.
     h.ctx.all_styles_mut(|s| s.animation_time = 1.0 / 12.0);
     h.run();

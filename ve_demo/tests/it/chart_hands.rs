@@ -119,6 +119,7 @@ fn drag(h: &mut Shows, [from, to]: [Pos2; 2], held: Modifiers) {
 fn wheel(h: &mut Shows, delta: Vec2, held: Modifiers) {
     h.event_modifiers(
         Event::MouseWheel {
+            source: egui::MouseWheelSource::Wheel,
             unit: egui::MouseWheelUnit::Point,
             delta,
             modifiers: held,

@@ -5,7 +5,7 @@
 //! text being typed is a draft in egui memory under the field's id, so a new read of the value underneath (a
 //! device polled, a settings file loaded again) does not overwrite it.
 
-use egui::{Align, Color32, Context, Id, Key, Margin, Response, TextEdit, Ui, WidgetText, vec2};
+use egui::{Align2, Color32, Context, Id, Key, Response, TextEdit, Ui, WidgetText, vec2};
 
 use super::{field_height, input_fill, theme_of};
 use crate::Tokens;
@@ -143,7 +143,7 @@ impl<'a> TextField<'a> {
 
     /// Key the field and its draft by this, so the draft stays with its value when rows move.
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
+        self.id_salt = Some(Id::unique(salt));
         self
     }
 
@@ -218,12 +218,12 @@ impl<'a> TextField<'a> {
             .hint_text(hint)
             .char_limit(self.char_limit)
             .background_color(self.fill.unwrap_or_else(|| input_fill(&t, theme_of(ui))))
-            .margin(Margin::symmetric(t.space.m as i8, t.space.xs as i8))
-            .vertical_align(Align::Center);
+            .align(Align2::LEFT_CENTER);
         let w = self.width.unwrap_or_else(|| ui.available_width());
         let size = vec2(w, self.height.unwrap_or_else(|| field_height(ui, &t)));
         let response = ui
             .add_enabled_ui(enabled, |ui| {
+                super::field_padding(ui, &t);
                 let field = if self.is_wrapped {
                     let field = ui.add(edit.desired_width(w).min_size(size));
                     if field.has_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
@@ -237,10 +237,10 @@ impl<'a> TextField<'a> {
                 field
             })
             .inner;
-        if let Some(name) = self.label.clone() {
-            ui.ctx()
-                .accesskit_node_builder(id, |node| node.set_label(name));
-        }
+        let response = match &self.label {
+            Some(name) => response.accessible_name(name),
+            None => super::row_name::name_by_row(ui, response),
+        };
 
         if response.changed() {
             draft = Some(Draft {

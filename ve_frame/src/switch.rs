@@ -87,9 +87,7 @@ pub(crate) fn show(ui: &mut Ui, theme: &Theme, look: &Look<'_>, tip: &str) -> Re
     };
     let label = format!("{axis}: {}", look.word);
     let enabled = look.enabled;
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label.clone())
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label.clone()));
     if ui.is_rect_visible(rect) {
         paint(ui, theme, look, rect, &response);
     }

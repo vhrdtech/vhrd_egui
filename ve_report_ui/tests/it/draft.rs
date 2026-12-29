@@ -43,6 +43,7 @@ fn a_long_log_is_shown_to_its_last_line() {
     assert!(h.query_by_label("line number 7999").is_none(), "below");
     h.hover_at(egui::pos2(300.0, 200.0));
     h.event(egui::Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
         unit: egui::MouseWheelUnit::Point,
         delta: vec2(0.0, -1.0e6),
         phase: egui::TouchPhase::Move,

@@ -19,6 +19,7 @@ fn page(theme: Theme, ppp: f32, density: Density) -> Harness<'static> {
         ..IconsGallery::default()
     };
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(760.0, 480.0))
         .with_pixels_per_point(ppp)
         .with_theme(theme)
@@ -27,7 +28,6 @@ fn page(theme: Theme, ppp: f32, density: Density) -> Harness<'static> {
             ui.painter().rect_filled(ui.ctx().viewport_rect(), 0.0, bg);
             page.themed(ui, theme);
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     h.fit_contents();
     h.run();
@@ -70,11 +70,11 @@ fn tints(h: &Harness<'_>) -> Vec<(TextureId, Color32)> {
 #[test]
 fn theme_switch_retints_without_rasterising() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(120.0, 40.0))
         .build_ui(|ui| {
             ui.add(IconImage::new(&own::CAN_FRAME).size(24.0));
         });
-    ve_theme::setup(&h.ctx);
     h.ctx.set_theme(Theme::Dark);
     h.run();
     let rasters = raster_count(&h.ctx);
@@ -115,12 +115,12 @@ fn theme_switch_retints_without_rasterising() {
 #[test]
 fn slot_colour_overrides_its_token() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(60.0, 40.0))
         .with_theme(Theme::Dark)
         .build_ui(|ui| {
             ui.add(IconImage::new(&own::TAPE).color(Slot::Accent, Color32::RED));
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let d = ve_theme::Tokens::dark();
     assert_eq!(
@@ -154,6 +154,7 @@ fn settings_change_the_page() {
     let state = Rc::new(RefCell::new(IconsGallery::default()));
     let s = Rc::clone(&state);
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(700.0, 520.0))
         .with_theme(Theme::Dark)
         .build_ui(move |ui| {
@@ -161,7 +162,6 @@ fn settings_change_the_page() {
             g.settings(ui);
             g.ui(ui);
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let row_top = |h: &Harness<'_>, label: &str| {
         h.query_all_by_label(label)
@@ -196,11 +196,12 @@ fn settings_change_the_page() {
 #[test]
 fn phosphor_glyph_is_in_the_font() {
     let h = {
-        let mut h = Harness::new_ui(|ui| {
-            ui.label(format!("{} Settings", ph::GEAR_SIX));
-            ui.add(IconImage::new(ph::GEAR_SIX));
-        });
-        ve_theme::setup(&h.ctx);
+        let mut h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
+            .build_ui(|ui| {
+                ui.label(format!("{} Settings", ph::GEAR_SIX));
+                ui.add(IconImage::new(ph::GEAR_SIX));
+            });
         h.run();
         h
     };
@@ -220,12 +221,12 @@ fn phosphor_glyph_is_in_the_font() {
 #[test]
 fn a_fractional_size_rounds_to_the_nearest_pixel() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(60.0, 40.0))
         .with_pixels_per_point(1.5)
         .build_ui(|ui| {
             ui.add(IconImage::new(&own::TAPE).size(13.0));
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let mut widths = Vec::new();
     for clipped in &h.output().shapes {
@@ -245,11 +246,11 @@ fn a_fractional_size_rounds_to_the_nearest_pixel() {
 #[test]
 fn masks_are_sampled_nearest() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(60.0, 40.0))
         .build_ui(|ui| {
             ui.add(IconImage::new(&own::PROBE));
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let ids: Vec<TextureId> = tints(&h).into_iter().map(|t| t.0).collect();
     assert!(!ids.is_empty());
@@ -265,11 +266,11 @@ fn masks_are_sampled_nearest() {
 #[test]
 fn the_cache_counts_an_icons_texture_bytes() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(60.0, 40.0))
         .build_ui(|ui| {
             ui.add(IconImage::new(&own::CAN_FRAME).size(24.0));
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     assert_eq!(ve_theme::icons::cache_bytes(&h.ctx), 3 * 24 * 24 * 4);
 }

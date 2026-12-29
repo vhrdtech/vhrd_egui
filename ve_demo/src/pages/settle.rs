@@ -1498,7 +1498,7 @@ impl Sandbox {
                     .corner_radius(if p.hex { 0.0 } else { 6.0 })
                     .floating(p.floating)
                     .focused(p.focused)
-                    .id(Id::new(("settle_lit", p.slot.0)))
+                    .id(Id::unique(("settle_lit", p.slot.0)))
             })
             .collect();
         lits.sort_by_key(|l| !l.floating);
@@ -2153,7 +2153,7 @@ impl Effect {
     }
 
     fn id() -> Id {
-        Id::new("settle_effect")
+        Id::unique("settle_effect")
     }
 }
 
@@ -2259,7 +2259,7 @@ const PIN_W: f32 = 14.0;
 fn pin_button(ui: &mut Ui, pinned: bool) -> egui::Response {
     let (rect, r) = ui.allocate_exact_size(vec2(PIN_W, PIN_W), Sense::click());
     let label = if pinned { "unpin" } else { "pin" };
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     if ui.is_rect_visible(rect) {
         let tokens = ui.tokens();
         let color = if pinned {
@@ -2313,7 +2313,7 @@ fn rec_button(ui: &mut Ui, tokens: &Tokens, since: Option<u64>, enabled: bool) -
         Sense::hover()
     };
     let (rect, r) = ui.allocate_exact_size(size, sense);
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, text.clone()));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text.clone()));
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         let fill = if r.hovered() {
@@ -2383,7 +2383,7 @@ impl Sandbox {
         }
         let corner = self.arena.right_top() + vec2(-12.0, 10.0);
         let mut pressed = false;
-        egui::Area::new(egui::Id::new("ve_settle_rec"))
+        egui::Area::new(egui::Id::unique("ve_settle_rec"))
             .fixed_pos(corner)
             .pivot(egui::Align2::RIGHT_TOP)
             .order(egui::Order::Foreground)
@@ -2401,7 +2401,7 @@ impl Sandbox {
             return;
         }
         ui.ctx().request_repaint();
-        egui::Area::new(egui::Id::new("ve_settle_saved"))
+        egui::Area::new(egui::Id::unique("ve_settle_saved"))
             .fixed_pos(self.arena.center_bottom() + vec2(0.0, -24.0))
             .pivot(egui::Align2::CENTER_BOTTOM)
             .order(egui::Order::Foreground)
@@ -2598,6 +2598,7 @@ impl RecEvent {
                 unit,
                 delta: [x, y],
             } => Event::MouseWheel {
+                source: egui::MouseWheelSource::Wheel,
                 unit: match unit {
                     1 => MouseWheelUnit::Line,
                     2 => MouseWheelUnit::Page,

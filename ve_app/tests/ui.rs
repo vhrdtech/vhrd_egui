@@ -429,7 +429,7 @@ fn a_tiled_widget_has_one_row_of_chrome() {
 #[test]
 fn widget_goes_to_another_os_window_and_is_restored_there() {
     let mut h = harness(options());
-    pick(&mut h, &["Send to OS window ⏵", "New window"]);
+    pick(&mut h, &["Send to OS window", "New window"]);
     assert_eq!(placements(&h), [(1, false), (0, false)]);
     h.run();
     // both are drawn: the note in the second window (embedded here), the level in the main one
@@ -495,13 +495,10 @@ fn widget_takes_an_os_window_of_its_own_and_comes_back() {
 #[test]
 fn the_app_draws_over_the_widgets_of_an_extra_os_window() {
     fn over(ctx: &egui::Context) {
-        let at = egui::Area::new(egui::Id::new("over")).order(egui::Order::Foreground);
+        let at = egui::Area::new(egui::Id::unique("over")).order(egui::Order::Foreground);
         at.show(ctx, |ui| ui.label("over the window"));
     }
-    for way in [
-        &["Own OS window"][..],
-        &["Send to OS window ⏵", "New window"],
-    ] {
+    for way in [&["Own OS window"][..], &["Send to OS window", "New window"]] {
         let mut h = harness(options().over_windows(over));
         assert!(
             h.query_by_label("over the window").is_none(),
@@ -566,7 +563,7 @@ fn widget_goes_to_another_machine_and_is_received() {
     let sent = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut h = harness(options().remote(Wire(sent.clone())));
     type_note(&mut h, "hi");
-    pick(&mut h, &["Send to another machine ⏵", "bench PC"]);
+    pick(&mut h, &["Send to another machine", "bench PC"]);
     assert_eq!(h.state().widgets().count(), 1);
     h.run();
     h.get_by_label_contains("Widget sent to bench");

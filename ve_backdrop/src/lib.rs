@@ -122,7 +122,7 @@ const MAX_DT: f64 = 1.0;
 /// ```
 /// use ve_backdrop::Lit;
 /// let rect = egui::Rect::from_min_size(egui::pos2(40.0, 40.0), egui::vec2(300.0, 200.0));
-/// let lit = Lit::new(rect).corner_radius(6.0).focused(true).id(egui::Id::new("scope"));
+/// let lit = Lit::new(rect).corner_radius(6.0).focused(true).id(egui::Id::unique("scope"));
 /// assert!(lit.focused && !lit.floating);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -202,7 +202,7 @@ impl Lit {
 }
 
 fn lit_store() -> Id {
-    Id::new("ve_backdrop::lit")
+    Id::unique("ve_backdrop::lit")
 }
 
 /// Announce a frame for this frame's backdrop from anywhere in the widget tree. The app passes what was
@@ -672,7 +672,7 @@ mod tests {
     fn reduced_motion_holds_everything_still() {
         let ctx = Context::default();
         let mut b = Backdrop::new().with_settings(Settings::reduced());
-        let lit = [Lit::new(rect().shrink(100.0)).id(Id::new("a"))];
+        let lit = [Lit::new(rect().shrink(100.0)).id(Id::unique("a"))];
         let a = frame(&mut b, &ctx, 0.0, &lit);
         let c = frame(&mut b, &ctx, 0.7, &lit);
         assert_eq!(a, c);
@@ -684,7 +684,7 @@ mod tests {
     fn a_frame_with_an_id_fades_in_and_out() {
         let ctx = Context::default();
         let mut b = Backdrop::new();
-        let lit = [Lit::new(rect().shrink(100.0)).id(Id::new("a"))];
+        let lit = [Lit::new(rect().shrink(100.0)).id(Id::unique("a"))];
         assert!(frame(&mut b, &ctx, 0.0, &lit).lit.is_empty());
         let half = frame(&mut b, &ctx, 0.05, &lit).lit[0].strength;
         assert!(half > 0.1 && half < 0.9, "{half}");
@@ -752,7 +752,7 @@ mod tests {
     fn still_never_asks_for_a_repaint_with_the_pointer_at_rest() {
         let ctx = Context::default();
         let mut b = Backdrop::new().with_settings(Settings::still());
-        let lit = [Lit::new(rect().shrink(100.0)).id(Id::new("a"))];
+        let lit = [Lit::new(rect().shrink(100.0)).id(Id::unique("a"))];
         let at = pos2(150.0, 120.0);
         // The pointer comes in (egui itself paints once more after input), then rests over a lit frame
         // for 5 s at 60 frames a second: nobody asks for a repaint.

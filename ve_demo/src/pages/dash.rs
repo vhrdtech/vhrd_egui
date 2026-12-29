@@ -356,7 +356,7 @@ impl Page {
             ui.add(StatTile::new("data", "synthetic").min_width(0.0));
             let fps = Reading::plain(FPS, Some(f64::from(self.fps)), "");
             ui.add(StatTile::reading("fps", fps).min_width(0.0));
-            ui.label(RichText::new("load meter blocks").color(self.theme.text_muted).size(11.0));
+            let name = ui.label(RichText::new("load meter blocks").color(self.theme.text_muted).size(11.0));
             egui::ComboBox::from_id_salt("blocks")
                 .selected_text(self.blocks.label())
                 .show_ui(ui, |ui| {
@@ -365,6 +365,7 @@ impl Page {
                     }
                 })
                 .response
+                .labelled_by(name.id)
                 .on_hover_text(
                     "How many blocks every node's link-load meter shows; Auto grows with the panel's width",
                 );

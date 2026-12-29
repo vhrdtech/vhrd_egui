@@ -1,6 +1,6 @@
 //! A row wider than its room scrolls in place, with an arrow on each side that says so (BAS-8).
 
-use egui::{Button, Id, RichText, ScrollArea, Ui, Vec2};
+use egui::{Button, Id, RichText, ScrollArea, Ui};
 use std::{fmt::Debug, hash::Hash};
 
 /// The words of the arrows' tooltips: what is on that side, or why the arrow can't be clicked. English by
@@ -64,7 +64,7 @@ impl ScrollStrip {
     /// A strip; `id_salt` must be unique within the parent `ui` (the row's own key).
     pub fn new(id_salt: impl Hash + Debug) -> Self {
         Self {
-            id_salt: Id::new(id_salt),
+            id_salt: Id::unique(id_salt),
             texts: StripTexts::default(),
         }
     }
@@ -119,7 +119,12 @@ impl ScrollStrip {
             let room =
                 (ui.available_width() - glyph - ui.spacing().button_padding.x * 2.0 - spacing)
                     .max(0.0);
-            let out = ScrollArea::horizontal()
+            let mut area = ScrollArea::horizontal();
+            // where an arrow's click goes
+            if let Some(x) = ui.data_mut(|d| d.remove_temp::<f32>(id.with("target"))) {
+                area = area.horizontal_scroll_offset(x);
+            }
+            let out = area
                 .id_salt(id.with("area"))
                 .max_width(room)
                 // egui's floor (64) would push the right arrow out of a narrow room: the strip fits it
@@ -134,7 +139,7 @@ impl ScrollStrip {
                 reason(at_end, &texts.at_end),
             );
             let now = Measure {
-                offset: out.state.offset.x,
+                offset: out.state.clamped_offset().x,
                 content: out.content_size.x,
                 view: out.inner_rect.width(),
             };
@@ -149,9 +154,7 @@ impl ScrollStrip {
                 None
             };
             if let Some(x) = target {
-                let mut state = out.state;
-                state.offset = Vec2::new(x, state.offset.y);
-                state.store(ui.ctx(), out.id);
+                ui.data_mut(|d| d.insert_temp(id.with("target"), x));
             }
             if now != m || target.is_some() {
                 ui.data_mut(|d| d.insert_temp(id, now));

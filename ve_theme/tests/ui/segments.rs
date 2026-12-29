@@ -26,6 +26,7 @@ fn board(room: f32) -> Harness<'static, Board> {
         asked: Vec::new(),
     };
     let h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(700.0, 300.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
@@ -67,7 +68,6 @@ fn board(room: f32) -> Harness<'static, Board> {
             },
             state,
         );
-    ve_theme::setup(&h.ctx);
     let mut h = h;
     h.run();
     h
@@ -134,6 +134,7 @@ fn a_choice_out_of_room_becomes_a_menu() {
 fn page(theme: Theme, name: &str) {
     let mut gallery = SegmentsGallery::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(620.0, 432.0))
         .with_theme(theme)
         .build_ui(move |ui| {
@@ -141,7 +142,6 @@ fn page(theme: Theme, name: &str) {
             ui.painter().rect_filled(ui.ctx().viewport_rect(), 0.0, bg);
             gallery.ui(ui);
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     h.snapshot(name);
 }
@@ -160,6 +160,7 @@ fn segments_page_light_snapshot() {
 #[test]
 fn segments_that_fill_a_width_are_equally_wide() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(400.0, 200.0))
         .build_ui(|ui| {
             for (id, words) in [
@@ -173,7 +174,6 @@ fn segments_that_fill_a_width_are_equally_wide() {
                     .show(ui);
             }
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let of = |name| h.get_by_role_and_label(Role::RadioButton, name).rect();
     let widths = ["Below top", "Quietest area", "Bottom", "Top"].map(|name| of(name).width());
@@ -188,6 +188,7 @@ fn segments_that_fill_a_width_are_equally_wide() {
 fn a_long_segment_keeps_its_words_in_a_filled_width() {
     let long = "A name of many words here";
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(320.0, 100.0))
         .build_ui(move |ui| {
             let items = [long, "One", "Two"].map(|w| (w, Segment::text(w, w)));
@@ -196,7 +197,6 @@ fn a_long_segment_keeps_its_words_in_a_filled_width() {
                 .fill_width()
                 .show(ui);
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let of = |name| h.get_by_role_and_label(Role::RadioButton, name).rect();
     assert!((of("One").width() - of("Two").width()).abs() <= 1.0);

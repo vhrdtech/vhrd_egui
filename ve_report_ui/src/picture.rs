@@ -1,8 +1,8 @@
 //! A PNG as it is: every pixel, decoded through [`ve_report::png`] while it is in sight.
 
 use egui::{
-    Color32, ColorImage, Rect, ScrollArea, Sense, TextureHandle, TextureOptions, Ui, Vec2,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Color32, ColorImage, Rect, Role, ScrollArea, Sense, TextureHandle, TextureOptions, Ui, Vec2,
+    WidgetInfo, pos2, vec2,
 };
 use ve_i18n::t;
 use ve_report::png::{self, PngError, Rgba, Size};
@@ -73,7 +73,7 @@ impl Picture {
         );
         let enabled = ui.is_enabled();
         if sense.senses_click() {
-            response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &name));
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
             if response.clicked() {
                 self.is_full_size = !self.is_full_size;
             }
@@ -84,7 +84,7 @@ impl Picture {
             };
             Tip::new(name).text(does).show(response);
         } else {
-            response.widget_info(|| WidgetInfo::labeled(WidgetType::Image, enabled, &name));
+            response.widget_info(|| WidgetInfo::labeled(Role::Image, enabled, &name));
         }
         if !ui.is_rect_visible(rect) {
             self.pixels = Pixels::Unloaded;

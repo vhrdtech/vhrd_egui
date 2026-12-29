@@ -214,7 +214,7 @@ fn a_tool_in_place_of_another_keeps_what_was_there_first() {
 
 #[test]
 fn what_armed_the_tool_is_told_again() {
-    let timeline = Id::new("timeline");
+    let timeline = Id::unique("timeline");
     let mut h = window();
     arm_tool(&h.ctx, Arm::new(Tool::Stroke, "Draw").by(timeline));
     h.step();
@@ -258,7 +258,7 @@ fn a_lasso_gives_what_is_inside_it() {
     assert_eq!(corner, BLANK, "the corner is outside");
     let red_or_blank = |c: &Color32| *c == Color32::RED || *c == BLANK;
     assert!(
-        picture.image.pixels.iter().all(red_or_blank),
+        picture.image.pixels().iter().all(red_or_blank),
         "the drawn line is not on it"
     );
     assert!(!names(&picture).contains(&"Sign in"));
@@ -274,7 +274,7 @@ fn a_rectangle_is_its_own_picture() {
         .picture(What::Outline(&outline), 1.0, PIXELS_MAX)
         .expect("its area");
     assert_eq!(picture.size(), [100, 60]);
-    assert!(picture.image.pixels.iter().all(|c| *c == Color32::RED));
+    assert!(picture.image.pixels().iter().all(|c| *c == Color32::RED));
 }
 
 #[test]
@@ -307,7 +307,7 @@ fn a_mark_shows_the_lasso_with_its_name() {
         .with_size(vec2(400.0, 300.0))
         .build_ui_state(
             move |ui, clicked: &mut bool| {
-                let mark = ve_picture::Mark::new(Id::new("m"), &outline, "sw:31");
+                let mark = ve_picture::Mark::new(Id::unique("m"), &outline, "sw:31");
                 let shown = mark.show(ui.ctx(), |_, _| ()).expect("its window");
                 *clicked |= shown.response.clicked();
             },
@@ -347,7 +347,7 @@ fn marks_of_a_rectangle_and_a_stroke() {
         .with_size(vec2(400.0, 300.0))
         .build_ui(move |ui| {
             for (outline, name) in outlines.iter().zip(["1", "2"]) {
-                ve_picture::Mark::new(Id::new(name), outline, name).show(ui.ctx(), |_, _| ());
+                ve_picture::Mark::new(Id::unique(name), outline, name).show(ui.ctx(), |_, _| ());
             }
         });
     h.run();

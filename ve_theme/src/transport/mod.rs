@@ -322,7 +322,7 @@ impl<'a> Transport<'a> {
     /// The transport showing `state`, its motion kept under `id_salt`.
     pub fn new(id_salt: impl Hash + std::fmt::Debug, state: &'a TransportState) -> Self {
         Self {
-            id_salt: Id::new(id_salt),
+            id_salt: Id::unique(id_salt),
             state,
             height: HEIGHT,
             room: f32::INFINITY,

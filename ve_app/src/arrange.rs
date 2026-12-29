@@ -365,7 +365,7 @@ mod tests {
         let pane = desk.tree.tiles.find_pane(&id).expect("in the main grid");
         desk.tree.remove_recursively(pane);
         desk.extra
-            .insert(n, Tree::new_tabs(egui::Id::new(n), vec![id]));
+            .insert(n, Tree::new_tabs(egui::Id::unique(n), vec![id]));
     }
 
     #[test]

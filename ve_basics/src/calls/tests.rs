@@ -176,9 +176,7 @@ fn a_refresh_asks_for_the_frame_of_its_next_read() {
     let delay = frame(&ctx, at(0.6), |ctx| {
         refresh.start(ctx);
     });
-    // egui asks for the frame one predicted frame time early, so it lands on time.
-    let early = Duration::from_secs_f32(egui::RawInput::default().predicted_dt);
-    let expected = Duration::from_millis(400).saturating_sub(early);
+    let expected = Duration::from_millis(400);
     assert!(
         delay.abs_diff(expected) < Duration::from_millis(1),
         "the next read is due 0.4 s on, asked {delay:?}"

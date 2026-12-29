@@ -1077,7 +1077,7 @@ impl DeskWindow {
         let Some((text, until)) = &self.said else {
             return;
         };
-        egui::Area::new(egui::Id::new(("ve_app::said", self.here.0)))
+        egui::Area::new(egui::Id::unique(("ve_app::said", self.here.0)))
             .anchor(Align2::CENTER_BOTTOM, egui::vec2(0.0, -8.0))
             .interactable(false)
             .show(ui.ctx(), |ui| {

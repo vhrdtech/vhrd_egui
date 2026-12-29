@@ -84,6 +84,7 @@ impl App {
 
 fn harness(width: f32, theme: Theme, density: Density) -> Harness<'static, App> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(width, 420.0))
         .with_theme(theme)
         .build_ui_state(
@@ -95,7 +96,6 @@ fn harness(width: f32, theme: Theme, density: Density) -> Harness<'static, App> 
             },
             App::new(),
         );
-    ve_theme::setup(&h.ctx);
     for t in [Theme::Dark, Theme::Light] {
         let mut tokens = Tokens::for_theme(t);
         tokens.chrome = Chrome::for_density(density);

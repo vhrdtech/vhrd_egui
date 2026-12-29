@@ -4,8 +4,8 @@
 //! tooltips" holds by construction: say what it is, its unit, what clicking it does.
 
 use egui::{
-    Align2, Color32, CornerRadius, Frame, InnerResponse, Margin, Response, RichText, Sense, Stroke,
-    StrokeKind, Ui, Vec2, WidgetInfo, WidgetText, WidgetType, vec2,
+    Align2, Color32, CornerRadius, Frame, InnerResponse, Margin, Response, RichText, Role, Sense,
+    Stroke, StrokeKind, Ui, Vec2, WidgetInfo, WidgetText, vec2,
 };
 use std::sync::Arc;
 
@@ -285,7 +285,7 @@ pub trait UiExt {
         let pad = vec2(t.space.s + t.space.xs, t.space.xs);
         let size = galley.size() + 2.0 * pad;
         let (rect, response) = ui.allocate_exact_size(size.max(Vec2::ZERO), Sense::hover());
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
         if ui.is_rect_visible(rect) {
             let painter = ui.painter();
             let radius = CornerRadius::same(t.radius.s);

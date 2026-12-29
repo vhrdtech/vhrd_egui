@@ -123,6 +123,9 @@ fn harness(
         .collect();
     let settings = TopBarSettings::default();
     let mut h = Harness::builder()
+        .with_context_setup(|ctx| {
+            ve_theme::setup_with(ctx, Tokens::dark(), Tokens::light());
+        })
         .with_size(vec2(window, rows.len() as f32 * 52.0 + 8.0).max(vec2(0.0, 320.0)))
         .with_step_dt(STEP_DT)
         .with_theme(theme)
@@ -195,7 +198,6 @@ fn harness(
                 }
             });
         });
-    ve_theme::setup_with(&h.ctx, Tokens::dark(), Tokens::light());
     h.run();
     (h, app)
 }

@@ -22,13 +22,13 @@ fn harness(
     // Not the crate's version: a release must not change the snapshots.
     gallery.version = "1.2.3";
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(size)
         .with_theme(theme)
         .build_ui_state(
             move |ui, g: &mut SettingsGallery| g.themed(ui, theme),
             gallery,
         );
-    ve_theme::setup(&h.ctx);
     settle(&mut h);
     h
 }

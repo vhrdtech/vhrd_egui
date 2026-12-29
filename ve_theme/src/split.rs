@@ -84,7 +84,7 @@ impl Split {
     /// A split along `axis`; half and half by default, each area at least `Chrome::panel_header` twice.
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, axis: SplitAxis) -> Self {
         Self {
-            id: Id::new(("ve_theme::split", id_salt)),
+            id: Id::unique(("ve_theme::split", id_salt)),
             axis,
             default_ratio: 0.5,
             min: None,

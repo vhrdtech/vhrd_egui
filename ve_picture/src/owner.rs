@@ -123,7 +123,7 @@ impl Owners {
 }
 
 fn key(ctx: &Context) -> Id {
-    Id::new(("ve_picture::owners", ctx.viewport_id()))
+    Id::unique(("ve_picture::owners", ctx.viewport_id()))
 }
 
 /// How many widgets each layer has in the running pass.

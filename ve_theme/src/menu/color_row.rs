@@ -2,8 +2,8 @@
 
 use egui::color_picker::{Alpha, color_picker_color32};
 use egui::{
-    Color32, PopupCloseBehavior, Rect, Response, Sense, StrokeKind, Ui, WidgetInfo, WidgetType,
-    pos2, vec2,
+    Color32, PopupCloseBehavior, Rect, Response, Role, Sense, StrokeKind, Ui, WidgetInfo, pos2,
+    vec2,
 };
 
 use super::drop_down::drop_down;
@@ -139,7 +139,7 @@ impl<'a> ColorRow<'a> {
             }
             if let Some(dot) = dot {
                 dot.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::RadioButton, true, chosen, &swatch.name)
+                    WidgetInfo::selected(Role::RadioButton, true, chosen, &swatch.name)
                 });
                 dot.on_hover_text(&swatch.tooltip);
             }
@@ -158,9 +158,7 @@ impl<'a> ColorRow<'a> {
                 p.rect_stroke(around, around.width() * 0.5, stroke, StrokeKind::Inside);
             }
             if let Some(dot) = dot {
-                dot.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::RadioButton, true, chosen, tooltip)
-                });
+                dot.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, chosen, tooltip));
                 pick_own(ui, &dot, self.pick, self.palette);
                 dot.on_hover_text(tooltip);
             }

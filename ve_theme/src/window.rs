@@ -6,7 +6,7 @@
 
 use egui::{
     Area, Color32, CornerRadius, CursorIcon, Frame, Id, InnerResponse, Order, Pos2, Rect, Response,
-    RichText, ScrollArea, Sense, Stroke, Ui, UiBuilder, Vec2, WidgetInfo, WidgetType, pos2, vec2,
+    RichText, Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use crate::Tokens;
@@ -45,7 +45,7 @@ impl<'open> Window<'open> {
     pub fn new(title: impl Into<String>) -> Self {
         let title = title.into();
         Self {
-            id: Id::new(&title),
+            id: Id::unique(&title),
             title,
             open: None,
             collapsible: true,
@@ -395,7 +395,7 @@ fn button(ui: &Ui, at: Rect, id: Id, name: &str) -> Response {
         .interact(at, id, Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand);
     let r = crate::Tip::new(name).show(r);
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), name));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     if r.hovered() {
         ui.painter().rect_filled(at, t.radius.s, t.colors.hover);
     }
@@ -405,7 +405,6 @@ fn button(ui: &Ui, at: Rect, id: Id, name: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::accesskit::Role;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
 

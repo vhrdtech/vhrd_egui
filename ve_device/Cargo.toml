@@ -25,7 +25,7 @@ ve_i18n = { path = "../ve_i18n", version = "0.82" }
 [dev-dependencies]
 # the snapshots draw in the fonts an app has
 ve_theme = { path = "../ve_theme", features = ["fonts", "icons"] }
-egui = { workspace = true, features = ["default_fonts"] }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 
 [lints]

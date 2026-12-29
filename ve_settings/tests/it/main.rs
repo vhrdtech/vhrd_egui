@@ -114,6 +114,7 @@ fn page(layered: Layered<Demo>) -> Harness<'static, Page> {
         failed: Vec::new(),
     };
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(900.0, 560.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
@@ -128,7 +129,6 @@ fn page(layered: Layered<Demo>) -> Harness<'static, Page> {
             },
             page,
         );
-    ve_theme::setup(&h.ctx);
     h.run_steps(4);
     h
 }

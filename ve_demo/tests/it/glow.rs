@@ -66,11 +66,11 @@ const STILL: Edge = Edge::Glow(GlowMode::Still);
 /// Frames of 1/60 s with animations on (kittest starts with them off), so a step count measures a glide.
 fn harness(row: Row, animated: bool) -> Harness<'static, Row> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(640.0, 140.0))
         .with_step_dt(1.0 / 60.0)
         .with_max_steps(120)
         .build_ui_state(|ui, row: &mut Row| row.ui(ui), row);
-    ve_theme::setup(&h.ctx);
     let time = if animated { 1.0 / 12.0 } else { 0.0 };
     h.ctx.all_styles_mut(|s| s.animation_time = time);
     h.hover_at(pos2(630.0, 130.0));
@@ -199,11 +199,11 @@ fn glow_snapshot(theme: egui::Theme, ppp: f32, name: &str) {
         (FOLLOW, Shape::Hex),
     ]);
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(700.0, 110.0))
         .with_pixels_per_point(ppp)
         .with_theme(theme)
         .build_ui_state(|ui, row: &mut Row| row.ui(ui), row);
-    ve_theme::setup(&h.ctx);
     h.run();
     let p = inside(&h, 0, vec2(0.85, 0.75));
     h.hover_at(p);

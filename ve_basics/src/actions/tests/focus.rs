@@ -18,7 +18,7 @@ fn frame_after(
             .clear();
     }
     if popup {
-        egui::Popup::open_id(&ctx, Id::new("menu"));
+        egui::Popup::open_id(&ctx, Id::unique("menu"));
     }
     ctx.begin_pass(egui::RawInput {
         events,

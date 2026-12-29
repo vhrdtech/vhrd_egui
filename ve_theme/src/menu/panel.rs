@@ -2,8 +2,8 @@
 
 use egui::text::LayoutJob;
 use egui::{
-    Align, Align2, Color32, FontId, Frame, Id, InnerResponse, Layout, Margin, Rect, Response,
-    Sense, Ui, UiBuilder, WidgetInfo, WidgetType, pos2, vec2,
+    Align, Align2, Color32, FontId, Frame, Id, InnerResponse, Layout, Margin, Rect, Response, Role,
+    Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
 use super::look::{Look, OFF_OPACITY};
@@ -189,8 +189,8 @@ fn names_text(ui: &Ui, look: &Look, rect: Rect, name: &str, sub: &str) -> Respon
         ui.painter().galley(pos2(rect.left(), y), galley, look.ink);
         y += height;
     }
-    let r = ui.interact(rect, ui.id().with("header"), Sense::hover());
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, format!("{name}, {sub}")));
+    let r = ui.interact(rect, ui.scope_id().with("header"), Sense::hover());
+    r.widget_info(|| WidgetInfo::labeled(Role::Label, true, format!("{name}, {sub}")));
     if cut {
         r.on_hover_text(format!("{name}\n{sub}"))
     } else {
@@ -279,7 +279,7 @@ impl<'a> Group<'a> {
         let look = Look::of(ui);
         let size = vec2(ui.available_width(), TITLE_HEIGHT);
         let (rect, title) = ui.allocate_exact_size(size, Sense::hover());
-        title.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &self.title));
+        title.widget_info(|| WidgetInfo::labeled(Role::Label, true, &self.title));
         let mut left = rect.left();
         if let Some((state, text)) = self.state {
             let at = Rect::from_min_size(
@@ -334,7 +334,7 @@ fn fold_switch(ui: &Ui, look: &Look, line: Rect, text: &str, open: &mut bool) {
             .layout_no_wrap(text.to_owned(), look.caption_font(), Color32::PLACEHOLDER);
     let width = galley.size().x + CONTROL_GAP + CHEVRON;
     let rect = Rect::from_min_max(pos2(line.right() - width, line.top()), line.max);
-    let r = ui.interact(rect, ui.id().with(("more", text)), Sense::click());
+    let r = ui.interact(rect, ui.scope_id().with(("more", text)), Sense::click());
     if r.clicked() {
         *open = !*open;
     }
@@ -345,9 +345,7 @@ fn fold_switch(ui: &Ui, look: &Look, line: Rect, text: &str, open: &mut bool) {
     let at = pos2(rect.right() - CHEVRON * 0.5, rect.center().y);
     crate::props::chevron(ui.painter(), at, CHEVRON, openness, ink);
     look.focus_ring(ui.painter(), rect, look.tokens.radius.s, &r);
-    r.widget_info(|| {
-        WidgetInfo::selected(WidgetType::CollapsingHeader, ui.is_enabled(), *open, text)
-    });
+    r.widget_info(|| WidgetInfo::selected(Role::DisclosureTriangle, ui.is_enabled(), *open, text));
 }
 
 /// Dims what follows in `ui` and takes it out of reach.
@@ -415,7 +413,7 @@ impl Row {
         let inner = add(&mut child);
         let r = under.unwrap_or_else(|| ui.interact(rect, id, Sense::focusable_noninteractive()));
         look.focus_ring(ui.painter(), rect, look.tokens.radius.s, &r);
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, !off, &self.label));
+        r.widget_info(|| WidgetInfo::labeled(Role::Label, !off, &self.label));
         InnerResponse::new(inner, self.say.on(r, &self.label))
     }
 }

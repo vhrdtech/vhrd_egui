@@ -22,12 +22,12 @@ fn small() -> HeadlessOptions {
 }
 
 fn px(img: &ColorImage, x: usize, y: usize) -> Color32 {
-    img.pixels[y * img.width() + x]
+    img.pixels()[y * img.width() + x]
 }
 
 /// The pixels of `img` equal to `c`.
 fn count(img: &ColorImage, c: Color32) -> usize {
-    img.pixels.iter().filter(|p| **p == c).count()
+    img.pixels().iter().filter(|p| **p == c).count()
 }
 
 /// Draws one frame of `fill` into `h`, a batch over the whole screen.
@@ -293,7 +293,7 @@ fn a_moved_paint_moves_by_whole_pixels() {
     };
     let (at, past) = (shot(10.0), shot(10.2));
     assert_eq!(count(&at, RED), 100);
-    assert_eq!(at.pixels, past.pixels, "10.2 points is 20.4 pixels: 20");
+    assert_eq!(at.pixels(), past.pixels(), "10.2 points is 20.4 pixels: 20");
     assert_eq!(px(&at, 40, 10), RED);
 }
 
@@ -501,7 +501,11 @@ fn every_scene_draws(h: &mut Headless) {
                 1.0,
             )
         });
-        let lit = img.pixels.iter().filter(|p| **p != Color32::BLACK).count();
+        let lit = img
+            .pixels()
+            .iter()
+            .filter(|p| **p != Color32::BLACK)
+            .count();
         assert!(lit > 100, "{name}: {lit} pixels drawn");
     }
 }
@@ -577,12 +581,16 @@ fn edges_match_egui(ppp: f32, width: f32) {
     let egui = h.read().expect("the pixels");
     let far = |a: Color32, b: Color32| (0..4).any(|i| a[i].abs_diff(b[i]) > 8);
     let differ = gpu
-        .pixels
+        .pixels()
         .iter()
-        .zip(&egui.pixels)
+        .zip(egui.pixels())
         .filter(|(a, b)| far(**a, **b))
         .count();
-    let lit = egui.pixels.iter().filter(|p| **p != Color32::BLACK).count();
+    let lit = egui
+        .pixels()
+        .iter()
+        .filter(|p| **p != Color32::BLACK)
+        .count();
     assert!(lit > 100, "egui drew {lit} pixels");
     assert!(
         differ == 0,

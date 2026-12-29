@@ -138,6 +138,7 @@ fn a_change_out_of_sight_stops_every_way_until_it_was_on_the_screen() {
     let wheel = |h: &mut Window, by: f32| {
         h.hover_at(egui::pos2(300.0, 200.0));
         h.event(egui::Event::MouseWheel {
+            source: egui::MouseWheelSource::Wheel,
             unit: egui::MouseWheelUnit::Point,
             delta: vec2(0.0, by),
             phase: egui::TouchPhase::Move,

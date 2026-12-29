@@ -275,7 +275,7 @@ impl Widget for Sparkline<'_> {
             // Drawn on the tooltip layer, not clipped to the chart: it goes where it fits on screen.
             let layer = ui.ctx().layer_painter(LayerId::new(
                 Order::Tooltip,
-                Id::new("ve_dash::sparkline_readout"),
+                Id::unique("ve_dash::sparkline_readout"),
             ));
             let text_rect = place_readout(p, text_size, ui.ctx().content_rect());
             layer.rect_filled(text_rect.expand(3.0), 3.0, DARK.bg.gamma_multiply(0.9));

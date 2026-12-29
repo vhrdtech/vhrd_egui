@@ -3,8 +3,8 @@
 use egui::emath::GuiRounding as _;
 use egui::text::LayoutJob;
 use egui::{
-    Button, Color32, CornerRadius, Id, Painter, Popup, Pos2, Rect, Response, Sense, TextFormat, Ui,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Button, Color32, CornerRadius, Id, Painter, Popup, Pos2, Rect, Response, Role, Sense,
+    TextFormat, Ui, WidgetInfo, pos2, vec2,
 };
 
 use super::motion::{Memory, Moves};
@@ -197,7 +197,7 @@ impl Transport<'_> {
     ) -> TransportResponse {
         let min = min.round_to_pixels(painter.pixels_per_point());
         let rect = Rect::from_min_size(min, vec2(plan.width, self.height));
-        let id = ui.id().with(self.id_salt);
+        let id = ui.scope_id().with(self.id_salt);
         let dark = ui.visuals().dark_mode;
         let pen = Pen {
             ui,
@@ -357,7 +357,7 @@ impl Transport<'_> {
         let (state, words) = (self.state, &self.words);
         let [.., looping] = plan.keys.map(|k| pen.place(k));
         let on = state.loop_key.off.is_none();
-        let info = WidgetInfo::selected(WidgetType::Checkbox, on, state.looping, &words.looping);
+        let info = WidgetInfo::selected(Role::CheckBox, on, state.looping, &words.looping);
         let lit = pen.lit("loop", state.looping);
         let (r, ink, scale) = pen.key(looping, ("loop", info), &state.loop_key, lit, false);
         icons::looped(pen.painter, looping.center(), ink, scale);
@@ -442,7 +442,7 @@ impl Transport<'_> {
             .ui
             .interact(rect, pen.id.with("display"), Sense::hover());
         let name = format!("{} {strong}{faint}", words.playhead);
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &name));
+        r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &name));
         let rest = if playhead.is_none() {
             look.ink_off
         } else {
@@ -493,7 +493,7 @@ impl Transport<'_> {
 
 /// How a key reads to assistive technology.
 fn info(name: &str, text: &KeyText) -> WidgetInfo {
-    WidgetInfo::labeled(WidgetType::Button, text.off.is_none(), name)
+    WidgetInfo::labeled(Role::Button, text.off.is_none(), name)
 }
 
 /// The short lines between the keys, the full ones after the record key, before the display and at the end.

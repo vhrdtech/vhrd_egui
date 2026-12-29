@@ -33,7 +33,7 @@ ve_native = { path = "../ve_native", version = "0.82", default-features = false 
 
 [dev-dependencies]
 # the snapshots and text queries need egui's built-in fonts (an app gets them from eframe)
-egui = { workspace = true, features = ["default_fonts"] }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 ve_alloc_count = { path = "../ve_alloc_count" }
 im_promise = { workspace = true, features = ["test-support"] }

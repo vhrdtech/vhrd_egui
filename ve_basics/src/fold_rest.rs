@@ -2,8 +2,8 @@
 
 use egui::collapsing_header::CollapsingState;
 use egui::{
-    Color32, CursorIcon, Response, Sense, Shape, Stroke, TextStyle, Ui, WidgetInfo, WidgetText,
-    WidgetType, emath::Rot2, pos2, vec2,
+    Color32, CursorIcon, Response, Role, Sense, Shape, Stroke, TextStyle, Ui, WidgetInfo,
+    WidgetText, emath::Rot2, pos2, vec2,
 };
 use std::{fmt::Debug, hash::Hash};
 
@@ -81,7 +81,7 @@ impl FoldRest {
         let open = self.state.is_open();
         let text = galley.text().to_owned();
         response.widget_info(|| {
-            WidgetInfo::selected(WidgetType::CollapsingHeader, ui.is_enabled(), open, &text)
+            WidgetInfo::selected(Role::DisclosureTriangle, ui.is_enabled(), open, &text)
         });
         if ui.is_rect_visible(rect) {
             let visuals = ui.style().interact(&response);

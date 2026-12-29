@@ -53,6 +53,7 @@ fn label_color(h: &Harness<'_, impl Sized>, rect: Rect) -> Option<egui::Color32>
 
 fn segmented(theme: Theme) -> Harness<'static, u8> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(300.0, 60.0))
         .with_theme(theme)
         .build_ui_state(
@@ -68,7 +69,6 @@ fn segmented(theme: Theme) -> Harness<'static, u8> {
             },
             0,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }
@@ -117,12 +117,12 @@ fn segmented_disabled_light_snapshot() {
 #[test]
 fn a_disabled_chip_is_hatched() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(200.0, 40.0))
         .build_ui(|ui| {
             let mut off = false;
             ui.add(ToggleChip::new(&mut off, "Fab").disabled_because(Some("no fab layer")));
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let chip = h.get_by_label("Fab").rect();
     assert!(hatch_lines(&h, chip) >= 3, "the chip has no hatch");

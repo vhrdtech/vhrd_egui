@@ -1,7 +1,7 @@
 //! [`ColorMapRow`]: one colour map out of a few; [`LevelBar`]: how far down the map reaches.
 
 use egui::{
-    Align2, Id, Rect, Response, Sense, StrokeKind, Ui, Widget, WidgetInfo, WidgetType, pos2, vec2,
+    Align2, Id, Rect, Response, Role, Sense, StrokeKind, Ui, Widget, WidgetInfo, pos2, vec2,
 };
 
 use super::look::Look;
@@ -108,7 +108,7 @@ impl<'a> ColorMapRow<'a> {
             }
             if let Some(dot) = dot {
                 dot.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::RadioButton, true, chosen, &map.name)
+                    WidgetInfo::selected(Role::RadioButton, true, chosen, &map.name)
                 });
                 dot.on_hover_text(&map.tooltip);
             }
@@ -211,7 +211,7 @@ impl<'a> LevelBar<'a> {
                 clicked = Some(i);
             }
             r.widget_info(|| {
-                WidgetInfo::selected(WidgetType::RadioButton, true, i == *self.pick, &level.name)
+                WidgetInfo::selected(Role::RadioButton, true, i == *self.pick, &level.name)
             });
         }
         clicked

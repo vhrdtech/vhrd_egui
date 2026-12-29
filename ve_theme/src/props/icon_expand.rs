@@ -5,8 +5,8 @@
 //! Times come from [`crate::motion`], so slow and reduced motion apply (reduced shows the end at once).
 
 use egui::{
-    Align2, Color32, CornerRadius, CursorIcon, LayerId, Order, Rect, Response, Sense, Stroke,
-    StrokeKind, Ui, UiBuilder, Widget, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
+    Align2, Color32, CornerRadius, CursorIcon, LayerId, Order, Rect, Response, Role, Sense, Stroke,
+    StrokeKind, Ui, UiBuilder, Widget, WidgetInfo, WidgetText, pos2, vec2,
 };
 
 use super::caption_font;
@@ -184,7 +184,7 @@ impl Widget for IconExpandButton {
             });
         }
         let label = self.label;
-        base.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, label.clone()));
+        base.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label.clone()));
         // The open part's response is on the layer above, so it carries the click; its rect stays the slot.
         let mut response = match wide {
             Some(w) => w.with_new_rect(rect),

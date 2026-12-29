@@ -226,7 +226,12 @@ fn harness(
         .collect();
     let vertical = Rc::new(Cell::new(false));
     let rec = Rc::new(Cell::new(0));
+    let mut dark = Tokens::dark();
+    let mut light = Tokens::light();
+    dark.chrome = Chrome::for_density(density);
+    light.chrome = Chrome::for_density(density);
     let builder = Harness::builder()
+        .with_context_setup(move |ctx| ve_theme::setup_with(ctx, dark, light))
         .with_size(size)
         .with_pixels_per_point(ppp)
         .with_step_dt(STEP_DT)
@@ -292,11 +297,6 @@ fn harness(
         s.recorded = rec.get();
         s.vertical = vertical.get();
     });
-    let mut dark = Tokens::dark();
-    let mut light = Tokens::light();
-    dark.chrome = Chrome::for_density(density);
-    light.chrome = Chrome::for_density(density);
-    ve_theme::setup_with(&h.ctx, dark, light);
     h.run();
     (h, seen)
 }
@@ -607,9 +607,10 @@ fn menu_row_snapshots() {
 #[test]
 fn gallery_page_snapshot() {
     let mut page = ve_theme::topbar::TopBarGallery::default();
-    let builder = Harness::builder().with_size(vec2(1400.0, 560.0));
+    let builder = Harness::builder()
+        .with_context_setup(ve_theme::setup)
+        .with_size(vec2(1400.0, 560.0));
     let mut h = builder.build_ui(move |ui| page.ui(ui));
-    ve_theme::setup(&h.ctx);
     h.run();
     h.snapshot_options("topbar_gallery", &exact());
 }
@@ -1097,6 +1098,7 @@ fn the_palette_keys_come_from_the_action() {
     let seen = Rc::new(RefCell::new(None));
     let got = seen.clone();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(1400.0, 300.0))
         .with_os(egui::os::OperatingSystem::Mac)
         .build_ui(move |ui| {
@@ -1109,7 +1111,6 @@ fn the_palette_keys_come_from_the_action() {
                 .show(ui);
             *got.borrow_mut() = Some(());
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     tip(&mut h);
     assert!(seen.borrow().is_some());
@@ -1300,6 +1301,9 @@ fn over_body(width: f32, ppp: f32) -> (Harness<'static>, Rc<Cell<bool>>) {
     let mut acts = actions();
     let bar = Bar::default();
     let mut h = Harness::builder()
+        .with_context_setup(|ctx| {
+            ve_theme::setup_with(ctx, Tokens::dark(), Tokens::light());
+        })
         .with_size(vec2(width, 480.0))
         .with_pixels_per_point(ppp)
         .with_step_dt(STEP_DT)
@@ -1316,10 +1320,13 @@ fn over_body(width: f32, ppp: f32) -> (Harness<'static>, Rc<Cell<bool>>) {
                     .show(ui);
             });
             let body = egui::Rect::from_min_max(pos2(0.0, t.chrome.top_bar), full.max);
-            let r = ui.interact(body, egui::Id::new("body"), egui::Sense::click_and_drag());
+            let r = ui.interact(
+                body,
+                egui::Id::unique("body"),
+                egui::Sense::click_and_drag(),
+            );
             seen.set(r.hovered());
         });
-    ve_theme::setup_with(&h.ctx, Tokens::dark(), Tokens::light());
     h.run();
     (h, under)
 }

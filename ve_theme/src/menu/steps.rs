@@ -3,8 +3,8 @@
 use std::ops::RangeInclusive;
 
 use egui::{
-    Align2, CursorIcon, EventFilter, Id, Key, Rect, Response, Sense, StrokeKind, Ui, Vec2, Widget,
-    WidgetInfo, WidgetType, vec2,
+    Align2, CursorIcon, EventFilter, Id, Key, Rect, Response, Role, Sense, StrokeKind, Ui, Vec2,
+    Widget, WidgetInfo, vec2,
 };
 
 use super::look::{Look, OFF_OPACITY};
@@ -106,7 +106,7 @@ pub(super) fn step_button(
     }
     look.focus_ring(&painter, rect, radius, &r);
     let sign = if step == Step::More { '+' } else { '−' };
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, on, format!("{name} {sign}")));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, on, format!("{name} {sign}")));
     on && r.clicked()
 }
 

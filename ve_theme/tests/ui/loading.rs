@@ -11,6 +11,7 @@ use ve_theme::loading::{self, ProgressRing, RunningBar, SkeletonRows, Spinner, T
 
 fn harness<'a>(animation_time: f32, animated: bool, phases: Rc<Cell<(f32, f32)>>) -> Harness<'a> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(320.0, 200.0))
         .with_theme(Theme::Dark)
         .with_step_dt(1.0 / 60.0)
@@ -39,7 +40,6 @@ fn harness<'a>(animation_time: f32, animated: bool, phases: Rc<Cell<(f32, f32)>>
             ui.add(ProgressRing::new(0.42).waiting_for("the upload"));
             phases.set((loading::phase(ui), loading::phase(ui)));
         });
-    ve_theme::setup(&h.ctx);
     h.ctx.all_styles_mut(|s| s.animation_time = animation_time);
     h.fit_contents();
     h

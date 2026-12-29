@@ -73,10 +73,10 @@ pub(crate) fn harness<S: 'static>(
     add: impl FnMut(&mut Ui, &mut S) + 'static,
 ) -> Harness<'static, S> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(320.0, 240.0))
         .with_theme(theme)
         .build_ui_state(add, state);
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }

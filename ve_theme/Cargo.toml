@@ -10,8 +10,9 @@ readme = "README.md"
 
 [features]
 default = ["fonts", "icons"]
-# Embed IBM Plex Sans / Plex Mono (the vhrd_brand faces, OFL) and install them in `setup`.
-fonts = []
+# Embed IBM Plex Sans / Plex Mono (the vhrd_brand faces, OFL) and install them in `setup`. Behind them egui's own faces
+# with its emoji and symbol fonts, which `default_fonts` does not bring: the crates' arrows and signs are drawn in them.
+fonts = ["egui/monochrome_emoji_fonts"]
 # The Phosphor regular icon font (CHR-7): installed with the brand fonts, its glyphs as `icons::ph`.
 phosphor = ["fonts", "dep:egui-phosphor"]
 # SVG icons with colour slots (CHR-7): `icons::SvgIcon`, rasterised by resvg into cached masks tinted at paint.
@@ -35,7 +36,7 @@ serde_json = "1"
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
-egui = { workspace = true, features = ["default_fonts"] }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 serde_json = "1"
 

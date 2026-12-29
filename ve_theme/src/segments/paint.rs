@@ -2,8 +2,8 @@
 
 use egui::emath::GuiRounding as _;
 use egui::{
-    Button, Color32, CornerRadius, DragValue, Id, Painter, Popup, Pos2, Rect, Response, Sense,
-    Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, WidgetType, pos2, vec2,
+    Button, Color32, CornerRadius, DragValue, Id, Painter, Popup, Pos2, Rect, Response, Role,
+    Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::layout::{CARET, Cell, GAP, LINE, Layout, Measures};
@@ -158,7 +158,9 @@ impl<K: Clone + PartialEq> Segments<K> {
             painter,
             look,
             measures: layout.measures,
-            id: self.id_salt.map_or(auto_id, |salt| ui.id().with(salt)),
+            id: self
+                .id_salt
+                .map_or(auto_id, |salt| ui.scope_id().with(salt)),
             rect,
             place: self.place,
         };
@@ -309,12 +311,10 @@ impl<K: Clone + PartialEq> Segments<K> {
 fn info_of<K>(kind: Kind, enabled: bool, item: &Item<K>) -> WidgetInfo {
     let name = item.segment.label();
     match kind {
-        Kind::Choice => WidgetInfo::selected(WidgetType::RadioButton, enabled, item.on, name),
-        Kind::Toggle => WidgetInfo::selected(WidgetType::Checkbox, enabled, item.on, name),
-        Kind::Label => WidgetInfo::labeled(WidgetType::Label, enabled, name),
-        Kind::Action | Kind::Menu | Kind::Value => {
-            WidgetInfo::labeled(WidgetType::Button, enabled, name)
-        }
+        Kind::Choice => WidgetInfo::selected(Role::RadioButton, enabled, item.on, name),
+        Kind::Toggle => WidgetInfo::selected(Role::CheckBox, enabled, item.on, name),
+        Kind::Label => WidgetInfo::labeled(Role::Label, enabled, name),
+        Kind::Action | Kind::Menu | Kind::Value => WidgetInfo::labeled(Role::Button, enabled, name),
     }
 }
 

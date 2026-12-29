@@ -26,9 +26,9 @@ fn empty(ui: &mut egui::Ui, clicked: &mut Option<String>) {
 
 fn harness() -> Harness<'static, Option<String>> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(600.0, 400.0))
         .build_ui_state(empty, None);
-    ve_theme::setup(&h.ctx);
     h.run_steps(2);
     h
 }

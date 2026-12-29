@@ -92,6 +92,7 @@ fn harness(theme: Theme, ppp: f32) -> (Harness<'static>, Rc<RefCell<Seen>>) {
     let mut palette = PaletteState::default();
     let settings = TopBarSettings::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(1100.0, 560.0))
         .with_pixels_per_point(ppp)
         .with_step_dt(STEP_DT)
@@ -132,7 +133,6 @@ fn harness(theme: Theme, ppp: f32) -> (Harness<'static>, Rc<RefCell<Seen>>) {
             s.open = palette.is_open();
             s.query = palette.query().to_owned();
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     (h, seen)
 }
@@ -423,6 +423,7 @@ fn the_list_scrolls_past_twelve_rows() {
     }
     let mut state = PaletteState::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(800.0, 1200.0))
         .with_step_dt(STEP_DT)
         .build_ui(|ui| {
@@ -433,7 +434,6 @@ fn the_list_scrolls_past_twelve_rows() {
                 .group(group.clone())
                 .show(ui.ctx(), &mut state);
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let row = Tokens::dark().chrome.row;
     let top = |h: &Harness<'_>, n: &str| h.get_by_label(n).rect().top();

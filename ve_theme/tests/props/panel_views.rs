@@ -41,9 +41,9 @@ fn mixed(ui: &mut egui::Ui, m: &mut Mixed) {
 
 fn harness() -> Harness<'static, Mixed> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(800.0, 500.0))
         .build_ui_state(mixed, Mixed::default());
-    ve_theme::setup(&h.ctx);
     h.run_steps(4);
     h
 }
@@ -104,9 +104,9 @@ fn placed(ui: &mut egui::Ui, m: &mut Placed) {
 #[test]
 fn a_place_on_the_rail_leaves_the_view_and_the_panel() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(800.0, 500.0))
         .build_ui_state(placed, Placed::default());
-    ve_theme::setup(&h.ctx);
     h.run_steps(4);
     h.get_by_label("Agents").click();
     h.run_steps(4);
@@ -173,9 +173,9 @@ fn tooled(ui: &mut egui::Ui, m: &mut Tooled) {
 #[test]
 fn a_tool_fills_an_empty_panel_and_its_hide_button_closes_it() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(800.0, 500.0))
         .build_ui_state(tooled, Tooled::default());
-    ve_theme::setup(&h.ctx);
     h.run_steps(4);
     assert!(
         h.query_by_label("Collapse Left").is_none(),

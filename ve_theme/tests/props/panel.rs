@@ -29,13 +29,13 @@ pub(crate) fn harness(
     gallery: PanelGallery,
 ) -> Harness<'static, PanelGallery> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(WIDTH, HEIGHT))
         .with_theme(theme)
         .build_ui_state(
             move |ui, g: &mut PanelGallery| g.themed(ui, theme, WINDOW),
             PanelGallery { density, ..gallery },
         );
-    ve_theme::setup(&h.ctx);
     set_density(&h.ctx, density);
     settle(&mut h);
     h
@@ -168,6 +168,7 @@ fn resize_by_keys_and_drag() {
 /// apart (egui decides click or drag at the release).
 fn double_click_resets(theme: Theme, density: Density) {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(WIDTH, HEIGHT))
         .with_theme(theme)
         .with_step_dt(1.0 / 40.0)
@@ -175,7 +176,6 @@ fn double_click_resets(theme: Theme, density: Density) {
             move |ui, g: &mut PanelGallery| g.themed(ui, theme, WINDOW),
             PanelGallery::default(),
         );
-    ve_theme::setup(&h.ctx);
     set_density(&h.ctx, density);
     h.state_mut().tracks.width = Some(304.0);
     settle(&mut h);
@@ -327,6 +327,7 @@ fn tree_follows_the_view() {
     let view = h.get_by_label("view: can0").rect();
     h.hover_at(egui::pos2(view.center().x, 300.0));
     h.event(Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
         unit: MouseWheelUnit::Point,
         delta: vec2(0.0, -2000.0),
         modifiers: Modifiers::NONE,
@@ -505,6 +506,7 @@ fn scale_snapshots() {
 
 fn harness_at(theme: Theme, ppp: f32, g: PanelGallery) -> Harness<'static, PanelGallery> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(WIDTH, HEIGHT))
         .with_pixels_per_point(ppp)
         .with_theme(theme)
@@ -512,20 +514,19 @@ fn harness_at(theme: Theme, ppp: f32, g: PanelGallery) -> Harness<'static, Panel
             move |ui, g: &mut PanelGallery| g.themed(ui, theme, WINDOW),
             g,
         );
-    ve_theme::setup(&h.ctx);
     settle(&mut h);
     h
 }
 
 fn short(theme: Theme, g: PanelGallery) -> Harness<'static, PanelGallery> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(WIDTH, 380.0))
         .with_theme(theme)
         .build_ui_state(
             move |ui, g: &mut PanelGallery| g.themed(ui, theme, 320.0),
             g,
         );
-    ve_theme::setup(&h.ctx);
     settle(&mut h);
     h
 }
@@ -544,6 +545,7 @@ fn fade_snapshots() {
             let at = h.get_by_label("can0").rect().center();
             h.hover_at(at);
             h.event(Event::MouseWheel {
+                source: egui::MouseWheelSource::Wheel,
                 unit: MouseWheelUnit::Point,
                 delta: vec2(0.0, -120.0),
                 modifiers: Modifiers::NONE,

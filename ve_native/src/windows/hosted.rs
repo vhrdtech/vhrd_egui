@@ -195,7 +195,7 @@ impl Drop for Hosted {
 }
 
 fn cancels() -> Id {
-    Id::new("ve_native::cancels")
+    Id::unique("ve_native::cancels")
 }
 
 /// The windows that declined to close since the last call.

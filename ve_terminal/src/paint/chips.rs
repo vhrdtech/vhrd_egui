@@ -114,7 +114,7 @@ pub(super) fn place(ui: &Ui, seen: &mut Seen, shot: &Snapshot, frame: &Frame<'_>
         } else {
             let new = new_part(ui, now - since);
             let is_pointed = frame.pointed == Some(one.number.as_str());
-            let id = ui.id().with(("ve_terminal.chip", &one.number));
+            let id = ui.scope_id().with(("ve_terminal.chip", &one.number));
             let pointed = motion::fade(ui, id, is_pointed);
             glow(new, pointed)
         };

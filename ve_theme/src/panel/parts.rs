@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use egui::epaint::TextShape;
 use egui::{
-    Align, Area, Button, CursorIcon, Frame, Id, Key, LayerId, Layout, Margin, Modifiers, Order,
-    Rect, RichText, Sense, TextEdit, Theme, Ui, UiBuilder, WidgetInfo, WidgetType, pos2, vec2,
+    Align, Align2, Area, Button, CursorIcon, Frame, Id, Key, LayerId, Layout, Margin, Modifiers,
+    Order, Rect, RichText, Role, Sense, TextEdit, Theme, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
 use super::list::{self, ListCx};
@@ -158,7 +158,7 @@ fn follow_target<K: RowKey>(ui: &Ui, panel: &SidePanel<'_, K>) -> Option<K> {
     let link = panel.link.as_deref()?;
     let k = link.tree_should_show()?.clone();
     let id = panel.id.with("followed");
-    let h = Id::new(&k).value();
+    let h = Id::unique(&k).value();
     if ui.data(|d| d.get_temp::<u64>(id)) == Some(h) {
         return None;
     }
@@ -227,7 +227,7 @@ pub(crate) fn header<K: RowKey>(
     );
     // Painted text has no node of its own: a hover-only widget names it for screen readers and tests (CHR-34).
     let title = ui.interact(title_rect, panel.id.with("title"), Sense::hover());
-    title.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, shown_title));
+    title.widget_info(|| WidgetInfo::labeled(Role::Label, true, shown_title));
     let fixed_left = buttons.right() - fixed_w;
     if let Some(actions) = panel.actions.take() {
         let end = fixed_left - gap;
@@ -327,7 +327,7 @@ fn drag_head(
         .interact(rect, id.with("drag head"), Sense::drag())
         .on_hover_cursor(CursorIcon::Grab);
     let name = format!("{title} drag head");
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, &name));
+    r.widget_info(|| WidgetInfo::labeled(Role::Unknown, true, &name));
     if r.dragged() {
         let at = state.float_pos().unwrap_or(rect.min) + r.drag_delta();
         state.float_at = Some([at.x.round(), at.y.round()]);
@@ -522,7 +522,7 @@ fn filter_field<K>(
             .hint_text(RichText::new(hint).color(t.colors.text_muted))
             .font(text_font(t))
             .margin(Margin::ZERO)
-            .vertical_align(Align::Center),
+            .align(Align2::LEFT_CENTER),
     );
     if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
         state.filter.clear();
@@ -546,7 +546,7 @@ fn filter_field<K>(
     } else {
         let x = chip_ui.add(Button::new(RichText::new("×").font(mono_font(t))).frame(false));
         let x = Tip::new("Clear the filter").key("Esc").show(x);
-        x.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Clear the filter"));
+        x.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Clear the filter"));
         if x.clicked() {
             state.filter.clear();
             // The button goes with the text: the focus goes back to the field, next frame (this one's click
@@ -754,7 +754,7 @@ fn handle(ui: &Ui, t: &Tokens, rect: Rect, edge: f32, side: Side) {
     };
     let p = ui.ctx().layer_painter(LayerId::new(
         Order::Foreground,
-        Id::new("ve_theme::panel handle"),
+        Id::unique("ve_theme::panel handle"),
     ));
     fill(
         &p,
@@ -844,7 +844,7 @@ pub(crate) fn edge_tab(
             );
             p.add(TextShape::new(pos, g.clone(), t.colors.text_muted).with_angle(-FRAC_PI_2));
             let name = format!("Show {title}");
-            r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
+            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
             if super::take_focus(ui, id, super::FocusNext::EdgeTab) {
                 r.request_focus();
             }

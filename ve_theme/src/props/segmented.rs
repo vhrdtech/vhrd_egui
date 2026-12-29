@@ -109,7 +109,7 @@ impl<'a, T: PartialEq + Clone> Segmented<'a, T> {
 
     /// Key the segments' ids by this.
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
+        self.id_salt = Some(Id::unique(salt));
         self
     }
 

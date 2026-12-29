@@ -56,6 +56,7 @@ fn harness(width: f32) -> Harness<'static, App> {
 
 fn harness_with(width: f32, pinned: Option<f32>) -> Harness<'static, App> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(width, 320.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
@@ -69,7 +70,6 @@ fn harness_with(width: f32, pinned: Option<f32>) -> Harness<'static, App> {
                 out: None,
             },
         );
-    ve_theme::setup(&h.ctx);
     ve_dash::reset_steady(&h.ctx);
     h.run();
     h

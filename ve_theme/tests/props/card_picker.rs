@@ -30,9 +30,9 @@ fn picker(ui: &mut egui::Ui, s: &mut Seen) {
 
 fn harness(width: f32, pick: u8) -> Harness<'static, Seen> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(width, 300.0))
         .build_ui_state(picker, Seen { pick, changed: 0 });
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }
@@ -85,6 +85,7 @@ fn arrows_move_the_pick_over_cards_that_are_on() {
 #[test]
 fn one_tab_stop() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(420.0, 300.0))
         .build_ui_state(
             |ui, s: &mut Seen| {
@@ -96,7 +97,6 @@ fn one_tab_stop() {
                 changed: 0,
             },
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h.get_by_label("Balanced").focus();
     settle(&mut h);
@@ -139,6 +139,7 @@ fn cards_wrap() {
 #[test]
 fn a_long_description_makes_the_cards_taller() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(380.0, 300.0))
         .build_ui_state(
             |ui, s: &mut Seen| {
@@ -154,7 +155,6 @@ fn a_long_description_makes_the_cards_taller() {
             },
             Seen::default(),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     let (a, b) = (
         h.get_by_label("Fast").rect(),
@@ -170,6 +170,7 @@ fn snapshot(theme: Theme, name: &str) {
         changed: 0,
     };
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(400.0, 300.0))
         .with_theme(theme)
         .build_ui(move |ui| {
@@ -179,7 +180,6 @@ fn snapshot(theme: Theme, name: &str) {
             ui.set_style(ui.ctx().style_of(theme));
             picker(ui, &mut s);
         });
-    ve_theme::setup(&h.ctx);
     h.fit_contents();
     h.run();
     h.snapshot(name);

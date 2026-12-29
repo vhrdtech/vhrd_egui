@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use egui::{
-    Align, Frame, Id, Layout, Margin, Rect, ScrollArea, Sense, Ui, UiBuilder, WidgetInfo,
-    WidgetType, pos2, vec2,
+    Align, Frame, Id, Layout, Margin, Rect, Role, ScrollArea, Sense, Ui, UiBuilder, WidgetInfo,
+    pos2, vec2,
 };
 
 use super::model::{Group, RowKey};
@@ -99,7 +99,7 @@ fn head_bar(ui: &mut Ui, t: &Tokens, id: Id, rect: Rect, name: &str, tip: &str) 
         t.colors.title,
     );
     let title = ui.interact(title_rect, id.with("title"), Sense::hover());
-    title.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, name));
+    title.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
     hide_button(ui, t, buttons, name, tip)
 }
 

@@ -8,16 +8,17 @@ use ve_theme::props::{PropertyRow, ScalarField, Switch};
 
 fn harness(width: f32) -> Harness<'static, (i32, bool, bool)> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(width, 220.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
-            |ui, s: &mut (i32, bool, bool)| {
+            move |ui, s: &mut (i32, bool, bool)| {
                 PropertyRow::new("Clip length").inline().show(ui, |ui| {
                     ui.add(
                         ScalarField::new(&mut s.0)
                             .stepper(1.0)
                             .unit("s")
-                            .width(110.0),
+                            .width(width.min(110.0)),
                     )
                 });
                 PropertyRow::new("Live")
@@ -31,7 +32,6 @@ fn harness(width: f32) -> Harness<'static, (i32, bool, bool)> {
             },
             (45, true, false),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h.run();
     h

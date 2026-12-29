@@ -89,7 +89,7 @@ impl Widget for StatTile {
         let label_font = FontId::proportional(11.0);
         let value_font = FontId::monospace(22.0);
         let unit_font = FontId::monospace(11.0);
-        let id = ui.id().with("ve_dash::StatTile").with(&self.label);
+        let id = ui.scope_id().with("ve_dash::StatTile").with(&self.label);
         let written = match &self.value {
             Shown::Text(text) => Err((text.as_str(), self.unit.as_deref().unwrap_or_default())),
             Shown::Number(reading) => Ok(reading.text(ui, id)),

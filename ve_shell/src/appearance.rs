@@ -44,7 +44,7 @@ struct Record {
 }
 
 fn record_id() -> Id {
-    Id::new("ve_shell::appearance")
+    Id::unique("ve_shell::appearance")
 }
 
 fn record(ctx: &egui::Context) -> Option<Record> {

@@ -66,11 +66,11 @@ struct Store {
 }
 
 fn store_id() -> Id {
-    Id::new("ve_backdrop::notices")
+    Id::unique("ve_backdrop::notices")
 }
 
 fn go_id() -> Id {
-    Id::new("ve_backdrop::go_to")
+    Id::unique("ve_backdrop::go_to")
 }
 
 /// Announce a notice for this frame. Call it every frame for as long as the widget needs a look and is out of
@@ -314,7 +314,7 @@ pub(crate) fn arrows(
         };
         let color = n.severity.color(colors);
         let size = vec2(ARROW, ARROW);
-        egui::Area::new(Id::new(("ve_backdrop::arrow", n.id)))
+        egui::Area::new(Id::unique(("ve_backdrop::arrow", n.id)))
             .order(egui::Order::Foreground)
             .fixed_pos(at - size / 2.0)
             .constrain(false)
@@ -322,7 +322,7 @@ pub(crate) fn arrows(
                 let (r, response) = ui.allocate_exact_size(size, Sense::click());
                 let label = format!("go to {}", n.title);
                 response.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.clone())
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone())
                 });
                 let lit = response.hovered() || response.has_focus();
                 let painter = ui.painter();
@@ -365,7 +365,7 @@ mod tests {
 
     fn below(id: &str) -> Notice {
         Notice {
-            id: Id::new(id),
+            id: Id::unique(id),
             rect: Rect::from_center_size(pos2(200.0, 700.0), vec2(120.0, 80.0)),
             severity: Severity::Crit,
             title: id.to_owned(),
@@ -462,7 +462,7 @@ mod tests {
         let step = run.step(0.5, &[below("a")], view(), &s, &colors(), true);
         let r = step.rings[0];
         let on = pos2(200.0, 700.0 - r.radius);
-        assert_eq!(run.ring_at(on), Some(Id::new("a")));
+        assert_eq!(run.ring_at(on), Some(Id::unique("a")));
         assert_eq!(run.ring_at(pos2(200.0, 700.0 - r.radius + 120.0)), None);
     }
 
@@ -497,10 +497,10 @@ mod tests {
         run(&ctx, &mut |ctx| assert_eq!(notices(ctx).len(), 1));
         run(&ctx, &mut |ctx| assert!(notices(ctx).is_empty()));
         run(&ctx, &mut |ctx| {
-            go_to(ctx, Id::new("a"));
-            assert!(!take_go_to(ctx, Id::new("b")));
-            assert!(take_go_to(ctx, Id::new("a")));
-            assert!(!take_go_to(ctx, Id::new("a")));
+            go_to(ctx, Id::unique("a"));
+            assert!(!take_go_to(ctx, Id::unique("b")));
+            assert!(take_go_to(ctx, Id::unique("a")));
+            assert!(!take_go_to(ctx, Id::unique("a")));
         });
     }
 }

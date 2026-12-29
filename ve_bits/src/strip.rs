@@ -122,7 +122,7 @@ impl<'a> BitStrip<'a> {
         Self {
             layout,
             buf,
-            salt: Id::new("ve_bits"),
+            salt: Id::unique("ve_bits"),
             style: BitStyle::default(),
             bytes_per_row: None,
             highlight: None,
@@ -133,7 +133,7 @@ impl<'a> BitStrip<'a> {
     /// Views with the same salt light up each other's hovered field; views of different layouts need
     /// different salts.
     pub fn id_salt(mut self, salt: impl Hash + Debug) -> Self {
-        self.salt = Id::new(salt);
+        self.salt = Id::unique(salt);
         self
     }
 
@@ -167,7 +167,7 @@ impl<'a> BitStrip<'a> {
         self.style = self.style.resolved();
         let st = self.style;
         let key = look::link_key(self.salt);
-        let id = ui.id().with(("ve_bits::strip", self.salt));
+        let id = ui.scope_id().with(("ve_bits::strip", self.salt));
         let n_bytes = self.layout.len_bytes().max(self.buf.bytes().len()).max(1);
         let byte_size = vec2(
             self.grouping.byte_width(st.cell.x, st.group_gap),
@@ -264,7 +264,7 @@ impl<'a> BitStrip<'a> {
             Some(v) => format!("byte {b}: 0x{v:02X}"),
             None => format!("byte {b}: missing"),
         };
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, label.clone()));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Unknown, true, label.clone()));
         let cells_paint = Cells {
             tokens,
             st: &st,

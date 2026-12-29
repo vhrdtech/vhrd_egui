@@ -58,7 +58,7 @@ impl<'a> UpdateBar<'a> {
             crash: None,
             busy: None,
             now_unix: None,
-            id: Id::new("ve_update_bar"),
+            id: Id::unique("ve_update_bar"),
             compact: false,
         }
     }
@@ -83,7 +83,7 @@ impl<'a> UpdateBar<'a> {
 
     /// Another id, for a second bar in one window.
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id = Id::new(("ve_update_bar", salt));
+        self.id = Id::unique(("ve_update_bar", salt));
         self
     }
 

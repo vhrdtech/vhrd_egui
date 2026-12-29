@@ -6,7 +6,7 @@ use egui::accesskit::Role;
 use egui::epaint::{CornerRadius, StrokeKind};
 use egui::{
     Align2, FontFamily, FontId, Id, Key, Painter, Pos2, Rect, Response, Sense, Stroke, Ui, Vec2,
-    WidgetInfo, WidgetType, vec2,
+    WidgetInfo, vec2,
 };
 use ve_device::State;
 use ve_graph::canvas::{
@@ -89,9 +89,9 @@ pub struct DiagramView {
 
 impl DiagramView {
     /// A canvas that fills the space it is given.
-    pub fn new(id_salt: impl egui::AsId) -> Self {
+    pub fn new(id_salt: impl egui::AsIdSalt) -> Self {
         Self {
-            id_salt: Id::new(id_salt),
+            id_salt: Id::unique(id_salt),
             title: None,
             style: Style::default(),
             controls: true,
@@ -224,7 +224,7 @@ impl DiagramView {
                 edges = layout.resolved.links.len(),
                 frames = layout.frame_titles.len()
             );
-            WidgetInfo::labeled(WidgetType::Other, true, text)
+            WidgetInfo::labeled(Role::Unknown, true, text)
         });
         let dt = ui.input(|i| i.stable_dt);
         let bounds = layout.bounds().unwrap_or(Rect::NOTHING);
@@ -445,7 +445,7 @@ impl Touched {
         let node = &drawn.diagram.nodes[drawn.layout.resolved.nodes[at].0];
         let id = canvas.with(("node", &node.id));
         let response = ui.interact(hit.intersect(sight.rect), id, Sense::click());
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &*node.title));
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &*node.title));
         if response.clicked() {
             self.clicked = Some(Part::Node(at));
         }
@@ -473,7 +473,7 @@ impl Touched {
         } else {
             (t!("fold", title = &*node.title), t!("fold-tooltip"))
         };
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
         if response.clicked() {
             self.fold_clicked = Some(at);
         }
@@ -512,9 +512,7 @@ impl Touched {
         let response = ui.interact(hit, canvas.with(("switch", &edge.id)), sense);
         let label = t!("switch", edge = drawn.name(at));
         let is_closed = switch == Switch::Closed;
-        response.widget_info(|| {
-            WidgetInfo::selected(WidgetType::Checkbox, is_usable, is_closed, &label)
-        });
+        response.widget_info(|| WidgetInfo::selected(Role::CheckBox, is_usable, is_closed, &label));
         ui.ctx().accesskit_node_builder(response.id, |node| {
             node.set_role(Role::Switch);
             node.set_value(position(switch, &edge.state));

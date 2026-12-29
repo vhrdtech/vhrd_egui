@@ -81,7 +81,7 @@ impl egui::Plugin for Pen {
         ctx.set_cursor_icon(CursorIcon::Crosshair);
         // Painted without a widget: egui calls every plugin when a widget is under the pointer, this one too, and
         // it is locked here.
-        let layer = LayerId::new(Order::Tooltip, Id::new("ve_picture::drawing"));
+        let layer = LayerId::new(Order::Tooltip, Id::unique("ve_picture::drawing"));
         let painter = ctx.layer_painter(layer);
         let spot = Spot {
             seat: self.seat.number,

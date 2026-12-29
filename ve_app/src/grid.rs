@@ -111,7 +111,7 @@ impl Hands {
             };
             (i.pointer.any_down(), i.events.iter().any(is_key), i.time)
         });
-        let key = egui::Id::new(("ve_app::typed", widgets.scope(), ctx.viewport_id()));
+        let key = egui::Id::unique(("ve_app::typed", widgets.scope(), ctx.viewport_id()));
         if is_typed {
             ctx.data_mut(|data| data.insert_temp(key, now));
             // to tell that it is over
@@ -221,7 +221,7 @@ fn read_window(
 fn whole(widgets: &Widgets, tree: Option<&Tree>, shown: &Shown, window: ViewportSlot) -> Tree {
     let mut tree = tree
         .cloned()
-        .unwrap_or_else(|| Tree::empty("ve_app::grid::none"));
+        .unwrap_or_else(|| Tree::empty(egui::Id::unique("ve_app::grid::none")));
     tiles::sync(&mut tree, &mut shown.clone(), widgets, window);
     nest::flatten(&mut tree, None);
     tree

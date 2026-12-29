@@ -5,8 +5,8 @@ use std::fmt;
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{
     Color32, CornerRadius, Event, Id, Key, Label, Margin, Modifiers, Popup, Rect, Response,
-    RichText, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Theme, Ui, Vec2, Widget, WidgetInfo,
-    WidgetText, WidgetType, pos2, vec2,
+    RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Theme, Ui, Vec2, Widget,
+    WidgetInfo, WidgetText, pos2, vec2,
 };
 
 use super::{caption_font, input_fill, theme_of};
@@ -291,7 +291,7 @@ impl<'a> TagField<'a> {
     /// A field over `tags`, keyed by `id_salt` (its typed text, its marked chip).
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, tags: &'a mut Vec<String>) -> Self {
         Self {
-            id: Id::new(("ve_theme::TagField", id_salt)),
+            id: Id::unique(("ve_theme::TagField", id_salt)),
             tags,
             hint: None,
             tooltip: None,
@@ -528,7 +528,7 @@ impl TagField<'_> {
         );
         let body = ui.interact(rect, self.id.with(("chip", index)), Sense::hover());
         let tag_text = tag.clone();
-        body.widget_info(|| WidgetInfo::labeled(WidgetType::Label, look.enabled, &tag_text));
+        body.widget_info(|| WidgetInfo::labeled(Role::Label, look.enabled, &tag_text));
         if cut {
             body.on_hover_text(tag.clone());
         }
@@ -560,7 +560,7 @@ impl TagField<'_> {
             );
         }
         let label = format!("Remove {tag}");
-        cross.widget_info(|| WidgetInfo::labeled(WidgetType::Button, look.enabled, &label));
+        cross.widget_info(|| WidgetInfo::labeled(Role::Button, look.enabled, &label));
         let clicked = cross.clicked() && look.enabled;
         match &self.disabled_because {
             Some(why) => {
@@ -756,18 +756,20 @@ impl Widget for TagField<'_> {
         } else {
             String::new()
         };
-        let editor = ui.put(
-            placed.editor.translate(origin),
-            TextEdit::singleline(&mut state.text)
-                .id(edit_id)
-                .hint_text(hint)
-                .frame(egui::Frame::NONE)
-                .margin(Margin::ZERO)
-                .char_limit(INPUT_CHARS_MAX)
-                .return_key(None)
-                .interactive(look.enabled)
-                .desired_width(placed.editor.width()),
-        );
+        let editor = ui
+            .put(
+                placed.editor.translate(origin),
+                TextEdit::singleline(&mut state.text)
+                    .id(edit_id)
+                    .hint_text(hint)
+                    .frame(egui::Frame::NONE)
+                    .margin(Margin::ZERO)
+                    .char_limit(INPUT_CHARS_MAX)
+                    .return_key(None)
+                    .interactive(look.enabled)
+                    .desired_width(placed.editor.width()),
+            )
+            .accessible_name(self.hint.as_deref().unwrap_or("Add a tag"));
         if editor.changed() {
             state.armed = false;
             state.pick = None;
@@ -809,7 +811,7 @@ impl Widget for TagField<'_> {
             response.mark_changed();
         }
         let summary = format!("Tags: {}", self.tags.join(", "));
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, look.enabled, &summary));
+        response.widget_info(|| WidgetInfo::labeled(Role::Unknown, look.enabled, &summary));
         match (self.disabled_because, self.tooltip) {
             (Some(why), _) => response
                 .on_disabled_hover_text(why.clone())

@@ -5,7 +5,7 @@ mod paint;
 
 use std::hash::Hash;
 
-use egui::{Id, Key, Rect, Response, Sense, Ui, Vec2, WidgetInfo, WidgetType, vec2};
+use egui::{Id, Key, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo, vec2};
 use ve_theme::Tokens;
 
 use crate::canvas::{
@@ -79,7 +79,7 @@ impl GraphView {
     /// must be unique within the parent `ui`.
     pub fn new(id_salt: impl Hash + std::fmt::Debug) -> Self {
         Self {
-            id_salt: Id::new(id_salt),
+            id_salt: Id::unique(id_salt),
             layout: Layout::default(),
             viewport: Viewport::default(),
             selected: None,
@@ -181,7 +181,7 @@ impl GraphView {
             resolved.edges.len(),
             resolved.clusters.len()
         );
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, &summary));
+        response.widget_info(|| WidgetInfo::labeled(Role::Unknown, true, &summary));
         let dt = ui.input(|i| i.stable_dt);
         let steps = self.layout.advance(dt);
         let camera_moving = self
@@ -206,7 +206,7 @@ impl GraphView {
                 response.id.with(("node", &node.id)),
                 Sense::click_and_drag(),
             );
-            resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &node.label));
+            resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, &node.label));
             if resp.drag_started() {
                 self.dragging = Some(node.id.clone());
             }

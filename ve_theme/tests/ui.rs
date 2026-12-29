@@ -60,6 +60,7 @@ use ve_theme::{Tone, UiExt};
 fn gallery_snapshot(theme: Theme, name: &str) {
     let mut gallery = Gallery::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(520.0, 900.0))
         .with_theme(theme)
         .build_ui(move |ui| {
@@ -68,7 +69,6 @@ fn gallery_snapshot(theme: Theme, name: &str) {
             ui.painter().rect_filled(ui.ctx().viewport_rect(), 0.0, bg);
             gallery.themed(ui, theme);
         });
-    ve_theme::setup(&h.ctx);
     h.fit_contents();
     h.run();
     h.snapshot(name);
@@ -87,10 +87,12 @@ fn gallery_light_snapshot() {
 /// `setup` installs styles egui switches between with the system theme.
 #[test]
 fn setup_follows_theme() {
-    let mut h = Harness::builder().with_theme(Theme::Light).build_ui(|ui| {
-        ui.label("x");
-    });
-    ve_theme::setup(&h.ctx);
+    let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
+        .with_theme(Theme::Light)
+        .build_ui(|ui| {
+            ui.label("x");
+        });
     h.run();
     let light = ve_theme::Tokens::light();
     assert_eq!(h.ctx.global_style().visuals.panel_fill, light.colors.bg);
@@ -123,6 +125,7 @@ fn helpers_are_accessible_and_have_tooltips() {
     ];
     for (label, tooltip) in cases {
         let mut h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
             .with_size(vec2(400.0, 200.0))
             .build_ui(|ui| {
                 ui.primary_button("Save", "the main action");
@@ -130,7 +133,6 @@ fn helpers_are_accessible_and_have_tooltips() {
                 ui.badge("online", Tone::Good, "node answers pings");
                 ui.section_header("Signals", "signal list");
             });
-        ve_theme::setup(&h.ctx);
         h.run();
         hover_tooltip(&mut h, label, tooltip);
     }
@@ -139,15 +141,16 @@ fn helpers_are_accessible_and_have_tooltips() {
 #[test]
 fn buttons_are_buttons_and_click() {
     let clicked = std::rc::Rc::new(std::cell::Cell::new(false));
-    let mut h = Harness::new_ui({
-        let clicked = clicked.clone();
-        move |ui| {
-            if ui.primary_button("Save", "the main action").clicked() {
-                clicked.set(true);
+    let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
+        .build_ui({
+            let clicked = clicked.clone();
+            move |ui| {
+                if ui.primary_button("Save", "the main action").clicked() {
+                    clicked.set(true);
+                }
             }
-        }
-    });
-    ve_theme::setup(&h.ctx);
+        });
     h.run();
     let node = h.get_by_label("Save");
     assert_eq!(node.accesskit_node().role(), egui::accesskit::Role::Button);
@@ -161,13 +164,14 @@ fn panel_title_bar_returns_right_side_and_title() {
     // egui's `Sides` lays out invisibly on its first frame, so the title's rect is checked once settled.
     let width = std::rc::Rc::new(std::cell::Cell::new(0.0_f32));
     let seen = width.clone();
-    let mut h = Harness::new_ui(move |ui| {
-        let r = ui.panel_title_bar("Nodes", "all mesh nodes", |ui| {
-            ui.button("Add").on_hover_text("add a node")
+    let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
+        .build_ui(move |ui| {
+            let r = ui.panel_title_bar("Nodes", "all mesh nodes", |ui| {
+                ui.button("Add").on_hover_text("add a node")
+            });
+            seen.set(r.response.rect.width());
         });
-        seen.set(r.response.rect.width());
-    });
-    ve_theme::setup(&h.ctx);
     h.run();
     assert!(width.get() > 0.0, "the title's response has a size");
     h.get_by_label("Nodes");
@@ -180,20 +184,21 @@ fn panel_title_bar_returns_right_side_and_title() {
 fn number_font_digits_are_tabular() {
     let widths = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let out = widths.clone();
-    let mut h = Harness::new_ui(move |ui| {
-        let mut w = out.borrow_mut();
-        w.clear();
-        for text in ["1111", "8080", "0123"] {
-            let font = ve_theme::number_font(ui.ctx(), 13.0);
-            w.push(
-                ui.painter()
-                    .layout_no_wrap(text.into(), font, egui::Color32::WHITE)
-                    .size()
-                    .x,
-            );
-        }
-    });
-    ve_theme::setup(&h.ctx);
+    let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
+        .build_ui(move |ui| {
+            let mut w = out.borrow_mut();
+            w.clear();
+            for text in ["1111", "8080", "0123"] {
+                let font = ve_theme::number_font(ui.ctx(), 13.0);
+                w.push(
+                    ui.painter()
+                        .layout_no_wrap(text.into(), font, egui::Color32::WHITE)
+                        .size()
+                        .x,
+                );
+            }
+        });
     h.run();
     h.run();
     let w = widths.borrow();
@@ -215,6 +220,7 @@ fn status_vocab_emoji_snapshot() {
         "💻", "⚖️", "ℹ️", "📝", "👍", "🆕", "🗣️", // log_kinds
     ];
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(360.0, 200.0))
         .with_theme(Theme::Dark)
         .build_ui(move |ui| {
@@ -226,7 +232,6 @@ fn status_vocab_emoji_snapshot() {
                 }
             });
         });
-    ve_theme::setup(&h.ctx);
     h.fit_contents();
     h.run();
     h.snapshot("status_vocab_emoji");
@@ -238,6 +243,7 @@ fn status_vocab_emoji_snapshot() {
 #[test]
 fn status_vocab_color_snapshot() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(420.0, 420.0))
         .with_theme(Theme::Dark)
         .build_ui(move |ui| {
@@ -258,7 +264,6 @@ fn status_vocab_color_snapshot() {
                     }
                 });
         });
-    ve_theme::setup(&h.ctx);
     h.fit_contents();
     h.run();
     h.snapshot("status_vocab_color");
@@ -269,12 +274,12 @@ fn status_vocab_color_snapshot() {
 #[test]
 fn status_icon_shows_tooltip_and_falls_back_for_unknown_names() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(300.0, 120.0))
         .build_ui(|ui| {
             ve_theme::status_icon(ui, "done", "finished, believed correct");
             ve_theme::status_icon(ui, "not-a-known-status", "an app's own status");
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     hover_tooltip(&mut h, "✅", "finished, believed correct");
     h.get_by_label("not-a-known-status");
@@ -287,13 +292,13 @@ fn status_icon_shows_tooltip_and_falls_back_for_unknown_names() {
 fn status_glyphs_stand_out_in_both_themes() {
     for theme in [Theme::Dark, Theme::Light] {
         let mut h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
             .with_size(vec2(200.0, 80.0))
             .with_theme(theme)
             .build_ui(|ui| {
                 ve_theme::status_icon(ui, "planned", "planned");
                 ve_theme::status_icon(ui, "done", "done");
             });
-        ve_theme::setup(&h.ctx);
         h.run();
         let t = ve_theme::Tokens::of(&h.ctx, theme);
         let painted: Vec<(char, egui::Color32)> = h
@@ -337,6 +342,7 @@ fn status_glyphs_stand_out_in_both_themes() {
 /// one pixel apart at 1x, no blur, glow only between lit holes.
 fn perforation_snapshot(theme: Theme, ppp: f32, name: &str) -> egui_kittest::SnapshotResults {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(340.0, 90.0))
         .with_pixels_per_point(ppp)
         .with_theme(theme)
@@ -353,7 +359,6 @@ fn perforation_snapshot(theme: Theme, ppp: f32, name: &str) -> egui_kittest::Sna
                 });
             }
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     h.snapshot(name);
     h.take_snapshot_results()

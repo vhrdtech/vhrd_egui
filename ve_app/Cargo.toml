@@ -40,6 +40,8 @@ ve_widget = { path = "../ve_widget", version = "0.82" }
 ve_i18n = { path = "../ve_i18n", version = "0.82" }
 
 [dev-dependencies]
+# the place of a window as eframe saves it
+egui-winit = { workspace = true, features = ["serde", "wayland"] }
 # the eframe options the example starts from (vsync off on Wayland, PLT-11)
 ve_native = { path = "../ve_native", default-features = false, features = ["wgpu"] }
 eframe = { workspace = true, features = ["default_fonts", "persistence", "wayland", "wgpu", "x11"] }

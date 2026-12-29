@@ -1201,7 +1201,7 @@ impl<W> Frames<W> {
         } else {
             Sense::click()
         };
-        let grip = ui.interact(seen, Id::new(("ve_settle::frame", id.0)), sense);
+        let grip = ui.interact(seen, Id::unique(("ve_settle::frame", id.0)), sense);
         let pointer = grip.interact_pointer_pos();
         if grip.clicked() {
             shown.clicked = Some(id);
@@ -1237,7 +1237,7 @@ impl<W> Frames<W> {
             egui::Tooltip::always_open(
                 ui.ctx().clone(),
                 ui.layer_id(),
-                Id::new(("ve_settle::pinned", id.0)),
+                Id::unique(("ve_settle::pinned", id.0)),
                 egui::PopupAnchor::Pointer,
             )
             .show(|ui| {
@@ -1588,7 +1588,7 @@ fn resize_handle<W>(
     };
     let r = ui.interact(
         seen,
-        Id::new(("ve_settle::resize", id.0)),
+        Id::unique(("ve_settle::resize", id.0)),
         Sense::click_and_drag(),
     );
     let r = r
@@ -1601,7 +1601,7 @@ fn resize_handle<W>(
              the forms that fit that size (the body scrolls where its content wants more). Double click: back \
              to its own size."
         });
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "resize"));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "resize"));
     let lit = r.hovered() || r.dragged();
     if ui.is_rect_visible(grip) {
         let v = ui.visuals();
@@ -1646,7 +1646,7 @@ fn resize_handle<W>(
         cell.resize = Some(to);
         let layer = egui::LayerId::new(
             egui::Order::Foreground,
-            Id::new(("ve_settle::resizing", id.0)),
+            Id::unique(("ve_settle::resizing", id.0)),
         );
         let painter = ui.ctx().layer_painter(layer);
         let accent = ui.visuals().selection.stroke.color;

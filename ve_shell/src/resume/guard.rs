@@ -38,7 +38,7 @@ pub struct OverBudget {
 /// ```no_run
 /// # fn ui(ctx: &egui::Context, ui: &mut egui::Ui, guard: &mut ve_shell::ResumeGuard) {
 /// guard.frame(ctx);
-/// ve_shell::resume::part(ui, egui::Id::new("plot"), |ui| ui.label("an expensive plot"));
+/// ve_shell::resume::part(ui, egui::Id::unique("plot"), |ui| ui.label("an expensive plot"));
 /// # }
 /// ```
 pub struct ResumeGuard {

@@ -3,10 +3,7 @@
 
 use egui::accesskit::{Role, Toggled};
 use egui::response::Flags;
-use egui::{
-    EventFilter, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
-    WidgetType,
-};
+use egui::{EventFilter, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo};
 use ve_basics::hover_link_outline;
 use ve_theme::{Tip, Tokens};
 
@@ -32,7 +29,7 @@ pub enum Shown {
 
 /// Draws the parts in `body` as if pointed at or reached by keyboard, for a picture that shows every state at once.
 pub fn show_as<R>(ui: &mut Ui, shown: Shown, body: impl FnOnce(&mut Ui) -> R) -> R {
-    let slot = Id::new("ve_device::show_as");
+    let slot = Id::unique("ve_device::show_as");
     let before = ui.data(|d| d.get_temp::<Shown>(slot)).unwrap_or_default();
     ui.data_mut(|d| d.insert_temp(slot, shown));
     let out = body(ui);
@@ -41,7 +38,7 @@ pub fn show_as<R>(ui: &mut Ui, shown: Shown, body: impl FnOnce(&mut Ui) -> R) ->
 }
 
 fn shown(ui: &Ui) -> Shown {
-    ui.data(|d| d.get_temp(Id::new("ve_device::show_as")))
+    ui.data(|d| d.get_temp(Id::unique("ve_device::show_as")))
         .unwrap_or_default()
 }
 
@@ -132,7 +129,7 @@ impl<'a> Base<'a> {
     pub fn name_only(&self, ui: &Ui, response: &Response, said: &Said) {
         let usable = self.is_usable(ui);
         // egui gives only what takes a click its place in the tree; a part that is off has one too
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, usable, self.name));
+        response.widget_info(|| WidgetInfo::labeled(Role::Unknown, usable, self.name));
         ui.ctx().accesskit_node_builder(response.id, |node| {
             node.set_role(said.role);
             node.set_label(self.name);
@@ -256,7 +253,7 @@ macro_rules! shared_builders {
 
         /// The value it stands for: everything with the same `key` lights up when one of them is pointed at.
         pub fn link(mut self, key: impl std::hash::Hash + std::fmt::Debug) -> Self {
-            self.base.link = Some(egui::Id::new(key));
+            self.base.link = Some(egui::Id::unique(key));
             self
         }
     };

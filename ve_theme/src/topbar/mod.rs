@@ -899,7 +899,7 @@ fn keyboard(ui: &mut Ui, cx: &Ctx, menus: &[MenuNode], plan: &Plan) {
 
 /// The desktop this process runs on, detected once per context.
 fn desktop_of(ctx: &egui::Context) -> Desktop {
-    let key = Id::new("ve_theme::topbar::desktop");
+    let key = Id::unique("ve_theme::topbar::desktop");
     if let Some(d) = ctx.data(|d| d.get_temp::<Desktop>(key)) {
         return d;
     }

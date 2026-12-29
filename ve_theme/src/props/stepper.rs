@@ -6,8 +6,8 @@
 //! disabled and says so on hover.
 
 use egui::{
-    Color32, CornerRadius, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Color32, CornerRadius, Id, Key, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    WidgetInfo, pos2, vec2,
 };
 
 use super::{ScalarField, field_height, theme_of};
@@ -106,7 +106,7 @@ fn button(ui: &mut Ui, rect: Rect, id: Id, plus: bool, why_off: Option<String>, 
         painter.line_segment([pos2(c.x, c.y - arm), pos2(c.x, c.y + arm)], line);
     }
     let name = if plus { "Increase" } else { "Decrease" };
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, name));
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
     crate::Tip::new(name)
         .text(tip)
         .off_because(why_off)

@@ -142,7 +142,7 @@ impl Trimmer for Shared {
 
 /// The context's cache, made and registered for trimming on the first call.
 fn shared(ctx: &Context) -> Arc<Shared> {
-    let id = Id::new("ve_theme::icons::cache");
+    let id = Id::unique("ve_theme::icons::cache");
     if let Some(s) = ctx.data(|d| d.get_temp::<Arc<Shared>>(id)) {
         return s;
     }

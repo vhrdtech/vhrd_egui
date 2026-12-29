@@ -79,7 +79,7 @@ impl Widget for Value<'_> {
             (Font::Number, Font::Word)
         };
         // a value and the limit on it have one name in one row, and each its own width
-        let place = ui.id().with((self.base.name, self.base.about));
+        let place = ui.scope_id().with((self.base.name, self.base.about));
         let number = number.written(ui, place);
         let measured = number.number_width(ui, &look.font(ui, digits_font));
         // steady for a text in a number's place, which has no width of its own to keep

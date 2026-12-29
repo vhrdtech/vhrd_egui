@@ -8,7 +8,7 @@
 use std::f32::consts::TAU;
 
 use egui::{
-    Color32, Painter, Rect, Response, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo, WidgetType, vec2,
+    Color32, Painter, Rect, Response, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo, vec2,
 };
 
 use crate::Tokens;
@@ -101,7 +101,7 @@ impl StateMark {
     pub fn show(self, ui: &mut Ui, name: &str) -> Response {
         let (rect, r) = ui.allocate_exact_size(Vec2::splat(MARK_SIZE), Sense::hover());
         self.paint(ui.painter(), &Tokens::of_ui(ui), rect);
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, name));
+        r.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
         r.on_hover_text(name)
     }
 }

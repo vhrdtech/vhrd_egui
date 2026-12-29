@@ -329,7 +329,7 @@ impl SettingsPanel {
         }
         let mut close = false;
         let mut stay = false;
-        egui::Modal::new(egui::Id::new("ve_spacemouse_leave")).show(ctx, |ui| {
+        egui::Modal::new(egui::Id::unique("ve_spacemouse_leave")).show(ctx, |ui| {
             ui.heading("Save the SpaceMouse's mapping?");
             ui.label(format!(
                 "Changed and not saved: {}.",
@@ -427,7 +427,7 @@ impl SettingsPanel {
         let mut open = true;
         let mut action = CalibrationAction::None;
         ve_theme::window::Window::new("Calibrate the SpaceMouse")
-            .id(egui::Id::new("ve_spacemouse_calibration_window"))
+            .id(egui::Id::unique("ve_spacemouse_calibration_window"))
             .open(&mut open)
             .default_width(460.0)
             .show(ctx, |ui| action = calibration_ui(ui, cal));

@@ -22,6 +22,7 @@ fn harness(scene: Scene, theme: Theme, ppp: f32) -> Harness<'static, Batch> {
     );
     let installed = rs.clone();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(SIZE)
         .with_pixels_per_point(ppp)
         .with_theme(theme)
@@ -38,7 +39,6 @@ fn harness(scene: Scene, theme: Theme, ppp: f32) -> Harness<'static, Batch> {
             Batch::new(),
         );
     ve_gpu::install(&h.ctx, &installed);
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }

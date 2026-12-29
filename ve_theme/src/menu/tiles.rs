@@ -1,6 +1,6 @@
 //! [`Tiles`]: a grid of things to start.
 
-use egui::{Rect, Sense, Ui, WidgetInfo, WidgetType, pos2, vec2};
+use egui::{Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::look::Look;
 use super::picture::Picture;
@@ -121,7 +121,7 @@ fn show_tile(ui: &Ui, look: &Look, tile: Tile, rect: Rect, id: egui::Id) -> bool
     part.painter.galley(name_at, name, ink);
     look.focus_ring(&part.painter, rect, radius, &part.r);
     part.r
-        .widget_info(|| WidgetInfo::labeled(WidgetType::Button, part.on, &tile.name));
+        .widget_info(|| WidgetInfo::labeled(Role::Button, part.on, &tile.name));
     let clicked = part.r.clicked();
     tile.say.on(part.r, &tile.name);
     clicked && part.on

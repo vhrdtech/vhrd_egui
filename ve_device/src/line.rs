@@ -148,7 +148,7 @@ impl<'a> PanelLine<'a> {
             rect.min + vec2(2.0, 2.0),
             pos2(place.left() - 2.0, rect.bottom() - 1.0),
         );
-        let id = ui.id().with(("panel line", self.base.name));
+        let id = ui.scope_id().with(("panel line", self.base.name));
         let response = ui.interact(text, id, Sense::click());
         let state = self.number_state.as_ref().unwrap_or(&self.base.state);
         let number = match state {

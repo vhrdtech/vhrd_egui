@@ -41,7 +41,7 @@ pub fn lines(ui: &mut Ui) {
 
 /// Draws a device as a strip: live, with a limit, tripped, before the first answer and gone. The first one works.
 pub fn strips(ui: &mut Ui) {
-    let slot = Id::new("ve_device::gallery::strips");
+    let slot = Id::unique("ve_device::gallery::strips");
     let mut first = ui.data(|d| d.get_temp(slot)).unwrap_or_else(board);
     let from = ui.cursor().min + vec2(GAP, GAP);
     let others = [phone(), tripped(), reading(), gone()];

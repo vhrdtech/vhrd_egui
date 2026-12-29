@@ -12,6 +12,7 @@ type Look = (bool, Option<Option<Tone>>);
 
 fn harness(look: Look) -> Harness<'static, Look> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(300.0, 120.0))
         .build_ui_state(
             |ui, look: &mut Look| {
@@ -27,7 +28,6 @@ fn harness(look: Look) -> Harness<'static, Look> {
             },
             look,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }

@@ -183,17 +183,22 @@ impl Gallery {
             ui.radio_value(&mut self.radio, 0, "Radio A");
             ui.radio_value(&mut self.radio, 1, "Radio B");
         });
-        ui.add(egui::Slider::new(&mut self.slider, 0.0..=100.0).suffix(" %"));
+        ui.add(egui::Slider::new(&mut self.slider, 0.0..=100.0).suffix(" %"))
+            .accessible_name("Slider");
         ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.drag).suffix(" ms"));
-            ui.add(egui::TextEdit::singleline(&mut self.text).desired_width(120.0));
+            ui.add(egui::DragValue::new(&mut self.drag).suffix(" ms"))
+                .accessible_name("Drag value");
+            ui.add(egui::TextEdit::singleline(&mut self.text).desired_width(120.0))
+                .accessible_name("Text");
             egui::ComboBox::from_id_salt("combo")
                 .selected_text(COMBO[self.combo])
                 .show_ui(ui, |ui| {
                     for (i, name) in COMBO.into_iter().enumerate() {
                         ui.selectable_value(&mut self.combo, i, name);
                     }
-                });
+                })
+                .response
+                .accessible_name("Combo box");
         });
         ui.add(egui::ProgressBar::new(0.63).text("63 %"));
 
@@ -409,7 +414,7 @@ impl PropsGallery {
                 ui.separator();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.button("×").on_hover_text("Close the pane");
-                    ui.button("▾").on_hover_text("More: the pane's menu");
+                    ui.button("⏷").on_hover_text("More: the pane's menu");
                 });
             })
             .title(

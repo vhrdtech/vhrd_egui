@@ -12,7 +12,7 @@ use eframe::egui_wgpu::{
     RenderState, Renderer, RendererOptions, ScreenDescriptor, SurfaceErrorAction, WgpuConfiguration,
 };
 use eframe::wgpu;
-use egui::{ClippedPrimitive, Context, Event, TexturesDelta, UserData};
+use egui::{ClippedPrimitive, Context, ScreenshotCallback, TexturesDelta};
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
@@ -138,11 +138,6 @@ impl Painter {
         self.size = size;
     }
 
-    /// Screenshots taken since the last call.
-    pub(super) fn screenshots(&self, events: &mut Vec<Event>) {
-        self.pictures.give(events);
-    }
-
     /// A window without an area has nothing to paint on.
     fn has_area(&self) -> bool {
         self.size.width > 0 && self.size.height > 0
@@ -159,7 +154,7 @@ impl Painter {
             log::error!("the graphics adapter cannot draw on the window");
             return false;
         };
-        let set = &state.surface_config;
+        let set = &self.graphics.config.surface;
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: state.target_format,
@@ -276,7 +271,7 @@ impl Painter {
         clear: [f32; 4],
         shapes: &[ClippedPrimitive],
         textures: &mut TexturesDelta,
-        screenshots: Vec<UserData>,
+        screenshots: Vec<ScreenshotCallback>,
     ) -> f32 {
         if !self.has_area() {
             return 0.0;

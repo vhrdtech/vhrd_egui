@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{
-    Color32, FontId, Id, Rect, Response, RichText, ScrollArea, Sense, Ui, UiBuilder, Vec2,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Color32, FontId, Id, Rect, Response, RichText, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2,
+    WidgetInfo, pos2, vec2,
 };
 use ve_basics::actions::QUERY_CHARS_MAX;
 
@@ -336,7 +336,7 @@ fn nothing(ui: &mut Ui, t: &Tokens, cx: &Ctx, query: &str) {
     let (rect, r) =
         ui.allocate_exact_size(vec2(ui.available_width(), t.chrome.row), Sense::hover());
     let text = format!("Nothing matches \u{201c}{query}\u{201d}");
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+    r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
     let g = cx.galley(ui, &text, cx.font(), t.colors.text_muted);
     cx.paint_galley(ui, rect.left() + t.space.m, rect.center().y, g);
 }
@@ -345,7 +345,7 @@ fn nothing(ui: &mut Ui, t: &Tokens, cx: &Ctx, query: &str) {
 fn header(ui: &mut Ui, t: &Tokens, cx: &Ctx, title: &str) {
     let (rect, r) =
         ui.allocate_exact_size(vec2(ui.available_width(), header_height(t)), Sense::hover());
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, title));
+    r.widget_info(|| WidgetInfo::labeled(Role::Label, true, title));
     let font = crate::brand_font(ui.ctx(), t.type_scale.caption.size);
     let g = cx.galley(ui, &title.to_uppercase(), font, t.colors.title);
     cx.paint_galley(ui, rect.left() + t.space.m, rect.center().y + t.space.xs, g);
@@ -358,9 +358,7 @@ fn row_ui(ui: &mut Ui, t: &Tokens, cx: &Ctx, row: &Row, selected: bool) -> Respo
     let (rect, r) =
         ui.allocate_exact_size(vec2(ui.available_width(), t.chrome.row), Sense::click());
     let enabled = row.disabled.is_none();
-    r.widget_info(|| {
-        WidgetInfo::selected(WidgetType::SelectableLabel, enabled, selected, &row.title)
-    });
+    r.widget_info(|| WidgetInfo::selected(Role::Button, enabled, selected, &row.title));
     let cy = rect.center().y;
     let ink = if enabled { c.text } else { c.off };
     let gs = t.chrome.icon;
@@ -483,7 +481,7 @@ pub(super) fn footer(ui: &Ui, t: &Arc<Tokens>, sheet: &Sheet, selected: Option<&
     if let Some(why) = selected.and_then(|r| r.disabled.as_deref()) {
         let text = format!("Cannot run: {why}");
         ui.interact(rect, sheet.id.with("why"), Sense::hover())
-            .widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+            .widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
         let mut job = LayoutJob::single_section(text, TextFormat::simple(font, c.text));
         job.wrap = TextWrapping::truncate_at_width(rect.width() - 2.0 * t.space.m);
         let g = ui.painter().layout_job(job);

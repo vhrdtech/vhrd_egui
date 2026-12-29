@@ -18,7 +18,7 @@ egui.workspace = true
 png = { workspace = true, optional = true }
 
 [dev-dependencies]
-egui = { workspace = true, features = ["default_fonts"] }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 ve_picture = { path = ".", features = ["png"] }
 

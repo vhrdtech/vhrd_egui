@@ -27,7 +27,7 @@ const NAMES: f32 = 50.0;
 /// Draws the Power panel six times: live, live with a limit, in a power cycle, tripped, before the first answer and
 /// with its dongle away. The first one works.
 pub fn power(ui: &mut Ui) {
-    let slot = Id::new("ve_device::gallery::power");
+    let slot = Id::unique("ve_device::gallery::power");
     let mut first = ui.data(|d| d.get_temp(slot)).unwrap_or_else(board);
     let from = ui.cursor().min + vec2(GAP, GAP);
     let others = [phone(), cycling(), tripped(), reading(), gone()];

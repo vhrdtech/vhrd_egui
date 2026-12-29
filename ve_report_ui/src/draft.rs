@@ -421,7 +421,7 @@ impl Draft {
         if is_pinned {
             let gap = Tokens::of_ui(ui).space.s as i8;
             // a switch in the parts below counts from the next frame on; `press` checks again
-            Panel::bottom(ui.id().with("ways"))
+            Panel::bottom(ui.scope_id().with("ways"))
                 .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, gap)))
                 .show(ui, |ui| pressed = self.ways(ui, ways));
         }
@@ -431,7 +431,7 @@ impl Draft {
             .show(ui, |ui| {
                 self.head(ui);
                 for part in &mut self.parts {
-                    let id = egui::Id::new(&part.id);
+                    let id = egui::Id::unique(&part.id);
                     let shown = ui.push_id(id, |ui| {
                         Group::untitled().show(ui, |ui| part.show(ui));
                     });

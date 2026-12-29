@@ -786,6 +786,7 @@ fn gantt_clicks_zooms_and_pans() {
     h.run();
     let before = state.borrow().0;
     h.event(egui::Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
         unit: egui::MouseWheelUnit::Point,
         delta: vec2(0.0, 120.0),
         modifiers: egui::Modifiers::NONE,

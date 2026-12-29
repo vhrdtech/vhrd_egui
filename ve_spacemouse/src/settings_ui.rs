@@ -10,7 +10,7 @@ use crate::mapping::{AxisMap, Convention, Mapping, Output, Speed};
 /// One bar per raw axis: grows right for positive, left for negative, full at `full_scale`.
 pub fn axes_bars(ui: &mut Ui, axes: &Axes, full_scale: f32) {
     let t = ui.tokens();
-    egui::Grid::new(ui.id().with("ve_spacemouse_axes")).show(ui, |ui| {
+    egui::Grid::new(ui.scope_id().with("ve_spacemouse_axes")).show(ui, |ui| {
         for (k, name) in AXIS_NAMES.iter().enumerate() {
             ui.label(*name);
             signed_bar(ui, axes[k] as f32 / full_scale.max(1.0), &t).on_hover_text(format!(
@@ -92,7 +92,7 @@ pub(crate) fn mapping_ui_from(
         convention_choice(ui, &mut mapping.convention, tips);
         from_cell(ui, from, "convention");
     });
-    egui::Grid::new(ui.id().with("ve_spacemouse_mapping"))
+    egui::Grid::new(ui.scope_id().with("ve_spacemouse_mapping"))
         .striped(true)
         .show(ui, |ui| {
             ui.label("Output");
@@ -149,7 +149,7 @@ pub(crate) fn mapping_ui_from(
             }
         });
     ui.add_space(t.space.s);
-    egui::Grid::new(ui.id().with("ve_spacemouse_tuning")).show(ui, |ui| {
+    egui::Grid::new(ui.scope_id().with("ve_spacemouse_tuning")).show(ui, |ui| {
         ui.label("Dead zone");
         ui.add(
             egui::Slider::new(&mut mapping.dead_zone, 0.0..=0.5)

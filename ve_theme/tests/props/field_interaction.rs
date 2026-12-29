@@ -92,7 +92,9 @@ fn drag<S>(h: &mut Harness<'_, S>, from: Pos2, to: Pos2) {
 
 fn scalar(width: f32) -> Harness<'static, f64> {
     harness(12.5_f64, move |ui, v| {
-        ui.add(ScalarField::new(v).unit("mm").width(width));
+        ui.name_inputs("Length", |ui| {
+            ui.add(ScalarField::new(v).unit("mm").width(width))
+        });
     })
 }
 
@@ -152,7 +154,9 @@ fn vec_click_on_text_places_the_cursor() {
 #[test]
 fn stepper_click_on_text_places_the_cursor() {
     let mut h = harness(45.0_f64, |ui, v| {
-        ui.add(ScalarField::new(v).stepper(1.0).decimals(1).width(200.0));
+        ui.name_inputs("Length", |ui| {
+            ui.add(ScalarField::new(v).stepper(1.0).decimals(1).width(200.0))
+        });
     });
     let at = at_char(&h, "45.0", 1);
     click(&mut h, at);
@@ -233,7 +237,27 @@ fn filter_click_on_text_places_the_cursor() {
     });
     let at = at_char(&h, "needle", 4);
     click(&mut h, at);
+    click(&mut h, at);
     assert_eq!(selection(&h), (4, 4));
+}
+
+/// The text of a framed field stays where it is when the pointer comes and when the field takes the keyboard
+#[test]
+fn hover_and_focus_do_not_move_the_text() {
+    let mut h = harness("needle".to_owned(), |ui, text| {
+        filter_field(ui, text, "filter");
+        let _ = TextField::new("rig a").label("Name").show(ui);
+    });
+    let at = |h: &Harness<'_, String>| [text_shape(h, "needle").pos, text_shape(h, "rig a").pos];
+    let rest = at(&h);
+    for text in ["needle", "rig a"] {
+        let point = at_char(&h, text, 2);
+        h.hover_at(point);
+        h.run();
+        assert_eq!(at(&h), rest, "the pointer over {text:?}");
+        click(&mut h, point);
+        assert_eq!(at(&h), rest, "the keyboard in {text:?}");
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------

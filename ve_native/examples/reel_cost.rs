@@ -5,14 +5,12 @@
 
 #![expect(clippy::print_stdout, reason = "it prints what it measured")]
 
-use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
-use eframe::egui_wgpu::capture::{CaptureReceiver, CaptureSender, capture_channel};
 use eframe::egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor};
 use eframe::wgpu;
-use egui::{Context, Event, RawInput, Rect, UserData, ViewportCommand, ViewportId, vec2};
+use egui::{Context, RawInput, Rect, ScreenshotCallback, ViewportCommand, ViewportId, vec2};
 use ring::Ring;
 
 #[path = "../src/windows/threads/ring.rs"]
@@ -70,8 +68,7 @@ struct Window<'a> {
     renderer: Renderer,
     surface: wgpu::Texture,
     ring: Option<Ring>,
-    asked: Vec<UserData>,
-    captures: (CaptureSender, CaptureReceiver),
+    asked: Vec<ScreenshotCallback>,
 }
 
 fn page(ui: &mut egui::Ui, frame: u32) {
@@ -105,7 +102,6 @@ impl<'a> Window<'a> {
             surface,
             ring: None,
             asked: Vec::new(),
-            captures: capture_channel(),
             gpu,
         }
     }
@@ -113,19 +109,9 @@ impl<'a> Window<'a> {
     fn input(&self, frame: u32) -> RawInput {
         #[expect(clippy::cast_precision_loss, reason = "pixels of a screen")]
         let size = vec2(self.surface.width() as f32, self.surface.height() as f32);
-        let came = self.captures.1.try_iter();
-        let events = came.flat_map(|(viewport_id, asked, image)| {
-            let image = Arc::new(image);
-            asked.into_iter().map(move |user_data| Event::Screenshot {
-                viewport_id,
-                user_data,
-                image: Arc::clone(&image),
-            })
-        });
         RawInput {
             screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, size)),
             time: Some(f64::from(frame) / 60.0),
-            events: events.collect(),
             ..RawInput::default()
         }
     }
@@ -136,8 +122,8 @@ impl<'a> Window<'a> {
         let mut output = self.ctx.run_ui(input, |ui| page(ui, frame));
         let passed = Instant::now();
         for command in &output.viewport_output[&ViewportId::ROOT].commands {
-            if let ViewportCommand::Screenshot(data) = command {
-                self.asked.push(data.clone());
+            if let ViewportCommand::Screenshot(picture) = command {
+                self.asked.push(picture.clone());
             }
         }
         let shapes = std::mem::take(&mut output.shapes);
@@ -153,8 +139,7 @@ impl<'a> Window<'a> {
         let Gpu { device, queue } = self.gpu;
         let buffer = (!self.asked.is_empty()).then(|| {
             let ring = self.ring.get_or_insert_with(|| {
-                let send = self.captures.0.clone();
-                Ring::new(device, &self.surface, self.ctx.clone(), send).expect("a ring")
+                Ring::new(device, &self.surface, self.ctx.clone()).expect("a ring")
             });
             ring.fit(device, &self.surface);
             ring.buffer(device)

@@ -7,15 +7,17 @@
 //! entry focused; Enter runs an entry. Arrow Right and Left across submenus, Escape and where focus goes after
 //! a menu closes are the keyboard regions' (piece K8).
 
-use egui::containers::menu::{MenuState, SubMenu};
+use egui::containers::menu::{MenuConfig, MenuState, SubMenu, menu_style};
+use egui::style::StyleModifier;
 use egui::{
-    Color32, Frame, Id, Key, Modifiers, Popup, PopupCloseBehavior, Rect, Response, Sense, Shape,
-    Ui, WidgetInfo, WidgetType, pos2, vec2,
+    Color32, Frame, Id, Key, Modifiers, Popup, PopupCloseBehavior, Rect, Response, Role, Sense,
+    Shape, Style, Ui, WidgetInfo, pos2, vec2,
 };
 use ve_basics::actions::{Actions, MenuItem, MenuNode, Source};
 
 use super::parts::{Ctx, Look, app_menu_of, palette_keys};
 use super::{BadgeExtra, Brand, PALETTE_ACTION, PALETTE_ENTRY, Problem, SlotItem, TopBarOutput};
+use crate::Tokens;
 use crate::icons::{Icon, ph};
 
 /// What the menu button's menu holds besides the menus.
@@ -73,7 +75,7 @@ pub(crate) fn row(
         let rect = cx.button_rect(x, w);
         let popup = cx.menu_popup_id(&m.name);
         let r = ui.interact(rect, cx.menu_title_id(&m.name), Sense::click());
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &m.name));
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &m.name));
         if open.is_some_and(|o| o != i) && r.hovered() {
             Popup::open_id(ui.ctx(), popup);
         }
@@ -139,7 +141,7 @@ pub(crate) fn name_menu(
             for m in menus {
                 let r = entry(ui, cx, popup, &Entry::submenu(&m.name));
                 let sub = submenu_of(&r);
-                SubMenu::new().show(ui, &r, |ui| {
+                submenu(cx).show(ui, &r, |ui| {
                     body(ui, cx, |ui| {
                         entries(ui, cx, sub, &m.items, actions.as_deref_mut(), out);
                     });
@@ -149,7 +151,7 @@ pub(crate) fn name_menu(
                 separator(ui, cx);
                 let r = entry(ui, cx, popup, &Entry::submenu(&tabs.title()));
                 let sub = submenu_of(&r);
-                SubMenu::new().show(ui, &r, |ui| {
+                submenu(cx).show(ui, &r, |ui| {
                     body(ui, cx, |ui| {
                         if let Some(i) = doc_entries(ui, cx, sub, tabs) {
                             out.documents.picked = Some(tabs.tabs[i].id.to_owned());
@@ -179,7 +181,7 @@ pub(crate) fn name_menu(
             if let Some(brand) = badge {
                 separator(ui, cx);
                 let r = entry(ui, cx, popup, &Entry::submenu(&about(brand)));
-                SubMenu::new().show(ui, &r, |ui| {
+                submenu(cx).show(ui, &r, |ui| {
                     body(ui, cx, |ui| {
                         if let Some(head) = extra.as_mut().and_then(|e| e.menu.as_mut()) {
                             head(ui);
@@ -338,8 +340,28 @@ fn menu_popup<'a>(anchor: &Response, cx: &Ctx) -> Popup<'a> {
 }
 
 /// The gap egui's `SubMenu` leaves between a menu's edge and its submenu's, beyond the frames' margins
-/// (egui 0.36, `containers/menu.rs`).
+/// (egui 0.38, `containers/menu.rs`).
 const SUBMENU_SEAM: f32 = 2.0;
+
+/// Makes [`Frame::menu`] of `style` room only, without a fill, a line or a shadow: [`body`] draws those.
+fn frame_nothing(style: &mut Style, t: &Tokens) {
+    style.visuals.window_fill = Color32::TRANSPARENT;
+    style.visuals.window_stroke = egui::Stroke::NONE;
+    style.visuals.popup_shadow = egui::Shadow::NONE;
+    style.visuals.menu_corner_radius = egui::CornerRadius::same(t.radius.m);
+    style.spacing.menu_margin = egui::Margin::same(t.space.s as i8);
+}
+
+/// A submenu whose own frame draws nothing. egui takes that frame from the style of the [`MenuConfig`], not from the
+/// menu it is opened in.
+fn submenu(cx: &Ctx) -> SubMenu {
+    let t = cx.tokens.clone();
+    let style = StyleModifier::new(move |s| {
+        menu_style(s);
+        frame_nothing(s, &t);
+    });
+    SubMenu::new().config(MenuConfig::new().style(style))
+}
 
 /// A menu's contents on a crisp ground: a whole-pixel shadow, `surface_raised` with a one pixel `line`,
 /// under whatever `add` draws. Submenus opened inside get the same frame.
@@ -351,7 +373,7 @@ const SUBMENU_SEAM: f32 = 2.0;
 fn body(ui: &mut Ui, cx: &Ctx, add: impl FnOnce(&mut Ui)) {
     let t = &cx.tokens;
     // Claimed before the entries so it sits under them in the layer: the entries keep the hover and clicks.
-    let hold = ui.id().with("ve_theme::topbar::menu_ground");
+    let hold = ui.scope_id().with("ve_theme::topbar::menu_ground");
     ui.interact(
         Rect::from_min_size(ui.min_rect().min, vec2(0.0, 0.0)),
         hold,
@@ -361,12 +383,7 @@ fn body(ui: &mut Ui, cx: &Ctx, add: impl FnOnce(&mut Ui)) {
     let ground = painter.add(Shape::Noop);
     {
         let s = ui.style_mut();
-        // Submenus frame themselves with `Frame::menu` of this style: it draws nothing; `body` draws.
-        s.visuals.window_fill = Color32::TRANSPARENT;
-        s.visuals.window_stroke = egui::Stroke::NONE;
-        s.visuals.popup_shadow = egui::Shadow::NONE;
-        s.visuals.menu_corner_radius = egui::CornerRadius::same(t.radius.m);
-        s.spacing.menu_margin = egui::Margin::same(t.space.s as i8);
+        frame_nothing(s, t);
         s.spacing.item_spacing = vec2(t.space.s, 0.0);
     }
     ui.set_min_width(t.chrome.menu_width_min);
@@ -392,7 +409,7 @@ fn body(ui: &mut Ui, cx: &Ctx, add: impl FnOnce(&mut Ui)) {
 
 /// Where a menu keeps its width: the widest entry of the last frame, so every row spans the menu.
 fn width_key(ui: &Ui) -> Id {
-    ui.id().with("ve_theme::topbar::menu_width")
+    ui.scope_id().with("ve_theme::topbar::menu_width")
 }
 
 /// The menu's width as its widest entry left it last frame; at least its minimum.
@@ -444,7 +461,7 @@ fn entries(
             MenuItem::Menu(node) => {
                 let r = entry(ui, cx, owner, &Entry::submenu(&node.name));
                 let sub = submenu_of(&r);
-                SubMenu::new().show(ui, &r, |ui| {
+                submenu(cx).show(ui, &r, |ui| {
                     body(ui, cx, |ui| {
                         entries(ui, cx, sub, &node.items, actions.as_deref_mut(), out);
                     });
@@ -578,8 +595,8 @@ fn entry(ui: &mut Ui, cx: &Ctx, owner: Id, e: &Entry) -> Response {
         Sense::hover()
     };
     let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-    let r = ui.interact(rect, ui.id().with(("entry", &e.label, &e.key)), sense);
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &e.label));
+    let r = ui.interact(rect, ui.scope_id().with(("entry", &e.label, &e.key)), sense);
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &e.label));
     take_focus(ui, owner, &r, &e.label, enabled);
     if e.submenu && r.clicked() && !r.clicked_by(egui::PointerButton::Primary) {
         want_focus(ui.ctx(), SubMenu::id_from_widget_id(r.id), "");
@@ -629,7 +646,7 @@ fn entry(ui: &mut Ui, cx: &Ctx, owner: Id, e: &Entry) -> Response {
             w - icon_col - 2.0 * t.space.m,
         );
         let (cr, cresp) = ui.allocate_exact_size(vec2(w, g.size().y + t.space.s), Sense::hover());
-        cresp.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, why));
+        cresp.widget_info(|| WidgetInfo::labeled(Role::Label, true, why));
         ui.painter().galley(
             cx.pixels()
                 .snap_pos(pos2(cr.left() + t.space.m + icon_col, cr.top())),
@@ -692,7 +709,7 @@ fn caption(ui: &mut Ui, cx: &Ctx, text: &str) {
     let g = cx.galley(ui, text, font, t.colors.text_muted);
     let (rect, r) =
         ui.allocate_exact_size(vec2(menu_width(ui), g.size().y + t.space.s), Sense::hover());
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, text));
+    r.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
     cx.paint_galley(ui, rect.left() + t.space.m, rect.center().y, g);
 }
 

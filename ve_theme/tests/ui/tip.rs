@@ -17,6 +17,7 @@ const FRAME: f32 = 0.05;
 /// The button "Loop" with the card `tip` makes; the state is whether it is off.
 fn harness(tip: impl Fn(bool) -> Tip<'static> + 'static) -> Harness<'static, bool> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(600.0, 300.0))
         .with_step_dt(FRAME)
         .build_ui_state(
@@ -25,7 +26,6 @@ fn harness(tip: impl Fn(bool) -> Tip<'static> + 'static) -> Harness<'static, boo
             },
             false,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }
@@ -95,7 +95,7 @@ fn the_keyboard_opens_the_card_of_a_control_that_is_off() {
         .with_size(vec2(600.0, 300.0))
         .build_ui(|ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(60.0, 20.0), egui::Sense::hover());
-            let id = ui.id().with("off");
+            let id = ui.scope_id().with("off");
             let r = ui.interact(rect, id, egui::Sense::focusable_noninteractive());
             r.request_focus();
             looped(true).show(r);
@@ -133,6 +133,7 @@ fn a_long_text_wraps() {
 #[test]
 fn a_button_and_a_segment_show_the_key_they_are_given() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(600.0, 200.0))
         .build_ui_state(
             |ui, _: &mut bool| {
@@ -142,7 +143,6 @@ fn a_button_and_a_segment_show_the_key_they_are_given() {
             },
             false,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     for (name, key) in [("Save", "Ctrl+S"), ("Fit", "Shift+F")] {
         assert_eq!(times(&h, key), 0, "{key} waits for the pointer");

@@ -46,7 +46,7 @@ fn bench(w: f32, h: f32, ppp: f32, mark: Mark) {
             Lit::new(Rect::from_min_size(at, vec2(300.0, 240.0)))
                 .corner_radius(6.0)
                 .focused(i == 5)
-                .id(Id::new(i))
+                .id(Id::unique(i))
         })
         .collect();
 
@@ -73,10 +73,7 @@ fn bench(w: f32, h: f32, ppp: f32, mark: Mark) {
             egui::Shape::Vec(shapes) => shapes.len().saturating_sub(1),
             _ => 0,
         };
-        let shapes = vec![ClippedShape {
-            clip_rect: rect,
-            shape,
-        }];
+        let shapes = vec![ClippedShape::new(rect, shape)];
         let start = Instant::now();
         let meshes = ctx.tessellate(shapes, ppp);
         if round > 0 {
@@ -84,7 +81,7 @@ fn bench(w: f32, h: f32, ppp: f32, mark: Mark) {
         }
         (vertices, indices) = meshes.iter().fold((0, 0), |(v, i), m| match &m.primitive {
             Primitive::Mesh(mesh) => (v + mesh.vertices.len(), i + mesh.indices.len()),
-            Primitive::Callback(_) => (v, i),
+            Primitive::Callback(_) | Primitive::Clear(_) => (v, i),
         });
     }
     let ms = |d: Duration| d.as_secs_f64() * 1000.0 / f64::from(ROUNDS);

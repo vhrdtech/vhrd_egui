@@ -63,6 +63,7 @@ struct Bar {
 
 fn bar(state: TransportState, room: f32) -> Harness<'static, Bar> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(600.0, 300.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
@@ -78,7 +79,6 @@ fn bar(state: TransportState, room: f32) -> Harness<'static, Bar> {
                 width: 0.0,
             },
         );
-    ve_theme::setup(&h.ctx);
     h.run_steps(4);
     h
 }
@@ -257,6 +257,7 @@ fn an_empty_display_gives_up_its_spare_room() {
 fn page(theme: Theme, name: &str) {
     let mut gallery = TransportGallery::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(520.0, 804.0))
         .with_theme(theme)
         .build_ui(move |ui| {
@@ -264,7 +265,6 @@ fn page(theme: Theme, name: &str) {
             ui.painter().rect_filled(ui.ctx().viewport_rect(), 0.0, bg);
             gallery.ui(ui);
         });
-    ve_theme::setup(&h.ctx);
     // A fixed number of steps: the recording light breathes, so the page never comes to rest.
     h.run_steps(8);
     h.snapshot(name);

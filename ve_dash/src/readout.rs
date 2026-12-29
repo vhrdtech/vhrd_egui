@@ -1,9 +1,8 @@
 //! A live number in a line of text or a bar.
 
-use egui::accesskit::Role;
 use egui::{
-    Align, Align2, Color32, FontId, Response, Sense, TextStyle, Ui, Vec2, Widget, WidgetInfo,
-    WidgetType, vec2,
+    Align, Align2, Color32, FontId, Response, Role, Sense, TextStyle, Ui, Vec2, Widget, WidgetInfo,
+    vec2,
 };
 
 use crate::reading::Reading;
@@ -95,7 +94,7 @@ pub(crate) struct Columns {
 impl Columns {
     /// The columns of the reading `name` within `ui`.
     pub fn new(ui: &Ui, (name, reading): (&str, &Reading), font: FontId) -> Self {
-        let text = reading.text(ui, ui.id().with("ve_dash::Readout").with(name));
+        let text = reading.text(ui, ui.scope_id().with("ve_dash::Readout").with(name));
         let number_width = text.number_width(ui, &font);
         let unit_width = text.unit_width(ui, &font);
         let (digit, height) = ui.fonts_mut(|f| (f.glyph_width(&font, '0'), f.row_height(&font)));
@@ -132,7 +131,7 @@ impl Columns {
 /// Names a painted value for a screen reader: `name`, and `value` as it is read.
 pub(crate) fn say(ui: &Ui, response: &Response, (role, name): (Role, &str), value: String) {
     // egui gives only what takes a click its place in the tree; a painted value has one too
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, ui.is_enabled(), name));
+    response.widget_info(|| WidgetInfo::labeled(Role::Unknown, ui.is_enabled(), name));
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_role(role);
         node.set_label(name);

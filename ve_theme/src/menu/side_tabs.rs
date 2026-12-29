@@ -1,6 +1,6 @@
 //! [`SideTabs`] (THM-57): tabs down the side of a panel that keeps one size.
 
-use egui::{Align2, Rect, ScrollArea, Sense, Ui, UiBuilder, WidgetInfo, WidgetType, pos2, vec2};
+use egui::{Align2, Rect, Role, ScrollArea, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
 use super::look::Look;
 use super::panel::SIDE;
@@ -159,9 +159,8 @@ fn show_tab<T>(
         ink,
     );
     look.focus_ring(p, rect, radius, &part.r);
-    part.r.widget_info(|| {
-        WidgetInfo::selected(WidgetType::SelectableLabel, part.on, shown, &tab.name)
-    });
+    part.r
+        .widget_info(|| WidgetInfo::selected(Role::Button, part.on, shown, &tab.name));
     let clicked = part.r.clicked() && part.on;
     tab.say.on(part.r, &tab.name);
     clicked

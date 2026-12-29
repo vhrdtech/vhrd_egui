@@ -120,7 +120,7 @@ impl App {
                 popup_at(ui, popup().translate(by), Color32::YELLOW);
             }
             Over::PrivatePopup => {
-                egui::Area::new(Id::new("private"))
+                egui::Area::new(Id::unique("private"))
                     .fixed_pos(popup().min)
                     .fade_in(false)
                     .show(ui.ctx(), |ui| {
@@ -130,14 +130,14 @@ impl App {
                     });
             }
             Over::Raw => {
-                let layer = LayerId::new(Order::Tooltip, Id::new("raw"));
+                let layer = LayerId::new(Order::Tooltip, Id::unique("raw"));
                 if self.secret != NONE {
                     let painter = ui.ctx().layer_painter(layer);
                     paint_secret(&painter.with_clip_rect(popup()), popup(), self.secret);
                 }
             }
             Over::Zoomed => {
-                let layer = LayerId::new(Order::Background, Id::new("zoomed"));
+                let layer = LayerId::new(Order::Background, Id::unique("zoomed"));
                 ui.ctx().set_sublayer(ui.layer_id(), layer);
                 let to_global = TSTransform::new(vec2(120.3, 40.2), 0.63);
                 ui.ctx().set_transform_layer(layer, to_global);
@@ -151,7 +151,7 @@ impl App {
 }
 
 fn popup_at(ui: &Ui, rect: Rect, fill: Color32) {
-    egui::Area::new(Id::new("popup"))
+    egui::Area::new(Id::unique("popup"))
         .fixed_pos(rect.min)
         .fade_in(false)
         .show(ui.ctx(), |ui| {
@@ -208,7 +208,7 @@ fn assert_nothing_left(holds: Option<Holds>, over: Over) {
     for pixels_per_point in SCALES {
         let case = format!("{holds:?} under {over:?} at {pixels_per_point}");
         let [one, other] = both(holds, over, pixels_per_point, blank, 1.0);
-        let pairs = one.image.pixels.iter().zip(&other.image.pixels);
+        let pairs = one.image.pixels().iter().zip(other.image.pixels());
         let left = pairs.filter(|(a, b)| a != b).count();
         assert_eq!(left, 0, "{case}: pixels that depend on what is private");
         // and where something is shown, it is what is there without the private widget
@@ -217,14 +217,14 @@ fn assert_nothing_left(holds: Option<Holds>, over: Over) {
             ..App::new(holds, over)
         };
         let without = picture_of(without, pixels_per_point, Blank::NOTHING, 1.0);
-        let pairs = one.image.pixels.iter().zip(&without.image.pixels);
+        let pairs = one.image.pixels().iter().zip(without.image.pixels());
         let left = pairs.filter(|(a, b)| **a != BLANK && a != b).count();
         assert_eq!(left, 0, "{case}: pixels of the private widget");
         assert_eq!(one.parts, other.parts, "{case}");
         assert_eq!(one.blanked, other.blanked, "{case}");
         assert!(!names(&one).contains(&ONE.0), "{case}: {:?}", names(&one));
         assert!(
-            one.image.pixels.contains(&Color32::GREEN),
+            one.image.pixels().contains(&Color32::GREEN),
             "{case}: the plain tile is there"
         );
     }
@@ -235,7 +235,7 @@ fn assert_nothing_left(holds: Option<Holds>, over: Over) {
 fn an_unblanked_picture_shows_the_difference() {
     for over in [Over::Nothing, Over::Raw, Over::PrivatePopup, Over::Zoomed] {
         let [one, other] = both(Some(Holds::Terminal), over, 1.25, Blank::NOTHING, 1.0);
-        assert_ne!(one.image.pixels, other.image.pixels, "{over:?}");
+        assert_ne!(one.image.pixels(), other.image.pixels(), "{over:?}");
     }
 }
 
@@ -281,7 +281,7 @@ fn nothing_is_left_of_what_is_painted_outside_the_told_rectangle() {
                 .build_ui(move |ui| {
                     ui.painter().rect_filled(ui.max_rect(), 0.0, Color32::GREEN);
                     tell(ui, ui.max_rect(), Holds::Plain, |_| None);
-                    let layer = LayerId::new(Order::Middle, Id::new("raw"));
+                    let layer = LayerId::new(Order::Middle, Id::unique("raw"));
                     if is_painted {
                         paint_secret(&ui.ctx().layer_painter(layer), popup(), ONE);
                     }
@@ -293,10 +293,10 @@ fn nothing_is_left_of_what_is_painted_outside_the_told_rectangle() {
         };
         let blanked = run(true, Blank::default());
         let without = run(false, Blank::NOTHING);
-        let pairs = blanked.image.pixels.iter().zip(&without.image.pixels);
+        let pairs = blanked.image.pixels().iter().zip(without.image.pixels());
         let left = pairs.filter(|(a, b)| **a != BLANK && a != b).count();
         assert_eq!(left, 0, "at {pixels_per_point}");
-        assert!(blanked.image.pixels.contains(&Color32::GREEN));
+        assert!(blanked.image.pixels().contains(&Color32::GREEN));
     }
 }
 
@@ -310,7 +310,7 @@ fn nothing_is_left_in_a_scaled_layer() {
 fn nothing_is_left_on_a_smaller_picture_or_a_part() {
     let blank = Blank::default();
     let [one, other] = both(Some(Holds::Terminal), Over::Nothing, 1.25, blank, 0.37);
-    assert_eq!(one.image.pixels, other.image.pixels);
+    assert_eq!(one.image.pixels(), other.image.pixels());
     // cut right along the edge of the private widget
     let parts = [ONE, OTHER].map(|secret| {
         let state = App {
@@ -327,8 +327,8 @@ fn nothing_is_left_on_a_smaller_picture_or_a_part() {
         shot.picture_without(blank, What::Place(&place), 1.0, PIXELS_MAX)
             .expect("the tile")
     });
-    assert_eq!(parts[0].image.pixels, parts[1].image.pixels);
-    assert!(parts[0].image.pixels.contains(&Color32::GREEN));
+    assert_eq!(parts[0].image.pixels(), parts[1].image.pixels());
+    assert!(parts[0].image.pixels().contains(&Color32::GREEN));
 }
 
 #[test]
@@ -456,7 +456,7 @@ fn too_many_told_rectangles_blank_everything() {
         let picture = shot(&mut h)
             .picture_without(Blank::default(), What::Window, 1.0, PIXELS_MAX)
             .expect("a window");
-        picture.image.pixels.iter().all(|p| *p == BLANK)
+        picture.image.pixels().iter().all(|p| *p == BLANK)
     };
     assert!(!count(SPOTS_MAX));
     assert!(count(SPOTS_MAX + 1));
@@ -478,14 +478,15 @@ fn a_password_in_a_scaled_layer_is_blanked() {
         let mut h = Harness::builder()
             .with_size(vec2(300.0, 200.0))
             .build_ui(move |ui| {
-                let layer = LayerId::new(Order::Background, Id::new("zoomed"));
+                let layer = LayerId::new(Order::Background, Id::unique("zoomed"));
                 ui.ctx().set_sublayer(ui.layer_id(), layer);
                 let to_global = TSTransform::new(vec2(90.0, 80.0), 1.5);
                 ui.ctx().set_transform_layer(layer, to_global);
                 ui.scope_builder(egui::UiBuilder::new().layer_id(layer), |ui| {
                     ui.set_clip_rect(Rect::EVERYTHING);
                     let mut password = password.to_owned();
-                    ui.add(egui::TextEdit::singleline(&mut password).password(true));
+                    ui.add(egui::TextEdit::singleline(&mut password).password(true))
+                        .accessible_name("Password");
                 });
             });
         h.run();
@@ -494,7 +495,7 @@ fn a_password_in_a_scaled_layer_is_blanked() {
             .expect("a window")
     };
     // the length of a password shows
-    assert_eq!(run("a").image.pixels, run("abcdefgh").image.pixels);
+    assert_eq!(run("a").image.pixels(), run("abcdefgh").image.pixels());
 }
 
 #[test]
@@ -512,7 +513,7 @@ fn a_mark_is_shown_on_what_is_plain_and_uncovers_nothing() {
             .build_ui_state(
                 move |ui, app: &mut App| {
                     app.ui(ui);
-                    Mark::new(Id::new("mark"), &outline, "sw:1").show(ui.ctx(), |_, _| ());
+                    Mark::new(Id::unique("mark"), &outline, "sw:1").show(ui.ctx(), |_, _| ());
                 },
                 state,
             );
@@ -523,7 +524,8 @@ fn a_mark_is_shown_on_what_is_plain_and_uncovers_nothing() {
     });
     let [one, other] = &pictures;
     assert_eq!(
-        one.image.pixels, other.image.pixels,
+        one.image.pixels(),
+        other.image.pixels(),
         "what is private shows"
     );
     let tile = Rect::from_min_max(pos2(12.0, 12.0), pos2(148.0, 278.0));

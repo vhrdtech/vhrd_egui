@@ -186,7 +186,7 @@ pub(super) fn number_rows(ui: &mut Ui, lane: &mut Lane, items: &[Item], width: O
                         .in_menu()
                         .digits()
                         .item(0, "7.5", "As wide as each value needs")
-                        .item(1, "␣␣7.5", "Fixed, unused digits as spaces")
+                        .item(1, "··7.5", "Fixed, unused digits as spaces")
                         .item(2, "007.5", "Fixed, unused digits as zeros")
                         .show(ui);
                 });

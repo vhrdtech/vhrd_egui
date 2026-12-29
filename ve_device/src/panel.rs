@@ -232,7 +232,7 @@ impl<'a> PanelCard<'a> {
             state: state.clone(),
             ..Base::new(self.name, self.what)
         };
-        let response = ui.interact(light, ui.id().with("state"), Sense::hover());
+        let response = ui.interact(light, ui.scope_id().with("state"), Sense::hover());
         base.tooltip(ui, response, Said::new(Role::Status, word));
 
         let mut left = rect.left() + 10.0;
@@ -288,8 +288,7 @@ impl<'a> PanelCard<'a> {
         let at = pos2(rect.left() + 10.0, rect.top() + 4.0 + (line - 14.0) / 2.0);
         ui.painter().galley(at, galley, look.quiet());
         if !text.is_empty() {
-            response
-                .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &text));
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
         }
         if let Some(never) = never {
             let at = Rect::from_min_size(
@@ -306,7 +305,7 @@ impl<'a> PanelCard<'a> {
     /// The line of what the device never offers, dotted underneath: it explains itself on hover.
     fn never(&self, ui: &Ui, look: &Look, rect: Rect, text: &str) {
         let target = rect.expand2(vec2(4.0, 3.0));
-        let response = ui.interact(target, ui.id().with("not here"), Sense::hover());
+        let response = ui.interact(target, ui.scope_id().with("not here"), Sense::hover());
         let ink = if response.hovered() {
             look.ink()
         } else {
@@ -359,7 +358,7 @@ fn head_button(
     let base = Base::new(name, about);
     let response = ui.interact(
         rect,
-        ui.id().with(("action", name)),
+        ui.scope_id().with(("action", name)),
         base.sense(ui, Sense::click()),
     );
     let ink = if response.hovered() {
@@ -503,7 +502,7 @@ impl<'a> Section<'a> {
         );
         let response = ui.interact(
             title,
-            ui.id().with(("section", self.base.name)),
+            ui.scope_id().with(("section", self.base.name)),
             Sense::hover(),
         );
         let said = Said::new(Role::Heading, self.base.state.word().unwrap_or(self.fact));

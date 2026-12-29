@@ -12,8 +12,8 @@ const FPS: Field = Field::live(Decimals::Places(0)).sign(SignPlace::WhenNegative
 /// How far back frames count.
 const SPAN: Duration = Duration::from_secs(2);
 
-/// How long after [`SPAN`] a window at rest is woken to show a dash. egui wakes it a frame early: without this the wake
-/// falls into the span, counts as a frame and asks for the next one.
+/// How long after [`SPAN`] a window at rest is woken to show a dash. A wake right at the
+/// end of the span may still fall into it, count as a frame and ask for the next one.
 const REST_MARGIN: Duration = Duration::from_millis(100);
 
 /// The frames a widget was drawn in, over the last 2 s of its window's clock.

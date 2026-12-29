@@ -139,7 +139,7 @@ impl Warm {
 }
 
 fn gate_id() -> Id {
-    Id::new("ve_shell::resume::warm")
+    Id::unique("ve_shell::resume::warm")
 }
 
 /// Draw the part `id` with `add`, unless the app is coming back and this frame has no room left for a part not

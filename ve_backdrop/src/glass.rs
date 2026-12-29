@@ -228,7 +228,7 @@ mod imp {
     /// The mark of `ctx`, the same for as long as the context lives. A context itself is not kept to compare with:
     /// that would keep a closed window's.
     fn mark(ctx: &Context) -> Arc<()> {
-        let id = egui::Id::new("ve_backdrop glass context");
+        let id = egui::Id::unique("ve_backdrop glass context");
         ctx.data_mut(|d| Arc::clone(d.get_temp_mut_or_insert_with(id, || Arc::new(()))))
     }
 

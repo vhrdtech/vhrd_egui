@@ -5,10 +5,11 @@
 //! side and a mark in the knob (switch), the mark in the box (checkbox).
 
 use egui::{
-    Color32, CornerRadius, Id, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
-    Widget, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
+    Color32, CornerRadius, Id, Pos2, Rect, Response, Role, Sense, Shape, Stroke, StrokeKind, Ui,
+    Vec2, Widget, WidgetInfo, WidgetText, pos2, vec2,
 };
 
+use super::row_name::name_by_row;
 use super::{input_fill, theme_of};
 use crate::Tokens;
 use crate::motion::{self, Easing};
@@ -87,8 +88,13 @@ impl Common {
         ui.is_enabled() && self.disabled_because.is_none()
     }
 
-    /// Hover text: why it is off, else the tooltip.
-    fn finish(self, r: Response) -> Response {
+    /// Hover text: why it is off, else the tooltip. A control without a label takes its row's name first.
+    fn finish(self, ui: &Ui, r: Response) -> Response {
+        let r = if self.label.text().is_empty() {
+            name_by_row(ui, r)
+        } else {
+            r
+        };
         match (self.disabled_because, self.tooltip) {
             (Some(why), _) => r.on_disabled_hover_text(why.clone()).on_hover_text(why),
             (None, Some(tip)) => r.on_hover_text(tip),
@@ -234,8 +240,8 @@ impl Widget for Switch<'_> {
         }
 
         let label = self.common.label.text().to_owned();
-        r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, enabled, on, &label));
-        self.common.finish(r)
+        r.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on, &label));
+        self.common.finish(ui, r)
     }
 }
 
@@ -330,8 +336,8 @@ impl Widget for Checkbox<'_> {
         paint_check_box(ui, &t, theme, cell, r.id, look);
 
         let label = self.common.label.text().to_owned();
-        r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, enabled, on, &label));
-        self.common.finish(r)
+        r.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on, &label));
+        self.common.finish(ui, r)
     }
 }
 
@@ -426,7 +432,7 @@ pub(crate) fn gallery(ui: &mut Ui) {
         switches: [bool; 2],
         checks: [bool; 2],
     }
-    let id = Id::new("ve_theme::props::switch::gallery");
+    let id = Id::unique("ve_theme::props::switch::gallery");
     let mut s = ui.data(|d| d.get_temp::<State>(id)).unwrap_or(State {
         switches: [true, false],
         checks: [true, false],

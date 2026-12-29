@@ -153,7 +153,7 @@ impl Paint {
         });
         if !is_same {
             self.rows.clear();
-            self.glyphs = Glyphs::new(ui, font);
+            self.glyphs = Glyphs::new(ui);
             self.kept_for = Some(KeptFor {
                 font: font.clone(),
                 tokens: Arc::clone(tokens),

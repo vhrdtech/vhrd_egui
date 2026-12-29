@@ -333,6 +333,7 @@ mod tests {
     #[test]
     fn points_scale_by_the_trackpad_lines_by_the_wheel_pages_not_at_all() {
         let wheel = |unit| Event::MouseWheel {
+            source: egui::MouseWheelSource::Wheel,
             unit,
             delta: egui::vec2(0.0, 2.0),
             phase: egui::TouchPhase::Move,

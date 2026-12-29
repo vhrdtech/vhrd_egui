@@ -161,7 +161,7 @@ fn pops_out_as_a_window_and_back() {
 fn goes_to_another_os_window_and_back() {
     let mut h = harness(one(Scale::Medium), vec2(1100.0, 700.0));
     click(&mut h, "+1");
-    pick(&mut h, &["Send to OS window ⏵", "New window"]);
+    pick(&mut h, &["Send to OS window", "New window"]);
     let second = ViewportSlot(1);
     assert_eq!(h.state().dock.viewports(), [ViewportSlot::MAIN, second]);
     assert_eq!(h.state().dock.ids(second, false).len(), 1);
@@ -174,7 +174,7 @@ fn goes_to_another_os_window_and_back() {
     h.run();
     // the window it is in is offered, disabled; the main one takes it back
     click(&mut h, "☰");
-    click(&mut h, "Send to OS window ⏵");
+    click(&mut h, "Send to OS window");
     assert!(h.get_by_label("Window 2").accesskit_node().is_disabled());
     click(&mut h, "Main window");
     assert_eq!(h.state().dock.viewports(), [ViewportSlot::MAIN]);
@@ -189,7 +189,7 @@ fn goes_to_another_machine_and_arrives_with_its_state() {
     click(&mut h, "+1");
     click(&mut h, "width: auto"); // the switch is on min now
     click(&mut h, "☰");
-    click(&mut h, "Send to another machine ⏵");
+    click(&mut h, "Send to another machine");
     assert!(
         h.get_by_label("lab laptop").accesskit_node().is_disabled(),
         "an unreachable machine stays in the menu, disabled"
@@ -954,6 +954,7 @@ fn the_size_switch_stays_put_in_a_scrolled_grid() {
     h.hover_at(egui::pos2(350.0, 300.0));
     h.run();
     h.event(egui::Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
         unit: egui::MouseWheelUnit::Point,
         delta: vec2(0.0, -down),
         phase: egui::TouchPhase::Move,
@@ -1857,11 +1858,11 @@ fn an_apps_header_item_works() {
 /// The playground with tall forms on, zoomed in, dark and light: the pair of switches live in a real header.
 fn playground_pair(theme: egui::Theme, name: &str) {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(560.0, 330.0))
         .with_pixels_per_point(2.0)
         .with_theme(theme)
         .build_ui_state(|ui, pg: &mut Playground| pg.ui(ui), one(Scale::Medium));
-    ve_theme::setup(&h.ctx);
     playground::Axes {
         tall: true,
         ..Default::default()

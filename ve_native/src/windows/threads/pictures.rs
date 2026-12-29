@@ -3,9 +3,9 @@
 use std::time::{Duration, Instant};
 
 use eframe::egui_wgpu::RenderState;
-use eframe::egui_wgpu::capture::{CaptureReceiver, CaptureSender, CaptureState, capture_channel};
+use eframe::egui_wgpu::capture::CaptureState;
 use eframe::wgpu;
-use egui::{Context, Event, UserData, ViewportId};
+use egui::{Context, ScreenshotCallback};
 
 use super::ring::Ring;
 
@@ -28,10 +28,9 @@ pub(super) struct Pictures {
     /// And when a picture was taken last.
     reads: Option<(Reads, Instant)>,
     /// Those who want the next frame that can be taken.
-    asked: Vec<UserData>,
+    asked: Vec<ScreenshotCallback>,
     /// Where the frame that is drawn now goes.
     buffer: Option<wgpu::Buffer>,
-    captures: (CaptureSender, CaptureReceiver),
 }
 
 impl Pictures {
@@ -41,23 +40,10 @@ impl Pictures {
             reads: None,
             asked: Vec::new(),
             buffer: None,
-            captures: capture_channel(),
         }
     }
 
-    /// Adds the pictures that came to the `events` of the next pass.
-    pub(super) fn give(&self, events: &mut Vec<Event>) {
-        for (viewport_id, asked, image) in self.captures.1.try_iter() {
-            let image = std::sync::Arc::new(image);
-            events.extend(asked.into_iter().map(|user_data| Event::Screenshot {
-                viewport_id,
-                user_data,
-                image: std::sync::Arc::clone(&image),
-            }));
-        }
-    }
-
-    pub(super) fn ask(&mut self, screenshots: Vec<UserData>) {
+    pub(super) fn ask(&mut self, screenshots: Vec<ScreenshotCallback>) {
         self.asked.extend(screenshots);
         // while no frame is drawn nobody is served
         let over = self.asked.len().saturating_sub(ASKED_MAX);
@@ -88,7 +74,7 @@ impl Pictures {
                 Some(ring.target().clone())
             }
             Reads::Window(capture) => {
-                capture.update(device, surface);
+                capture.update(device, surface.size());
                 Some(capture.texture.clone())
             }
         }
@@ -96,10 +82,13 @@ impl Pictures {
 
     fn start(&mut self, gpu: &RenderState, surface: &wgpu::Texture) -> Option<Reads> {
         if gpu.adapter.get_info().backend == wgpu::Backend::Gl {
-            return Some(Reads::Window(CaptureState::new(&gpu.device, surface)));
+            return Some(Reads::Window(CaptureState::new(
+                &gpu.device,
+                surface.size(),
+                surface.format(),
+            )));
         }
-        let send = self.captures.0.clone();
-        match Ring::new(&gpu.device, surface, self.ctx.clone(), send) {
+        match Ring::new(&gpu.device, surface, self.ctx.clone()) {
             Ok(ring) => Some(Reads::Ring(ring)),
             Err(error) => {
                 log::error!("{error}");
@@ -121,7 +110,7 @@ impl Pictures {
                 ring.copy(device, encoder, buffer, &frame.texture);
             }
             (Some((Reads::Window(capture), _)), _) => {
-                self.buffer = Some(capture.copy_textures(device, frame, encoder));
+                self.buffer = Some(capture.copy_textures(device, Some(frame), encoder));
             }
             _ => {}
         }
@@ -135,10 +124,7 @@ impl Pictures {
         let asked = std::mem::take(&mut self.asked);
         match &self.reads {
             Some((Reads::Ring(ring), _)) => ring.read(buffer, asked),
-            Some((Reads::Window(capture), _)) => {
-                let (ctx, send) = (self.ctx.clone(), self.captures.0.clone());
-                capture.read_screen_rgba(ctx, buffer, asked, send, ViewportId::ROOT);
-            }
+            Some((Reads::Window(capture), _)) => capture.read_screen_rgba(buffer, asked),
             None => {}
         }
     }

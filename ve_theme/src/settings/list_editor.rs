@@ -40,7 +40,7 @@ impl<'a> ListEditor<'a> {
         items: &'a mut Vec<String>,
     ) -> Self {
         Self {
-            id: Id::new(("ve_theme::ListEditor", id_salt)),
+            id: Id::unique(("ve_theme::ListEditor", id_salt)),
             items,
             validate: None,
             hint: String::new(),
@@ -145,12 +145,14 @@ impl<'a> ListEditor<'a> {
                 "Add the typed item at the end",
             )
             .clicked();
-            let field = ui.add(
-                TextEdit::singleline(&mut draft.text)
-                    .id(id.with("field"))
-                    .hint_text(&field_hint)
-                    .desired_width(ui.available_width()),
-            );
+            let field = ui
+                .add(
+                    TextEdit::singleline(&mut draft.text)
+                        .id(id.with("field"))
+                        .hint_text(&field_hint)
+                        .desired_width(ui.available_width()),
+                )
+                .accessible_name("A new item");
             crate::props::focus_edge(ui, &field, crate::Tokens::of_ui(ui).colors.focus);
             let field = if field_hint.is_empty() {
                 field.on_hover_text("A new item")

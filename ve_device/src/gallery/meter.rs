@@ -45,7 +45,7 @@ struct Meter {
 /// Draws the Meter panel six times: to the device in mA, to it in A, back from it, turning round, before the first
 /// answer and with its dongle away. The first one's totals can be reset.
 pub fn meter(ui: &mut Ui) {
-    let slot = Id::new("ve_device::gallery::meter");
+    let slot = Id::unique("ve_device::gallery::meter");
     let mut first = ui.data(|d| d.get_temp(slot)).unwrap_or_else(board);
     let from = ui.cursor().min + vec2(GAP, GAP);
     let others = [phone(), battery(), turning(), reading(), gone()];

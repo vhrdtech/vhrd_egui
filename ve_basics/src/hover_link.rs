@@ -60,7 +60,7 @@ pub fn hover_link_outline(
 
 /// Registers `response` under `key`; whether the key is lit now.
 fn link(ui: &Ui, key: impl Hash + Debug, response: &Response) -> bool {
-    let key = Id::new(key);
+    let key = Id::unique(key);
     let ctx = ui.ctx();
     let (light, at, repaint) = {
         let links = ctx.plugin_or_default::<Links>();

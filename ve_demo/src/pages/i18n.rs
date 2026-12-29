@@ -27,9 +27,11 @@ impl super::Page for Page {
             ui.end_row();
             units(ui);
             ui.end_row();
-            ui.label(t!("i18n-count"))
+            let name = ui
+                .label(t!("i18n-count"))
                 .on_hover_text(t!("i18n-count.tooltip"));
-            ui.add(egui::Slider::new(&mut self.count, 0..=25));
+            ui.add(egui::Slider::new(&mut self.count, 0..=25))
+                .labelled_by(name.id);
             ui.end_row();
         });
         ui.add_space(8.0);

@@ -48,13 +48,15 @@ pub fn report() -> Report {
 
 pub fn window(report: Report, theme: Theme) -> Harness<'static, Outside> {
     let mut h = Harness::builder()
+        // No font has the pictures of control characters (U+241B); a box stands for them.
+        .allow_missing_glyphs()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(700.0, 900.0))
         .with_theme(theme)
         .build_ui_state(
             |ui, outside: &mut Outside| outside.show(ui),
             Outside::new(report),
         );
-    ve_theme::setup(&h.ctx);
     h.run_steps(4);
     h
 }

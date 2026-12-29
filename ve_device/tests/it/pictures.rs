@@ -9,6 +9,7 @@ fn picture(name: &str, size: Vec2, add: fn(&mut Ui)) {
     let mut results = SnapshotResults::new();
     for (theme, suffix) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
         let mut h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
             .with_size(size)
             .with_theme(theme)
             .build_ui(move |ui| {
@@ -17,7 +18,6 @@ fn picture(name: &str, size: Vec2, add: fn(&mut Ui)) {
                 ui.painter().rect_filled(rect, 0.0, ground);
                 ui.scope_builder(egui::UiBuilder::new().max_rect(rect), add);
             });
-        ve_theme::setup(&h.ctx);
         // No animation time is reduced motion: a light at work stands still, the same on every run.
         h.ctx.all_styles_mut(|style| style.animation_time = 0.0);
         h.run_steps(4);

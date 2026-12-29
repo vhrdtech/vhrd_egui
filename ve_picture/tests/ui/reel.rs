@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use egui::{Color32, ColorImage, Event, Rect, ViewportCommand, ViewportId, pos2, vec2};
+use egui::{Color32, ColorImage, Rect, ViewportCommand, ViewportId, pos2, vec2};
 use egui_kittest::Harness;
 use ve_picture::{
     Blank, PictureError, REEL_FRAMES_MAX, REELS_MAX, Reel, ReelFrame, What, end_reel, next_frame,
@@ -42,7 +42,8 @@ fn window(state: Moving) -> Harness<'static, Moving> {
                 if let Some(x) = m.password {
                     let mut secret = m.secret.to_owned();
                     let field = egui::TextEdit::singleline(&mut secret).password(true);
-                    ui.put(Rect::from_min_size(pos2(x, 40.0), vec2(120.0, 24.0)), field);
+                    ui.put(Rect::from_min_size(pos2(x, 40.0), vec2(120.0, 24.0)), field)
+                        .accessible_name("Password");
                 }
             },
             state,
@@ -243,11 +244,10 @@ fn a_password_is_blanked_wherever_it_was_until_the_pixels_came() {
         |at: usize| Rect::from_min_size(pos2(10.0, 10.0 + 30.0 * at as f32), vec2(80.0, 20.0));
     // more passes than a frame keeps unread
     let passes = 20;
-    let pass = |at: usize, events: Vec<Event>| {
+    let pass = |at: usize| {
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(100.0, 700.0))),
             time: Some(at as f64 * STEP),
-            events,
             ..Default::default()
         };
         let mut output = ctx.run_ui(input, |ui| {
@@ -262,21 +262,15 @@ fn a_password_is_blanked_wherever_it_was_until_the_pixels_came() {
     };
     let mut asked = Vec::new();
     for at in 0..passes {
-        let commands = pass(at, Vec::new()).into_iter();
+        let commands = pass(at).into_iter();
         let pictures = commands.filter(|c| matches!(c, ViewportCommand::Screenshot(_)));
         asked.extend(pictures.map(|command| (at, command)));
     }
-    let (first, ViewportCommand::Screenshot(user_data)) = asked.remove(0) else {
+    let (first, ViewportCommand::Screenshot(picture)) = asked.remove(0) else {
         panic!("a picture is asked for");
     };
-    pass(
-        passes,
-        vec![Event::Screenshot {
-            viewport_id: ViewportId::ROOT,
-            user_data,
-            image: ColorImage::filled([100, 700], Color32::RED).into(),
-        }],
-    );
+    picture.complete(ColorImage::filled([100, 700], Color32::RED).into());
+    pass(passes);
     let frame = next_frame(&ctx, reel).expect("a frame");
     let picture = frame
         .shot

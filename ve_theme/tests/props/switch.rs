@@ -12,12 +12,12 @@ fn harness(
     add: impl FnMut(&mut egui::Ui, &mut [bool; 2]) + 'static,
 ) -> Harness<'static, [bool; 2]> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(240.0, 120.0))
         .with_theme(Theme::Dark)
         .with_step_dt(1.0 / 60.0)
         .with_max_steps(240)
         .build_ui_state(add, state);
-    ve_theme::setup(&h.ctx);
     h.ctx.all_styles_mut(|s| s.animation_time = 1.0 / 12.0);
     h.run();
     h

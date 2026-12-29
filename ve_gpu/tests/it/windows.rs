@@ -97,7 +97,7 @@ fn show((window, ctx): &mut (Headless, Context), batch: &Batch) -> ColorImage {
 }
 
 fn count(img: &ColorImage, c: Color32) -> usize {
-    img.pixels.iter().filter(|p| **p == c).count()
+    img.pixels().iter().filter(|p| **p == c).count()
 }
 
 /// A batch of `n` rects of 4 by 4 pixels in a row.
@@ -127,7 +127,7 @@ fn a_batch_looks_the_same_in_the_window_it_moved_to() {
         scene(&mut batch, rect, &palette, 1.0);
         let before = show(&mut old, &batch);
         assert!(
-            before.pixels.iter().any(|p| *p != Color32::BLACK),
+            before.pixels().iter().any(|p| *p != Color32::BLACK),
             "{name} draws something"
         );
         // both windows are at their first frame: the counts are equal, the frames are not

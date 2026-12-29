@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use egui::{
-    Color32, CursorIcon, FontId, Galley, Id, Modifiers, Rect, Response, Sense, Ui, WidgetInfo,
-    WidgetType, pos2, vec2,
+    Color32, CursorIcon, FontId, Galley, Id, Modifiers, Rect, Response, Role, Sense, Ui,
+    WidgetInfo, pos2, vec2,
 };
 use ve_basics::actions::{Actions, Chord, Source};
 use ve_basics::{AppMenu, AppMenuAction, BuildInfo};
@@ -276,14 +276,14 @@ impl Ctx {
             (
                 Sense::click(),
                 self.menu_button_id(),
-                WidgetType::Button,
+                Role::Button,
                 format!("{name}: {MENU_LABEL}"),
             )
         } else {
             (
                 Sense::hover(),
                 self.id.with("logo"),
-                WidgetType::Image,
+                Role::Image,
                 format!("{name} logo"),
             )
         };
@@ -348,7 +348,7 @@ impl Ctx {
         if !button {
             let tr = self.paint_galley(ui, x, self.rect.center().y, g);
             let r = ui.interact(tr, self.id.with("wordmark"), Sense::hover());
-            r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, name));
+            r.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
             return if shown == name {
                 r
             } else {
@@ -359,7 +359,7 @@ impl Ctx {
         let w = g.size().x + self.chevron_width() + 2.0 * pad;
         let rect = self.button_rect(x - pad, w);
         let r = ui.interact(rect, self.menu_button_id(), Sense::click());
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, name));
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
         let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&r));
         self.plate(ui, &r, rect, Look::of(&r, open));
         let s = t.chrome.icon_small;
@@ -387,7 +387,7 @@ impl Ctx {
         };
         let rect = self.button_rect(x, w);
         let r = ui.interact(rect, self.menu_button_id(), Sense::click());
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, MENU_LABEL));
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, true, MENU_LABEL));
         let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&r));
         self.plate(ui, &r, rect, Look::of(&r, open));
         match kind {
@@ -514,7 +514,7 @@ impl Ctx {
         let tr = self.document_name(ui, sr.right() + t.space.m, cy, room, name, dirty);
         let r = ui.interact(tr, self.id.with("document"), Sense::hover());
         let label = document_label(name, dirty);
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &label));
+        r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &label));
         r.on_hover_text(document_whole(name, path, dirty));
         end
     }
@@ -563,7 +563,7 @@ impl Ctx {
             vec2(w, h),
         ));
         let r = ui.interact(rect, self.id.with("field"), Sense::click());
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, FIELD_LABEL));
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, true, FIELD_LABEL));
         let radius = f32::from(t.radius.m);
         let mut p = self.pixels();
         p.rounded(rect, radius, c.bg);
@@ -628,7 +628,7 @@ impl Ctx {
         let tr = self.document_name(ui, x, self.rect.center().y, room, name, dirty);
         let r = ui.interact(tr, self.id.with("document"), Sense::hover());
         let label = document_label(name, dirty);
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &label));
+        r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &label));
         r.on_hover_text(document_whole(name, path, dirty));
     }
 
@@ -689,7 +689,7 @@ impl Ctx {
             Sense::hover()
         };
         let r = ui.interact(rect, id, sense);
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, label));
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
         let look = if state == Pressable::On {
             Look::Pressed
         } else {
@@ -736,9 +736,9 @@ impl Ctx {
         let on = state == Pressable::On;
         r.widget_info(|| {
             if toggle {
-                WidgetInfo::selected(WidgetType::Button, enabled, on, label)
+                WidgetInfo::selected(Role::Button, enabled, on, label)
             } else {
-                WidgetInfo::labeled(WidgetType::Button, enabled, label)
+                WidgetInfo::labeled(Role::Button, enabled, label)
             }
         });
         let touch = Touch::of(ui, &r, false, enabled);
@@ -918,7 +918,7 @@ impl Ctx {
                 pos2(x0 + (i + 1) as f32 * w, self.rect.bottom() - px),
             );
             let r = ui.interact(rect, self.id.with(("control", label)), Sense::click());
-            r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
+            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
             let close = label == "Close";
             let hot = r.hovered() || r.has_focus();
             let ink = if close && hot {
@@ -1088,7 +1088,7 @@ mod tests {
         let mut out = ctx.run_ui(input, |ui| {
             let t = Tokens::of_ui(ui);
             let rect = Rect::from_min_size(egui::pos2(10.0, 10.0), vec2(32.0, 32.0));
-            panel_glyph(ui, &t, Id::new("glyph"), rect, &state, Color32::WHITE);
+            panel_glyph(ui, &t, Id::unique("glyph"), rect, &state, Color32::WHITE);
         });
         out.textures_delta.clear();
         out.shapes

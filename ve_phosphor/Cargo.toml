@@ -31,7 +31,7 @@ bytemuck = { version = "1.25", features = ["derive"] }
 # The backends for the host: Metal (macOS EDR), Vulkan (Linux), DX12 (Windows). egui-wgpu comes without defaults.
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "metal", "vulkan", "dx12"] }
 winit = { version = "0.30", optional = true }
-egui-winit = { version = "0.36", optional = true }
+egui-winit = { version = "0.38.1", optional = true }
 pollster = { version = "1", optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 ve_theme = { path = "../ve_theme", version = "0.82", optional = true }

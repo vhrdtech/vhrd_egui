@@ -37,13 +37,14 @@ mod search;
 use std::collections::HashMap;
 
 use egui::{
-    Align, Button, Id, Key, Layout, Modifiers, RichText, ScrollArea, Sense, Stroke, Ui, WidgetInfo,
-    WidgetType, pos2, vec2,
+    Align, Button, Id, Key, Layout, Modifiers, RichText, Role, ScrollArea, Sense, Stroke, Ui,
+    WidgetInfo, pos2, vec2,
 };
 
 pub use demo::SettingsGallery;
 pub use list_editor::ListEditor;
 
+use crate::props::row_name::named_row;
 use crate::props::{Group, ListRow, ListView, filter_field, hint, notice};
 use crate::{Tokens, Tone};
 
@@ -561,22 +562,25 @@ fn draw_row<R>(
             let inner = if wide {
                 ui.horizontal_top(|ui| {
                     let left = ui.available_width() * ROW_LABEL_SHARE;
-                    ui.allocate_ui_with_layout(
-                        vec2(left, 0.0),
-                        Layout::top_down(Align::Min),
-                        |ui| {
-                            ui.set_width(left);
-                            label_line(ui, &t, s, None);
-                            describe(ui, s);
-                        },
-                    );
+                    let name = ui
+                        .allocate_ui_with_layout(
+                            vec2(left, 0.0),
+                            Layout::top_down(Align::Min),
+                            |ui| {
+                                ui.set_width(left);
+                                let name = label_line(ui, &t, s, None);
+                                describe(ui, s);
+                                name
+                            },
+                        )
+                        .inner;
                     ui.allocate_ui_with_layout(
                         vec2(ui.available_width(), 0.0),
                         Layout::top_down(Align::Min),
                         |ui| {
                             ui.horizontal_top(|ui| {
                                 reset_buttons(ui, s, can_undo, &mut actions);
-                                ui.vertical(|ui| controlled(ui, s, control)).inner
+                                ui.vertical(|ui| controlled(ui, s, name, control)).inner
                             })
                             .inner
                         },
@@ -585,9 +589,9 @@ fn draw_row<R>(
                 })
                 .inner
             } else {
-                label_line(ui, &t, s, Some((can_undo, &mut actions)));
+                let name = label_line(ui, &t, s, Some((can_undo, &mut actions)));
                 describe(ui, s);
-                controlled(ui, s, control)
+                controlled(ui, s, name, control)
             };
             if let Some(problem) = &s.problem {
                 notice(ui, Tone::Warn, problem);
@@ -607,14 +611,15 @@ fn draw_row<R>(
     (r.inner, actions)
 }
 
-/// The label, "changed" while modified, and (on a narrow row) Reset or Undo at the right.
-fn label_line(ui: &mut Ui, t: &Tokens, s: &Setting, reset: Option<(bool, &mut Actions)>) {
+/// The label, whose id it gives back, "changed" while modified, and (on a narrow row) Reset or Undo at the right.
+fn label_line(ui: &mut Ui, t: &Tokens, s: &Setting, reset: Option<(bool, &mut Actions)>) -> Id {
     ui.horizontal(|ui| {
         let label = ui.label(RichText::new(&s.label).color(t.colors.text).strong());
-        match &s.tooltip {
+        let label = match &s.tooltip {
             Some(tip) => label.on_hover_text(tip),
             None => label,
         };
+        let name = label.id;
         if s.modified == Some(true) {
             ui.label(
                 RichText::new("changed")
@@ -628,7 +633,9 @@ fn label_line(ui: &mut Ui, t: &Tokens, s: &Setting, reset: Option<(bool, &mut Ac
                 reset_buttons(ui, s, can_undo, actions);
             });
         }
-    });
+        name
+    })
+    .inner
 }
 
 /// The description, muted and wrapped.
@@ -638,11 +645,9 @@ fn describe(ui: &mut Ui, s: &Setting) {
     }
 }
 
-/// The control, off with its reason under it while the setting is disabled.
-fn controlled<R>(ui: &mut Ui, s: &Setting, control: impl FnOnce(&mut Ui) -> R) -> R {
-    let inner = ui
-        .add_enabled_ui(s.disabled_because.is_none(), |ui| control(ui))
-        .inner;
+/// The control, named by the label `name`, off with its reason under it while the setting is disabled.
+fn controlled<R>(ui: &mut Ui, s: &Setting, name: Id, control: impl FnOnce(&mut Ui) -> R) -> R {
+    let inner = named_row(ui, name, s.disabled_because.is_none(), control).inner;
     if let Some(why) = &s.disabled_because {
         hint(ui, format!("Off: {why}"));
     }
@@ -659,7 +664,7 @@ fn reset_buttons(ui: &mut Ui, s: &Setting, can_undo: bool, actions: &mut Actions
     if can_undo {
         let undo = ui.button("Undo");
         let name = format!("Undo {}", s.label);
-        undo.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
+        undo.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
         actions.undo = crate::Tip::new(name)
             .text("Put back the value this setting had before Reset")
             .show(undo)
@@ -673,7 +678,7 @@ fn reset_buttons(ui: &mut Ui, s: &Setting, can_undo: bool, actions: &mut Actions
     let enabled = modified && s.disabled_because.is_none();
     let r = ui.add_enabled(enabled, Button::new("Reset"));
     let name = format!("Reset {}", s.label);
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &name));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
     let why = if modified {
         s.disabled_because.as_deref()
     } else {
@@ -699,7 +704,7 @@ impl SettingsPanel {
     /// A panel keyed by `id_salt` (its scroll positions, the search field, Undo).
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
         Self {
-            id: Id::new(("ve_theme::SettingsPanel", id_salt)),
+            id: Id::unique(("ve_theme::SettingsPanel", id_salt)),
             title: "Settings".to_owned(),
             title_row: true,
             narrow_below: NARROW_BELOW_DEFAULT,
@@ -1151,7 +1156,7 @@ fn category_card(ui: &mut Ui, cat: &Category) -> egui::Response {
         );
     }
     let title = cat.title.clone();
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &title));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &title));
     let counts = counts(cat).map(|c| format!("\n{c}")).unwrap_or_default();
     r.on_hover_text(format!(
         "{}{counts}\n\nTap to open its settings",

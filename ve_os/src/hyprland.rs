@@ -456,7 +456,7 @@ fn for_context_on(
     slot: &Mutex<Weak<Listener>>,
     sockets: impl FnOnce() -> Option<[PathBuf; 2]>,
 ) -> Option<Hyprland> {
-    let id = egui::Id::new("ve_os::hyprland");
+    let id = egui::Id::unique("ve_os::hyprland");
     match ctx.data(|d| d.get_temp::<Known>(id)) {
         Some(Known::Absent) => return None,
         Some(Known::Subscribed(owner)) => {

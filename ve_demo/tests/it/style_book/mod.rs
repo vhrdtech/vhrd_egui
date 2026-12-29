@@ -53,6 +53,7 @@ fn draw(name: &str, size: Vec2, pointer: Option<Pointer>, add: fn(&mut Ui)) {
     let mut results = SnapshotResults::new();
     for (theme, suffix) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
         let mut h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
             .with_size(size)
             .with_pixels_per_point(PIXELS_PER_POINT)
             .with_theme(theme)
@@ -70,7 +71,6 @@ fn draw(name: &str, size: Vec2, pointer: Option<Pointer>, add: fn(&mut Ui)) {
                     ui.add_space(BELOW - MARGIN);
                 });
             });
-        ve_theme::setup(&h.ctx);
         // No animation time is reduced motion: a spinner stands still, the same on every run.
         h.ctx.all_styles_mut(|style| style.animation_time = 0.0);
         h.run_steps(SETTLE_STEPS);

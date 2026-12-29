@@ -36,11 +36,13 @@ use std::sync::Arc;
 
 use egui::emath::Numeric;
 use egui::{
-    Align, Color32, CornerRadius, CursorIcon, FontId, Frame, Id, InnerResponse, Key, Margin, Rect,
-    Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, TextStyle, TextWrapMode,
-    Theme, Ui, UiBuilder, Vec2, Widget, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
+    Align, Align2, Color32, CornerRadius, CursorIcon, FontId, Frame, Id, InnerResponse, Key,
+    Margin, Rect, Response, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, TextEdit,
+    TextStyle, TextWrapMode, Theme, Ui, UiBuilder, Vec2, Widget, WidgetInfo, WidgetText, pos2,
+    vec2,
 };
 
+pub(crate) mod row_name;
 mod scalar_look;
 mod stepper;
 mod text_cursor;
@@ -274,7 +276,7 @@ impl<'a> SubPane<'a> {
     pub fn new(title: impl Into<String>) -> Self {
         let title = title.into();
         Self {
-            id_salt: Id::new(("ve_theme::SubPane", title.clone())),
+            id_salt: Id::unique(("ve_theme::SubPane", title.clone())),
             title,
             tooltip: None,
             center: None,
@@ -287,7 +289,7 @@ impl<'a> SubPane<'a> {
 
     /// Key the fold state by this instead of the title (two sub-panes with one title, a title that changes).
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Id::new(("ve_theme::SubPane", salt));
+        self.id_salt = Id::unique(("ve_theme::SubPane", salt));
         self
     }
 
@@ -432,7 +434,7 @@ impl<'a> SubPane<'a> {
                 }
                 let title = self.title.clone();
                 r.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::CollapsingHeader, true, open, &title)
+                    WidgetInfo::selected(Role::DisclosureTriangle, true, open, &title)
                 });
                 if let Some(tip) = self.tooltip {
                     r = r.on_hover_text(tip);
@@ -655,19 +657,19 @@ impl PropertyRow {
         let note = disabled_because.or(hint_text);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = t.space.xs;
-            let add = |ui: &mut Ui| ui.add_enabled_ui(enabled, add).inner;
+            let add = |ui: &mut Ui, name: Id| row_name::named_row(ui, name, enabled, add).inner;
             let r = if inline {
                 inline_row(ui, &t, &label, tooltip, add)
             } else {
-                let r = ui.label(
+                let mut r = ui.label(
                     RichText::new(&label)
                         .font(caption_font(&t))
                         .color(t.colors.text_muted),
                 );
                 if let Some(tip) = tooltip {
-                    r.on_hover_text(tip);
+                    r = r.on_hover_text(tip);
                 }
-                add(ui)
+                add(ui, r.id)
             };
             if let Some(note) = note {
                 hint(ui, note);
@@ -684,11 +686,11 @@ fn inline_row<R>(
     t: &Tokens,
     label: &str,
     tooltip: Option<WidgetText>,
-    add: impl FnOnce(&mut Ui) -> R,
+    add: impl FnOnce(&mut Ui, Id) -> R,
 ) -> R {
-    let column_id = ui.id().with("ve_theme::PropertyRow::inline column");
+    let column_id = ui.scope_id().with("ve_theme::PropertyRow::inline column");
     let control_id = ui
-        .id()
+        .scope_id()
         .with(("ve_theme::PropertyRow::inline control", label));
     let learned: f32 = ui.data(|d| d.get_temp(column_id)).unwrap_or(0.0);
     let known: Option<f32> = ui.data(|d| d.get_temp(control_id));
@@ -707,7 +709,7 @@ fn inline_row<R>(
     let fits = known.is_none_or(|w| column + gap + w <= ui.available_width() + 0.5);
     let text = galley.text().to_owned();
     let paint_label = |ui: &mut Ui, rect: egui::Rect, r: &Response| {
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+        r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
         ui.painter().galley(
             pos2(rect.left(), rect.center().y - galley.size().y * 0.5),
             galley.clone(),
@@ -716,16 +718,18 @@ fn inline_row<R>(
     };
     if !fits {
         let (rect, r) = ui.allocate_exact_size(galley.size(), Sense::hover());
+        let name = r.id;
         paint_label(ui, rect, &r);
         if let Some(tip) = tooltip {
             r.on_hover_text(tip);
         }
-        return add(ui);
+        return add(ui, name);
     }
     let h = field_height(ui, t);
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
     let label_rect = egui::Rect::from_min_size(row.min, vec2(column, h));
-    let r = ui.interact(label_rect, ui.id().with(label), Sense::hover());
+    let r = ui.interact(label_rect, ui.scope_id().with(label), Sense::hover());
+    let name = r.id;
     paint_label(ui, label_rect, &r);
     if let Some(tip) = tooltip {
         r.on_hover_text(tip);
@@ -736,7 +740,7 @@ fn inline_row<R>(
             .max_rect(control_rect)
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
-    let inner = child.scope(add);
+    let inner = child.scope(|ui| add(ui, name));
     let width = inner.response.rect.width();
     // A control that took the whole room is not natural: no width learned, the row stays inline
     let natural = ((width - control_rect.width()).abs() > 0.5).then_some(width);
@@ -761,14 +765,14 @@ impl Facts {
     /// Facts keyed by `id_salt` (the label column's learned width is kept under it).
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
         Self {
-            id_salt: Id::new(("ve_theme::Facts", id_salt)),
+            id_salt: Id::unique(("ve_theme::Facts", id_salt)),
         }
     }
 
     /// Draw the facts `add` lists.
     pub fn show<R>(self, ui: &mut Ui, add: impl FnOnce(&mut FactsUi<'_>) -> R) -> R {
         let t = Tokens::of_ui(ui);
-        let id = ui.id().with(self.id_salt);
+        let id = ui.scope_id().with(self.id_salt);
         let learned = ui.data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
         let mut facts = FactsUi {
             ui,
@@ -897,7 +901,7 @@ impl FactsUi<'_> {
                 let h = g.size().y.max(ui.spacing().interact_size.y - t.space.xs);
                 let (rect, r) = ui.allocate_exact_size(vec2(*label_width, h), Sense::hover());
                 let text = g.text().to_string();
-                r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+                r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
                 ui.painter().galley(
                     pos2(rect.left(), rect.center().y - g.size().y * 0.5),
                     g,
@@ -1101,7 +1105,7 @@ impl<'a> ScalarField<'a> {
 
     /// Key its edit state by this (two fields that would otherwise share an automatic id).
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
+        self.id_salt = Some(Id::unique(salt));
         self
     }
 
@@ -1150,7 +1154,7 @@ impl Widget for ScalarField<'_> {
             .max(h * 2.0);
         let (auto_id, rect) = ui.allocate_space(vec2(w, h));
         let id = match self.id_salt {
-            Some(s) => ui.id().with(s),
+            Some(s) => ui.scope_id().with(s),
             None => auto_id,
         };
         let sense = if enabled {
@@ -1275,7 +1279,11 @@ impl Widget for ScalarField<'_> {
                     .frame(Frame::NONE)
                     .font(scalar_look::number_font(&t))
                     .text_color(t.colors.text)
-                    .horizontal_align(if centred { Align::Center } else { Align::Min })
+                    .align(if centred {
+                        Align2::CENTER_CENTER
+                    } else {
+                        Align2::LEFT_CENTER
+                    })
                     .desired_width(inner.width())
                     .margin(Margin::ZERO);
                 let mut child = ui.new_child(
@@ -1283,7 +1291,11 @@ impl Widget for ScalarField<'_> {
                         .max_rect(inner)
                         .layout(egui::Layout::left_to_right(Align::Center)),
                 );
-                let r = child.add(edit);
+                let mut r = child.add(edit);
+                r = match &self.axis {
+                    Some(axis) => r.accessible_name(&axis.name),
+                    None => row_name::name_by_row(ui, r),
+                };
                 if !ed.focused {
                     r.request_focus();
                     ed.focused = true;
@@ -1317,6 +1329,9 @@ impl Widget for ScalarField<'_> {
             info.current_text_value = Some(shown.clone());
             info
         });
+        if self.axis.is_none() {
+            response = row_name::name_by_row(ui, response);
+        }
         match (&self.disabled_because, enabled) {
             (Some(why), _) => response.on_hover_text(why.clone()),
             (None, _) => {
@@ -1432,10 +1447,11 @@ impl<const N: usize> Widget for VecField<'_, N> {
                     Some(n) => n[i].clone(),
                     None => default_names.get(i).copied().unwrap_or("·").to_string(),
                 };
-                f = f
-                    .axis(Axis::new(name, colors[i % 3]))
-                    .width(w)
-                    .id_salt((ui.id(), "vec", i));
+                f = f.axis(Axis::new(name, colors[i % 3])).width(w).id_salt((
+                    ui.scope_id(),
+                    "vec",
+                    i,
+                ));
                 if let Some(u) = &self.unit {
                     f = f.unit(u.clone());
                 }
@@ -1579,7 +1595,7 @@ impl Widget for ToggleChip<'_> {
         switch::paint_check_box(ui, &t, theme, mrect, r.id, look);
         ui.painter().galley(text_at, g, ink);
         let label = self.label.clone();
-        r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, enabled, on, &label));
+        r.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on, &label));
         match (self.disabled_because, self.tooltip) {
             (Some(why), _) => r.on_disabled_hover_text(why.clone()).on_hover_text(why),
             (None, Some(tip)) => r.on_hover_text(tip),
@@ -1597,16 +1613,25 @@ pub fn filter_field(ui: &mut Ui, text: &mut String, hint: impl Into<WidgetText>)
     let theme = theme_of(ui);
     let h = field_height(ui, &t);
     let fill = input_fill(&t, theme);
-    let field = ui.add_sized(
-        vec2(ui.available_width(), h),
-        TextEdit::singleline(text)
-            .hint_text(hint)
-            .background_color(fill)
-            .margin(Margin::symmetric(t.space.m as i8, t.space.xs as i8))
-            .vertical_align(Align::Center),
-    );
+    let edit = TextEdit::singleline(text)
+        .hint_text(hint)
+        .background_color(fill)
+        .align(Align2::LEFT_CENTER);
+    let size = vec2(ui.available_width(), h);
+    let field = ui
+        .scope(|ui| {
+            field_padding(ui, &t);
+            ui.add_sized(size, edit)
+        })
+        .inner;
     focus_edge(ui, &field, t.colors.focus);
     field
+}
+
+/// Sets the room around the text of the framed [`TextEdit`]s of `ui`. Not by [`TextEdit::margin`]: with it the text
+/// moves by a point when the frame grows under the pointer.
+fn field_padding(ui: &mut Ui, t: &Tokens) {
+    ui.spacing_mut().button_padding = vec2(t.space.m, t.space.xs);
 }
 
 /// Edges a framed [`TextEdit`] in `color` while it has the keyboard, over egui's own outline: that one takes the
@@ -1650,7 +1675,7 @@ impl ListView {
     /// A list keyed by `id_salt` (its scroll position, its lead column's width).
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
         Self {
-            id_salt: Id::new(("ve_theme::ListView", id_salt)),
+            id_salt: Id::unique(("ve_theme::ListView", id_salt)),
             max_height: 240.0,
         }
     }
@@ -1665,7 +1690,7 @@ impl ListView {
     pub fn show<R>(self, ui: &mut Ui, add: impl FnOnce(&mut ListUi<'_>) -> R) -> R {
         let t = Tokens::of_ui(ui);
         let theme = theme_of(ui);
-        let lead_id = ui.id().with(self.id_salt).with("lead");
+        let lead_id = ui.scope_id().with(self.id_salt).with("lead");
         let lead_width = ui.data(|d| d.get_temp::<f32>(lead_id)).unwrap_or(0.0);
         let mut new_lead = lead_width;
         let out = Frame::new()
@@ -1864,9 +1889,7 @@ impl ListUi<'_> {
         }
         let text = row.text.clone();
         let selected = row.selected;
-        r.widget_info(|| {
-            WidgetInfo::selected(WidgetType::SelectableLabel, enabled, selected, &text)
-        });
+        r.widget_info(|| WidgetInfo::selected(Role::Button, enabled, selected, &text));
         match (row.disabled_because, row.tooltip) {
             (Some(why), _) => r.on_disabled_hover_text(format!("{}\n{why}", row.text)),
             (None, Some(tip)) => r.on_hover_text(format!("{}\n{}", row.text, tip.text())),

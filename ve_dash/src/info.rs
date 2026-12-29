@@ -34,9 +34,7 @@ pub fn icon_center(painter: &Painter, rect: Rect) -> Pos2 {
 /// ```
 pub fn info_icon(ui: &mut Ui, theme: &Theme, size: f32) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Label, ui.is_enabled(), "info")
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), "info"));
     if ui.is_rect_visible(rect) {
         let color = icon_ink(theme, response.hovered());
         paint_info(ui.painter(), rect, color);

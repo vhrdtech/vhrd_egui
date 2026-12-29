@@ -162,6 +162,7 @@ fn scroll_zooms_at_the_pointer_and_fit_returns() {
     node(&h, "Controller").hover();
     h.run_steps(1);
     h.event(egui::Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
         unit: egui::MouseWheelUnit::Point,
         delta: vec2(0.0, 120.0),
         modifiers: egui::Modifiers::NONE,

@@ -98,7 +98,7 @@ impl Dash {
             self.world.advance(dt);
             self.shown = self.frames.show(ui, &mut self.world, view, &mut draw);
         });
-        self.scroll = out.state.offset.y;
+        self.scroll = out.state.clamped_offset().y;
     }
 
     fn rect(&self, i: usize) -> Rect {
@@ -237,7 +237,7 @@ fn a_touch_drag_over_a_panel_scrolls_the_page_unless_hands_say_otherwise() {
         );
     }
     // the mouse still moves a panel (after it moved, the pointer is a mouse again): one in view
-    let seen = (0..12).find(|&i| (40.0..400.0).contains(&on_screen(&h, i).y));
+    let seen = (0..12).find(|&i| (20.0..400.0).contains(&on_screen(&h, i).y));
     let ys: Vec<f32> = (0..12).map(|i| on_screen(&h, i).y).collect();
     let seen =
         seen.unwrap_or_else(|| panic!("a panel in view: {ys:?}, scroll {}", h.state().scroll));

@@ -170,7 +170,7 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
         let scope = self.widgets.scope().to_owned();
         if let Some(slot) = self.widgets.get_mut(*id) {
             // Its own id wherever the tile goes: what the widget keeps by id, the keyboard focus too, moves with it.
-            let own = egui::UiBuilder::new().id(Id::new(("ve_app_pane", id.0, &scope)));
+            let own = egui::UiBuilder::new().scope_id(Id::unique(("ve_app_pane", id.0, &scope)));
             let shown = ui.scope_builder(own, |ui| {
                 framed(
                     ui,
@@ -335,6 +335,11 @@ impl egui_tiles::Behavior<SlotId> for Pass<'_> {
     fn simplification_options(&self) -> SimplificationOptions {
         self.behavior.simplification
     }
+
+    /// Ctrl+Tab is the app's own, and a terminal's while it has the keyboard.
+    fn cycle_tabs_with_keyboard(&self) -> bool {
+        false
+    }
 }
 
 /// The owner band of `widget` (CHR-64) in `ui`'s theme, with its tooltip; `None` while the bands don't show.
@@ -484,7 +489,7 @@ pub(crate) fn framed(
         id, widget, frame, ..
     } = slot;
     let instance = id.0;
-    let widget_id = Id::new("ve_app_widget").with((id.0, scope));
+    let widget_id = Id::unique("ve_app_widget").with((id.0, scope));
     let placed = seat != Seat::Floating;
     let mut f = spec
         .frame(*id, scope)

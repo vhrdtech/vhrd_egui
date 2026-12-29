@@ -83,6 +83,9 @@ pub fn switches() -> Vec<PictureSwitch> {
 
 pub fn window(draft: Draft, ways: Ways, size: Vec2, theme: Theme) -> Window {
     let mut h = Harness::builder()
+        // No font has the pictures of control characters (U+241B); a box stands for them.
+        .allow_missing_glyphs()
+        .with_context_setup(ve_theme::setup)
         .with_size(size)
         .with_theme(theme)
         .build_ui_state(
@@ -96,7 +99,6 @@ pub fn window(draft: Draft, ways: Ways, size: Vec2, theme: Theme) -> Window {
                 requests: Vec::new(),
             },
         );
-    ve_theme::setup(&h.ctx);
     h.run_steps(4);
     h
 }

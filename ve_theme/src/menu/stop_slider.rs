@@ -1,8 +1,8 @@
 //! [`StopSlider`]: a value out of a list in order, on a rail with a tick per stop.
 
 use egui::{
-    Align2, Button, Id, PopupCloseBehavior, Rect, Response, RichText, Sense, Ui, Vec2, Widget,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Align2, Button, Id, PopupCloseBehavior, Rect, Response, RichText, Role, Sense, Ui, Vec2,
+    Widget, WidgetInfo, pos2, vec2,
 };
 
 use super::drop_down::drop_down;
@@ -109,7 +109,7 @@ impl<'a> StopSlider<'a> {
         );
         look.focus_ring(painter, rect, radius, &r);
         r.widget_info(|| {
-            WidgetInfo::labeled(WidgetType::ComboBox, on, format!("{}: {shown}", self.name))
+            WidgetInfo::labeled(Role::ComboBox, on, format!("{}: {shown}", self.name))
         });
         drop_down(ui, &r, PopupCloseBehavior::CloseOnClick, |ui| {
             let mut picked = None;

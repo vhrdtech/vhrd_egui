@@ -56,7 +56,7 @@ impl<'a> BitFigure<'a> {
         Self {
             layout,
             buf,
-            salt: Id::new("ve_bits"),
+            salt: Id::unique("ve_bits"),
             style: BitStyle::default(),
             view: View::default(),
             grouping: Grouping::default(),
@@ -65,7 +65,7 @@ impl<'a> BitFigure<'a> {
 
     /// Different for each figure on screen.
     pub fn id_salt(mut self, salt: impl Hash + Debug) -> Self {
-        self.salt = Id::new(salt);
+        self.salt = Id::unique(salt);
         self
     }
 

@@ -46,7 +46,10 @@ fn shared_harness(
     theme: Theme,
     settings: Settings,
 ) -> (Harness<'static>, Rc<RefCell<Backdrop>>) {
-    let builder = Harness::builder().with_size(SIZE).with_theme(theme);
+    let builder = Harness::builder()
+        .with_context_setup(ve_theme::setup)
+        .with_size(SIZE)
+        .with_theme(theme);
     let (builder, backdrop) = if shader {
         let render_state = create_render_state(
             default_wgpu_setup(),
@@ -86,7 +89,6 @@ fn shared_harness(
             );
         }
     });
-    ve_theme::setup(&h.ctx);
     (h, backdrop)
 }
 
@@ -278,6 +280,7 @@ fn snapshot_shader_pointer_and_ripple() {
 #[test]
 fn settings_form_has_tooltips_and_toggles() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(360.0, 1300.0))
         .build_ui_state(
             |ui, settings: &mut Settings| {
@@ -285,7 +288,6 @@ fn settings_form_has_tooltips_and_toggles() {
             },
             Settings::default(),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     for label in [
         "Spacing",
@@ -348,10 +350,10 @@ fn snapshot_playground() {
     );
     let mut playground = Playground::new(Backdrop::with_wgpu(&render_state).with_settings(still()));
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(1180.0, 760.0))
         .renderer(WgpuTestRenderer::from_render_state(render_state))
         .build_ui(move |ui| playground.ui(ui));
-    ve_theme::setup(&h.ctx);
     h.run();
     for label in ["Shader", "CPU painter", "Windows", "Scope", "Docked card"] {
         assert!(

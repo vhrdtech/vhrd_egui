@@ -25,12 +25,12 @@ fn harness<T: 'static>(
         asked: Vec::new(),
     };
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(400.0, 160.0))
         .build_ui_state(
             move |ui, asks: &mut Asks<T>| asks.asked.extend(add(ui, &asks.state)),
             start,
         );
-    ve_theme::setup(&h.ctx);
     h.run_steps(3);
     h
 }

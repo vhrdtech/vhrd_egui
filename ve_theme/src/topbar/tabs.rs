@@ -4,7 +4,7 @@
 //! The bar only reports what the person did ([`DocTabsOutput`]); the app picks, closes, adds and runs the
 //! menu's entries.
 
-use egui::{Color32, CursorIcon, FontId, PointerButton, Rect, Sense, Ui, WidgetInfo, WidgetType};
+use egui::{Color32, CursorIcon, FontId, PointerButton, Rect, Role, Sense, Ui, WidgetInfo};
 use egui::{pos2, vec2};
 
 use super::parts::{Ctx, Look, Pressable, document_whole};
@@ -463,7 +463,7 @@ fn tab(
         .pixels()
         .snap(Rect::from_min_size(pos2(x, cy - h / 2.0), vec2(w, h)));
     let r = ui.interact(rect, cx.id.with(("doc", d.id)), Sense::click());
-    r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, focused, d.name));
+    r.widget_info(|| WidgetInfo::selected(Role::Button, true, focused, d.name));
     let radius = f32::from(t.radius.m);
     let mut p = cx.pixels();
     if focused {
@@ -560,7 +560,7 @@ fn tab(
     }
     let label = close_label(d.name);
     let cr = ui.interact(close, cx.id.with(("doc_close", d.id)), Sense::click());
-    cr.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
+    cr.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
     cx.plate(ui, &cr, close, Look::of(&cr, false));
     let ink = if cr.hovered() || focused {
         c.text
@@ -607,11 +607,10 @@ fn edit_name(
         .id(field_id)
         .frame(egui::Frame::NONE)
         .font(cx.font())
-        .vertical_align(egui::Align::Center)
+        .align(egui::Align2::LEFT_CENTER)
         .char_limit(max)
         .desired_width(rect.width());
-    let output = ui.put(rect, edit);
-    let field = output;
+    let field = ui.put(rect, edit).accessible_name(d.name);
     // A host may take the focus back in the frame the edit opened: ask again until the field has had it once.
     let gained_id = id.with("gained");
     let gained = ui
@@ -668,7 +667,7 @@ fn fold_control(ui: &mut Ui, cx: &Ctx, x: f32, label: &str, names: &str) -> egui
     let c = &t.colors;
     let rect = cx.button_rect(x, fold_width(ui, cx, label));
     let r = ui.interact(rect, cx.id.with("doc_fold"), Sense::click());
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&r));
     cx.plate(ui, &r, rect, Look::of(&r, open));
     let g = cx.galley(ui, label, cx.font(), c.text_muted);

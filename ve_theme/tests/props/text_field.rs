@@ -25,6 +25,7 @@ fn harness(value: &str) -> Harness<'static, Seen> {
         ..Seen::default()
     };
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(320.0, 120.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
@@ -50,7 +51,6 @@ fn harness(value: &str) -> Harness<'static, Seen> {
             },
             state,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }

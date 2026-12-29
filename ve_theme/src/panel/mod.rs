@@ -262,7 +262,7 @@ impl<'a, K: RowKey> SidePanel<'a, K> {
     /// A panel keyed by `id_salt` (unique per window), titled `title`.
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, title: impl Into<String>) -> Self {
         Self {
-            id: Id::new(("ve_theme::SidePanel", id_salt)),
+            id: Id::unique(("ve_theme::SidePanel", id_salt)),
             title: title.into(),
             noun: "rows".to_owned(),
             filter_hint: None,

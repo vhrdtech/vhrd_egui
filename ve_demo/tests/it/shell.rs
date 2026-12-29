@@ -81,6 +81,8 @@ fn app(page: Option<Key>) -> Harness<'static, Host> {
 /// [`app`] in a window `height` points high.
 fn app_high(page: Option<Key>, height: f32) -> Harness<'static, Host> {
     let mut h = Harness::builder()
+        // The name of the pseudo-language has letters that no bundled font has.
+        .allow_missing_glyphs()
         .with_size(vec2(1400.0, height))
         .build_eframe(move |cc| {
             Host::new(cc, move |window| {

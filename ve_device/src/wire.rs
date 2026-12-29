@@ -371,7 +371,7 @@ impl<'a> WireSwitch<'a> {
     pub fn show_at(self, ui: &mut Ui, from: Pos2) -> Asked<bool> {
         let top = from.y - (SWITCH_HEIGHT - UNDER_WIRE);
         let rect = Rect::from_min_size(pos2(from.x, top), vec2(self.width, SWITCH_HEIGHT));
-        let id = ui.id().with(("wire switch", self.base.name));
+        let id = ui.scope_id().with(("wire switch", self.base.name));
         let response = ui.interact(rect, id, self.base.sense(ui, Sense::click()));
         self.finish(ui, rect, response, from.y)
     }

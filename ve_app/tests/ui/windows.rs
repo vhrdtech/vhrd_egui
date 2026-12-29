@@ -48,12 +48,12 @@ pub(crate) fn pad(name: &str) -> Box<Pad> {
 
 /// Where a pad notes which tile it is drawn as.
 fn tile_id(name: &str) -> egui::Id {
-    egui::Id::new(("pad tile", name))
+    egui::Id::unique(("pad tile", name))
 }
 
 /// Where a pad notes that its header was clicked.
 fn turned_to() -> egui::Id {
-    egui::Id::new("pad turned to")
+    egui::Id::unique("pad turned to")
 }
 
 /// What a pad counts into its window's recorder each time it is drawn.
@@ -103,7 +103,7 @@ impl Widget for Pad {
     fn ui(&mut self, ui: &mut Ui, _cx: &Context, _id: Id) {
         let body = ui.allocate_response(ui.available_size(), egui::Sense::hover());
         let label = format!("{} body", self.name);
-        body.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, &label));
+        body.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Unknown, true, &label));
         if let Some(rec) = ve_basics::perf::recorder(ui.ctx()) {
             rec.count(counter(&self.name), 1);
         }
@@ -186,7 +186,7 @@ impl Bench {
         let menu = self.h.query_all_by_label("☰").last().expect("a menu");
         menu.click();
         self.h.run();
-        for entry in ["Send to OS window ⏵", "New window"] {
+        for entry in ["Send to OS window", "New window"] {
             self.h.get_by_label(entry).click();
             self.h.run();
         }
@@ -415,7 +415,7 @@ fn a_widget_comes_back_from_another_window() {
         .expect("a menu");
     menu.click();
     bench.h.run();
-    bench.h.get_by_label("Send to OS window ⏵").click();
+    bench.h.get_by_label("Send to OS window").click();
     bench.h.run();
     bench.h.get_by_label("Main window").click();
     bench.h.run();
@@ -673,7 +673,7 @@ fn a_widget_that_asks_first_is_not_sent() {
             None => Layout::Tabs(Vec::new()),
         });
     let mut h = crate::harness(options);
-    crate::pick(&mut h, &["Send to another machine ⏵", "bench PC"]);
+    crate::pick(&mut h, &["Send to another machine", "bench PC"]);
     h.run();
     assert_eq!(calls.closes.load(Ordering::Relaxed), 1, "asked once");
     assert!(sent.borrow().is_empty(), "not sent");
@@ -772,7 +772,7 @@ fn a_kept_handle_holds_no_context_after_the_app() {
     let keep = Rc::clone(&kept);
     let mut h = Harness::builder().build_eframe(|cc| {
         cc.egui_ctx
-            .data_mut(|d| d.insert_temp(egui::Id::new("mark"), in_context));
+            .data_mut(|d| d.insert_temp(egui::Id::unique("mark"), in_context));
         let start = ve_native::app_creator(move |window| {
             let main = window.windows.handle(window.key);
             *keep.borrow_mut() = Some((window.windows.clone(), main));

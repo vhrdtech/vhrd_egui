@@ -366,7 +366,7 @@ pub(crate) struct Hover {
 
 /// The key the views of one layout share their hover under.
 pub(crate) fn link_key(salt: Id) -> Id {
-    Id::new(("ve_bits::hover", salt))
+    Id::unique(("ve_bits::hover", salt))
 }
 
 /// The hover set by any view of the link last frame.

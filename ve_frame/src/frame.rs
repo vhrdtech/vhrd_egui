@@ -231,7 +231,7 @@ impl<'a> WidgetFrame<'a> {
     /// What tells this frame apart from others in the same `Ui`; the title when not set. Set it when two
     /// frames share a title.
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
+        self.id_salt = Some(Id::unique(salt));
         self
     }
 
@@ -480,11 +480,11 @@ impl<'a> WidgetFrame<'a> {
             // a frame that can't fold here is not folded: a window folded and put back, or a saved fold, opens
             state.collapsed = false;
         }
-        let salt = self.id_salt.unwrap_or_else(|| Id::new(&self.title));
-        let mem = ui.id().with(("ve_frame::learned", salt));
+        let salt = self.id_salt.unwrap_or_else(|| Id::unique(&self.title));
+        let mem = ui.scope_id().with(("ve_frame::learned", salt));
         // What this frame took the last time it was drawn here; in a new place (just popped out, just put
         // back) what it took wherever it was drawn last, so it doesn't start a frame too large.
-        let last_place = Id::new(("ve_frame::learned", salt));
+        let last_place = Id::unique(("ve_frame::learned", salt));
         let learned: Learned = ui
             .data(|d| d.get_temp(mem).or_else(|| d.get_temp(last_place)))
             .unwrap_or_default();
@@ -575,7 +575,7 @@ impl<'a> WidgetFrame<'a> {
         // real size; while it is folded or on its way, only the top of it is given room and shown, the rest
         // is cut off. Nothing is ever rescaled.
         let open = if self.foldable {
-            motion::slide(ui, Id::new(("ve_frame::fold", salt)), !state.collapsed)
+            motion::slide(ui, Id::unique(("ve_frame::fold", salt)), !state.collapsed)
         } else {
             1.0
         };
@@ -652,12 +652,12 @@ impl<'a> WidgetFrame<'a> {
             if ui.is_visible() {
                 let rect = r.response.rect;
                 let seen = (rect, in_view(rect, ui.clip_rect()));
-                crate::notice::watch(ui, ui.id().with(salt), seen, status, &title);
+                crate::notice::watch(ui, ui.scope_id().with(salt), seen, status, &title);
             }
         }
         landing_glow(ui, &theme, state, r.response.rect, shape);
         if let Some(mode) = glow {
-            let id = ui.id().with(("ve_frame::glow", salt));
+            let id = ui.scope_id().with(("ve_frame::glow", salt));
             crate::edge::paint_glow(ui, id, (r.response.rect, shape), mode);
         }
         state.drawn = Some(r.response.rect);
@@ -1398,7 +1398,7 @@ impl<'a> WidgetFrame<'a> {
         h.spacing_mut().item_spacing.x = GAP;
         if self.foldable {
             // under the controls, so they keep their clicks: a double click on the bare header folds
-            let bar = ui.interact(rect, ui.id().with("header"), Sense::click());
+            let bar = ui.interact(rect, ui.scope_id().with("header"), Sense::click());
             let chevron = fold_chevron(&mut h, theme, state.collapsed);
             if chevron.clicked() || bar.double_clicked() {
                 state.collapsed = !state.collapsed;
@@ -1411,7 +1411,7 @@ impl<'a> WidgetFrame<'a> {
             icon.show(&mut h, theme.text);
         }
         if let Some((color, why)) = &self.band {
-            crate::paint_band(ui, ui.id(), rect, *color, why);
+            crate::paint_band(ui, ui.scope_id(), rect, *color, why);
         }
         let title = self.title;
         let title_shown = self.title_shown;
@@ -1428,7 +1428,8 @@ impl<'a> WidgetFrame<'a> {
                     .scope(|h| {
                         blend_button(h, theme);
                         // the ☰ is painted over the button, in the family of the ⓘ and the switches
-                        let icon = egui::Atom::custom(h.id().with("menu_icon"), Vec2::splat(ICON));
+                        let icon =
+                            egui::Atom::custom(egui::IdSalt::new("menu_icon"), Vec2::splat(ICON));
                         if state.menu_open {
                             // pressed in while its menu is open, like a toggle that is on; also under the
                             // pointer, which is where it is right after the click
@@ -1459,7 +1460,7 @@ impl<'a> WidgetFrame<'a> {
                     icon_ink(theme, lit),
                 );
                 r.response
-                    .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "☰"));
+                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "☰"));
                 state.menu_open = r.inner.is_some();
                 state.push = push;
                 state.menu_at = Some(r.response.rect);
@@ -1782,9 +1783,7 @@ fn overflow_warning(ui: &mut Ui, theme: &Theme, overflow: Vec2) {
         "{what}. A bigger size step (the switches beside), a larger window or place, or larger size hints \
          from the widget make it fit."
     );
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Label, true, "overflow warning")
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, "overflow warning"));
     if ui.is_rect_visible(rect) {
         // its box centred on the icon's centre, as the other header icons are
         let painter = ui.painter();
@@ -1811,7 +1810,7 @@ const FOLD: f32 = ICON;
 fn fold_chevron(ui: &mut Ui, theme: &Theme, collapsed: bool) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(FOLD, FOLD), Sense::click());
     let label = if collapsed { "expand" } else { "collapse" };
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     if ui.is_rect_visible(rect) {
         let color = if response.hovered() || response.has_focus() {
             theme.text
@@ -1935,7 +1934,7 @@ fn await_view(
 }
 
 pub(crate) fn forward_id() -> Id {
-    Id::new("ve_frame::forward_scroll")
+    Id::unique("ve_frame::forward_scroll")
 }
 
 /// Pass a frame's wish to be scrolled to on to an outer scroll area. egui gives a scroll request to the
@@ -1986,7 +1985,7 @@ fn away_marker(ui: &Ui, theme: &Theme, (rect, view): (Rect, Rect), salt: Id, tit
     let center = rect.center().clamp(room.min, room.max);
     let at = Rect::from_center_size(center, size);
     let mut clicked = false;
-    egui::Area::new(Id::new(("ve_frame::away", salt)))
+    egui::Area::new(Id::unique(("ve_frame::away", salt)))
         .order(egui::Order::Foreground)
         .fixed_pos(at.min)
         .constrain(false)
@@ -1994,7 +1993,7 @@ fn away_marker(ui: &Ui, theme: &Theme, (rect, view): (Rect, Rect), salt: Id, tit
             let (r, response) = ui.allocate_exact_size(size, Sense::click());
             let label = format!("go to {title}");
             response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.clone())
+                egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone())
             });
             let lit = response.hovered() || response.has_focus();
             let fill = theme
@@ -2110,7 +2109,7 @@ pub fn header_led(ui: &mut Ui, theme: &Theme, status: Status, why: &str) -> Resp
             }),
     );
     let label = format!("status: {why}");
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label.clone()));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label.clone()));
     r.on_hover_cursor(egui::CursorIcon::Help).on_hover_text(why)
 }
 

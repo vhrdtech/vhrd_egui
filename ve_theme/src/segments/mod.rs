@@ -282,7 +282,7 @@ impl<K: Clone + PartialEq> Segments<K> {
     /// An empty control whose segments' ids come from `id_salt`.
     pub fn new(id_salt: impl Hash + std::fmt::Debug) -> Self {
         Self {
-            id_salt: Some(Id::new(id_salt)),
+            id_salt: Some(Id::unique(id_salt)),
             size: SegmentSize::default(),
             height: None,
             place: Place::Own,
@@ -442,7 +442,7 @@ impl<K: Clone + PartialEq> Segments<K> {
     pub fn show_at(self, ui: &Ui, painter: &Painter, min: Pos2) -> SegmentsResponse<K> {
         let look = self.look.clone().unwrap_or_else(|| SegmentLook::of_ui(ui));
         let layout = self.lay_out(painter, &look, self.room.unwrap_or(f32::INFINITY));
-        self.show_laid_out(ui, painter, (min, ui.id()), (&layout, &look))
+        self.show_laid_out(ui, painter, (min, ui.scope_id()), (&layout, &look))
     }
 }
 

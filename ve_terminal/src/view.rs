@@ -1,8 +1,8 @@
 //! The widget: size, focus, input and painter around one terminal.
 
 use egui::{
-    Color32, CursorIcon, EventFilter, Id, Key, Response, Sense, Stroke, Tooltip, Ui, UiBuilder,
-    Vec2, WidgetInfo, WidgetType, vec2,
+    Color32, CursorIcon, EventFilter, Id, Key, Response, Role, Sense, Stroke, Tooltip, Ui,
+    UiBuilder, Vec2, WidgetInfo, vec2,
 };
 use ve_basics::actions::{Chord, KeyGrab, Platform, is_covered};
 use ve_i18n::t;
@@ -102,7 +102,7 @@ impl TerminalView {
     #[must_use]
     pub fn new(id: impl std::hash::Hash + std::fmt::Debug) -> Self {
         Self {
-            id: Id::new(("ve_terminal", id)),
+            id: Id::unique(("ve_terminal", id)),
             paint: Paint::default(),
             input: Input::default(),
             search: SearchBar::default(),
@@ -508,7 +508,7 @@ fn described(shot: &Snapshot) -> WidgetInfo {
     WidgetInfo {
         label: Some(t!("screen")),
         current_text_value: Some(rows.join("\n").trim_end().to_owned()),
-        ..WidgetInfo::new(WidgetType::Other)
+        ..WidgetInfo::new(Role::Unknown)
     }
 }
 

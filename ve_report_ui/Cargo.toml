@@ -23,7 +23,7 @@ ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
 
 [dev-dependencies]
 # egui's fallback fonts, as in every app
-egui = { workspace = true, features = ["default_fonts"] }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 # the pictures of the tests
 png.workspace = true

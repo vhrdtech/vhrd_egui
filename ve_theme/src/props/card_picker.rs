@@ -10,8 +10,8 @@
 
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{
-    Color32, CornerRadius, Galley, Id, Key, Modifiers, Rect, Response, Sense, Stroke, StrokeKind,
-    Ui, Vec2, WidgetInfo, WidgetType, pos2, vec2,
+    Color32, CornerRadius, Galley, Id, Key, Modifiers, Rect, Response, Role, Sense, Stroke,
+    StrokeKind, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 use std::sync::Arc;
 
@@ -103,7 +103,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
 
     /// Key the picker's ids by this (two pickers with the same cards in one `Ui`).
     pub fn id_salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id_salt = Some(Id::new(salt));
+        self.id_salt = Some(Id::unique(salt));
         self
     }
 
@@ -128,7 +128,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
         let mut layout = grid(avail, gap, cards.len());
         layout.card_height = card_height(ui, &t, &cards, layout.card_width);
         let (auto_id, rect) = ui.allocate_space(vec2(avail, layout.height(gap)));
-        let id = id_salt.map_or(auto_id, |s| ui.id().with(s));
+        let id = id_salt.map_or(auto_id, |s| ui.scope_id().with(s));
         let mut response = ui.interact(rect, id, Sense::hover());
         let group_on = ui.is_enabled();
         let on: Vec<bool> = cards
@@ -248,7 +248,7 @@ impl<'a, T: PartialEq + Clone> CardPicker<'a, T> {
             }
             let (title, enabled) = (card.title.clone(), on[i]);
             resp.widget_info(|| {
-                WidgetInfo::selected(WidgetType::RadioButton, enabled, is_selected, &title)
+                WidgetInfo::selected(Role::RadioButton, enabled, is_selected, &title)
             });
             let tip = match &card.disabled_because {
                 Some(why) => why.clone(),

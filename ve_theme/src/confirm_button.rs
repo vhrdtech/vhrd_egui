@@ -68,7 +68,7 @@ impl ConfirmButton {
         tooltip: impl Into<WidgetText>,
     ) -> Self {
         Self {
-            id_salt: Id::new(id_salt),
+            id_salt: Id::unique(id_salt),
             text: text.into(),
             tooltip: tooltip.into(),
             question: None,

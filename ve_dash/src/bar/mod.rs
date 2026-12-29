@@ -42,8 +42,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::{
-    Color32, FontId, Galley, Id, Rect, Response, Sense, Shape, Ui, WidgetInfo, WidgetType, pos2,
-    vec2,
+    Color32, FontId, Galley, Id, Rect, Response, Role, Sense, Shape, Ui, WidgetInfo, pos2, vec2,
 };
 use ve_theme::Tokens;
 
@@ -223,7 +222,7 @@ impl<'a> BottomBar<'a> {
         jobs.notify.attach(ui.ctx());
         messages.notify.attach(ui.ctx());
         let m = Metrics::new(Tokens::of_ui(ui), ui.ctx().pixels_per_point(), style);
-        let bar_id = ui.id().with("ve_dash::bar");
+        let bar_id = ui.scope_id().with("ve_dash::bar");
         let size = vec2(ui.available_width(), m.chrome.bottom_bar);
         let (rect, bg) = ui.allocate_exact_size(size, Sense::CLICK);
 
@@ -418,14 +417,14 @@ fn interact(ui: &Ui, m: &Metrics, bar_id: Id, cells: &[&Cell], placed: &[Placed]
             };
             let resp = ui.interact(at.rect, id, sense);
             let kind = match cell.popover {
-                Popover::Choice { .. } => WidgetType::ComboBox,
-                Popover::None => WidgetType::Label,
-                _ => WidgetType::Button,
+                Popover::Choice { .. } => Role::ComboBox,
+                Popover::None => Role::Label,
+                _ => Role::Button,
             };
             let enabled = cell.disabled.is_none();
             match cell.popover {
                 Popover::Button { on: Some(on) } => resp.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::Button, enabled, on, cell.label.clone())
+                    WidgetInfo::selected(Role::Button, enabled, on, cell.label.clone())
                 }),
                 _ => resp.widget_info(|| WidgetInfo::labeled(kind, enabled, cell.label.clone())),
             }

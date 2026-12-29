@@ -320,7 +320,7 @@ pub struct CommandPalette<'a> {
 impl Default for CommandPalette<'_> {
     fn default() -> Self {
         Self {
-            id: Id::new("ve_theme::command_palette"),
+            id: Id::unique("ve_theme::command_palette"),
             actions: None,
             groups: Vec::new(),
         }
@@ -335,7 +335,7 @@ impl<'a> CommandPalette<'a> {
 
     /// Tells this palette apart from another one the app shows (each keeps its own fade, input and scroll).
     pub fn id_salt(mut self, salt: impl egui::AsIdSalt) -> Self {
-        self.id = Id::new("ve_theme::command_palette").with(salt);
+        self.id = Id::unique("ve_theme::command_palette").with(salt);
         self
     }
 

@@ -4,8 +4,8 @@
 //! one call: `ui.add(ActionButton::new("Save", "Writes the file").disabled_because(why_not))`.
 
 use egui::{
-    Button, Color32, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode,
-    Ui, Widget, WidgetInfo, WidgetText, WidgetType,
+    Button, Color32, Rect, Response, RichText, Role, Sense, Stroke, StrokeKind, TextStyle,
+    TextWrapMode, Ui, Widget, WidgetInfo, WidgetText,
 };
 
 use crate::hatch::disabled_hatch;
@@ -156,7 +156,7 @@ impl Widget for ActionButton {
             off(ui, &t, &self.text)
         };
         let label = self.label().to_owned();
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &label));
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &label));
         crate::Tip::new(label)
             .key(self.key)
             .text(self.tooltip)

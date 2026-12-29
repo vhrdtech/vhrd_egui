@@ -3,7 +3,7 @@
 use egui::containers::menu::{MenuState, is_in_menu};
 use egui::{
     Align2, Frame, Id, InnerResponse, Key, Margin, Modifiers, Popup, PopupCloseBehavior, Rect,
-    RectAlign, Response, Sense, Ui, WidgetInfo, WidgetType, pos2, vec2,
+    RectAlign, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2,
 };
 
 use super::look::Look;
@@ -117,9 +117,9 @@ pub struct FlyoutMenu {
 
 impl FlyoutMenu {
     /// A menu; `id_salt` tells it from others in the same `Ui`.
-    pub fn new(id_salt: impl egui::AsId) -> Self {
+    pub fn new(id_salt: impl egui::AsIdSalt) -> Self {
         Self {
-            id_salt: Id::new(id_salt),
+            id_salt: Id::unique(id_salt),
             width: MENU_WIDTH,
         }
     }
@@ -137,7 +137,7 @@ impl FlyoutMenu {
         ui: &mut Ui,
         add: impl FnOnce(&mut FlyoutRows<'_>) -> R,
     ) -> InnerResponse<R> {
-        let id = ui.id().with(self.id_salt);
+        let id = ui.scope_id().with(self.id_salt);
         let pass = ui.ctx().cumulative_pass_nr();
         let mut state = ui
             .data(|d| d.get_temp::<State>(id))
@@ -220,7 +220,7 @@ impl FlyoutRows<'_> {
                 Some(Value::Text(value)) => format!("{}: {value}", row.name),
                 _ => row.name.clone(),
             };
-            WidgetInfo::selected(WidgetType::CollapsingHeader, part.on, open, name)
+            WidgetInfo::selected(Role::DisclosureTriangle, part.on, open, name)
         });
         let r = row.say.on(part.r, &row.name);
         if open {

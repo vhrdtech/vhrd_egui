@@ -21,7 +21,7 @@ serde = { workspace = true, optional = true }
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
-egui = { workspace = true, features = ["default_fonts"] }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 # the tests use the `frame` and `serde` features
 ve_settle = { path = ".", features = ["frame", "serde"] }
 serde.workspace = true

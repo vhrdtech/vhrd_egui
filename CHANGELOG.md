@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_theme`: property rows and settings rows name their controls for screen readers and tests (THM-70).
 - **Breaking:** `ve_release`: new variant `Channel::Nightly` with a key of its own, `Keys::with_nightly`; apps without that key keep two channels (CHR-73).
 - `ve_self_update`: choosing or leaving the nightly channel moves the install at once; no update ever does (CHR-73).
 - `ve_release`: the backup key counts on nightly too, so a new nightly key reaches apps with one update (CHR-73).
@@ -168,6 +169,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- **Breaking:** every crate moves to egui 0.38.1, egui_tiles 0.19 and egui-phosphor 0.15; wgpu stays at 30.
+- The place of an app's main window is forgotten once, since eframe saves it in a new form.
+- Text fields have wider padding at the sides, as buttons have, and are 2 points higher.
 - The top bar's build badge shows the version only, plus "debug" on debug builds; its card has the rest (WID-8).
 - **Breaking:** `BadgeExtra::tag` is now `channel`, shown on the badge's card; `Folded::badge` is gone (CHR-60).
 - **Breaking:** `ve_chart`, `ve_chart_doc`, `ve_dash` and `ve_device` need exact_units 0.3.1 (CHART-1, DASH-28, DEV-2).

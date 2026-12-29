@@ -364,7 +364,7 @@ impl Plain {
     fn frame(&mut self, ui: &mut egui::Ui) {
         self.guard.frame(ui.ctx());
         for i in 0..PLAIN_PARTS {
-            part(ui, egui::Id::new(("plain", i)), |ui| {
+            part(ui, egui::Id::unique(("plain", i)), |ui| {
                 self.clock.advance(Duration::from_millis(100));
                 ui.label(format!("Part {i}"));
             });

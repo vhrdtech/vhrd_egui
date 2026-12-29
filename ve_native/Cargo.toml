@@ -50,7 +50,7 @@ eframe = { workspace = true, features = ["glow", "wgpu_no_default_features", "wa
 # the example that measures what a film costs: its reel, wgpu's setup and native backends
 ve_picture = { path = "../ve_picture" }
 pollster = "1"
-egui = { workspace = true, features = ["default_fonts"] }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 egui-wgpu = { workspace = true, features = ["default"] }
 
 [[example]]

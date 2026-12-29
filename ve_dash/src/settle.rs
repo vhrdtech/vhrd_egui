@@ -142,7 +142,7 @@ pub fn settled_with<T>(
 where
     T: Clone + PartialEq + Send + Sync + 'static,
 {
-    let id = ui.id().with("ve_dash::settled").with(id_salt);
+    let id = ui.scope_id().with("ve_dash::settled").with(id_salt);
     settled_in(ui.ctx(), id, make, raw)
 }
 
@@ -176,7 +176,7 @@ pub fn release_settled<T>(ui: &Ui, id_salt: impl AsIdSalt)
 where
     T: Clone + PartialEq + Send + Sync + 'static,
 {
-    let id = ui.id().with("ve_dash::settled").with(id_salt);
+    let id = ui.scope_id().with("ve_dash::settled").with(id_salt);
     ui.ctx().data_mut(|d| {
         if let Some(mut settle) = d.get_temp::<Settle<T>>(id) {
             settle.release();
@@ -264,9 +264,8 @@ impl StatusSlot {
             let pos = egui::pos2(text_left, rect.center().y - galley.size().y * 0.5);
             ui.painter().galley(pos, galley, ui.visuals().text_color());
         }
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Label, true, line.text.as_str())
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, line.text.as_str()));
         let hover = if line.hover.is_empty() {
             line.text.clone()
         } else {

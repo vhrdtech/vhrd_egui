@@ -159,11 +159,12 @@ pub(crate) fn lowest_menu(h: &mut Harness<'_, Host>, entry: &str) {
         .query_all_by_label("☰")
         .max_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
         .expect("a frame menu");
+    // A tab may have a button of the same name; the entry is the one that comes with the menu.
+    let before: Vec<_> = h.query_all_by_label(entry).map(|n| n.rect()).collect();
     menu.click();
     h.run();
-    // the frame menu is the newest layer: its entry is the last of that name
     h.query_all_by_label(entry)
-        .last()
+        .find(|n| !before.contains(&n.rect()))
         .unwrap_or_else(|| panic!("no entry {entry}"))
         .click();
     h.run();

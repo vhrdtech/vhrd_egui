@@ -18,9 +18,9 @@ fn first_switch(h: &Harness<'_>) -> Option<Toggled> {
 fn a_click_on_the_first_switch_turns_it() {
     let mut page = device::Page;
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(1300.0, 560.0))
         .build_ui(move |ui| page.ui(ui));
-    ve_theme::setup(&h.ctx);
     h.run_steps(3);
     let before = first_switch(&h);
     h.get_all_by_role(Role::Switch)

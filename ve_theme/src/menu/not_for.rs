@@ -1,6 +1,6 @@
 //! [`NotFor`]: what never applies to this kind of thing, named in one line instead of a greyed row each.
 
-use egui::{Label, Margin, Response, RichText, Sense, Ui, WidgetInfo, WidgetType};
+use egui::{Label, Margin, Response, RichText, Role, Sense, Ui, WidgetInfo};
 
 use super::look::Look;
 use super::panel::SIDE;
@@ -62,7 +62,7 @@ impl NotFor {
                         .sense(Sense::focusable_noninteractive());
                     let r = ui.add(label);
                     look.focus_ring(ui.painter(), r.rect, 0, &r);
-                    r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, false, &name));
+                    r.widget_info(|| WidgetInfo::labeled(Role::Label, false, &name));
                     let say = Say {
                         tooltip: None,
                         off: Some(why),

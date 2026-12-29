@@ -69,7 +69,7 @@ impl Dialog {
     /// A dialog headed `title`; `id_salt` tells it apart from the other dialogs of the app.
     pub fn new(id_salt: impl Hash + Debug, title: impl Into<String>) -> Self {
         Self {
-            id: Id::new(id_salt),
+            id: Id::unique(id_salt),
             title: title.into(),
             width: DIALOG_WIDTH,
         }

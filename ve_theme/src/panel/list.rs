@@ -9,8 +9,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use egui::{
-    Align, Color32, CursorIcon, Id, Key, Modifiers, Rect, Response, ScrollArea, Sense, Ui, Vec2,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Align, Color32, CursorIcon, Id, Key, Modifiers, Rect, Response, Role, ScrollArea, Sense, Ui,
+    Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::PanelResponse;
@@ -335,7 +335,7 @@ pub(crate) fn draw<K: RowKey>(ui: &mut Ui, cx: &mut ListCx<'_, K>, flat: &Flat<'
             }
         }
     });
-    ui.data_mut(|d| d.insert_temp(offset_id, out.state.offset.y));
+    ui.data_mut(|d| d.insert_temp(offset_id, out.state.clamped_offset().y));
 }
 
 /// Whether a fold's head was clicked, or ← / → asked to fold or open it while it has focus.
@@ -447,7 +447,7 @@ fn head(ui: &mut Ui, t: &Tokens, id: Id, title: &str, count: &str, open: bool) -
         }
     }
     let name = format!("{title}, {count}");
-    r.widget_info(|| WidgetInfo::selected(WidgetType::CollapsingHeader, true, open, &name));
+    r.widget_info(|| WidgetInfo::selected(Role::DisclosureTriangle, true, open, &name));
     r.on_hover_cursor(CursorIcon::PointingHand)
 }
 
@@ -519,7 +519,7 @@ fn row_ui<K: RowKey>(
     }
     let label = row.label.clone();
     let selected = row.selected;
-    r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, enabled, selected, &label));
+    r.widget_info(|| WidgetInfo::selected(Role::Button, enabled, selected, &label));
     let tip = match (&row.disabled_because, &row.tooltip) {
         (Some(why), _) => Some(format!("{}\n{why}", row.label)),
         (None, Some(tip)) => Some(format!("{}\n{tip}", row.label)),

@@ -55,6 +55,24 @@ pub(super) struct Parts {
     pub(super) store: Option<super::store::Store>,
     #[cfg(feature = "persistence")]
     pub(super) persist_window: bool,
+    /// Where the window was when it was saved last, by the run before too.
+    #[cfg(feature = "persistence")]
+    pub(super) place: Option<egui_winit::WindowSettings>,
+}
+
+impl Parts {
+    /// Shows the window with its first frame.
+    fn show(&self) {
+        #[cfg(feature = "persistence")]
+        if let Some(place) = &self.place {
+            place.before_first_show(&self.window);
+        }
+        self.window.set_visible(true);
+        #[cfg(feature = "persistence")]
+        if let Some(place) = &self.place {
+            place.after_first_show(&self.window);
+        }
+    }
 }
 
 struct Running {
@@ -235,7 +253,6 @@ impl Running {
         input.time = Some(self.started.elapsed().as_secs_f64());
         input.viewports = std::iter::once((ViewportId::ROOT, self.info.clone())).collect();
         self.info.events.clear();
-        self.painter.screenshots(&mut input.events);
         self.app.raw_input(&parts.ctx, &mut input);
         input
     }
@@ -303,7 +320,7 @@ impl Running {
                 shots,
             );
             if !std::mem::replace(&mut self.is_shown, true) {
-                parts.window.set_visible(true);
+                parts.show();
             }
         }
         let commands = viewport_output
@@ -351,6 +368,8 @@ impl Running {
         self.actions.retain(|action| {
             match action {
                 ActionRequested::Screenshot(_) => return true, // of the next frame
+                // a hidden window runs the app's logic alone
+                ActionRequested::PaintWhileHidden => {}
                 ActionRequested::Cut => events.push(egui::Event::Cut),
                 ActionRequested::Copy => events.push(egui::Event::Copy),
                 ActionRequested::Paste => is_paste = true,
@@ -389,8 +408,13 @@ impl Running {
         if parts.key == WindowKey::MAIN {
             if parts.persist_window {
                 let zoom = parts.ctx.zoom_factor();
-                let place = egui_winit::WindowSettings::from_window(zoom, &parts.window);
+                let place = egui_winit::WindowSettings::from_window(
+                    zoom,
+                    &parts.window,
+                    parts.place.map(|place| place.normal_geometry()),
+                );
                 eframe::set_value(store, WINDOW, &place);
+                parts.place = Some(place);
             }
             if self.app.persist_egui_memory() {
                 let memory = parts.ctx.memory(Clone::clone);

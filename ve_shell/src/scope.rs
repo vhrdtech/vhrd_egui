@@ -18,9 +18,9 @@ impl<'a> Salt<'a> {
         Self { base, scope }
     }
 
-    /// The egui id of the salt itself, as `Id::new(base)` for an unscoped one.
+    /// The egui id of the salt itself, as `Id::unique(base)` for an unscoped one.
     pub(crate) fn id(self) -> Id {
-        Id::new(self)
+        Id::unique(self)
     }
 }
 
@@ -70,16 +70,16 @@ mod tests {
     fn an_unscoped_salt_is_its_base() {
         assert_eq!(
             Salt::new("ve_shell_top_bar", None).id(),
-            Id::new("ve_shell_top_bar")
+            Id::unique("ve_shell_top_bar")
         );
         assert_eq!(
-            Id::new((
+            Id::unique((
                 "ve_theme::SidePanel",
                 Salt::new("ve_shell_side_panel", None)
             )),
-            Id::new(("ve_theme::SidePanel", "ve_shell_side_panel")),
+            Id::unique(("ve_theme::SidePanel", "ve_shell_side_panel")),
         );
-        assert_eq!(scoped_id(Id::new("x"), None), Id::new("x"));
+        assert_eq!(scoped_id(Id::unique("x"), None), Id::unique("x"));
         assert_eq!(scoped_key("ve_shell", None), "ve_shell");
     }
 
@@ -88,8 +88,8 @@ mod tests {
         let a = Salt::new("ve_shell_top_bar", Some("a")).id();
         let b = Salt::new("ve_shell_top_bar", Some("b")).id();
         assert_ne!(a, b, "two scopes");
-        assert_ne!(a, Id::new("ve_shell_top_bar"), "a scope and none");
-        assert_ne!(scoped_id(Id::new("x"), Some("a")), Id::new("x"));
+        assert_ne!(a, Id::unique("ve_shell_top_bar"), "a scope and none");
+        assert_ne!(scoped_id(Id::unique("x"), Some("a")), Id::unique("x"));
         assert_eq!(scoped_key("ve_shell", Some("p1")), "ve_shell.p1");
     }
 }

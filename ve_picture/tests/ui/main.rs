@@ -4,7 +4,7 @@ mod blank;
 mod context;
 
 use egui::accesskit::Role;
-use egui::{Color32, Event, Id, Pos2, Rect, ViewportId, pos2, vec2};
+use egui::{Color32, Id, Pos2, Rect, ViewportId, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ve_picture::{Picture, PictureError, Place, Shot, What, Why};
@@ -47,7 +47,8 @@ impl App {
         self.left = Some(tile(ui, 0.0, &mut |ui| {
             let label = ui.label("User");
             ui.text_edit_singleline(name).labelled_by(label.id);
-            ui.add(egui::TextEdit::singleline(password).password(true));
+            ui.add(egui::TextEdit::singleline(password).password(true))
+                .accessible_name("Password");
             let _ = ui.button("Sign in");
         }));
         self.right = Some(tile(ui, 200.0, &mut |ui| {
@@ -117,7 +118,7 @@ fn pixel(picture: &Picture, at: Pos2) -> Color32 {
         reason = "a test's pixel"
     )]
     let (x, y) = (at.x as usize, at.y as usize);
-    picture.image.pixels[y * picture.size()[0] + x]
+    picture.image.pixels()[y * picture.size()[0] + x]
 }
 
 #[test]
@@ -250,7 +251,7 @@ fn a_picture_keeps_to_its_scale_and_its_limits() {
 #[test]
 fn a_window_that_draws_nothing_is_late() {
     let mut h = app();
-    let hidden = ViewportId(Id::new("hidden"));
+    let hidden = ViewportId(Id::unique("hidden"));
     let ticket = ve_picture::take(&h.ctx, hidden).expect("room");
     let late = (0..60).find_map(|_| {
         h.step();
@@ -276,10 +277,9 @@ fn only_so_many_pictures_at_once() {
 #[test]
 fn the_accessibility_tree_is_on_for_the_picture_only() {
     let ctx = egui::Context::default();
-    let pass = |events: Vec<Event>| {
+    let pass = || {
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(100.0, 50.0))),
-            events,
             ..Default::default()
         };
         let mut is_read = false;
@@ -290,24 +290,21 @@ fn the_accessibility_tree_is_on_for_the_picture_only() {
         output.textures_delta.clear();
         (is_read, output)
     };
-    pass(vec![]);
+    pass();
     let ticket = ve_picture::take(&ctx, ViewportId::ROOT).expect("room");
-    assert!(!pass(vec![]).0);
-    let (is_read, output) = pass(vec![]);
+    assert!(!pass().0);
+    let (is_read, output) = pass();
     assert!(is_read);
     let commands = &output.viewport_output[&ViewportId::ROOT].commands;
-    let [egui::ViewportCommand::Screenshot(user_data)] = commands.as_slice() else {
+    let [egui::ViewportCommand::Screenshot(picture)] = commands.as_slice() else {
         panic!("one picture is asked for: {commands:?}");
     };
     let image = egui::ColorImage::filled([100, 50], Color32::RED);
-    pass(vec![Event::Screenshot {
-        viewport_id: ViewportId::ROOT,
-        user_data: user_data.clone(),
-        image: image.into(),
-    }]);
+    picture.clone().complete(image.into());
+    pass();
     let shot = ve_picture::answer(&ctx, ticket)
         .expect("arrived")
         .expect("a picture");
     assert!(shot.parts().iter().any(|p| p.name == "Go"));
-    assert!(!pass(vec![]).0, "off again");
+    assert!(!pass().0, "off again");
 }

@@ -86,6 +86,7 @@ mod group;
 fn props_snapshot(theme: Theme, name: &str) {
     let mut gallery = PropsGallery::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(380.0, 1000.0))
         .with_theme(theme)
         .build_ui(move |ui| {
@@ -93,7 +94,6 @@ fn props_snapshot(theme: Theme, name: &str) {
             ui.painter().rect_filled(ui.ctx().viewport_rect(), 0.0, bg);
             gallery.themed(ui, theme);
         });
-    ve_theme::setup(&h.ctx);
     h.fit_contents();
     h.run();
     h.snapshot(name);
@@ -115,9 +115,9 @@ fn harness<S: 'static>(
 ) -> Harness<'static, S> {
     let mut add = add;
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(360.0, 400.0))
         .build_ui_state(move |ui, s: &mut S| add(ui, s), state);
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }
@@ -158,7 +158,7 @@ fn scalar_field_drags() {
 #[test]
 fn scalar_field_types_and_cancels() {
     let mut h = harness(1.0_f32, |ui, v| {
-        ui.add(ScalarField::new(v).decimals(2));
+        ui.name_inputs("Length", |ui| ui.add(ScalarField::new(v).decimals(2)));
     });
     h.get_by_role(egui::accesskit::Role::Slider).click();
     h.run();
@@ -187,7 +187,8 @@ fn scalar_field_types_and_cancels() {
 #[test]
 fn scalar_field_disabled_says_why() {
     let mut h = harness(3.0_f64, |ui, v| {
-        ui.add(ScalarField::new(v).disabled_because(Some("open a file first")));
+        let field = ScalarField::new(v).disabled_because(Some("open a file first"));
+        ui.add(field).accessible_name("Length");
     });
     let field = h.get_by_role(egui::accesskit::Role::Slider);
     assert!(field.accesskit_node().is_disabled());

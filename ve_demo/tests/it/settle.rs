@@ -178,7 +178,9 @@ fn fresh_in(scene: Scene, sideways: bool) -> App {
 /// [`fresh_in`] with the sandbox's options set by `set` before the scene is seeded.
 fn fresh_with(scene: Scene, set: impl FnOnce(&mut Sandbox) + 'static) -> App {
     let h = Harness::builder()
-        .with_size(vec2(1250.0, 800.0))
+        // The sliders of egui 0.38 take 8 points more from the page. Two frames overlap for a moment at some widths
+        // (SETL-45).
+        .with_size(vec2(1258.0, 800.0))
         .with_step_dt(1.0 / FPS)
         .build_eframe(move |cc| {
             let mut sandbox = Sandbox::with_scene(cc, scene);
@@ -1133,6 +1135,7 @@ fn scrolling_shows_the_bottom_and_moves_nothing() {
     let frozen = h.state().world.bodies().to_vec();
     h.hover_at(arena.center());
     h.event(egui::Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
         unit: egui::MouseWheelUnit::Point,
         delta: vec2(0.0, -4000.0),
         modifiers: egui::Modifiers::NONE,

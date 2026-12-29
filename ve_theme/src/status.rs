@@ -2,12 +2,11 @@
 //! (`[task_status]`, `[project_status]`, `[log_kinds]`, checked 21 Oct 2026) mapped onto a [`Tone`], drawn
 //! with the glyph the emoji-fallback font already carries (THM-14).
 //!
-//! egui 0.36 rasterises every glyph — emoji included — from vector outlines into a single-channel
-//! coverage mask (`skrifa` in epaint); there is no COLR/CPAL or CBDT/CBLC colour-glyph table support, so a
-//! glyph always takes the colour it is drawn with, the same as any other character. [`status_icon_with`]
+//! The bundled emoji fonts have vector outlines alone, which egui rasterises into a single-channel coverage mask:
+//! such a glyph takes the colour it is drawn with, the same as any other character. [`status_icon_with`]
 //! is exactly `ui.label(RichText::new(glyph).color(tone.ink(..)))` plus the tooltip: no special
-//! rendering path exists or is needed, and none of egui's built-in or bundled fonts carry colour glyphs to
-//! lose by relying on this.
+//! rendering path exists or is needed. egui 0.38 draws a colour font (COLR, CBDT) in its own colours, but takes one
+//! from the system only for a character that no bundled font has.
 
 use egui::{Response, RichText, Ui, WidgetText};
 

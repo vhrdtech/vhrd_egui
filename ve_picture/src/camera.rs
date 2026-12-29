@@ -4,10 +4,15 @@
 //! every frame between the asking and the answer is read: the widgets are those of the newest one, and what must
 //! be blanked is blanked where any of them had it.
 
-use egui::{Context, Event, FullOutput, RawInput, Ui, UserData, ViewportCommand, ViewportId};
+use std::sync::Arc;
+
+use egui::mutex::Mutex;
+use egui::{
+    ColorImage, Context, FullOutput, RawInput, ScreenshotCallback, Ui, ViewportCommand, ViewportId,
+};
 
 use crate::PictureError;
-use crate::reel::Reels;
+use crate::reel::{FrameOf, Reels};
 use crate::shot::{Leaf, Pass, Seen, Shot};
 
 /// How long a window has to draw its frame, in seconds of egui's clock.
@@ -19,6 +24,40 @@ pub const ASKED_MAX: usize = 8;
 /// A picture asked for with [`take`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Ticket(u64);
+
+/// What a picture was asked for.
+#[derive(Clone, Copy)]
+pub(crate) enum For {
+    Ticket(Ticket),
+    Reel(FrameOf),
+}
+
+/// The pictures that came since the last pass of their window. There are never more than were asked for.
+///
+/// A picture comes on any thread, also while the window draws. The next pass takes it.
+#[derive(Clone, Default)]
+pub(crate) struct Came(Arc<Mutex<Vec<Picture>>>);
+
+/// The window a picture is of, what it was asked for, and the picture.
+type Picture = (ViewportId, For, Arc<ColorImage>);
+
+impl Came {
+    /// What asks the backend for the next frame of `window`.
+    pub(crate) fn ask(&self, ctx: &Context, window: ViewportId, what: For) -> ViewportCommand {
+        let (came, ctx) = (Arc::downgrade(&self.0), ctx.clone());
+        ViewportCommand::Screenshot(ScreenshotCallback::new(move |image| {
+            if let Some(came) = came.upgrade() {
+                came.lock().push((window, what, image));
+                ctx.request_repaint_of(window);
+            }
+        }))
+    }
+
+    fn take(&self, window: ViewportId) -> Vec<Picture> {
+        let mut came = self.0.lock();
+        came.extract_if(.., |(of, ..)| *of == window).collect()
+    }
+}
 
 struct Asked {
     ticket: Ticket,
@@ -33,6 +72,7 @@ struct Asked {
 #[derive(Default)]
 pub(crate) struct Camera {
     pub(crate) reels: Reels,
+    came: Came,
     next: u64,
     asked: Vec<Asked>,
     /// Whether the accessibility tree is on because of a picture, and goes off again after it.
@@ -139,8 +179,8 @@ impl egui::Plugin for Camera {
         for asked in &mut self.asked {
             if asked.window == window && !asked.sent {
                 asked.sent = true;
-                let ticket = UserData::new(asked.ticket);
-                ctx.send_viewport_cmd_to(window, ViewportCommand::Screenshot(ticket));
+                let picture = self.came.ask(&ctx, window, For::Ticket(asked.ticket));
+                ctx.send_viewport_cmd_to(window, picture);
             }
         }
     }
@@ -163,7 +203,9 @@ impl egui::Plugin for Camera {
                 asked.seen.add(&leaf, ground.clone());
             }
         }
-        let frames = self.reels.pass(ctx, window, now, &leaf, ground.as_ref());
+        let frames = self
+            .reels
+            .pass(ctx, &self.came, window, now, &leaf, ground.as_ref());
         // not with `send_viewport_cmd_to`, which has the window draw once more
         if let Some(out) = output.viewport_output.get_mut(&window) {
             out.commands.extend(frames);
@@ -171,26 +213,16 @@ impl egui::Plugin for Camera {
     }
 
     fn input_hook(&mut self, _ctx: &Context, input: &mut RawInput) {
-        self.reels.take_pictures(input);
-        if self.asked.is_empty() {
-            return;
-        }
-        input.events.retain(|event| {
-            let Event::Screenshot {
-                user_data, image, ..
-            } = event
-            else {
-                return true;
-            };
-            let ticket = user_data
-                .data
-                .as_ref()
-                .and_then(|d| d.downcast_ref::<Ticket>());
-            let Some(ticket) = ticket else { return true };
-            if let Some(asked) = self.asked.iter_mut().find(|a| a.ticket == *ticket) {
-                asked.shot = std::mem::take(&mut asked.seen).shot(asked.window, image);
+        self.reels.begin(input.viewport_id);
+        for (_, what, image) in self.came.take(input.viewport_id) {
+            match what {
+                For::Reel(of) => self.reels.take(of, &image),
+                For::Ticket(ticket) => {
+                    if let Some(asked) = self.asked.iter_mut().find(|a| a.ticket == ticket) {
+                        asked.shot = std::mem::take(&mut asked.seen).shot(asked.window, &image);
+                    }
+                }
             }
-            false
-        });
+        }
     }
 }

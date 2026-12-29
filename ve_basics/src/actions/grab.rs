@@ -106,7 +106,7 @@ impl WindowFocus {
 type Windows = HashMap<ViewportId, WindowFocus>;
 
 fn windows_id() -> Id {
-    Id::new("ve_basics::actions::window_focus")
+    Id::unique("ve_basics::actions::window_focus")
 }
 
 pub(super) fn with_window<R>(

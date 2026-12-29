@@ -109,7 +109,7 @@ fn a_tab_sent_away_shows_the_one_before_it() {
     let mut h = crate::harness(options);
     show(&mut h, "second");
     show(&mut h, "third");
-    crate::pick(&mut h, &["Send to another machine ⏵", "bench PC"]);
+    crate::pick(&mut h, &["Send to another machine", "bench PC"]);
     h.run();
     assert_eq!(sent.borrow().len(), 1);
     assert_shown(&h, "second", "first");

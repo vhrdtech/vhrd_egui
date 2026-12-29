@@ -10,16 +10,16 @@ const LEFT: &str = "left";
 const RIGHT: &str = "right";
 
 fn root(name: &str) -> Id {
-    Id::new(("tile", name))
+    Id::unique(("tile", name))
 }
 
 fn layer(name: &str) -> LayerId {
-    LayerId::new(Order::Foreground, Id::new(name))
+    LayerId::new(Order::Foreground, Id::unique(name))
 }
 
 /// A card named `name` that floats at `at`.
 fn card(ctx: &Context, name: &str, at: Pos2) {
-    Area::new(Id::new(name))
+    Area::new(Id::unique(name))
         .order(Order::Foreground)
         .fixed_pos(at)
         .show(ctx, |ui| ui.label(name.to_owned()));
@@ -74,7 +74,7 @@ fn what_floats_is_of_the_tile_that_drew_it() {
 fn a_layer_two_draw_on_is_nobodys() {
     let more = |ctx: &Context| {
         let builder = egui::UiBuilder::new().layer_id(layer("a card"));
-        egui::Ui::new(ctx.clone(), Id::new("more"), builder).label("more");
+        egui::Ui::new(ctx.clone(), Id::unique("more"), builder).label("more");
     };
     let draw = move |ctx: &Context| {
         tile(ctx, LEFT, || card(ctx, "a card", pos2(10.0, 10.0)));

@@ -174,7 +174,7 @@ mod tests {
             tiles.insert_tab_tile(panes)
         });
         let root = tiles.insert_horizontal_tile(sides.to_vec());
-        Tree::new(egui::Id::new("shown"), root, tiles)
+        Tree::new(egui::Id::unique("shown"), root, tiles)
     }
 
     fn pane(tree: &Tree, slot: u64) -> TileId {

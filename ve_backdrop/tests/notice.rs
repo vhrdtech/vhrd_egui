@@ -29,7 +29,7 @@ struct Seen {
 
 fn notice() -> Notice {
     Notice {
-        id: Id::new("supply"),
+        id: Id::unique("supply"),
         rect: Rect::from_center_size(pos2(240.0, 700.0), vec2(160.0, 100.0)),
         severity: Severity::Crit,
         title: "Supply".to_owned(),
@@ -43,6 +43,7 @@ fn harness(
     notify: bool,
 ) -> (Harness<'static>, Rc<RefCell<Seen>>) {
     let builder = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(SIZE)
         .with_theme(Theme::Dark)
         .with_step_dt(0.05);
@@ -76,7 +77,6 @@ fn harness(
         let rect = ui.ctx().content_rect();
         backdrop.paint(ui.painter(), rect, &[]);
     });
-    ve_theme::setup(&h.ctx);
     (h, seen)
 }
 

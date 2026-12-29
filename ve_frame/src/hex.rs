@@ -387,7 +387,7 @@ pub(crate) fn bar_ui(
     let mut at = start;
     for (i, item) in items.iter().enumerate() {
         let room = stop - at;
-        let id = ui.id().with((face, i));
+        let id = ui.scope_id().with((face, i));
         // what the item needs along the bar; a text may be cut to the room there is
         let fits = match &item.kind {
             Kind::Text(text) => cut_to(ui, text, &font, room).map(|(shown, w)| (w, Some(shown))),
@@ -409,7 +409,7 @@ pub(crate) fn bar_ui(
                 text_at(at, &dots, theme.text_muted);
                 let r = ui.interact(aabb(at, w, text_h), id, Sense::hover());
                 r.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Label, true, format!("{left} more"))
+                    egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{left} more"))
                 });
                 r.on_hover_text(format!(
                     "{left} more item{} on this side: no room for {}; make the widget larger",
@@ -425,9 +425,7 @@ pub(crate) fn bar_ui(
             Kind::Text(full) => {
                 text_at(at, &shown, theme.text_muted);
                 let r = ui.interact(aabb(at, width, text_h), id, Sense::hover());
-                r.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Label, true, full.clone())
-                });
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, full.clone()));
                 let cut = (shown != *full).then(|| full.clone());
                 tooltip(r, inside(text_h), cut, &item.hover);
             }
@@ -445,9 +443,7 @@ pub(crate) fn bar_ui(
                 }
                 let r = ui.interact(aabb(at, DOT, DOT), id, Sense::hover());
                 let label = format!("status: {}", item.hover);
-                r.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label.clone())
-                });
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label.clone()));
                 tooltip(r, inside(DOT + 4.0), None, &item.hover);
             }
             Kind::Meter { frac, segments } => {
@@ -469,17 +465,13 @@ pub(crate) fn bar_ui(
                 }
                 let r = ui.interact(aabb(at, width, h), id, Sense::hover());
                 let label = format!("{:.0} %", frac * 100.0);
-                r.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label.clone())
-                });
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label.clone()));
                 let percent = format!("{:.0} % ({lit} of {segments} segments)", frac * 100.0);
                 tooltip(r, inside(h + 4.0), Some(percent), &item.hover);
             }
             Kind::Button(full) => {
                 let r = ui.interact(aabb(at, width, box_h), id, Sense::click());
-                r.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, full.clone())
-                });
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, full.clone()));
                 let over = r.hovered() && inside(box_h);
                 let fill = if over && r.is_pointer_button_down_on() {
                     theme.border
@@ -503,7 +495,7 @@ pub(crate) fn bar_ui(
             Kind::Toggle(full, on) => {
                 let r = ui.interact(aabb(at, width, box_h), id, Sense::click());
                 r.widget_info(|| {
-                    egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, full.clone())
+                    egui::WidgetInfo::selected(egui::Role::CheckBox, true, *on, full.clone())
                 });
                 let over = r.hovered() && inside(box_h);
                 let track_h = 9.0_f32.min(box_h);

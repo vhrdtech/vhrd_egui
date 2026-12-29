@@ -692,7 +692,7 @@ pub fn snap_refresh_hz(hz: f32) -> f32 {
 }
 
 fn ctx_id() -> egui::Id {
-    egui::Id::new("ve_basics::perf::Recorder")
+    egui::Id::unique("ve_basics::perf::Recorder")
 }
 
 /// Make `recorder` the one [`recorder`] finds through `ctx`, for code that has a `Ui` and not the host.

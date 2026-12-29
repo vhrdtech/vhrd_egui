@@ -28,8 +28,7 @@ pub fn ghost_slot(ui: &mut Ui, title: &str, size: Vec2, shape: Shape) -> Respons
     let theme = Theme::from_tokens(&Tokens::of_ui(ui));
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let label = format!("put back {title}");
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.clone()));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
     if ui.is_rect_visible(rect) {
         let lit = response.hovered() || response.has_focus();
         let color = if lit { theme.text_muted } else { theme.border };

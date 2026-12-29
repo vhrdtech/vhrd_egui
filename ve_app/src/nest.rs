@@ -212,7 +212,7 @@ mod tests {
     }
 
     fn tree(root: TileId, tiles: Tiles<SlotId>) -> Tree {
-        Tree::new(Id::new("nest"), root, tiles)
+        Tree::new(Id::unique("nest"), root, tiles)
     }
 
     fn activate(tiles: &mut Tiles<SlotId>, at: TileId, child: TileId) {

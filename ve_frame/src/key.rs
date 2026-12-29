@@ -15,7 +15,7 @@ pub struct TileKey {
 }
 
 fn drawn_id(ctx: &egui::Context) -> egui::Id {
-    egui::Id::new(("ve_frame::drawn", ctx.viewport_id()))
+    egui::Id::unique(("ve_frame::drawn", ctx.viewport_id()))
 }
 
 /// Notes whose tile is drawn now: a host calls it before it draws the widget.
@@ -31,7 +31,7 @@ pub fn drawn_tile(ctx: &egui::Context) -> Option<TileKey> {
 }
 
 fn root_id(ctx: &egui::Context) -> egui::Id {
-    egui::Id::new(("ve_frame::root", ctx.viewport_id()))
+    egui::Id::unique(("ve_frame::root", ctx.viewport_id()))
 }
 
 /// Notes the `Ui` that holds the frame drawn now.
@@ -55,7 +55,7 @@ struct HeaderClick {
 }
 
 fn header_id(ctx: &egui::Context) -> egui::Id {
-    egui::Id::new(("ve_frame::header_clicked", ctx.viewport_id()))
+    egui::Id::unique(("ve_frame::header_clicked", ctx.viewport_id()))
 }
 
 /// Notes a click on `header`, the header of `tile` as `ui` drew it this frame: a host calls it once the tile is drawn.

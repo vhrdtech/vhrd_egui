@@ -27,6 +27,7 @@ struct State {
 /// The dialog over a window, shown until it closes.
 fn harness(theme: Theme) -> Harness<'static, State> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(560.0, 300.0))
         .with_theme(theme)
         .build_ui_state(
@@ -55,7 +56,6 @@ fn harness(theme: Theme) -> Harness<'static, State> {
             },
             State::default(),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }
@@ -110,6 +110,7 @@ fn enter_takes_a_plain_save_that_is_not_red() {
         closed: Option<DialogOutcome<&'static str>>,
     }
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(560.0, 300.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
@@ -138,7 +139,6 @@ fn enter_takes_a_plain_save_that_is_not_red() {
                 closed: None,
             },
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     assert!(h.get_by_label("Save").accesskit_node().is_disabled());
     h.key_press(Key::Enter);

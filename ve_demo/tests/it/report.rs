@@ -9,9 +9,9 @@ use ve_demo::pages::report::Page;
 
 fn page() -> Harness<'static, Page> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(900.0, 1400.0))
         .build_ui_state(|ui, page: &mut Page| page.ui(ui), Page::default());
-    ve_theme::setup(&h.ctx);
     h.run_steps(6);
     h
 }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use egui::emath::GuiRounding as _;
 use egui::epaint::Vertex;
-use egui::{Color32, FontId, Galley, Mesh, Pos2, Rangef, Rect, Ui, Vec2, pos2, vec2};
+use egui::{Color32, FontId, Mesh, Pos2, Rangef, Rect, Ui, Vec2, pos2, vec2};
 
 use super::colors::{Inks, ground, joined};
 use super::{Style, lay_out, runs};
@@ -36,9 +36,6 @@ impl Face {
 /// Whether a cell has a line of one kind.
 type HasLine = fn(&Cell) -> bool;
 
-/// Where a glyph lies in the font atlas: its first and last corner.
-type Place = ([u16; 2], [u16; 2]);
-
 /// How many cells the character at `column` of `cells` may fill. A symbol of the private use area gets the blank after
 /// it too, which programs leave for it; a separator joins the cell beside it and stays in its own.
 pub(super) fn room(cells: &[Cell], column: usize) -> u8 {
@@ -67,8 +64,6 @@ pub(super) struct Glyphs {
     has_symbols: bool,
     /// The colours of the text.
     inks: Inks,
-    /// What egui draws for a character no font has, in the regular and in the bold face.
-    missing: [Option<Place>; 2],
     /// A CJK character was asked for and no font has it.
     pub(super) wants_cjk: bool,
     /// A symbol was asked for and egui does not have the symbol fonts yet.
@@ -76,15 +71,11 @@ pub(super) struct Glyphs {
 }
 
 impl Glyphs {
-    pub(super) fn new(ui: &Ui, font: &Font) -> Self {
-        // No font has U+FFFE, which is no character.
-        let missing = [&font.id, &font.bold]
-            .map(|font| place(&lay_out(ui, '\u{FFFE}'.to_string(), font.clone(), false)));
+    pub(super) fn new(ui: &Ui) -> Self {
         let mut common = Vec::new();
         common.resize_with(4 * COMMON, || None);
         Self {
             common,
-            missing,
             has_symbols: symbols::is_installed(ui.ctx()),
             ..Self::default()
         }
@@ -176,7 +167,6 @@ impl Glyphs {
             symbols: kept,
             common,
             others,
-            missing: [regular, bold],
             wants_cjk,
             has_symbols,
             wants_symbols,
@@ -202,9 +192,8 @@ impl Glyphs {
             is_italic: cell.look.italic,
         };
         let make = || {
-            let missing = if face.is_bold { *bold } else { *regular };
             let size = style.size(cell);
-            if let Some(glyph) = glyph(style, cell, face, missing) {
+            if let Some(glyph) = glyph(style, cell, face) {
                 return glyph;
             }
             if !*has_symbols {
@@ -284,23 +273,16 @@ fn stretch(mesh: &mut Mesh, from: Rect, to: Rect) {
     }
 }
 
-/// Where the first glyph of `galley` lies in the atlas.
-fn place(galley: &Galley) -> Option<Place> {
-    let glyph = galley.rows.first()?.glyphs.first()?;
-    Some((glyph.uv_rect.min, glyph.uv_rect.max))
-}
-
-/// The mesh of the character of `cell` with its marks, fitted into its cells; `None` when no font has it, which shows
-/// as the place `missing`.
-fn glyph(style: &Style<'_>, cell: &Cell, face: Face, missing: Option<Place>) -> Option<Mesh> {
-    let mut text = String::from(cell.symbol);
-    text.push_str(cell.marks.as_deref().unwrap_or_default());
-    let galley = lay_out(style.ui, text, face.font(style.font), face.is_italic);
-    // egui draws one of these two for a missing character, so they are never missing themselves.
-    let is_stand_in = matches!(cell.symbol, '◻' | '?');
-    if !is_stand_in && !cell.symbol.is_whitespace() && place(&galley) == missing {
+/// The mesh of the character of `cell` with its marks, fitted into its cells; `None` when no font has it.
+fn glyph(style: &Style<'_>, cell: &Cell, face: Face) -> Option<Mesh> {
+    let font = face.font(style.font);
+    let has = |fonts: &mut egui::epaint::text::FontsView<'_>| fonts.has_glyph(&font, cell.symbol);
+    if !cell.symbol.is_whitespace() && !style.ui.fonts_mut(has) {
         return None;
     }
+    let mut text = String::from(cell.symbol);
+    text.push_str(cell.marks.as_deref().unwrap_or_default());
+    let galley = lay_out(style.ui, text, font, face.is_italic);
     let Some(placed) = galley.rows.first() else {
         return Some(Mesh::default());
     };
@@ -391,7 +373,7 @@ mod tests {
                 let font = Font::of(ui);
                 let sample = lay_out(ui, "M".to_owned(), font.id.clone(), false);
                 let style = Style::new(ui, &font, &tokens, sample);
-                let mesh = Glyphs::new(ui, &font).row(&style, &row);
+                let mesh = Glyphs::new(ui).row(&style, &row);
                 found = Some((mesh, font.cell));
             });
             // No renderer takes the font atlas here, and egui panics on one dropped unseen.

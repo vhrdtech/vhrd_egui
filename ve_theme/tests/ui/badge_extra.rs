@@ -36,6 +36,7 @@ fn bar(width: f32, theme: Theme) -> (Harness<'static>, Rc<Clicks>) {
     let clicks = Rc::new(Clicks::default());
     let seen = clicks.clone();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(width, 220.0))
         .with_theme(theme)
         .build_ui(move |ui| {
@@ -61,7 +62,6 @@ fn bar(width: f32, theme: Theme) -> (Harness<'static>, Rc<Clicks>) {
                 .badge_extra(extra)
                 .show(ui);
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     (h, clicks)
 }

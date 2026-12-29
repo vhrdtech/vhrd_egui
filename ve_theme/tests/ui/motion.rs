@@ -12,12 +12,12 @@ use ve_theme::motion;
 fn harness() -> Harness<'static> {
     let mut gallery = Gallery::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(520.0, 1000.0))
         .with_theme(Theme::Dark)
         .with_step_dt(1.0 / 60.0)
         .with_max_steps(240)
         .build_ui(move |ui| gallery.ui(ui));
-    ve_theme::setup(&h.ctx);
     // kittest starts with animations off (reduced motion); egui's default is 1/12 s.
     h.ctx.all_styles_mut(|s| s.animation_time = 1.0 / 12.0);
     h.fit_contents();
@@ -106,6 +106,7 @@ fn a_scroll_mid_glide_carries_the_plate_with_the_strip() {
     let scroll = offset.clone();
     let mut demo = motion::MotionDemo::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(520.0, 300.0))
         .with_theme(Theme::Dark)
         .with_step_dt(1.0 / 60.0)
@@ -119,7 +120,6 @@ fn a_scroll_mid_glide_carries_the_plate_with_the_strip() {
                     ui.add_space(600.0);
                 });
         });
-    ve_theme::setup(&h.ctx);
     h.ctx.all_styles_mut(|s| s.animation_time = 1.0 / 12.0);
     h.run();
     h.get_by_label("USB").click();

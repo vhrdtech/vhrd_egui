@@ -34,14 +34,14 @@ use ve_theme::UiExt;
 /// `Playground::content`'s combo box, read by `Demo::body`): simplest way to reach a
 /// `ve_dash::Blocks` into the per-widget `body()` without threading it through every demo widget.
 fn meter_blocks_id() -> egui::Id {
-    egui::Id::new("ve_frame_playground_meter_blocks")
+    egui::Id::unique("ve_frame_playground_meter_blocks")
 }
 
 /// Egui memory id for the two size-axis toggles (FRM-11, FRM-12): whether the demo widgets offer a tall form
 /// (the height switch is live) and whether their bodies scroll. Read by `draw_hosted` the same way as
 /// [`meter_blocks_id`]; both off by default.
 fn axes_id() -> egui::Id {
-    egui::Id::new("ve_frame_playground_axes")
+    egui::Id::unique("ve_frame_playground_axes")
 }
 
 /// The toggles behind `axes_id`, and the frames' edge.
@@ -467,9 +467,13 @@ impl Demo {
                 ui.painter().rect_filled(bar, 1.0, color);
             }
         }
-        let level = ui.interact(left.rect, ui.id().with("left wing"), egui::Sense::hover());
+        let level = ui.interact(
+            left.rect,
+            ui.scope_id().with("left wing"),
+            egui::Sense::hover(),
+        );
         level.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Label, true, format!("wing level {lit}"))
+            egui::WidgetInfo::labeled(egui::Role::Label, true, format!("wing level {lit}"))
         });
         level.on_hover_text(format!(
             "Left wing: one row per click, {lit} of {rows} lit; the rows follow the hexagon's faces"
@@ -600,7 +604,7 @@ pub fn draw_hosted(
             .add(egui::Button::new(icon).frame(false).small())
             .on_hover_text(tip);
         r.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, if starred { "unstar" } else { "star" })
+            egui::WidgetInfo::labeled(egui::Role::Button, true, if starred { "unstar" } else { "star" })
         });
         if r.clicked() {
             star = true;
@@ -875,7 +879,7 @@ impl Playground {
                         .corner_radius(radius)
                         .floating(s.frame.placement.floating)
                         .focused(s.frame.is_focused())
-                        .id(egui::Id::new(("ve_frame_playground_lit", s.id.0))),
+                        .id(egui::Id::unique(("ve_frame_playground_lit", s.id.0))),
                 )
             })
             .collect();
@@ -889,7 +893,7 @@ impl Playground {
         ui.horizontal(|ui| {
             let id = meter_blocks_id();
             let mut blocks = ui.data(|d| d.get_temp::<Blocks>(id)).unwrap_or_default();
-            ui.label("meter blocks").on_hover_text(
+            let name = ui.label("meter blocks").on_hover_text(
                 "How many blocks the demo widgets' meters show; Auto grows with the widget's width",
             );
             egui::ComboBox::from_id_salt("meter_blocks")
@@ -898,7 +902,9 @@ impl Playground {
                     for b in Blocks::ALL {
                         ui.selectable_value(&mut blocks, b, b.label());
                     }
-                });
+                })
+                .response
+                .labelled_by(name.id);
             ui.data_mut(|d| d.insert_temp(id, blocks));
             ui.separator();
             let mut axes = Axes::of(ui.ctx());
@@ -1046,9 +1052,10 @@ impl Playground {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.label("Auto room")
+            let name = ui.label("Auto room")
                 .on_hover_text("The body width, in points, a frame on auto gets to choose its size from");
             ui.add(egui::Slider::new(&mut self.auto_room, 40.0..=640.0).suffix(" pt"))
+                .labelled_by(name.id)
                 .on_hover_text(
                     "Drag to watch frames on auto step between min, nom and wide; each step up needs a \
                      little more room than the step down",

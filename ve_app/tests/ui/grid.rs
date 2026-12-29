@@ -25,7 +25,7 @@ impl Widget for Note {
     fn ui(&mut self, ui: &mut Ui, _cx: &Context, _id: Id) {
         let field = ui.text_edit_singleline(&mut self.text);
         let label = format!("{} field", self.name);
-        field.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &label));
+        field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));
     }
 }
 

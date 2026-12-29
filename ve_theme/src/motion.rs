@@ -210,7 +210,7 @@ pub fn duration_in(ctx: &Context, secs: f32) -> f32 {
 }
 
 fn slow_id() -> Id {
-    Id::new("ve_theme::motion::slow")
+    Id::unique("ve_theme::motion::slow")
 }
 
 /// The slow-down in effect: 1 unless [`set_slow`] set another.
@@ -556,7 +556,7 @@ const CELLS: [&str; 4] = ["CAN", "USB", "Analog", "Logic"];
 impl MotionDemo {
     /// The section's body.
     pub fn ui(&mut self, ui: &mut Ui) {
-        use egui::{Align2, Sense, Stroke, StrokeKind, WidgetInfo, WidgetType, vec2};
+        use egui::{Align2, Role, Sense, Stroke, StrokeKind, WidgetInfo, vec2};
         let t = crate::Tokens::of_ui(ui);
         let base = t.motion;
         let m = Motion::of_ui(ui);
@@ -587,11 +587,11 @@ impl MotionDemo {
                 .on_hover_text("Turns the fade swatch and the toggle knob beside it on and off");
             let on = self.on;
             let flips = |r: Response, name: &str| {
-                r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, name));
+                r.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, on, name));
                 r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
             };
             // fade: a swatch whose fill follows the hover time.
-            let f = fade(ui, ui.id().with("motion-fade"), self.on);
+            let f = fade(ui, ui.scope_id().with("motion-fade"), self.on);
             let (rect, r) = ui.allocate_exact_size(vec2(row, row), Sense::click());
             let fill = c.surface_raised.lerp_to_gamma(c.good, f);
             let edge = |r: &Response| if r.hovered() { c.focus } else { c.line_strong };
@@ -609,7 +609,7 @@ impl MotionDemo {
             ));
             let mut flip = flips(r, "Fade swatch");
             // toggle: a knob crossing a 28 x 16 pt track over the toggle time.
-            let k = toggle(ui, ui.id().with("motion-toggle"), self.on);
+            let k = toggle(ui, ui.scope_id().with("motion-toggle"), self.on);
             let (rect, r) = ui.allocate_exact_size(vec2(28.0, 16.0), Sense::click());
             let p = ui.painter();
             p.rect(
@@ -650,7 +650,7 @@ impl MotionDemo {
             ui.allocate_exact_size(vec2(cell.x * CELLS.len() as f32, row), Sense::hover());
         let rect_of =
             |i: usize| Rect::from_min_size(strip.min + vec2(cell.x * i as f32, 0.0), cell);
-        let marker = Glide::new(ui.id().with("motion-glide"))
+        let marker = Glide::new(ui.scope_id().with("motion-glide"))
             .within(strip.min)
             .rect(ui, rect_of(self.picked));
         let p = ui.painter();
@@ -663,9 +663,9 @@ impl MotionDemo {
         p.rect_filled(marker.shrink(t.space.xs), t.radius.s, c.selection);
         for (i, name) in CELLS.into_iter().enumerate() {
             let rect = rect_of(i);
-            let r = ui.interact(rect, ui.id().with(("motion-cell", i)), Sense::click());
+            let r = ui.interact(rect, ui.scope_id().with(("motion-cell", i)), Sense::click());
             let picked = self.picked == i;
-            r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, picked, name));
+            r.widget_info(|| WidgetInfo::selected(Role::Button, true, picked, name));
             let ink = if picked || r.hovered() {
                 c.text
             } else {
@@ -859,10 +859,8 @@ mod tests {
         }
         let (on, delay) = frame_and_repaint(&ctx, 0.25, |ui| blink(ui));
         assert!(on, "on in the first half");
-        // egui starts the repaint one predicted frame (1/60 s) early, so it lands on the flip.
-        let early = 0.35 - 1.0 / 60.0;
         assert!(
-            (delay.as_secs_f64() - early).abs() < 1e-3,
+            (delay.as_secs_f64() - 0.35).abs() < 1e-3,
             "repaint at the flip, not every frame: {delay:?}"
         );
         let (on, _) = frame_and_repaint(&ctx, 0.7, |ui| blink(ui));
@@ -967,7 +965,7 @@ mod tests {
     #[test]
     fn toggle_runs_over_its_time_and_reduced_motion_jumps() {
         let ctx = Context::default();
-        let id = Id::new("t");
+        let id = Id::unique("t");
         assert_eq!(frame(&ctx, 0.0, |ui| toggle(ui, id, false)), 0.0);
         let mid = frame(&ctx, 1.0 / 60.0, |ui| toggle(ui, id, true));
         assert!(mid > 0.0 && mid < 1.0, "mid-way: {mid}");
@@ -986,7 +984,7 @@ mod tests {
     #[test]
     fn glide_starts_at_its_target_and_runs_to_a_new_one() {
         let ctx = Context::default();
-        let g = Glide::new("g");
+        let g = Glide::new(Id::unique("g"));
         let dt = 1.0 / 60.0;
         assert_eq!(frame(&ctx, 0.0, |ui| g.value(ui, 10.0)), 10.0);
         let mut v = frame(&ctx, dt, |ui| g.value(ui, 20.0));
@@ -1022,7 +1020,7 @@ mod tests {
     #[test]
     fn glide_moves_on_the_first_frame_from_where_it_was_drawn() {
         let ctx = Context::default();
-        let g = Glide::new("first");
+        let g = Glide::new(Id::unique("first"));
         assert_eq!(frame(&ctx, 0.0, |ui| g.value(ui, 10.0)), 10.0);
         let first = frame(&ctx, 1.0 / 60.0, |ui| g.value(ui, 20.0));
         assert!(
@@ -1035,7 +1033,7 @@ mod tests {
     #[test]
     fn a_slow_frame_moves_the_glide_one_capped_step() {
         let ctx = Context::default();
-        let g = Glide::new("slow");
+        let g = Glide::new(Id::unique("slow"));
         frame(&ctx, 0.0, |ui| g.value(ui, 0.0));
         let first = frame(&ctx, 1.0 / 60.0, |ui| g.value(ui, 100.0));
         let after_slow = frame(&ctx, 1.0 / 60.0 + 0.5, |ui| g.value(ui, 100.0));
@@ -1050,7 +1048,7 @@ mod tests {
     #[test]
     fn a_glide_not_drawn_last_frame_shows_its_target() {
         let ctx = Context::default();
-        let g = Glide::new("stale");
+        let g = Glide::new(Id::unique("stale"));
         frame(&ctx, 0.0, |ui| g.value(ui, 10.0));
         frame(&ctx, 1.0 / 60.0, |_| ());
         assert_eq!(frame(&ctx, 2.0 / 60.0, |ui| g.value(ui, 20.0)), 20.0);
@@ -1060,7 +1058,7 @@ mod tests {
     #[test]
     fn a_glide_within_an_origin_moves_with_it() {
         let ctx = Context::default();
-        let g = Glide::new("within");
+        let g = Glide::new(Id::unique("within"));
         let cell = Rect::from_min_size(Pos2::new(0.0, 0.0), egui::vec2(56.0, 24.0));
         let next = cell.translate(egui::vec2(56.0, 0.0));
         let at = |o: Pos2, r: Rect| r.translate(o.to_vec2());
@@ -1084,14 +1082,14 @@ mod tests {
     #[test]
     fn glide_jumps_when_asked_slowed_or_reduced() {
         let ctx = Context::default();
-        let p = Glide::new("p");
+        let p = Glide::new(Id::unique("p"));
         let a = Pos2::new(0.0, 0.0);
         let b = Pos2::new(40.0, 8.0);
         frame(&ctx, 0.0, |ui| p.pos(ui, a));
         assert_eq!(frame(&ctx, 0.0, |ui| p.jump(true).pos(ui, b)), b);
 
         set_slow(&ctx, SLOW_FACTOR);
-        let r = Glide::new("r");
+        let r = Glide::new(Id::unique("r"));
         let ra = Rect::from_min_size(Pos2::ZERO, egui::vec2(56.0, 24.0));
         let rb = ra.translate(egui::vec2(56.0, 0.0));
         frame(&ctx, 0.0, |ui| r.rect(ui, ra));

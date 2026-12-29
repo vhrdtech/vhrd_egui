@@ -2,8 +2,8 @@
 
 use egui::accesskit::Role as Reads;
 use egui::{
-    Area, Color32, Frame as Border, Order, Painter, Rect, Response, Stroke, StrokeKind, Tooltip,
-    Ui, Vec2, WidgetInfo, WidgetType,
+    Area, Color32, Frame as Border, Order, Painter, Rect, Response, Role, Stroke, StrokeKind,
+    Tooltip, Ui, Vec2, WidgetInfo,
 };
 use ve_chart::{AxisSide, Chart, Hit, Reading, Side, describe, mark_at, read};
 use ve_i18n::t;
@@ -196,7 +196,7 @@ impl ChartView {
                 .find(|n| !n.is_empty());
             named.cloned().unwrap_or_else(|| t!("chart"))
         };
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, label()));
+        response.widget_info(|| WidgetInfo::labeled(Role::Unknown, true, label()));
         ui.ctx().accesskit_node_builder(response.id, |node| {
             node.set_role(Reads::GraphicsDocument);
             node.set_label(label());

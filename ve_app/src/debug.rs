@@ -56,7 +56,7 @@ fn tree_ui(
     };
     egui::collapsing_header::CollapsingState::load_with_default_open(
         ui.ctx(),
-        ui.id().with((tile_id, "tree")),
+        ui.scope_id().with((tile_id, "tree")),
         true,
     )
     .show_header(ui, |ui| {

@@ -208,6 +208,7 @@ fn tag_field_rows_snapshot() {
         "a longer tag",
     ];
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(260.0, 160.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
@@ -221,7 +222,6 @@ fn tag_field_rows_snapshot() {
             },
             (tags(&words), 0.0),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h.run();
     let height = h.state().1;
@@ -234,6 +234,7 @@ fn tag_field_rows_snapshot() {
 #[test]
 fn tag_field_suggestions_snapshot() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(260.0, 160.0))
         .with_theme(Theme::Dark)
         .build_ui_state(
@@ -247,7 +248,6 @@ fn tag_field_suggestions_snapshot() {
             },
             tags(&["dev"]),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h.get_by_role(Role::TextInput).click();
     h.run();

@@ -31,6 +31,7 @@ fn field_harness(
     build: impl Fn(PathField<'_>) -> PathField<'_> + 'static,
 ) -> Harness<'static, Seen> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(width, 200.0))
         .build_ui_state(
             move |ui, s: &mut Seen| {
@@ -43,7 +44,6 @@ fn field_harness(
             },
             state,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }
@@ -195,6 +195,7 @@ fn snapshot(theme: Theme, ppp: f32, name: &str) {
         "Settings › Display › Colours".to_owned(),
     ];
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(300.0, 400.0))
         .with_theme(theme)
         .with_pixels_per_point(ppp)
@@ -222,7 +223,6 @@ fn snapshot(theme: Theme, ppp: f32, name: &str) {
                 .show(ui);
             assert!(r.picked.is_none(), "nothing is clicked in a snapshot");
         });
-    ve_theme::setup(&h.ctx);
     h.fit_contents();
     h.run();
     h.snapshot(name);

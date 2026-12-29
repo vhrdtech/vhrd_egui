@@ -575,7 +575,7 @@ impl<W> Dock<W> {
         let origin = ui.max_rect().min;
         let screen = ctx.content_rect();
         for (n, id) in self.ids(viewport, true).into_iter().enumerate() {
-            let window_id = Id::new(("ve_frame::window", &self.scope, id.0));
+            let window_id = Id::unique(("ve_frame::window", &self.scope, id.0));
             let Some(slot) = self.get_mut(id) else {
                 continue;
             };
@@ -883,7 +883,7 @@ fn resize_handles(ui: &mut Ui, rect: egui::Rect, id: Id, hex: bool) -> Option<eg
     for (handle, salt, axes, cursor, what) in handles {
         let r = ui.interact(handle, id.with(("resize", salt)), Sense::drag());
         r.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("resize {salt}"))
+            egui::WidgetInfo::labeled(egui::Role::Unknown, true, format!("resize {salt}"))
         });
         if r.dragged() {
             dragged = true;

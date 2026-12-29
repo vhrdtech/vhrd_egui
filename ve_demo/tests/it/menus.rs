@@ -407,7 +407,8 @@ fn popup() -> Harness<'static, Menu> {
 }
 
 fn row<S>(h: &Harness<'_, S>, name: &str) -> Rect {
-    h.get(by().role(Role::Button).label_contains(name)).rect()
+    h.get(by().role(Role::DisclosureTriangle).label_contains(name))
+        .rect()
 }
 
 /// Moves the pointer onto the row and lets it rest there. A hand moves in steps, and the first place egui hears of is
@@ -518,7 +519,7 @@ fn the_keyboard_enters_a_flyout_and_comes_back() {
 fn up_and_down_take_an_open_flyout_along() {
     let mut h = menu();
     rest_on(&mut h, "Axis");
-    h.get(by().role(Role::Button).label_contains("Axis"))
+    h.get(by().role(Role::DisclosureTriangle).label_contains("Axis"))
         .focus();
     h.run_steps(2);
     press(&mut h, Key::ArrowDown);
@@ -532,7 +533,7 @@ fn up_and_down_take_an_open_flyout_along() {
 #[test]
 fn escape_closes_the_flyout_before_the_popup() {
     let mut h = popup();
-    h.get(by().role(Role::Button).label_contains("Axis"))
+    h.get(by().role(Role::DisclosureTriangle).label_contains("Axis"))
         .focus();
     h.run_steps(2);
     press(&mut h, Key::ArrowRight);

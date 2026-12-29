@@ -92,8 +92,10 @@ impl Shot {
         for (rect, _) in &blanks {
             crop.blank(&mut image, *rect);
         }
-        let mask = self.grounds.mask(crop.grid(), self.image.size, blank);
-        for (pixel, is_blank) in image.pixels.iter_mut().zip(mask.bits()) {
+        let mask = self
+            .grounds
+            .mask(crop.grid(), self.image.resolution(), blank);
+        for (pixel, is_blank) in image.pixels_mut().iter_mut().zip(mask.bits()) {
             if *is_blank {
                 *pixel = BLANK;
             }
@@ -163,7 +165,7 @@ impl Shot {
 impl Picture {
     /// Width and height in pixels.
     pub fn size(&self) -> [usize; 2] {
-        self.image.size
+        self.image.resolution()
     }
 
     /// Where `rect`, in points of the window, is on the picture, in its pixels; `None` when it is not.
@@ -178,16 +180,16 @@ impl Picture {
     }
 
     fn pixels(&self) -> Vec2 {
-        let [w, h] = self.image.size;
+        let [w, h] = self.image.resolution();
         vec2(float(w), float(h))
     }
 
     /// Blanks everything outside the drawn shape.
     fn mask(&mut self, outline: &Outline) {
-        let [w, h] = self.image.size;
+        let [w, h] = self.image.resolution();
         let points_per = self.area.size() / self.pixels();
         let inside = outline.raster([w, h], self.area.min, points_per);
-        for (pixel, inside) in self.image.pixels.iter_mut().zip(inside) {
+        for (pixel, inside) in self.image.pixels_mut().iter_mut().zip(inside) {
             if !inside {
                 *pixel = BLANK;
             }
@@ -234,12 +236,16 @@ impl Picture {
 fn encode(image: &ColorImage) -> Result<Vec<u8>, png::EncodingError> {
     let side = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     let mut bytes = Vec::new();
-    let mut encoder = png::Encoder::new(&mut bytes, side(image.size[0]), side(image.size[1]));
+    let mut encoder = png::Encoder::new(
+        &mut bytes,
+        side(image.resolution()[0]),
+        side(image.resolution()[1]),
+    );
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header()?;
     let rgb: Vec<u8> = image
-        .pixels
+        .pixels()
         .iter()
         .flat_map(|c| [c.r(), c.g(), c.b()])
         .collect();
@@ -262,7 +268,7 @@ impl Crop {
         if !seen.is_positive() {
             return None;
         }
-        let [w, h] = shot.image.size;
+        let [w, h] = shot.image.resolution();
         let min = [
             down(seen.min.x * pixels_per_point, w),
             down(seen.min.y * pixels_per_point, h),
@@ -305,8 +311,8 @@ impl Crop {
         let rows = self.min[1]..self.min[1] + self.size[1];
         let pixels = rows
             .flat_map(|y| {
-                let from = y * image.size[0] + self.min[0];
-                image.pixels[from..from + self.size[0]].iter().copied()
+                let from = y * image.resolution()[0] + self.min[0];
+                image.pixels()[from..from + self.size[0]].iter().copied()
             })
             .collect();
         ColorImage::new(self.size, pixels)
@@ -323,17 +329,17 @@ impl Crop {
         let columns = side(0, rect.min.x, rect.max.x);
         for y in side(1, rect.min.y, rect.max.y) {
             let row = y * self.size[0];
-            image.pixels[row + columns.start..row + columns.end].fill(BLANK);
+            image.pixels_mut()[row + columns.start..row + columns.end].fill(BLANK);
         }
     }
 }
 
 /// `image` scaled down, each pixel the mean of those it stands for.
 fn shrink(image: &ColorImage, scale: f32) -> ColorImage {
-    let [w, h] = image.size;
+    let [w, h] = image.resolution();
     let side = |n: usize| down((float(n) * scale).round(), n).max(1);
     let size = [side(w), side(h)];
-    if size == image.size {
+    if size == image.resolution() {
         return image.clone();
     }
     let span = |i: usize, to: usize, from: usize| {
@@ -347,7 +353,7 @@ fn shrink(image: &ColorImage, scale: f32) -> ColorImage {
             let columns = span(x, size[0], w);
             let mut sum = [0_usize; 3];
             for row in rows.clone() {
-                for c in &image.pixels[row * w + columns.start..row * w + columns.end] {
+                for c in &image.pixels()[row * w + columns.start..row * w + columns.end] {
                     sum[0] += usize::from(c.r());
                     sum[1] += usize::from(c.g());
                     sum[2] += usize::from(c.b());

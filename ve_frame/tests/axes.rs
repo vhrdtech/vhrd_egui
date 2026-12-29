@@ -329,6 +329,7 @@ fn reach_the_far_corner(h: &mut Harness<'_, One>) {
     );
     h.hover_at(body.center());
     h.event(egui::Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
         unit: egui::MouseWheelUnit::Point,
         delta: vec2(-1000.0, -1000.0),
         phase: egui::TouchPhase::Move,
@@ -467,6 +468,7 @@ fn switch_pair_snapshot(theme: Theme, name: &str, hover: Option<&str>) {
         })
         .collect();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(300.0, 200.0))
         .with_pixels_per_point(3.0)
         .with_theme(theme)
@@ -493,7 +495,6 @@ fn switch_pair_snapshot(theme: Theme, name: &str, hover: Option<&str>) {
                 });
             }
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     if let Some(label) = hover {
         let at = h.get_by_label(label).rect().right_bottom() - vec2(1.0, 1.0);
@@ -525,6 +526,7 @@ fn header_icons_line_up_with_the_title_text() {
     for ppp in [1.0, 1.5] {
         let mut frame = FrameState::default();
         let mut h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
             .with_size(vec2(520.0, 260.0))
             .with_pixels_per_point(ppp)
             .build_ui(move |ui| {
@@ -541,13 +543,15 @@ fn header_icons_line_up_with_the_title_text() {
                         .show(ui, &mut frame, |ui, _| {
                             ui.allocate_exact_size(vec2(900.0, 40.0), egui::Sense::hover());
                         });
-                    ui.data_mut(|d| d.insert_temp(egui::Id::new("line"), frame.header_line()));
+                    ui.data_mut(|d| d.insert_temp(egui::Id::unique("line"), frame.header_line()));
                     let _ = r;
                 });
             });
-        ve_theme::setup(&h.ctx);
         h.run();
-        let line: Option<f32> = h.ctx.data(|d| d.get_temp(egui::Id::new("line"))).flatten();
+        let line: Option<f32> = h
+            .ctx
+            .data(|d| d.get_temp(egui::Id::unique("line")))
+            .flatten();
         let line = line.expect("a header line");
         for label in [
             "status: ok",
@@ -571,6 +575,7 @@ fn header_icons_line_up_with_the_title_text() {
 fn info_tip_snapshot(theme: Theme, name: &str) {
     let mut frame = FrameState::default();
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(380.0, 230.0))
         .with_pixels_per_point(2.0)
         .with_theme(theme)
@@ -596,7 +601,6 @@ fn info_tip_snapshot(theme: Theme, name: &str) {
                     .show(ui, &mut frame, |_, _| {});
             });
         });
-    ve_theme::setup(&h.ctx);
     h.run();
     let at = h.get_by_label("info").rect().center();
     h.hover_at(at);

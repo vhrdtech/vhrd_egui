@@ -266,7 +266,7 @@ fn draw(ctx: &Context, actions: &mut Actions, frame: Frame) -> Vec<Event> {
         seen.extend(ui.input(|i| i.events.clone()));
         screen(ui, frame.is_declared);
         if frame.is_covered {
-            egui::Modal::new(Id::new("dialog")).show(ui.ctx(), |ui| ui.label("Quit?"));
+            egui::Modal::new(Id::unique("dialog")).show(ui.ctx(), |ui| ui.label("Quit?"));
         }
     });
     out.drop_without_applying_deltas();
@@ -275,7 +275,7 @@ fn draw(ctx: &Context, actions: &mut Actions, frame: Frame) -> Vec<Event> {
 
 fn screen(ui: &mut Ui, is_declared: bool) {
     let (rect, _) = ui.allocate_exact_size(vec2(50.0, 50.0), Sense::hover());
-    let id = Id::new(("screen", ui.ctx().viewport_id()));
+    let id = Id::unique(("screen", ui.ctx().viewport_id()));
     let response = ui.interact(rect, id, Sense::click());
     if is_declared {
         GRAB.declare(&response);
@@ -314,7 +314,7 @@ fn an_open_popup_or_dialog_ends_the_grab() {
         ..PLAIN
     };
     draw(&ctx, &mut actions, PLAIN);
-    Popup::open_id(&ctx, Id::new("menu"));
+    Popup::open_id(&ctx, Id::unique("menu"));
     draw(&ctx, &mut actions, keys());
     assert_eq!(fired_ids(&mut actions), ["a.open"]);
     // Nobody draws the popup, so it is gone.

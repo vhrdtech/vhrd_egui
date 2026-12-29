@@ -35,7 +35,7 @@ impl SteadyColumn {
     /// ui, outside the per-row `horizontal`s).
     pub fn new(ui: &Ui, id_salt: impl AsIdSalt) -> Self {
         Self {
-            id: ui.id().with("ve_dash::SteadyColumn").with(id_salt),
+            id: ui.scope_id().with("ve_dash::SteadyColumn").with(id_salt),
             max: f32::INFINITY,
         }
     }

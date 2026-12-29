@@ -23,6 +23,7 @@ struct State {
 /// Two confirm buttons in one `Ui`, one per role, told apart by their salt.
 fn harness(theme: Theme) -> Harness<'static, State> {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(720.0, 90.0))
         .with_theme(theme)
         .build_ui_state(
@@ -45,7 +46,6 @@ fn harness(theme: Theme) -> Harness<'static, State> {
             },
             State::default(),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }

@@ -69,6 +69,7 @@ fn point(h: &mut Shows, at: Pos2) {
 fn wheel(h: &mut Shows, turn: Vec2, held: Modifiers) {
     h.event_modifiers(
         Event::MouseWheel {
+            source: egui::MouseWheelSource::Wheel,
             unit: egui::MouseWheelUnit::Point,
             delta: turn,
             modifiers: held,

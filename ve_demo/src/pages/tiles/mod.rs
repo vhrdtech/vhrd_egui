@@ -173,6 +173,7 @@ impl Widget for Load {
         };
         let slider = |ui: &mut Ui, load: &mut f32| {
             ui.add(egui::Slider::new(load, 0.0..=1.0).show_value(false))
+                .accessible_name("Load")
                 .on_hover_text("Set the load");
         };
         match size {
@@ -290,6 +291,7 @@ impl Widget for Wave {
         ui.add(Sparkline::new(&values).size(egui::vec2(ui.available_width(), tall)));
         if size != Size::Min {
             ui.add(egui::Slider::new(&mut self.hz, 0.1..=2.0).suffix(" Hz"))
+                .accessible_name("Frequency")
                 .on_hover_text("The wave's frequency");
         }
         self.rate.ui(ui);

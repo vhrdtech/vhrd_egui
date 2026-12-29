@@ -9,9 +9,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use eframe::egui_wgpu::capture::CaptureSender;
 use eframe::wgpu;
-use egui::{Color32, ColorImage, Context, UserData, ViewportId};
+use egui::{Color32, ColorImage, Context, ScreenshotCallback};
 
 /// The most frames on their way at once.
 pub(super) const RING_FRAMES_MAX: usize = 4;
@@ -102,7 +101,7 @@ impl Layout {
 struct Flying {
     buffer: wgpu::Buffer,
     layout: Layout,
-    asked: Vec<UserData>,
+    asked: Vec<ScreenshotCallback>,
 }
 
 enum Told {
@@ -122,7 +121,7 @@ pub(super) struct Ring {
 }
 
 impl Ring {
-    /// For a window that is drawn on textures like `like`; its frames go to `out`, and each asks `ctx` for a pass.
+    /// For a window that is drawn on textures like `like`; each frame it read asks `ctx` for a pass.
     ///
     /// # Errors
     ///
@@ -131,7 +130,6 @@ impl Ring {
         device: &wgpu::Device,
         like: &wgpu::Texture,
         ctx: Context,
-        out: CaptureSender,
     ) -> Result<Self, String> {
         let format = like.format();
         let order = Order::of(format)
@@ -143,7 +141,6 @@ impl Ring {
             device: device.clone(),
             shelves: shelves.clone(),
             ctx,
-            out,
         };
         std::thread::Builder::new()
             .name("window-frames".to_owned())
@@ -219,7 +216,7 @@ impl Ring {
     }
 
     /// Has `buffer` read for those who `asked`. Call it once the copy into it is submitted.
-    pub(super) fn read(&self, buffer: wgpu::Buffer, asked: Vec<UserData>) {
+    pub(super) fn read(&self, buffer: wgpu::Buffer, asked: Vec<ScreenshotCallback>) {
         let frame = Flying {
             buffer: buffer.clone(),
             layout: self.layout,
@@ -254,7 +251,6 @@ struct Reader {
     device: wgpu::Device,
     shelves: Shelves,
     ctx: Context,
-    out: CaptureSender,
 }
 
 impl Reader {
@@ -312,8 +308,12 @@ impl Reader {
         shelf.free.extend(free);
         drop(shelf);
         match image {
-            // without a receiver the window is gone
-            Ok(image) => drop(self.out.send((ViewportId::ROOT, asked, image))),
+            Ok(image) => {
+                let image = Arc::new(image);
+                for one in asked {
+                    one.complete(Arc::clone(&image));
+                }
+            }
             Err(error) => log::error!("a picture of a window was not read: {error}"),
         }
         // also after a failure: those that waited for a buffer have one now
@@ -324,20 +324,23 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
-
-    use eframe::egui_wgpu::capture::{CaptureReceiver, capture_channel};
+    use std::sync::mpsc::{Sender, channel};
 
     use super::*;
 
     /// Far more than a frame takes, for a thread that hangs.
     const HANGS: Duration = Duration::from_secs(60);
 
+    /// A picture and what it was asked for as.
+    type Named = (&'static str, Arc<ColorImage>);
+
     struct Window {
         device: wgpu::Device,
         queue: wgpu::Queue,
         surface: wgpu::Texture,
         ring: Ring,
-        came: CaptureReceiver,
+        send: Sender<Named>,
+        came: Receiver<Named>,
         ctx: Context,
     }
 
@@ -372,13 +375,14 @@ mod tests {
                 pollster::block_on(adapter.request_device(&Default::default())).expect("a device");
             let surface = surface(&device, size, format);
             let ctx = Context::default();
-            let (send, came) = capture_channel();
-            let ring = Ring::new(&device, &surface, ctx.clone(), send).expect("a ring");
+            let (send, came) = channel();
+            let ring = Ring::new(&device, &surface, ctx.clone()).expect("a ring");
             Self {
                 device,
                 queue,
                 surface,
                 ring,
+                send,
                 came,
                 ctx,
             }
@@ -428,7 +432,9 @@ mod tests {
             self.ring
                 .copy(&self.device, &mut encoder, &buffer, &self.surface);
             self.queue.submit([encoder.finish()]);
-            self.ring.read(buffer, vec![UserData::new(name)]);
+            let send = self.send.clone();
+            let asked = ScreenshotCallback::new(move |image| drop(send.send((name, image))));
+            self.ring.read(buffer, vec![asked]);
         }
 
         fn buffer(&self) -> Option<wgpu::Buffer> {
@@ -437,14 +443,10 @@ mod tests {
 
         /// The next picture, after a check that it shows `left` and blue.
         fn check(&self, left: [u8; 3], size: [usize; 2], name: &str) {
-            let (_, asked, image) = self.came.recv_timeout(HANGS).expect("a picture");
-            let asked: Vec<_> = asked.iter().filter_map(|a| a.data.as_ref()).collect();
-            let [one] = asked.as_slice() else {
-                panic!("{} asked", asked.len())
-            };
-            assert_eq!(one.downcast_ref::<&str>(), Some(&name));
-            assert_eq!(image.size, size);
-            for (at, pixel) in image.pixels.iter().enumerate() {
+            let (asked, image) = self.came.recv_timeout(HANGS).expect("a picture");
+            assert_eq!(asked, name);
+            assert_eq!(image.resolution(), size);
+            for (at, pixel) in image.pixels().iter().enumerate() {
                 let [r, g, b] = if at % size[0] < size[0] / 2 {
                     left
                 } else {

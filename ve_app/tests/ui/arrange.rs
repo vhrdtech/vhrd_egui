@@ -160,7 +160,7 @@ fn a_mixed_split_cut_to_one_owner_comes_back_as_a_tab_of_its_own() {
 fn two_arrangements_with_the_same_numbers_do_not_collide() {
     let in_window = || {
         let mut h = crate::harness(crate::options());
-        crate::pick(&mut h, &["Send to OS window ⏵", "New window"]);
+        crate::pick(&mut h, &["Send to OS window", "New window"]);
         h
     };
     let a = in_window()

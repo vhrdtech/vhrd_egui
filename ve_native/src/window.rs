@@ -27,7 +27,7 @@ struct Told {
 }
 
 fn key() -> Id {
-    Id::new("ve_native::told")
+    Id::unique("ve_native::told")
 }
 
 fn told<R>(ctx: &Context, read: impl FnOnce(&mut Told) -> R) -> Option<R> {

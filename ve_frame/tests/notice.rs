@@ -110,6 +110,7 @@ fn scrolled_into_view_it_is_seen_and_stays_quiet_when_scrolled_away() {
     h.hover_at(egui::pos2(200.0, 150.0));
     for _ in 0..12 {
         h.event(egui::Event::MouseWheel {
+            source: egui::MouseWheelSource::Wheel,
             unit: egui::MouseWheelUnit::Point,
             delta: vec2(0.0, -100.0),
             modifiers: egui::Modifiers::NONE,
@@ -121,6 +122,7 @@ fn scrolled_into_view_it_is_seen_and_stays_quiet_when_scrolled_away() {
     assert!(noticed(&h).is_empty());
     for _ in 0..12 {
         h.event(egui::Event::MouseWheel {
+            source: egui::MouseWheelSource::Wheel,
             unit: egui::MouseWheelUnit::Point,
             delta: vec2(0.0, 100.0),
             modifiers: egui::Modifiers::NONE,

@@ -12,6 +12,7 @@ use ve_theme::paint;
 
 fn paint_snapshot(theme: Theme, ppp: f32, name: &str) -> SnapshotResults {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(600.0, 80.0))
         .with_pixels_per_point(ppp)
         .with_theme(theme)
@@ -20,7 +21,6 @@ fn paint_snapshot(theme: Theme, ppp: f32, name: &str) -> SnapshotResults {
             ui.painter().rect_filled(ui.ctx().viewport_rect(), 0.0, bg);
             paint::demo(ui);
         });
-    ve_theme::setup(&h.ctx);
     h.fit_contents();
     h.run();
     h.snapshot(name);
@@ -48,10 +48,10 @@ fn every_sample_has_a_caption_and_a_tooltip() {
     ];
     for (caption, tip) in cases {
         let mut h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
             // Narrow enough that the row wraps: a wrapped sample must stay on screen.
             .with_size(vec2(360.0, 160.0))
             .build_ui(paint::demo);
-        ve_theme::setup(&h.ctx);
         h.run();
         h.get_by_label(caption).hover();
         for _ in 0..8 {

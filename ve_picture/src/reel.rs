@@ -1,6 +1,6 @@
 //! A reel: every frame a window draws, for a film of it.
 //!
-//! The backend answers a frame with an event, and the event makes the window draw again. So a window at rest would be
+//! A picture that comes makes the window draw again, for the pass that takes it. So a window at rest would be
 //! filmed for ever, each picture the cause of the next. A reel therefore compares: once two pictures in a row are
 //! the same, a pass that brings a picture is not filmed, and one second later the reel looks again. A pass that
 //! brings none was drawn for another reason and is filmed at once.
@@ -12,10 +12,10 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use egui::{ColorImage, Context, Event, RawInput, UserData, ViewportCommand, ViewportId};
+use egui::{ColorImage, Context, ViewportCommand, ViewportId};
 
 use crate::blank::Sheet;
-use crate::camera::with_camera;
+use crate::camera::{Came as Pictures, For, with_camera};
 use crate::shot::{Leaf, Seen};
 use crate::{PictureError, Shot, WAIT_SECS};
 
@@ -45,7 +45,7 @@ pub struct ReelFrame {
 
 /// What a screenshot of a reel carries, to know it again.
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct FrameOf {
+pub(crate) struct FrameOf {
     reel: Reel,
     number: u64,
 }
@@ -202,35 +202,25 @@ impl Reels {
         self.running.iter().any(|r| r.window == window)
     }
 
-    /// Takes the pictures of reels out of the `input` of a pass.
-    pub(crate) fn take_pictures(&mut self, input: &mut RawInput) {
-        for running in &mut self.running {
-            if running.window == input.viewport_id {
-                running.is_answer = false;
-            }
+    /// A pass of `window` begins.
+    pub(crate) fn begin(&mut self, window: ViewportId) {
+        for running in self.running.iter_mut().filter(|r| r.window == window) {
+            running.is_answer = false;
         }
-        input.events.retain(|event| {
-            let Event::Screenshot {
-                user_data, image, ..
-            } = event
-            else {
-                return true;
-            };
-            let data = user_data.data.as_ref();
-            let Some(of) = data.and_then(|d| d.downcast_ref::<FrameOf>()) else {
-                return true;
-            };
-            if let Some(running) = self.of(of.reel) {
-                running.take(of.number, image);
-            }
-            false
-        });
+    }
+
+    /// Takes a picture that came.
+    pub(crate) fn take(&mut self, of: FrameOf, image: &Arc<ColorImage>) {
+        if let Some(running) = self.of(of.reel) {
+            running.take(of.number, image);
+        }
     }
 
     /// Adds the widgets of a pass of `window` at `now` to its frames, and gives what to ask the backend for.
     pub(crate) fn pass(
         &mut self,
         ctx: &Context,
+        pictures: &Pictures,
         window: ViewportId,
         now: f64,
         leaf: &Arc<Leaf>,
@@ -238,7 +228,7 @@ impl Reels {
     ) -> Vec<ViewportCommand> {
         let mut asked = Vec::new();
         for running in self.running.iter_mut().filter(|r| r.window == window) {
-            asked.extend(running.film(ctx, now));
+            asked.extend(running.film(ctx, pictures, now));
             for frame in &mut running.flying {
                 frame.seen.add(leaf, ground.cloned());
             }
@@ -249,7 +239,7 @@ impl Reels {
 
 impl Running {
     /// Whether this pass is filmed, and with it what to ask the backend for.
-    fn film(&mut self, ctx: &Context, now: f64) -> Option<ViewportCommand> {
+    fn film(&mut self, ctx: &Context, pictures: &Pictures, now: f64) -> Option<ViewportCommand> {
         // the backend lost those, as when the window was hidden
         self.flying.retain(|frame| now - frame.at <= WAIT_SECS);
         if !self.is_answer {
@@ -286,7 +276,7 @@ impl Running {
             reel: self.reel,
             number: self.number,
         };
-        Some(ViewportCommand::Screenshot(UserData::new(of)))
+        Some(pictures.ask(ctx, self.window, For::Reel(of)))
     }
 
     /// Takes the pixels of frame `number`.

@@ -23,11 +23,12 @@ fn alone<W: Widget + 'static>(mut widget: W, dt_s: f32) -> Harness<'static, W> {
     let cx = Context::new(Box::new(()));
     widget.init(&cx);
     Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(400.0, 400.0))
         .with_step_dt(dt_s)
         .build_ui_state(
             move |ui, w: &mut W| {
-                w.ui_sized(ui, &cx, Id::new("widget"), Size::Nom, Height::Nom);
+                w.ui_sized(ui, &cx, Id::unique("widget"), Size::Nom, Height::Nom);
             },
             widget,
         )

@@ -433,7 +433,7 @@ mod tests {
         // Any font egui can read stands for the system's.
         let bytes = ctx.fonts(|fonts| {
             let mut data = fonts.definitions().font_data.values();
-            data.next().map(|data| data.font.to_vec())
+            data.next().map(|data| (*data.font).as_ref().to_vec())
         });
         let bytes: &'static [u8] = Vec::leak(bytes.expect("the theme has a font"));
         assert!(asks_for_a_frame(&ctx, |ctx| install(ctx, bytes)));

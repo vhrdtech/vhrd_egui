@@ -1,9 +1,7 @@
 //! The side panel's gallery page: the tracks tree of frame B2 linked to a view beside it, the row states
 //! panel on the right, and every panel setting above them.
 
-use egui::{
-    Align, Frame, Id, Rect, Sense, Theme, Ui, UiBuilder, WidgetInfo, WidgetType, pos2, vec2,
-};
+use egui::{Align, Frame, Id, Rect, Role, Sense, Theme, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
 use super::paint::{fill, snap, snap_pos};
 use super::{
@@ -387,9 +385,7 @@ impl PanelGallery {
                         t.colors.cat[1].lerp_to_gamma(t.colors.bg, 0.4),
                     );
                     let name = format!("view: {}", tr.label);
-                    r.widget_info(|| {
-                        WidgetInfo::selected(WidgetType::Button, true, selected, &name)
-                    });
+                    r.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, &name));
                     if r.clicked() {
                         self.selected = tr.key;
                         self.link.reveal_in_tree(tr.key);
@@ -412,7 +408,7 @@ impl PanelGallery {
 
 /// Whether the view's follow target changed since it last scrolled to it.
 fn changed(ui: &Ui, key: &'static str) -> bool {
-    let id = Id::new("ve_theme::panel gallery followed");
+    let id = Id::unique("ve_theme::panel gallery followed");
     let new = ui.data(|d| d.get_temp::<&'static str>(id)) != Some(key);
     ui.data_mut(|d| d.insert_temp(id, key));
     new

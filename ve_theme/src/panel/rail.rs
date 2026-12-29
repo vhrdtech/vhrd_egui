@@ -2,7 +2,7 @@
 //! each with its light, its unread count and a hover card. Tool panels sit in a group at its foot, drawn
 //! pressed while open (CHR-37).
 
-use egui::{CursorIcon, Id, Rect, Response, Sense, Ui, Vec2, WidgetInfo, WidgetType, pos2, vec2};
+use egui::{CursorIcon, Id, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo, pos2, vec2};
 
 use super::glide;
 use super::model::Icon;
@@ -56,7 +56,7 @@ pub(crate) fn items(
         paint_item(ui, t, lights, item, (row, rect), &r);
         let name = item.name.to_owned();
         let on = item.active || item.pressed;
-        r.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, on, &name));
+        r.widget_info(|| WidgetInfo::selected(Role::Button, true, on, &name));
         let r = r.on_hover_cursor(CursorIcon::PointingHand);
         let r = card(item).show(r);
         if r.clicked() {

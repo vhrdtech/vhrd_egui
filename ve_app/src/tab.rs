@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align, Color32, CursorIcon, Galley, Id, Layout, Rect, Response, Sense, Stroke, Ui, UiBuilder,
-    Vec2, WidgetInfo, WidgetType, pos2, vec2,
+    Align, Color32, CursorIcon, Galley, Id, Layout, Rect, Response, Role, Sense, Stroke, Ui,
+    UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 use ve_dash::{Status, Theme};
 use ve_frame::{TitleIcon, header_fill, header_led, title_font};
@@ -120,9 +120,8 @@ pub(crate) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Drawn {
         response = response.on_hover_cursor(CursorIcon::Grab);
     }
     let title = tab.title.to_owned();
-    response.widget_info(|| {
-        WidgetInfo::selected(WidgetType::Button, ui.is_enabled(), tab.active, &title)
-    });
+    response
+        .widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), tab.active, &title));
     let mut close = tab.closable && response.clicked_by(egui::PointerButton::Middle);
     let mut on_part = false;
     if !ui.is_rect_visible(rect) || tab.dragged {
@@ -173,7 +172,7 @@ pub(crate) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Drawn {
             .interact(at, id.with("close"), Sense::click())
             .on_hover_cursor(CursorIcon::PointingHand)
             .on_hover_text("Close");
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), "Close"));
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), "Close"));
         if r.hovered() {
             ui.painter().rect_filled(at, t.radius.s, t.colors.hover);
         }

@@ -3,8 +3,8 @@
 use egui::emath::GuiRounding as _;
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align2, Color32, CornerRadius, FontId, Galley, Painter, Pos2, Rect, Response, Sense, Ui, Vec2,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Align2, Color32, CornerRadius, FontId, Galley, Painter, Pos2, Rect, Response, Role, Sense, Ui,
+    Vec2, WidgetInfo, pos2, vec2,
 };
 use std::sync::Arc;
 
@@ -165,7 +165,7 @@ pub(crate) fn bar_button(ui: &mut Ui, t: &Tokens, glyph: &str, tip: Tip<'_>) -> 
             focus_ring(p, t, rect);
         }
     }
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tip.name()));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, true, tip.name()));
     tip.show(r)
 }
 

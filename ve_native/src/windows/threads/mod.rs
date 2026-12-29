@@ -135,6 +135,9 @@ struct Handler {
     store: Option<store::Store>,
     #[cfg(feature = "persistence")]
     persist_window: bool,
+    /// Where the main window was, until it is made.
+    #[cfg(feature = "persistence")]
+    place: Option<egui_winit::WindowSettings>,
     running: HashMap<WindowId, Running>,
     /// The main window has closed: when the others have to be gone.
     quit: Option<Instant>,
@@ -196,6 +199,8 @@ pub(super) fn run(app_name: &str, mut options: NativeOptions, make: MakeMain) ->
             store: store::Store::open(&app_id, options.persistence_path.take()),
             #[cfg(feature = "persistence")]
             persist_window: options.persist_window,
+            #[cfg(feature = "persistence")]
+            place: None,
             app_id,
             proxy,
             graphics: Arc::new(graphics),
@@ -229,11 +234,9 @@ impl Handler {
             if let Some(memory) = eframe::get_value(store, window::EGUI_MEMORY) {
                 start.ctx.memory_mut(|m| *m = memory);
             }
-            let saved: Option<egui_winit::WindowSettings> =
-                eframe::get_value(store, window::WINDOW).filter(|_| self.persist_window);
-            if let Some(saved) = saved {
-                builder =
-                    saved.initialize_viewport_builder(start.ctx.zoom_factor(), event_loop, builder);
+            self.place = eframe::get_value(store, window::WINDOW).filter(|_| self.persist_window);
+            if let Some(place) = &self.place {
+                builder = place.initialize_viewport_builder(start.ctx.zoom_factor(), builder);
             }
         }
         self.create(
@@ -262,6 +265,12 @@ impl Handler {
             builder = builder.with_app_id(self.app_id.clone());
         }
         let window = Arc::new(egui_winit::create_window(&ctx, event_loop, &builder)?);
+        #[cfg(feature = "persistence")]
+        let place = self.place.take_if(|_| key == WindowKey::MAIN);
+        #[cfg(feature = "persistence")]
+        if let Some(place) = &place {
+            place.initialize_window(&window);
+        }
         let id = window.id();
         #[cfg_attr(not(feature = "accesskit"), expect(unused_mut))]
         let mut input = egui_winit::State::new(
@@ -288,6 +297,8 @@ impl Handler {
             store: self.store.clone(),
             #[cfg(feature = "persistence")]
             persist_window: self.persist_window,
+            #[cfg(feature = "persistence")]
+            place,
         };
         let ended = Ended {
             proxy: self.proxy.clone(),

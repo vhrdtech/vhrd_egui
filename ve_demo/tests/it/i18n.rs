@@ -9,6 +9,8 @@ use ve_demo::pages::i18n::Page;
 
 fn page() -> Harness<'static, Page> {
     let mut h = Harness::builder()
+        // The pseudo-language has letters that no bundled font has.
+        .allow_missing_glyphs()
         .with_size(vec2(900.0, 500.0))
         .build_ui_state(|ui, page: &mut Page| page.ui(ui), Page::default());
     h.run_steps(2);

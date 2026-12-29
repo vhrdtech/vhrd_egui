@@ -192,7 +192,7 @@ impl Frame<'_> {
 impl ChartView {
     /// A view called `id`, which is its own among the widgets around it.
     pub fn new(id: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        let id = Id::new(id);
+        let id = Id::unique(id);
         Self {
             salt: id,
             id,

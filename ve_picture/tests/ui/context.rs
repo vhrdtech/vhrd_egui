@@ -55,7 +55,7 @@ impl App {
             Some(Told::new("note", "Note"))
         });
         if self.is_over {
-            egui::Area::new(Id::new("over"))
+            egui::Area::new(Id::unique("over"))
                 .fixed_pos(note().min - vec2(10.0, 10.0))
                 .constrain(false)
                 .fade_in(false)
@@ -202,7 +202,7 @@ fn a_pass_that_is_thrown_away_does_not_answer_twice() {
 #[test]
 fn a_window_that_draws_nothing_is_late_and_questions_are_few() {
     let mut h = app(App::default());
-    let hidden = ViewportId(Id::new("hidden"));
+    let hidden = ViewportId(Id::unique("hidden"));
     let ask = |h: &Harness<'_, App>| ask_about(&h.ctx, hidden, Region::rect(table()));
     let first = ask(&h).expect("room");
     for _ in 1..ASKED_MAX {

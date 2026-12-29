@@ -21,7 +21,7 @@ pub fn steady_width<R>(
     id_salt: impl AsIdSalt,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> InnerResponse<R> {
-    let id = ui.id().with("ve_dash::steady_width").with(id_salt);
+    let id = ui.scope_id().with("ve_dash::steady_width").with(id_salt);
     let widest = remembered(ui, id);
     // The inner scope measures what the content needs, the outer one adds the learned room.
     let mut need = 0.0;
@@ -83,7 +83,7 @@ impl Learned {
 
 /// Where the generation of the learned widths is kept.
 fn generation_id() -> Id {
-    Id::new("ve_dash::steady_generation")
+    Id::unique("ve_dash::steady_generation")
 }
 
 /// The current generation: bumped by [`reset_steady`], mixed into every key so older widths are not found.
@@ -147,7 +147,7 @@ pub(crate) fn remember(ui: &Ui, id: Id, width: f32) {
 /// let w = steady_of(ui, "phase", ui.painter().layout_no_wrap(text, font, color).size().x);
 /// ```
 pub fn steady_of(ui: &Ui, id_salt: impl AsIdSalt, measured: f32) -> f32 {
-    let id = ui.id().with("ve_dash::steady_of").with(id_salt);
+    let id = ui.scope_id().with("ve_dash::steady_of").with(id_salt);
     remember(ui, id, measured);
     remembered(ui, id)
 }

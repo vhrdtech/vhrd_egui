@@ -16,7 +16,7 @@ use ve_gpu::GrowBuffer;
 
 use crate::scene::Scene;
 
-/// The colour format of the target: egui's own, gamma-encoded bytes sampled as is (egui 0.36 textures are not
+/// The colour format of the target: egui's own, gamma-encoded bytes sampled as is (egui 0.38 textures are not
 /// sRGB-aware). The shader shades in linear light and encodes at the end; the MSAA resolve averages encoded values,
 /// as egui's own blending does.
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;

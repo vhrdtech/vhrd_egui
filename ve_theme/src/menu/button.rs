@@ -1,8 +1,6 @@
 //! [`IconButton`] and [`LinkButton`]: the panel's own small tools.
 
-use egui::{
-    CornerRadius, Rect, Response, Sense, Ui, Vec2, Widget, WidgetInfo, WidgetType, pos2, vec2,
-};
+use egui::{CornerRadius, Rect, Response, Role, Sense, Ui, Vec2, Widget, WidgetInfo, pos2, vec2};
 
 use super::look::Look;
 use super::picture::Picture;
@@ -73,8 +71,8 @@ impl Widget for IconButton {
 /// A button for assistive tools: with a state when it holds one.
 fn toggle_info(on: Option<bool>, enabled: bool, name: &str) -> WidgetInfo {
     match on {
-        Some(on) => WidgetInfo::selected(WidgetType::Button, enabled, on, name),
-        None => WidgetInfo::labeled(WidgetType::Button, enabled, name),
+        Some(on) => WidgetInfo::selected(Role::Button, enabled, on, name),
+        None => WidgetInfo::labeled(Role::Button, enabled, name),
     }
 }
 

@@ -209,21 +209,25 @@ impl Page {
         egui::Grid::new("calls-controls")
             .num_columns(2)
             .show(ui, |ui| {
-                ui.label(t!("calls-answer-after"))
+                let name = ui
+                    .label(t!("calls-answer-after"))
                     .on_hover_text(t!("calls-answer-after.tooltip"));
                 let mut seconds = self.behaviour.answer_after.as_secs_f64();
                 let max = ANSWER_AFTER_MAX.as_secs_f64();
                 if ui
                     .add(egui::Slider::new(&mut seconds, 0.0..=max).suffix(" s"))
+                    .labelled_by(name.id)
                     .changed()
                 {
                     self.behaviour.answer_after = Duration::try_from_secs_f64(seconds)
                         .map_or(ANSWER_AFTER_MAX, |d| d.min(ANSWER_AFTER_MAX));
                 }
                 ui.end_row();
-                ui.label(t!("calls-busy-tries"))
+                let name = ui
+                    .label(t!("calls-busy-tries"))
                     .on_hover_text(t!("calls-busy-tries.tooltip"));
-                ui.add(egui::Slider::new(&mut self.behaviour.busy_tries, 0..=6));
+                ui.add(egui::Slider::new(&mut self.behaviour.busy_tries, 0..=6))
+                    .labelled_by(name.id);
                 ui.end_row();
             });
         ui.switch(&mut self.behaviour.refuse, t!("calls-refuse"))

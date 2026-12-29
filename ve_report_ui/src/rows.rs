@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use egui::text::{LayoutJob, TextFormat};
-use egui::{Color32, FontId, Galley, Rect, Sense, Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2};
+use egui::{Color32, FontId, Galley, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 use ve_i18n::t;
 use ve_report::{Field, visible_line, visible_text};
 use ve_theme::{Tip, Tokens, shows_focus};
@@ -176,7 +176,7 @@ impl Rows {
             Click::Nothing => Sense::hover(),
             Click::TakesOut => Sense::click(),
         };
-        let response = ui.interact(rect, ui.id().with(("row", index)), sense);
+        let response = ui.interact(rect, ui.scope_id().with(("row", index)), sense);
         if response.clicked() {
             row.is_out = !row.is_out;
         }
@@ -202,11 +202,12 @@ impl Rows {
         let is_out = row.is_out;
         let enabled = ui.is_enabled();
         match click {
-            Click::Nothing => response
-                .widget_info(|| WidgetInfo::labeled(WidgetType::Label, enabled, name.as_str())),
+            Click::Nothing => {
+                response.widget_info(|| WidgetInfo::labeled(Role::Label, enabled, name.as_str()))
+            }
             Click::TakesOut => {
                 response.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::Checkbox, enabled, !is_out, name.as_str())
+                    WidgetInfo::selected(Role::CheckBox, enabled, !is_out, name.as_str())
                 });
                 let (title, does) = if is_out {
                     (t!("line-out"), t!("line-out.tooltip"))

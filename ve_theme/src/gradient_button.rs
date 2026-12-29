@@ -2,8 +2,8 @@
 //! gradient from `primary` to `primary_2`.
 
 use egui::{
-    Color32, CornerRadius, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
-    Widget, WidgetInfo, WidgetText, WidgetType, pos2,
+    Color32, CornerRadius, Pos2, Rect, Response, Role, Sense, Shape, Stroke, StrokeKind, TextStyle,
+    Ui, Widget, WidgetInfo, WidgetText, pos2,
 };
 
 use crate::Tokens;
@@ -90,8 +90,7 @@ impl Widget for GradientButton {
             Sense::hover()
         };
         let (rect, response) = ui.allocate_exact_size(size, sense);
-        response
-            .widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, self.text.clone()));
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, self.text.clone()));
         let on = enabled && (response.hovered() || response.has_focus());
         let p =
             Glide::new(response.id.with("gradient_button")).value(ui, if on { 1.0 } else { 0.0 });

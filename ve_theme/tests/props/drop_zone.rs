@@ -42,6 +42,7 @@ fn harness(
 ) -> Harness<'static, Seen> {
     let build: Build = Box::new(build);
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(320.0, 160.0))
         .build_ui_state(
             move |ui, s: &mut Seen| {
@@ -55,7 +56,6 @@ fn harness(
             },
             Seen::default(),
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }
@@ -160,6 +160,7 @@ fn hovering_files_light_the_box() {
 
 fn snapshot(theme: Theme, lit: bool, name: &str) {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(300.0, 300.0))
         .with_theme(theme)
         .build_ui(move |ui| {
@@ -183,7 +184,6 @@ fn snapshot(theme: Theme, lit: bool, name: &str) {
                 .disabled_because(Some("importing is off"))
                 .show(ui);
         });
-    ve_theme::setup(&h.ctx);
     h.fit_contents();
     h.run();
     if lit {

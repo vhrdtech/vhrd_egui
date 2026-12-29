@@ -22,6 +22,7 @@ fn harness(axis: SplitAxis, size: egui::Vec2) -> Harness<'static, App> {
         second: egui::Rect::NOTHING,
     };
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(size)
         .with_step_dt(1.0 / 40.0)
         .build_ui_state(
@@ -45,7 +46,6 @@ fn harness(axis: SplitAxis, size: egui::Vec2) -> Harness<'static, App> {
             },
             app,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h
 }

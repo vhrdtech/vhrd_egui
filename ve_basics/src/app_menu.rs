@@ -48,7 +48,7 @@ pub struct AppMenuResponse {
 
 /// Where the confirm dialog's open flag lives in egui memory.
 fn confirm_id() -> Id {
-    Id::new("ve_basics::app_menu::confirm")
+    Id::unique("ve_basics::app_menu::confirm")
 }
 
 /// Accessible label and hover of the badge; tests find the badge by it.
@@ -141,8 +141,7 @@ impl<'a> AppMenu<'a> {
                 self.info.details()
             ));
         }
-        badge
-            .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, BADGE_HOVER));
+        badge.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, BADGE_HOVER));
         Popup::menu(&badge)
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
@@ -230,7 +229,7 @@ impl<'a> AppMenu<'a> {
         }
         let mut action = None;
         let mut close = false;
-        let modal = Modal::new(Id::new("ve_basics::app_menu::dialog")).show(ctx, |ui| {
+        let modal = Modal::new(Id::unique("ve_basics::app_menu::dialog")).show(ctx, |ui| {
             ui.set_max_width(360.0);
             ui.label(RichText::new("Reset storage to defaults?").strong().size(15.0));
             ui.add_space(4.0);

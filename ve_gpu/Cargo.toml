@@ -40,7 +40,7 @@ wgpu = { version = "30", default-features = false, features = [
 
 [dev-dependencies]
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
-egui = { workspace = true, features = ["default_fonts"] }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 egui-wgpu.workspace = true
 ve_theme = { path = "../ve_theme", version = "0.82" }

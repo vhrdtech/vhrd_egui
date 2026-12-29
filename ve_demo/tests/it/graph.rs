@@ -105,6 +105,7 @@ fn scrolling_zooms_at_the_pointer_and_stops_following() {
     h.hover_at(rect.center() + vec2(40.0, 30.0));
     h.run();
     h.event(egui::Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
         unit: egui::MouseWheelUnit::Point,
         delta: vec2(0.0, 120.0),
         phase: egui::TouchPhase::Move,

@@ -13,6 +13,7 @@ use super::panel::{HEIGHT, WIDTH, WINDOW, settle};
 fn harness(animation_time: f32) -> Harness<'static, PanelGallery> {
     let theme = Theme::Dark;
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(WIDTH, HEIGHT))
         .with_theme(theme)
         .with_step_dt(1.0 / 60.0)
@@ -24,7 +25,6 @@ fn harness(animation_time: f32) -> Harness<'static, PanelGallery> {
                 ..PanelGallery::default()
             },
         );
-    ve_theme::setup(&h.ctx);
     h.ctx.all_styles_mut(|s| s.animation_time = animation_time);
     settle(&mut h);
     h

@@ -1169,7 +1169,7 @@ impl Shell {
             let free = centre.is_none();
             // The app's centre is a part of the return's warming (CHR-32), each side of a split one.
             let part = |ui: &mut Ui, salt: &str, add: slots::DrawOnce<'_>| {
-                resume::part(ui, egui::Id::new(("ve_shell.centre", salt)), add);
+                resume::part(ui, egui::Id::unique(("ve_shell.centre", salt)), add);
             };
             if let Some(centre) = centre {
                 Frame::NONE

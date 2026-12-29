@@ -66,7 +66,7 @@ fn the_picture_is_the_same_in_the_window_the_view_moved_to() {
     let mut view = view(&old);
     let before = show(&mut old, &mut view);
     assert!(
-        before.pixels.iter().any(|p| *p != before.pixels[0]),
+        before.pixels().iter().any(|p| *p != before.pixels()[0]),
         "the cube is in the picture"
     );
     let camera = view.camera;

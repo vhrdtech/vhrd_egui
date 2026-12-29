@@ -111,6 +111,7 @@ impl App {
 fn harness_with(cfg: Cfg, jobs: Jobs, messages: Messages) -> Harness<'static, App> {
     let theme = cfg.theme;
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(cfg.width, cfg.height))
         .with_theme(theme)
         .with_pixels_per_point(cfg.ppp)
@@ -124,7 +125,6 @@ fn harness_with(cfg: Cfg, jobs: Jobs, messages: Messages) -> Harness<'static, Ap
             App::new(jobs, messages),
         );
     // Fonts and tokens first, then forget what the first frame learned with the default ones.
-    ve_theme::setup(&h.ctx);
     for t in [Theme::Dark, Theme::Light] {
         let mut tokens = Tokens::for_theme(t);
         tokens.chrome = Chrome::for_density(cfg.density);
@@ -818,6 +818,7 @@ fn an_uncancellable_job_shows_no_cancel() {
 #[test]
 fn a_popover_grows_and_shrinks_with_its_content() {
     let mut h = Harness::builder()
+        .with_context_setup(ve_theme::setup)
         .with_size(vec2(600.0, 400.0))
         .build_ui_state(
             |ui, rows: &mut usize| {
@@ -834,7 +835,6 @@ fn a_popover_grows_and_shrinks_with_its_content() {
             },
             1,
         );
-    ve_theme::setup(&h.ctx);
     h.run();
     h.get_by_label_contains("States").click();
     h.run();
