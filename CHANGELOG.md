@@ -238,6 +238,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_report_ui`: a full server no longer says "Not sent": the report may have arrived (PLT-27).
 - `ve_theme`: a menu row or group that is off shows its reason also over a control with a tooltip (THM-55).
 - `ve_app`: closing, popping out or sending the open tab shows the tab shown before it, not the first (WID-29).
 - `ve_device`: a `Choice` and what is linked to it stay lit under the pointer while a request is on its way (DEV-2).
