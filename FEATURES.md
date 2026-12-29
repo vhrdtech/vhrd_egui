@@ -1424,6 +1424,9 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Code: `ve_theme/src/props/row_name.rs`. Used by `PropertyRow`, the settings rows, `ScalarField`, `TextField`,
     `Switch` and `CheckBox`.
   - Test: `a_setting_a_later_layer_decides_says_why_it_cannot_change_here` (`ve_settings/tests/it/main.rs`).
+- ✅ **THM-71 theme-picker**: `theme_picker` chooses the system's theme, dark or light in words. egui 0.38's own picker
+  shows icons only. Used by the shell's settings and the backdrop playground.
+  - Test: `the_theme_is_chosen_in_words` (`ve_shell/tests/it/chrome.rs`).
 - ✅ **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
   UI playground's settings card ("Clip length … [− 45 s +]"); the label column is learned per pane, the control
   keeps its natural width (learned per row), the row stacks when the pane is too narrow for both.

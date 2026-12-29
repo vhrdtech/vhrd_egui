@@ -382,6 +382,22 @@ fn the_settings_window_names_itself_once_in_its_header() {
     );
 }
 
+/// The theme is a choice of three words, and a click on one is the theme of the app (THM-71).
+#[test]
+fn the_theme_is_chosen_in_words() {
+    let mut h = harness();
+    click(&mut h, "File");
+    click(&mut h, "Settings…");
+    for (name, theme) in [
+        ("☀ Light", egui::ThemePreference::Light),
+        ("🌙 Dark", egui::ThemePreference::Dark),
+        ("💻 System", egui::ThemePreference::System),
+    ] {
+        click(&mut h, name);
+        assert_eq!(h.ctx.options(|o| o.theme_preference), theme, "{name}");
+    }
+}
+
 /// The app declares its settings per frame (CHR-10): a row joins the shell's Input page, beside its scroll
 /// speeds, and a page of its own lists under the shell's; each row changes the app's state and resets to its
 /// default. `Shell::open_settings` opens the window at a page.

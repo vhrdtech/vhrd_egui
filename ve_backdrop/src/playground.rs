@@ -90,7 +90,7 @@ impl Playground {
         ui.horizontal(|ui| {
             ui.label("Theme")
                 .on_hover_text("the backdrop takes its colours from the theme's tokens");
-            egui::global_theme_preference_buttons(ui);
+            ve_theme::theme_picker(ui);
         });
         ui.add(egui::Slider::new(&mut self.windows, 0..=WINDOWS.len()).text("Windows"))
             .on_hover_text(

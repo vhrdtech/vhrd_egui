@@ -99,6 +99,7 @@ pub mod segments;
 pub mod settings;
 pub mod split;
 mod status;
+mod theme_picker;
 mod tip;
 mod tokens;
 #[cfg(feature = "icons")]
@@ -131,6 +132,7 @@ pub use look::{Look, omarchy_colors_path};
 pub use motion::Motion;
 pub use perforation::{HOLES_DEFAULT, HOLES_MAX, LightStyle, PerforatedLight};
 pub use status::{STATUS_GLYPHS, StatusGlyph, status_glyph, status_icon, status_icon_with};
+pub use theme_picker::theme_picker;
 pub use tip::Tip;
 pub use tokens::{
     Chrome, DebugBadge, Density, Elevation, Figure, Kinds, Pair, Palette, Perforation, Radius,

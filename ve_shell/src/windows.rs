@@ -154,7 +154,7 @@ fn appearance(
                     Setting::new("appearance.theme", "Theme")
                         .description("Follow the system, or force dark or light")
                         .keywords(&["dark", "light"]),
-                    egui::widgets::global_theme_preference_buttons,
+                    ve_theme::theme_picker,
                 );
                 s.row(
                     Setting::new("appearance.colours", "Colours")
