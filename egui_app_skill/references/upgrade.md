@@ -23,3 +23,5 @@ Applies to apps with a `ve_app.json` (generated, or adopted with `"adopted": tru
    (`{"from": "0.8.0", "to": "0.9.0", "date": "2026-10-20", "notes": "..."}`), the new `rejected` items, new
    `nuances`. Commit `ve_app.json` with the upgrade, CHANGELOG entry `### Changed: template 0.9.0 (...)`.
 8. Remove the temp worktree: `git -C ~/git/vhrd_egui worktree remove <tmp-old>`.
+
+A step from egui 0.36 to 0.38 is in [egui-0.38.md](egui-0.38.md): do it before step 4.

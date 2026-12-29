@@ -277,7 +277,7 @@ NotFor::new("Not for a series:").item("Levels", "Only a heat map has levels").sh
 
 ### A list of checkboxes stays open while it is ticked
 
-`ui.menu_button` closes after every click inside (egui 0.36): use `ve_basics::Checklist` (BAS-6) for a dropdown
+`ui.menu_button` closes after every click inside (egui 0.38): use `ve_basics::Checklist` (BAS-6) for a dropdown
 of checkboxes, with the rows your own (tooltips, a greyed row saying why, a fold with the rest) or
 `ve_theme::checklist_item` for a plain one:
 
@@ -603,7 +603,7 @@ budget and the rest show "Coming back…".
 
 ```rust
 // in ui(): the guard already ran in logic()
-ve_shell::resume::part(ui, egui::Id::new("plot"), |ui| self.plot.show(ui));
+ve_shell::resume::part(ui, egui::Id::unique("plot"), |ui| self.plot.show(ui));
 ```
 
 A part that holds memory it can rebuild (decoded images, caches) registers a trimmer once; the app trims at

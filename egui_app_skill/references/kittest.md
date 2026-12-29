@@ -6,7 +6,7 @@ to check UI behaviour, and never say kittest cannot send clicks: the pattern bel
 
 ```toml
 [dev-dependencies]
-egui_kittest = { version = "0.36", features = ["eframe", "snapshot", "wgpu"] }
+egui_kittest = { version = "0.38", features = ["eframe", "snapshot", "wgpu"] }
 ```
 
 ```rust

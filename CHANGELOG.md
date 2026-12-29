@@ -171,6 +171,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Changed
 
 - **Breaking:** every crate moves to egui 0.38.1, egui_tiles 0.19 and egui-phosphor 0.15; wgpu stays at 30.
+- `egui_app_skill`: generated apps use egui 0.38; upgrade: follow `references/egui-0.38.md` line by line (PLT-2).
 - The place of an app's main window is forgotten once, since eframe saves it in a new form.
 - Text fields have wider padding at the sides, as buttons have, and are 2 points higher.
 - The top bar's build badge shows the version only, plus "debug" on debug builds; its card has the rest (WID-8).

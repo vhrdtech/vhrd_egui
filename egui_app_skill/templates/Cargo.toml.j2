@@ -7,14 +7,16 @@ description = "{{ display_name }}"
 # build.rs sets GIT_SHA and BUILD_TIME for --version and the build-info label
 
 [dependencies]
-eframe = { version = "0.36", default-features = false, features = [
+eframe = { version = "0.38", default-features = false, features = [
+    "clipboard",       # without it copy and paste stay inside the app
     "{{ renderer_feature }}",   # rendering backend; the other one is "{% if renderer_feature == 'wgpu' %}glow{% else %}wgpu{% endif %}"
     "default_fonts",   # egui's built-in faces stay as the fallback behind the brand fonts
     "persistence",     # Settings survive restarts (eframe storage, app.ron)
     "wayland",
     "x11",
 ] }
-egui = "0.36"
+# the emoji and symbol fonts behind the brand fonts
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
 serde = { version = "1", features = ["derive"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -34,7 +36,7 @@ windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
 [dev-dependencies]
 # Headless UI tests: clicks, typing, AccessKit queries and wgpu image snapshots (tests/ui.rs)
-egui_kittest = { version = "0.36", features = ["eframe", "snapshot", "wgpu"] }
+egui_kittest = { version = "0.38", features = ["eframe", "snapshot", "wgpu"] }
 
 # Optimize dependencies even in debug builds: egui and wgpu are slow unoptimized
 [profile.dev.package."*"]

@@ -1,7 +1,7 @@
 ---
 name: egui-app
 description: >
-  Generate, upgrade and work on vhrd egui desktop apps (Rust, eframe/egui 0.36) on the vhrd_egui stack: ve_basics
+  Generate, upgrade and work on vhrd egui desktop apps (Rust, eframe/egui 0.38) on the vhrd_egui stack: ve_basics
   (build info, non-selectable labels, hover cross-reference highlight, startup crash guard), ve_theme (brand theme,
   dark and light), ve_dash (dashboard blocks), ve_app (widget host). Use when asked to create, scaffold or
   bootstrap an egui / eframe app, to bring an existing egui app onto the stack (adopt), to upgrade an app generated
@@ -112,7 +112,7 @@ check UI behaviour, and never claim kittest cannot click or type: it can.
 Windows: `references/stack.md`, "Windows": open a second one, share state between them, what an egui context per
 window means.
 
-Versions: `references/stack.md`. One egui version for the whole stack, pinned in vhrd_egui
+Versions: `references/stack.md`; from egui 0.36 to 0.38: `references/egui-0.38.md`. One egui version for the whole stack, pinned in vhrd_egui
 `[workspace.dependencies]`; an app never bumps egui alone.
 
 Launcher icon / app id (from one of our in-house apps): `ViewportBuilder::with_app_id(APP_ID)` + `with_icon` from the

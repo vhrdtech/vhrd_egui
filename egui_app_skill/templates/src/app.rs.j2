@@ -77,7 +77,7 @@ impl App {
     fn content(&mut self, ui: &mut egui::Ui) {
         // While the app comes back from being hidden or swapped out, parts are drawn one by one under a frame
         // budget; the rest show "Coming back…". Wrap each costly part (a plot, a big table) the same way.
-        ve_shell::resume::part(ui, egui::Id::new("content"), |ui| self.counter(ui));
+        ve_shell::resume::part(ui, egui::Id::unique("content"), |ui| self.counter(ui));
     }
 
     fn counter(&mut self, ui: &mut egui::Ui) {
