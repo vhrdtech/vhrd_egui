@@ -1,6 +1,6 @@
 A coin cell, half charged.
 
-circuit: R0 + ((R1 + W) ∥ C1)
+circuit: R0 + ((R1 + W) || C1)
 R0: 25.011 Ω ± 0.012 Ω
 R1: 119.959 Ω ± 0.084 Ω
 C1: 22.008 µF ± 0.024 µF
@@ -15,23 +15,23 @@ Assumed:
 
 
 pane 1: −Z″ over Z′
-  R0 + ((R1 + W) ∥ C1): line, 145 rows, x 25.011 Ω to 171.632 Ω, y 72.3163 mΩ to 60.4731 Ω
+  R0 + ((R1 + W) || C1): line, 145 rows, x 25.011 Ω to 171.632 Ω, y 72.3163 mΩ to 60.4731 Ω
   measured: points, 37 rows, x 24.87 Ω to 171.5 Ω, y 72.43 mΩ to 59.93 Ω
   : names, 7 rows, 100 mHz at 171.5 Ω and 27.03 Ω, 1 Hz at 153 Ω and 10.72 Ω, 10 Hz at 143.9 Ω and 22.75 Ω, 100 Hz at 56.74 Ω and 53.2 Ω, 1 kHz at 25.49 Ω and 7.223 Ω, 10 kHz at 24.87 Ω and 719.5 mΩ, 100 kHz at 25.03 Ω and 72.43 mΩ
 pane 2: |Z| over Frequency
-  R0 + ((R1 + W) ∥ C1): line, 145 rows, x 100 mHz to 100 kHz, y 25.0111 Ω to 173.752 Ω
+  R0 + ((R1 + W) || C1): line, 145 rows, x 100 mHz to 100 kHz, y 25.0111 Ω to 173.752 Ω
   measured: points, 37 rows, x 100 mHz to 100 kHz, y 24.8804 Ω to 173.617 Ω
 pane 3: Phase over Frequency
-  R0 + ((R1 + W) ∥ C1): line, 145 rows, x 100 mHz to 100 kHz, y −44.9818 ° to −0.165664 °
+  R0 + ((R1 + W) || C1): line, 145 rows, x 100 mHz to 100 kHz, y −44.9818 ° to −0.165664 °
   measured: points, 37 rows, x 100 mHz to 100 kHz, y −44.9932 ° to −0.165798 °
-note: R0 + ((R1 + W) ∥ C1): R0 = 25.011 Ω ± 0.012 Ω, R1 = 119.959 Ω ± 0.084 Ω, C1 = 22.008 µF ± 0.024 µF, σ = 21.22 Ω/√s ± 0.12 Ω/√s
+note: R0 + ((R1 + W) || C1): R0 = 25.011 Ω ± 0.012 Ω, R1 = 119.959 Ω ± 0.084 Ω, C1 = 22.008 µF ± 0.024 µF, σ = 21.22 Ω/√s ± 0.12 Ω/√s
 note: the points lie 0.19 % of |Z| about the circuit; every part of the fit weighs by |Z|, errors come from the scatter
 
 {
   "facts": [
     {
       "name": "circuit",
-      "text": "R0 + ((R1 + W) ∥ C1)"
+      "text": "R0 + ((R1 + W) || C1)"
     },
     {
       "name": "R0",

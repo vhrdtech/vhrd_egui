@@ -39,12 +39,12 @@ choices! {
         "us" => Convention::Us, "the potential falls to the right, reduction points up";
     }
     Circuit {
-        "arc" => Circuit::Arc, "R0 + (R1 ∥ C1)";
-        "flat arc" => Circuit::FlatArc, "R0 + (R1 ∥ Q1)";
-        "diffusion" => Circuit::Diffusion, "R0 + ((R1 + W) ∥ C1), after Randles";
-        "flat diffusion" => Circuit::FlatDiffusion, "R0 + ((R1 + W) ∥ Q1)";
-        "two arcs" => Circuit::TwoArcs, "R0 + (R1 ∥ C1) + (R2 ∥ C2)";
-        "two flat arcs" => Circuit::TwoFlatArcs, "R0 + (R1 ∥ Q1) + (R2 ∥ Q2)";
+        "arc" => Circuit::Arc, "R0 + (R1 || C1)";
+        "flat arc" => Circuit::FlatArc, "R0 + (R1 || Q1)";
+        "diffusion" => Circuit::Diffusion, "R0 + ((R1 + W) || C1), after Randles";
+        "flat diffusion" => Circuit::FlatDiffusion, "R0 + ((R1 + W) || Q1)";
+        "two arcs" => Circuit::TwoArcs, "R0 + (R1 || C1) + (R2 || C2)";
+        "two flat arcs" => Circuit::TwoFlatArcs, "R0 + (R1 || Q1) + (R2 || Q2)";
     }
     Centring {
         "primitive" => Centring::Primitive, "only the corners";

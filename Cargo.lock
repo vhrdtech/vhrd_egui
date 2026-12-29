@@ -5133,6 +5133,7 @@ dependencies = [
  "ve_basics",
  "ve_bits",
  "ve_chart",
+ "ve_chart_kinds",
  "ve_chart_ui",
  "ve_dash",
  "ve_device",

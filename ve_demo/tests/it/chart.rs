@@ -6,6 +6,7 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _, by};
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults};
 use ve_chart::{AxisSide, Hit, Mark, Place, Rule, Side, check, hit};
+use ve_chart_kinds::science::{Circuit, Model, POWER_MAX};
 use ve_demo::pages::chart::{Page, Shown};
 
 const SIZE: Vec2 = vec2(1000.0, 600.0);
@@ -332,4 +333,39 @@ fn a_power_of_ten_has_its_raised_minus() {
         .ctx
         .fonts_mut(|fonts| fonts.has_glyph(&size, '\u{10fffd}'));
     assert!(!has_all, "a letter that no font has is not found");
+}
+
+#[test]
+fn every_equation_and_circuit_has_its_letters() {
+    let bent = [false, true].into_iter().flat_map(|base| {
+        [
+            Model::Decay { base },
+            Model::Gaussian { base },
+            Model::Lorentzian { base },
+        ]
+    });
+    let models = [
+        Model::Line,
+        Model::Polynomial(POWER_MAX),
+        Model::Saturation,
+        Model::Power,
+    ];
+    let circuits = [
+        Circuit::Arc,
+        Circuit::FlatArc,
+        Circuit::Diffusion,
+        Circuit::FlatDiffusion,
+        Circuit::TwoArcs,
+        Circuit::TwoFlatArcs,
+    ];
+    let texts = models.into_iter().chain(bent).map(Model::equation);
+    let texts = texts.chain(circuits.iter().map(ToString::to_string));
+    let h = page(Shown::Fit);
+    let size = egui::FontId::proportional(12.0);
+    let missing: String = texts
+        .collect::<String>()
+        .chars()
+        .filter(|letter| !h.ctx.fonts_mut(|fonts| fonts.has_glyph(&size, *letter)))
+        .collect();
+    assert_eq!(missing, "", "no font has these");
 }

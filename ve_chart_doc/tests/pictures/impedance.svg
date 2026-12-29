@@ -9,7 +9,7 @@
 <pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
 </defs>
 <rect width="510.24" height="552.76" fill="#ffffff"/>
-<text x="7.2" y="496.42" font-size="10.8" textLength="467.96" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">R0 + ((R1 + W) ∥ C1): R0 = 25.011 Ω ± 0.012 Ω, R1 = 119.959 Ω ± 0.084 Ω, C1 = 22.008 µF ±</text>
+<text x="7.2" y="496.42" font-size="10.8" textLength="467.53" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">R0 + ((R1 + W) || C1): R0 = 25.011 Ω ± 0.012 Ω, R1 = 119.959 Ω ± 0.084 Ω, C1 = 22.008 µF ±</text>
 <text x="7.2" y="511.54" font-size="10.8" textLength="189.86" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.024 µF, σ = 21.22 Ω/√s ± 0.12 Ω/√s</text>
 <text x="7.2" y="526.66" font-size="10.8" textLength="493.34" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">the points lie 0.19 % of |Z| about the circuit; every part of the fit weighs by |Z|, errors come from</text>
 <text x="7.2" y="541.78" font-size="10.8" textLength="55.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">the scatter</text>
@@ -68,7 +68,7 @@
 <text x="64.31" y="152.88" font-size="12" textLength="32.28" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">1 kHz</text>
 <text x="105.08" y="168.74" font-size="12" textLength="39.48" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">10 kHz</text>
 <text x="105.47" y="141.52" font-size="12" textLength="46.68" lengthAdjust="spacingAndGlyphs" fill="#3a3a3c" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">100 kHz</text>
-<text x="57" y="116.73" font-size="12" textLength="117.84" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) ∥ C1)</text>
-<text x="383.16" y="319.87" font-size="12" textLength="117.84" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) ∥ C1)</text>
-<text x="57" y="392.52" font-size="12" textLength="117.84" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) ∥ C1)</text>
+<text x="57" y="116.73" font-size="12" textLength="117.36" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) || C1)</text>
+<text x="383.64" y="319.87" font-size="12" textLength="117.36" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) || C1)</text>
+<text x="57" y="392.52" font-size="12" textLength="117.36" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">R0 + ((R1 + W) || C1)</text>
 </svg>

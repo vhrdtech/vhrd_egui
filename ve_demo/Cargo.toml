@@ -75,6 +75,8 @@ ve_widget = { path = "../ve_widget", version = "0.82" }
 tempfile.workspace = true
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu", "eframe"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
+# every equation and circuit of the fits has its letters in the fonts
+ve_chart_kinds = { path = "../ve_chart_kinds" }
 # perf::ManualClock: the shell's frame readout on a clock that does not move, for the snapshots
 ve_basics = { path = "../ve_basics", features = ["test-support"] }
 # Runtime::manual: the calls page's device stepped by the test (BAS-17)

@@ -238,6 +238,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart_kinds`: the power fit and the circuits of impedances use letters that the fonts have, no boxes (CHART-8).
 - `ve_report_ui`: a full server no longer says "Not sent": the report may have arrived (PLT-27).
 - `ve_theme`: a menu row or group that is off shows its reason also over a control with a tooltip (THM-55).
 - `ve_app`: closing, popping out or sending the open tab shows the tab shown before it, not the first (WID-29).

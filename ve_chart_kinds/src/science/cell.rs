@@ -40,17 +40,17 @@ pub struct CellImpedance {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Circuit {
-    /// `R0 + (R1 ∥ C1)`: one arc.
+    /// `R0 + (R1 || C1)`: one arc.
     Arc,
-    /// `R0 + (R1 ∥ Q1)`: one flat arc.
+    /// `R0 + (R1 || Q1)`: one flat arc.
     FlatArc,
-    /// `R0 + ((R1 + W) ∥ C1)`: an arc and diffusion, after Randles.
+    /// `R0 + ((R1 + W) || C1)`: an arc and diffusion, after Randles.
     Diffusion,
-    /// `R0 + ((R1 + W) ∥ Q1)`: a flat arc and diffusion.
+    /// `R0 + ((R1 + W) || Q1)`: a flat arc and diffusion.
     FlatDiffusion,
-    /// `R0 + (R1 ∥ C1) + (R2 ∥ C2)`: two arcs, the fast one first.
+    /// `R0 + (R1 || C1) + (R2 || C2)`: two arcs, the fast one first.
     TwoArcs,
-    /// `R0 + (R1 ∥ Q1) + (R2 ∥ Q2)`: two flat arcs, the fast one first.
+    /// `R0 + (R1 || Q1) + (R2 || Q2)`: two flat arcs, the fast one first.
     TwoFlatArcs,
 }
 
@@ -120,12 +120,12 @@ impl std::error::Error for NoCircuit {}
 impl fmt::Display for Circuit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Arc => "R0 + (R1 ∥ C1)",
-            Self::FlatArc => "R0 + (R1 ∥ Q1)",
-            Self::Diffusion => "R0 + ((R1 + W) ∥ C1)",
-            Self::FlatDiffusion => "R0 + ((R1 + W) ∥ Q1)",
-            Self::TwoArcs => "R0 + (R1 ∥ C1) + (R2 ∥ C2)",
-            Self::TwoFlatArcs => "R0 + (R1 ∥ Q1) + (R2 ∥ Q2)",
+            Self::Arc => "R0 + (R1 || C1)",
+            Self::FlatArc => "R0 + (R1 || Q1)",
+            Self::Diffusion => "R0 + ((R1 + W) || C1)",
+            Self::FlatDiffusion => "R0 + ((R1 + W) || Q1)",
+            Self::TwoArcs => "R0 + (R1 || C1) + (R2 || C2)",
+            Self::TwoFlatArcs => "R0 + (R1 || Q1) + (R2 || Q2)",
         })
     }
 }

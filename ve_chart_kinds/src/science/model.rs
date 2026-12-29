@@ -69,7 +69,7 @@ impl Model {
             }
             Self::Decay { base } => with("a·exp(−k·x)", base),
             Self::Saturation => "y = a·(1 − exp(−k·x))".into(),
-            Self::Power => "y = a·xᵇ".into(),
+            Self::Power => "y = a·x^b".into(),
             Self::Gaussian { base } => with("a·exp(−4 ln2·(x − m)²/w²)", base),
             Self::Lorentzian { base } => with("a/(1 + 4·(x − m)²/w²)", base),
         }
