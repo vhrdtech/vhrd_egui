@@ -22,7 +22,7 @@ const BESIDE_FIRST_PX: f32 = 120.0;
 ///
 /// The badge shows the running version as it always does; this adds:
 ///
-/// - the channel the update check reads after the version ("0.28.1 · beta");
+/// - the channel the update check reads, in the badge's hover and on its card;
 /// - a mark once a newer release is installed, with "New version VERSION installed" first in the badge's hover;
 /// - beside the badge, what asks for attention: [`RESTART`](crate::RESTART), the download's progress,
 ///   with [`PAUSE`](crate::PAUSE), [`DOWNLOAD`](crate::DOWNLOAD), a newer release that waits for a switch, a failed check, a switch at work, the crash notice, and Restart's question
@@ -82,7 +82,7 @@ impl<'a> UpdateBadge<'a> {
         let now = self.bar.now();
         let mut extra = BadgeExtra::new(UPDATES);
         if let Some(u) = &view.updates {
-            extra = extra.tag(u.channel.name());
+            extra = extra.channel(u.channel.name());
         }
         if let Some(newer) = view.newer() {
             let what = if view.went_back() {

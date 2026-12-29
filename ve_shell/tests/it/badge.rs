@@ -28,7 +28,7 @@ fn the_badge_extra_reaches_the_top_bar() {
             let shell = shell.get_or_insert_with(|| Shell::new(ui.ctx(), None, options()));
             let seen = &seen;
             let extra = BadgeExtra::new("Updates")
-                .tag("beta")
+                .channel("beta")
                 .beside(64.0, |ui| {
                     if ui.button(BESIDE).clicked() {
                         seen.set(seen.get() + 1);

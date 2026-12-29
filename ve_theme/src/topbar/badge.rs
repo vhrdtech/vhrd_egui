@@ -23,7 +23,7 @@ pub(crate) struct Beside<'a> {
 ///
 /// ```ignore
 /// let extra = BadgeExtra::new("Updates")
-///     .tag("beta")
+///     .channel("beta")
 ///     .mark("New version 0.29.0 installed: Restart starts it.")
 ///     .beside(64.0, |ui| { ui.button("Restart"); })
 ///     .menu(|ui| { ui.button("Check for updates"); });
@@ -31,7 +31,7 @@ pub(crate) struct Beside<'a> {
 /// ```
 pub struct BadgeExtra<'a> {
     pub(crate) label: &'a str,
-    pub(crate) tag: Option<String>,
+    pub(crate) channel: Option<String>,
     pub(crate) mark: Option<String>,
     pub(crate) beside: Option<Beside<'a>>,
     pub(crate) menu: Option<Draw<'a>>,
@@ -42,17 +42,17 @@ impl<'a> BadgeExtra<'a> {
     pub fn new(label: &'a str) -> Self {
         Self {
             label,
-            tag: None,
+            channel: None,
             mark: None,
             beside: None,
             menu: None,
         }
     }
 
-    /// Text after the version inside the badge, such as the update channel.
+    /// The update channel, in the badge's hover and on the card it opens.
     #[must_use]
-    pub fn tag(mut self, tag: impl Into<String>) -> Self {
-        self.tag = Some(tag.into());
+    pub fn channel(mut self, channel: impl Into<String>) -> Self {
+        self.channel = Some(channel.into());
         self
     }
 

@@ -223,12 +223,11 @@ impl Ctx {
             + self.chevron_width()
     }
 
-    /// The badge's width: the whole build when `full`, else the version; with the extra's tag and mark.
+    /// The badge's width, with the extra's mark.
     pub(crate) fn badge_width(
         &self,
         ui: &Ui,
         info: &BuildInfo,
-        full: bool,
         extra: Option<&BadgeExtra<'_>>,
     ) -> f32 {
         let pad = if info.debug {
@@ -236,7 +235,7 @@ impl Ctx {
         } else {
             self.tokens.space.s
         };
-        let text = badge_text(info, full, extra);
+        let text = badge_text(info);
         self.text_width(ui, &text, self.mono()) + 2.0 * pad + self.mark_width(extra)
     }
 
@@ -408,20 +407,19 @@ impl Ctx {
         Tip::new(MENU_LABEL).text(MENU_TIP).show(r)
     }
 
-    /// The build badge at `x`: a debug build as an orange pill, a release one as quiet mono text. The whole
-    /// build when `full`, else the version only; the details on hover.
+    /// The build badge at `x`: a debug build as an orange pill, a release one as quiet mono text; the
+    /// details on hover and on the card a click opens.
     pub(crate) fn badge(
         &self,
         ui: &mut Ui,
         x: f32,
         info: &BuildInfo,
-        full: bool,
         extra: Option<&BadgeExtra<'_>>,
     ) -> Response {
         let t = &self.tokens;
         let c = &t.colors;
-        let text = badge_text(info, full, extra);
-        let w = self.badge_width(ui, info, full, extra);
+        let text = badge_text(info);
+        let w = self.badge_width(ui, info, extra);
         let h = t.type_scale.caption.line_height + t.space.s;
         let rect = self.pixels().snap(Rect::from_min_size(
             pos2(x, self.rect.center().y - h / 2.0),
@@ -475,11 +473,11 @@ impl Ctx {
         brand: &Brand<'_>,
         extra: Option<&mut BadgeExtra<'_>>,
     ) -> Option<AppMenuAction> {
-        let (status, head) = match extra {
-            Some(e) => (e.mark.as_deref(), e.menu.as_mut()),
-            None => (None, None),
+        let (status, channel, head) = match extra {
+            Some(e) => (e.mark.as_deref(), e.channel.as_deref(), e.menu.as_mut()),
+            None => (None, None, None),
         };
-        let menu = app_menu_of(brand).status(status);
+        let menu = app_menu_of(brand).status(status).channel(channel);
         match head {
             Some(head) => menu.attach_with(badge, |ui| {
                 head(ui);
@@ -962,15 +960,14 @@ pub(crate) fn app_menu_of<'b>(brand: &'b Brand<'b>) -> AppMenu<'b> {
         .resets(brand.resets)
 }
 
-/// The badge's text: the version, the extra's tag, and the commit and profile when `full`.
-fn badge_text(info: &BuildInfo, full: bool, extra: Option<&BadgeExtra<'_>>) -> String {
-    let tag = extra.and_then(|e| e.tag.as_deref());
-    let mut parts = vec![info.version];
-    parts.extend(tag);
-    if full {
-        parts.extend([info.git_sha, info.profile()]);
+/// The badge's text: the version, and that it is a debug build. The commit, the channel and the rest are on the card
+/// a click opens.
+fn badge_text(info: &BuildInfo) -> String {
+    if info.debug {
+        [info.version, info.profile()].join(BADGE_SEPARATOR)
+    } else {
+        info.version.to_owned()
     }
-    parts.join(BADGE_SEPARATOR)
 }
 
 /// The palette action's keys, from the action registry; empty when it has none.

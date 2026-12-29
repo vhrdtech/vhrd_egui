@@ -3105,15 +3105,17 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_shell/src/state.rs` (`State::new`). Tests: `ve_shell/tests/it/storage.rs`
     (`a_fresh_layout_shows_the_panels_as_the_options_say`, `a_saved_layout_keeps_its_panels_over_the_options`).
 - ✅ **CHR-60 badge-extra**: another crate adds to the top bar's build badge, such as an updater's state.
-  - `TopBar::badge_extra(BadgeExtra)`: `tag` follows the version in the badge ("0.28.1 · beta"); `mark` puts an
+  - `TopBar::badge_extra(BadgeExtra)`: `channel` is in the badge's hover and on its card; `mark` puts an
     info dot before the version, its meaning first in the badge's hover; `beside(width, add)` draws a part right of
     the badge; `menu(add)` comes first in the app menu the badge opens.
-  - The ladder counts the tag, the mark and the part with the badge. Folded, the part is an item of the menu
+  - The ladder counts the mark and the part with the badge. Folded, the part is an item of the menu
     button's menu under the extra's label, and the head stays first in the About submenu.
-  - `ve_basics::AppMenu::status` and `attach_with` carry the hover line and the menu head.
+  - The badge itself shows the version only, and "debug" after it on a debug build; commit, channel, date and
+    profile are in the hover and on the card a click opens.
+  - `ve_basics::AppMenu::status`, `channel` and `attach_with` carry the hover line, the channel and the menu head.
   - `ve_shell::Slots::badge` passes it to the shell's top bar.
-  - `ve_update::UpdateBadge` fills it with the updates: the channel the check reads (`Updates::channel`) as the
-    tag; the mark and "New version VERSION installed" once a newer release is installed; beside the badge only
+  - `ve_update::UpdateBadge` fills it with the updates: the channel the check reads (`Updates::channel`);
+    the mark and "New version VERSION installed" once a newer release is installed; beside the badge only
     what asks for attention (`RESTART`, the download's progress, `DOWNLOAD`, "Update failed" with the reason on
     hover, a switch at work, a problem, the crash notice, Restart's question while `busy`), its width that of the
     last frame up to 480 points; the menu head is `CHECK`, the last check and the kept releases with `SWITCH`.

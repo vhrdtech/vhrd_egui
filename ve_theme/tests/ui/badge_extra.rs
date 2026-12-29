@@ -1,4 +1,4 @@
-//! What another crate adds to the build badge (CHR-60): the tag after the version, the mark with its meaning in
+//! What another crate adds to the build badge (CHR-60): the channel in the hover and on the card, the mark with its meaning in
 //! the hover, the part beside the badge, the app menu's head; folded, the head stays in the app menu and the part
 //! is an item of the menu button's menu. Snapshots `badge_extra_*`; redraw with
 //! `UPDATE_SNAPSHOTS=1 cargo test -p ve_theme --test ui badge_extra`.
@@ -44,7 +44,7 @@ fn bar(width: f32, theme: Theme) -> (Harness<'static>, Rc<Clicks>) {
             let brand = Brand::new("Scopewright", &INFO);
             let seen = &seen;
             let extra = BadgeExtra::new("Updates")
-                .tag("beta")
+                .channel("beta")
                 .mark(MARK)
                 .beside(64.0, |ui| {
                     if ui.button(BESIDE).clicked() {
@@ -70,10 +70,10 @@ fn exact() -> SnapshotOptions {
     SnapshotOptions::new().threshold(0.0).max_failed_pixels(0)
 }
 
-/// The tag follows the version in the badge; the part beside it takes clicks; the head comes first in the app
+/// The channel is in the badge's hover and on its card; the part beside it takes clicks; the head comes first in the app
 /// menu; the mark's meaning heads the badge's hover.
 #[test]
-fn badge_shows_tag_part_and_menu_head() {
+fn badge_has_channel_part_and_menu_head() {
     let (mut h, clicks) = bar(1200.0, Theme::Dark);
     h.get_by_label(BESIDE).click();
     h.run();
@@ -88,8 +88,14 @@ fn badge_shows_tag_part_and_menu_head() {
         h.query_by_label_contains(MARK).is_some(),
         "the mark's meaning is in the hover"
     );
+    assert!(
+        h.query_by_label_contains("channel: beta").is_some(),
+        "the channel is in the hover"
+    );
     h.get_by_label(BADGE_HOVER).click();
     h.run();
+    h.get_by_label("beta");
+    h.get_by_label(INFO.git_sha);
     h.get_by_label(HEAD).click();
     h.run();
     assert_eq!(clicks.head.get(), 1, "the head is in the app menu");
@@ -114,7 +120,7 @@ fn folded_badge_keeps_the_part_in_the_menu() {
     assert_eq!(clicks.beside.get(), 1, "the folded part takes clicks");
 }
 
-/// The badge with tag, mark and the part beside it, in both themes.
+/// The badge with mark and the part beside it, in both themes.
 #[test]
 fn badge_extra_snapshots() {
     let mut results = SnapshotResults::new();

@@ -185,7 +185,8 @@ pub(crate) fn name_menu(
                             head(ui);
                             ui.separator();
                         }
-                        app_menu_of(brand).contents(ui);
+                        let channel = extra.as_ref().and_then(|e| e.channel.as_deref());
+                        app_menu_of(brand).channel(channel).contents(ui);
                     });
                 });
             }

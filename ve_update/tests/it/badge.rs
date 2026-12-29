@@ -1,4 +1,4 @@
-//! The updates in the top bar's build badge (CHR-60), in the real `TopBar`: the channel after the version, the mark
+//! The updates in the top bar's build badge (CHR-60), in the real `TopBar`: the channel on its card, the mark
 //! and Restart once a newer release is installed, the check's states beside the badge, Restart's question while
 //! busy, the kept releases and the check first in the badge's menu. Each state is a snapshot `update_badge_*`.
 

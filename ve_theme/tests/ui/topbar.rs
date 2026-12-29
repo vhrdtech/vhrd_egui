@@ -863,8 +863,8 @@ fn every_part_is_reached_with_the_pointer() {
     assert_eq!(n, 105);
 }
 
-/// The ladder folds in its order as the window narrows: the field narrows first, then the badge keeps the
-/// version, the field turns into a button, and the menu row folds last of them (CHR-45).
+/// The ladder folds in its order as the window narrows: the field narrows first, then it turns into
+/// a button, and the menu row folds last of them (CHR-45).
 #[test]
 fn the_ladder_folds_in_order() {
     let (_, seen) = harness(
@@ -881,10 +881,7 @@ fn the_ladder_folds_in_order() {
         Folded::default(),
         "960: the field narrows, nothing folds"
     );
-    assert!(
-        f[4].badge && !f[4].field && !f[4].menu_row,
-        "840: the badge keeps the version"
-    );
+    assert_eq!(f[4], Folded::default(), "840: nor here");
     assert!(
         f[5].field && !f[5].menu_row,
         "720: the field is a search button"
@@ -893,7 +890,6 @@ fn the_ladder_folds_in_order() {
     for w in f.windows(2) {
         assert!(
             u8::from(w[1].menu_row) >= u8::from(w[0].menu_row)
-                && u8::from(w[1].badge) >= u8::from(w[0].badge)
                 && u8::from(w[1].field) >= u8::from(w[0].field),
             "narrower never shows more: {w:?}"
         );
@@ -1278,11 +1274,10 @@ fn global_actions_say_what_they_do() {
     assert!(h.query_by_label_contains("Switch dark and light").is_some());
 }
 
-/// Folded to the version, the badge's tooltip still names the whole build.
+/// The badge shows the version alone; its tooltip names the whole build.
 #[test]
-fn the_folded_badge_names_the_build() {
-    let (mut h, seen) = one(Bar::default(), Theme::Light, 560.0);
-    assert!(seen.borrow().folded[0].badge);
+fn the_badge_names_the_build_on_hover() {
+    let (mut h, _) = one(Bar::default(), Theme::Light, 560.0);
     let p = button(&h, BADGE_HOVER).expect("the badge");
     h.hover_at(p);
     for _ in 0..TOOLTIP_STEPS {

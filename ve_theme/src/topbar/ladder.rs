@@ -1,7 +1,6 @@
 //! The collapse ladder (A2): what the bar shows at a given width. Pure: widths in, a plan out.
 //!
-//! As the bar narrows: the field shrinks to its middle width and then to its minimum, the badge keeps only the
-//! version, the document tabs fold from their whole room down to their least (CHR-45), the field becomes a search
+//! As the bar narrows: the field shrinks to its middle width and then to its minimum, the document tabs fold from their whole room down to their least (CHR-45), the field becomes a search
 //! button, the menu row becomes the menu button, the tabs fold behind a square button, the app's slot items fold
 //! into the menu (left slot from its end, then the right slot from the centre
 //! outwards), the breadcrumb folds, the wordmark goes while a logo carries the menu, then the search button,
@@ -33,9 +32,7 @@ pub(crate) struct Widths {
     pub menu_button_min: f32,
     /// The breadcrumb after the name (style B); 0 for none.
     pub breadcrumb: f32,
-    /// The badge with the whole build, and with the version only.
-    pub badge_full: f32,
-    pub badge_version: f32,
+    pub badge: f32,
     /// The field: full, middle and minimum width; 0 when there is no field.
     pub field_full: f32,
     pub field_mid: f32,
@@ -73,7 +70,6 @@ pub(crate) struct Plan {
     /// it. 0 without tabs.
     pub tabs: f32,
     pub search_button: bool,
-    pub badge_full: bool,
     /// The badge is in the bar; folded, it is an entry of the menu.
     pub badge: bool,
     pub breadcrumb: bool,
@@ -94,7 +90,6 @@ pub(crate) struct Plan {
 pub(crate) enum Step {
     FieldMid,
     FieldShrunk,
-    BadgeToVersion,
     TabsNarrowed,
     FieldToButton,
     MenuRowToButton,
@@ -122,11 +117,7 @@ impl Plan {
         } else {
             w.menu_button
         };
-        let badge = match (self.badge, self.badge_full) {
-            (false, _) => 0.0,
-            (true, true) => w.badge_full + w.gap,
-            (true, false) => w.badge_version + w.gap,
-        };
+        let badge = if self.badge { w.badge + w.gap } else { 0.0 };
         let centre = if self.field > 0.0 {
             self.field + 2.0 * w.gap
         } else if self.search_button {
@@ -175,7 +166,6 @@ pub(crate) fn plan(w: &Widths) -> Plan {
         field: w.field_full,
         tabs: w.tabs_want,
         search_button: w.field_full <= 0.0 && w.search_button > 0.0,
-        badge_full: true,
         badge: true,
         breadcrumb: w.breadcrumb > 0.0,
         wordmark: true,
@@ -187,7 +177,7 @@ pub(crate) fn plan(w: &Widths) -> Plan {
     };
     let fits = |p: &Plan| p.need(w) <= w.bar;
     // Each step folds one thing; `true` when it changed the plan.
-    let steps: [&StepFn<'_>; 17] = [
+    let steps: [&StepFn<'_>; 16] = [
         &|p| {
             (p.field > w.field_mid && w.field_mid > 0.0).then(|| {
                 p.field = w.field_mid;
@@ -199,12 +189,6 @@ pub(crate) fn plan(w: &Widths) -> Plan {
                 let over = p.need(w) - w.bar;
                 p.field = (p.field - over).max(w.field_min);
                 Step::FieldShrunk
-            })
-        },
-        &|p| {
-            p.badge_full.then(|| {
-                p.badge_full = false;
-                Step::BadgeToVersion
             })
         },
         &|p| {
@@ -327,8 +311,7 @@ mod tests {
             menu_button: 0.0,
             menu_button_min: 0.0,
             breadcrumb: 0.0,
-            badge_full: 160.0,
-            badge_version: 50.0,
+            badge: 50.0,
             field_full: 440.0,
             field_mid: 320.0,
             field_min: 200.0,
@@ -347,10 +330,9 @@ mod tests {
         }
     }
 
-    const ORDER: [Step; 17] = [
+    const ORDER: [Step; 16] = [
         Step::FieldMid,
         Step::FieldShrunk,
-        Step::BadgeToVersion,
         Step::TabsNarrowed,
         Step::FieldToButton,
         Step::MenuRowToButton,
@@ -371,7 +353,7 @@ mod tests {
     fn wide_shows_everything() {
         let p = plan(&widths(1600.0));
         assert!(p.steps.is_empty(), "{:?}", p.steps);
-        assert!(p.menu_row && p.badge_full && p.wordmark && p.badge);
+        assert!(p.menu_row && p.wordmark && p.badge);
         assert_eq!(p.field, 440.0);
     }
 
@@ -455,8 +437,7 @@ mod tests {
         let mut w = widths(4000.0);
         (w.tabs_want, w.tabs_min, w.tabs_fold) = (420.0, 250.0, 64.0);
         let full = plan(&w).need(&w);
-        w.bar = full - (w.field_full - w.field_min) - (w.tabs_want - w.tabs_min) - w.badge_full
-            + w.badge_version;
+        w.bar = full - (w.field_full - w.field_min) - (w.tabs_want - w.tabs_min);
         let p = plan(&w);
         assert!(p.menu_row, "{:?}", p.steps);
         assert_eq!(

@@ -35,6 +35,7 @@ pub struct AppMenu<'a> {
     description: &'a str,
     resets: &'a str,
     status: Option<&'a str>,
+    channel: Option<&'a str>,
 }
 
 /// What [`AppMenu::badge`] gives back.
@@ -62,6 +63,7 @@ impl<'a> AppMenu<'a> {
             description: "",
             resets: "",
             status: None,
+            channel: None,
         }
     }
 
@@ -69,6 +71,12 @@ impl<'a> AppMenu<'a> {
     /// badge's hover.
     pub fn status(mut self, line: Option<&'a str>) -> Self {
         self.status = line;
+        self
+    }
+
+    /// The update channel the app follows ("beta"): a line of the badge's hover and a row of the menu.
+    pub fn channel(mut self, channel: Option<&'a str>) -> Self {
+        self.channel = channel;
         self
     }
 
@@ -124,9 +132,14 @@ impl<'a> AppMenu<'a> {
         let open = Popup::is_id_open(&badge.ctx, Popup::default_response_id(&badge));
         if !open {
             let status = self.status.map(|s| format!("{s}\n\n")).unwrap_or_default();
-            badge
-                .clone()
-                .on_hover_text(format!("{status}{}\n\n{BADGE_HOVER}", self.info.details()));
+            let channel = self
+                .channel
+                .map(|c| format!("\nchannel: {c}"))
+                .unwrap_or_default();
+            badge.clone().on_hover_text(format!(
+                "{status}{}{channel}\n\n{BADGE_HOVER}",
+                self.info.details()
+            ));
         }
         badge
             .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, BADGE_HOVER));
@@ -163,6 +176,9 @@ impl<'a> AppMenu<'a> {
                     "The app's version (Cargo.toml)",
                     self.info.version,
                 );
+                if let Some(channel) = self.channel {
+                    row(ui, "channel", "Where its updates come from", channel);
+                }
                 row(
                     ui,
                     "commit",

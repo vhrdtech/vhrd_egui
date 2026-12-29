@@ -237,8 +237,6 @@ pub struct TopBarOutput {
 pub struct Folded {
     /// The menu row is behind the menu button.
     pub menu_row: bool,
-    /// The badge shows the version only; the rest is in its tooltip.
-    pub badge: bool,
     /// The command field is a search button.
     pub field: bool,
     /// Left and right slot items folded into the menu.
@@ -417,7 +415,6 @@ impl<'a> TopBar<'a> {
             problems: Vec::new(),
             folded: Folded {
                 menu_row: !plan.menu_row && style != MenuStyle::Button,
-                badge: !plan.badge_full,
                 field: has_field && plan.field <= 0.0,
                 left: self.left.len() - plan.left_shown,
                 right: self.right.len() - plan.right_shown,
@@ -513,8 +510,7 @@ impl<'a> TopBar<'a> {
             } else {
                 0.0
             },
-            badge_full: cx.badge_width(ui, self.brand.info, true, self.extra.as_ref()) + beside,
-            badge_version: cx.badge_width(ui, self.brand.info, false, self.extra.as_ref()) + beside,
+            badge: cx.badge_width(ui, self.brand.info, self.extra.as_ref()) + beside,
             field_full: if has_field { c.field_width } else { 0.0 },
             field_mid: if has_field { c.field_width_mid } else { 0.0 },
             field_min: if has_field { c.field_width_min } else { 0.0 },
@@ -658,7 +654,7 @@ impl<'a> TopBar<'a> {
             x += plan.wordmark_width;
         }
         if self.settings.badge == BadgePlace::ByName && plan.badge {
-            let r = cx.badge(ui, x, self.brand.info, plan.badge_full, self.extra.as_ref());
+            let r = cx.badge(ui, x, self.brand.info, self.extra.as_ref());
             x = self.beside(ui, cx, r.rect.right() + w.gap) + w.gap;
             out.app_menu = cx.app_menu(&r, self.brand, self.extra.as_mut());
         }
@@ -730,19 +726,8 @@ impl<'a> TopBar<'a> {
             }
         }
         if self.settings.badge == BadgePlace::Right && plan.badge {
-            let bw = if plan.badge_full {
-                w.badge_full
-            } else {
-                w.badge_version
-            };
-            rx -= bw + w.gap;
-            let r = cx.badge(
-                ui,
-                rx,
-                self.brand.info,
-                plan.badge_full,
-                self.extra.as_ref(),
-            );
+            rx -= w.badge + w.gap;
+            let r = cx.badge(ui, rx, self.brand.info, self.extra.as_ref());
             self.beside(ui, cx, r.rect.right() + w.gap);
             out.app_menu = cx.app_menu(&r, self.brand, self.extra.as_mut());
         }

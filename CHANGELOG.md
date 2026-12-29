@@ -168,6 +168,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- The top bar's build badge shows the version only, plus "debug" on debug builds; its card has the rest (WID-8).
+- **Breaking:** `BadgeExtra::tag` is now `channel`, shown on the badge's card; `Folded::badge` is gone (CHR-60).
 - **Breaking:** `ve_chart`, `ve_chart_doc`, `ve_dash` and `ve_device` need exact_units 0.3.1 (CHART-1, DASH-28, DEV-2).
 - Takes shrink_wrap 8c9e7c3, as wire_weaver 0.27.0 does; the bytes of a report stay the same (REP-1).
 - The bottom bar counts only warnings and errors not on screen yet; its list says how many are left (CHR-5).
