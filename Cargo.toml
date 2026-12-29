@@ -9,57 +9,57 @@ rust-version = "1.88"
 [workspace]
 resolver = "3"
 members = [
-  "ve_macro",
-  "ve_widget",
-  "ve_dash",
-  "ve_frame",
-  "ve_settle",
-  "ve_alloc_count",
-  "ve_basics",
-  "ve_basics_benchmarks",
-  "ve_theme_benchmarks",
-  "ve_theme",
-  "ve_backdrop",
-  "ve_phosphor",
-  "ve_template",
-  "ve_shell",
-  "ve_app",
-  "ve_spacemouse",
-  "ve_view3d",
-  "ve_native",
-  "ve_native_fixture",
-  "ve_pinch",
-  "ve_os",
-  "ve_os_cli",
-  "ve_gpu",
-  "ve_gpu_benchmarks",
-  "ve_update",
-  "ve_release",
-  "ve_release_cli",
-  "ve_release_cli_fixture",
-  "ve_report_ui",
-  "ve_launch",
-  "ve_launch_fixture",
-  "ve_self_update",
-  "ve_settings",
-  "ve_bits",
-  "ve_device",
-  "ve_diagram",
-  "ve_terminal",
-  "ve_pty",
-  "ve_graph",
-  "ve_picture",
-  "ve_chart",
-  "ve_chart_benchmarks",
-  "ve_chart_doc",
-  "ve_chart_typst",
-  "ve_chart_kinds",
-  "ve_chart_ui",
-  "ve_demo",
-  "ve_i18n",
-  "ve_i18n_ftl",
-  "ve_i18n_macros",
-  "ve_i18n_macros_compile_fail",
+    "ve_macro",
+    "ve_widget",
+    "ve_dash",
+    "ve_frame",
+    "ve_settle",
+    "ve_alloc_count",
+    "ve_basics",
+    "ve_basics_benchmarks",
+    "ve_theme_benchmarks",
+    "ve_theme",
+    "ve_backdrop",
+    "ve_phosphor",
+    "ve_template",
+    "ve_shell",
+    "ve_app",
+    "ve_spacemouse",
+    "ve_view3d",
+    "ve_native",
+    "ve_native_fixture",
+    "ve_pinch",
+    "ve_os",
+    "ve_os_cli",
+    "ve_gpu",
+    "ve_gpu_benchmarks",
+    "ve_update",
+    "ve_release",
+    "ve_release_cli",
+    "ve_release_cli_fixture",
+    "ve_report_ui",
+    "ve_launch",
+    "ve_launch_fixture",
+    "ve_self_update",
+    "ve_settings",
+    "ve_bits",
+    "ve_device",
+    "ve_diagram",
+    "ve_terminal",
+    "ve_pty",
+    "ve_graph",
+    "ve_picture",
+    "ve_chart",
+    "ve_chart_benchmarks",
+    "ve_chart_doc",
+    "ve_chart_typst",
+    "ve_chart_kinds",
+    "ve_chart_ui",
+    "ve_demo",
+    "ve_i18n",
+    "ve_i18n_ftl",
+    "ve_i18n_macros",
+    "ve_i18n_macros_compile_fail",
 ]
 
 # Crates that opt in with `[lints] workspace = true`; ve_alloc_count, ve_chart_typst, ve_pinch, ve_pty and ve_launch
@@ -70,9 +70,7 @@ unsafe_code = "forbid"
 [workspace.dependencies]
 egui = { version = "0.38.1", default-features = false }
 # "clipboard": without it copy and paste stay inside the app, and nothing says so
-eframe = { version = "0.38.1", default-features = false, features = [
-  "clipboard",
-] }
+eframe = { version = "0.38.1", default-features = false, features = ["clipboard"] }
 egui_kittest = { version = "0.38.1", default-features = false }
 egui-wgpu = { version = "0.38.1", default-features = false }
 egui-winit = { version = "0.38.1", default-features = false }
@@ -103,35 +101,19 @@ resvg = { version = "0.45", default-features = false }
 svg2pdf = { version = "0.13", default-features = false }
 # the paths of an SVG; the version resvg takes
 svgtypes = "0.15"
-egui-phosphor = { version = "0.15", default-features = false, features = [
-  "regular",
-] }
+egui-phosphor = { version = "0.15", default-features = false, features = ["regular"] }
 # ve_demo's command line: `--page`, `--socket`, `--version` and shell completion.
-clap = { version = "4", default-features = false, features = [
-  "std",
-  "derive",
-  "help",
-  "usage",
-  "error-context",
-] }
-clap_complete = { version = "4", default-features = false, features = [
-  "unstable-dynamic",
-] }
+clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+clap_complete = { version = "4", default-features = false, features = ["unstable-dynamic"] }
 # ve_os_cli's colour: off when not a terminal, with NO_COLOR or `--color never`.
 anstream = { version = "1", default-features = false, features = ["auto"] }
 anstyle = { version = "1", default-features = false, features = ["std"] }
 # ve_basics' phase timing (BAS-14): egui's and eframe's profiling scopes as tracing spans, into the recorder.
 profiling = { version = "1", default-features = false }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
-tracing-subscriber = { version = "0.3", default-features = false, features = [
-  "registry",
-  "std",
-] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 # ve_os: the kernel's clock tick for /proc CPU times.
-rustix = { version = "1", default-features = false, features = [
-  "std",
-  "param",
-] }
+rustix = { version = "1", default-features = false, features = ["std", "param"] }
 # ve_settings (CHR-35): typed layered settings, their origins and edits of the user's file.
 vc_settings = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
 # ve_settings' tests: the example settings type's schema, a scratch home.
@@ -144,10 +126,7 @@ unic-langid = "0.9"
 intl_pluralrules = "7"
 # ve_release (CHR-47): the release manifest's minisign signature, its versions and the payload's SHA-256.
 minisign-verify = { version = "0.3.2", default-features = false }
-semver = { version = "1", default-features = false, features = [
-  "std",
-  "serde",
-] }
+semver = { version = "1", default-features = false, features = ["std", "serde"] }
 sha2 = { version = "0.11", default-features = false }
 # ve-release sign (CHR-56): signs as `minisign -S` does with a stock encrypted secret key; ve_release's tests make
 # keys and signatures with it.
@@ -161,25 +140,14 @@ vc_test = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = fal
 vc_ui = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
 # ve_release's unpack (CHR-48): tar.gz and zip in pure Rust (miniz_oxide), no extended attributes, decompress only.
 tar = { version = "0.4", default-features = false }
-flate2 = { version = "1", default-features = false, features = [
-  "rust_backend",
-] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # ve_self_update (CHR-51): the manifest and release download over HTTPS, rustls with ring's crypto and the Mozilla
 # roots compiled in; no system TLS, no decompression.
-ureq = { version = "3.6", default-features = false, features = [
-  "rustls-no-provider",
-  "rustls-webpki-roots",
-] }
-rustls = { version = "0.23", default-features = false, features = [
-  "ring",
-  "std",
-  "tls12",
-] }
-# ve_report_ui (PLT-27): the report itself, its file, limits, reader and, by `send`, the sender (PLT-26).
-vhrd_report = { git = "https://github.com/vhrdtech/vhrd_report", default-features = false, features = [
-  "send",
-] }
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# ve_report_ui (PLT-27): the report itself, its file, limits, reader and sender (PLT-26).
+vhrd_report = { git = "https://github.com/vhrdtech/vhrd_report", default-features = false, features = ["send"] }
 # ve_picture writes PNGs.
 png = { version = "0.18", default-features = false }
 # ve_terminal (TERM-1) and ve_pty (TERM-5): the terminal grid behind the escape codes, and the PTY of three systems.
