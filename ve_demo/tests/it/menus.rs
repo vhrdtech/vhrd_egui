@@ -315,6 +315,43 @@ fn an_off_row_says_why_by_pointer_and_by_keyboard() {
     h.get_by_label("Off: One value per sample");
 }
 
+/// egui shows one tooltip a pass: the reason goes before what the control says of itself.
+#[test]
+fn an_off_row_and_an_off_group_say_why_over_a_control_with_a_tooltip() {
+    const WHY: &str = "One value per sample";
+    fn control(ui: &mut Ui, on: &mut bool) {
+        Segmented::new(on)
+            .in_menu()
+            .item(false, "Auto", "Picks by itself")
+            .item(true, "Stacked", "One above the other")
+            .show(ui);
+    }
+    let row = |ui: &mut Ui, on: &mut bool, why: Option<&str>| {
+        Row::new("Channels")
+            .disabled_because(why)
+            .show(ui, |ui| control(ui, on));
+    };
+    let of_row = part(false, move |ui, on| row(ui, on, Some(WHY)));
+    let of_group = part(false, move |ui, on| {
+        Group::new("Look")
+            .disabled_because(Some(WHY))
+            .show(ui, |ui| row(ui, on, None));
+    });
+    for (what, mut h) in [("row", of_row), ("group", of_group)] {
+        let stacked = h.get_by_label("Stacked").rect().center();
+        rest_at(&mut h, stacked);
+        assert!(
+            h.query_by_label("Off: One value per sample").is_some(),
+            "{what}"
+        );
+        assert!(h.query_by_label("One above the other").is_none(), "{what}");
+    }
+    let mut on = part(false, move |ui, on| row(ui, on, None));
+    let stacked = on.get_by_label("Stacked").rect().center();
+    rest_at(&mut on, stacked);
+    on.get_by_label("One above the other");
+}
+
 #[test]
 fn what_never_applies_is_named_with_its_reason() {
     let mut h = part((), |ui, ()| {

@@ -64,6 +64,15 @@ impl Say {
         }
     }
 
+    /// Shows why the row or group `name` is off, before its parts are drawn: egui shows one tooltip a pass, the first.
+    ///
+    /// The part itself goes over them later, as `id`; where it is now is known from the frame before.
+    pub(super) fn before_its_parts(&self, ui: &Ui, id: Id, name: &str) {
+        if let Some(last) = ui.ctx().read_response(id) {
+            self.on(last, name);
+        }
+    }
+
     /// Shows the card of the part `name` for `r`; a part with neither a tooltip nor a reason has none.
     pub(super) fn on(&self, r: Response, name: &str) -> Response {
         if self.off.is_none() && self.tooltip.is_none() {

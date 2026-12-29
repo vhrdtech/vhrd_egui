@@ -252,6 +252,10 @@ impl<'a> Group<'a> {
         let say = self.say.clone();
         let title = self.title.clone();
         let off = say.off.is_some();
+        let over = ui.next_auto_id().with("off");
+        if off {
+            say.before_its_parts(ui, over, &title);
+        }
         let shown = Frame::new().inner_margin(margin).show(ui, |ui| {
             ui.set_width(ui.available_width());
             if off {
@@ -266,11 +270,7 @@ impl<'a> Group<'a> {
         let mut response = shown.response;
         if off {
             // Over the parts, which are off with it: the reason shows wherever the pointer is.
-            let id = response.id.with("off");
-            response = say.on(
-                ui.interact(response.rect, id, Sense::focusable_noninteractive()),
-                &title,
-            );
+            response = ui.interact(response.rect, over, Sense::focusable_noninteractive());
         }
         InnerResponse::new(shown.inner, response)
     }
@@ -382,7 +382,8 @@ impl Row {
     says!();
 
     /// Draws the label and lets `add` draw the control in the rest of the line. Off, both are dimmed and the reason
-    /// shows wherever the pointer is on the line; a control's own tooltip goes before the row's.
+    /// shows wherever the pointer is on the line, in place of a control's own tooltip. On, a control's own tooltip goes
+    /// before the row's.
     pub fn show<R>(self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
         let look = Look::of(ui);
         let size = vec2(ui.available_width(), ROW_HEIGHT);
@@ -401,6 +402,7 @@ impl Row {
         );
         child.spacing_mut().item_spacing.x = CONTROL_GAP;
         if off {
+            self.say.before_its_parts(ui, id, &self.label);
             turn_off(&mut child);
         }
         child.painter().text(
@@ -411,10 +413,13 @@ impl Row {
             look.label,
         );
         let inner = add(&mut child);
-        let r = under.unwrap_or_else(|| ui.interact(rect, id, Sense::focusable_noninteractive()));
+        let r = match under {
+            Some(under) => self.say.on(under, &self.label),
+            None => ui.interact(rect, id, Sense::focusable_noninteractive()),
+        };
         look.focus_ring(ui.painter(), rect, look.tokens.radius.s, &r);
         r.widget_info(|| WidgetInfo::labeled(Role::Label, !off, &self.label));
-        InnerResponse::new(inner, self.say.on(r, &self.label))
+        InnerResponse::new(inner, r)
     }
 }
 
