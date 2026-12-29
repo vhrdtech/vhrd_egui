@@ -307,3 +307,47 @@ fn missing(old: &Value, new: &Value, at: &mut Vec<String>) {
         _ => assert_eq!(old, new, "{}", at.join("/")),
     }
 }
+
+/// What eframe 0.36.2 saved of egui: the memory opens with the theme, the zoom and the places of windows. Open headers and
+/// scroll offsets go under a number of their Rust type that changes with every version of egui, and the window's place
+/// has another form in 0.38: both are left out.
+#[test]
+fn what_egui_0_36_saved_opens() {
+    use egui::{CentralPanel, CollapsingHeader, Panel, Pos2, Rect, ScrollArea, Theme, Window};
+    let fixture = include_str!("../fixtures/saved/egui-0.36.2.json");
+    let store = MemStorage(serde_json::from_str(fixture).expect("a map of keys to texts"));
+    let ctx = egui::Context::default();
+    let memory: egui::Memory = eframe::get_value(&store, "egui").expect("egui's memory reads");
+    ctx.memory_mut(|m| *m = memory);
+    assert_eq!(ctx.theme(), Theme::Light);
+    assert_eq!(ctx.zoom_factor(), 1.25);
+    let mut seen = None;
+    for _ in 0..3 {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1000.0, 700.0))),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            Panel::left("side").show(ui, |ui| ui.label("side"));
+            let (header, list) = CentralPanel::default()
+                .show(ui, |ui| {
+                    let header = CollapsingHeader::new("More").show(ui, |ui| ui.label("shown"));
+                    let list = ScrollArea::vertical()
+                        .id_salt("list")
+                        .max_height(100.0)
+                        .show(ui, |ui| {
+                            (0..100).for_each(|i| drop(ui.label(i.to_string())))
+                        });
+                    (header.openness, list.state.clamped_offset().y)
+                })
+                .inner;
+            let notes = Window::new("Notes").show(ui.ctx(), |ui| ui.label("note"));
+            let notes = notes.expect("the window is open").response.rect.min;
+            seen.get_or_insert((header, list, notes.round()));
+        });
+        output.textures_delta.clear();
+    }
+    assert_eq!(seen, Some((0.0, 0.0, egui::pos2(423.0, 145.0))));
+    let place: Option<egui_winit::WindowSettings> = eframe::get_value(&store, "window");
+    assert!(place.is_none(), "{place:?}");
+}
