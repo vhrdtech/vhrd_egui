@@ -1,4 +1,4 @@
-//! The window of a bug report (PLT-27), on [`ve_report`]: what would leave, whole, and three ways out.
+//! The window of a bug report (PLT-27), on [`vhrd_report`]: what would leave, whole, and three ways out.
 //!
 //! - [`Draft`]: the report while the person looks at it. Every part has its switch and is shown to its last line; a click
 //!   takes a log line out. [`Draft::show`] gives a [`Request`] when the person presses a button, and what it carries is

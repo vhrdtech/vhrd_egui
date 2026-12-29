@@ -3,9 +3,9 @@
 use egui::accesskit::Role;
 use egui::{Theme, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use ve_report::limits::TEXT_BYTES_MAX;
-use ve_report::{Body, Kind, Part, UtcSeconds, read};
 use ve_report_ui::{CONTACT, Draft, Off, Request, VERSIONS, WORDS, Ways};
+use vhrd_report::limits::TEXT_BYTES_MAX;
+use vhrd_report::{Body, Kind, Part, UtcSeconds, read};
 
 use crate::support::{all_ways, app, click, draft, holds, save, tall, type_into, window};
 

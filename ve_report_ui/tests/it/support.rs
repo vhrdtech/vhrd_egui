@@ -6,8 +6,8 @@ use egui::accesskit::Role;
 use egui::{Theme, Vec2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use ve_report::{App, Body, Field, Kind, Packed, Part, UtcSeconds};
 use ve_report_ui::{Draft, PictureSwitch, Request, Ways};
+use vhrd_report::{App, Body, Field, Kind, Packed, Part, UtcSeconds};
 
 /// Room for every part of [`draft`] at once.
 pub const TALL: Vec2 = vec2(900.0, 1600.0);

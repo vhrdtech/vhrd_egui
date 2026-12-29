@@ -4,12 +4,12 @@ use egui::{Label, Panel, Rect, ScrollArea, TextEdit, Ui};
 #[cfg(not(target_arch = "wasm32"))]
 use ve_basics::Repainter;
 use ve_i18n::t;
-use ve_report::limits::TEXT_BYTES_MAX;
-#[cfg(not(target_arch = "wasm32"))]
-use ve_report::{Address, Packed};
-use ve_report::{App, Body, Field, Issue, Kind, Part, Report, UtcSeconds, pack};
 use ve_theme::props::{Group, Switch, hint, notice};
 use ve_theme::{ActionButton, Tokens, Tone, UiExt as _, loading};
+use vhrd_report::limits::TEXT_BYTES_MAX;
+#[cfg(not(target_arch = "wasm32"))]
+use vhrd_report::{Address, Packed};
+use vhrd_report::{App, Body, Field, Issue, Kind, Part, Report, UtcSeconds, pack};
 
 use crate::body::BodyView;
 use crate::rows::Click;
@@ -364,7 +364,7 @@ impl Draft {
                 && picture.round == wanted.round
             {
                 picture.drawing = match png {
-                    Ok(png) => match ve_report::png::size(&png) {
+                    Ok(png) => match vhrd_report::png::size(&png) {
                         Ok(_) => Drawing::Done(BodyView::new(Body::Png(png))),
                         Err(e) => Drawing::Failed(e.to_string()),
                     },

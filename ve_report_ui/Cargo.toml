@@ -17,9 +17,9 @@ egui.workspace = true
 # the wake of the window when a report was sent; a copyable receipt
 ve_basics = { path = "../ve_basics", version = "0.82" }
 ve_i18n = { path = "../ve_i18n", version = "0.82" }
-# the report: its parts, limits, file, reader and sender
-ve_report = { path = "../ve_report", version = "0.82" }
 ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
+# the report: its parts, limits, file, reader and sender
+vhrd_report.workspace = true
 
 [dev-dependencies]
 # egui's fallback fonts, as in every app

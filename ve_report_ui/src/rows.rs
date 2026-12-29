@@ -6,8 +6,8 @@ use std::sync::Arc;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, Galley, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 use ve_i18n::t;
-use ve_report::{Field, visible_line, visible_text};
 use ve_theme::{Tip, Tokens, shows_focus};
+use vhrd_report::{Field, visible_line, visible_text};
 
 /// Lines of a text that are laid out as one row, so that a text of line breaks alone makes few rows.
 const LINES_PER_ROW: usize = 32;

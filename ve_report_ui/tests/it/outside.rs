@@ -4,8 +4,8 @@ use egui::accesskit::Role;
 use egui::{OutputCommand, Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use ve_report::{Body, Kind, Part, Report, UtcSeconds, pack, read};
 use ve_report_ui::Outside;
+use vhrd_report::{Body, Kind, Part, Report, UtcSeconds, pack, read};
 
 use crate::support::{app, field, png};
 

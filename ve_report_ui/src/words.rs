@@ -4,9 +4,9 @@ use std::borrow::Cow;
 
 use egui::{TextEdit, Ui};
 use ve_i18n::t;
-use ve_report::{code, fenced, visible_line, visible_text};
 use ve_theme::props::{focus_edge, hint};
 use ve_theme::{Tokens, UiExt as _};
+use vhrd_report::{code, fenced, visible_line, visible_text};
 
 use crate::rows::{Click, Rows};
 

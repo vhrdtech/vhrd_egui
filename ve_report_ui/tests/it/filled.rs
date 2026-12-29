@@ -3,8 +3,8 @@
 use egui::accesskit::Role;
 use egui::{Theme, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use ve_report::{Body, Kind, Part, read};
 use ve_report_ui::{Draft, Filled, FilledBox, Off, Request, WORDS, Way, Ways};
+use vhrd_report::{Body, Kind, Part, read};
 
 use crate::support::{Window, all_ways, click, draft, holds, save, tall, type_into, window};
 
@@ -205,7 +205,7 @@ fn a_filled_report_asks_for_nothing_by_itself() {
     let h = opened();
     let asked = |request: &Request| !matches!(request, Request::Picture(_));
     assert!(!h.state().requests.iter().any(asked));
-    let empty = Draft::new(crate::support::app(), ve_report::UtcSeconds(0));
+    let empty = Draft::new(crate::support::app(), vhrd_report::UtcSeconds(0));
     assert!(empty.report().parts.is_empty());
 }
 

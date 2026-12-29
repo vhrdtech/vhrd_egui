@@ -1,6 +1,6 @@
 # ve_report_ui
 
-The window of a bug report for every egui app, on [ve_report](../ve_report). The person sees each part to its last
+The window of a bug report for every egui app, on [vhrd_report](https://github.com/vhrdtech/vhrd_report). The person sees each part to its last
 line, switches parts off, takes log lines out with a click, and then opens a GitHub issue, sends the report privately
 or saves it as a file. What leaves is packed from the same data the window shows.
 

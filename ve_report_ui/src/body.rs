@@ -2,9 +2,9 @@
 
 use egui::Ui;
 use ve_i18n::t;
-use ve_report::Body;
 use ve_theme::Tone;
 use ve_theme::props::{hint, notice};
+use vhrd_report::Body;
 
 use crate::picture::Picture;
 use crate::rows::{Click, Rows};

@@ -2,9 +2,9 @@
 
 use egui::Ui;
 use ve_i18n::t;
-use ve_report::Packed;
 use ve_theme::ActionButton;
 use ve_theme::props::hint;
+use vhrd_report::Packed;
 
 use crate::draft::PictureWanted;
 
@@ -47,7 +47,7 @@ pub enum Request {
     },
     /// Send it privately: [`Draft::send`](crate::Draft::send).
     Send(Packed),
-    /// Ask where to and save it: [`Packed::save`](ve_report::Packed#method.save).
+    /// Ask where to and save it: [`Packed::save`](vhrd_report::Packed#method.save).
     Save(Packed),
 }
 

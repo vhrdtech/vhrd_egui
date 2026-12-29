@@ -8,10 +8,10 @@ use egui::Ui;
 use ve_basics::Repainter;
 use ve_basics::copyable;
 use ve_i18n::t;
-#[cfg(not(target_arch = "wasm32"))]
-use ve_report::{Address, Packed, Receipt, SendError, Sender};
 use ve_theme::Tone;
 use ve_theme::props::notice;
+#[cfg(not(target_arch = "wasm32"))]
+use vhrd_report::{Address, Packed, Receipt, SendError, Sender};
 
 /// How far the private send of a report is.
 #[cfg_attr(

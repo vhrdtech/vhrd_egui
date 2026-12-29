@@ -2,8 +2,8 @@
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use ve_report::{Body, Kind, Report, read};
 use ve_report_ui::{PICTURE, PictureWanted, Request};
+use vhrd_report::{Body, Kind, Report, read};
 
 use crate::support::{Window, click, draft, png, save, switches, tall};
 

@@ -2,7 +2,7 @@
 name = "ve_release_fuzz"
 version = "0.0.0"
 edition = "2024"
-description = "cargo-fuzz targets: the manifest check and unpacking of ve_release, the readers of ve_report, ve_chart_kinds and ve_chart_doc"
+description = "cargo-fuzz targets: the manifest check and unpacking of ve_release, the readers of ve_chart_kinds and ve_chart_doc"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -21,7 +21,6 @@ serde_json = "1"
 ve_chart_doc = { path = "../ve_chart_doc" }
 ve_chart_kinds = { path = "../ve_chart_kinds" }
 ve_release = { path = "../ve_release" }
-ve_report = { path = "../ve_report" }
 # the right checksum on an entry the fuzzer changed
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # an empty folder per input to unpack into
@@ -37,13 +36,6 @@ bench = false
 [[bin]]
 name = "unpack"
 path = "src/unpack.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "report"
-path = "src/report.rs"
 test = false
 doc = false
 bench = false

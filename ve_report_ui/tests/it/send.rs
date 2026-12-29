@@ -9,8 +9,8 @@ use std::time::Duration;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_basics::RepaintOwner;
-use ve_report::Address;
 use ve_report_ui::Request;
+use vhrd_report::Address;
 
 use crate::support::{Window, click, draft, holds, save, tall};
 

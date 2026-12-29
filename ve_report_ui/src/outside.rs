@@ -2,9 +2,9 @@
 
 use egui::{Label, RichText, ScrollArea, Ui};
 use ve_i18n::t;
-use ve_report::{Report, visible_line};
 use ve_theme::props::{Group, notice};
 use ve_theme::{ActionButton, Tone, UiExt as _};
+use vhrd_report::{Report, visible_line};
 
 use crate::body::BodyView;
 use crate::rows::Click;
@@ -14,10 +14,10 @@ struct OutsidePart {
     view: BodyView,
 }
 
-/// The view of a report from outside, as [`ve_report::read`] gives it.
+/// The view of a report from outside, as [`vhrd_report::read`] gives it.
 ///
 /// Its head says that the sender wrote everything here, version and time too. An address in it is text, never a link;
-/// its hidden characters are visible; its pictures are decoded within [`ve_report::limits`].
+/// its hidden characters are visible; its pictures are decoded within [`vhrd_report::limits`].
 pub struct Outside {
     app: String,
     version: String,

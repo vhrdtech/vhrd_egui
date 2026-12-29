@@ -117,11 +117,8 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   (`shot.rs`), crop, blanks and PNG (`cut.rs`), the drawing tools (`drawing/`,
   `outline.rs`, `mark.rs`), a menu's place (`beside.rs`), where a tile is (`place.rs`), what the widgets say they hold
   (`context.rs`) and the blanking by it (`blank.rs`).
-- `ve_report/` — a bug report as a file, no egui: the parts (`report.rs`), the limits (`limits.rs`, checked in `check.rs`),
-  the zip's entries (`wire.rs`), `pack` (`write.rs`, `markdown.rs`), `read` for files from strangers (`read.rs`,
-  `png.rs`, `visible.rs`), and on native `save.rs` and `send.rs`; `issue.rs`: a prefilled GitHub issue. The reader's fuzz
-  target is `report`; its seeds come from `tests/it/seeds.rs`.
-- `ve_report_ui/` — the window of a bug report on `ve_report`: `Draft` (`draft.rs`: the parts and what leaves), the ways out
+- `ve_report_ui/` — the window of a bug report on `vhrd_report`, the report as a file with its reader and sender, which has a
+  repository of its own (github.com/vhrdtech/vhrd_report): `Draft` (`draft.rs`: the parts and what leaves), the ways out
   (`ways.rs`), the send on a thread (`sending.rs`), every part whole (`body.rs`, `rows.rs`, `picture.rs`), `Outside` for a
   report from a stranger (`outside.rs`). It only asks (`Request`); the app saves, sends and opens.
 - `ve_chart/` — the core of every chart, no egui, no GPU: `Chart` (`chart.rs`), its data with extremes per level (`data/`),
@@ -227,7 +224,7 @@ just test        # nextest, the doctests, a short run of the fuzz targets; a pla
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just book        # the style book into site/, opens without a server; `just book-pictures` draws its pictures again
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_chart, ve_chart_doc, ve_chart_ui, ve_diagram, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_chart, ve_chart_doc, ve_chart_ui, ve_diagram, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -236,7 +233,7 @@ run a GUI, say so and describe the manual check.
 ### Web crates
 
 A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls in `ve_dash`, `ve_theme`, `ve_basics`,
-`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_chart` with `ve_chart_ui` (CHART), `ve_diagram` (DIAG), `ve_terminal` (TERM), `ve_picture` (PIC) and `ve_report` (PLT-26, without saving and sending) with `ve_report_ui` (PLT-27, its private way off): their code
+`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_chart` with `ve_chart_ui` (CHART), `ve_diagram` (DIAG), `ve_terminal` (TERM), `ve_picture` (PIC) and `ve_report_ui` (PLT-27, its private way off) on `vhrd_report` (PLT-26, without saving and sending): their code
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
 `ve_settings` is one too: a web build shows its settings with every row off, since `vc_settings` writes the user's
 file only where one exists, and there is none on wasm32. So is `ve_i18n`: every app's texts go through it.

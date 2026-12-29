@@ -1,13 +1,13 @@
-//! A PNG as it is: every pixel, decoded through [`ve_report::png`] while it is in sight.
+//! A PNG as it is: every pixel, decoded through [`vhrd_report::png`] while it is in sight.
 
 use egui::{
     Color32, ColorImage, Rect, Role, ScrollArea, Sense, TextureHandle, TextureOptions, Ui, Vec2,
     WidgetInfo, pos2, vec2,
 };
 use ve_i18n::t;
-use ve_report::png::{self, PngError, Rgba, Size};
 use ve_theme::props::notice;
 use ve_theme::{Tip, Tone};
+use vhrd_report::png::{self, PngError, Rgba, Size};
 
 /// The longest side of a texture, pixels: what every graphics card takes. A larger picture is drawn in tiles.
 const TILE_SIDE: usize = 2048;

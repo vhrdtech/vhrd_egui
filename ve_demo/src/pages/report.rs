@@ -5,10 +5,10 @@ use std::io;
 
 use egui::Ui;
 use ve_i18n::t;
-use ve_report::{App, Body, Field, Kind, Packed, Part, UtcSeconds, read};
 use ve_report_ui::{Draft, Off, Outside, PictureSwitch, PictureWanted, Request, Ways};
 use ve_theme::Tone;
 use ve_theme::props::{Segmented, notice};
+use vhrd_report::{App, Body, Field, Kind, Packed, Part, UtcSeconds, read};
 
 /// Size of the made-up picture, pixels.
 const PICTURE: [u32; 2] = [960, 300];

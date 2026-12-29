@@ -58,8 +58,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_device` | The controls of a device panel, each in every state: switch in a wire, value, limit, choice, dip, pin, lane, steps. |
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and tools to point at anything. |
-| `ve_report` | Bug reports: one zip with limits, a reader for files from strangers, saving, sending on a click, a prefilled GitHub issue; no egui. |
-| `ve_report_ui` | The window of a bug report: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
+| `ve_report_ui` | The window of a bug report on `vhrd_report`: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
 | `ve_chart` | The core of every chart, without egui or a GPU: scales, ticks with units, marks, panes, names, hit test, reduction to pixels, SVG, a checker. |
 | `ve_chart_benchmarks` | Benchmarks of `ve_chart`: frames and hit tests of 10 million points against 1 ms; a warm frame's allocations. |
 | `ve_chart_kinds` | Ready kinds of charts over `ve_chart`: analog, timing, radio, the sciences. Numbers in, a chart and its readings out. |
@@ -310,8 +309,10 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   - ✅ `Sender::send` posts once over HTTPS, refuses redirects, gives up after 20 s of silence; typed errors.
   - ✅ `Issue::address`: a GitHub issue filled in with title, text and versions, at most 6 KiB. `code` and `fenced` keep
     text of others as text in its Markdown.
-  - Code: `ve_report/src/`: `limits.rs`, `wire.rs` (the entries), `write.rs`, `read.rs`, `png.rs`, `send.rs`, `issue.rs`.
-  - Tests: `ve_report/tests/it/`: hostile files, a server for each way sending ends; `just fuzz report`.
+  - Code: the crate `vhrd_report` in [vhrd_report](https://github.com/vhrdtech/vhrd_report) (FMT-1 there), once
+    `ve_report` here: `limits.rs`, `wire.rs` (the entries), `write.rs`, `read.rs`, `png.rs`, `send.rs`, `issue.rs`.
+  - Tests: there too: hostile files, a file saved by `ve_report`, a server for each way sending ends, the real server;
+    `just fuzz report` there.
   - No test sends over TLS: the server of the tests is on the loopback address.
   - Its window is PLT-27.
 - ✅ **PLT-27 bug-report-window**: the window of a bug report for every app, on PLT-26.
