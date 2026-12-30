@@ -7,6 +7,7 @@
 use std::ops::ControlFlow;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use eframe::wgpu;
@@ -110,14 +111,28 @@ enum Told {
     Came(Flying, Result<(), wgpu::BufferAsyncError>),
 }
 
-/// The buffers of a window and the thread that reads them, which ends with the last frame after the ring is dropped.
+/// The buffers of a window and the thread that reads them. Dropping the ring waits for the last frame and that thread.
 pub(super) struct Ring {
     /// What the window is drawn into while a frame is taken: not every surface can be copied from.
     target: wgpu::Texture,
     blitter: wgpu::util::TextureBlitter,
     layout: Layout,
     shelves: Shelves,
+    // before the thread, which ends once nobody can tell it anything any more
     tell: SyncSender<Told>,
+    _reader: Joined,
+}
+
+/// A thread waited for when dropped: the one of a ring holds the GPU's device, and a driver that is let go of while the
+/// process ends can crash it.
+struct Joined(Option<JoinHandle<()>>);
+
+impl Drop for Joined {
+    fn drop(&mut self) {
+        if self.0.take().is_some_and(|thread| thread.join().is_err()) {
+            log::error!("the thread for the pictures of a window panicked");
+        }
+    }
 }
 
 impl Ring {
@@ -142,7 +157,7 @@ impl Ring {
             shelves: shelves.clone(),
             ctx,
         };
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("window-frames".to_owned())
             .spawn(move || reader.run(&told))
             .map_err(|error| format!("no thread for the pictures of a window: {error}"))?;
@@ -152,6 +167,7 @@ impl Ring {
             layout: Layout::of(like, order),
             shelves,
             tell,
+            _reader: Joined(Some(thread)),
         })
     }
 
@@ -482,6 +498,20 @@ mod tests {
         window.draw([0, 255, 0], buffer, "tall");
         window.check([255, 0, 0], [200, 100], "wide");
         window.check([0, 255, 0], [90, 210], "tall");
+    }
+
+    /// It holds the device: let go of while the process ends, a driver can crash.
+    #[test]
+    fn the_thread_ends_with_the_ring_and_reads_the_last_picture() {
+        let window = Window::new([64, 64], wgpu::TextureFormat::Rgba8Unorm);
+        let buffer = window.buffer().expect("a free one");
+        window.draw([9, 8, 7], buffer, "last");
+        let Window { ring, came, .. } = window;
+        let shelves = ring.shelves.clone();
+        drop(ring);
+        assert_eq!(Arc::strong_count(&shelves.0), 1, "the thread holds none");
+        let (name, _) = came.try_recv().expect("it is there already");
+        assert_eq!(name, "last");
     }
 
     #[test]
