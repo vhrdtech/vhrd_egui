@@ -9,8 +9,8 @@ use std::time::Duration;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ve_basics::RepaintOwner;
-use ve_report_ui::Request;
-use vhrd_report::Address;
+use ve_report_ui::{Request, SendFailure};
+use vhrd_report::{Address, SendError};
 
 use crate::support::{Window, click, draft, holds, save, tall};
 
@@ -142,4 +142,24 @@ fn the_app_gets_the_receipt_once_without_a_window() {
     assert_eq!(ended.expect("a receipt").as_str(), "aB3dE6gH9j");
     assert!(!draft.is_sending());
     assert!(draft.send_ended().is_none(), "it is given once");
+}
+
+#[test]
+fn a_busy_server_may_have_the_report() {
+    let (address, go, server) =
+        server(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n");
+    let mut h = tall(draft());
+    let (_owner, woken) = send(&mut h, address);
+    go.send(()).expect("the server waits");
+    finish(&mut h, &woken);
+    h.get_by_label_contains("The server takes no reports now. It may have arrived.");
+    server.join().expect("the server");
+    let ended = h.state_mut().draft.send_ended();
+    assert!(
+        matches!(
+            ended,
+            Some(Err(SendFailure::Send(SendError::Full { status: 503 })))
+        ),
+        "the app gets it after the window showed it: {ended:?}"
+    );
 }

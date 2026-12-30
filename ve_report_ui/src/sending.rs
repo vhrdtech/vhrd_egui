@@ -125,6 +125,10 @@ impl Sending {
     }
 }
 
+/// The status of a web server that gives up before the inbox behind it does.
+#[cfg(not(target_arch = "wasm32"))]
+const UNAVAILABLE: u16 = 503;
+
 /// What a failure means for the person: whether the report may have arrived, and what to do.
 #[cfg(not(target_arch = "wasm32"))]
 fn said(failure: &SendFailure) -> String {
@@ -139,6 +143,9 @@ fn said(failure: &SendFailure) -> String {
         SendError::Broken(_) => t!("failed-broken"),
         SendError::NoReceipt => t!("failed-receipt"),
         SendError::Redirected { .. } | SendError::Refused { .. } => t!("failed-refused"),
+        SendError::Full {
+            status: UNAVAILABLE,
+        } => t!("failed-busy"),
         SendError::Full { .. } => t!("failed-full"),
         SendError::TooLarge => t!("failed-large"),
     }
