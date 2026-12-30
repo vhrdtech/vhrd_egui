@@ -381,3 +381,18 @@ fn perforation_snapshots() {
 #[cfg(feature = "icons")]
 #[path = "icons/mod.rs"]
 mod icons;
+
+/// The raised minus of `10⁻⁶` is in the text font within the pass that sets the theme up: no frame shows a box for it.
+#[test]
+fn a_power_of_ten_has_its_letters_from_the_first_pass() {
+    let ctx = egui::Context::default();
+    let mut has = Vec::new();
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ve_theme::setup(ui.ctx());
+        let font = egui::FontId::proportional(12.0);
+        has.push(ui.ctx().fonts_mut(|f| f.has_glyphs(&font, "10⁻⁶")));
+    });
+    // nothing is painted here
+    out.textures_delta.clear();
+    assert_eq!(has, [true]);
+}

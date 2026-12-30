@@ -369,3 +369,19 @@ fn every_equation_and_circuit_has_its_letters() {
         .collect();
     assert_eq!(missing, "", "no font has these");
 }
+
+/// An app without `ve_theme::setup` gets the raised minus from the chart, and the pass without it is drawn again.
+#[test]
+fn a_chart_brings_the_raised_minus_where_the_theme_did_not() {
+    let ctx = egui::Context::default();
+    let font = egui::FontId::proportional(12.0);
+    let mut page = Page::on(Shown::Gain);
+    let mut had = Vec::new();
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        had.push(ui.ctx().fonts_mut(|fonts| fonts.has_glyph(&font, '⁻')));
+        page.ui(ui);
+    });
+    // nothing is painted here
+    out.textures_delta.clear();
+    assert_eq!(had, [false, true]);
+}

@@ -32,6 +32,11 @@ pub const PLEX_MONO_BOLD: &[u8] = include_bytes!("../fonts/IBMPlexMono-Bold.ttf"
 /// IBM Plex Sans Bold, TTF bytes: the face of [`brand_font`].
 pub const PLEX_SANS_BOLD: &[u8] = include_bytes!("../fonts/IBMPlexSans-Bold.ttf");
 
+/// egui's name of its own monospace face.
+const EGUI_MONO: &str = "Hack";
+/// The name it has as a fallback of the proportional family; a font is added once by name.
+const RAISED: &str = "egui mono behind text";
+
 /// Name of the bold sans family [`install_fonts`] registers for wordmarks and titles.
 pub const BRAND_FAMILY: &str = "ve-brand";
 
@@ -153,6 +158,18 @@ pub fn install_fonts(ctx: &egui::Context) {
             priority: FontPriority::Lowest,
         }],
     ));
+    // The last fallback of the proportional family is egui's monospace face: it alone has the raised minus of `10⁻⁶`.
+    // From the start, so a chart needs no font of its own and its first frame has every letter.
+    if let Some(mono) = egui::FontDefinitions::default().font_data.get(EGUI_MONO) {
+        ctx.add_font(FontInsert::new(
+            RAISED,
+            FontData::clone(mono),
+            vec![InsertFontFamily {
+                family: FontFamily::Proportional,
+                priority: FontPriority::Lowest,
+            }],
+        ));
+    }
     #[cfg(feature = "phosphor")]
     install_icon_font(ctx);
     // The number family: Plex Mono Bold first, then the regular monospace stack for glyphs Bold lacks.
