@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_report_ui`: `Draft::send_ended` gives the app the receipt of a private send or its `SendFailure`, once (PLT-27).
 - `ve_theme`: `theme_picker` chooses the system's theme, dark or light in words (THM-71).
 - `ve_theme`: property rows and settings rows name their controls for screen readers and tests (THM-70).
 - **Breaking:** `ve_release`: new variant `Channel::Nightly` with a key of its own, `Keys::with_nightly`; apps without that key keep two channels (CHR-73).
@@ -238,6 +239,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_report_ui`: after a 503 of the server the window says that the report may have arrived (PLT-27).
 - `ve_native`: a closing window waits for the thread that reads its pictures, which held the GPU at exit (PIC-6).
 - `ve_theme`: the raised minus of powers of ten is there from the first frame; it was a box in it (THM-3).
 - `ve_chart_kinds`: the power fit and the circuits of impedances use letters that the fonts have, no boxes (CHART-8).

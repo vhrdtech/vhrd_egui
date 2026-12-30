@@ -321,7 +321,9 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
     (`Request::Picture`); nothing can leave until it is there.
   - Three ways out side by side: a GitHub issue, a private send, a file. Each gives a `Request` with the report packed
     from what is shown; the app carries it out. A way that is off says why below it and in its tooltip.
-  - `Draft::send` sends on a thread, once; the window shows the receipt, or the failure with what to do.
+  - `Draft::send` sends on a thread, once; the window shows the receipt, or the failure with what to do. After a 503 it
+    says that the report may have arrived.
+  - `Draft::send_ended` gives the app the receipt or the `SendFailure`, once, also when nobody draws the window.
   - `Draft::fill`: words of an agent in named boxes, each marked with who wrote it. A text the person changed stays.
     The file and the issue name who wrote it too, and in the issue it stays plain text.
   - After a change nothing leaves until all of the changed part was on the screen, and then 2 s.

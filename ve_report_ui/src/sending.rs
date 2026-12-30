@@ -2,6 +2,8 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+#[cfg(not(target_arch = "wasm32"))]
+use std::{error, fmt, io};
 
 use egui::Ui;
 #[cfg(not(target_arch = "wasm32"))]
@@ -13,6 +15,22 @@ use ve_theme::props::notice;
 #[cfg(not(target_arch = "wasm32"))]
 use vhrd_report::{Address, Packed, Receipt, SendError, Sender};
 
+/// Why a private send gave no receipt, for the app: the window tells the person by itself.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug)]
+pub enum SendFailure {
+    /// The sender's error. Which of them leave it open whether the report arrived is said there.
+    Send(SendError),
+    /// The system gave no thread for it, so nothing left.
+    NoThread(io::Error),
+    /// The thread that sent it stopped before it had an answer. The report may have arrived.
+    Stopped,
+}
+
+/// How a private send ended: with the server's receipt or without one.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type Ended = Result<Receipt, SendFailure>;
+
 /// How far the private send of a report is.
 #[cfg_attr(
     target_arch = "wasm32",
@@ -21,7 +39,7 @@ use vhrd_report::{Address, Packed, Receipt, SendError, Sender};
 pub(crate) enum Sending {
     NotSent,
     #[cfg(not(target_arch = "wasm32"))]
-    OnItsWay(Receiver<Result<Receipt, SendError>>),
+    OnItsWay(Receiver<Ended>),
     /// The server took it and gave this receipt.
     Sent(String),
     Failed {
@@ -37,20 +55,24 @@ impl Sending {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn start(report: Packed, address: Address, repainter: Repainter) -> Self {
         let (done, answer) = mpsc::sync_channel(1);
+        let (not_started, wake) = (done.clone(), repainter.clone());
         let thread = std::thread::Builder::new()
             .name("bug report".to_owned())
             .spawn(move || {
                 // nobody waits for the answer once the window is closed
-                let _ = done.send(Sender::default().send(&report, &address));
+                let _ = done.send(
+                    Sender::default()
+                        .send(&report, &address)
+                        .map_err(SendFailure::Send),
+                );
                 repainter.repaint();
             });
-        match thread {
-            Ok(_) => Self::OnItsWay(answer),
-            Err(e) => Self::Failed {
-                said: t!("failed-start"),
-                why: e.to_string(),
-            },
+        if let Err(e) = thread {
+            // it is polled like every other answer, which this function still holds the other end of
+            let _ = not_started.send(Err(SendFailure::NoThread(e)));
+            wake.repaint();
         }
+        Self::OnItsWay(answer)
     }
 
     pub(crate) fn is_on_its_way(&self) -> bool {
@@ -60,27 +82,29 @@ impl Sending {
         false
     }
 
-    /// Takes the answer when it is there.
-    pub(crate) fn poll(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Self::OnItsWay(answer) = self {
-            match answer.try_recv() {
-                Ok(Ok(receipt)) => *self = Self::Sent(receipt.as_str().to_owned()),
-                Ok(Err(e)) => {
-                    *self = Self::Failed {
-                        said: said(&e),
-                        why: e.to_string(),
-                    }
-                }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    *self = Self::Failed {
-                        said: t!("failed-broken"),
-                        why: t!("failed-stopped"),
-                    }
-                }
-            }
-        }
+    /// Takes the answer when it is there, and gives it once.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn poll(&mut self) -> Option<Ended> {
+        let Self::OnItsWay(answer) = self else {
+            return None;
+        };
+        let ended = match answer.try_recv() {
+            Ok(ended) => ended,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => Err(SendFailure::Stopped),
+        };
+        *self = match &ended {
+            Ok(receipt) => Self::Sent(receipt.as_str().to_owned()),
+            Err(failure) => Self::Failed {
+                said: said(failure),
+                why: match failure {
+                    SendFailure::Send(e) => e.to_string(),
+                    SendFailure::NoThread(e) => e.to_string(),
+                    SendFailure::Stopped => t!("failed-stopped"),
+                },
+            },
+        };
+        Some(ended)
     }
 
     /// Says how it ended.
@@ -101,16 +125,50 @@ impl Sending {
     }
 }
 
-/// What an error means for the person: whether the report may have arrived, and what to do.
+/// The status of a web server that gives up before the inbox behind it does.
 #[cfg(not(target_arch = "wasm32"))]
-fn said(e: &SendError) -> String {
+const UNAVAILABLE: u16 = 503;
+
+/// What a failure means for the person: whether the report may have arrived, and what to do.
+#[cfg(not(target_arch = "wasm32"))]
+fn said(failure: &SendFailure) -> String {
+    let e = match failure {
+        SendFailure::Send(e) => e,
+        SendFailure::NoThread(_) => return t!("failed-start"),
+        SendFailure::Stopped => return t!("failed-broken"),
+    };
     match e {
         SendError::Offline(_) => t!("failed-offline"),
         SendError::Silent(_) => t!("failed-silent"),
         SendError::Broken(_) => t!("failed-broken"),
         SendError::NoReceipt => t!("failed-receipt"),
         SendError::Redirected { .. } | SendError::Refused { .. } => t!("failed-refused"),
+        SendError::Full {
+            status: UNAVAILABLE,
+        } => t!("failed-busy"),
         SendError::Full { .. } => t!("failed-full"),
         SendError::TooLarge => t!("failed-large"),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl fmt::Display for SendFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Send(e) => write!(f, "{e}"),
+            Self::NoThread(e) => write!(f, "no thread to send it: {e}"),
+            Self::Stopped => f.write_str("the thread that sent it stopped"),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl error::Error for SendFailure {
+    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+        match self {
+            Self::Send(e) => Some(e),
+            Self::NoThread(e) => Some(e),
+            Self::Stopped => None,
+        }
     }
 }
