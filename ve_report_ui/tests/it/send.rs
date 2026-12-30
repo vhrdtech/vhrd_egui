@@ -17,12 +17,15 @@ use crate::support::{Window, click, draft, holds, save, tall};
 /// How long a test waits for the sending thread before it fails.
 const PATIENCE: Duration = Duration::from_secs(20);
 
-/// Takes one report, answers with a receipt once told to, and gives the report's bytes.
+/// An answer with a receipt.
+const RECEIPT: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\naB3dE6gH9j";
+
+/// Takes one report, gives `answer` once told to, and gives the report's bytes.
 #[expect(
     clippy::disallowed_methods,
     reason = "a native test server, never on the web"
 )]
-fn server() -> (Address, Sender<()>, JoinHandle<Vec<u8>>) {
+fn server(answer: &'static [u8]) -> (Address, Sender<()>, JoinHandle<Vec<u8>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let port = listener.local_addr().expect("its address").port();
     let (go, told) = channel();
@@ -47,9 +50,7 @@ fn server() -> (Address, Sender<()>, JoinHandle<Vec<u8>>) {
         let mut body = vec![0; length];
         reader.read_exact(&mut body).expect("the report");
         told.recv().expect("the test says when");
-        stream
-            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\naB3dE6gH9j")
-            .expect("the client waits");
+        stream.write_all(answer).expect("the client waits");
         body
     });
     let address = Address::new(&format!("http://127.0.0.1:{port}/")).expect("an address");
@@ -88,7 +89,7 @@ fn finish(h: &mut Window, woken: &Receiver<()>) {
 
 #[test]
 fn a_report_is_sent_once_and_its_receipt_shown() {
-    let (address, go, server) = server();
+    let (address, go, server) = server(RECEIPT);
     let mut h = tall(draft());
     let shown = save(&mut h);
     let (_owner, woken) = send(&mut h, address);
@@ -119,4 +120,26 @@ fn a_failure_keeps_everything_and_points_at_the_file() {
     assert_eq!(h.state().draft.report(), before);
     click(&mut h, Role::Button, "Send privately");
     assert_eq!(h.state().requests.len(), 1, "it can be pressed again");
+}
+
+/// Nobody draws the window: it was closed.
+#[test]
+fn the_app_gets_the_receipt_once_without_a_window() {
+    let (address, go, server) = server(RECEIPT);
+    let mut h = tall(draft());
+    let (_owner, _woken) = send(&mut h, address);
+    let draft = &mut h.state_mut().draft;
+    assert!(draft.send_ended().is_none(), "the server did not answer");
+    assert!(draft.is_sending());
+    go.send(()).expect("the server waits");
+    server.join().expect("the server");
+    let ended = loop {
+        match draft.send_ended() {
+            Some(ended) => break ended,
+            None => thread::yield_now(),
+        }
+    };
+    assert_eq!(ended.expect("a receipt").as_str(), "aB3dE6gH9j");
+    assert!(!draft.is_sending());
+    assert!(draft.send_ended().is_none(), "it is given once");
 }

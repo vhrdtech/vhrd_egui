@@ -5,6 +5,7 @@
 //!   packed from the very data on the screen.
 //! - [`Draft::fill`]: words an agent wrote, marked as its own until the person changes them. It presses no button.
 //! - [`Draft::ask`]: a button pressed by a key or a command of the person.
+//! - `Draft::send` and `Draft::send_ended`: the private send on a thread of its own, and how it ended, for the app.
 //! - [`Ways`]: the issue, the private send and the file, each on or [`Off`] with its reason.
 //! - [`Outside`]: a report somebody else made, read only and as plain text.
 //!
@@ -38,5 +39,7 @@ mod words;
 
 pub use draft::{CONTACT, Draft, PICTURE, PictureSwitch, PictureWanted, VERSIONS, WORDS};
 pub use outside::Outside;
+#[cfg(not(target_arch = "wasm32"))]
+pub use sending::SendFailure;
 pub use ways::{Off, Request, Way, Ways};
 pub use words::{Filled, FilledBox};

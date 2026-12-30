@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_report_ui`: `Draft::send_ended` gives the app the receipt of a private send or its `SendFailure`, once (PLT-27).
 - `ve_theme`: `theme_picker` chooses the system's theme, dark or light in words (THM-71).
 - `ve_theme`: property rows and settings rows name their controls for screen readers and tests (THM-70).
 - **Breaking:** `ve_release`: new variant `Channel::Nightly` with a key of its own, `Keys::with_nightly`; apps without that key keep two channels (CHR-73).

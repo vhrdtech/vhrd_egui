@@ -5,6 +5,7 @@ line, switches parts off, takes log lines out with a click, and then opens a Git
 or saves it as a file. What leaves is packed from the same data the window shows.
 
 - `Draft`: the report while the person looks at it. `Draft::show` gives a `Request` when a button is pressed.
+- `Draft::send_ended`: how the private send ended, given to the app once: the receipt, or a `SendFailure`.
 - `Ways`: which of the three ways out are on, and why the others are off.
 - `Outside`: a report somebody else made: read only, plain text without links, hidden characters visible.
 

@@ -8,12 +8,14 @@ use ve_theme::props::{Group, Switch, hint, notice};
 use ve_theme::{ActionButton, Tokens, Tone, UiExt as _, loading};
 use vhrd_report::limits::TEXT_BYTES_MAX;
 #[cfg(not(target_arch = "wasm32"))]
-use vhrd_report::{Address, Packed};
+use vhrd_report::{Address, Packed, Receipt};
 use vhrd_report::{App, Body, Field, Issue, Kind, Part, Report, UtcSeconds, pack};
 
 use crate::body::BodyView;
 use crate::rows::Click;
 use crate::sending::Sending;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::sending::{Ended, SendFailure};
 use crate::ways::{self, Request, SIDE_BY_SIDE_WIDTH_MIN, Stops, Way, Ways};
 use crate::words::{
     Filled, MARK_CHARS_MAX, TITLE_CHARS_MAX, WORDS_CHARS_MAX, Words, hidden_characters, text_box,
@@ -149,6 +151,9 @@ pub struct Draft {
     time: UtcSeconds,
     parts: Vec<DraftPart>,
     sending: Sending,
+    /// How the last send ended, until the app takes it.
+    #[cfg(not(target_arch = "wasm32"))]
+    ended: Option<Ended>,
     said: Option<Said>,
     changed: Changed,
     /// Whether the window was drawn yet. What changes after that has to be on the screen before anything leaves.
@@ -189,6 +194,8 @@ impl Draft {
             time,
             parts: vec![words, contact],
             sending: Sending::NotSent,
+            #[cfg(not(target_arch = "wasm32"))]
+            ended: None,
             said: None,
             changed: Changed::No,
             is_shown: false,
@@ -314,7 +321,7 @@ impl Draft {
     ///
     /// Why the button is off now, or why the report was not packed, in words.
     pub fn ask(&mut self, way: Way, ways: &Ways) -> Result<Request, String> {
-        self.sending.poll();
+        self.poll();
         if let Some(why) = self.stops().of(way, ways) {
             return Err(why);
         }
@@ -376,11 +383,31 @@ impl Draft {
     }
 
     /// Sends `report` to `address` on a thread of its own, which wakes the window through `repainter`. The window shows
-    /// the receipt or why it failed. Does nothing while one is on its way.
+    /// the receipt or why it failed, and [`Draft::send_ended`] gives the same to the app. Does nothing while one is on
+    /// its way.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn send(&mut self, report: Packed, address: Address, repainter: Repainter) {
         if !self.sending.is_on_its_way() {
+            self.ended = None;
             self.sending = Sending::start(report, address, repainter);
+        }
+    }
+
+    /// How the last [`Draft::send`] ended, once: the server's receipt, or why there is none. `None` before the end and
+    /// after it was given. It works without [`Draft::show`] too, for a report whose window was closed meanwhile.
+    ///
+    /// The window shows the person the same by itself.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn send_ended(&mut self) -> Option<Result<Receipt, SendFailure>> {
+        self.poll();
+        self.ended.take()
+    }
+
+    /// Takes the answer of a send when it is there.
+    fn poll(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(ended) = self.sending.poll() {
+            self.ended = Some(ended);
         }
     }
 
@@ -412,7 +439,7 @@ impl Draft {
     /// Draws the window's content into the room there is, and gives what the person or the picture asks for.
     #[must_use = "the window only asks; the app does it"]
     pub fn show(&mut self, ui: &mut Ui, ways: &Ways) -> Option<Request> {
-        self.sending.poll();
+        self.poll();
         self.is_shown = true;
         self.look_again(ui);
         let room = ui.available_size();
