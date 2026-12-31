@@ -3,6 +3,7 @@
 
 pub mod backdrop;
 pub mod bits;
+pub mod board;
 pub mod bottom_bar;
 pub mod calls;
 pub mod chart;
@@ -172,6 +173,8 @@ pub enum Key {
     Graph,
     /// ve_chart_ui: the charts of a bench.
     Chart,
+    /// ve_board_ui: readouts and controls a person arranges.
+    Board,
     /// ve_diagram: a bench's supplies, layered from left to right.
     Diagram,
     /// ve_terminal and ve_pty: a recorded screen and a shell.
@@ -350,6 +353,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::CHART_LINE,
     ),
     page(
+        "board",
+        "ve_board_ui",
+        "Board",
+        "Readouts and controls on a grid or freely in points: move, stretch, add, undo, by mouse and keyboard",
+        ph::LAYOUT,
+    ),
+    page(
         "diagram",
         "ve_diagram",
         "Layered diagram",
@@ -397,7 +407,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -419,6 +429,7 @@ impl Key {
         Self::Device,
         Self::Graph,
         Self::Chart,
+        Self::Board,
         Self::Diagram,
         Self::Terminal,
         Self::Report,
@@ -470,6 +481,7 @@ impl Key {
             Self::Device => Box::new(device::Page),
             Self::Graph => Box::new(graph::Page::new()),
             Self::Chart => Box::new(chart::Page::default()),
+            Self::Board => Box::new(board::Page::default()),
             Self::Diagram => Box::new(diagram::Page::default()),
             Self::Terminal => Box::new(terminal::Page::default()),
             Self::Report => Box::new(report::Page::default()),

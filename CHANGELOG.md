@@ -10,6 +10,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_board`: a new crate, the rules of a board: blocks on a grid that move, trade places, shrink and give way (BOARD-1).
 - `ve_board`: a free page in points with snapping, guides and an order of drawing (BOARD-2).
 - `ve_board`: undo, redo, revert, events, and broken boards put right instead of refused (BOARD-3).
+- `ve_board_ui`: a new crate, `BoardView`: drag, stretch, add and remove blocks, neighbours gliding aside (BOARD-4).
+- `ve_board_ui`: all of it by keyboard: Tab, arrows, Shift and arrows, Enter, Delete, Ctrl+Z (BOARD-5).
+- `ve_demo`: a page of boards on a grid and freely in points (BOARD-6).
 - `ve_ruler`: the timeline's ruler as a crate: exact time, the ladder of steps, tick lengths, labels, the pointer's tag (RUL-1).
 - `ve_ruler_ui` paints a ruler with egui: ticks on whole pixels, labels, the pointer's tag (RUL-2).
 - `ve_chart`: `Axis::line_at_zero` puts the line across at 0, by itself where values go both ways alike (CHART-1).

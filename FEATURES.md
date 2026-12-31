@@ -60,6 +60,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and tools to point at anything. |
 | `ve_report_ui` | The window of a bug report on `vhrd_report`: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
 | `ve_board` | The rules of a board without egui: blocks on a grid or freely in points, moved, stretched, packed, undone, put right. |
+| `ve_board_ui` | The hand and the picture of a board in egui: drag, stretch, keyboard, motion, tools on a block. |
 | `ve_ruler` | The rules of a ruler without egui: exact time, the ladder of steps, tick lengths, labels that fit, the pointer's tag. |
 | `ve_ruler_ui` | Paints a ruler of `ve_ruler` with egui: ticks on whole pixels, labels, the pointer's tag. |
 | `ve_chart` | The core of every chart, without egui or a GPU: scales, ticks with units, marks, panes, names, hit test, reduction to pixels, SVG, a checker. |
@@ -1433,6 +1434,10 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
 - ✅ **THM-71 theme-picker**: `theme_picker` chooses the system's theme, dark or light in words. egui 0.38's own picker
   shows icons only. Used by the shell's settings and the backdrop playground.
   - Test: `the_theme_is_chosen_in_words` (`ve_shell/tests/it/chrome.rs`).
+- 🐛 **THM-72 icon-shadowed-by-hack**: in a label or an `ActionButton`, `ph::ARROWS_OUT` draws a padlock. egui's Hack font
+  has glyphs of its own at U+E0A0 to E0A2 and U+E0B0 to E0B3 and comes before the Phosphor font there. An `IconImage` or
+  a `Picture` is right. Fix: put the icon font before Hack, or take these code points out of it.
+  - Code: `ve_theme/src/fonts.rs`.
 - ✅ **THM-40 inline-property-row**: `PropertyRow::inline`: the label left and the control right on one line, as the
   UI playground's settings card ("Clip length … [− 45 s +]"); the label column is learned per pane, the control
   keeps its natural width (learned per row), the row stacks when the pane is too narrow for both.
@@ -4248,6 +4253,23 @@ Web crates.
     its data.
   - Feature `serde`. The crate knows no file format; the fields map onto a cell and a span, or a place and a size.
   - Code: `ve_board/src/editor.rs`, `repair.rs`. Tests: `ve_board/tests/it/saved.rs`, `editing.rs`.
+
+- ✅ **BOARD-4 board-hand**: `ve_board_ui::BoardView`: in use a widget gets every click; while editing a block is dragged
+  by any place and stretched by its sides and corners.
+  - What is seen in a drag is what letting go does: neighbours glide aside, a ghost marks the place, a sentence says what
+    happens or why not. Esc gives up the drag alone. Near the edge of the view it scrolls.
+  - On a block: a menu (sizes, lock, order), the gear, which asks the app, and the cross. A plus in empty cells.
+    `BoardView::bar`: Edit, undo, redo, back to the start, fill the gaps, add.
+  - What is in a block gets its new size once, when the block has come to rest. Only blocks in sight are drawn; a board
+    at rest or out of sight asks for no frame. Motion follows the reduced-motion setting.
+  - Code: `ve_board_ui/src/view.rs`, `hand.rs`, `tools.rs`, `bar.rs`. Tests: `ve_demo/tests/it/board.rs`.
+- ✅ **BOARD-5 board-keyboard**: Tab picks a block, arrows move it, with Shift they stretch it, Enter opens its settings,
+  Delete removes it, Shift+F10 opens its menu, Ctrl+Z and Ctrl+Shift+Z undo and redo.
+  - On a free page an arrow goes one step of the grid of points, with Ctrl one point. Alt in a drag switches snapping off.
+  - Code: `ve_board_ui/src/view.rs`. Tests: `ve_demo/tests/it/board.rs`.
+- ✅ **BOARD-6 board-demo**: the page `cargo run -p ve_demo -- --page board`: a bench on a grid and freely, two boards at
+  once, a board from an old file with an unknown kind.
+  - Code: `ve_demo/src/pages/board.rs`. Tests: `ve_demo/tests/it/board.rs`.
 
 ## Ruler (`RUL`)
 
