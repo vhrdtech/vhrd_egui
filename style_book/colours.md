@@ -38,7 +38,7 @@ Use a badge for a state that is one word long. Do not use one for a value or a s
   fills the one prominent button. It never fills a state. Links are red; the text of what is picked and scroll bars
   are not.
 - The ring of the keyboard focus is thin and neutral, `focus`. It shows only while the keyboard is in use.
-- The picked one of a few choices has a neutral ground and a thin red lower edge.
+- The picked one of a few choices is turned round: a light ground with dark content, the other way in the light theme.
 - Never write a colour value in an app. Take it from `ui.tokens().colors`.
 
 The reasons are in [Look: theme, colour, type](https://github.com/vhrdtech/vhrd_egui/blob/main/docs/ux-guide.md#3-look-theme-colour-type).
