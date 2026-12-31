@@ -4283,13 +4283,15 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - `Layer::movable`: a cursor or a limit that a person drags. `Dress`: an app paints under the marks and fills the card.
     `View::is_open`: past the ends of the data. `set_heat`: an app's colours of a map. `swatch`: a look in a legend.
     `set_name`: what a chart without a title is called; `follow`: its marks in rows that were read anew.
+  - A tag on each axis at the pointer with the value there, over the numbers it covers. `ChartView::axes` (`AxisSpot`): the
+    place of each name and of the numbers, for a button of the app; `set_name_room` keeps room beside the names.
   - `ChartPainter` alone paints a scene; painted again, it allocates nothing. It draws plain egui meshes, which work
     with every renderer: `ve_chart` leaves only as many points as there are pixels.
   - In the core: `View`, the part of each axis that is shown; it never leaves the chart. `step`, `next_peak` and
     `next_fault`: how a keyboard goes from mark to mark.
   - Missing: a Smith chart, a polar one and a triangle do not zoom.
   - Code: `ve_chart_ui/src/`, `ve_chart/src/view.rs`, `ve_chart/src/walk.rs`, the demo's page `chart`. Tests:
-    `ve_demo/tests/it/chart.rs` and `chart_hands.rs`, `ve_chart/tests/it/view.rs` and `wheel.rs`, `ve_chart_benchmarks/tests/it/`.
+    `ve_demo/tests/it/chart.rs`, `chart_axes.rs` and `chart_hands.rs`, `ve_chart/tests/it/view.rs` and `wheel.rs`, `ve_chart_benchmarks/tests/it/`.
 - ✅ **CHART-4 chart-kinds-needs**: what the ready kinds need from the core.
   - `Axis::of_names`: a line for each name, as many names as have room. `Axis::folded`: a pause as a narrow band with
     its length. `Axis::text`: one value as the axis counts it.

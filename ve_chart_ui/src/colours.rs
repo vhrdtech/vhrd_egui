@@ -18,6 +18,7 @@ pub fn palette(tokens: &Tokens) -> Palette {
     Palette {
         ground,
         text: rgb(c.text),
+        axis: rgb(c.text_muted),
         series: c.cat.map(rgb),
         outline: rgb(c.text),
         warning: rgb(c.status.warning.solid),

@@ -12,6 +12,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_chart`: `Axis::line_at_zero` puts the line across at 0, by itself where values go both ways alike (CHART-1).
 - `ve_chart`: a time axis has two rows of numbers; the coarse one, such as the date, stands once (CHART-1).
 - `ve_chart`: `Scene::axes`, `Canvas::name_room` and `Layout::tag`: names, numbers and the value at the pointer (CHART-1).
+- `ve_chart_ui`: a tag on each axis follows the pointer with the exact value (CHART-3).
+- `ve_chart_ui`: `ChartView::axes` tells where names and numbers are; `set_name_room` keeps room beside them (CHART-3).
+- `ve_chart_ui`: a cut axis name is whole in its tooltip; the wheel over a name zooms its axis (CHART-3).
 - `ve_chart_doc`: `line_at_zero` of an axis (CHART-10).
 - `ve_chart_ui`: `ChartView::steer` pans and zooms a chart by a `Motion`, as a 3D mouse gives it (CHART-3).
 - `ve_chart_ui`: a chart that is always whole says so on its disabled Whole chart button (CHART-3).
@@ -180,7 +183,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
-- **Breaking:** `ve_chart`: axes are lines with arrows and level names, no frame; `Palette`, `Axis`, `Canvas` gain fields, `Ink` and `Part` variants (CHART-1).
+- **Breaking:** `ve_chart`: axes are arrows with level names; `Palette`, `Axis`, `Canvas`, `Ink` and `Part` gain members (CHART-1).
 - `ve_chart_doc`, `ve_chart_typst`: the same axes in print; a long name gets smaller or breaks, never cut (CHART-10, CHART-11).
 - `ve_chart`: small arrowheads instead of a solid line tell where values lie above or below the plot (CHART-1).
 - **Breaking:** `ve_report` is now `vhrd_report`, from git `vhrdtech/vhrd_report`: `ve_report::X` becomes `vhrd_report::X`, files open unchanged (PLT-26).
