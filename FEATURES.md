@@ -3894,6 +3894,22 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - Code: `ve_release/src/manifest/` (`nightly.rs`, `keys.rs`, `mod.rs`), `ve_self_update/src/` (`record.rs`,
     `worker/`). Tests: `ve_release/tests/it/nightly.rs` (each key against each manifest and channel),
     `ve_self_update/tests/it/nightly.rs`, `ve_update/tests/it/badge.rs`, the property in `fuzz/props/manifest.rs`.
+- ✅ **CHR-74 manifest-texts**: a release manifest carries a few texts for the app, such as a signed list, so the app gets
+  them with the check for updates that runs already. On CHR-47, CHR-51 and CHR-56.
+  - `Manifest::attached` (`Attached`): texts by name, at most 8 and 32 KiB together, each held to the limits before it is
+    copied. A manifest over them is refused whole. Schema 1 stays: a reader from before the field ignores it.
+  - `Config::attached` (`OnAttached`) is called on the check's thread for each manifest read, once signature, app, channel
+    and serial were accepted and the serial was recorded, also without a newer release. A refused check gives nothing.
+  - The updater reads none of the texts. On nightly the build service's key signs them, so a text only a person's key may
+    speak for has a signature of its own.
+  - `ve-release manifest --attach NAME=FILE` writes them. `ve-release sign` keeps those of the published manifest that the
+    draft has no other of.
+  - `ve-release attach --channel stable|beta NAME=FILE...` signs the published manifest anew for the same release: the
+    next serial, the same questions as `sign`, the fixed `manifest` release alone. `sign` of that release then says it is done.
+  - Limit: a nightly's serial follows from its version, so its texts change with the next nightly only.
+  - Code: `ve_release/src/manifest/attached.rs`, `ve_self_update/src/managed.rs`, `ve_release_cli/src/attach.rs`,
+    `ve_release_cli/src/sign/attach.rs`. Tests: `attached.rs` in `ve_release/tests/it/` (with the frozen older reader in
+    `before/`) and `ve_self_update/tests/it/`, `ve_release_cli_fixture/tests/it/attach.rs`, `typed.rs`.
 - ✅ **CHR-72 state-by-part**: a saved state is read down to the single field; what does not read falls back alone.
   - `ve_shell::saved::read` tries each field, map entry and list element. It returns the value, what did not read
     (`Unread`) and what to save beside it (`Carried`): fields this build does not know, and old values with what stands in

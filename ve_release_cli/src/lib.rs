@@ -1,10 +1,12 @@
 //! `ve-release`: the owner's release CLI. `ve-release manifest` (CHR-52) writes a release's unsigned manifest
 //! from its built packages, each named `TARGET=FILE`: a build's size and SHA-256, streamed rather than read whole,
 //! and its download URL, the base URL and the file's own name. `ve-release sign` (CHR-56) checks a draft release's
-//! attestations and checksums, signs its manifest with the owner's minisign key, and publishes it.
+//! attestations and checksums, signs its manifest with the owner's minisign key, and publishes it. `ve-release attach`
+//! (CHR-74) signs a channel's published manifest anew with other texts for the app.
 //!
 //! The library holds the whole command, so a test crate can build the same binary beside its fakes.
 
+mod attach;
 mod hash;
 mod manifest;
 mod sign;
@@ -16,7 +18,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 use vc_ui::{ColorFlag, Paint};
 
 use crate::manifest::ManifestArgs;
-use crate::sign::{Ended, SignArgs, Signing, WebPublishArgs};
+use crate::sign::{AttachArgs, Ended, SignArgs, Signing, WebPublishArgs};
 
 /// `--version`: `0.69.0 (a1b2c3d-dirty, commit 6 Dec 2026 18:20 UTC)`, stamped by `build.rs`.
 const VERSION_TEXT: &str = concat!(
@@ -64,6 +66,14 @@ enum Command {
                       run.\nThey are deleted once the release is published."
     )]
     Sign(SignArgs),
+    /// Put texts for the app into a channel's published manifest: its next serial, signed anew, for the same release
+    #[command(
+        after_help = "Example:\n  ve-release attach --app scopewright --repo owner/scopewright --channel stable \\\n    \
+                      --keys deploy/release-keys --secret-key ~/keys/release.key \\\n    \
+                      withdrawn=deploy/withdrawn.txt withdrawn.minisig=deploy/withdrawn.txt.minisig\n\n\
+                      Apps get the texts with their next check for updates. Nothing else of the release changes."
+    )]
+    Attach(AttachArgs),
     /// Move a site to the web build of a published release: a newer version, or back to an older one
     #[command(
         after_help = "Examples:\n  ve-release web-publish --app scopewright --repo owner/scopewright --version 0.28.0 \\\n    \
@@ -84,6 +94,9 @@ pub fn main() -> ExitCode {
         Command::Manifest(a) => manifest::manifest(a).map_err(Into::into),
         Command::Sign(a) => sign::sign(a)
             .map(|e| say_signing(&e, a))
+            .map_err(Into::into),
+        Command::Attach(a) => sign::attach_published(a)
+            .map(|ended| say_end(&ended))
             .map_err(Into::into),
         Command::WebPublish(a) => sign::web_publish(a)
             .map(|ended| eprintln!("{ended}"))

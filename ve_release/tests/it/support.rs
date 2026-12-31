@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use minisign::{KeyAlgorithm, KeyPair};
-use ve_release::manifest::{Bytes, Channel, Expect, Keys, Launcher, Manifest, Target, Version};
+use ve_release::manifest::{
+    Attached, Bytes, Channel, Expect, Keys, Launcher, Manifest, Target, Version,
+};
 
 pub const APP: &str = "scopewright";
 
@@ -82,6 +84,7 @@ pub fn sample(channel: Channel, serial: u64, version: &str) -> Manifest {
         published: Some("2026-12-20T10:00:00Z".to_owned()),
         notes_url: Some(format!("https://example.org/notes/{version}")),
         launcher: Some(Launcher { version: 2 }),
+        attached: Attached::default(),
         targets: BTreeMap::from([
             (TARGET.to_owned(), payload),
             ("x86_64-pc-windows-msvc".to_owned(), windows),

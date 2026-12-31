@@ -5,6 +5,7 @@ use std::path::Path;
 use vc_test::{Pty, Scratch};
 use ve_release::manifest::Channel;
 
+use crate::attach::attach_args;
 use crate::harness::{ATTACHMENT, Bench, DATABASE_PASSWORD, ENTRY, PASSPHRASE, Run, called};
 
 const DATABASE_VARIABLE: &str = "APP_RELEASE_KDBX";
@@ -21,6 +22,11 @@ struct Typed<'a> {
 impl<'a> Typed<'a> {
     /// Starts a run for 0.28.0 with `extra` arguments; `stdin` is a file it gets as a pipe.
     fn start(bench: &'a Bench, extra: &[&str], stdin: Option<&Path>) -> Self {
+        Self::command(bench, &bench.sign_args("0.28.0"), extra, stdin)
+    }
+
+    /// Starts `ve-release` with `command` and `extra` arguments.
+    fn command(bench: &'a Bench, command: &[String], extra: &[&str], stdin: Option<&Path>) -> Self {
         let home = Scratch::new("ve-release-typed");
         let database = bench.database().display().to_string();
         let (host, tmp) = (bench.path("host"), bench.path("tmp"));
@@ -37,9 +43,8 @@ impl<'a> Typed<'a> {
             None => "\"$@\"; echo \"code $?\"; echo end",
         };
         let piped = stdin.map_or("sh".to_owned(), |p| p.display().to_string());
-        let sign = bench.sign_args("0.28.0");
         let mut args = vec!["-c", script, &piped, env!("CARGO_BIN_EXE_sign-under-test")];
-        args.extend(sign.iter().map(String::as_str));
+        args.extend(command.iter().map(String::as_str));
         args.extend(extra);
         let pty = Pty::start(&home, Path::new("/bin/sh"), &args, &env);
         Self {
@@ -305,4 +310,27 @@ fn a_download_shows_how_far_it_is() {
     run.passwords();
     let run = run.end();
     assert!(run.ok, "{}", run.stderr);
+}
+
+#[test]
+fn texts_for_the_app_wait_for_a_yes() {
+    let bench = Bench::new();
+    bench.draft("0.28.0", 41);
+    assert!(bench.sign("0.28.0", "release", PASSPHRASE, &[]).ok);
+    let command = attach_args(&bench, &[("a-list", "one\n")]);
+    let key = bench.secret_key("release").display().to_string();
+    for (answer, serial) in [("", 41), ("y", 42)] {
+        let mut run = Typed::command(&bench, &command, &["--secret-key", &key], None);
+        let frame = run.wait("Key password: ");
+        for fact in ["stable.json", "a-list", "the same release"] {
+            assert!(frame.contains(fact), "{fact}: {frame}");
+        }
+        run.pty.wait_echo_off();
+        run.pty.send(&format!("{PASSPHRASE}\r"));
+        run.answer("Replace stable.json? [y/N] ", answer);
+        let run = run.end();
+        assert!(run.ok, "{}", run.stderr);
+        let verified = bench.check("manifest", Channel::Stable, None);
+        assert_eq!(verified.manifest().serial, serial, "answered {answer:?}");
+    }
 }

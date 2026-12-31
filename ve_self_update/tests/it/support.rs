@@ -14,7 +14,9 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use minisign::{KeyAlgorithm, KeyPair};
 use ve_release::layout::{Layout, ReleaseId, ReleaseInfo, Source};
-use ve_release::manifest::{Bytes, Channel, Keys, Manifest, Sha256Digest, Target, Version};
+use ve_release::manifest::{
+    Attached, Bytes, Channel, Keys, Manifest, Sha256Digest, Target, Version,
+};
 use ve_release::trial;
 use ve_release::unpack::Limits;
 use ve_release::view::{Releases, View};
@@ -115,6 +117,7 @@ pub fn manifest(
         published: None,
         notes_url: None,
         launcher: None,
+        attached: Attached::default(),
         targets: BTreeMap::from([(
             TARGET.to_owned(),
             Target {
@@ -260,6 +263,7 @@ impl Fixture {
             exe: self.running_exe(),
             manifests_url: manifests_url.to_owned(),
             keys: Some(self.keys.keys()),
+            attached: None,
             target: TARGET.to_owned(),
             launcher: None,
             launcher_file: None,
