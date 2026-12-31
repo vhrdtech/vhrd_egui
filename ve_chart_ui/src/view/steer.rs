@@ -7,6 +7,9 @@ use super::input::only;
 use super::{ChartView, Frame};
 use crate::motion::Motion;
 
+/// A pane, the axes of it that a push zooms, and the point they zoom about.
+type Aim = (usize, (&'static [AxisSide], [f32; 2]));
+
 impl ChartView {
     /// Moves the chart in the next frame it is shown in as `motion` asks: about the pointer where that is over the chart,
     /// over the numbers of an axis that axis alone, as the wheel does, else about the middle of a pane. The axes a push
@@ -45,7 +48,7 @@ impl ChartView {
     }
 
     /// The pane at `at`, or the one whose axis has its numbers there, with the axes that a push zooms there.
-    fn pointed_at(&self, at: [f32; 2]) -> Option<(usize, (&'static [AxisSide], [f32; 2]))> {
+    fn pointed_at(&self, at: [f32; 2]) -> Option<Aim> {
         if let Some((pane, side)) = self.strip_at(at) {
             return Some((pane, (only(side), at)));
         }
@@ -54,7 +57,7 @@ impl ChartView {
     }
 
     /// The middle of the pane that the keyboard reads, or of the first one that moves.
-    fn middle(&self) -> Option<(usize, (&'static [AxisSide], [f32; 2]))> {
+    fn middle(&self) -> Option<Aim> {
         let panes = self.layout.scene().panes();
         let read = self.reading.filter(|read| read.by_keys);
         let pane = read
