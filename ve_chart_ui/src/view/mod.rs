@@ -2,6 +2,7 @@
 
 mod input;
 mod overlay;
+mod steer;
 
 use std::borrow::Cow;
 
@@ -20,6 +21,7 @@ use ve_theme::menu::{IconButton, Picture};
 use crate::card::Card;
 use crate::colours::{paint, palette};
 use crate::fonts::add_raised_minus;
+use crate::motion::Motion;
 use crate::painter::{ChartPainter, Fonts, Paint};
 
 /// The size of the font, in points.
@@ -145,6 +147,8 @@ pub struct ChartView {
     /// That layer, and those of its pane that go by its name.
     all_lit: Vec<[usize; 2]>,
     has_moved: bool,
+    /// What a device asks of the next frame.
+    motion: Option<Motion>,
 }
 
 #[derive(Clone, Copy)]
@@ -217,6 +221,7 @@ impl ChartView {
             lit: None,
             all_lit: Vec::new(),
             has_moved: false,
+            motion: None,
         }
     }
 
@@ -367,7 +372,7 @@ impl ChartView {
     ) -> ChartResponse {
         self.has_moved = false;
         add_raised_minus(ui.ctx());
-        self.id = ui.unique_id().with(self.salt);
+        self.id = self.id_in(ui);
         self.translate();
         if self.has_controls || !self.title.is_empty() {
             self.header(ui, chart);
@@ -433,6 +438,11 @@ impl ChartView {
         }
     }
 
+    /// The id of the marks and axes when it is shown in `ui`, that of [`ChartResponse::response`].
+    pub fn id_in(&self, ui: &Ui) -> Id {
+        ui.unique_id().with(self.salt)
+    }
+
     /// Which layers stand out.
     fn light(&mut self, chart: &Chart) {
         self.all_lit.clear();
@@ -461,9 +471,14 @@ impl ChartView {
             let row = egui::Layout::right_to_left(egui::Align::Center);
             ui.with_layout(row, |ui| {
                 let picture = |icon: &'static str| Picture::icon(icon, Vec2::splat(ICON));
+                let off = if self.is_always_whole() {
+                    Some(t!("whole.fixed"))
+                } else {
+                    self.view.is_whole().then(|| t!("whole.off"))
+                };
                 let whole = IconButton::new(picture(ph::CORNERS_OUT), t!("whole"))
                     .tooltip(t!("whole.tooltip"))
-                    .disabled_because(self.view.is_whole().then(|| t!("whole.off")));
+                    .disabled_because(off);
                 if ui.add(whole).clicked() {
                     self.view.show_whole();
                     self.has_moved = true;

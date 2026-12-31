@@ -148,6 +148,42 @@ impl View {
         })
     }
 
+    /// Zooms the axes `sides` of `pane` about the point `at` by `zoom` and moves the pane by `pan` points, in one step:
+    /// what a device asks that does both at once. As [`Self::zoom`] and then [`Self::pan`], which each start from what
+    /// `layout` shows and so cannot follow one another in a frame. Says whether anything changed.
+    pub fn steer(
+        &mut self,
+        chart: &Chart,
+        layout: &Layout,
+        pane: usize,
+        (sides, at): (&[AxisSide], [f32; 2]),
+        (zoom, pan): (f64, [f32; 2]),
+    ) -> bool {
+        if !(zoom.is_finite() && zoom > 0.0 && pan.iter().all(|by| by.is_finite())) {
+            return false;
+        }
+        let sides = if layout.is_square(chart, pane) {
+            &[AxisSide::Across, AxisSide::Up]
+        } else {
+            sides
+        };
+        let mut has_changed = false;
+        for side in AxisSide::ALL {
+            let by = f64::from(pan[side.way()]);
+            let zoom = if sides.contains(&side) { zoom } else { 1.0 };
+            if zoom == 1.0 && by == 0.0 {
+                continue;
+            }
+            // a point that also moves is not held
+            let hold = (by == 0.0).then_some(at);
+            let about = f64::from(at[side.way()]);
+            has_changed |= self.turn(chart, layout, pane, (&[side], hold), |_, end| {
+                about + (end - by - about) / zoom
+            });
+        }
+        has_changed
+    }
+
     /// Shows what lies in `rect`, points on screen.
     pub fn zoom_to(&mut self, chart: &Chart, layout: &Layout, pane: usize, rect: Rect) -> bool {
         let Some(area) = layout.scene().panes().get(pane).map(|p| p.rect) else {

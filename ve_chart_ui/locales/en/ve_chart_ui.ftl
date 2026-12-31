@@ -6,6 +6,7 @@ grid = Fine grid lines
 whole = Whole chart
     .tooltip = Shows all of every axis again. A double click on the chart does the same.
     .off = all of it is shown. Zoom in first.
+    .fixed = a chart of this kind is always whole. Neither the wheel nor a 3D mouse moves it.
 unpin = Remove this card
 card-pin = P pins this card
 card-pin-more = P pins this card with { $n ->

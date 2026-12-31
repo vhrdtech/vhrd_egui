@@ -5,9 +5,10 @@ use egui::{Color32, Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, vec2
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use ve_chart::{
-    Axis, AxisSide, Cells, Chart, Column, Layer, Look, Mark, Pane, Series, View, WheelPreset, Xy,
+    Axis, AxisSide, Cells, Chart, Column, Layer, Look, Mark, Pane, Series, Smith, View,
+    WheelPreset, Xy,
 };
-use ve_chart_ui::{Boxed, ChartView, Drag, Dress};
+use ve_chart_ui::{Boxed, ChartView, Drag, Dress, Motion};
 
 struct Tile {
     chart: Chart,
@@ -337,4 +338,104 @@ fn a_box_is_told_while_it_is_drawn() {
     press(&mut h, from + vec2(60.0, 40.0), false, Modifiers::SHIFT);
     h.run_steps(2);
     assert!(!h.state().view.is_boxing());
+}
+
+/// Frames in which a device asks for `motion`.
+fn push(h: &mut Shows, motion: Motion, frames: usize) {
+    for _ in 0..frames {
+        h.state_mut().view.steer(motion);
+        h.step();
+    }
+}
+
+#[test]
+fn a_motion_moves_the_chart_with_the_hand_and_zooms_about_the_middle() {
+    let mut h = moving();
+    let slid = Motion {
+        pan_px_per_s: vec2(-600.0, 600.0),
+        zoom_per_s: 0.0,
+    };
+    push(&mut h, slid, 6);
+    let across = part(&h, AxisSide::Across).expect("it moved across");
+    assert!(across[0] > 0.0 && across[1] > 100.0, "{across:?}");
+    let up = part(&h, AxisSide::Up).expect("it moved up");
+    assert!(up[1] > 10.6, "moved down, greater values come in: {up:?}");
+
+    let pushed = Motion {
+        pan_px_per_s: Vec2::ZERO,
+        zoom_per_s: 3.0,
+    };
+    push(&mut h, pushed, 6);
+    let closer = part(&h, AxisSide::Across).expect("a part");
+    assert!(closer[1] - closer[0] < across[1] - across[0], "{closer:?}");
+    let middle = |[lo, hi]: [f64; 2]| (lo + hi) / 2.0;
+    assert!((middle(closer) - middle(across)).abs() < 0.5);
+    h.run_steps(5);
+    assert_eq!(part(&h, AxisSide::Across), Some(closer), "at rest it stays");
+}
+
+#[test]
+fn a_motion_zooms_about_the_pointer_and_over_the_numbers_one_axis() {
+    let mut h = moving();
+    let pushed = Motion {
+        pan_px_per_s: Vec2::ZERO,
+        zoom_per_s: 3.0,
+    };
+    let at = pane(&h).left_center() + vec2(2.0, 0.0);
+    h.hover_at(at);
+    h.step();
+    push(&mut h, pushed, 6);
+    let [lo, hi] = part(&h, AxisSide::Across).expect("it came closer");
+    assert!(lo.abs() < 2.0 && hi < 90.0, "{lo} to {hi}");
+
+    let mut h = moving();
+    let at = strip(&h, AxisSide::Up);
+    h.hover_at(at);
+    h.step();
+    push(&mut h, pushed, 6);
+    assert!(part(&h, AxisSide::Up).is_some());
+    assert_eq!(part(&h, AxisSide::Across), None);
+}
+
+#[test]
+fn a_motion_that_slides_and_pushes_does_both() {
+    let mut h = moving();
+    let both = Motion {
+        pan_px_per_s: vec2(-600.0, 0.0),
+        zoom_per_s: 3.0,
+    };
+    push(&mut h, both, 6);
+    let [lo, hi] = part(&h, AxisSide::Across).expect("it moved");
+    assert!(hi - lo < 90.0, "closer: {lo} to {hi}");
+    assert!((lo + hi) / 2.0 > 55.0, "and on: {lo} to {hi}");
+}
+
+#[test]
+fn a_motion_stays_within_a_chart_that_is_not_open() {
+    let mut h = tile(ChartView::new("ramp"), ramp());
+    let slid = Motion {
+        pan_px_per_s: vec2(-600.0, 0.0),
+        zoom_per_s: 0.0,
+    };
+    push(&mut h, slid, 6);
+    assert!(h.state().view.view().is_whole(), "all of it is shown");
+    assert!(!h.state().view.is_always_whole(), "but it could move");
+}
+
+#[test]
+fn a_chart_that_is_always_whole_takes_no_motion_and_says_so() {
+    let [real, imaginary] = Smith::reflection([0.5, 0.2]).map(|v| Column::from(vec![v, 0.0]));
+    let trace = Mark::Line(Series::new(real, imaginary).expect("as many of each"));
+    let chart = Chart::new([Pane::new(
+        Smith::in_ohms(50.0),
+        [Layer::new("a", trace, Look::series(0))],
+    )]);
+    let mut h = tile(ChartView::new("smith"), chart);
+    let pushed = Motion {
+        pan_px_per_s: vec2(600.0, 600.0),
+        zoom_per_s: 3.0,
+    };
+    push(&mut h, pushed, 6);
+    assert!(h.state().view.is_always_whole());
+    assert!(h.state().view.view().is_whole());
 }

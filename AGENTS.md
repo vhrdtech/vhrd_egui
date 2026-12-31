@@ -131,9 +131,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   (`read.rs`), PNG and PDF (`print.rs`). A new kind of `ve_chart_kinds` gets its inputs in `src/kinds/`, a line in
   `kinds.rs` and an example in `examples/`. Fuzz target `chart_doc`.
 - `ve_chart_ui/` — a chart in egui: `ChartView` (`view/`: the wheel, box and keys in `input.rs`, what lies over the marks
-  in `overlay.rs`), its `Card` (`card.rs`), `ChartPainter` (`painter.rs`, shapes as meshes in `pencil.rs`), the theme's
-  colours (`colours.rs`), a look for a legend (`swatch.rs`), the wheel read with an app's keys (`turn.rs`; the keys are in
-  `ve_chart/src/wheel.rs`).
+  in `overlay.rs`, a device's motion in `steer.rs`), its `Card` (`card.rs`), `ChartPainter` (`painter.rs`, shapes as
+  meshes in `pencil.rs`), the theme's colours (`colours.rs`), a look for a legend (`swatch.rs`), the wheel read with an
+  app's keys (`turn.rs`; the keys are in `ve_chart/src/wheel.rs`).
 - `ve_chart_typst/` — the Typst package `scopewright-charts` (`package/lib.typ`) and its wasm plugin on `ve_chart_doc`
   (`src/plugin.rs`: the protocol, a crate with unsafe code). A new kind gets a line at the end of `lib.typ` and its name
   in `package/README.md`. Its tests build the plugin and run `typst` where it is installed.
