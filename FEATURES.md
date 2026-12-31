@@ -59,6 +59,7 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and tools to point at anything. |
 | `ve_report_ui` | The window of a bug report on `vhrd_report`: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
+| `ve_board` | The rules of a board without egui: blocks on a grid or freely in points, moved, stretched, packed, undone, put right. |
 | `ve_ruler` | The rules of a ruler without egui: exact time, the ladder of steps, tick lengths, labels that fit, the pointer's tag. |
 | `ve_ruler_ui` | Paints a ruler of `ve_ruler` with egui: ticks on whole pixels, labels, the pointer's tag. |
 | `ve_chart` | The core of every chart, without egui or a GPU: scales, ticks with units, marks, panes, names, hit test, reduction to pixels, SVG, a checker. |
@@ -4223,6 +4224,30 @@ It stands on `ve_graph::canvas` and takes `ve_device`'s `State`. First user: bet
   away, switches that answer late, a list that lights nodes, 300 nodes; and the style book's page on diagrams.
   - Code: `ve_demo/src/pages/diagram.rs`, `style_book/diagrams.md`. Tests: `ve_demo/tests/it/diagram.rs`,
     `style_book/diagram.rs`.
+
+## Board (`BOARD`)
+
+A page of widgets that a person arranges: on a grid or freely in points. `ve_board` has the rules, `ve_board_ui` the hand
+(README in each). It lies inside one tile; `ve_frame` stays the way to arrange tiles. First user: Scopewright's boards.
+Web crates.
+
+- ✅ **BOARD-1 grid-rules**: `ve_board::Grid`: 24 columns, places in cells, no block ever over another, outside or lost.
+  - `Change` is one deed: add, remove, move, stretch, data, lock, order, fill the gaps. A block that is moved trades
+    places with one of its size, takes a near free place, or makes its neighbours shrink and then give way.
+  - `Kinds` name the least and the offered sizes. A locked block never moves and stops a stretch.
+  - `Editor::packed`: the same blocks in 12 or 6 columns, for showing only.
+  - Limits: `BLOCKS_MAX` 500, `ROWS_MAX` 1000, `COLUMNS_MAX` 64.
+  - Code: `ve_board/src/grid.rs`, `room.rs`, `change.rs`. Tests: `ve_board/tests/it/` (`random.rs`: random series).
+- ✅ **BOARD-2 free-page**: `ve_board::Free`: places and sizes in whole points, the order of drawing, snapping.
+  - `snap_move` and `snap_stretch`: edges and centres of the other blocks and the page, else a grid of points, with the
+    guides to draw.
+  - Code: `ve_board/src/free.rs`. Tests: `ve_board/tests/it/free.rs`.
+- ✅ **BOARD-3 undo-events-repair**: `Editor`: preview and change by the same code, 100 undo steps, redo, revert to where
+  editing began; `Event`s say what is different after each.
+  - `Editor::open` puts a board right and says what it changed (`Repair`). A block of an unknown kind keeps its place and
+    its data.
+  - Feature `serde`. The crate knows no file format; the fields map onto a cell and a span, or a place and a size.
+  - Code: `ve_board/src/editor.rs`, `repair.rs`. Tests: `ve_board/tests/it/saved.rs`, `editing.rs`.
 
 ## Ruler (`RUL`)
 

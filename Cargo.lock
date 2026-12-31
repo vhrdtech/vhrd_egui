@@ -5037,6 +5037,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_board"
+version = "0.82.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ve_board",
+]
+
+[[package]]
 name = "ve_chart"
 version = "0.82.0"
 dependencies = [

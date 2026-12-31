@@ -140,6 +140,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_chart_typst/` — the Typst package `scopewright-charts` (`package/lib.typ`) and its wasm plugin on `ve_chart_doc`
   (`src/plugin.rs`: the protocol, a crate with unsafe code). A new kind gets a line at the end of `lib.typ` and its name
   in `package/README.md`. Its tests build the plugin and run `typst` where it is installed.
+- `ve_board/` — the rules of a board, no egui: `Board` of blocks on a `Grid` or a `Free` page (`board.rs`, `place.rs`), a deed
+  as a `Change` with its preview (`change.rs`), who makes room and how (`grid.rs`, free cells in `room.rs`), snapping
+  (`free.rs`), undo (`editor.rs`), a broken file put right (`repair.rs`). What is kept has whole numbers only.
 - `ve_diagram/` — the layered diagram, on `ve_graph::canvas` and `ve_device`'s `State`: `Diagram` (`model.rs`), what a
   node looks like inside (`boxes.rs`), `Layout` (`layout/`: per frame `columns`, `order`, `place`, `route`), the shapes
   that canvas and SVG share (`picture.rs`, `svg.rs`), `DiagramView` (`view.rs`).
@@ -227,7 +230,7 @@ just test        # nextest, the doctests, a short run of the fuzz targets; a pla
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just book        # the style book into site/, opens without a server; `just book-pictures` draws its pictures again
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_ruler, ve_ruler_ui, ve_chart, ve_chart_doc, ve_chart_ui, ve_diagram, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_ruler, ve_ruler_ui, ve_chart, ve_chart_doc, ve_chart_ui, ve_diagram, ve_board, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -236,7 +239,7 @@ run a GUI, say so and describe the manual check.
 ### Web crates
 
 A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls in `ve_dash`, `ve_theme`, `ve_basics`,
-`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_ruler` with `ve_ruler_ui` (RUL), `ve_chart` with `ve_chart_ui` (CHART), `ve_diagram` (DIAG), `ve_terminal` (TERM), `ve_picture` (PIC) and `ve_report_ui` (PLT-27, its private way off) on `vhrd_report` (PLT-26, without saving and sending): their code
+`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_ruler` with `ve_ruler_ui` (RUL), `ve_chart` with `ve_chart_ui` (CHART), `ve_diagram` (DIAG), `ve_board` (BOARD), `ve_terminal` (TERM), `ve_picture` (PIC) and `ve_report_ui` (PLT-27, its private way off) on `vhrd_report` (PLT-26, without saving and sending): their code
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
 `ve_settings` is one too: a web build shows its settings with every row off, since `vc_settings` writes the user's
 file only where one exists, and there is none on wasm32. So is `ve_i18n`: every app's texts go through it.
