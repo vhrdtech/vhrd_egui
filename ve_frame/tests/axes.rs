@@ -449,6 +449,79 @@ fn scroll_on_one_axis_leaves_the_other_alone() {
     assert!(!h.state().body.contains_rect(far));
 }
 
+/// A frame whose body is a fold with more in it than the frame has room for.
+struct Folded {
+    shape: Shape,
+    frame: FrameState,
+    /// The scope and the next automatic id of the body, as drawn last.
+    ids: Option<(egui::Id, egui::Id)>,
+}
+
+impl Folded {
+    fn ui(&mut self, ui: &mut egui::Ui) {
+        let room = vec2(300.0, 200.0);
+        ui.allocate_ui(room, |ui| {
+            ui.set_max_size(room);
+            let r = WidgetFrame::new("folded")
+                .sizes(SizeHints::new([80.0, 30.0], [120.0, 40.0], [200.0, 40.0]).tall(80.0))
+                .shape(self.shape)
+                .fill(true)
+                .show_area(ui, &mut self.frame, |ui, _| {
+                    let ids = (ui.scope_id(), ui.next_auto_id());
+                    ui.collapsing("more", |ui| {
+                        ui.label("inside");
+                        ui.allocate_space(vec2(20.0, 400.0));
+                    });
+                    ids
+                });
+            self.ids = Some(r.inner);
+        });
+    }
+}
+
+/// A fold opened in a body makes it overflow: the scroll that turns on leaves the fold open, and the one that turns
+/// off again leaves it closed, as the ids in the body stay the same.
+#[test]
+fn a_body_keeps_its_state_as_the_scroll_turns_on_and_off() {
+    for (shape, size, height) in [
+        (Shape::Rect, SizeMode::Auto, HeightMode::Auto),
+        (Shape::Rect, SizeMode::Min, HeightMode::Min),
+        (Shape::Hex, SizeMode::Auto, HeightMode::Auto),
+    ] {
+        let mut frame = FrameState::default();
+        frame.size = size;
+        frame.height = height;
+        let state = Folded {
+            shape,
+            frame,
+            ids: None,
+        };
+        let mut h = Harness::builder()
+            .with_size(vec2(500.0, 500.0))
+            .build_ui_state(|ui, folded: &mut Folded| folded.ui(ui), state);
+        h.run();
+        let ids = h.state().ids;
+        let case = format!("{shape:?} {size:?}");
+        assert!(!h.state().frame.overflow_scroll().y, "{case}: it fits");
+        assert!(h.query_by_label("inside").is_none(), "{case}: closed");
+
+        h.get_by_label("more").click();
+        h.run();
+        assert!(h.state().frame.overflow_scroll().y, "{case}: it scrolls");
+        assert!(h.query_by_label("inside").is_some(), "{case}: still open");
+        assert_eq!(h.state().ids, ids, "{case}: the same ids");
+
+        h.get_by_label("more").click();
+        h.run();
+        assert!(
+            !h.state().frame.overflow_scroll().y,
+            "{case}: it fits again"
+        );
+        assert!(h.query_by_label("inside").is_none(), "{case}: still closed");
+        assert_eq!(h.state().ids, ids, "{case}: the same ids");
+    }
+}
+
 /// The pair of switches as it looks, zoomed in, dark and light: auto on both; pinned min and nom; wide and
 /// tall; a widget without heights (height switch disabled). At rest all grey; `hover` names a switch to put
 /// the pointer on (its glyph turns to the accent).

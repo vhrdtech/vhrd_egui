@@ -1148,8 +1148,7 @@ impl<'a> WidgetFrame<'a> {
                 |ui, _| body(ui, &area),
             )
         } else {
-            let inner = body(&mut child, &area);
-            (inner, child.min_rect().size())
+            unscrolled(&mut child, Vec2::ZERO, |ui| body(ui, &area))
         };
         let overflow = overflow_of(content, body_rect.size());
 
@@ -2252,8 +2251,7 @@ impl BodyPlan {
                             body(ui, Rect::from_min_size(origin, exact))
                         })
                     } else {
-                        let inner = body(&mut child, rect);
-                        (inner, child.min_rect().size())
+                        unscrolled(&mut child, Vec2::ZERO, |ui| body(ui, rect))
                     };
                     (inner, rect, content, exact)
                 }
@@ -2281,7 +2279,7 @@ impl BodyPlan {
                                 ui.set_min_size(least);
                                 ui.set_max_width(least.x);
                                 let rect = ui.max_rect();
-                                body(ui, rect)
+                                unscrolled(ui, least, |ui| body(ui, rect)).0
                             });
                         let rect = r.response.rect;
                         (r.inner, rect, rect.size(), given)
@@ -2301,7 +2299,7 @@ impl BodyPlan {
                 Self::Natural => {
                     let r = ui.vertical(|ui| {
                         let rect = ui.max_rect();
-                        body(ui, rect)
+                        unscrolled(ui, Vec2::ZERO, |ui| body(ui, rect)).0
                     });
                     let rect = r.response.rect;
                     (r.inner, rect, rect.size(), Vec2::INFINITY)
@@ -2360,6 +2358,21 @@ fn scrolled<R>(
         add(ui, origin)
     });
     (out.inner, out.content_size)
+}
+
+/// The body without a scroll area, its content at least `least`. egui puts the content of a scroll area in a `Ui`
+/// for the content's margin, inside one that moves, each the first child of the one around it. The body lies in the
+/// same two here, so its ids stay the same as [`scrolled`] turns on and off, and with them its folds, scroll places
+/// and focus. Returns what [`scrolled`] does.
+fn unscrolled<R>(ui: &mut Ui, least: Vec2, add: impl FnOnce(&mut Ui) -> R) -> (R, Vec2) {
+    let moves = ui.scope(|ui| {
+        ui.scope(|ui| {
+            ui.set_min_size(least);
+            add(ui)
+        })
+        .inner
+    });
+    (moves.inner, moves.response.rect.size())
 }
 
 /// One side of a rectangle: a column, top to bottom.
