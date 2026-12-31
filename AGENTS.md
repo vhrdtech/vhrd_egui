@@ -97,7 +97,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
 - `ve_view3d/` — the 3D view: `Scene` of `Mesh`es, `LineSet`s and `Mark`s (`scene.rs`), `Camera` and `Projector`
   (`camera.rs`), CPU picking with a BVH (`pick.rs`), moving `Part`s (`part.rs`) and the shared `Model` (`model.rs`), the
   offscreen wgpu renderer with depth and 4x MSAA (`gpu/`; `cells.rs`: many poses into a page), the `View3d` widget
-  (`view.rs`), procedural `shapes/`. `ve_view3d_benchmarks/` times it.
+  (`view.rs`), procedural `shapes/`. `ve_view3d_benchmarks/` times it; `ve_view3d_web/` checks it in browsers.
   Rendering needs eframe's wgpu renderer; without it the view says so and picking still works.
 - `ve_gpu/` — wgpu building blocks for egui widgets: `plumbing/` (`Target`, `ScreenUniform` with `COMMON_WGSL`,
   `GrowBuffer`, `RetainedCallback`), `Batch` (`batch/`: shapes and range columns, drawn in order through one

@@ -2991,6 +2991,11 @@ app's footprint review, which shows STEP models and measures their faces.
 - ✅ **V3D-9 3d-view-on-the-web**: ve_view3d builds for wasm32 and draws on WebGL2 (feature `webgl`) as it does natively.
   - No storage buffer, no first instance, 11 of 16 attributes; `tests/webgl2.rs` translates the shader to GLSL ES 3.0,
     `tests/parts.rs` and `tests/cells.rs` run within WebGL2's limits. `just check-wasm` lints the crate.
+  - `ve_view3d_web` is the check: a page and a runner that compares its pictures with the native ones
+    (`just view3d-web`). It needs chromium, and firefox with sway: Firefox has no WebGL without a display.
+  - Checked on 31 Dec 2026 on software renderers: Firefox 162 differs in 4 pixels at most, Chromium 159 in 0.3 to 2.6 %
+    of the pixels, all of them along outlines. Not checked on a real GPU in a browser, nor on WebGPU.
+  - ve_view3d adds 108 KB (brotli) to an egui page (`just view3d-web-size`).
 
 ## GPU building blocks (`GPU`)
 

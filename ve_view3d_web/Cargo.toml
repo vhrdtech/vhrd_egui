@@ -1,0 +1,49 @@
+[package]
+name = "ve_view3d_web"
+description = "Check of ve_view3d in browsers: a page that draws moving parts and a page of cells on WebGL2, and a runner that opens it in a headless Chromium and Firefox and compares its pictures with the native ones"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+default = ["view3d"]
+# The 3D view. The page without it is an egui page and nothing else: the difference is what the view adds to a bundle.
+view3d = ["dep:ve_view3d"]
+
+[dependencies]
+egui.workspace = true
+egui-wgpu.workspace = true
+ve_gpu = { path = "../ve_gpu", features = ["webgl"] }
+ve_theme = { path = "../ve_theme" }
+ve_view3d = { path = "../ve_view3d", features = ["webgl"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+eframe = { workspace = true, features = [
+  "default_fonts",
+  "wgpu_no_default_features",
+] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+  "Document",
+  "Element",
+  "HtmlCanvasElement",
+  "Location",
+  "RequestInit",
+  "Window",
+] }
+web-time.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# wgpu's native backends for the headless device (an app gets them from eframe)
+egui-wgpu = { workspace = true, features = ["default"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

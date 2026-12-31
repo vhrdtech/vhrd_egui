@@ -5649,6 +5649,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_view3d_web"
+version = "0.82.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "egui-wgpu",
+ "image",
+ "js-sys",
+ "tempfile",
+ "ve_gpu",
+ "ve_theme",
+ "ve_view3d",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+]
+
+[[package]]
 name = "ve_widget"
 version = "0.82.0"
 dependencies = [
