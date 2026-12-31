@@ -2995,7 +2995,7 @@ app's footprint review, which shows STEP models and measures their faces.
     (`just view3d-web`). It needs chromium, and firefox with sway: Firefox has no WebGL without a display.
   - Checked on 31 Dec 2026 on software renderers: Firefox 162 differs in 4 pixels at most, Chromium 159 in 0.3 to 2.6 %
     of the pixels, all of them along outlines. Not checked on a real GPU in a browser, nor on WebGPU.
-  - ve_view3d adds 108 KB (brotli) to an egui page (`just view3d-web-size`).
+  - ve_view3d adds 107 KB (brotli) to an egui page (`just view3d-web-size`).
 
 ## GPU building blocks (`GPU`)
 
