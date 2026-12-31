@@ -59,6 +59,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and tools to point at anything. |
 | `ve_report_ui` | The window of a bug report on `vhrd_report`: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
+| `ve_ruler` | The rules of a ruler without egui: exact time, the ladder of steps, tick lengths, labels that fit, the pointer's tag. |
+| `ve_ruler_ui` | Paints a ruler of `ve_ruler` with egui: ticks on whole pixels, labels, the pointer's tag. |
 | `ve_chart` | The core of every chart, without egui or a GPU: scales, ticks with units, marks, panes, names, hit test, reduction to pixels, SVG, a checker. |
 | `ve_chart_benchmarks` | Benchmarks of `ve_chart`: frames and hit tests of 10 million points against 1 ms; a warm frame's allocations. |
 | `ve_chart_kinds` | Ready kinds of charts over `ve_chart`: analog, timing, radio, the sciences. Numbers in, a chart and its readings out. |
@@ -4221,6 +4223,23 @@ It stands on `ve_graph::canvas` and takes `ve_device`'s `State`. First user: bet
   away, switches that answer late, a list that lights nodes, 300 nodes; and the style book's page on diagrams.
   - Code: `ve_demo/src/pages/diagram.rs`, `style_book/diagrams.md`. Tests: `ve_demo/tests/it/diagram.rs`,
     `style_book/diagram.rs`.
+
+## Ruler (`RUL`)
+
+One ruler for the timeline of eventfull and the axes of the charts. Moved out of `eventfull_view` and
+`eventfull_timeline`, which keep what knows a recording: device clocks, landmarks, folds, selection and flags. Web crates.
+
+- ✅ **RUL-1 ruler-rules**: `ve_ruler`: what a ruler shows, in points along its axis, without egui.
+  - `Grid` and `Instant`: a clock's ticks and every step of the ladder down to them, exact in whole numbers.
+  - `Rung`, `ladder`, `levels`, `chain`: 1, 5, 10 up to 10 s, then minutes to days, the calendar or days; the levels
+    drawn at a zoom. `comb`: each tick as long as its coarsest level is wide.
+  - `label_level`: the finest level whose labels fit wherever the window stands, their shared prefix, the edge label;
+    `place`: labels that fade near what takes their room.
+  - `tag`: the pointer's value as exact as a point, and the place of its tag. `text`: times, dates, seconds.
+  - Code: `ve_ruler/src/`. Tests: there, `ve_ruler/tests/it/`.
+- ✅ **RUL-2 ruler-painter**: `ve_ruler_ui`: a comb's ticks, a row of labels and the pointer's tag, across or down, in
+  the caller's colours, fonts and sizes. `PixelGrid`: a pan moves all lines by the same whole pixels.
+  - Code: `ve_ruler_ui/src/`. Tests: `ve_ruler_ui/tests/it/`.
 
 ## Charts (`CHART`)
 

@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_ruler`: the timeline's ruler as a crate: exact time, the ladder of steps, tick lengths, labels, the pointer's tag (RUL-1).
+- `ve_ruler_ui` paints a ruler with egui: ticks on whole pixels, labels, the pointer's tag (RUL-2).
 - `ve_chart_ui`: `ChartView::steer` pans and zooms a chart by a `Motion`, as a 3D mouse gives it (CHART-3).
 - `ve_chart_ui`: a chart that is always whole says so on its disabled Whole chart button (CHART-3).
 - `ve_settings`: a setting that is one of a few texts shows as buttons, each with its doc line on hover (CHR-35).

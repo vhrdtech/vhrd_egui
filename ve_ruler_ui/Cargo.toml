@@ -1,0 +1,21 @@
+[package]
+name = "ve_ruler_ui"
+description = "Paints the ruler of ve_ruler with egui: ticks, labels and the pointer's tag"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+egui.workspace = true
+ve_ruler.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

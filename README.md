@@ -47,6 +47,9 @@ make room, millions of points in a millisecond, SVG for paper and a checker. It 
 `ve_chart_kinds` has ready kinds of charts over it, and `ve_chart_doc` draws one from a small JSON document.
 `ve_chart_typst` is the same as a package for Typst.
 
+Ruler: `ve_ruler` has the rules of a ruler without egui (exact time, steps, tick lengths, labels, the pointer's tag), for a
+timeline and for the axes of a chart; `ve_ruler_ui` paints it.
+
 Layered diagram: `ve_diagram` draws what feeds what from left to right: nodes with rows and ports in nested frames,
 right-angled edges that keep clear of them, switches in edges, folding, and an SVG export. Try it with
 `cargo run -p ve_demo -- --page diagram` (README in the crate).
