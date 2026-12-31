@@ -134,7 +134,7 @@ impl Item {
         }
     }
 
-    /// A button that is on or off (follow, mute): on, a short `primary` line sits under it and accessibility
+    /// A button that is on or off (follow, mute): on, it is turned round, and accessibility
     /// reads it as selected. A click reports the id in `BarOutput::clicked`; the app flips its state.
     pub fn toggle(id: impl Into<String>, label: impl Into<String>, on: bool) -> Self {
         let label = label.into();

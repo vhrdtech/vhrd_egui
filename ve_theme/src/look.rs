@@ -195,15 +195,25 @@ impl Look {
             _ => Tokens::of_ui(ui).colors.accent,
         };
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut source, ColorSource::Desktop, "Desktop theme")
-                .on_hover_text(
+            crate::props::Segmented::new(&mut source)
+                .id_salt("color_source")
+                .item(
+                    ColorSource::Desktop,
+                    "Desktop theme",
                     "Take the accent, background and text from the desktop's theme (omarchy) and follow it \
                      when it switches; the vhrd brand colours where there is none",
-                );
-            ui.selectable_value(&mut source, ColorSource::Brand, "Brand")
-                .on_hover_text("The vhrd brand colours with its red accent, whatever the desktop's theme");
-            ui.selectable_value(&mut source, ColorSource::Fixed(fixed), "Fixed accent")
-                .on_hover_text("The vhrd brand colours with an accent of your own");
+                )
+                .item(
+                    ColorSource::Brand,
+                    "Brand",
+                    "The vhrd brand colours with its red accent, whatever the desktop's theme",
+                )
+                .item(
+                    ColorSource::Fixed(fixed),
+                    "Fixed accent",
+                    "The vhrd brand colours with an accent of your own",
+                )
+                .show(ui);
             if let ColorSource::Fixed(mut c) = source
                 && ui
                     .color_edit_button_srgba(&mut c)

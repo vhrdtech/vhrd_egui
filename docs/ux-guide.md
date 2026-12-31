@@ -80,7 +80,7 @@ These hold in a GUI, a web page, a bot and a CLI alike. The CLI guide links here
   - Brand red is a thin mark. It is the bar of the picked row and the edge of the open tab. The one main action of a view keeps its red fill, and so does Record. Links are red.
   - The text and the icon of the picked one are neutral, and so is a scroll bar.
   - A Save is a plain button, also where it is the answer that Enter takes.
-  - What is on or live is green. Work under way is blue: a spinner, a progress ring, a share done. The picked one of a few stands on a neutral ground.
+  - What is on or live is green. Work under way is blue: a spinner, a progress ring, a share done. A button that is on, and the picked one of a few buttons, is turned round: light ground, dark content, the other way in the light theme. A picked tab, row or card stands on a neutral ground.
   - Trouble has a red of its own (`crit`), always with a word or a sign.
   - Why: a red switch that is on, or a red ring that fills, reads as trouble that isn't there.
   - Example: a switch that is on is green, and the picked rate in "8 | 48 | 96" has a light ground and dark digits, the other way in the light theme.

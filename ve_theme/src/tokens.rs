@@ -161,7 +161,8 @@ pub struct Palette {
     pub selection: Color32,
     /// Fill of a hovered widget.
     pub hover: Color32,
-    /// Ground of the picked one of a few: neutral, the thin brand red edge says which it is. Laid over the
+    /// Neutral ground of a picked tab, card or row, beside its red mark. A button that is on is turned round
+    /// instead ([`Tokens::turned`]). Laid over the
     /// control's own fill.
     pub wash: Color32,
     /// One colour per kind of measured value, the same wherever the value shows (THM-60).
@@ -712,6 +713,17 @@ impl Tokens {
     /// `color` as text on `bg`, nudged toward `text` until it is AA (status colors as text, links).
     pub fn legible(&self, color: Color32, bg: Color32) -> Color32 {
         ensure_contrast(color, bg, self.colors.text, AA_TEXT)
+    }
+
+    /// The ground and the ink of a button that is on: the text colour and the surface, turned round (THM-58).
+    pub fn turned(&self) -> (Color32, Color32) {
+        (self.colors.text, self.colors.surface)
+    }
+
+    /// `color` on the ground of [`Self::turned`], moved toward its ink until it has the contrast `least`.
+    pub fn on_turned(&self, color: Color32, least: f32) -> Color32 {
+        let (ground, ink) = self.turned();
+        ensure_contrast(color, ground, ink, least)
     }
 
     /// The tokens installed for `theme` by [`crate::setup`] / [`Tokens::apply`], or the built-in set.

@@ -1,13 +1,13 @@
 //! A mode with a picture of its own.
 
 use egui::accesskit::Role;
-use egui::{
-    Align2, CornerRadius, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui, Widget, pos2, vec2,
-};
+use egui::{Align2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui, Widget, pos2, vec2};
 use ve_i18n::t;
+use ve_theme::contrast::AA_TEXT;
 
 use crate::base::{Base, Said, shared_builders};
-use crate::look::{EDGE, Font, Look};
+use crate::kind::MARK_CONTRAST;
+use crate::look::{Font, Look};
 use crate::{Kind, State};
 
 /// A tile's size.
@@ -27,7 +27,7 @@ pub struct Tile<'a> {
 }
 
 impl<'a> Tile<'a> {
-    /// The mode `name` with its `picture`, in the colour of `kind` while it is picked.
+    /// The mode `name` with its `picture`, in the colour of `kind` while it is picked and turned round.
     pub fn new(name: &'a str, about: &'a str, kind: Kind, picture: Traces) -> Self {
         Self {
             base: Base::new(name, about),
@@ -61,19 +61,33 @@ impl Widget for Tile<'_> {
             let painter = ui.painter();
             let is_gone = matches!(state, State::Gone(_));
             let radius = look.t.radius.m;
+            let is_busy = matches!(state, State::Busy { .. });
+            let is_turned = self.is_picked && !is_busy && !state.is_dim();
+            let (ground, turned_ink) = look.t.turned();
+            let other = look.turned_tokens(ui);
             let (edge, picture, ink) = match (self.is_picked, state.is_dim()) {
-                (true, true) => (look.dim(), look.quiet(), look.quiet()),
-                (true, false) => match look.tone(state) {
+                (true, false) if is_turned => match Look::tone_of(&other, state) {
                     Some(tone) if !matches!(state, State::Warning { .. }) => {
-                        (look.quiet(), tone, tone)
+                        let tone = look.t.on_turned(tone, AA_TEXT);
+                        (ground, tone, tone)
                     }
-                    _ => (look.quiet(), self.kind.color(&look.t), look.ink()),
+                    _ => {
+                        let picture = self.kind.color(&other);
+                        (ground, look.t.on_turned(picture, MARK_CONTRAST), turned_ink)
+                    }
                 },
+                (true, true) => (look.dim(), look.quiet(), look.quiet()),
+                (true, false) => {
+                    let tone = look.tone(state).unwrap_or(look.ink());
+                    (look.quiet(), tone, tone)
+                }
                 (false, true) => (c.line, look.dim(), look.dim()),
                 (false, false) => (c.line, look.soft(), look.soft()),
             };
             painter.rect_filled(rect, radius, look.well());
-            if self.is_picked {
+            if is_turned {
+                look.turned(painter, rect);
+            } else if self.is_picked {
                 painter.rect_filled(rect, radius, if is_gone { c.hover } else { c.wash });
             } else if state.is_dim() {
                 let text = vec2(look.width(ui, label, Font::Label), 14.0);
@@ -83,14 +97,8 @@ impl Widget for Tile<'_> {
             }
             let stroke = Stroke::new(look.t.stroke.thin, edge);
             painter.rect_stroke(rect, radius, stroke, StrokeKind::Inside);
-            if self.is_picked {
-                let mark = if state.is_dim() {
-                    look.dim()
-                } else {
-                    c.primary
-                };
-                let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - EDGE), rect.max);
-                painter.rect_filled(bar, CornerRadius::ZERO, mark);
+            if self.is_picked && is_busy {
+                look.lower_edge(painter, rect, c.status.info.solid);
             }
             let from = rect.min + vec2(16.0, 8.0);
             for line in self.picture {
@@ -100,8 +108,13 @@ impl Widget for Tile<'_> {
             let at = pos2(rect.center().x, rect.bottom() - 11.0);
             look.text(ui, at, Align2::CENTER_CENTER, label, (Font::Label, ink));
             if let State::Warning { .. } = state {
+                let warn = if is_turned {
+                    look.t.on_turned(other.colors.warn, MARK_CONTRAST)
+                } else {
+                    c.warn
+                };
                 let at = rect.right_top() + vec2(-9.0, 9.0);
-                look.sign(painter, at, crate::sign::WARN, c.warn);
+                look.sign(painter, at, crate::sign::WARN, warn);
             }
         }
         let mut said = Said::new(Role::RadioButton, state.word().unwrap_or_default());

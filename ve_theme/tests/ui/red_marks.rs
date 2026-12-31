@@ -5,7 +5,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use ve_theme::Tokens;
 use ve_theme::menu::{IconButton, LinkButton, Picture};
-use ve_theme::props::{ListRow, ListView, TextField, filter_field};
+use ve_theme::props::{ListRow, ListView, TextField, ToggleChip, filter_field};
 use ve_theme::segments::{Segment, Segments};
 
 /// A thin mark is at most this thick, in points.
@@ -97,6 +97,8 @@ fn what_is_picked_has_neutral_text_and_a_thin_red_mark() {
             let _ = ui.selectable_label(true, "Picked label");
             ui.add(LinkButton::new("Show all").on(true));
             ui.add(IconButton::new(picture(), "Pin").on(true));
+            ui.add(ToggleChip::new(&mut true, "Pads"));
+            ve_theme::theme_picker(ui);
             let held = Segment::text("Follow", "Held back").held_back(true);
             Segments::new("view")
                 .toggles([
@@ -122,7 +124,11 @@ fn what_is_picked_has_neutral_text_and_a_thin_red_mark() {
             .map(|(rect, _)| rect)
             .collect();
         // a button that holds a state is turned round, without red
-        for name in ["Show all", "Pin", "Grid", "Follow"] {
+        let picked = match theme {
+            Theme::Dark => "🌙 Dark",
+            Theme::Light => "☀ Light",
+        };
+        for name in ["Show all", "Pin", "Pads", picked, "Grid", "Follow"] {
             let button = h.get_by_label(name).rect().expand(0.5);
             assert!(
                 !marks.iter().any(|m| button.contains_rect(*m)),

@@ -4,6 +4,7 @@
 use egui::{Frame, Margin, RichText, Theme, Ui};
 
 use super::{Icon, IconImage, Slot, SvgIcon, own, ph};
+use crate::props::Segmented;
 use crate::{Density, Tokens, UiExt};
 
 /// The Phosphor icons of frame I1.
@@ -55,13 +56,12 @@ impl IconsGallery {
     /// The page's settings: density, one colour, the accent slot.
     pub fn settings(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            for (d, name) in [
-                (Density::Comfortable, "Comfortable"),
-                (Density::Compact, "Compact"),
-            ] {
-                ui.selectable_value(&mut self.density, d, name)
-                    .on_hover_text("Density: the list's row height and icon size");
-            }
+            let tip = "Density: the list's row height and icon size";
+            Segmented::new(&mut self.density)
+                .id_salt("density")
+                .item(Density::Comfortable, "Comfortable", tip)
+                .item(Density::Compact, "Compact", tip)
+                .show(ui);
             ui.separator();
             ui.check(&mut self.one_colour, "One colour")
                 .on_hover_text("Every slot of the SVG icons in the ink colour");
@@ -69,10 +69,12 @@ impl IconsGallery {
             ui.label("Accent slot").on_hover_text(
                 "The colour drawn where the SVG icons use the accent (the theme's accent by default)",
             );
+            let mut control = Segmented::new(&mut self.accent).id_salt("accent");
             for slot in [Slot::Accent, Slot::Good, Slot::Warn, Slot::Crit] {
-                ui.selectable_value(&mut self.accent, slot, slot.name())
-                    .on_hover_text(format!("The accent shapes in the {} token", slot.name()));
+                let tip = format!("The accent shapes in the {} token", slot.name());
+                control = control.item(slot, slot.name(), tip);
             }
+            control.show(ui);
         });
     }
 

@@ -91,9 +91,8 @@ impl Look {
         (on, enabled): (bool, bool),
         hot: bool,
     ) -> Color32 {
-        let c = &self.tokens.colors;
         let (fill, ink) = if on && enabled {
-            (c.text, c.surface)
+            self.tokens.turned()
         } else if on {
             (self.wash, self.ink)
         } else if hot {

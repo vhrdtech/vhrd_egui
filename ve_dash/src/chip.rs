@@ -67,7 +67,7 @@ impl<'a> ActionChip<'a> {
         self
     }
 
-    /// Drawn as switched on (a mode that is currently active).
+    /// Drawn as switched on, turned round (a mode that is currently active).
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
@@ -107,12 +107,12 @@ impl<'a> ActionChip<'a> {
             info
         });
         if ui.is_rect_visible(rect) {
-            let fill = if response.is_pointer_button_down_on() {
+            let fill = if self.active {
+                Some(self.theme.text)
+            } else if response.is_pointer_button_down_on() {
                 Some(self.theme.border)
             } else if response.hovered() || response.has_focus() {
                 Some(self.theme.border.gamma_multiply(0.6))
-            } else if self.active {
-                Some(self.theme.border.gamma_multiply(0.35))
             } else {
                 None
             };
@@ -128,7 +128,8 @@ impl<'a> ActionChip<'a> {
                     egui::StrokeKind::Inside,
                 );
             }
-            content.paint(ui, rect.left_center() + Vec2::new(PAD.x, 0.0), self.theme);
+            let at = rect.left_center() + Vec2::new(PAD.x, 0.0);
+            content.paint(ui, at, self.theme, self.active);
         }
         let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
         if self.hover.is_empty() {
@@ -169,12 +170,20 @@ impl Content<'_> {
         }
     }
 
-    /// Draws it from `at`, the middle of its left edge.
-    fn paint(self, ui: &Ui, at: egui::Pos2, theme: &Theme) {
+    /// Draws it from `at`, the middle of its left edge; in the ink of a ground turned round while `active`.
+    fn paint(self, ui: &Ui, at: egui::Pos2, theme: &Theme, active: bool) {
         match self {
             Content::Text(galley) => {
                 let top = at - Vec2::new(0.0, galley.size().y / 2.0);
-                ui.painter().galley(top, galley, theme.text);
+                if active {
+                    let painter = ui.painter();
+                    painter.galley_with_override_text_color(top, galley, theme.panel_bg);
+                } else {
+                    ui.painter().galley(top, galley, theme.text);
+                }
+            }
+            Content::Number(_, columns) if active => {
+                columns.paint(ui, at, theme.panel_bg, theme.panel_bg);
             }
             Content::Number(_, columns) => columns.paint(ui, at, theme.text, theme.text_muted),
         }

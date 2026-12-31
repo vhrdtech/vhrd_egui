@@ -159,11 +159,11 @@ impl Gallery {
         });
         crate::gradient_button::gallery(ui);
         ui.horizontal(|ui| {
+            let mut control = crate::props::Segmented::new(&mut self.selected).id_salt("pick");
             for (i, name) in ["Overview", "Signals", "Log"].into_iter().enumerate() {
-                if ui.selectable_label(self.selected == i, name).clicked() {
-                    self.selected = i;
-                }
+                control = control.item(i, name, "One of a few");
             }
+            control.show(ui);
             ui.switch(&mut self.toggle, "Toggle");
             ui.small_button("small").on_hover_text("Small button");
         });

@@ -6,11 +6,13 @@ use ve_i18n::t;
 
 use crate::asked::Asked;
 use crate::base::{Base, Said, arrow_steps, shared_builders};
-use crate::look::{CONTROL_HEIGHT, EDGE, Font, Look, SIGN};
+use crate::look::{CONTROL_HEIGHT, Font, Look, SIGN};
 use crate::{State, sign};
 
 /// The room on both sides of a label.
 const PAD: f32 = 8.0;
+/// The room around the ground of the picked one.
+const ON_INSET: f32 = 2.0;
 
 struct Item<'a> {
     label: &'a str,
@@ -18,7 +20,8 @@ struct Item<'a> {
     why_not: Option<&'a str>,
 }
 
-/// One of a few: every choice stays in sight, the picked one has a neutral ground and a thin red lower edge.
+/// One of a few: every choice stays in sight, the picked one is turned round (a light ground with
+/// dark text, the other way in the light theme). While the device is at it, a blue lower edge marks the pick.
 ///
 /// It is one stop of the Tab key; the arrow keys ask for the neighbour. A click only asks ([`Asked`]).
 ///
@@ -167,6 +170,7 @@ impl<'a> Choice<'a> {
         let state = &self.base.state;
         let is_picked = self.picked == Some(index) && !matches!(state, State::Unread(_));
         let is_off = item.why_not.is_some() || state.is_dim();
+        let is_busy = matches!(state, State::Busy { .. });
         if index > 0 {
             let line = [
                 cell.left_top() + vec2(0.0, 1.0),
@@ -176,19 +180,19 @@ impl<'a> Choice<'a> {
         }
         let ink = match (is_picked, is_off) {
             (true, true) => look.quiet(),
-            (true, false) => look.ink(),
+            (true, false) if is_busy => look.ink(),
+            (true, false) => look.t.turned().1,
             (false, true) => look.dim(),
             (false, false) => look.soft(),
         };
-        if is_picked {
-            let (fill, mark) = match state {
-                State::Busy { .. } => (c.wash, c.status.info.solid),
-                _ if state.is_dim() => (c.hover, look.dim()),
-                _ => (c.wash, c.primary),
-            };
+        if is_picked && !is_busy && !is_off {
+            look.turned(painter, cell.shrink(ON_INSET));
+        } else if is_picked {
+            let fill = if is_busy { c.wash } else { c.hover };
             painter.rect_filled(cell.shrink(1.0), CornerRadius::ZERO, fill);
-            let edge = Rect::from_min_max(pos2(cell.left(), cell.bottom() - EDGE), cell.max);
-            painter.rect_filled(edge, CornerRadius::ZERO, mark);
+            if is_busy {
+                look.lower_edge(painter, cell, c.status.info.solid);
+            }
         } else if is_off {
             let label = vec2(look.width(ui, item.label, Font::Label), 14.0);
             look.hatch(

@@ -5,6 +5,7 @@
 //! Run: `cargo run -p ve_demo -- --page bottom-bar`
 
 use ve_dash::{Item, Job, Jobs, Message, Messages, ProgressStrip};
+use ve_theme::props::Segmented;
 use ve_theme::{Tone, UiExt as _};
 
 use super::{Bottom, Start};
@@ -93,30 +94,25 @@ impl super::Page for Page {
         );
         ui.horizontal(|ui| {
             ui.label("Progress strip");
-            for (v, n, why) in [
-                (
+            let strip = Segmented::new(&mut self.strip)
+                .id_salt("strip")
+                .item(
                     ProgressStrip::Plain,
                     "Plain line",
                     "A line along the bar's top edge",
-                ),
-                (
+                )
+                .item(
                     ProgressStrip::Vernier,
                     "Vernier",
                     "A line with a scale under it, lit where done",
-                ),
-                (
+                )
+                .item(
                     ProgressStrip::Off,
                     "Off",
                     "No strip; the job item still shows progress",
-                ),
-            ] {
-                if ui
-                    .selectable_value(&mut self.strip, v, n)
-                    .on_hover_text(why)
-                    .clicked()
-                {
-                    self.strip_picked = true;
-                }
+                );
+            if strip.show(ui).changed() {
+                self.strip_picked = true;
             }
         });
         ui.weak("Density and theme: the app's Settings and its theme switch. Readouts: right-click the bar.");

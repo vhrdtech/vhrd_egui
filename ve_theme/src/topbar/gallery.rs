@@ -9,6 +9,7 @@ use super::{
     BadgePlace, Brand, Desktop, FieldMode, Logo, MenuButton, MenuStyle, TopBar, TopBarSettings,
     WindowControls,
 };
+use crate::props::Segmented;
 use crate::{Chrome, Density, Tokens, UiExt};
 
 /// The build the gallery's bar shows.
@@ -109,13 +110,15 @@ fn demo_actions() -> Actions {
     a
 }
 
-/// One row of choices: `label`, then a selectable per value with its tooltip.
+/// One row of choices: `label`, then a segment per value with its tooltip.
 fn choice<T: PartialEq + Copy>(ui: &mut Ui, label: &str, value: &mut T, items: &[(T, &str, &str)]) {
     ui.horizontal(|ui| {
         ui.muted_label(label);
+        let mut control = Segmented::new(value).id_salt(label);
         for &(v, text, tip) in items {
-            ui.selectable_value(value, v, text).on_hover_text(tip);
+            control = control.item(v, text, tip);
         }
+        control.show(ui);
     });
 }
 
@@ -171,10 +174,10 @@ impl TopBarGallery {
         if self.slots {
             bar = bar
                 .left("View", view_width, |ui| {
-                    ui.selectable_value(vertical, false, "Horizontal")
-                        .on_hover_text("Tracks run left to right");
-                    ui.selectable_value(vertical, true, "Vertical")
-                        .on_hover_text("Tracks run top to bottom");
+                    Segmented::new(vertical)
+                        .item(false, "Horizontal", "Tracks run left to right")
+                        .item(true, "Vertical", "Tracks run top to bottom")
+                        .show(ui);
                 })
                 .right("Record", record_width, |ui| {
                     ui.primary_button("Record", "A slot item: the app's own button");

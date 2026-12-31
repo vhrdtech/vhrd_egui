@@ -9,7 +9,7 @@ use ve_theme::segments::Picture;
 use crate::sign;
 
 /// The least contrast of a mark (a lane, a pin, a wire) on a panel: WCAG 2's for graphics.
-const MARK_CONTRAST: f32 = 3.0;
+pub(crate) const MARK_CONTRAST: f32 = 3.0;
 
 /// The kind of a value. Its number, lane, pin and wire share one colour and one sign, so it is known at a glance on
 /// every panel and on a timeline.

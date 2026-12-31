@@ -15,7 +15,7 @@ use super::{
 use crate::motion;
 use crate::segments::{
     SegmentLook, paint::Touch, paint::paint_focus, paint::paint_line, paint::paint_mark,
-    picture::caret, wash,
+    paint::paint_on, picture::caret, wash,
 };
 
 /// A line's width.
@@ -113,6 +113,8 @@ struct Lit {
     color: Color32,
     /// 0 to 1.
     on: f32,
+    /// A held toggle: turned round as every button that is on, in place of its accent.
+    is_turned: bool,
 }
 
 /// What a transport being shown draws with.
@@ -155,12 +157,19 @@ impl Pen<'_> {
         let touch = Touch::of(self.ui, &r, open, enabled);
         self.painter.rect_filled(rect, 0.0, touch.ground(look));
         let dark = self.ui.visuals().dark_mode;
-        let mark = (wash(lit.color, dark), lit.color);
-        paint_mark(self.painter, rect, CornerRadius::ZERO, mark, lit.on);
+        if lit.is_turned {
+            paint_on(self.painter, rect, look.on, lit.on);
+        } else {
+            let mark = (wash(lit.color, dark), lit.color);
+            paint_mark(self.painter, rect, CornerRadius::ZERO, mark, lit.on);
+        }
+        let lit_ink = if lit.is_turned {
+            look.ink_on
+        } else {
+            lit.color
+        };
         let ink = if enabled {
-            touch
-                .ink(look, look.ink_act)
-                .lerp_to_gamma(lit.color, lit.on)
+            touch.ink(look, look.ink_act).lerp_to_gamma(lit_ink, lit.on)
         } else {
             let tokens = crate::Tokens::of_ui(self.ui);
             let label = Rect::from_center_size(rect.center(), vec2(12.0, 12.0));
@@ -183,6 +192,7 @@ impl Pen<'_> {
         Lit {
             color: self.colors.play,
             on: motion::fade(self.ui, self.id.with((name, "lit")), on),
+            is_turned: false,
         }
     }
 }
@@ -251,6 +261,7 @@ impl Transport<'_> {
         let dark = Lit {
             color: red,
             on: 0.0,
+            is_turned: false,
         };
         let going = key.light == RecordLight::Recording;
         // While recording the stronger red ground says that it is open.
@@ -358,7 +369,10 @@ impl Transport<'_> {
         let [.., looping] = plan.keys.map(|k| pen.place(k));
         let on = state.loop_key.off.is_none();
         let info = WidgetInfo::selected(Role::CheckBox, on, state.looping, &words.looping);
-        let lit = pen.lit("loop", state.looping);
+        let lit = Lit {
+            is_turned: on,
+            ..pen.lit("loop", state.looping)
+        };
         let (r, ink, scale) = pen.key(looping, ("loop", info), &state.loop_key, lit, false);
         icons::looped(pen.painter, looping.center(), ink, scale);
         if r.clicked() {

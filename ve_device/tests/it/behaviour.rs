@@ -220,6 +220,42 @@ fn a_choice_asks_for_what_can_be_picked() {
     assert_eq!(h.state().asked, [2]);
 }
 
+/// What is picked is turned round, without red, in every state that can be used; while the device is at it, not yet.
+#[test]
+fn what_is_picked_is_turned_round() {
+    fn fills(shape: &Shape, out: &mut Vec<egui::Color32>) {
+        match shape {
+            Shape::Vec(shapes) => shapes.iter().for_each(|s| fills(s, out)),
+            Shape::Rect(r) => out.push(r.fill),
+            _ => {}
+        }
+    }
+    let busy = State::Busy {
+        word: "saving".into(),
+        share: None,
+    };
+    for (state, is_turned) in [(State::Ready, true), (busy, false)] {
+        let h = harness::<()>(state, |ui, state| {
+            let tile = ve_device::Tile::new("SWD", "Debug", ve_device::Kind::Sideband, &[]);
+            ui.add(tile.picked(true).state(state.clone()));
+            let _ = Choice::new("At power-on", "What the plug does", Some(0))
+                .item("off", "No power")
+                .item("auto", "As before")
+                .state(state.clone())
+                .show(ui);
+            None
+        });
+        let tokens = ve_theme::Tokens::of(&h.ctx, h.ctx.theme());
+        let mut seen = Vec::new();
+        for clipped in &h.output().shapes {
+            fills(&clipped.shape, &mut seen);
+        }
+        let turned = seen.iter().filter(|c| **c == tokens.turned().0).count();
+        assert_eq!(turned, if is_turned { 2 } else { 0 });
+        assert!(!seen.contains(&tokens.colors.primary), "no red mark");
+    }
+}
+
 #[test]
 fn a_choice_is_one_tab_stop_and_the_arrows_skip_what_is_off() {
     let mut h = choice(Some(0));

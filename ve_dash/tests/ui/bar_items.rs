@@ -287,21 +287,46 @@ fn a_value_is_not_a_button() {
     );
 }
 
-/// An item whose popover is open carries the short `primary` line under it; closed, it is gone.
+/// An item whose popover is open keeps a neutral ground; closed, it is gone.
 #[test]
-fn an_open_popover_item_carries_the_line() {
+fn an_open_popover_item_keeps_a_ground() {
     let mut h = harness(900.0, Theme::Dark, Density::Comfortable);
-    let primary = Tokens::dark().colors.primary;
+    let open = Tokens::dark().colors.line_strong;
     let units = h.get_by_label("3 units").rect();
-    let line = units.center_bottom() - vec2(0.0, 1.0);
+    let ground = units.left_center() + vec2(5.0, 0.0);
     h.hover_at(egui::pos2(450.0, 100.0));
     h.run();
-    assert_ne!(pixel(&mut h, line), primary, "closed: no line");
+    assert_ne!(pixel(&mut h, ground), open, "closed: no ground");
     h.get_by_label("3 units").click();
     h.hover_at(egui::pos2(450.0, 100.0));
     h.run();
     h.get_by_label("decoder · running");
-    assert_eq!(pixel(&mut h, line), primary, "open: the line");
+    assert_eq!(pixel(&mut h, ground), open, "open: the ground");
+}
+
+/// A toggle that is on is turned round, as every button that is on, and nothing on it is red (THM-58).
+#[test]
+fn a_toggle_that_is_on_is_turned_round() {
+    for theme in [Theme::Dark, Theme::Light] {
+        for density in [Density::Comfortable, Density::Compact] {
+            let mut h = harness(900.0, theme, density);
+            let tokens = Tokens::for_theme(theme);
+            let (turned, _) = tokens.turned();
+            let follow = h.get_by_label("Follow").rect();
+            let ground = follow.left_center() + vec2(5.0, 0.0);
+            let foot = follow.center_bottom() - vec2(0.0, 1.0);
+            assert_ne!(pixel(&mut h, ground), turned, "{theme:?} {density:?}: off");
+            h.get_by_label("Follow").click();
+            h.hover_at(egui::pos2(450.0, 100.0));
+            h.run();
+            assert_eq!(pixel(&mut h, ground), turned, "{theme:?} {density:?}: on");
+            assert_ne!(
+                pixel(&mut h, foot),
+                tokens.colors.primary,
+                "{theme:?} {density:?}: no red line"
+            );
+        }
+    }
 }
 
 /// Narrow enough that every control folds: the fold lists them, and each still does what it did on the bar.

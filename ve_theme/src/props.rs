@@ -1542,15 +1542,19 @@ impl Widget for ToggleChip<'_> {
             r.mark_changed();
         }
         let on = *self.on;
-        let fill = if on {
+        let is_turned = on && enabled;
+        let (turned, turned_ink) = t.turned();
+        let fill = if is_turned {
+            turned
+        } else if on {
             t.colors.selection
         } else if r.hovered() && enabled {
             t.colors.hover
         } else {
             input_fill(&t, theme)
         };
-        let stroke = if on && enabled {
-            t.colors.primary
+        let stroke = if is_turned {
+            turned
         } else if r.hovered() && enabled {
             t.colors.line_strong
         } else {
@@ -1567,7 +1571,7 @@ impl Widget for ToggleChip<'_> {
         let ink = if !enabled {
             t.colors.text_muted.gamma_multiply(0.7)
         } else if on {
-            t.legible(t.colors.text, t.colors.selection)
+            turned_ink
         } else {
             t.colors.text
         };
@@ -1592,7 +1596,17 @@ impl Widget for ToggleChip<'_> {
             hover: crate::motion::fade(ui, r.id.with("hover"), enabled && r.hovered()),
             press: switch::press(ui, &r, enabled),
         };
-        switch::paint_check_box(ui, &t, theme, mrect, r.id, look);
+        // On the ground turned round it has the colours of the other theme.
+        if is_turned {
+            let other = match theme {
+                Theme::Dark => Theme::Light,
+                Theme::Light => Theme::Dark,
+            };
+            let tokens = Tokens::of(ui.ctx(), other);
+            switch::paint_check_box(ui, &tokens, other, mrect, r.id, look);
+        } else {
+            switch::paint_check_box(ui, &t, theme, mrect, r.id, look);
+        }
         ui.painter().galley(text_at, g, ink);
         let label = self.label.clone();
         r.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on, &label));

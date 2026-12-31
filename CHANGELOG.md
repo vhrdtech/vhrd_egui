@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_theme`: `Tokens::turned` and `Tokens::on_turned`, the ground, ink and colours of a button that is on (THM-58).
 - `ve_ruler`: the timeline's ruler as a crate: exact time, the ladder of steps, tick lengths, labels, the pointer's tag (RUL-1).
 - `ve_ruler_ui` paints a ruler with egui: ticks on whole pixels, labels, the pointer's tag (RUL-2).
 - `ve_chart`: `Axis::line_at_zero` puts the line across at 0, by itself where values go both ways alike (CHART-1).
@@ -186,6 +187,9 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - **Breaking:** `ve_chart`: axes are arrows with level names; `Palette`, `Axis`, `Canvas`, `Ink` and `Part` gain members (CHART-1).
 - `ve_chart_doc`, `ve_chart_typst`: the same axes in print; a long name gets smaller or breaks, never cut (CHART-10, CHART-11).
 - `ve_theme`: segments and picture buttons that are on are turned round: light ground, dark picture (THM-58).
+- What is on is turned round everywhere: bottom bar toggles, `Choice`, `Tile`, `ToggleChip`, `ActionChip`, the loop key, the theme pickers (THM-58).
+- `ve_dash`: an open item of the bottom bar has a neutral ground in place of the red line (CHR-5).
+- **Breaking:** `ve_dash`: `BarStyle::toggle_line_pitches` is gone with the line under a toggle (CHR-5).
 - **Breaking:** `ve_theme`: `SegmentLook` has `on` and `ink_on` in the place of `wash` and `accent` (THM-58).
 - `ve_chart`: small arrowheads instead of a solid line tell where values lie above or below the plot (CHART-1).
 - **Breaking:** `ve_report` is now `vhrd_report`, from git `vhrdtech/vhrd_report`: `ve_report::X` becomes `vhrd_report::X`, files open unchanged (PLT-26).

@@ -27,9 +27,9 @@
 //!
 //! An item that only shows a value (link, recording, text, readout) has no hover ground and reads as a label.
 //! An item that opens a popover (messages, jobs, the fold, a choice, [`Item::popover`]) is a toggle of it: the
-//! hover ground says it can be clicked, a short `primary` line sits under it while the popover is open, and a
-//! second click or Escape closes it. A toggle that is on ([`Item::toggle`]) carries the same line. No item has
-//! a button frame.
+//! hover ground says it can be clicked, a stronger neutral ground stays while the popover is open, and a
+//! second click or Escape closes it. A toggle that is on ([`Item::toggle`]) is turned round: a light ground with
+//! dark text, the other way in the light theme. No item has a button frame.
 
 mod cells;
 mod draw;
@@ -107,9 +107,6 @@ pub struct BarStyle {
     pub recording_holes: u8,
     /// Only this many characters of a message are laid out for the bar; the popover shows it whole.
     pub message_chars_max: usize,
-    /// The line under a toggle that is on or an item whose popover is open, in main-scale pitches (`space.m`
-    /// each), at most the item's width.
-    pub toggle_line_pitches: u32,
 }
 
 impl Default for BarStyle {
@@ -121,7 +118,6 @@ impl Default for BarStyle {
             job_bar_pitches: 8,
             recording_holes: 4,
             message_chars_max: 256,
-            toggle_line_pitches: 2,
         }
     }
 }
@@ -276,9 +272,14 @@ impl<'a> BottomBar<'a> {
                 scroll_to: None,
                 unseen: popover::Unseen::default(),
             };
-            // Before the painting, so the line under an item shows in the frame its popover opens.
+            // Before the painting, so the ground of an open item shows in the frame its popover opens.
             let open = popover::show(&m, resp, cell, &mut data, &mut out);
-            let on = matches!(cell.popover, Popover::Button { on: Some(true) });
+            let held = match cell.popover {
+                Popover::Button { on: Some(true) } if cell.disabled.is_some() => paint::Held::OnOff,
+                Popover::Button { on: Some(true) } => paint::Held::On,
+                _ if open => paint::Held::Open,
+                _ => paint::Held::No,
+            };
             let clickable = !cell.is_value() && cell.disabled.is_none();
             paint::item_highlight(
                 &painter,
@@ -286,11 +287,11 @@ impl<'a> BottomBar<'a> {
                 at.rect,
                 paint::Highlight {
                     fill: clickable && (resp.hovered() || resp.has_focus()),
-                    line: on || open,
+                    held,
                     ring: ve_theme::shows_focus(resp),
                 },
             );
-            paint::cell(&painter, &m, cell, at.rect);
+            paint::cell(&painter, &m, cell, at.rect, held);
             if matches!(cell.popover, Popover::Slot) {
                 draw_slot(ui, &m, cell, at.rect, &mut contents);
             }

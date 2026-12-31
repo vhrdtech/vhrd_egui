@@ -1579,6 +1579,8 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   piece per subject, a full-height line between sections that do different things.
   - Sections: a choice (one of), toggles, actions, menus, a value to drag or type, a label. A pick or an on toggle
     is turned round: a light ground with dark content, the other way in the light theme. Each kind has its own role.
+  - The same mark (`Tokens::turned`) is on every button that is on: the bottom bar's toggles, `ve_device`'s `Choice` and
+    `Tile`, `ToggleChip`, `ActionChip`, the transport's loop key. Tabs, picked rows and cards keep their red mark.
   - Segments hold text, a picture or both. An off one is hatched, keeps its place and says why.
   - `in_bar` and `strip` draw it as a piece of a bar, without an outer edge. Three sizes; `height` for others.
   - In little `room` segments stand closer, then texts give way to pictures, then a choice becomes a menu.
@@ -1605,7 +1607,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Green (`good`): a `Switch` and a check box that are on, `StateMark::Live`, the recording light of the bottom bar.
   - Blue (`status.info`): `Spinner`, `TypingDots`, `RunningBar`, `ProgressRing`, `StateMark::Computing`, the progress of
     the bottom bar.
-  - Neutral (`wash`, `selection`): the picked tab, card and row, a chip that is on, a count pill.
+  - Neutral (`wash`, `selection`): the picked tab, card and row, a count pill.
   - Code: `ve_theme/src/tokens.rs` and the widgets; the snapshots of both themes show it.
 - ✅ **THM-62 neutral-picks-and-save**: red is left to the main button, Record, links, the wordmark and the thin mark.
   - Picked text and icons take the text colour: `visuals.selection.stroke`, the menus' tool buttons, a picked panel row.
@@ -3213,8 +3215,8 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     tooltip instead (CHR-41, tests `an_uncancellable_job_shows_no_cancel`, `uncancellable_keeps_the_reason`).
   - Values and toggles: an item that only shows a value (link, recording, text, readout) has no hover ground and
     reads as a label. An item that opens a popover (messages, jobs, the fold, a choice, a popover item) is its toggle:
-    a hover ground, a short `primary` line under it while open (`BarStyle::toggle_line_pitches`), a second click
-    or Escape closes it. An `Item::toggle` that is on carries the same line; no item has a button frame.
+    a hover ground, a stronger neutral ground while open, a second click or Escape closes it. An `Item::toggle`
+    that is on is turned round (THM-58); no item has a button frame.
   - Controls: `Item::button`, `Item::toggle` (report `BarOutput::clicked`), `Item::choice` (reports
     `BarOutput::chosen`), `Item::popover` (the app's content, `BottomBar::content`; stays open on clicks inside, closes
     on a click outside or Escape; picks, buttons and actions close it themselves), `Item::disabled_because` (muted,

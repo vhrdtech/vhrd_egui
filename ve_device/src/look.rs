@@ -90,6 +90,22 @@ impl Look {
         }
     }
 
+    /// The tokens for a mark on the ground of [`Self::turned`]: the other theme's, whose colours are made for such a
+    /// ground.
+    pub fn turned_tokens(&self, ui: &Ui) -> Arc<Tokens> {
+        let other = if self.is_dark {
+            egui::Theme::Light
+        } else {
+            egui::Theme::Dark
+        };
+        Tokens::of(ui.ctx(), other)
+    }
+
+    /// Paints the ground of what is picked and in use at `rect`, turned round as every button that is on.
+    pub fn turned(&self, painter: &Painter, rect: Rect) {
+        painter.rect_filled(rect, self.t.radius.m, self.t.turned().0);
+    }
+
     /// The outline of a control in `state`.
     pub fn edge(&self, state: &State) -> Color32 {
         if state.is_dim() {
@@ -101,7 +117,12 @@ impl Look {
 
     /// The colour of a state that has one.
     pub fn tone(&self, state: &State) -> Option<Color32> {
-        let c = &self.t.colors;
+        Self::tone_of(&self.t, state)
+    }
+
+    /// [`Self::tone`] in the colours of `tokens`.
+    pub fn tone_of(tokens: &Tokens, state: &State) -> Option<Color32> {
+        let c = &tokens.colors;
         match state {
             State::Busy { .. } => Some(c.status.info.solid),
             State::Warning { .. } => Some(c.warn),

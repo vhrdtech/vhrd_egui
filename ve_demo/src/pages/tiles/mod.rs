@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use ve_app::prelude::*;
 use ve_dash::{Meter, Sparkline};
+use ve_theme::props::Segmented;
 
 mod board;
 mod rate;
@@ -76,13 +77,18 @@ impl Project {
     fn ui(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.weak("Project");
+            let mut control = Segmented::new(self).id_salt("project");
             for p in Self::ALL {
-                ui.selectable_value(self, p, p.name())
-                    .on_hover_text(format!(
+                control = control.item(
+                    p,
+                    p.name(),
+                    format!(
                         "Move this widget to project {}: its tab takes that project's band",
                         p.name()
-                    ));
+                    ),
+                );
             }
+            control.show(ui);
         });
     }
 }

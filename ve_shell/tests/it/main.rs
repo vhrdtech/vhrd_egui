@@ -122,10 +122,13 @@ pub fn pclick<S>(h: &mut Harness<'_, S>, p: Pos2) {
     h.run();
 }
 
-/// The centre of the first button labelled `label`.
+/// The centre of the first button labelled `label`, one of a few buttons too.
 pub fn button<S>(h: &Harness<'_, S>, label: &str) -> Option<Pos2> {
     h.query_all_by_label(label)
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .find(|n| {
+            use egui::accesskit::Role;
+            matches!(n.accesskit_node().role(), Role::Button | Role::RadioButton)
+        })
         .map(|n| n.rect().center())
 }
 

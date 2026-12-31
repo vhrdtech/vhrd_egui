@@ -48,6 +48,7 @@ impl SegmentLook {
     /// The look of `t`, for a dark ground when `dark`.
     pub fn of(t: &Tokens, dark: bool) -> Self {
         let c = &t.colors;
+        let (on, ink_on) = t.turned();
         Self {
             well: if dark { c.surface } else { c.surface_raised },
             hover: c.hover,
@@ -58,8 +59,8 @@ impl SegmentLook {
             ink_act: c.text.lerp_to_gamma(c.text_muted, 0.4),
             ink_rest: c.text_muted,
             ink_off: c.text_muted.gamma_multiply(0.7),
-            on: c.text,
-            ink_on: c.surface,
+            on,
+            ink_on,
             focus: c.focus,
             text: t.type_scale.body.font_id().family,
             digits: t.type_scale.monospace.font_id().family,

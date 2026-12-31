@@ -9,7 +9,7 @@
 //!     .menus(&mut self.actions)
 //!     .document("bench-18nov2026.efp", self.dirty)
 //!     .globals(&["view.theme", "app.settings"])
-//!     .left("View", 180.0, |ui| { ui.selectable_value(&mut view.vertical, false, "Horizontal"); })
+//!     .left("View", 180.0, |ui| { Segmented::new(&mut view.vertical).item(false, "Horizontal", "Tracks run left to right").show(ui); })
 //!     .right("Record", 88.0, |ui| { if ui.primary_button("Record", "Start recording").clicked() { rec.start(); } })
 //!     .show(ui);
 //! for fired in self.actions.take_fired() { self.run(fired.id); } // `app.palette` opens the palette
