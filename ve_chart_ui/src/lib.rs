@@ -7,6 +7,8 @@ mod colours;
 #[cfg(feature = "view")]
 mod fonts;
 #[cfg(feature = "view")]
+mod motion;
+#[cfg(feature = "view")]
 mod painter;
 #[cfg(feature = "view")]
 mod pencil;
@@ -23,6 +25,8 @@ ve_i18n::locales!();
 pub use card::Card;
 #[cfg(feature = "view")]
 pub use colours::palette;
+#[cfg(feature = "view")]
+pub use motion::Motion;
 #[cfg(feature = "view")]
 pub use painter::{ChartPainter, Fonts, Paint};
 #[cfg(feature = "view")]

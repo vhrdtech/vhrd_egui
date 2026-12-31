@@ -53,6 +53,7 @@ impl ChartView {
         if let Some(at) = at.filter(|_| response.contains_pointer()) {
             self.turn(ui, frame, (response, at));
         }
+        self.follow_motion(ui, response, frame);
         if let Some(at) = response.hover_pos() {
             self.point_out(ui, frame, at);
         }
@@ -453,7 +454,7 @@ impl ChartView {
     }
 
     /// The pane at `at`.
-    fn pane_at(&self, at: [f32; 2]) -> Option<usize> {
+    pub(super) fn pane_at(&self, at: [f32; 2]) -> Option<usize> {
         let panes = self.layout.scene().panes();
         panes.iter().position(|p| p.rect.holds(at))
     }
@@ -496,7 +497,7 @@ impl ChartView {
     }
 
     /// The axis whose numbers are at `at`.
-    fn strip_at(&self, at: [f32; 2]) -> Option<(usize, AxisSide)> {
+    pub(super) fn strip_at(&self, at: [f32; 2]) -> Option<(usize, AxisSide)> {
         if self.pane_at(at).is_some() {
             return None;
         }
@@ -522,7 +523,7 @@ impl ChartView {
     }
 }
 
-fn only(side: AxisSide) -> &'static [AxisSide] {
+pub(super) fn only(side: AxisSide) -> &'static [AxisSide] {
     match side {
         AxisSide::Across => &[AxisSide::Across],
         AxisSide::Up => &[AxisSide::Up],

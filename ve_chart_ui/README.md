@@ -54,6 +54,7 @@ impl Tile {
 | plus, minus, Home | zoom in, out, the whole chart |
 | P | pins the card, or removes it |
 | Esc | stops reading |
+| a 3D mouse, where the app gives its motion | moves along both axes; a push or pull zooms about the pointer, or the middle |
 
 The wheel keys are a setting, `ve_chart::WheelKeys` and `StripKeys`: an app gives a chart the keys of its other views.
 
@@ -71,6 +72,9 @@ itself.
   chart itself only shows.
 - `View::is_open` lets a person go past the ends of the data. `ChartView::set_wheel_moves_up` gives the chart the plain
   wheel.
+- `ChartView::steer` takes the `Motion` of a device such as a 3D mouse, for the next frame. The app reads the device,
+  chooses the chart it moves (`ChartView::id_in` names one) and draws on while it is pushed.
+  `ChartView::is_always_whole` tells a chart that nothing moves.
 - `ChartView::strip` is the room of an axis' numbers, `ChartView::set_heat` the colours of a map, `swatch` the look of a
   layer for a legend.
 - `WheelTurn`, `ChartTurn`, `StripTurn` and `zoom_factor` read the wheel for a view of another kind with the same keys.

@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_chart_ui`: `ChartView::steer` pans and zooms a chart by a `Motion`, as a 3D mouse gives it (CHART-3).
+- `ve_chart_ui`: a chart that is always whole says so on its disabled Whole chart button (CHART-3).
 - `ve_settings`: a setting that is one of a few texts shows as buttons, each with its doc line on hover (CHR-35).
 - `ve_report_ui`: `Draft::send_ended` gives the app the receipt of a private send or its `SendFailure`, once (PLT-27).
 - `ve_theme`: `theme_picker` chooses the system's theme, dark or light in words (THM-71).
