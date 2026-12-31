@@ -9,7 +9,7 @@
 //! - a value ([`Segments::value`]): a number dragged or typed;
 //! - a label ([`Segments::label`]): names what the rest is about.
 //!
-//! What is on wears a tint and an underline. A short line parts the segments of a section, a full-height line
+//! What is on is turned round: a light ground with dark content, the other way in the light theme. A short line parts the segments of a section, a full-height line
 //! parts two sections. What cannot act now stays, hatched, and says why on hover.
 //!
 //! On its own the control has one outline. [`Segments::in_bar`] makes it a piece of a bar: no edge, no corners,
@@ -147,7 +147,7 @@ impl Segment {
         self
     }
 
-    /// Its content muted while it is set (its red lower edge stays) but something else holds it back; the hover says what.
+    /// Its content muted while it is set (its ground stays) but something else holds it back; the hover says what.
     #[must_use]
     pub fn held_back(mut self, held_back: bool) -> Self {
         self.held_back = held_back;

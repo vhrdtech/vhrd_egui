@@ -20,7 +20,7 @@ use super::{
 use crate::icons::{Icon, IconImage, ph};
 use crate::motion::Glide;
 use crate::segments::SegmentLook;
-use crate::segments::paint::{Touch, paint_focus, paint_line, paint_mark};
+use crate::segments::paint::{Touch, paint_focus, paint_line, paint_on};
 use crate::{Tip, Tokens};
 
 /// The separator between the badge's parts.
@@ -746,7 +746,7 @@ impl Ctx {
         p.rect_filled(rect, 0.0, touch.ground(&look));
         let strength = crate::motion::fade(ui, id.with("on"), on);
         let square = egui::CornerRadius::ZERO;
-        paint_mark(p, rect, square, (look.wash, look.accent), strength);
+        paint_on(p, rect, look.on, strength);
         let inset = if full_line { 0.0 } else { self.tokens.space.m };
         let ends = (rect.top() + inset, rect.bottom() - inset);
         paint_line(p, rect.left(), ends, look.line);
@@ -755,10 +755,9 @@ impl Ctx {
         }
         let ink = if !enabled {
             look.ink_off
-        } else if on {
-            look.ink
         } else {
-            touch.ink(&look, look.ink_act)
+            let rest = touch.ink(&look, look.ink_act);
+            rest.lerp_to_gamma(look.on_ink(false), strength)
         };
         (r, ink)
     }

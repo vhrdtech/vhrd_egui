@@ -14,8 +14,9 @@ use crate::motion::{self, Glide};
 
 /// The underline's height under what is on.
 pub(crate) const UNDERLINE: f32 = 2.0;
-/// How far a toggle's underline keeps from its ends.
-const TOGGLE_GAP: f32 = 1.5;
+/// How much of a segment's height stays free around the ground of what is on: several that are on beside each other do
+/// not become one block.
+const ON_INSET: f32 = 0.1;
 /// The keyboard focus's ring.
 const FOCUS: f32 = 1.5;
 /// How far a picture shrinks while pressed.
@@ -58,7 +59,7 @@ impl Touch {
     }
 }
 
-/// The tint and underline of what is on, over `rect`, at `strength` 0 to 1.
+/// The tint and underline of a key that is lit in a colour of its own, over `rect`, at `strength` 0 to 1.
 pub(crate) fn paint_mark(
     painter: &Painter,
     rect: Rect,
@@ -74,24 +75,13 @@ pub(crate) fn paint_mark(
     painter.rect_filled(foot, 0.0, line.gamma_multiply(strength));
 }
 
-/// [`paint_mark`] for a toggle: its underline ends short of the neighbours', so each reads as its own.
-fn paint_toggle_mark(
-    painter: &Painter,
-    rect: Rect,
-    radius: CornerRadius,
-    (tint, line): (Color32, Color32),
-    strength: f32,
-) {
-    paint_mark(
-        painter,
-        rect,
-        radius,
-        (tint, Color32::TRANSPARENT),
-        strength,
-    );
-    let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - UNDERLINE), rect.max);
-    let foot = foot.shrink2(vec2(TOGGLE_GAP, 0.0));
-    painter.rect_filled(foot, 0.0, line.gamma_multiply(strength));
+/// The ground of what is on, inside `rect`, at `strength` 0 to 1.
+pub(crate) fn paint_on(painter: &Painter, rect: Rect, color: Color32, strength: f32) {
+    if strength <= 0.0 {
+        return;
+    }
+    let inside = rect.shrink((rect.height() * ON_INSET).round());
+    painter.rect_filled(inside, RADIUS, color.gamma_multiply(strength));
 }
 
 /// A vertical line `LINE` wide with its left edge at `x`.
@@ -204,13 +194,14 @@ impl<K: Clone + PartialEq> Segments<K> {
                 .within(pen.rect.min)
                 .rect(pen.ui, target);
             let look = pen.look;
-            // All of it off: the pick stays marked, without the colour of something to act on.
-            let colors = if pen.ui.is_enabled() {
-                (look.wash, look.accent)
+            let is_off = section.items[cell.item].segment.off.is_some();
+            // What is off stays marked, but never as something to act on: its content is faint and hatched.
+            let color = if pen.ui.is_enabled() && !is_off {
+                look.on
             } else {
-                (look.hover, look.edge)
+                look.press
             };
-            paint_mark(pen.painter, mark, pen.corners(mark), colors, 1.0);
+            paint_on(pen.painter, mark, color, 1.0);
         }
     }
 
@@ -273,18 +264,25 @@ impl<K: Clone + PartialEq> Segments<K> {
         let corners = pen.corners(rect);
         pen.painter
             .rect_filled(rect, corners, touch.ground(pen.look));
-        if kind == Kind::Toggle {
-            let on = motion::fade(pen.ui, id.with("on"), item.on);
-            let colors = (pen.look.wash, pen.look.accent);
-            paint_toggle_mark(pen.painter, rect, corners, colors, on);
-        }
         let look = pen.look;
+        let holds = matches!(kind, Kind::Choice | Kind::Toggle);
+        let on = motion::fade(pen.ui, id.with("on"), holds && item.on);
+        if kind == Kind::Toggle {
+            let color = if enabled { look.on } else { look.press };
+            paint_on(pen.painter, rect, color, on);
+        }
         let ink = match kind {
             _ if !enabled => look.ink_off,
             Kind::Label => look.ink,
+            Kind::Choice | Kind::Toggle => {
+                let rest = if seg.held_back {
+                    look.ink_rest
+                } else {
+                    touch.ink(look, look.ink_rest)
+                };
+                rest.lerp_to_gamma(look.on_ink(seg.held_back), on)
+            }
             _ if seg.held_back => look.ink_rest,
-            Kind::Choice | Kind::Toggle if item.on => look.ink,
-            Kind::Choice | Kind::Toggle => touch.ink(look, look.ink_rest),
             Kind::Action | Kind::Menu | Kind::Value => touch.ink(look, look.ink_act),
         };
         paint_content(pen, rect, (cell, item), (ink, touch.scale()), enabled);
