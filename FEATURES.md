@@ -2970,7 +2970,7 @@ app's footprint review, which shows STEP models and measures their faces.
   - `Model` shares a scene's upload between views and windows of one graphics device.
   - Code: `part.rs`, `model.rs`, `gpu/` (`list.rs`: instances and draws, `uploaded.rs`), `pick.rs`.
   - Tests: `tests/parts.rs` (`sixty_four_parts_move_without_an_upload`, `two_windows_share_one_upload`), `pick.rs`
-    (`a_moved_part_picks_like_a_moved_mesh`), `tests/render.rs` (`snapshot_of_the_parts`).
+    (`a_moved_part_picks_like_a_moved_mesh`), `tests/render.rs` (`snapshot_of_the_parts`); ve_demo's Moving parts page.
   - Measured by `cargo bench -p ve_view3d_benchmarks` for 64 parts at 1280 x 720: 0.11 ms of CPU, done after 0.36 ms on
     a GTX 1080 Ti, 27 ms on llvmpipe.
 - ✅ **V3D-7 cell-pages**: `Cells` draws one model in many poses into a page of small pictures, in one pass.

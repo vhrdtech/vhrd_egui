@@ -14,6 +14,7 @@ pub mod gallery;
 pub mod graph;
 pub mod i18n;
 pub mod menus;
+pub mod parts;
 pub mod puck;
 pub mod report;
 pub mod settle;
@@ -160,6 +161,8 @@ pub enum Key {
     Backdrop,
     /// ve_view3d: meshes, picking, measuring.
     View3d,
+    /// ve_view3d: parts that move, one model in many poses.
+    Parts,
     /// ve_spacemouse: the puck, the pie menu, calibration.
     Spacemouse,
     /// ve_basics: calls to a simulated device through promises.
@@ -308,6 +311,13 @@ pub const PAGES: &[PageInfo] = &[
         ph::CUBE,
     ),
     page(
+        "parts",
+        "ve_view3d",
+        "Moving parts",
+        "An arm on a grid that moves without an upload, and one model in 64 poses in one pass",
+        ph::ROBOT,
+    ),
+    page(
         "spacemouse",
         "ve_spacemouse",
         "SpaceMouse",
@@ -397,7 +407,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
@@ -413,6 +423,7 @@ impl Key {
         Self::Settle,
         Self::Backdrop,
         Self::View3d,
+        Self::Parts,
         Self::Spacemouse,
         Self::Calls,
         Self::Bits,
@@ -458,6 +469,7 @@ impl Key {
             Self::Settle => Box::new(settle::Sandbox::on(start, settle::Scene::Rectangles)),
             Self::Backdrop => Box::new(backdrop::Page::new(start)),
             Self::View3d => Box::new(view3d::Page::new(start)),
+            Self::Parts => Box::new(parts::Page::new(start)),
             Self::Spacemouse => Box::new(spacemouse::Page::new(start)),
             Self::Calls => match &start.calls {
                 Ok(runtime) => Box::new(calls::Page::new(

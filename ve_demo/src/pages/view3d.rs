@@ -12,8 +12,8 @@
 use egui::{Color32, RichText};
 use ve_spacemouse::Status;
 use ve_theme::UiExt;
-use ve_view3d::glam::Vec3;
-use ve_view3d::{Mark, Measurement, Mesh, Pick, Scene, View3d, ViewPreset, shapes};
+use ve_view3d::glam::{Affine3A, Vec3};
+use ve_view3d::{Mark, Measurement, Pick, Scene, View3d, ViewPreset, shapes};
 
 /// The key the camera is saved under.
 pub const CAMERA_KEY: &str = "ve_view3d_camera";
@@ -77,7 +77,7 @@ pub(super) fn demo_scene(big: bool) -> Scene {
             Vec3::new(x + 0.2, y1, 0.25),
             Color32::from_gray(190),
         );
-        append(&mut chip, &lead, true);
+        chip.append(&lead, &Affine3A::IDENTITY);
         chip_edges.polylines.extend(
             shapes::cuboid_edges(Vec3::new(x - 0.2, y0, 0.0), Vec3::new(x + 0.2, y1, 0.25))
                 .polylines,
@@ -108,26 +108,6 @@ pub(super) fn demo_scene(big: bool) -> Scene {
         l.color = Color32::from_gray(15);
     }
     Scene { meshes, lines }
-}
-
-/// Append `other` to `mesh`, its faces after `mesh`'s (each with its colour), or all as one face when `own_faces` is off.
-fn append(mesh: &mut Mesh, other: &Mesh, own_faces: bool) {
-    let base = mesh.positions.len() as u32;
-    let face_base = mesh.face_colors.len() as u32;
-    mesh.positions.extend(&other.positions);
-    mesh.normals.extend(&other.normals);
-    mesh.triangles
-        .extend(other.triangles.iter().map(|t| t.map(|i| i + base)));
-    if own_faces {
-        mesh.face_of_triangle
-            .extend(other.face_of_triangle.iter().map(|f| f + face_base));
-        mesh.face_colors.extend(&other.face_colors);
-    } else {
-        mesh.face_of_triangle
-            .extend(std::iter::repeat_n(face_base, other.triangles.len()));
-        mesh.face_colors
-            .push(other.face_colors.first().copied().unwrap_or(Color32::GRAY));
-    }
 }
 
 fn describe(p: &Pick) -> String {
