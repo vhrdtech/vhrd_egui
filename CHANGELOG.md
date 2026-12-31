@@ -245,6 +245,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart`: the up and down keys read marks at the same height one after the other instead of going back and forth (CHART-3).
 - `ve_report_ui`: after a 503 of the server the window says that the report may have arrived (PLT-27).
 - `ve_native`: a closing window waits for the thread that reads its pictures, which held the GPU at exit (PIC-6).
 - `ve_theme`: the raised minus of powers of ten is there from the first frame; it was a box in it (THM-3).
