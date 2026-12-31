@@ -417,7 +417,7 @@ const fn page(
 
 impl Key {
     /// Every page, in the navigation list's order.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::TopBar,
         Self::BottomBar,
         Self::Settings,
