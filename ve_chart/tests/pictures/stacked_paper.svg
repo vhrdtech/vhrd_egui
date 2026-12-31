@@ -1,34 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
 <title>stacked</title>
 <defs>
-<clipPath id="p0"><rect x="55" y="23" width="578" height="252"/></clipPath>
+<clipPath id="p0"><rect x="55" y="24" width="578" height="268"/></clipPath>
 <pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
 <pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
 <pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
 </defs>
 <rect width="640" height="320" fill="#ffffff"/>
-<path d="M55 262.78L633 262.78M55 250.55L633 250.55M55 238.33L633 238.33M55 226.11L633 226.11M55 201.66L633 201.66M55 189.44L633 189.44M55 177.21L633 177.21M55 164.99L633 164.99M55 140.55L633 140.55M55 128.32L633 128.32M55 116.1L633 116.1M55 103.88L633 103.88M55 79.43L633 79.43M55 67.21L633 67.21M55 54.98L633 54.98M55 42.76L633 42.76" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
-<path d="M103.17 23L103.17 275M199.5 23L199.5 275M295.83 23L295.83 275M392.17 23L392.17 275M488.5 23L488.5 275M584.83 23L584.83 275M55 213.88L633 213.88M55 152.77L633 152.77M55 91.65L633 91.65M55 30.54L633 30.54" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
-<path d="M55 275L633 275" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
-<path d="M55 23L633 23L633 275L55 275L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
-<text x="41.8" y="279.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
-<text x="41.8" y="218.08" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">5</text>
-<text x="34.6" y="156.97" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
-<text x="34.6" y="95.85" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">15</text>
-<text x="34.6" y="34.74" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">20</text>
-<text x="55" y="19.1" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, s</text>
-<text x="84.75" y="292.3" font-size="12" textLength="36.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">import</text>
-<text x="184.32" y="292.3" font-size="12" textLength="30.36" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">place</text>
-<text x="281.19" y="292.3" font-size="12" textLength="29.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">route</text>
-<text x="375.37" y="292.3" font-size="12" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">check</text>
-<text x="470.5" y="292.3" font-size="12" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">export</text>
-<text x="565.33" y="292.3" font-size="12" textLength="39" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">review</text>
+<path d="M55 279L633 279M55 266L633 266M55 253L633 253M55 240L633 240M55 214L633 214M55 201.01L633 201.01M55 188.01L633 188.01M55 175.01L633 175.01M55 149.01L633 149.01M55 136.01L633 136.01M55 123.01L633 123.01M55 110.01L633 110.01M55 84.01L633 84.01M55 71.01L633 71.01M55 58.01L633 58.01M55 45.01L633 45.01" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M103.17 24L103.17 292M199.5 24L199.5 292M295.83 24L295.83 292M392.17 24L392.17 292M488.5 24L488.5 292M584.83 24L584.83 292M55 227L633 227M55 162.01L633 162.01M55 97.01L633 97.01M55 32.02L633 32.02" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 292L633 292" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 24L633 24M633 24L633 292" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 292L55 16" fill="none" stroke="#0f0f10" stroke-width="1.25" stroke-linejoin="round"/>
+<path d="M55 11L58.4 20L55 17.6L51.6 20Z" fill-rule="evenodd" fill="#0f0f10" fill-opacity="1"/>
+<path d="M55 279L51.89 279M55 266L51.89 266M55 253L51.89 253M55 240L51.89 240M55 214L51.89 214M55 201.01L51.89 201.01M55 188.01L51.89 188.01M55 175.01L51.89 175.01M55 149.01L51.89 149.01M55 136.01L51.89 136.01M55 123.01L51.89 123.01M55 110.01L51.89 110.01M55 84.01L51.89 84.01M55 71.01L51.89 71.01M55 58.01L51.89 58.01M55 45.01L51.89 45.01M55 285.5L52.86 285.5M55 272.5L52.86 272.5M55 259.5L52.86 259.5M55 246.5L52.86 246.5M55 233.5L52.86 233.5M55 220.5L52.86 220.5M55 207.51L52.86 207.51M55 194.51L52.86 194.51M55 181.51L52.86 181.51M55 168.51L52.86 168.51M55 155.51L52.86 155.51M55 142.51L52.86 142.51M55 129.51L52.86 129.51M55 116.51L52.86 116.51M55 103.51L52.86 103.51M55 90.51L52.86 90.51M55 77.51L52.86 77.51M55 64.51L52.86 64.51M55 51.51L52.86 51.51M55 38.52L52.86 38.52M55 25.52L52.86 25.52" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 292L50.2 292M55 227L50.2 227M55 162.01L50.2 162.01M55 97.01L50.2 97.01M55 32.02L50.2 32.02" fill="none" stroke="#0f0f10" stroke-width="1" stroke-linejoin="round"/>
+<text x="41.8" y="296.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="41.8" y="231.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">5</text>
+<text x="34.6" y="166.21" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
+<text x="34.6" y="101.21" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">15</text>
+<text x="34.6" y="36.22" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">20</text>
+<path d="M55 292L633 292" fill="none" stroke="#0f0f10" stroke-width="1.25" stroke-linejoin="round"/>
+<path d="M103.17 292L103.17 296.8M199.5 292L199.5 296.8M295.83 292L295.83 296.8M392.17 292L392.17 296.8M488.5 292L488.5 296.8M584.83 292L584.83 296.8" fill="none" stroke="#0f0f10" stroke-width="1" stroke-linejoin="round"/>
+<text x="84.75" y="309.3" font-size="12" textLength="36.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">import</text>
+<text x="184.32" y="309.3" font-size="12" textLength="30.36" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">place</text>
+<text x="281.19" y="309.3" font-size="12" textLength="29.28" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">route</text>
+<text x="375.37" y="309.3" font-size="12" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">check</text>
+<text x="470.5" y="309.3" font-size="12" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">export</text>
+<text x="565.33" y="309.3" font-size="12" textLength="39" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">review</text>
+<text x="64" y="14.24" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Time, s</text>
 <g clip-path="url(#p0)">
-<path d="M55.5 217.18H150.83V275H55.5ZM151.83 181.54H247.17V275H151.83ZM248.17 227.44H343.5V275H248.17ZM344.5 230.12H439.83V275H344.5ZM440.83 244.72H536.17V275H440.83ZM537.17 246.21H632.5V275H537.17Z" fill="#714ca6" fill-opacity="0.75"/>
-<path d="M55.5 147.13H150.83V217.18H55.5ZM151.83 152.83H247.17V181.54H151.83ZM248.17 157.17H343.5V227.44H248.17ZM344.5 194.1H439.83V230.12H344.5ZM440.83 221.16H536.17V244.72H440.83ZM537.17 131.29H632.5V246.21H537.17Z" fill="#008081" fill-opacity="0.75"/>
-<path d="M55.5 74.67H150.83V147.13H55.5ZM151.83 132.7H247.17V152.83H151.83ZM248.17 44.6H343.5V157.17H248.17ZM344.5 105.22H439.83V194.1H344.5ZM440.83 135.95H536.17V221.16H440.83ZM537.17 35H632.5V131.29H537.17Z" fill="#256bb1" fill-opacity="0.75"/>
+<path d="M55.5 230.51H150.83V292H55.5ZM151.83 192.61H247.17V292H151.83ZM248.17 241.42H343.5V292H248.17ZM344.5 244.27H439.83V292H344.5ZM440.83 259.8H536.17V292H440.83ZM537.17 261.39H632.5V292H537.17Z" fill="#714ca6" fill-opacity="0.75"/>
+<path d="M55.5 156.01H150.83V230.51H55.5ZM151.83 162.08H247.17V192.61H151.83ZM248.17 166.69H343.5V241.42H248.17ZM344.5 205.96H439.83V244.27H344.5ZM440.83 234.74H536.17V259.8H440.83ZM537.17 139.17H632.5V261.39H537.17Z" fill="#008081" fill-opacity="0.75"/>
+<path d="M55.5 78.95H150.83V156.01H55.5ZM151.83 140.66H247.17V162.08H151.83ZM248.17 46.97H343.5V166.69H248.17ZM344.5 111.44H439.83V205.96H344.5ZM440.83 144.12H536.17V234.74H440.83ZM537.17 36.76H632.5V139.17H537.17Z" fill="#256bb1" fill-opacity="0.75"/>
 </g>
-<text x="572.59" y="238.91" font-size="12" textLength="24.48" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">CPU</text>
-<text x="573.01" y="123.99" font-size="12" textLength="23.64" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">disk</text>
-<text x="467.26" y="128.65" font-size="12" textLength="42.48" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">waiting</text>
+<text x="572.59" y="254.09" font-size="12" textLength="24.48" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">CPU</text>
+<text x="573.01" y="131.87" font-size="12" textLength="23.64" lengthAdjust="spacingAndGlyphs" fill="#008081" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">disk</text>
+<text x="467.26" y="136.82" font-size="12" textLength="42.48" lengthAdjust="spacingAndGlyphs" fill="#256bb1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">waiting</text>
 </svg>

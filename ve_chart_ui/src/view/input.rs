@@ -501,6 +501,9 @@ impl ChartView {
         if self.pane_at(at).is_some() {
             return None;
         }
+        if let Some(named) = self.named_at(at) {
+            return Some(named);
+        }
         let beside = self.layout.scene().panes().iter().enumerate();
         let near = beside.filter_map(|(i, pane)| {
             let Place::Xy { right, .. } = &pane.place else {

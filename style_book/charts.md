@@ -24,6 +24,7 @@ To try every kind, run `cargo run -p ve_demo -- --page chart`.
 ## Rules for a chart
 
 - Give each axis a title and a unit. The chart picks the prefix, one for the whole axis.
+- Keep a title short. It stands at the arrow of its axis; one with no room is cut, and its tooltip has the whole.
 - Tell two series apart by more than colour: a dash, a symbol, or a name at the line.
 - Leave red and orange to trouble. The theme's series colours have neither.
 - Say why values are missing with a `Gap`. The chart draws no line over it.
@@ -35,10 +36,11 @@ To try every kind, run `cargo run -p ve_demo -- --page chart`.
 
 | Input | Effect |
 |---|---|
+| Point at the marks | a tag on each axis with the value there |
 | Rest on a mark | a card with its value |
 | P | pins the card, or removes it |
 | Ctrl and wheel, or a pinch | zooms at the pointer |
-| Wheel over the numbers of an axis | zooms that axis |
+| Wheel over the numbers or the name of an axis | zooms that axis |
 | Shift and wheel, or drag with the middle button | moves the chart |
 | Drag | zooms to the box |
 | Double click, or Home | shows the whole chart |

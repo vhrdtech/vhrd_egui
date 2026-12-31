@@ -1,6 +1,6 @@
 //! What a document says of the axes, over what the kind chose.
 
-use ve_chart::{Axis, AxisOf, Chart, Plane, Range, Scale, Span};
+use ve_chart::{Axis, AxisOf, Chart, LineAtZero, Plane, Range, Scale, Span};
 
 use crate::error::{DocError, Why};
 use crate::take::{At, Text, inputs};
@@ -26,6 +26,9 @@ inputs! {
         over: Option<[f64; 2]>;
         /// Its scale.
         scale: Option<Scale>;
+        /// Whether the line of the other axis stands at 0 of this one, when 0 is shown. If left out it does where the values of
+        /// an axis up go both ways by a similar amount.
+        line_at_zero: Option<bool>;
     }
 }
 
@@ -99,6 +102,13 @@ impl AxisSet {
                 ))
             })?;
             axis.range = Range::Fixed(span);
+        }
+        if let Some(is_on) = self.line_at_zero {
+            axis.line_at_zero = if is_on {
+                LineAtZero::On
+            } else {
+                LineAtZero::Off
+            };
         }
         Ok(())
     }

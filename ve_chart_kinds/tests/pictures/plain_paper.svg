@@ -1,26 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
 <title>plain</title>
 <defs>
-<clipPath id="p0"><rect x="55" y="23" width="258" height="132"/></clipPath>
+<clipPath id="p0"><rect x="55" y="24" width="250" height="148"/></clipPath>
 <pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
 <pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
 <pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
 </defs>
 <rect width="320" height="200" fill="#ffffff"/>
-<path d="M67.9 23L67.9 155M80.8 23L80.8 155M93.7 23L93.7 155M106.6 23L106.6 155M119.5 23L119.5 155M132.4 23L132.4 155M145.3 23L145.3 155M158.2 23L158.2 155M171.1 23L171.1 155M196.9 23L196.9 155M209.8 23L209.8 155M222.7 23L222.7 155M235.6 23L235.6 155M248.5 23L248.5 155M261.4 23L261.4 155M274.3 23L274.3 155M287.2 23L287.2 155M300.1 23L300.1 155M55 137L313 137M55 125L313 125M55 113L313 113M55 101L313 101M55 77L313 77M55 65L313 65M55 53L313 53M55 41L313 41" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
-<path d="M184 23L184 155M313 23L313 155M55 89L313 89M55 29L313 29" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
-<path d="M55 23L55 155M55 149L313 149" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
-<path d="M55 23L313 23L313 155L55 155L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
-<text x="41.8" y="153.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
-<text x="34.6" y="93.2" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">50</text>
-<text x="27.4" y="33.2" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">100</text>
-<text x="55" y="19.1" font-size="12" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Way, m</text>
-<text x="51.4" y="172.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
-<text x="180.4" y="172.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">5</text>
-<text x="304.6" y="172.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
-<text x="270.16" y="188.5" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, s</text>
+<path d="M67.5 24L67.5 172M80 24L80 172M92.5 24L92.5 172M105 24L105 172M117.5 24L117.5 172M130 24L130 172M142.5 24L142.5 172M155 24L155 172M167.5 24L167.5 172M192.5 24L192.5 172M205 24L205 172M217.5 24L217.5 172M230 24L230 172M242.5 24L242.5 172M255 24L255 172M267.5 24L267.5 172M280 24L280 172M292.5 24L292.5 172M55 151.82L305 151.82M55 138.36L305 138.36M55 124.91L305 124.91M55 111.45L305 111.45M55 84.55L305 84.55M55 71.09L305 71.09M55 57.64L305 57.64M55 44.18L305 44.18" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M180 24L180 172M305 24L305 172M55 98L305 98M55 30.73L305 30.73" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 24L55 172M55 165.27L305 165.27" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 24L305 24M305 24L305 172" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 172L55 16" fill="none" stroke="#0f0f10" stroke-width="1.25" stroke-linejoin="round"/>
+<path d="M55 11L58.4 20L55 17.6L51.6 20Z" fill-rule="evenodd" fill="#0f0f10" fill-opacity="1"/>
+<path d="M55 151.82L51.85 151.82M55 138.36L51.85 138.36M55 124.91L51.85 124.91M55 111.45L51.85 111.45M55 84.55L51.85 84.55M55 71.09L51.85 71.09M55 57.64L51.85 57.64M55 44.18L51.85 44.18M55 172L52.81 172M55 158.55L52.81 158.55M55 145.09L52.81 145.09M55 131.64L52.81 131.64M55 118.18L52.81 118.18M55 104.73L52.81 104.73M55 91.27L52.81 91.27M55 77.82L52.81 77.82M55 64.36L52.81 64.36M55 50.91L52.81 50.91M55 37.45L52.81 37.45M55 24L52.81 24" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 165.27L50.2 165.27M55 98L50.2 98M55 30.73L50.2 30.73" fill="none" stroke="#0f0f10" stroke-width="1" stroke-linejoin="round"/>
+<text x="41.8" y="169.47" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="34.6" y="102.2" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">50</text>
+<text x="27.4" y="34.93" font-size="12" textLength="21.6" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">100</text>
+<path d="M55 172L313 172" fill="none" stroke="#0f0f10" stroke-width="1.25" stroke-linejoin="round"/>
+<path d="M318 172L309 175.4L311.4 172L309 168.6Z" fill-rule="evenodd" fill="#0f0f10" fill-opacity="1"/>
+<path d="M67.5 172L67.5 175.05M80 172L80 175.05M92.5 172L92.5 175.05M105 172L105 175.05M117.5 172L117.5 175.05M130 172L130 175.05M142.5 172L142.5 175.05M155 172L155 175.05M167.5 172L167.5 175.05M192.5 172L192.5 175.05M205 172L205 175.05M217.5 172L217.5 175.05M230 172L230 175.05M242.5 172L242.5 175.05M255 172L255 175.05M267.5 172L267.5 175.05M280 172L280 175.05M292.5 172L292.5 175.05" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 172L55 176.8M180 172L180 176.8M305 172L305 176.8" fill="none" stroke="#0f0f10" stroke-width="1" stroke-linejoin="round"/>
+<text x="275.16" y="189.3" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Time, s</text>
+<text x="51.4" y="189.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="176.4" y="189.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">5</text>
+<text x="64" y="14.24" font-size="12" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Way, m</text>
 <g clip-path="url(#p0)">
-<path d="M55 149L80.8 147.8L106.6 144.2L132.4 138.2L158.2 129.8L184 119L209.8 105.8L235.6 90.2L261.4 72.2L287.2 51.8L313 29" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M55 165.27L80 163.93L105 159.89L130 153.16L155 143.75L180 131.64L205 116.84L230 99.35L255 79.16L280 56.29L305 30.73" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
 </g>
-<text x="61.72" y="140.5" font-size="12" textLength="38.16" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">square</text>
+<text x="60.92" y="156.63" font-size="12" textLength="38.16" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">square</text>
 </svg>

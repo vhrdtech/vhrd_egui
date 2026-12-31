@@ -33,4 +33,4 @@ pub use painter::{ChartPainter, Fonts, Paint};
 pub use swatch::swatch;
 pub use turn::{ChartTurn, StripTurn, WheelTurn, holds, holds_strip, modifiers, zoom_factor};
 #[cfg(feature = "view")]
-pub use view::{Boxed, ChartResponse, ChartView, Drag, Dress, Moved};
+pub use view::{AxisSpot, Boxed, ChartResponse, ChartView, Drag, Dress, Moved};

@@ -1,5 +1,6 @@
 //! [`ChartView`]: the widget.
 
+mod axes;
 mod input;
 mod overlay;
 mod steer;
@@ -10,13 +11,15 @@ use egui::{
     Id, Modifiers, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, vec2,
 };
 use ve_chart::{
-    AxisSide, Canvas, Chart, ChartError, Hit, Layout, Palette, Rgb, Scene, StripKeys, View,
-    WheelKeys, Words, svg,
+    AxisSide, Canvas, Chart, ChartError, Hit, Layout, NameRoom, Palette, Rgb, Scene, StripKeys,
+    View, WheelKeys, Words, svg,
 };
 use ve_i18n::t;
 use ve_theme::Tokens;
 use ve_theme::icons::ph;
 use ve_theme::menu::{IconButton, Picture};
+
+pub use axes::AxisSpot;
 
 use crate::card::Card;
 use crate::colours::{paint, palette};
@@ -135,6 +138,10 @@ pub struct ChartView {
     has_controls: bool,
     view: View,
     layout: Layout,
+    /// Where the chart's corner was on screen.
+    origin: Pos2,
+    name_room: NameRoom,
+    tags: axes::Tags,
     painter: ChartPainter,
     words: (Words, Option<u64>),
     reading: Option<Read>,
@@ -211,6 +218,9 @@ impl ChartView {
             has_controls: true,
             view: View::default(),
             layout: Layout::new(),
+            origin: Pos2::ZERO,
+            name_room: NameRoom::default(),
+            tags: axes::Tags::default(),
             painter: ChartPainter::default(),
             words: (Words::default(), None),
             reading: None,
@@ -381,6 +391,7 @@ impl ChartView {
         // whole points keep the lines of the grid on whole pixels
         let rect = Rect::from_min_max(rect.min.ceil(), rect.max.floor());
         let response = ui.interact(rect, self.id, Sense::click_and_drag());
+        self.origin = rect.min;
         let frame = Frame { chart, rect };
         let (boxed, moved) = self.point(ui, &response, frame);
         let is_chosen = self.press(ui, &response, chart);
@@ -388,12 +399,11 @@ impl ChartView {
         let colours = self.colours(&tokens);
         ui.painter()
             .rect_filled(rect, 0.0, paint(colours.ground, 1.0));
+        let fonts = Fonts(ui.ctx());
         let canvas = Canvas {
-            font: FONT,
-            pixels: ui.ctx().pixels_per_point(),
-            measure: &Fonts(ui.ctx()),
             view: &self.view,
-            ..Canvas::new(rect.size().into(), &self.words.0)
+            name_room: self.name_room,
+            ..canvas(rect, &fonts, &self.words.0)
         };
         let error = self.layout.update(chart, &canvas).err();
         if let Some(error) = error {
@@ -401,6 +411,7 @@ impl ChartView {
             ui.put(rect.shrink(8.0), egui::Label::new(problem(error)));
         } else {
             self.settle(ui, &response, frame);
+            self.point_axes(&response, frame);
             self.light(chart);
             let how = Paint {
                 palette: &colours,
@@ -410,8 +421,11 @@ impl ChartView {
                 .build(ui.ctx(), self.layout.scene(), how, rect.min);
             let clipped = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
             dress.under(&clipped, self.layout.scene(), rect.min);
-            self.painter.show(&clipped);
+            let is_covered = |r: Rect| self.tagged().iter().any(|(t, _)| t.intersects(r));
+            self.painter.show_but(&clipped, is_covered);
             self.overlays(&clipped, &tokens, frame);
+            self.paint_tags(&clipped, &tokens);
+            self.whole_name(&response, frame);
             self.cards(ui, frame, &mut |hit, card| dress.card(hit, card));
         }
         if ve_theme::shows_focus(&response) {
@@ -512,6 +526,16 @@ impl ChartView {
             name.clone_into(month);
         }
         self.words = (words, generation);
+    }
+}
+
+/// What a chart in `rect` is laid out on, whole.
+fn canvas<'a>(rect: Rect, fonts: &'a Fonts<'a>, words: &'a Words) -> Canvas<'a> {
+    Canvas {
+        font: FONT,
+        pixels: fonts.0.pixels_per_point(),
+        measure: fonts,
+        ..Canvas::new(rect.size().into(), words)
     }
 }
 

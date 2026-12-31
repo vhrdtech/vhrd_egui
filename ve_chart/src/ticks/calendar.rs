@@ -1,32 +1,22 @@
-//! Times of day and dates, UTC with days of 86 400 s: the calendar rungs of the timeline's ruler, on whole seconds.
+//! Times of day and dates, UTC with days of 86 400 s, on the calendar of [`ve_ruler`].
 
 use std::fmt::Write as _;
 
+use ve_ruler::date::civil_from_days;
+use ve_ruler::ladder::nests;
+use ve_ruler::{Grid, Instant, Rung};
+
 use super::even::{SECONDS, Step, fine_of, ladder};
 use super::time::{decimals_of, put_seconds};
-use super::{FINE, Line, Room, Ticks, Weight};
+use super::{Along, FINE, Finest, GAP_ACROSS, Group, Label, Line, Room, Ticks, Weight};
 use crate::math::decimal;
 use crate::text::Words;
 
 const DAY: i64 = 86_400;
-/// The mean lengths of a month and a year in seconds, for how far apart their lines are.
-const MONTH_MEAN: f64 = 30.436_875 * 86_400.0;
-const YEAR_MEAN: f64 = 365.242_5 * 86_400.0;
 /// The furthest moment with a date, in seconds from 1970: about 30 million years, far from the ends of an `i64`.
 const FURTHEST: f64 = 1e15;
 
-/// A step of the calendar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Rung {
-    // spirit-level: allow(exact-units-quantity) a step of whole numbers for calendar arithmetic, private to it
-    /// Every `n`th day of a month from its first; one is left out where fewer than half its days remain.
-    Days(i64),
-    /// `n` months.
-    Months(i64),
-    /// `n` years.
-    Years(i64),
-}
-
+/// The steps of dates: those of the ruler's ladder, and the halves and doubles that a chart has room for.
 const RUNGS: [Rung; 21] = [
     Rung::Days(1),
     Rung::Days(2),
@@ -51,95 +41,32 @@ const RUNGS: [Rung; 21] = [
     Rung::Years(1_000_000),
 ];
 
-/// The days from 1 Jan 1970 to a date of the Gregorian calendar, months from 1.
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let year = y - era * 400;
-    let day = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
-    era * 146_097 + year * 365 + year / 4 - year / 100 + day - 719_468
+/// The instant at which `day` starts, counted from 1 Jan 1970.
+fn midnight(day: i64) -> Instant {
+    Instant {
+        sec: i128::from(day * DAY),
+        sub: 0,
+    }
 }
 
-// spirit-level: allow(exact-units-quantity) a day number, as the calendar arithmetic about it takes it
-/// The date `days` after 1 Jan 1970: year, month from 1, day from 1.
-fn civil_from_days(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let day = z - era * 146_097;
-    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
-    let of_year = day - (365 * year + year / 4 - year / 100);
-    let m = (5 * of_year + 2) / 153;
-    let month = if m < 10 { m + 3 } else { m - 9 };
-    (
-        year + era * 400 + i64::from(month <= 2),
-        month,
-        of_year - (153 * m + 2) / 5 + 1,
-    )
+/// The day of `instant`: no axis reaches further than an `i64` has days ([`FURTHEST`]).
+fn day_of(instant: Instant) -> i64 {
+    i64::try_from(instant.sec.div_euclid(i128::from(DAY))).unwrap_or(i64::MAX / DAY)
 }
 
-/// The first day of month `i`, counted from January of year 0.
-fn month_start(i: i64) -> i64 {
-    days_from_civil(i.div_euclid(12), i.rem_euclid(12) + 1, 1)
+/// The last step of `rung` at or before `day`.
+fn floor(rung: Rung, day: i64) -> i64 {
+    day_of(rung.floor(midnight(day), midnight(0), &Grid::SECONDS))
 }
 
-impl Rung {
-    // spirit-level: allow(exact-units-quantity) a length on an axis, whose values are f64 in its own unit
-    fn seconds(self) -> f64 {
-        match self {
-            Self::Days(n) => (n * DAY) as f64,
-            Self::Months(n) => MONTH_MEAN * n as f64,
-            Self::Years(n) => YEAR_MEAN * n as f64,
-        }
-    }
+/// The step of `rung` after `day`, which is one.
+fn next(rung: Rung, day: i64) -> i64 {
+    day_of(rung.next(midnight(day), &Grid::SECONDS))
+}
 
-    /// The last step at or before `day`.
-    fn floor(self, day: i64) -> i64 {
-        let (y, m, d) = civil_from_days(day);
-        match self {
-            Self::Days(n) => {
-                let start = days_from_civil(y, m, 1);
-                let length = month_start(y * 12 + m) - start;
-                let mut d0 = d - (d - 1).rem_euclid(n);
-                while d0 > 1 && 2 * (length - d0 + 1) < n {
-                    d0 -= n;
-                }
-                start + d0 - 1
-            }
-            Self::Months(n) => {
-                let i = y * 12 + m - 1;
-                month_start(i - i.rem_euclid(n))
-            }
-            Self::Years(n) => month_start((y - y.rem_euclid(n)) * 12),
-        }
-    }
-
-    /// The step after `day`, which is on this rung.
-    fn next(self, day: i64) -> i64 {
-        let (y, m, d) = civil_from_days(day);
-        match self {
-            Self::Days(n) => {
-                let end = month_start(y * 12 + m);
-                if 2 * (end - day - n) < n {
-                    end
-                } else {
-                    days_from_civil(y, m, d) + n
-                }
-            }
-            Self::Months(n) => month_start(y * 12 + m - 1 + n),
-            Self::Years(n) => month_start((y + n) * 12),
-        }
-    }
-
-    /// Whether every step of `coarse` is one of these.
-    fn divides(self, coarse: Self) -> bool {
-        match (self, coarse) {
-            (Self::Days(a), Self::Days(b))
-            | (Self::Months(a), Self::Months(b))
-            | (Self::Years(a), Self::Years(b)) => b % a == 0,
-            (Self::Days(_), _) | (Self::Months(_), Self::Years(_)) => true,
-            _ => false,
-        }
-    }
+/// The date of `day`: year, month and day.
+fn date(day: i64) -> (i128, i128, i128) {
+    civil_from_days(i128::from(day))
 }
 
 /// How the moments of an axis are written.
@@ -150,11 +77,73 @@ enum Form {
         dated: bool,
         second_decimals: Option<u32>,
     },
+    /// The seconds of a minute, with so many decimals: `:46.25`.
+    Seconds(u32),
+    /// The day of a month alone.
+    DayAlone,
     Day,
     Month {
         dated: bool,
     },
     Year,
+}
+
+/// What the numbers of a row under an axis have in common.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Common {
+    Minute,
+    Day,
+    Month,
+    Year,
+}
+
+impl Common {
+    /// The start of the stretch that `unix` is in, in seconds from 1970.
+    fn floor(self, unix: i64) -> i64 {
+        let day = unix.div_euclid(DAY);
+        match self {
+            Self::Minute => unix - unix.rem_euclid(60),
+            Self::Day => day * DAY,
+            Self::Month => floor(Rung::Months(1), day) * DAY,
+            Self::Year => floor(Rung::Years(1), day) * DAY,
+        }
+    }
+
+    /// The start of the stretch after the one that starts at `unix`.
+    fn next(self, unix: i64) -> i64 {
+        let day = unix.div_euclid(DAY);
+        match self {
+            Self::Minute => unix + 60,
+            Self::Day => unix + DAY,
+            Self::Month => next(Rung::Months(1), day) * DAY,
+            Self::Year => next(Rung::Years(1), day) * DAY,
+        }
+    }
+}
+
+/// The two rows of an axis across: how its numbers are written, and what the row under them says; `None` where the
+/// numbers say all.
+fn two_rows(form: Form, step: f64) -> Option<(Form, Common)> {
+    /// From this step up a minute is too short on screen for its date.
+    const MINUTE_STEP: f64 = 5.0;
+    match form {
+        Form::Time {
+            second_decimals: Some(d),
+            ..
+        } if step < MINUTE_STEP => Some((Form::Seconds(d), Common::Minute)),
+        Form::Time {
+            second_decimals, ..
+        } => Some((
+            Form::Time {
+                dated: false,
+                second_decimals,
+            },
+            Common::Day,
+        )),
+        Form::Day => Some((Form::DayAlone, Common::Month)),
+        Form::Month { .. } => Some((Form::Month { dated: false }, Common::Year)),
+        Form::Seconds(_) | Form::DayAlone | Form::Year => None,
+    }
 }
 
 impl Ticks {
@@ -170,7 +159,7 @@ impl Ticks {
             return;
         }
         let day = |v: f64| (epoch + v.floor() as i64).div_euclid(DAY);
-        let (first, last) = (civil_from_days(day(line.lo)), civil_from_days(day(line.hi)));
+        let (first, last) = (date(day(line.lo)), date(day(line.hi)));
         let small = ladder(&SECONDS, least).find(|s| s.value() >= least && s.value() < DAY as f64);
         let form = if let Some(step) = small {
             self.times_of_day(line, epoch, step, per_px);
@@ -180,7 +169,7 @@ impl Ticks {
                 second_decimals,
             }
         } else {
-            let main = RUNGS.into_iter().find(|r| r.seconds() >= least);
+            let main = RUNGS.into_iter().find(|r| r.nominal().get() >= least);
             let main = main.unwrap_or(Rung::Years(1_000_000));
             self.dates(line, epoch, main, per_px);
             match main {
@@ -188,9 +177,20 @@ impl Ticks {
                 Rung::Months(_) => Form::Month {
                     dated: first.0 != last.0,
                 },
-                Rung::Years(_) => Form::Year,
+                _ => Form::Year,
             }
         };
+        let step = small.map_or(DAY as f64, Step::value);
+        if room.along == Along::Across
+            && let Some((fine, common)) = two_rows(form, step)
+        {
+            self.each_number(|out, tick| {
+                put_moment(out, (epoch, tick.value), fine, &room.words.months)
+            });
+            self.common(line, epoch, room, common);
+            self.unit.push_str("UTC");
+            return;
+        }
         self.each_number(|out, tick| {
             put_moment(out, (epoch, tick.value), form, &room.words.months)
         });
@@ -210,8 +210,80 @@ impl Ticks {
             Form::Time { .. } | Form::Day | Form::Month { dated: false } => {
                 write!(self.unit, "UTC, {}", first.0)
             }
-            Form::Month { .. } | Form::Year => write!(self.unit, "UTC"),
+            _ => write!(self.unit, "UTC"),
         };
+    }
+
+    /// The row under the numbers: what they have in common, at the start of each stretch and at the axis' own start,
+    /// as long as the stretch has room for it. One is always there.
+    fn common(&mut self, line: &Line<'_>, epoch: i64, room: &Room<'_>, common: Common) {
+        let months = &room.words.months;
+        let mut longest: Option<(f32, Group)> = None;
+        let mut start = common.floor(epoch + line.lo.floor() as i64);
+        for _ in 0..super::TICKS_MAX {
+            let next = common.next(start);
+            let [from, to] = [start, next].map(|t| (t - epoch) as f64);
+            if from > line.hi {
+                break;
+            }
+            let ends = [from, to].map(|v| line.px(v.clamp(line.lo, line.hi)));
+            let at = start;
+            start = next;
+            let [Some(a), Some(b)] = ends else { continue };
+            let text = self.texts.len();
+            let year = date(at.div_euclid(DAY)).0;
+            match common {
+                Common::Minute | Common::Day => {
+                    put_moment(&mut self.texts, (at, 0.0), Form::Day, months);
+                    self.texts.push(' ');
+                }
+                Common::Month => {
+                    put_moment(
+                        &mut self.texts,
+                        (at, 0.0),
+                        Form::Month { dated: false },
+                        months,
+                    );
+                    self.texts.push(' ');
+                }
+                Common::Year => {}
+            }
+            // Writing into a `String` cannot fail.
+            let _ = write!(self.texts, "{year}");
+            if common == Common::Minute {
+                let time = Form::Time {
+                    dated: false,
+                    second_decimals: None,
+                };
+                self.texts.push(' ');
+                put_moment(&mut self.texts, (at, 0.0), time, months);
+            }
+            let width = room.measure.width(&self.texts[text..], room.size);
+            let ends = [a.min(b) as f32, a.max(b) as f32];
+            let group = Group {
+                ends,
+                has_start: from >= line.lo,
+                label: Label {
+                    from: text as u32,
+                    to: self.texts.len() as u32,
+                    width,
+                    at: ends[0] + width / 2.0,
+                },
+            };
+            let long = ends[1] - ends[0];
+            if long >= width + GAP_ACROSS {
+                self.groups.push(group);
+            }
+            if longest.is_none_or(|(most, _)| long > most) {
+                longest = Some((long, group));
+            }
+        }
+        if self.groups.is_empty()
+            && let Some((_, mut group)) = longest
+        {
+            group.label.at = room.middle(group.label.at, group.label.width);
+            self.groups.push(group);
+        }
     }
 
     fn times_of_day(&mut self, line: &Line<'_>, epoch: i64, main: Step, per_px: f64) {
@@ -221,6 +293,13 @@ impl Ticks {
             (Step::Whole(_), _) => epoch.rem_euclid(DAY),
             _ => epoch.rem_euclid(main.value().max(1.0) as i64),
         };
+        self.finest = Some(Finest {
+            step,
+            is_time: true,
+            per_px,
+            least: 0.0,
+            zero: zero as f64,
+        });
         for [lo, hi] in (0..).map_while(|i| line.stretch(i)) {
             let first = ((lo + zero as f64) / step.value() - 1e-9).ceil();
             let last = ((hi + zero as f64) / step.value() + 1e-9).floor();
@@ -244,16 +323,16 @@ impl Ticks {
         let fine = RUNGS
             .into_iter()
             .take_while(|r| *r != main)
-            .find(|r| r.seconds() >= FINE * per_px && r.divides(main))
+            .find(|r| r.nominal().get() >= FINE * per_px && nests(*r, main))
             .unwrap_or(main);
         for [lo, hi] in (0..).map_while(|i| line.stretch(i)) {
-            let mut day = fine.floor((epoch + lo.floor() as i64).div_euclid(DAY));
+            let mut day = floor(fine, (epoch + lo.floor() as i64).div_euclid(DAY));
             for _ in 0..super::TICKS_MAX {
                 let value = (day * DAY - epoch) as f64;
                 if value > hi {
                     break;
                 }
-                let weight = if main.floor(day) == day {
+                let weight = if floor(main, day) == day {
                     Weight::Main
                 } else {
                     Weight::Fine
@@ -261,7 +340,7 @@ impl Ticks {
                 if value >= lo {
                     self.push(line, (value, value), weight);
                 }
-                day = fine.next(day);
+                day = next(fine, day);
             }
         }
         for tick in &mut self.list {
@@ -276,20 +355,30 @@ impl Ticks {
 // spirit-level: allow(exact-units-quantity) a value of an axis, which is f64 in its own unit
 /// Writes the moment `seconds` after `epoch` with its date, to a millisecond where it is no whole second.
 pub(crate) fn write_moment(out: &mut String, epoch: i64, seconds: f64, words: &Words) {
-    let whole = seconds.floor();
-    if (epoch as f64 + seconds).abs() > FURTHEST || !seconds.is_finite() {
-        return;
-    }
-    let (year, ..) = civil_from_days((epoch + whole as i64).div_euclid(DAY));
-    put_moment(out, (epoch, seconds), Form::Day, &words.months);
     let decimals = if (seconds - seconds.round()).abs() < 5e-4 {
         0
     } else {
         3
     };
+    write_moment_to(out, (epoch, seconds), Some(decimals), words);
+}
+
+/// Writes the moment `seconds` after `epoch` with its date, its seconds with so many decimals or without them.
+pub(crate) fn write_moment_to(
+    out: &mut String,
+    (epoch, seconds): (i64, f64),
+    second_decimals: Option<u32>,
+    words: &Words,
+) {
+    let whole = seconds.floor();
+    if (epoch as f64 + seconds).abs() > FURTHEST || !seconds.is_finite() {
+        return;
+    }
+    let (year, ..) = date((epoch + whole as i64).div_euclid(DAY));
+    put_moment(out, (epoch, seconds), Form::Day, &words.months);
     let time = Form::Time {
         dated: false,
-        second_decimals: Some(decimals),
+        second_decimals,
     };
     // Writing into a `String` cannot fail.
     let _ = write!(out, " {year} ");
@@ -297,7 +386,7 @@ pub(crate) fn write_moment(out: &mut String, epoch: i64, seconds: f64, words: &W
     out.push_str(" UTC");
 }
 
-fn name(months: &[String; 12], month: i64) -> &str {
+fn name(months: &[String; 12], month: i128) -> &str {
     usize::try_from(month - 1)
         .ok()
         .and_then(|i| months.get(i))
@@ -309,14 +398,15 @@ fn put_moment(out: &mut String, (epoch, value): (i64, f64), form: Form, months: 
         Form::Time {
             second_decimals: Some(d),
             ..
-        } => d,
+        }
+        | Form::Seconds(d) => d,
         _ => 0,
     };
     let tenth = decimal(1.0, decimals as i32);
     let value = (value * tenth).round() / tenth;
     let whole = value.floor();
     let unix = epoch + whole as i64;
-    let (y, m, d) = civil_from_days(unix.div_euclid(DAY));
+    let (y, m, d) = date(unix.div_euclid(DAY));
     let month = name(months, m);
     // Writing into a `String` cannot fail.
     let _ = match form {
@@ -324,8 +414,14 @@ fn put_moment(out: &mut String, (epoch, value): (i64, f64), form: Form, months: 
         Form::Month { dated: true } => write!(out, "{month} {y}"),
         Form::Month { dated: false } => write!(out, "{month}"),
         Form::Day | Form::Time { dated: true, .. } => write!(out, "{d} {month}"),
-        Form::Time { .. } => Ok(()),
+        Form::DayAlone => write!(out, "{d}"),
+        Form::Time { .. } | Form::Seconds(_) => Ok(()),
     };
+    if matches!(form, Form::Seconds(_)) {
+        out.push(':');
+        let of_minute = unix.rem_euclid(60) as f64;
+        put_seconds(out, of_minute + (value - whole), decimals);
+    }
     if let Form::Time {
         dated,
         second_decimals,
@@ -346,26 +442,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dates_come_back() {
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(civil_from_days(-1), (1969, 12, 31));
-        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
-        for day in (-1_000_000..1_000_000).step_by(997) {
-            let (y, m, d) = civil_from_days(day);
-            assert_eq!(days_from_civil(y, m, d), day);
-        }
-    }
-
-    #[test]
     fn every_rung_steps_over_its_own_steps() {
         for rung in RUNGS.into_iter().take(12) {
-            let mut day = rung.floor(20_000);
+            let mut day = floor(rung, 20_000);
             for _ in 0..200 {
-                let next = rung.next(day);
-                assert!(next > day, "{rung:?}");
-                assert_eq!(rung.floor(next), next, "{rung:?}");
-                assert_eq!(rung.floor(next - 1), day, "{rung:?}");
-                day = next;
+                let after = next(rung, day);
+                assert!(after > day, "{rung:?}");
+                assert_eq!(floor(rung, after), after, "{rung:?}");
+                assert_eq!(floor(rung, after - 1), day, "{rung:?}");
+                day = after;
             }
         }
     }

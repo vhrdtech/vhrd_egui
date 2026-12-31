@@ -19,6 +19,8 @@ pub struct Palette {
     pub text: Rgb,
     /// The frame of a pane.
     pub frame: Rgb,
+    /// The lines of the axes, with their arrowheads and ticks.
+    pub axis: Rgb,
     /// The lines of the grid: at 0, with a number, between.
     pub grid: [Rgb; 3],
     /// The series, in turn.
@@ -47,6 +49,7 @@ impl Palette {
         ground: hex(0xf6_f6_f6),
         text: hex(0x3a_3a_3c),
         frame: hex(0x8e_8e_92),
+        axis: hex(0x4a_4a_4d),
         grid: [hex(0xa0_a0_a4), hex(0xd4_d4_d6), hex(0xe8_e8_ea)],
         series: [
             hex(0x71_4c_a6),
@@ -74,6 +77,7 @@ impl Palette {
     pub const PAPER: Self = Self {
         ground: hex(0xff_ff_ff),
         text: hex(0x0f_0f_10),
+        axis: hex(0x0f_0f_10),
         ..Self::LIGHT
     };
 
@@ -82,6 +86,7 @@ impl Palette {
         ground: hex(0x0f_0f_10),
         text: hex(0xd4_d4_d6),
         frame: hex(0x6a_6a_6e),
+        axis: hex(0xa8_a8_ac),
         grid: [hex(0x5c_5c_60), hex(0x30_30_33), hex(0x1f_1f_21)],
         series: [
             hex(0xb4_94_ed),
@@ -113,6 +118,7 @@ impl Palette {
             Ink::Grid(Weight::Main) => self.grid[1],
             Ink::Grid(Weight::Fine) => self.grid[2],
             Ink::Frame => self.frame,
+            Ink::Axis => self.axis,
             Ink::Text => self.text,
             Ink::Heat(strength) => self.heat_at(strength),
         }

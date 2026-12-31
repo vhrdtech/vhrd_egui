@@ -5042,6 +5042,7 @@ version = "0.82.0"
 dependencies = [
  "exact_units",
  "libm",
+ "ve_ruler",
 ]
 
 [[package]]
@@ -5094,6 +5095,7 @@ dependencies = [
  "egui",
  "ve_chart",
  "ve_i18n",
+ "ve_ruler_ui",
  "ve_theme",
 ]
 
@@ -5465,6 +5467,22 @@ dependencies = [
  "ve_theme",
  "vhrd_report",
  "zip",
+]
+
+[[package]]
+name = "ve_ruler"
+version = "0.82.0"
+dependencies = [
+ "exact_units",
+ "libm",
+]
+
+[[package]]
+name = "ve_ruler_ui"
+version = "0.82.0"
+dependencies = [
+ "egui",
+ "ve_ruler",
 ]
 
 [[package]]

@@ -65,6 +65,8 @@ enum Piece {
         pos: Pos2,
         colour: Color32,
         halo: Option<Color32>,
+        /// Whether it is a number of an axis.
+        is_number: bool,
     },
     Raster {
         at: usize,
@@ -116,7 +118,10 @@ impl ChartPainter {
                 _ => 1.0,
             };
             match &shape.form {
-                Form::Text(text) => self.text(ctx, scene, text, (&how, strength), origin),
+                Form::Text(text) => {
+                    let is_number = matches!(shape.part, Part::Number(_));
+                    self.text(ctx, scene, (text, is_number), (&how, strength), origin);
+                }
                 Form::Raster { rect, size, bytes } => {
                     let rect = screen(rect, origin);
                     let at = self.raster(ctx, scene.bytes(*bytes), *size, how.palette);
@@ -137,7 +142,8 @@ impl ChartPainter {
                         origin,
                         pixel,
                     };
-                    let is_ruled = matches!(shape.part, Part::Grid(_) | Part::Frame);
+                    let is_ruled =
+                        matches!(shape.part, Part::Grid(_) | Part::Frame | Part::Axis(_));
                     draw(&mut pencil, scene, form, (how.palette, strength), is_ruled);
                 }
             }
@@ -146,6 +152,11 @@ impl ChartPainter {
 
     /// Hands the shapes made last to `painter`.
     pub fn show(&self, painter: &Painter) {
+        self.show_but(painter, |_| false);
+    }
+
+    /// As [`Self::show`], without the numbers of the axes that something else will cover, by where they are.
+    pub fn show_but(&self, painter: &Painter, is_covered: impl Fn(Rect) -> bool) {
         for piece in &self.pieces {
             match piece {
                 Piece::Mesh(at, clip) => {
@@ -166,8 +177,12 @@ impl ChartPainter {
                     pos,
                     colour,
                     halo,
+                    is_number,
                 } => {
                     let galley = &self.words[*at].galley;
+                    if *is_number && is_covered(Rect::from_min_size(*pos, galley.size())) {
+                        continue;
+                    }
                     let text = |pos: Pos2, colour: Color32| {
                         painter.add(TextShape::new(pos, Arc::clone(galley), colour));
                     };
@@ -235,7 +250,7 @@ impl ChartPainter {
         &mut self,
         ctx: &Context,
         scene: &Scene,
-        text: &Text,
+        (text, is_number): (&Text, bool),
         (how, strength): (&Paint<'_>, f32),
         origin: Vec2,
     ) {
@@ -274,6 +289,7 @@ impl ChartPainter {
             pos: pos + origin,
             colour: paint(how.palette.of(text.ink), strength),
             halo: text.halo.then(|| paint(how.palette.ground, 1.0)),
+            is_number,
         });
     }
 

@@ -30,6 +30,10 @@ fn numbers(ticks: &Ticks) -> Vec<&str> {
         .collect()
 }
 
+fn groups(ticks: &Ticks) -> Vec<&str> {
+    ticks.groups().iter().map(|g| ticks.group(g)).collect()
+}
+
 fn fine(ticks: &Ticks) -> Vec<f64> {
     ticks
         .list()
@@ -132,17 +136,35 @@ fn durations_and_moments_are_those_of_a_clock() {
     });
     let t = ticks(day, (0.0, 4.0 * 3_600.0), "", 500.0);
     assert_eq!(numbers(&t), ["10:00", "11:00", "12:00", "13:00", "14:00"]);
-    assert_eq!(t.unit(), "UTC, 26 Dec 2026");
+    assert_eq!((t.unit(), groups(&t)), ("UTC", vec!["26 Dec 2026"]));
     let t = ticks(day, (0.0, 3.0 * 86_400.0), "", 600.0);
     assert_eq!(
-        numbers(&t)[0],
-        "26 Dec 12:00",
-        "two days: each number has its date"
+        numbers(&t)[..2],
+        ["12:00", "00:00"],
+        "the day has its own row"
+    );
+    assert_eq!(
+        groups(&t)[..3],
+        ["26 Dec 2026", "27 Dec 2026", "28 Dec 2026"]
     );
     let t = ticks(day, (0.0, 400.0 * 86_400.0), "", 500.0);
-    assert_eq!(numbers(&t)[0], "Jan 2027");
+    assert_eq!((numbers(&t)[0], groups(&t)), ("Jan", vec!["2027"]));
     let t = ticks(day, (0.0, 0.05), "", 500.0);
-    assert_eq!(numbers(&t)[1], "10:00:00.01");
+    assert_eq!(
+        (numbers(&t)[1], groups(&t)),
+        (":00.01", vec!["26 Dec 2026 10:00"])
+    );
+    let up = Placed::new(day, Span::new(0.0, 3.0 * 86_400.0).unwrap(), [0.0, 400.0]).unwrap();
+    let t = Ticks::of(
+        &up,
+        &Unit::none(),
+        &room(&Words::default(), Along::Up, 400.0),
+    );
+    assert_eq!(
+        (numbers(&t)[0], groups(&t)),
+        ("26 Dec 12:00", vec![]),
+        "up there is one row"
+    );
 }
 
 #[test]

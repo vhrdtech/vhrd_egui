@@ -233,6 +233,11 @@ impl Numbers {
             .range_step(&mut self.held, (of(lo), of(hi)), of(step), &unit.tree());
     }
 
+    /// Whether the unit says a power of ten that the numbers leave out.
+    pub(crate) fn has_factor(&self) -> bool {
+        self.factor != 0
+    }
+
     /// Writes `value` without its unit.
     pub(crate) fn write(&mut self, out: &mut String, value: f64, unit: &Unit) {
         let tree = unit.tree();

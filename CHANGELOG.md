@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_ruler`: the timeline's ruler as a crate: exact time, the ladder of steps, tick lengths, labels, the pointer's tag (RUL-1).
+- `ve_ruler_ui` paints a ruler with egui: ticks on whole pixels, labels, the pointer's tag (RUL-2).
+- `ve_chart`: `Axis::line_at_zero` puts the line across at 0, by itself where values go both ways alike (CHART-1).
+- `ve_chart`: a time axis has two rows of numbers; the coarse one, such as the date, stands once (CHART-1).
+- `ve_chart`: `Scene::axes`, `Canvas::name_room` and `Layout::tag`: names, numbers and the value at the pointer (CHART-1).
+- `ve_chart_ui`: a tag on each axis follows the pointer with the exact value (CHART-3).
+- `ve_chart_ui`: `ChartView::axes` tells where names and numbers are; `set_name_room` keeps room beside them (CHART-3).
+- `ve_chart_ui`: a cut axis name is whole in its tooltip; the wheel over a name zooms its axis (CHART-3).
+- `ve_chart_doc`: `line_at_zero` of an axis (CHART-10).
 - `ve_chart_ui`: `ChartView::steer` pans and zooms a chart by a `Motion`, as a 3D mouse gives it (CHART-3).
 - `ve_chart_ui`: a chart that is always whole says so on its disabled Whole chart button (CHART-3).
 - `ve_settings`: a setting that is one of a few texts shows as buttons, each with its doc line on hover (CHR-35).
@@ -174,6 +183,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- **Breaking:** `ve_chart`: axes are arrows with level names; `Palette`, `Axis`, `Canvas`, `Ink` and `Part` gain members (CHART-1).
+- `ve_chart_doc`, `ve_chart_typst`: the same axes in print; a long name gets smaller or breaks, never cut (CHART-10, CHART-11).
 - `ve_chart`: small arrowheads instead of a solid line tell where values lie above or below the plot (CHART-1).
 - **Breaking:** `ve_report` is now `vhrd_report`, from git `vhrdtech/vhrd_report`: `ve_report::X` becomes `vhrd_report::X`, files open unchanged (PLT-26).
 - **Breaking:** every crate moves to egui 0.38.1, egui_tiles 0.19 and egui-phosphor 0.15; wgpu stays at 30.
@@ -243,6 +254,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_chart`: the up and down keys read marks at the same height one after the other instead of going back and forth (CHART-3).
 - `ve_report_ui`: after a 503 of the server the window says that the report may have arrived (PLT-27).
 - `ve_native`: a closing window waits for the thread that reads its pictures, which held the GPU at exit (PIC-6).
 - `ve_theme`: the raised minus of powers of ten is there from the first frame; it was a box in it (THM-3).

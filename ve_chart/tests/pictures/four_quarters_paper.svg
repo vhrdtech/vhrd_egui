@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="360" viewBox="0 0 420 360" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>four_quarters</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="24" width="350" height="308"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
+</defs>
+<rect width="420" height="360" fill="#ffffff"/>
+<path d="M55 24L55 332M66.67 24L66.67 332M78.33 24L78.33 332M90 24L90 332M101.67 24L101.67 332M125 24L125 332M136.67 24L136.67 332M148.33 24L148.33 332M160 24L160 332M171.67 24L171.67 332M183.33 24L183.33 332M195 24L195 332M206.67 24L206.67 332M218.33 24L218.33 332M241.67 24L241.67 332M253.33 24L253.33 332M265 24L265 332M276.67 24L276.67 332M288.33 24L288.33 332M300 24L300 332M311.67 24L311.67 332M323.33 24L323.33 332M335 24L335 332M358.33 24L358.33 332M370 24L370 332M381.67 24L381.67 332M393.33 24L393.33 332M405 24L405 332M55 322.34L405 322.34M55 312.72L405 312.72M55 303.1L405 303.1M55 283.85L405 283.85M55 274.23L405 274.23M55 264.61L405 264.61M55 245.36L405 245.36M55 235.74L405 235.74M55 226.11L405 226.11M55 206.87L405 206.87M55 197.25L405 197.25M55 187.62L405 187.62M55 168.38L405 168.38M55 158.75L405 158.75M55 149.13L405 149.13M55 129.89L405 129.89M55 120.26L405 120.26M55 110.64L405 110.64M55 91.39L405 91.39M55 81.77L405 81.77M55 72.15L405 72.15M55 52.9L405 52.9M55 43.28L405 43.28M55 33.66L405 33.66" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M113.33 24L113.33 332M346.67 24L346.67 332M55 331.97L405 331.97M55 293.47L405 293.47M55 254.98L405 254.98M55 216.49L405 216.49M55 139.51L405 139.51M55 101.02L405 101.02M55 62.53L405 62.53M55 24.03L405 24.03" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M230 24L230 332M55 178L405 178" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 24L405 24M405 24L405 332M55 332L405 332M55 24L55 332" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M230 332L230 16" fill="none" stroke="#0f0f10" stroke-width="1.25" stroke-linejoin="round"/>
+<path d="M230 11L233.4 20L230 17.6L226.6 20Z" fill-rule="evenodd" fill="#0f0f10" fill-opacity="1"/>
+<path d="M55 322.34L52.31 322.34M55 312.72L52.31 312.72M55 303.1L52.31 303.1M55 283.85L52.31 283.85M55 274.23L52.31 274.23M55 264.61L52.31 264.61M55 245.36L52.31 245.36M55 235.74L52.31 235.74M55 226.11L52.31 226.11M55 206.87L52.31 206.87M55 197.25L52.31 197.25M55 187.62L52.31 187.62M55 168.38L52.31 168.38M55 158.75L52.31 158.75M55 149.13L52.31 149.13M55 129.89L52.31 129.89M55 120.26L52.31 120.26M55 110.64L52.31 110.64M55 91.39L52.31 91.39M55 81.77L52.31 81.77M55 72.15L52.31 72.15M55 52.9L52.31 52.9M55 43.28L52.31 43.28M55 33.66L52.31 33.66" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 331.97L50.39 331.97M55 293.47L50.39 293.47M55 254.98L50.39 254.98M55 216.49L50.39 216.49M55 178L50.39 178M55 139.51L50.39 139.51M55 101.02L50.39 101.02M55 62.53L50.39 62.53M55 24.03L50.39 24.03" fill="none" stroke="#0f0f10" stroke-width="1" stroke-linejoin="round"/>
+<text x="34.6" y="336.17" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−8</text>
+<text x="34.6" y="297.67" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−6</text>
+<text x="34.6" y="259.18" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−4</text>
+<text x="34.6" y="220.69" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−2</text>
+<text x="41.8" y="182.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="41.8" y="143.71" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2</text>
+<text x="41.8" y="105.22" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">4</text>
+<text x="41.8" y="66.73" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">6</text>
+<text x="41.8" y="28.23" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">8</text>
+<path d="M55 178L413 178" fill="none" stroke="#0f0f10" stroke-width="1.25" stroke-linejoin="round"/>
+<path d="M418 178L409 181.4L411.4 178L409 174.6Z" fill-rule="evenodd" fill="#0f0f10" fill-opacity="1"/>
+<path d="M55 332L55 334.96M66.67 332L66.67 334.96M78.33 332L78.33 334.96M90 332L90 334.96M101.67 332L101.67 334.96M125 332L125 334.96M136.67 332L136.67 334.96M148.33 332L148.33 334.96M160 332L160 334.96M171.67 332L171.67 334.96M183.33 332L183.33 334.96M195 332L195 334.96M206.67 332L206.67 334.96M218.33 332L218.33 334.96M241.67 332L241.67 334.96M253.33 332L253.33 334.96M265 332L265 334.96M276.67 332L276.67 334.96M288.33 332L288.33 334.96M300 332L300 334.96M311.67 332L311.67 334.96M323.33 332L323.33 334.96M335 332L335 334.96M358.33 332L358.33 334.96M370 332L370 334.96M381.67 332L381.67 334.96M393.33 332L393.33 334.96M405 332L405 334.96M60.83 332L60.83 333.99M72.5 332L72.5 333.99M84.17 332L84.17 333.99M95.83 332L95.83 333.99M107.5 332L107.5 333.99M119.17 332L119.17 333.99M130.83 332L130.83 333.99M142.5 332L142.5 333.99M154.17 332L154.17 333.99M165.83 332L165.83 333.99M177.5 332L177.5 333.99M189.17 332L189.17 333.99M200.83 332L200.83 333.99M212.5 332L212.5 333.99M224.17 332L224.17 333.99M235.83 332L235.83 333.99M247.5 332L247.5 333.99M259.17 332L259.17 333.99M270.83 332L270.83 333.99M282.5 332L282.5 333.99M294.17 332L294.17 333.99M305.83 332L305.83 333.99M317.5 332L317.5 333.99M329.17 332L329.17 333.99M340.83 332L340.83 333.99M352.5 332L352.5 333.99M364.17 332L364.17 333.99M375.83 332L375.83 333.99M387.5 332L387.5 333.99M399.17 332L399.17 333.99" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<path d="M113.33 332L113.33 336.8M230 332L230 336.8M346.67 332L346.67 336.8" fill="none" stroke="#0f0f10" stroke-width="1" stroke-linejoin="round"/>
+<text x="359.8" y="349.3" font-size="12" textLength="58.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Voltage, V</text>
+<text x="106.13" y="349.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−2</text>
+<text x="226.4" y="349.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="343.07" y="349.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2</text>
+<text x="239" y="14.24" font-size="12" textLength="67.92" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Current, mA</text>
+<g clip-path="url(#p0)">
+<path d="M55 210.59L60.83 231.41L66.67 250.21L72.5 266.83L78.33 281.18L84.17 293.18L90 302.8L95.83 310.03L101.67 314.93L107.5 317.55L113.33 318L119.17 316.41L125 312.94L130.83 307.78L136.67 301.12L142.5 293.18L148.33 284.21L154.17 274.43L160 264.1L165.83 253.47L171.67 242.78L177.5 232.27L183.33 222.18L189.17 212.72L195 204.08L200.83 196.45L206.67 189.99L212.5 184.82L218.33 181.06L224.17 178.77L230 178L235.83 177.23L241.67 174.94L247.5 171.18L253.33 166.01L259.17 159.55L265 151.92L270.83 143.28L276.67 133.82L282.5 123.73L288.33 113.22L294.17 102.53L300 91.9L305.83 81.57L311.67 71.79L317.5 62.82L323.33 54.88L329.17 48.22L335 43.06L340.83 39.59L346.67 38L352.5 38.45L358.33 41.07L364.17 45.97L370 53.2L375.83 62.82L381.67 74.82L387.5 89.17L393.33 105.79L399.17 124.59L405 145.41" fill="none" stroke="#714ca6" stroke-width="1.5" stroke-linejoin="round"/>
+</g>
+<text x="208.99" y="171.47" font-size="12" textLength="30.36" lengthAdjust="spacingAndGlyphs" fill="#714ca6" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">diode</text>
+</svg>

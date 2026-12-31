@@ -434,8 +434,20 @@ fn beside(chart: &Chart, scene: &Scene, from: &Hit, way: Way) -> Option<Hit> {
                 Reading::Gap(_) => None,
             }
         })
-        .filter(|hit| away(hit) >= 0.0)
-        .min_by(|a, b| away(a).total_cmp(&away(b)))
+        .filter(|hit| {
+            // of marks on each other the later one counts as higher, so that no step comes back
+            let is_past = (hit.pane, hit.layer) > (from.pane, from.layer);
+            away(hit) > 0.0 || (away(hit) == 0.0 && is_past == (way == Way::Up))
+        })
+        .min_by(|a, b| {
+            let order = (a.pane, a.layer).cmp(&(b.pane, b.layer));
+            let order = if way == Way::Up {
+                order
+            } else {
+                order.reverse()
+            };
+            away(a).total_cmp(&away(b)).then(order)
+        })
 }
 
 /// A mark without rows as a hit: the middle of a region, a rule at the middle of the pane.

@@ -36,8 +36,10 @@ impl Tile {
 
 | Input | What it does |
 |---|---|
+| the pointer in a pane | a tag on each axis with the value there |
+| the pointer on the name of an axis that is cut | the whole name |
 | the pointer on a mark | a card with its value, at most three rows |
-| wheel over the numbers of an axis | zooms that axis |
+| wheel over the numbers or the name of an axis | zooms that axis |
 | Ctrl and wheel, or a pinch | zooms about the pointer |
 | Shift and wheel, or the wheel sideways | moves along the axis across |
 | Alt with either | five times as fast |
@@ -75,6 +77,8 @@ itself.
 - `ChartView::steer` takes the `Motion` of a device such as a 3D mouse, for the next frame. The app reads the device,
   chooses the chart it moves (`ChartView::id_in` names one) and draws on while it is pushed.
   `ChartView::is_always_whole` tells a chart that nothing moves.
+- `ChartView::axes` tells where the name and the numbers of each axis are on screen, for a button or a menu there: call it
+  after `show`, in the same frame. `ChartView::set_name_room` keeps room beside the names.
 - `ChartView::strip` is the room of an axis' numbers, `ChartView::set_heat` the colours of a map, `swatch` the look of a
   layer for a legend.
 - `WheelTurn`, `ChartTurn`, `StripTurn` and `zoom_factor` read the wheel for a view of another kind with the same keys.

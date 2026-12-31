@@ -2,9 +2,9 @@
 
 use ve_chart::{
     AngleUnit, Axis, AxisOf, Band, Bins, Canvas, Cells, Chart, Circle, Column, Contours, Dash,
-    DecibelOf, Error, Flow, Folds, Gap, GapWhy, Grow, Layer, Layout, Look, Mark, Name, Pane, Polar,
-    Relation, Role, Rule, Scale, Scene, Second, Series, Shades, Smith, Span, TimeOrigin, Triangle,
-    Words, Xy, Zero,
+    DecibelOf, Error, Flow, Folds, Gap, GapWhy, Grow, Layer, Layout, LineAtZero, Look, Mark, Name,
+    NameFit, Pane, Polar, Relation, Role, Rule, Scale, Scene, Second, Series, Shades, Smith, Span,
+    TimeOrigin, Triangle, Words, Xy, Zero,
 };
 
 pub fn span(lo: f64, hi: f64) -> Span {
@@ -32,12 +32,15 @@ pub fn noise(i: usize) -> f64 {
 }
 
 pub fn lay_out(chart: &Chart, size: [f32; 2]) -> Scene {
+    lay_out_with(chart, size, NameFit::Cut)
+}
+
+pub fn lay_out_with(chart: &Chart, size: [f32; 2], name_fit: NameFit) -> Scene {
     let words = Words::default();
     let mut layout = Layout::new();
-    layout
-        .update(chart, &Canvas::new(size, &words))
-        .unwrap()
-        .clone()
+    let mut canvas = Canvas::new(size, &words);
+    canvas.name_fit = name_fit;
+    layout.update(chart, &canvas).unwrap().clone()
 }
 
 /// The Data plot: two measured curves with symbols over a log axis, a gap of each kind, a limit.
@@ -441,7 +444,7 @@ pub fn log_with_pauses() -> Chart {
     )])
 }
 
-pub fn all() -> [(&'static str, Chart, [f32; 2]); 13] {
+pub fn all() -> [(&'static str, Chart, [f32; 2]); 16] {
     [
         ("data_plot", data_plot(), [640.0, 360.0]),
         ("histogram", histogram(), [640.0, 320.0]),
@@ -456,5 +459,46 @@ pub fn all() -> [(&'static str, Chart, [f32; 2]); 13] {
         ("stacked", stacked(), [640.0, 320.0]),
         ("shaded", shaded(), [640.0, 360.0]),
         ("log_with_pauses", log_with_pauses(), [640.0, 260.0]),
+        ("two_sides", two_sides(), [520.0, 300.0]),
+        ("four_quarters", four_quarters(), [420.0, 360.0]),
+        ("small", four_quarters_small(), [200.0, 120.0]),
     ]
+}
+
+/// Two axes up that share the row of their names, one of them reversed, over an axis across that is reversed too.
+pub fn two_sides() -> Chart {
+    let line = |k: f64| series(even(0.0, 0.5, 61), move |x| 40.0 * k * libm::exp(-x / 12.0));
+    let right = Look::series(1).dash(Dash::Dashed);
+    let layers = [
+        Layer::new("panel", Mark::Line(line(1.0)), Look::series(0)),
+        Layer::new("depth", Mark::Line(line(25.0)), right).right(),
+    ];
+    let plane = Xy::new(
+        Axis::new("Distance to the shore", "m").reversed(),
+        Axis::new("Current of the solar panel", "mA"),
+    )
+    .right(Axis::new("Depth under the surface of the lake", "m").reversed());
+    Chart::new([Pane::new(plane, layers)])
+}
+
+/// Values both ways on both axes: the lines stand at 0, their numbers at the edge.
+pub fn four_quarters() -> Chart {
+    let curve = series(even(-3.0, 0.1, 61), |x| 4e-3 * libm::sin(x) * x.abs());
+    let across = Axis::new("Voltage", "V").line_at_zero(LineAtZero::On);
+    let plane = Xy::new(across, Axis::new("Current", "A"));
+    let layer = Layer::new("diode", Mark::Line(curve), Look::series(0));
+    Chart::new([Pane::new(plane, [layer])])
+}
+
+/// The same with its lines at the edges, for a small picture.
+pub fn four_quarters_small() -> Chart {
+    let mut chart = four_quarters();
+    if let ve_chart::Plane::Xy(xy) = &mut chart.panes[0].plane {
+        for axis in [&mut xy.x, &mut xy.y] {
+            if let AxisOf::Own(axis) = axis {
+                axis.line_at_zero = LineAtZero::Off;
+            }
+        }
+    }
+    chart
 }

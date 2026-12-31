@@ -3,6 +3,7 @@
 
 use crate::chart::{Dash, Role, Symbol};
 use crate::data::GapWhy;
+use crate::layout::AxisPlace;
 use crate::place::{Place, Rect};
 use crate::ticks::Weight;
 
@@ -55,6 +56,10 @@ pub enum Part {
     Frame,
     /// A number at a tick.
     Number(Edge),
+    /// What several numbers of an axis have in common, in a row of its own: the day of times of day.
+    Group(Edge),
+    /// The line of an axis with its arrowhead and its ticks.
+    Axis(Edge),
     /// The title of an axis.
     Title(Edge),
     /// A mark of a layer.
@@ -80,6 +85,8 @@ pub enum Ink {
     Grid(Weight),
     /// The frame of a pane.
     Frame,
+    /// The line, the arrowhead and the ticks of an axis.
+    Axis,
     /// A number or a title.
     Text,
     /// The strength of a colour for a value, from 1 to 255.
@@ -253,6 +260,7 @@ pub struct Scene {
     pub(crate) texts: String,
     pub(crate) bytes: Vec<u8>,
     pub(crate) left_out: Vec<LeftOut>,
+    pub(crate) axes: Vec<AxisPlace>,
 }
 
 impl Scene {
@@ -274,6 +282,11 @@ impl Scene {
     /// The names that had no room.
     pub fn left_out(&self) -> &[LeftOut] {
         &self.left_out
+    }
+
+    /// Where the name and the numbers of each axis are, pane by pane, and an axis at the right that a caller offers.
+    pub fn axes(&self) -> &[AxisPlace] {
+        &self.axes
     }
 
     /// The points of `run`.
@@ -337,5 +350,6 @@ impl Scene {
         self.texts.clear();
         self.bytes.clear();
         self.left_out.clear();
+        self.axes.clear();
     }
 }

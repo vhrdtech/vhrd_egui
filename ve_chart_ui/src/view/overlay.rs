@@ -33,8 +33,14 @@ impl ChartView {
                 (Stroke::new(tokens.stroke.medium, ink), true),
             );
         }
-        if let Some(r) = &self.reading {
-            self.moment(painter, frame, (r.hit.pane, r.hit.values[0]), (hair, false));
+        if let Some(at) = self.tagged_at(frame)
+            && let Some((pane, [x, _])) = self.values_at(frame.to_chart(at))
+        {
+            self.moment(painter, frame, (pane, x), (hair, false));
+            let area = &self.layout.scene().panes()[pane];
+            if matches!(area.place, ve_chart::Place::Xy { .. }) {
+                painter.hline(frame.rect_of(&area.rect).x_range(), at.y, hair);
+            }
         }
         for hit in self.pins.iter().chain(self.reading.iter().map(|r| &r.hit)) {
             if let Some(at) = self.place_of(frame.chart, hit) {

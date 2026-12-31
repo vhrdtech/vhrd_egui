@@ -72,7 +72,7 @@ impl Layout {
 }
 
 /// The words of `text` that `width` holds, and what is left. A word longer than that is cut.
-fn split(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> (&str, &str) {
+pub(super) fn split(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> (&str, &str) {
     if measure(text) <= width {
         return (text, "");
     }

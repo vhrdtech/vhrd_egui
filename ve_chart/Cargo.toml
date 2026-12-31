@@ -13,6 +13,8 @@ publish = false
 # the numbers at the ticks: one prefix per axis, a fixed count of decimals
 exact_units = { workspace = true, features = ["quantities"] }
 libm.workspace = true
+# the ruler at an axis: steps, tick lengths, the calendar and the pointer's tag, as on a timeline
+ve_ruler.workspace = true
 
 [lints]
 workspace = true

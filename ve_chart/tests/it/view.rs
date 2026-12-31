@@ -1,9 +1,9 @@
 //! What a person zooms to, and how a keyboard reads.
 
 use ve_chart::{
-    Axis, AxisSide, Canvas, Chart, Error, Layer, Layout, Look, Mark, Name, Pane, Part, Role, Scale,
-    Scene, Series, Side, View, Way, Weight, Words, Xy, check, mark_at, next_fault, next_peak,
-    peaks, start, step,
+    Axis, AxisSide, Canvas, Chart, Error, Hit, Layer, Layout, Look, Mark, Name, Pane, Part, Role,
+    Scale, Scene, Series, Side, View, Way, Weight, Words, Xy, check, mark_at, next_fault,
+    next_peak, peaks, start, step,
 };
 
 use crate::charts::{all, even, fit, maps, noise};
@@ -189,6 +189,22 @@ fn a_keyboard_walks_a_million_points_by_pixel_and_by_row() {
 }
 
 #[test]
+fn of_marks_on_each_other_each_is_read_once() {
+    let mut chart = one(|_| 1.0, 9);
+    let line = chart.panes[0].layers[0].clone();
+    chart.panes[0].layers.extend([line.clone(), line]);
+    let scene = shown(&mut Layout::new(), &chart, SIZE, View::WHOLE);
+    let mut at = mark_at(&chart, &scene, [0, 0], 4).unwrap();
+    for (way, layers) in [(Way::Up, [1, 2]), (Way::Down, [1, 0])] {
+        for layer in layers {
+            at = step(&chart, &scene, &at, way, 1.0).unwrap();
+            assert_eq!((at.layer, at.row), (layer, Some(4)), "{way:?}");
+        }
+        assert_eq!(step(&chart, &scene, &at, way, 1.0), None, "{way:?}");
+    }
+}
+
+#[test]
 fn every_chart_is_read_from_end_to_end() {
     for (name, chart, size) in all() {
         let scene = shown(&mut Layout::new(), &chart, size, View::WHOLE);
@@ -206,7 +222,8 @@ fn every_chart_is_read_from_end_to_end() {
         for way in [Way::Left, Way::Right, Way::Up, Way::Down] {
             let mut steps = 0;
             while let Some(next) = step(&chart, &scene, &at, way, 1.0) {
-                assert_ne!((next.layer, next.row), (at.layer, at.row), "{name} {way:?}");
+                let mark = |hit: &Hit| (hit.pane, hit.layer, hit.row);
+                assert_ne!(mark(&next), mark(&at), "{name} {way:?}");
                 at = next;
                 steps += 1;
                 assert!(steps < 5_000, "{name} {way:?} has an end");

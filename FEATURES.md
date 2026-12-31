@@ -59,6 +59,8 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
 | `ve_graph` | Graph canvas: nodes, edges, hyperedges and clusters on a force-directed layout, pan, zoom, hover, selection. |
 | `ve_picture` | Pictures of an app from its own frame with the widgets on them, passwords blanked, and tools to point at anything. |
 | `ve_report_ui` | The window of a bug report on `vhrd_report`: every part whole with its switch, an issue, a private send or a file, and a read-only view of a report from outside. |
+| `ve_ruler` | The rules of a ruler without egui: exact time, the ladder of steps, tick lengths, labels that fit, the pointer's tag. |
+| `ve_ruler_ui` | Paints a ruler of `ve_ruler` with egui: ticks on whole pixels, labels, the pointer's tag. |
 | `ve_chart` | The core of every chart, without egui or a GPU: scales, ticks with units, marks, panes, names, hit test, reduction to pixels, SVG, a checker. |
 | `ve_chart_benchmarks` | Benchmarks of `ve_chart`: frames and hit tests of 10 million points against 1 ms; a warm frame's allocations. |
 | `ve_chart_kinds` | Ready kinds of charts over `ve_chart`: analog, timing, radio, the sciences. Numbers in, a chart and its readings out. |
@@ -4222,6 +4224,23 @@ It stands on `ve_graph::canvas` and takes `ve_device`'s `State`. First user: bet
   - Code: `ve_demo/src/pages/diagram.rs`, `style_book/diagrams.md`. Tests: `ve_demo/tests/it/diagram.rs`,
     `style_book/diagram.rs`.
 
+## Ruler (`RUL`)
+
+One ruler for the timeline of eventfull and the axes of the charts. Moved out of `eventfull_view` and
+`eventfull_timeline`, which keep what knows a recording: device clocks, landmarks, folds, selection and flags. Web crates.
+
+- ✅ **RUL-1 ruler-rules**: `ve_ruler`: what a ruler shows, in points along its axis, without egui.
+  - `Grid` and `Instant`: a clock's ticks and every step of the ladder down to them, exact in whole numbers.
+  - `Rung`, `ladder`, `levels`, `chain`: 1, 5, 10 up to 10 s, then minutes to days, the calendar or days; the levels
+    drawn at a zoom. `comb`: each tick as long as its coarsest level is wide.
+  - `label_level`: the finest level whose labels fit wherever the window stands, their shared prefix, the edge label;
+    `place`: labels that fade near what takes their room.
+  - `tag`: the pointer's value as exact as a point, and the place of its tag. `text`: times, dates, seconds.
+  - Code: `ve_ruler/src/`. Tests: there, `ve_ruler/tests/it/`.
+- ✅ **RUL-2 ruler-painter**: `ve_ruler_ui`: a comb's ticks, a row of labels and the pointer's tag, across or down, in
+  the caller's colours, fonts and sizes. `PixelGrid`: a pan moves all lines by the same whole pixels.
+  - Code: `ve_ruler_ui/src/`. Tests: `ve_ruler_ui/tests/it/`.
+
 ## Charts (`CHART`)
 
 One core for every chart (`ve_chart`, README there): a `Chart` goes in, a `Scene` of shapes comes out, for a painter, for
@@ -4232,6 +4251,10 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
     computed from the first; Smith, polar and triangle planes.
   - Ticks: main and fine lines (`Chart::fine_lines`, on by default), two numbers or more on every axis, one prefix.
     `Axis::whole`: ticks at whole values only, for counts.
+  - Axes: a line out of the plot with an arrow where the values grow, its name level at the arrow, faint lines at the other
+    sides. `Axis::line_at_zero`: the line across at 0. Ticks by `ve_ruler` (RUL-1), two rows of numbers for time. A name
+    without room is cut on screen, and gets smaller or breaks in print (`NameFit`). A small chart drops names first.
+  - `Scene::axes`: where the name and the numbers of each axis are. `Layout::tag`: the value of an axis at the pointer.
   - Marks: lines, points with errors, bars, sticks, areas, bands, regions, rules, cells, contours, circles, outlines,
     arrows, names. Panes can share an axis: residuals, pulls.
   - `Layout` keeps its panes still while values change. A name moves, is shortened, then is listed in
@@ -4260,13 +4283,15 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - `Layer::movable`: a cursor or a limit that a person drags. `Dress`: an app paints under the marks and fills the card.
     `View::is_open`: past the ends of the data. `set_heat`: an app's colours of a map. `swatch`: a look in a legend.
     `set_name`: what a chart without a title is called; `follow`: its marks in rows that were read anew.
+  - A tag on each axis at the pointer with the value there, over the numbers it covers. `ChartView::axes` (`AxisSpot`): the
+    place of each name and of the numbers, for a button of the app; `set_name_room` keeps room beside the names.
   - `ChartPainter` alone paints a scene; painted again, it allocates nothing. It draws plain egui meshes, which work
     with every renderer: `ve_chart` leaves only as many points as there are pixels.
   - In the core: `View`, the part of each axis that is shown; it never leaves the chart. `step`, `next_peak` and
     `next_fault`: how a keyboard goes from mark to mark.
   - Missing: a Smith chart, a polar one and a triangle do not zoom.
   - Code: `ve_chart_ui/src/`, `ve_chart/src/view.rs`, `ve_chart/src/walk.rs`, the demo's page `chart`. Tests:
-    `ve_demo/tests/it/chart.rs` and `chart_hands.rs`, `ve_chart/tests/it/view.rs` and `wheel.rs`, `ve_chart_benchmarks/tests/it/`.
+    `ve_demo/tests/it/chart.rs`, `chart_axes.rs` and `chart_hands.rs`, `ve_chart/tests/it/view.rs` and `wheel.rs`, `ve_chart_benchmarks/tests/it/`.
 - ✅ **CHART-4 chart-kinds-needs**: what the ready kinds need from the core.
   - `Axis::of_names`: a line for each name, as many names as have room. `Axis::folded`: a pause as a narrow band with
     its length. `Axis::text`: one value as the axis counts it.
@@ -4333,6 +4358,7 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - A table that the app keeps, `"data": {"table": name}`: only the columns that the chart takes are read.
   - A column of another table names it, `{"column": "gain", "table": name}`: one chart compares several, at most 64.
   - `Kind::fields` gives the inputs one by one, for an app with a form.
+  - `line_at_zero` of an axis: whether the line of the other axis stands at 0. A long name is never cut.
   - Answers with a picture, with what was read as data and as text, and with every default that was taken.
   - `Schema` lists each kind with its fields, units, defaults and an example, made from the code that reads them.
   - `paper` look: white, thin lines, curves told apart without their colours, sizes in mm and pt. SVG; PNG and PDF with

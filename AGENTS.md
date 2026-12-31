@@ -121,9 +121,12 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   repository of its own (github.com/vhrdtech/vhrd_report): `Draft` (`draft.rs`: the parts and what leaves), the ways out
   (`ways.rs`), the send on a thread (`sending.rs`), every part whole (`body.rs`, `rows.rs`, `picture.rs`), `Outside` for a
   report from a stranger (`outside.rs`). It only asks (`Request`); the app saves, sends and opens.
+- `ve_ruler/` — the rules of a ruler, no egui: exact time (`exact.rs`), calendar (`date.rs`), steps (`ladder.rs`), ticks
+  (`comb.rs`), labels (`fit.rs`, `labels.rs`), the pointer's tag (`tag.rs`), `text.rs`. `ve_ruler_ui/` paints it. eventfull's timeline
+  is to use both: a change must keep its pictures.
 - `ve_chart/` — the core of every chart, no egui, no GPU: `Chart` (`chart.rs`), its data with extremes per level (`data/`),
   scales and planes (`scale.rs`, `place.rs`), `ticks/`, `Layout` (`layout/`), the reduction to pixels (`draw/`), names
-  (`labels.rs`), `Scene` (`scene.rs`), `svg.rs`, `hit.rs`, the part shown (`view.rs`), the way from mark to mark (`walk.rs`), the checker (`check.rs`). Floats only through `math.rs` (libm).
+  (`labels.rs`), the axes (`layout/axes.rs`: lines, arrows, names, on `ve_ruler`; the pointer's tag in `layout/tag.rs`), `Scene` (`scene.rs`), `svg.rs`, `hit.rs`, the part shown (`view.rs`), the way from mark to mark (`walk.rs`), the checker (`check.rs`). Floats only through `math.rs` (libm).
   `ve_chart_benchmarks/` times 10 million points and checks that a warm frame allocates nothing.
   The Touchstone reader of `ve_chart_kinds` has the fuzz target `touchstone`.
 - `ve_chart_doc/` — a chart as a JSON document (`document.rs`): the values as written (`tree.rs`), fields with their
@@ -131,7 +134,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   (`read.rs`), PNG and PDF (`print.rs`). A new kind of `ve_chart_kinds` gets its inputs in `src/kinds/`, a line in
   `kinds.rs` and an example in `examples/`. Fuzz target `chart_doc`.
 - `ve_chart_ui/` — a chart in egui: `ChartView` (`view/`: the wheel, box and keys in `input.rs`, what lies over the marks
-  in `overlay.rs`, a device's motion in `steer.rs`), its `Card` (`card.rs`), `ChartPainter` (`painter.rs`, shapes as
+  in `overlay.rs`, a device's motion in `steer.rs`, names and tags of the axes in `axes.rs`), its `Card` (`card.rs`), `ChartPainter` (`painter.rs`, shapes as
   meshes in `pencil.rs`), the theme's colours (`colours.rs`), a look for a legend (`swatch.rs`), the wheel read with an
   app's keys (`turn.rs`; the keys are in `ve_chart/src/wheel.rs`).
 - `ve_chart_typst/` — the Typst package `scopewright-charts` (`package/lib.typ`) and its wasm plugin on `ve_chart_doc`
@@ -224,7 +227,7 @@ just test        # nextest, the doctests, a short run of the fuzz targets; a pla
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just book        # the style book into site/, opens without a server; `just book-pictures` draws its pictures again
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_chart, ve_chart_doc, ve_chart_ui, ve_diagram, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_ruler, ve_ruler_ui, ve_chart, ve_chart_doc, ve_chart_ui, ve_diagram, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -233,7 +236,7 @@ run a GUI, say so and describe the manual check.
 ### Web crates
 
 A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls in `ve_dash`, `ve_theme`, `ve_basics`,
-`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_chart` with `ve_chart_ui` (CHART), `ve_diagram` (DIAG), `ve_terminal` (TERM), `ve_picture` (PIC) and `ve_report_ui` (PLT-27, its private way off) on `vhrd_report` (PLT-26, without saving and sending): their code
+`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_ruler` with `ve_ruler_ui` (RUL), `ve_chart` with `ve_chart_ui` (CHART), `ve_diagram` (DIAG), `ve_terminal` (TERM), `ve_picture` (PIC) and `ve_report_ui` (PLT-27, its private way off) on `vhrd_report` (PLT-26, without saving and sending): their code
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
 `ve_settings` is one too: a web build shows its settings with every row off, since `vc_settings` writes the user's
 file only where one exists, and there is none on wasm32. So is `ve_i18n`: every app's texts go through it.

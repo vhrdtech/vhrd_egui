@@ -1,0 +1,23 @@
+[package]
+name = "ve_ruler"
+description = "The rules of a ruler: exact time, the ladder of steps, tick lengths, labels that fit and the pointer's tag; no egui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+# seconds as a float, for what is drawn
+exact_units = { workspace = true, features = ["time"] }
+# the same length of a tick on every target
+libm.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
