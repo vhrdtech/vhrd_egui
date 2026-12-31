@@ -196,7 +196,6 @@ Last full review: 3 Dec 2026 (commit `cd375e1`, 0.41.1). Statuses and names were
   `ve_theme` panel snapshots and the props snapshots differed.
   - Every crate with kittests takes egui with `default_fonts` and `monochrome_emoji_fonts` as a dev-dependency, as every
     app has them. egui 0.38 keeps the fallbacks behind the second one; `ve_theme`'s feature `fonts` turns it on.
-  - Left: `ve_view3d` does not build alone (winit without a platform feature).
 - ✅ **PLT-14 one-demo-app**: `ve_demo` shows every crate's demo in one window on the `ve_app` shell, its pages
   grouped by crate: the shell's parts first (top bar, bottom bar, settings, tiles), then the theme's
   widgets, property panel and icons, dashboard, frame playground, physics layout, backdrop, 3D view, SpaceMouse, bit
@@ -2905,7 +2904,7 @@ app's footprint review, which shows STEP models and measures their faces.
   - Rendering: offscreen into a texture of its own with depth and 4x MSAA through egui_wgpu's render state
     (`register_native_texture`), shown as an egui image; a frame renders only when the camera, size, hover, selection or
     scene changed. `Rgba8Unorm` target with sRGB encoding in the shader.
-  - Look: faces two-sided, lit by a headlight with a faint specular and a soft light from above; edges are instanced
+  - Look: faces two-sided, lit by a headlight with a faint specular and a soft light from above; edges are
     screen-space quads of a fixed width in points, pulled toward the eye, clipped at the near plane.
   - `Camera` (serde): turntable orbit, pan that follows the pointer, zoom about the point under the pointer, fit, top /
     bottom / front / back / left / right / iso, perspective or orthographic, clip planes from the scene's bounds; the
@@ -2914,12 +2913,12 @@ app's footprint review, which shows STEP models and measures their faces.
     tolerance that no face hides; a `Pick` names mesh, face, triangle, edge and point. Hover and selection (click,
     ctrl+click, up to 16 highlighted), double-click centres on a point, the view menu on right-click (`menu_ui`), a note
     in the view without wgpu (`View3d::without_gpu`).
-  - Code: `ve_view3d/src/` (`camera.rs`, `pick.rs`, `scene.rs`, `shapes.rs`, `gpu.rs`, `view3d.wgsl`, `view.rs`); ve_demo's
+  - Code: `ve_view3d/src/` (`camera.rs`, `pick.rs`, `scene.rs`, `shapes/`, `gpu/`, `view.rs`); ve_demo's
     3D view page (board, chip, capacitor, ball, two-click measure, a 176,000-triangle ball).
-  - Tests: unit tests in `camera.rs`, `pick.rs`, `shapes.rs`; `ve_view3d/tests/render.rs` (kittest on a real GPU,
+  - Tests: unit tests in `camera.rs`, `pick.rs`, `shapes/`; `ve_view3d/tests/render.rs` (kittest on a real GPU,
     `snapshot_of_the_iso_view`); `tests/puck_calibration.rs` (a calibration through a fake spacenavd turns the view as
     its prompts said, SPM-9).
-  - Not checked with a real SpaceMouse or on the web.
+  - Not checked with a real SpaceMouse. On the web: V3D-9.
   - `View3d::moved` takes the view to another window: the texture changes renderers, buffers and pipelines stay. Tests:
     `ve_view3d/tests/windows.rs`.
 - ✅ **V3D-2 measure-dx-dy-dz**: between two picks, the offset along X, Y and Z, the distance, and what the two faces
@@ -2954,8 +2953,8 @@ app's footprint review, which shows STEP models and measures their faces.
   - Hidden edges: a reversed depth test, thinner (`View3dStyle::hidden_width`, 0.6), solid or dashed
     (`HiddenEdges::Thin`, `Dashed` by default); visible edges stay as they are.
   - A hidden edge picks in X-ray (`Picker::pick_through`). Works in `show`, `paint_overlay` and `render_offscreen`.
-  - Code: `gpu.rs` (the depth, faded and hidden-edge pipelines), `view3d.wgsl` (`vs_edge_hidden`, `fs_edge_hidden`),
-    `view.rs`.
+  - Code: `gpu/pipelines.rs` (the depth, faded and hidden-edge pipelines), `gpu/view3d.wgsl` (`vs_edge_hidden`,
+    `fs_edge_hidden`), `view.rs`.
   - Tests: `pick.rs` (`a_visible_edge_wins_and_a_hidden_one_does_not`: a hidden edge picks through), `tests/render.rs`
     (`xray_shows_the_edges_behind_the_faces`: faded faces, a solid thin and a dashed hidden edge, visible edges
     unchanged, a hidden edge hovered).
@@ -2968,6 +2967,44 @@ app's footprint review, which shows STEP models and measures their faces.
     `Camera::magnification` says how much larger a nearer point looks.
   - Tests: `camera.rs` (`the_scale_at_the_target_holds`), `tests/projection.rs` (`the_switch_and_the_field_of_view`).
   - Refs: first user better_erc_app's 3D view and model over the page (P2503).
+- ✅ **V3D-6 moving-parts**: a view shows the meshes and line sets of its scene as `Part`s that move without an upload.
+  - `Part`: a mesh, a line set or both, with place, turn, scale, tint and opacity; `View3d::parts` is set every frame.
+    `None` shows the scene at rest, pixel for pixel as before.
+  - The GPU gets 72 bytes for each mesh or line set of a part (instance attributes) and one draw for each mesh and set;
+    `View3d::stats` counts uploads, bytes, passes and draws.
+  - See-through parts come after the solid ones, with a depth pass before them: they show what is behind them, not
+    their own inside and not each other.
+  - Hover, selection (`View3d::selected_parts`) and measuring work on moved parts: `Pick::part`, `Picker::ray_parts`,
+    `Measurement::between_parts`. A guide (`Part::as_guide`) is neither picked nor fitted to.
+  - `Model` shares a scene's upload between views and windows of one graphics device.
+  - Code: `part.rs`, `model.rs`, `gpu/` (`list.rs`: instances and draws, `uploaded.rs`), `pick.rs`.
+  - Tests: `tests/parts.rs` (`sixty_four_parts_move_without_an_upload`, `two_windows_share_one_upload`), `pick.rs`
+    (`a_moved_part_picks_like_a_moved_mesh`), `tests/render.rs` (`snapshot_of_the_parts`); ve_demo's Moving parts page.
+  - Measured by `cargo bench -p ve_view3d_benchmarks` for 64 parts at 1280 x 720: 0.11 ms of CPU, done after 0.36 ms on
+    a GTX 1080 Ti, 27 ms on llvmpipe.
+- ✅ **V3D-7 cell-pages**: `Cells` draws one model in many poses into a page of small pictures, in one pass.
+  - A `CellPage` is a texture of 1024 x 1024 pixels: 64 cells of 128. Each `Cell` has a turn, a tint and an opacity; the
+    cells not drawn keep their pictures. `CellPage::texture_in` shows it in any window of the device.
+  - The sphere around the model fits the cell, so no turn takes it out; `CellLook::camera_for` is the camera of a view
+    that shows the same.
+  - Drawing takes 38 MB of targets, shared by all pages; `Cells::trim` lets them go.
+  - Code: `gpu/cells.rs`.
+  - Tests: `tests/cells.rs` (`sixty_four_poses_draw_in_one_pass_and_none_leaves_its_cell`,
+    `a_cell_shows_what_a_view_of_its_pose_shows`).
+  - Measured for 64 cells: 0.28 ms of CPU, done after 0.73 ms on a GTX 1080 Ti, 59 ms on llvmpipe.
+- ✅ **V3D-8 guides-and-orientation-model**: a grid, axes, straight and curved arrows, and a model that shows its turn.
+  - `shapes::grid`, `axes` (X red, Y green, Z blue), `arrow`, `curved_arrow`; `Part::arrow` stretches one shaft and one
+    head between two points without an upload.
+  - `shapes::orientation`: a flat body, a long white nose (+X), a fin (+Z), left orange (+Y), right violet, with axes.
+  - Code: `shapes/guides.rs`, `shapes/orientation.rs`. Tests: there, and the snapshots `parts` and `cells`.
+- ✅ **V3D-9 3d-view-on-the-web**: ve_view3d builds for wasm32 and draws on WebGL2 (feature `webgl`) as it does natively.
+  - No storage buffer, no first instance, 11 of 16 attributes; `tests/webgl2.rs` translates the shader to GLSL ES 3.0,
+    `tests/parts.rs` and `tests/cells.rs` run within WebGL2's limits. `just check-wasm` lints the crate.
+  - `ve_view3d_web` is the check: a page and a runner that compares its pictures with the native ones
+    (`just view3d-web`). It needs chromium, and firefox with sway: Firefox has no WebGL without a display.
+  - Checked on 31 Dec 2026 on software renderers: Firefox 162 differs in 4 pixels at most, Chromium 159 in 0.3 to 2.6 %
+    of the pixels, all of them along outlines. Not checked on a real GPU in a browser, nor on WebGPU.
+  - ve_view3d adds 107 KB (brotli) to an egui page (`just view3d-web-size`).
 
 ## GPU building blocks (`GPU`)
 

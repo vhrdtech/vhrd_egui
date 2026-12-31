@@ -18,6 +18,10 @@
 //!   nearest of the 24 axis-aligned orientations, eased ([`View3d::snap`], off by default; Alt keeps the free
 //!   angle). [`View3d::paint_overlay`] with [`Camera::set_ortho_scale`] draws the model at a fixed scale over other
 //!   content.
+//! - **Parts** ([`Part`], [`View3d::parts`]): the meshes at places of their own, turned, scaled, tinted, see-through,
+//!   each as often as wanted. A mesh is uploaded once and moving a part writes 72 bytes; a hover or a click takes a
+//!   whole part. A [`Model`] shares one upload between views, windows and cells.
+//! - **Cells** ([`Cells`], [`CellPage`]): one model in many poses, drawn in one pass into a page of small pictures.
 //! - **X-ray** ([`View3d::xray`], [`HiddenEdges`]): the faces faded and the edges behind them drawn thinner or
 //!   dashed, so the inside shows; a hidden edge picks too.
 //! - **Measuring** ([`Measurement`]): between two picks, the offset along X, Y and Z and the distance; two
@@ -55,6 +59,8 @@
 mod camera;
 mod gpu;
 mod measure;
+mod model;
+mod part;
 mod pick;
 mod scene;
 pub mod shapes;
@@ -62,7 +68,10 @@ mod snap;
 mod view;
 
 pub use camera::{Camera, Projection, Projector, Ray, ViewPreset, looking_from, nav_turn};
+pub use gpu::{Cell, CellError, CellLook, CellPage, Cells, Stats};
 pub use measure::{Measurement, Relation};
+pub use model::Model;
+pub use part::{Part, Tint};
 pub use pick::{EdgePick, FacePick, Item, Pick, Picker, closest_on_segment, ray_triangle};
 pub use scene::{Bounds, LineSet, Mark, MarkShape, Mesh, Scene};
 pub use snap::{

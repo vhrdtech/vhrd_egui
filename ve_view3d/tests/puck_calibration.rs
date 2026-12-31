@@ -8,6 +8,10 @@
 //! right turns the cube clockwise on the screen, twisting it clockwise spins the cube's right side towards the
 //! viewer. Before SPM-9 the last two were swapped.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "a native test: the list is for what runs in a browser"
+)]
 #![cfg(unix)]
 
 use std::time::{Duration, Instant};

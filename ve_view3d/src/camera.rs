@@ -171,10 +171,16 @@ impl Camera {
         if bounds.is_empty() {
             return;
         }
-        let r = bounds.radius().max(1e-4) * 1.1;
+        self.fit_sphere(bounds.center(), bounds.radius().max(1e-4) * 1.1, aspect);
+    }
+
+    /// Look at a sphere from the current direction so that it just fits a view of `aspect` (width / height), without
+    /// a margin: what lies in it stays in the view however it turns about `center`.
+    pub fn fit_sphere(&mut self, center: Vec3, radius: f32, aspect: f32) {
+        let r = radius;
         let aspect = aspect.max(1e-3);
         let tan_y = (self.fov_y * 0.5).tan();
-        self.target = bounds.center();
+        self.target = center;
         self.distance = match self.projection {
             // The narrower of the two fields of view decides.
             Projection::Perspective => {

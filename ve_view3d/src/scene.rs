@@ -5,7 +5,7 @@
 //! id, so a STEP reader (or a procedural shape) maps its own B-rep onto them.
 
 use egui::Color32;
-use glam::Vec3;
+use glam::{Affine3A, Vec3};
 
 /// A triangle mesh whose triangles are grouped into faces, each face with a colour.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -67,6 +67,29 @@ impl Mesh {
             .get(face as usize)
             .copied()
             .unwrap_or(Color32::GRAY)
+    }
+
+    /// Add `other`, placed by `at`, with its faces after this mesh's own. Both have normals or neither does; else
+    /// the result has none and is shaded flat.
+    pub fn append(&mut self, other: &Mesh, at: &Affine3A) {
+        let base = self.positions.len() as u32;
+        let faces = self.face_colors.len() as u32;
+        let smooth = |m: &Mesh| m.normals.len() == m.positions.len();
+        if smooth(self) && smooth(other) {
+            // a normal goes by the inverse transpose, so an uneven scale keeps it square to the surface
+            let turn = at.matrix3.inverse().transpose();
+            self.normals
+                .extend(other.normals.iter().map(|n| (turn * *n).normalize_or(*n)));
+        } else {
+            self.normals.clear();
+        }
+        self.positions
+            .extend(other.positions.iter().map(|p| at.transform_point3(*p)));
+        self.triangles
+            .extend(other.triangles.iter().map(|t| t.map(|i| i + base)));
+        self.face_of_triangle
+            .extend((0..other.triangles.len()).map(|t| other.face(t) + faces));
+        self.face_colors.extend(&other.face_colors);
     }
 
     /// The axis-aligned box around the vertices that triangles use.
@@ -195,7 +218,7 @@ impl Mark {
 }
 
 /// Everything the view shows. Meshes and line sets are uploaded to the GPU when the scene is set
-/// ([`crate::View3d::set_scene`]); marks are cheap to change every frame ([`crate::View3d::marks`]).
+/// ([`crate::View3d::set_scene`]) and may show at places of their own, more than once ([`crate::Part`]); marks are cheap to change every frame ([`crate::View3d::marks`]).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Scene {
     /// The meshes; a [`crate::Pick`] names one by its index here.
@@ -262,6 +285,18 @@ impl Bounds {
     /// The middle.
     pub fn center(&self) -> Vec3 {
         (self.min + self.max) * 0.5
+    }
+
+    /// The eight corners.
+    pub fn corners(&self) -> [Vec3; 8] {
+        std::array::from_fn(|i| {
+            let pick = |bit: usize, low: f32, high: f32| if i & bit == 0 { low } else { high };
+            Vec3::new(
+                pick(1, self.min.x, self.max.x),
+                pick(2, self.min.y, self.max.y),
+                pick(4, self.min.z, self.max.z),
+            )
+        })
     }
 
     /// The radius of the sphere around the box from its centre.

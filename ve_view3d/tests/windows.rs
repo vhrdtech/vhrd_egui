@@ -1,5 +1,10 @@
 //! A view that goes to another window (PLT-25): two egui renderers on one device, each with a context of its own.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "a native test: the list is for what runs in a browser"
+)]
+
 use egui::{Color32, ColorImage, Context, vec2};
 use glam::Vec3;
 use ve_gpu::headless::{Headless, HeadlessOptions};

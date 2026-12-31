@@ -82,12 +82,32 @@ check-features:
 # as one bundle for every page has it (GPU-9), ve_backdrop's shader in that one. ve_shell and ve_app for a web app on the
 # shell (PLT-23), with eframe's wgpu renderer, which the app picks.
 check-wasm:
-    cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_ruler -p ve_ruler_ui -p ve_chart -p ve_chart_kinds -p ve_chart_doc -p ve_chart_typst -p ve_chart_ui -p ve_diagram -p ve_board -p ve_board_ui -p ve_terminal -p ve_settings -p ve_i18n -p ve_picture -p ve_report_ui --features ve_picture/png,ve_settle/frame,ve_settle/serde -- -D warnings
+cargo clippy --target wasm32-unknown-unknown -p ve_dash -p ve_theme -p ve_basics -p ve_frame -p ve_settle -p ve_bits -p ve_device -p ve_graph -p ve_ruler -p ve_ruler_ui -p ve_chart -p ve_chart_kinds -p ve_chart_doc -p ve_chart_typst -p ve_chart_ui -p ve_diagram -p ve_board -p ve_board_ui -p ve_terminal -p ve_settings -p ve_i18n -p ve_picture -p ve_report_ui --features ve_picture/png,ve_settle/frame,ve_settle/serde -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_view3d -p ve_view3d_web -- -D warnings
+    cargo clippy --target wasm32-unknown-unknown -p ve_view3d_web --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_shell -p ve_app --features eframe/wgpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --no-default-features -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_backdrop --features wgpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_gpu -- -D warnings
     cargo clippy --target wasm32-unknown-unknown -p ve_gpu -p ve_backdrop --features ve_gpu/webgl,ve_backdrop/webgl -- -D warnings
+
+# The page ve_view3d is checked by on WebGL2, built into target/view3d-web with and without the view, and what the view
+# adds to a bundle (V3D-9). Needs wasm-bindgen of the locked version, wasm-opt and brotli.
+[private]
+view3d-page NAME *features:
+    cargo build --locked -p ve_view3d_web --target wasm32-unknown-unknown --profile plugin {{ features }}
+    mkdir -p target/{{ NAME }}
+    wasm-bindgen --target web --no-typescript --out-dir target/{{ NAME }} "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/plugin/ve_view3d_web.wasm"
+    wasm-opt -Oz --enable-bulk-memory --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types --enable-sign-ext -o target/{{ NAME }}/ve_view3d_web_bg.wasm target/{{ NAME }}/ve_view3d_web_bg.wasm
+    cp ve_view3d_web/page/index.html target/{{ NAME }}/
+    brotli --force --quality=11 --stdout target/{{ NAME }}/ve_view3d_web_bg.wasm | wc -c
+
+# Check ve_view3d in a headless Chromium and Firefox on WebGL2 against its native pictures: just view3d-web [--serve]
+view3d-web *args: (view3d-page "view3d-web")
+    cargo run -p ve_view3d_web -- target/view3d-web {{ args }}
+
+# Bytes of a web build, brotli: an egui page alone, then the same page with ve_view3d
+view3d-web-size: (view3d-page "view3d-web-bare" "--no-default-features") (view3d-page "view3d-web")
 
 # Build the plugin of the Typst package into it: ve_chart_typst/package/charts.wasm (CHART-11)
 typst-plugin:

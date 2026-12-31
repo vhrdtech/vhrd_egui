@@ -95,8 +95,9 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   calibrate step (`calibrate.rs`) and `mapping_ui` (`settings_ui.rs`), `PieMenu` (`pie.rs`).
   Not a web crate (Unix socket, a thread).
 - `ve_view3d/` — the 3D view: `Scene` of `Mesh`es, `LineSet`s and `Mark`s (`scene.rs`), `Camera` and `Projector`
-  (`camera.rs`), CPU picking with a BVH (`pick.rs`), the offscreen wgpu renderer with depth and 4x MSAA
-  (`gpu.rs`, `view3d.wgsl`), the `View3d` widget (`view.rs`), procedural `shapes`.
+  (`camera.rs`), CPU picking with a BVH (`pick.rs`), moving `Part`s (`part.rs`) and the shared `Model` (`model.rs`), the
+  offscreen wgpu renderer with depth and 4x MSAA (`gpu/`; `cells.rs`: many poses into a page), the `View3d` widget
+  (`view.rs`), procedural `shapes/`. `ve_view3d_benchmarks/` times it; `ve_view3d_web/` checks it in browsers.
   Rendering needs eframe's wgpu renderer; without it the view says so and picking still works.
 - `ve_gpu/` — wgpu building blocks for egui widgets: `plumbing/` (`Target`, `ScreenUniform` with `COMMON_WGSL`,
   `GrowBuffer`, `RetainedCallback`), `Batch` (`batch/`: shapes and range columns, drawn in order through one
@@ -233,7 +234,7 @@ just test        # nextest, the doctests, a short run of the fuzz targets; a pla
 just demo        # every crate's demo (cargo run -p ve_demo); `just demo --page bits` starts at one
 just book        # the style book into site/, opens without a server; `just book-pictures` draws its pictures again
 just install     # the ve_template command onto PATH; works anywhere, uses a release-management tool's stack if present
-just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_ruler, ve_ruler_ui, ve_chart, ve_chart_doc, ve_chart_ui, ve_diagram, ve_board, ve_board_ui, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report_ui, ve_shell, ve_app: wasm-clean (PLT-7, PLT-9, PLT-23)
+just check-wasm  # ve_dash, ve_theme, ve_basics, ve_frame, ve_settle, ve_bits, ve_device, ve_graph, ve_ruler, ve_ruler_ui, ve_chart, ve_chart_doc, ve_chart_ui, ve_diagram, ve_board, ve_board_ui, ve_terminal, ve_settings, ve_i18n, ve_picture, ve_report_ui, ve_shell, ve_app, ve_view3d: wasm-clean (PLT-7, PLT-9, PLT-23)
 ```
 
 Before declaring a change done: build, clippy without warnings, fmt, tests. If you changed UI behavior and can't
@@ -242,7 +243,7 @@ run a GUI, say so and describe the manual check.
 ### Web crates
 
 A web dashboard build (the mesh dashboard app, on wasm32-unknown-unknown) pulls in `ve_dash`, `ve_theme`, `ve_basics`,
-`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_ruler` with `ve_ruler_ui` (RUL), `ve_chart` with `ve_chart_ui` (CHART), `ve_diagram` (DIAG), `ve_board` with `ve_board_ui` (BOARD), `ve_terminal` (TERM), `ve_picture` (PIC) and `ve_report_ui` (PLT-27, its private way off) on `vhrd_report` (PLT-26, without saving and sending): their code
+`ve_frame` and `ve_settle` (with its `frame` and `serde` features), and can take `ve_backdrop` (BACK-3), `ve_bits` (BITS), `ve_device` (DEV), `ve_graph` (GRAPH), `ve_ruler` with `ve_ruler_ui` (RUL), `ve_chart` with `ve_chart_ui` (CHART), `ve_diagram` (DIAG), `ve_board` with `ve_board_ui` (BOARD), `ve_terminal` (TERM), `ve_view3d` (V3D-9), `ve_picture` (PIC) and `ve_report_ui` (PLT-27, its private way off) on `vhrd_report` (PLT-26, without saving and sending): their code
 must never call something that panics in the browser (no OS clock, threads, filesystem or process).
 `ve_settings` is one too: a web build shows its settings with every row off, since `vc_settings` writes the user's
 file only where one exists, and there is none on wasm32. So is `ve_i18n`: every app's texts go through it.
@@ -262,8 +263,8 @@ with a short reason; a new one needs the same conscious annotation, not a blanke
 
 Not web crates, and why: `ve_widget` (tokio, `typetag` and `inventory`, which need
 `ctor` support on wasm; it builds there under `ve_app` but has no lint list), `ve_os` (procfs; it builds under
-`ve_shell`, and what the shell calls per frame takes `web_time`), `ve_spacemouse` (a Unix socket and a thread), `ve_view3d` (on `ve_spacemouse`; not checked on wasm
-yet), `ve_gpu` (it builds and is checked there, but has no lint list: `headless`, which takes the time, is native).
+`ve_shell`, and what the shell calls per frame takes `web_time`), `ve_spacemouse` (a Unix socket and a thread;
+it builds there under `ve_view3d`), `ve_gpu` (it builds and is checked there, but has no lint list: `headless`, which takes the time, is native).
 
 ## UI guide rules
 

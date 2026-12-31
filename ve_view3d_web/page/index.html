@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ve_view3d</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #202226; }
+      canvas { display: block; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <canvas id="page"></canvas>
+    <script type="module">
+      // what goes wrong before the page can say it itself
+      const tell = (text) => fetch("/failed", { method: "POST", body: String(text) });
+      addEventListener("error", (e) => tell(e.message));
+      addEventListener("unhandledrejection", (e) => tell(e.reason));
+      const error = console.error;
+      console.error = (...all) => { error(...all); tell(all.join(" ")); };
+      const { default: start } = await import("./ve_view3d_web.js");
+      start();
+    </script>
+  </body>
+</html>

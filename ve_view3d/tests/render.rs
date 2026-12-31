@@ -8,7 +8,7 @@ use egui_kittest::wgpu::{WgpuTestRenderer, create_render_state, default_wgpu_set
 use egui_kittest::{Harness, SnapshotOptions};
 use glam::Vec3;
 use image::RgbaImage;
-use ve_view3d::{Item, Mark, Scene, View3d, ViewPreset, shapes};
+use ve_view3d::{Item, Mark, Part, Scene, View3d, ViewPreset, shapes};
 
 const SIZE: egui::Vec2 = vec2(320.0, 240.0);
 const FACE: Color32 = Color32::from_rgb(200, 60, 40);
@@ -257,6 +257,54 @@ fn snapshot_of_the_iso_view() {
     // Renderers differ by a few pixels between GPUs.
     h.snapshot_options(
         "iso",
+        &SnapshotOptions::new().threshold(2.0).max_failed_pixels(400),
+    );
+}
+
+/// Grid, axes, both arrows, a see-through part and the default model (V3D-6, V3D-8).
+#[test]
+fn snapshot_of_the_parts() {
+    let model = shapes::orientation();
+    let blue = shapes::PALETTE[5];
+    let mut meshes = model.meshes;
+    let own = meshes.len();
+    meshes.extend([
+        shapes::arrow_shaft(blue),
+        shapes::arrow_head(blue),
+        shapes::curved_arrow(1.2, 0.12, shapes::THREE_QUARTERS, shapes::PALETTE[3]),
+        shapes::axes(Vec3::splat(1.5), 0.08),
+    ]);
+    let mut lines = model.lines;
+    lines.push(shapes::grid(4.0, 1.0, Color32::from_gray(120)));
+    let grid = lines.len() - 1;
+    let parts = Part::at_rest(&Scene {
+        meshes: meshes[..own].to_vec(),
+        lines: lines[..grid].to_vec(),
+    });
+    let turn = glam::Quat::from_rotation_z(0.8);
+    let ghosts: Vec<_> = parts
+        .iter()
+        .map(|p| {
+            p.turned(turn)
+                .at(Vec3::new(-1.3, -1.3, 1.0))
+                .see_through(0.35)
+        })
+        .collect();
+    let mut h = harness(Scene { meshes, lines }, ViewPreset::Iso);
+    let view = h.state_mut();
+    let from = Vec3::new(2.0, 2.0, 0.0);
+    let mut all: Vec<_> = parts.iter().map(|p| p.at(Vec3::Z)).collect();
+    all.extend(ghosts);
+    all.extend(Part::arrow(own, own + 1, from, from + Vec3::Z * 2.0, 0.15));
+    all.push(Part::mesh(own + 2).at(Vec3::new(2.0, -2.0, 0.2)));
+    all.push(Part::mesh(own + 3).at(Vec3::new(-3.0, -3.0, 0.0)));
+    all.push(Part::lines(grid).as_guide());
+    view.parts = Some(all);
+    view.view(ViewPreset::Iso);
+    view.camera.distance *= 0.6;
+    h.run();
+    h.snapshot_options(
+        "parts",
         &SnapshotOptions::new().threshold(2.0).max_failed_pixels(400),
     );
 }

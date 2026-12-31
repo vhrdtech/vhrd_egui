@@ -3,16 +3,20 @@
 //!
 //! Deterministic and testable without a GPU. A mesh up to [`Picker::BVH_THRESHOLD`] triangles is tested triangle by
 //! triangle (the median model has 600); a bigger one gets a BVH (the largest seen has 176,000).
+//! A ray is taken into the frame of a moved part, so a mesh is indexed once wherever its parts are (V3D-6).
 
 use egui::Pos2;
-use glam::Vec3;
+use glam::{Affine3A, Vec3};
 
 use crate::camera::{Projector, Ray};
-use crate::scene::{Bounds, Scene};
+use crate::part::Part;
+use crate::scene::{Bounds, LineSet, Scene};
 
 /// A hit on a mesh's surface.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FacePick {
+    /// The part, an index into the parts picked from; `None` for a scene at rest.
+    pub part: Option<usize>,
     /// The mesh, an index into [`Scene::meshes`].
     pub mesh: usize,
     /// The face id of the triangle hit ([`crate::Mesh::face_of_triangle`]).
@@ -30,6 +34,8 @@ pub struct FacePick {
 /// An edge near the pointer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EdgePick {
+    /// The part, an index into the parts picked from; `None` for a scene at rest.
+    pub part: Option<usize>,
     /// The line set, an index into [`Scene::lines`].
     pub set: usize,
     /// The edge, an index into the set's polylines.
@@ -61,6 +67,14 @@ pub enum Item {
 }
 
 impl Pick {
+    /// The part the person aimed at, as [`Pick::item`] says; `None` for a scene at rest.
+    pub fn part(&self) -> Option<usize> {
+        match self.edge {
+            Some(e) => e.part,
+            None => self.face.and_then(|f| f.part),
+        }
+    }
+
     /// The item the person aimed at: the edge when there is one, else the face.
     pub fn item(&self) -> Option<Item> {
         if let Some(e) = self.edge {
@@ -229,6 +243,50 @@ impl Bvh {
 struct MeshIndex {
     tris: Vec<Option<[Vec3; 3]>>,
     bvh: Option<Bvh>,
+    /// The box around it, a little wider so that a hit on a side of it counts.
+    around: Bounds,
+}
+
+impl MeshIndex {
+    /// The nearest hit as `(triangle, t)`.
+    fn hit(&self, ray: &Ray) -> Option<(usize, f32)> {
+        match &self.bvh {
+            Some(bvh) => bvh.hit(&self.tris, ray),
+            None => self
+                .tris
+                .iter()
+                .enumerate()
+                .filter_map(|(i, c)| Some((i, ray_triangle(ray, (*c)?)?)))
+                .min_by(|a, b| a.1.total_cmp(&b.1)),
+        }
+    }
+
+    /// The same for the mesh placed by `at`: the ray goes into the mesh's own frame, the distance comes back.
+    fn hit_at(&self, at: &Affine3A, ray: &Ray) -> Option<(usize, f32)> {
+        let inverse = at.inverse();
+        let way = inverse.transform_vector3(ray.dir);
+        let stretch = way.length();
+        if !(stretch.is_finite() && stretch > 0.0) {
+            return None;
+        }
+        let own = Ray {
+            origin: inverse.transform_point3(ray.origin),
+            dir: way / stretch,
+        };
+        ray_box(own.origin, own.dir.recip(), &self.around, f32::INFINITY)?;
+        let (triangle, t) = self.hit(&own)?;
+        Some((triangle, t / stretch))
+    }
+}
+
+/// A hit before it is a pick.
+#[derive(Clone, Copy)]
+struct Hit {
+    part: Option<usize>,
+    mesh: usize,
+    triangle: usize,
+    t: f32,
+    at: Affine3A,
 }
 
 /// Picks faces, edges and points in a [`Scene`]. Build it once per scene; it borrows nothing.
@@ -254,7 +312,11 @@ impl Picker {
             .map(|m| {
                 let tris: Vec<_> = (0..m.triangles.len()).map(|i| m.corners(i)).collect();
                 let bvh = (tris.len() > threshold).then(|| Bvh::build(&tris));
-                MeshIndex { tris, bvh }
+                let mut around = m.bounds();
+                let room = Vec3::splat(around.radius() * 1e-4);
+                around.min -= room;
+                around.max += room;
+                MeshIndex { tris, bvh, around }
             })
             .collect();
         Self { meshes }
@@ -267,36 +329,59 @@ impl Picker {
 
     /// The nearest surface hit along a ray.
     pub fn ray(&self, scene: &Scene, ray: &Ray) -> Option<FacePick> {
-        let mut best: Option<(usize, usize, f32)> = None;
-        for (mi, index) in self.meshes.iter().enumerate() {
-            let hit = match &index.bvh {
-                Some(bvh) => bvh.hit(&index.tris, ray),
-                None => index
-                    .tris
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, c)| Some((i, ray_triangle(ray, (*c)?)?)))
-                    .min_by(|a, b| a.1.total_cmp(&b.1)),
-            };
-            if let Some((tri, t)) = hit
-                && best.is_none_or(|b| t < b.2)
-            {
-                best = Some((mi, tri, t));
-            }
-        }
-        let (mesh, triangle, t) = best?;
-        let [a, b, c] = self.meshes[mesh].tris[triangle]?;
+        let hits = self.meshes.iter().enumerate().filter_map(|(mesh, index)| {
+            let (triangle, t) = index.hit(ray)?;
+            Some(Hit {
+                part: None,
+                mesh,
+                triangle,
+                t,
+                at: Affine3A::IDENTITY,
+            })
+        });
+        self.nearest(scene, ray, hits)
+    }
+
+    /// The nearest surface hit along a ray on `parts`, where they are now. Guides and parts without a place do not
+    /// count.
+    pub fn ray_parts(&self, scene: &Scene, parts: &[Part], ray: &Ray) -> Option<FacePick> {
+        let hits = parts.iter().enumerate().filter_map(|(i, part)| {
+            let mesh = part.mesh.filter(|_| !part.guide)?;
+            let at = part.placement()?;
+            let (triangle, t) = self.meshes.get(mesh)?.hit_at(&at, ray)?;
+            Some(Hit {
+                part: Some(i),
+                mesh,
+                triangle,
+                t,
+                at,
+            })
+        });
+        self.nearest(scene, ray, hits)
+    }
+
+    fn nearest(
+        &self,
+        scene: &Scene,
+        ray: &Ray,
+        hits: impl Iterator<Item = Hit>,
+    ) -> Option<FacePick> {
+        let hit = hits.min_by(|a, b| a.t.total_cmp(&b.t))?;
+        let corners = self.meshes[hit.mesh].tris[hit.triangle]?;
+        let [a, b, c] = corners.map(|p| hit.at.transform_point3(p));
         let mut normal = (b - a).cross(c - a).normalize_or(-ray.dir);
         if normal.dot(ray.dir) > 0.0 {
             normal = -normal;
         }
+        let mesh = scene.meshes.get(hit.mesh);
         Some(FacePick {
-            mesh,
-            face: scene.meshes.get(mesh).map_or(0, |m| m.face(triangle)),
-            triangle,
+            part: hit.part,
+            mesh: hit.mesh,
+            face: mesh.map_or(0, |m| m.face(hit.triangle)),
+            triangle: hit.triangle,
             normal,
-            point: ray.at(t),
-            t,
+            point: ray.at(hit.t),
+            t: hit.t,
         })
     }
 
@@ -322,63 +407,129 @@ impl Picker {
         tolerance: f32,
         see_through: bool,
     ) -> Option<Pick> {
-        let ray = projector.ray(pos);
-        let face = self.ray(scene, &ray);
-        // How far an edge may lie behind the surface and still count as on it: a couple of the tolerance's
-        // world size there, so edges on a face's border always pick.
-        let slack = |p: Vec3| {
-            let a = projector.project(p).map(|s| s.0);
-            let b = projector
-                .project(p + projector_right(projector) * 1e-3)
-                .map(|s| s.0);
-            match (a, b) {
-                (Some(a), Some(b)) => 2.0 * tolerance * 1e-3 / (b - a).length().max(1e-9),
-                _ => 0.0,
-            }
-        };
-        let mut edge: Option<(EdgePick, f32)> = None;
-        for (si, set) in scene.lines.iter().enumerate() {
-            for (ei, a, b) in set.segments() {
-                let p = closest_on_segment(&ray, a, b);
-                let Some((s, _)) = projector.project(p) else {
+        let face = self.ray(scene, &projector.ray(pos));
+        let sets = scene.lines.iter().enumerate().map(|(set, lines)| Placed {
+            part: None,
+            set,
+            lines,
+            at: Affine3A::IDENTITY,
+        });
+        let aim = Aim::new(projector, pos, tolerance);
+        aim.pick(face, sets, see_through)
+    }
+
+    /// [`Picker::pick_through`] on `parts`, where they are now. Guides and parts without a place do not count.
+    pub fn pick_parts(
+        &self,
+        scene: &Scene,
+        parts: &[Part],
+        projector: &Projector,
+        pos: Pos2,
+        tolerance: f32,
+        see_through: bool,
+    ) -> Option<Pick> {
+        let face = self.ray_parts(scene, parts, &projector.ray(pos));
+        let sets = parts.iter().enumerate().filter_map(|(i, part)| {
+            let set = part.lines.filter(|_| !part.guide)?;
+            Some(Placed {
+                part: Some(i),
+                set,
+                lines: scene.lines.get(set)?,
+                at: part.placement()?,
+            })
+        });
+        let aim = Aim::new(projector, pos, tolerance);
+        aim.pick(face, sets, see_through)
+    }
+}
+
+/// A line set where it is.
+struct Placed<'a> {
+    part: Option<usize>,
+    set: usize,
+    lines: &'a LineSet,
+    at: Affine3A,
+}
+
+/// The pointer over a view.
+struct Aim<'a> {
+    projector: &'a Projector,
+    pos: Pos2,
+    tolerance: f32,
+    ray: Ray,
+}
+
+impl<'a> Aim<'a> {
+    fn new(projector: &'a Projector, pos: Pos2, tolerance: f32) -> Self {
+        Self {
+            projector,
+            pos,
+            tolerance,
+            ray: projector.ray(pos),
+        }
+    }
+
+    /// `face` and the edge of `sets` nearest to the pointer; one behind the face only with `see_through`.
+    fn pick<'s>(
+        &self,
+        face: Option<FacePick>,
+        sets: impl Iterator<Item = Placed<'s>>,
+        see_through: bool,
+    ) -> Option<Pick> {
+        let mut nearest: Option<(EdgePick, f32)> = None;
+        for placed in sets {
+            for (edge, a, b) in placed.lines.segments() {
+                let ends = [a, b].map(|p| placed.at.transform_point3(p));
+                let Some((point, distance, depth)) = self.near(ends) else {
                     continue;
                 };
-                if projector.view_depth(p) <= 0.0 && !projector.orthographic {
+                let hidden = |f: &FacePick| depth > f.t + self.slack(point);
+                if !see_through && face.as_ref().is_some_and(hidden) {
                     continue;
                 }
-                let d = (s - pos).length();
-                if d > tolerance {
-                    continue;
-                }
-                let depth = (p - ray.origin).dot(ray.dir);
-                if !see_through
-                    && let Some(f) = &face
-                    && depth > f.t + slack(p)
-                {
-                    continue;
-                }
-                let better = match &edge {
-                    None => true,
-                    Some((e, ed)) => {
-                        d < e.distance - 1e-3 || (d <= e.distance + 1e-3 && depth < *ed)
-                    }
-                };
+                let better = nearest.as_ref().is_none_or(|(e, d)| {
+                    distance < e.distance - 1e-3 || (distance <= e.distance + 1e-3 && depth < *d)
+                });
                 if better {
-                    edge = Some((
-                        EdgePick {
-                            set: si,
-                            edge: ei,
-                            point: p,
-                            distance: d,
-                        },
-                        depth,
-                    ));
+                    let pick = EdgePick {
+                        part: placed.part,
+                        set: placed.set,
+                        edge,
+                        point,
+                        distance,
+                    };
+                    nearest = Some((pick, depth));
                 }
             }
         }
-        let edge = edge.map(|e| e.0);
+        let edge = nearest.map(|e| e.0);
         let point = edge.map(|e| e.point).or(face.map(|f| f.point))?;
         Some(Pick { face, edge, point })
+    }
+
+    /// The point of a segment nearest to the pointer, how far from it on the screen and how deep; `None` past the
+    /// tolerance or behind the eye.
+    fn near(&self, [a, b]: [Vec3; 2]) -> Option<(Vec3, f32, f32)> {
+        let p = closest_on_segment(&self.ray, a, b);
+        let (s, _) = self.projector.project(p)?;
+        if self.projector.view_depth(p) <= 0.0 && !self.projector.orthographic {
+            return None;
+        }
+        let distance = (s - self.pos).length();
+        let depth = (p - self.ray.origin).dot(self.ray.dir);
+        (distance <= self.tolerance).then_some((p, distance, depth))
+    }
+
+    /// How far an edge at `p` may lie behind the surface and still count as on it: a couple of the tolerance's world
+    /// size there, so edges on a face's border always pick.
+    fn slack(&self, p: Vec3) -> f32 {
+        let a = self.projector.project(p).map(|s| s.0);
+        let aside = p + projector_right(self.projector) * 1e-3;
+        let b = self.projector.project(aside).map(|s| s.0);
+        match (a, b) {
+            (Some(a), Some(b)) => 2.0 * self.tolerance * 1e-3 / (b - a).length().max(1e-9),
+            _ => 0.0,
+        }
     }
 }
 
@@ -412,7 +563,7 @@ pub fn closest_on_segment(ray: &Ray, a: Vec3, b: Vec3) -> Vec3 {
 mod tests {
     use super::*;
     use crate::camera::{Camera, Projection, ViewPreset};
-    use crate::scene::{LineSet, Mesh};
+    use crate::scene::Mesh;
     use crate::shapes;
     use egui::{Color32, Rect, pos2, vec2};
 
@@ -586,5 +737,77 @@ mod tests {
         assert!((p - Vec3::new(0.5, 1.0, 0.0)).length() < 1e-5);
         let p = closest_on_segment(&ray, Vec3::new(3.0, 0.0, 0.0), Vec3::new(4.0, 0.0, 0.0));
         assert_eq!(p, Vec3::new(3.0, 0.0, 0.0));
+    }
+
+    /// A part picks as its mesh does where the part put it, whatever turns and stretches it: checked against a mesh
+    /// whose corners were moved by hand, with and without a BVH.
+    #[test]
+    fn a_moved_part_picks_like_a_moved_mesh() {
+        let mesh = shapes::uv_sphere(Vec3::new(0.3, 0.0, 0.0), 1.0, 24, 12, Color32::WHITE);
+        let part = Part::mesh(0)
+            .at(Vec3::new(2.0, -1.0, 0.5))
+            .turned(glam::Quat::from_euler(glam::EulerRot::XYZ, 0.4, 1.1, -0.7))
+            .scaled(Vec3::new(0.5, 2.0, 1.2));
+        let at = part.placement().expect("a place");
+        let mut moved = mesh.clone();
+        for p in &mut moved.positions {
+            *p = at.transform_point3(*p);
+        }
+        let of = |m: Mesh| Scene {
+            meshes: vec![m],
+            lines: vec![],
+        };
+        let (scene, by_hand) = (of(mesh), of(moved));
+        let expected = Picker::new(&by_hand);
+        let mut hits = 0;
+        for threshold in [0, usize::MAX] {
+            let picker = Picker::with_threshold(&scene, threshold);
+            for i in 0..400 {
+                let angle = i as f32 * 0.7;
+                let origin = Vec3::new(angle.cos() * 9.0, angle.sin() * 9.0, (i % 13) as f32 - 6.0);
+                let aim =
+                    part.position + Vec3::new((i % 5) as f32 - 2.0, (i % 7) as f32 - 3.0, 0.0);
+                let ray = Ray {
+                    origin,
+                    dir: (aim - origin).normalize(),
+                };
+                let a = picker.ray_parts(&scene, &[Part::lines(3), part], &ray);
+                let b = expected.ray(&by_hand, &ray);
+                assert_eq!(a.is_some(), b.is_some(), "ray {i}");
+                if let (Some(a), Some(b)) = (a, b) {
+                    hits += 1;
+                    assert_eq!(a.part, Some(1));
+                    assert!((a.t - b.t).abs() < 1e-3, "{a:?} {b:?}");
+                    assert!(a.point.distance(b.point) < 1e-3);
+                    assert!(a.normal.dot(b.normal) > 0.999, "{a:?} {b:?}");
+                }
+            }
+        }
+        assert!(hits > 100, "{hits} hits");
+    }
+
+    #[test]
+    fn the_nearest_part_wins_and_guides_and_lost_ones_do_not_count() {
+        let scene = cube_scene();
+        let pr = front(Projection::Perspective, &scene);
+        let picker = Picker::new(&scene);
+        let small = Part::mesh(0).with_lines(0).scaled(Vec3::splat(0.3));
+        let parts = [
+            small,
+            small.at(Vec3::new(0.0, -0.6, 0.0)),
+            small.at(Vec3::new(0.0, -0.9, 0.0)).as_guide(),
+            small.at(Vec3::new(0.0, f32::NAN, 0.0)),
+            small.at(Vec3::new(0.0, -0.8, 0.0)).see_through(0.0),
+        ];
+        let at = |pos| picker.pick_parts(&scene, &parts, &pr, pos, 4.0, false);
+        let p = at(pos2(100.0, 100.0)).expect("a part");
+        assert_eq!(p.part(), Some(1));
+        assert!((p.point.y - -0.9).abs() < 1e-3, "{:?}", p.point);
+        // its edge, where the part has it
+        let edge = pr.project(Vec3::new(0.1, -0.9, -0.3)).expect("in front").0;
+        let p = at(edge).expect("the edge");
+        assert_eq!(p.edge.expect("an edge").part, Some(1));
+        assert_eq!(p.part(), Some(1));
+        assert_eq!(at(pos2(4.0, 4.0)), None);
     }
 }

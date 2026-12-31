@@ -7,12 +7,20 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
+[features]
+# On the web, WebGL2 beside WebGPU in one bundle; `ve_gpu::web` picks (GPU-9).
+webgl = ["ve_gpu/webgl"]
+
 [dependencies]
 egui.workspace = true
 egui-wgpu.workspace = true
 ve_gpu = { path = "../ve_gpu", version = "0.82" }
 bytemuck = { version = "1.25", features = ["derive"] }
-glam = { version = "0.34", default-features = false, features = ["std", "serde", "bytemuck"] }
+glam = { version = "0.34", default-features = false, features = [
+  "std",
+  "serde",
+  "bytemuck",
+] }
 serde.workspace = true
 ve_spacemouse = { path = "../ve_spacemouse", version = "0.82", default-features = false }
 ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
@@ -21,10 +29,13 @@ ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
 # egui's fallback fonts (emoji, symbols), as in every app: snapshots match alone and in the workspace (PLT-16)
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 # the crate doc's example takes eframe's creation context
-eframe = { workspace = true, features = ["wgpu"] }
+eframe = { workspace = true, features = ["wayland", "wgpu", "x11"] }
 egui_kittest = { workspace = true, features = ["snapshot", "wgpu"] }
 ve_spacemouse = { path = "../ve_spacemouse", version = "0.82" }
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+# the shader's translation to WebGL2
+naga = { version = "30", features = ["glsl-out", "wgsl-in"] }
 
 [lints]
 workspace = true

@@ -24,6 +24,7 @@ mod host;
 mod i18n;
 mod menus;
 mod motion;
+mod parts;
 mod pie;
 mod report;
 mod settle;
