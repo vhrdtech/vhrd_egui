@@ -4,6 +4,7 @@ use serde::Serialize;
 use vc_settings::{Edit, Entry, Key, Layer, Loaded, Problem, SaveError, Settings, Shown, Tool};
 use ve_theme::settings::{Setting, SettingsUi};
 
+use crate::choices::{self, Choice};
 use crate::row::{self, Changed};
 use crate::sources::{NO_USER_FILE, Sources, WriteError};
 
@@ -12,6 +13,8 @@ use crate::sources::{NO_USER_FILE, Sources, WriteError};
 pub struct Layered<T> {
     tool: Tool<T>,
     keys: Vec<Key>,
+    /// What each of `keys` can be, where that is one of a few texts.
+    choices: Vec<Vec<Choice>>,
     sources: Sources,
     loaded: Loaded<T>,
     /// The settings whose Reset writes the default instead of taking the line out of the file, each with its default.
@@ -25,9 +28,11 @@ impl<T: Settings> Layered<T> {
     pub fn load(tool: Tool<T>, sources: Sources) -> Self {
         let loaded = sources.layers(&tool).resolve();
         let keys = tool.keys();
+        let choices = keys.iter().map(|k| choices::of(tool.schema(), k)).collect();
         Self {
             tool,
             keys,
+            choices,
             sources,
             loaded,
             written: Vec::new(),
@@ -144,7 +149,10 @@ impl<T: Settings> Layered<T> {
 
     /// The row of `entry`: made from its key's doc line and default, its origin and its problem.
     fn row(&mut self, s: &mut SettingsUi<'_>, entry: &Entry) {
-        let declared = self.keys.iter().find(|k| k.key == entry.key);
+        let nth = self.keys.iter().position(|k| k.key == entry.key);
+        let declared = nth.and_then(|nth| self.keys.get(nth));
+        let choices = nth.and_then(|nth| self.choices.get(nth));
+        let choices = choices.map_or(&[][..], Vec::as_slice);
         let origin = entry.origin.to_string();
         let problem = self
             .loaded
@@ -166,13 +174,14 @@ impl<T: Settings> Layered<T> {
             }
         }
         let Some(row) = s.row(setting, |ui| {
-            row::control(ui, entry, &origin, why.as_deref())
+            row::control(ui, (entry, choices), &origin, why.as_deref())
         }) else {
             return;
         };
         let done = match &row.inner {
             _ if row.reset_clicked => Some(self.reset(&entry.key)),
             Changed::Switched(on) => Some(self.set(&entry.key, on)),
+            Changed::Picked(text) => Some(self.set(&entry.key, text)),
             Changed::Typed(r) => r
                 .committed
                 .as_deref()

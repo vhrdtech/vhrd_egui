@@ -1,6 +1,7 @@
-//! The control of one row: a switch for a yes or no, a text field for the rest, a label where nothing can be
-//! typed.
+//! The control of one row: a switch for a yes or no, buttons for one of a few texts, a text field for the rest, a
+//! label where nothing can be typed.
 
+use crate::choices::{self, Choice};
 use egui::Ui;
 use vc_settings::{Entry, Shown};
 use ve_theme::props::{Switch, TextField, TextFieldResponse};
@@ -12,12 +13,20 @@ const FIELD_WIDTH: f32 = 160.0;
 pub(crate) enum Changed {
     Nothing,
     Switched(bool),
+    /// One of the setting's texts.
+    Picked(String),
     /// The text field, whose `committed` holds a text entered this frame.
     Typed(TextFieldResponse),
 }
 
-/// The control of `entry`, its hover naming `origin`; off with `why` on hover while `why` is `Some`.
-pub(crate) fn control(ui: &mut Ui, entry: &Entry, origin: &str, why: Option<&str>) -> Changed {
+/// The control of `entry`, which is one of `choices` unless there are none, its hover naming `origin`; off with `why` on
+/// hover while `why` is `Some`.
+pub(crate) fn control(
+    ui: &mut Ui,
+    (entry, choices): (&Entry, &[Choice]),
+    origin: &str,
+    why: Option<&str>,
+) -> Changed {
     let from = format!("From the {origin}");
     let value = match &entry.value {
         Shown::Value(value) => value,
@@ -33,6 +42,13 @@ pub(crate) fn control(ui: &mut Ui, entry: &Entry, origin: &str, why: Option<&str
         } else {
             Changed::Nothing
         };
+    }
+    if let Some(now) = value
+        .as_str()
+        .filter(|now| choices.iter().any(|choice| choice.text == *now))
+    {
+        let picked = choices::buttons(ui, (&entry.key, now), choices, why);
+        return picked.map_or(Changed::Nothing, Changed::Picked);
     }
     let shown = value
         .as_str()

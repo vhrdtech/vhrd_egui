@@ -17,6 +17,8 @@ egui.workspace = true
 vc_settings.workspace = true
 # Layered::set takes any value the setting's type serializes
 serde.workspace = true
+# the schema of the settings, which says what each choice means
+serde_json.workspace = true
 ve_theme = { path = "../ve_theme", version = "0.82", default-features = false }
 
 [dev-dependencies]

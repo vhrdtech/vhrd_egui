@@ -36,6 +36,21 @@ struct Bench {
     name: String,
     /// The most samples one capture takes
     samples_max: NonZeroU32,
+    /// What the bench does when it is left alone
+    idle: Idle,
+}
+
+/// What a bench left alone does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum Idle {
+    /// Goes on as it is.
+    #[default]
+    Nothing,
+    /// Turns the board off after an hour.
+    TurnOff,
+    /// Asks the person.
+    Ask,
 }
 
 impl Default for Bench {
@@ -44,6 +59,7 @@ impl Default for Bench {
             power: true,
             name: "bench".to_owned(),
             samples_max: NonZeroU32::new(256).expect("not zero"),
+            idle: Idle::default(),
         }
     }
 }
@@ -176,6 +192,37 @@ fn the_switch_writes_the_user_file_and_keeps_its_comments() {
 }
 
 #[test]
+fn one_of_a_few_texts_is_picked_by_a_click() {
+    let home = Home::with("");
+    let mut h = page(home.layered(&[], &[]));
+    h.get_by_label("bench.idle: Turn off").hover();
+    h.run_steps(30);
+    h.get_by_label_contains("Turns the board off after an hour.");
+    h.get_by_label("bench.idle: Turn off").click();
+    h.run_steps(4);
+    assert_eq!(h.state().layered.settings().bench.idle, Idle::TurnOff);
+    assert_eq!(home.text(), "[bench]\nidle = \"turn_off\"\n");
+    h.get_by_label("Reset bench.idle").click();
+    h.run_steps(4);
+    assert_eq!(h.state().layered.settings().bench.idle, Idle::Nothing);
+    assert!(h.state().failed.is_empty(), "{:?}", h.state().failed);
+}
+
+#[test]
+fn a_choice_a_later_layer_decides_is_off() {
+    let home = Home::with("");
+    let mut h = page(home.layered(&[("DEMO_BENCH_IDLE", "ask")], &[]));
+    let button = h.get_by_label("bench.idle: Nothing");
+    assert!(
+        button.accesskit_node().is_disabled(),
+        "the variable decides"
+    );
+    button.click();
+    h.run_steps(4);
+    assert_eq!(h.state().layered.settings().bench.idle, Idle::Ask);
+}
+
+#[test]
 fn a_number_typed_is_saved_and_reset_takes_it_out() {
     let home = Home::with("");
     let mut h = page(home.layered(&[], &[]));
@@ -283,7 +330,7 @@ fn without_a_user_file_every_row_is_off_and_says_why() {
     assert!(h.get_by_role(Role::CheckBox).accesskit_node().is_disabled());
     assert_eq!(
         h.query_all_by_label_contains(NO_USER_FILE).count(),
-        3,
+        4,
         "one line per row"
     );
 }

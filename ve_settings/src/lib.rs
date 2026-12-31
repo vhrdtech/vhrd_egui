@@ -10,7 +10,8 @@
 //! - [`Layered`]: the settings in use and what was wrong on the way. [`Layered::category`] and
 //!   [`Layered::rows`] declare a row per setting of a section: its value, its origin, its problem, Reset where the
 //!   user's file sets it, and why it cannot change here where a later layer decides it. A yes or no is a
-//!   [`Switch`](ve_theme::props::Switch); the rest is a [`TextField`](ve_theme::props::TextField), whose text is
+//!   [`Switch`](ve_theme::props::Switch), one of a few texts is a row of buttons
+//!   ([`Segments`](ve_theme::segments::Segments)) with the doc line of each on hover; the rest is a [`TextField`](ve_theme::props::TextField), whose text is
 //!   read as its variable's is (`8080`, `true`, `["a", "b"]`).
 //! - A change goes into the user's file, which keeps its comments, and the layers load again. A change the setting
 //!   does not take stays in its field as a draft and comes back from [`Layered::take_failed`] as a
@@ -30,6 +31,7 @@
 //! A web crate (PLT-9): it builds for wasm32, where there are no files. There every row is off and says why
 //! ([`NO_USER_FILE`]).
 
+mod choices;
 mod layered;
 mod row;
 mod sources;

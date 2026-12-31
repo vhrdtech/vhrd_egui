@@ -3620,6 +3620,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
   - A row per setting of a section (`Layered::category`, `rows`): the key's doc line, its value, its origin on
     hover, its problem under it, Reset where the user's file sets it (`default_text` from the schema's default),
     the variable's name as a search word.
+  - One of a few texts is a row of buttons, a menu where they have no room (`choices.rs`), each with its doc line.
   - A yes or no is a `props::Switch`; the rest a `props::TextField` (THM-48), read as its variable is (`8080`,
     `true`). A change goes into the user's file, which keeps its comments, and the layers load again.
   - A later layer (a variable, a `--set` flag) fixes the row and says so: "Comes from the environment X, which wins
