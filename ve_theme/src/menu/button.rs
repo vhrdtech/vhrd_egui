@@ -1,6 +1,6 @@
 //! [`IconButton`] and [`LinkButton`]: the panel's own small tools.
 
-use egui::{CornerRadius, Rect, Response, Role, Sense, Ui, Vec2, Widget, WidgetInfo, pos2, vec2};
+use egui::{Rect, Response, Role, Sense, Ui, Vec2, Widget, WidgetInfo, pos2, vec2};
 
 use super::look::Look;
 use super::picture::Picture;
@@ -33,7 +33,7 @@ impl IconButton {
         }
     }
 
-    /// A button that holds a state, marked while `on`: pinned.
+    /// A button that holds a state, turned round while `on`: pinned.
     pub fn on(mut self, on: bool) -> Self {
         self.on = Some(on);
         self
@@ -49,16 +49,8 @@ impl Widget for IconButton {
         let part = self.say.place(ui, rect, id, Sense::click());
         let radius = look.tokens.radius.m;
         let on = self.on == Some(true);
-        if on {
-            part.painter.rect_filled(rect, radius, look.wash);
-        } else if part.hot() {
-            part.painter.rect_filled(rect, radius, look.raised);
-        }
-        let ink = look.tool_ink(on || part.hot());
+        let ink = look.held(&part.painter, rect, (on, part.on), part.hot());
         self.picture.paint(&part.painter, &look.tokens, rect, ink);
-        if on {
-            look.paint_edge(&part.painter, rect, look.primary);
-        }
         look.focus_ring(&part.painter, rect, radius, &part.r);
         part.r
             .widget_info(|| toggle_info(self.on, part.on, &self.name));
@@ -102,7 +94,7 @@ impl LinkButton {
         self
     }
 
-    /// A button that holds a state, on a neutral ground with a thin red lower edge while `on`.
+    /// A button that holds a state, turned round while `on`: a light ground with dark text, the other way in the light theme.
     pub fn on(mut self, on: bool) -> Self {
         self.on = Some(on);
         self
@@ -124,14 +116,9 @@ impl Widget for LinkButton {
         let size = vec2(2.0 * pad + lead + text.size().x, LINK_HEIGHT);
         let (id, rect) = ui.allocate_space(size);
         let part = self.say.place(ui, rect, id, Sense::click());
-        let radius = CornerRadius::same(look.tokens.radius.m);
+        let radius = look.tokens.radius.m;
         let on = self.on == Some(true);
-        if on {
-            part.painter.rect_filled(rect, radius, look.wash);
-        } else if part.hot() {
-            part.painter.rect_filled(rect, radius, look.raised);
-        }
-        let ink = look.tool_ink(on || part.hot());
+        let ink = look.held(&part.painter, rect, (on, part.on), part.hot());
         let left = rect.left() + pad;
         if let Some(picture) = &self.picture {
             let at = Rect::from_min_size(
@@ -142,10 +129,7 @@ impl Widget for LinkButton {
         }
         let at = pos2(left + lead, rect.center().y - text.size().y * 0.5);
         part.painter.galley(at, text, ink);
-        if on {
-            look.paint_edge(&part.painter, rect, look.primary);
-        }
-        look.focus_ring(&part.painter, rect, radius.nw, &part.r);
+        look.focus_ring(&part.painter, rect, radius, &part.r);
         part.r
             .widget_info(|| toggle_info(self.on, part.on, &self.text));
         self.say.on(part.r, &self.text)

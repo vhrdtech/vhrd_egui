@@ -172,6 +172,8 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Changed
 
+- `ve_theme`: segments and picture buttons that are on are turned round: light ground, dark picture (THM-58).
+- **Breaking:** `ve_theme`: `SegmentLook` has `on` and `ink_on` in the place of `wash` and `accent` (THM-58).
 - `ve_chart`: small arrowheads instead of a solid line tell where values lie above or below the plot (CHART-1).
 - **Breaking:** `ve_report` is now `vhrd_report`, from git `vhrdtech/vhrd_report`: `ve_report::X` becomes `vhrd_report::X`, files open unchanged (PLT-26).
 - **Breaking:** every crate moves to egui 0.38.1, egui_tiles 0.19 and egui-phosphor 0.15; wgpu stays at 30.

@@ -121,11 +121,18 @@ fn what_is_picked_has_neutral_text_and_a_thin_red_mark() {
             .filter(|(_, color)| *color == c.primary)
             .map(|(rect, _)| rect)
             .collect();
-        for name in ["Show all", "Pin"] {
+        // a button that holds a state is turned round, without red
+        for name in ["Show all", "Pin", "Grid", "Follow"] {
             let button = h.get_by_label(name).rect().expand(0.5);
             assert!(
-                marks.iter().any(|m| button.contains_rect(*m)),
-                "{theme:?}: {name} has its mark"
+                !marks.iter().any(|m| button.contains_rect(*m)),
+                "{theme:?}: {name} has no red"
+            );
+            let is_turned =
+                |(rect, color): &(Rect, Color32)| *color == c.text && button.contains_rect(*rect);
+            assert!(
+                fills(&h).iter().any(is_turned),
+                "{theme:?}: {name} has the ground of what is on"
             );
         }
         assert!(

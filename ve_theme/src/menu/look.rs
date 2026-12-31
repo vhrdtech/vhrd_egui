@@ -82,6 +82,29 @@ impl Look {
         if lit { self.ink } else { self.label }
     }
 
+    /// Paints the ground of a button at `rect` that may hold a state: turned round while it is `on` and can be used. The
+    /// ink for what it shows.
+    pub(crate) fn held(
+        &self,
+        painter: &Painter,
+        rect: Rect,
+        (on, enabled): (bool, bool),
+        hot: bool,
+    ) -> Color32 {
+        let c = &self.tokens.colors;
+        let (fill, ink) = if on && enabled {
+            (c.text, c.surface)
+        } else if on {
+            (self.wash, self.ink)
+        } else if hot {
+            (self.raised, self.tool_ink(true))
+        } else {
+            return self.tool_ink(false);
+        };
+        painter.rect_filled(rect, self.tokens.radius.m, fill);
+        ink
+    }
+
     /// Width of the bar along a control's bottom edge.
     pub(crate) fn edge_width(&self) -> f32 {
         self.tokens.stroke.thick

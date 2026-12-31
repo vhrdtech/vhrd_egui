@@ -1576,7 +1576,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
 - ✅ **THM-58 segmented-control**: `ve_theme::segments::Segments`, the one control for a group of buttons: one
   piece per subject, a full-height line between sections that do different things.
   - Sections: a choice (one of), toggles, actions, menus, a value to drag or type, a label. A pick or an on toggle
-    has a tint and an underline. Each kind has its own accessibility role.
+    is turned round: a light ground with dark content, the other way in the light theme. Each kind has its own role.
   - Segments hold text, a picture or both. An off one is hatched, keeps its place and says why.
   - `in_bar` and `strip` draw it as a piece of a bar, without an outer edge. Three sizes; `height` for others.
   - In little `room` segments stand closer, then texts give way to pictures, then a choice becomes a menu.
@@ -1603,7 +1603,7 @@ crit / danger is a crimson apart from it, and the first chart series (`accent`) 
   - Green (`good`): a `Switch` and a check box that are on, `StateMark::Live`, the recording light of the bottom bar.
   - Blue (`status.info`): `Spinner`, `TypingDots`, `RunningBar`, `ProgressRing`, `StateMark::Computing`, the progress of
     the bottom bar.
-  - Neutral (`wash`, `selection`): the picked segment, tab, card and row, a chip that is on, a count pill.
+  - Neutral (`wash`, `selection`): the picked tab, card and row, a chip that is on, a count pill.
   - Code: `ve_theme/src/tokens.rs` and the widgets; the snapshots of both themes show it.
 - ✅ **THM-62 neutral-picks-and-save**: red is left to the main button, Record, links, the wordmark and the thin mark.
   - Picked text and icons take the text colour: `visuals.selection.stroke`, the menus' tool buttons, a picked panel row.
