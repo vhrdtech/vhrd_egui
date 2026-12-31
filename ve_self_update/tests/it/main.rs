@@ -2,6 +2,7 @@
 //! downloads, verifies and offers Restart; no network, a server that never answers, a bad signature, a short,
 //! oversized or altered body and a replay leave the running release untouched.
 
+mod attached;
 mod choice;
 mod nightly;
 mod resume;

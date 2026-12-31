@@ -27,6 +27,8 @@
 //! - **Never in the way:** every file and network step runs on the updater's threads, with connect, manifest and
 //!   stall timeouts. The UI reads the last [`View`](ve_release::view::View) and sends commands without waiting.
 //!   Nothing of a failed check or download changes what runs or what is installed.
+//! - **Texts for the app:** a manifest may carry a few ([`Attached`](ve_release::manifest::Attached)). [`Config::attached`]
+//!   gets those of every manifest a check accepted, so an app needs no request of its own for them.
 //! - **No keys, no checks:** an app built without its release keys ([`Config::keys`] `None`) never checks; the bar
 //!   says why, and the kept releases still switch.
 //! - **Who manages the install:** [`detect`] tells by the program's path. A development build or a distribution's
@@ -44,6 +46,7 @@
 //!     exe: std::env::current_exe()?,
 //!     manifests_url: "https://github.com/romixlab/scopewright/releases/download/manifest".to_owned(),
 //!     keys, // None: built without its release keys, so it never checks
+//!     attached: None,
 //!     target: TARGET.to_owned(),
 //!     launcher: None,
 //!     launcher_file: None,
@@ -72,7 +75,7 @@ mod worker;
 pub use fetch::{DownloadError, FetchError};
 #[cfg(target_os = "linux")]
 pub use managed::Place;
-pub use managed::{Config, Install, SelfManaged, TARGET, detect};
+pub use managed::{Config, Install, OnAttached, SelfManaged, TARGET, detect};
 pub use settings::{ChannelFrom, Hours, Mib, Mode, Secs, Settings};
 pub use stored::RecordError;
 pub use worker::UpdateError;

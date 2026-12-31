@@ -8,6 +8,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 ### Added
 
 - `ve_theme`: `Tokens::turned` and `Tokens::on_turned`, the ground, ink and colours of a button that is on (THM-58).
+- **Breaking:** `ve_release`: `Manifest::attached` carries texts for the app, at most 32 KiB; older readers ignore them (CHR-74).
+- **Breaking:** `ve_self_update`: `Config::attached` gets the texts of each manifest a check accepted, without another request (CHR-74).
+- `ve-release attach` puts texts into a channel's published manifest, signed anew with the next serial (CHR-74).
+- `ve-release manifest --attach NAME=FILE`; `ve-release sign` keeps the published texts a new release does not replace (CHR-74).
 - `ve_ruler`: the timeline's ruler as a crate: exact time, the ladder of steps, tick lengths, labels, the pointer's tag (RUL-1).
 - `ve_ruler_ui` paints a ruler with egui: ticks on whole pixels, labels, the pointer's tag (RUL-2).
 - `ve_chart`: `Axis::line_at_zero` puts the line across at 0, by itself where values go both ways alike (CHART-1).

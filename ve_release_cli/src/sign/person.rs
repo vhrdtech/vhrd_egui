@@ -17,6 +17,8 @@ pub(crate) struct Facts<'a> {
     pub(crate) sha256: Sha256Digest,
     /// The host of the site that moves with the release.
     pub(crate) site: Option<&'a str>,
+    /// The names of the texts put into the published manifest, where that is all the run does.
+    pub(crate) texts: Option<String>,
 }
 
 impl Facts<'_> {
@@ -29,6 +31,10 @@ impl Facts<'_> {
             .field("File", self.file)
             .field("SHA-256", self.sha256.to_string())
             .field("Serial", self.serial.to_string());
+        let frame = match &self.texts {
+            Some(texts) => frame.field("Texts", texts.as_str()),
+            None => frame,
+        };
         match self.site {
             Some(site) => frame.field("Site", site),
             None => frame,
@@ -43,10 +49,16 @@ pub(crate) fn open_key(
     facts: &Facts<'_>,
     person: &mut dyn Person,
 ) -> Result<Opened, SecretError> {
-    let signs = format!(
-        "The draft is checked. The key signs {}, which names every package and its hash.",
-        facts.file
-    );
+    let signs = match &facts.texts {
+        None => format!(
+            "The draft is checked. The key signs {}, which names every package and its hash.",
+            facts.file
+        ),
+        Some(_) => format!(
+            "The published manifest is checked. The key signs {} anew: the same release, with the texts below for the app.",
+            facts.file
+        ),
+    };
     let slow = "The key has a password of its own. Opening it takes a moment, on purpose.";
     let title = "Your turn: the password of the signing key";
     let (text, frame) = match key {
@@ -98,6 +110,23 @@ pub(crate) fn publish(
         .text("Only y or yes publishes. Any other answer leaves the draft as it is.");
     person.show(&facts.on(with_site(frame, facts)));
     confirm(person, &format!("Publish {}?", facts.tag))
+}
+
+/// Whether to put the manifest with other texts, signed by `signer`, in place of the published one. No by default.
+pub(crate) fn replace_texts(
+    facts: &Facts<'_>,
+    signer: Signer,
+    person: &mut dyn Person,
+) -> Result<bool, PromptError> {
+    let title = format!("Your turn: replace {}?", facts.file);
+    let frame = Frame::new(title)
+        .text(format!(
+            "It is signed with {signer}. A yes gives the texts to every user of the {} channel; the release stays the same.",
+            facts.channel
+        ))
+        .text("Only y or yes replaces it. Any other answer leaves the channel as it is.");
+    person.show(&facts.on(frame));
+    confirm(person, &format!("Replace {}?", facts.file))
 }
 
 /// `frame` with what follows for the site, where one moves with the release.

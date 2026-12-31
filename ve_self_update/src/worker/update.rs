@@ -151,6 +151,11 @@ impl Work {
             r.newest_seen = newest_seen;
         })
         .map_err(UpdateError::Record)?;
+        if let Some(app) = &self.source.attached {
+            for (v, _) in &verified {
+                app.tell(&v.manifest().attached);
+            }
+        }
         Ok(Found { newest, record })
     }
 

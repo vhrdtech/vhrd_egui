@@ -7,7 +7,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use ve_release::manifest::{Bytes, Channel, Manifest, Refused, Sha256Digest, Version};
+use ve_release::manifest::{AttachError, Bytes, Channel, Manifest, Refused, Sha256Digest, Version};
 
 use super::forge::{Asset, Release};
 use crate::hash::hash_file;
@@ -49,6 +49,8 @@ pub(crate) enum CheckError {
     Checksum { name: String },
     /// The manifest is unreadable or refused.
     Manifest(Refused),
+    /// The channel's texts do not fit into the manifest.
+    Attached(AttachError),
     /// The manifest names another app, channel or version.
     Field { field: &'static str, found: String },
     /// A target's URL is not the release's own download URL of one of its assets.
@@ -235,6 +237,7 @@ impl fmt::Display for CheckError {
             Self::Listed { name } => write!(f, "{name} is not the file the release lists"),
             Self::Checksum { name } => write!(f, "{name} does not match its package"),
             Self::Manifest(e) => write!(f, "the manifest is refused: {e}"),
+            Self::Attached(_) => f.write_str("a text for the app does not fit into the manifest"),
             Self::Field { field, found } => write!(f, "the manifest names the {field} {found}"),
             Self::Url { target, url } => {
                 write!(f, "{target}'s URL {url} is no download of this release")
@@ -254,6 +257,7 @@ impl std::error::Error for CheckError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Manifest(e) => Some(e),
+            Self::Attached(e) => Some(e),
             Self::Read { source, .. } => Some(source),
             _ => None,
         }

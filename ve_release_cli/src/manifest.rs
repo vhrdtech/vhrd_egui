@@ -8,8 +8,9 @@ use std::io;
 use std::path::PathBuf;
 
 use clap::ValueEnum;
-use ve_release::manifest::{Channel, Invalid, Launcher, Manifest, Target, Version};
+use ve_release::manifest::{Attached, Channel, Invalid, Launcher, Manifest, Target, Version};
 
+use crate::attach::{AttachFileError, attach, parse_attachment};
 use crate::hash::hash_file;
 
 #[derive(clap::Args)]
@@ -42,6 +43,9 @@ pub(crate) struct ManifestArgs {
     /// Raised whenever the launcher the payloads carry changes
     #[arg(long = "launcher-version")]
     launcher_version: Option<u32>,
+    /// A text the manifest carries for the app: its name, "=", and its file
+    #[arg(long = "attach", value_name = "NAME=FILE", value_parser = parse_attachment)]
+    texts: Vec<(String, PathBuf)>,
     /// Where to write the manifest; stdout when not given
     #[arg(long)]
     out: Option<PathBuf>,
@@ -93,6 +97,8 @@ pub(crate) enum Error {
     FileName { path: PathBuf },
     /// Two `TARGET=FILE` arguments named the same target.
     Duplicate { target: String },
+    /// A text could not be attached.
+    Attach(AttachFileError),
     /// A field of the manifest [`Manifest::to_json`] refuses.
     Invalid(Invalid),
     /// `--out` could not be written.
@@ -107,6 +113,7 @@ impl fmt::Display for Error {
             }
             Self::FileName { path } => write!(f, "{} has no file name", path.display()),
             Self::Duplicate { target } => write!(f, "{target} is given more than once"),
+            Self::Attach(e) => write!(f, "{e}"),
             Self::Invalid(e) => write!(f, "{e}"),
         }
     }
@@ -116,6 +123,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Read { source, .. } | Self::Write { source, .. } => Some(source),
+            Self::Attach(e) => e.source(),
             Self::Invalid(e) => Some(e),
             Self::FileName { .. } | Self::Duplicate { .. } => None,
         }
@@ -144,6 +152,8 @@ fn build(args: &ManifestArgs) -> Result<Manifest, Error> {
         let url = format!("{}/{file_name}", args.base_url);
         targets.insert(name.clone(), Target { url, size, sha256 });
     }
+    let mut attached = Attached::default();
+    attach(&mut attached, &args.texts).map_err(Error::Attach)?;
     Ok(Manifest {
         app: args.app.clone(),
         channel: args.channel.into(),
@@ -153,6 +163,7 @@ fn build(args: &ManifestArgs) -> Result<Manifest, Error> {
         published: args.published.clone(),
         notes_url: args.notes_url.clone(),
         launcher: args.launcher_version.map(|version| Launcher { version }),
+        attached,
         targets,
     })
 }
@@ -189,6 +200,7 @@ mod tests {
             notes_url: None,
             published: None,
             launcher_version: Some(2),
+            texts: Vec::new(),
             out: None,
             targets: targets
                 .into_iter()
@@ -248,6 +260,21 @@ mod tests {
             let file_name = file.file_name().expect("a file name").to_string_lossy();
             assert_eq!(target.url, format!("https://example.org/dl/{file_name}"));
         }
+    }
+
+    #[test]
+    fn an_attached_file_is_in_the_manifest_word_for_word() {
+        let dir = tempfile::tempdir().expect("a scratch dir");
+        let linux = fixture(&dir, "app-linux.tar.gz", b"bytes");
+        let list = fixture(&dir, "list", b"one\n\"two\"\n");
+        let mut a = args(
+            vec![("x86_64-unknown-linux-gnu", linux.as_path())],
+            "ef34aa0",
+        );
+        a.texts = vec![("a-list".to_owned(), list)];
+        let json = build(&a).expect("a manifest").to_json().expect("valid");
+        let parsed = Manifest::parse(json.as_bytes()).expect("a readable manifest");
+        assert_eq!(parsed.attached.get("a-list"), Some("one\n\"two\"\n"));
     }
 
     #[test]

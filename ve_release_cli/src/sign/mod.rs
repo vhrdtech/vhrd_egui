@@ -28,6 +28,7 @@
 //! or uploaded. `--dry-run` stops before step 8, `--yes` answers it.
 
 mod args;
+mod attach;
 mod check;
 mod downloads;
 mod forge;
@@ -54,16 +55,18 @@ use ve_release::manifest::{
 
 use self::args::EndArgs;
 pub(crate) use self::args::SignArgs;
+pub(crate) use self::attach::{AttachArgs, attach_published};
 use self::check::CheckError;
 use self::forge::{Asset, Forge, ForgeError, Release};
 use self::gh::Gh;
 use self::kept::Kept;
 use self::person::{Facts, Nobody};
-use self::secret::{Key, SecretError, TrustedKeys};
+use self::secret::{Key, Opened, SecretError, TrustedKeys};
 use self::web::args::SiteArgs;
 pub(crate) use self::web::args::WebPublishArgs;
 pub(crate) use self::web::web_publish;
 use self::web::{Web, WebError};
+use crate::attach::AttachFileError;
 use crate::hash::hash_reader;
 
 /// The release that holds every channel's current manifest and signature, where the app reads them.
@@ -98,6 +101,8 @@ pub(crate) enum SignError {
     Secret(SecretError),
     /// The person could not be asked.
     Person(PromptError),
+    /// A file to attach.
+    Attach(AttachFileError),
     /// A step on the release host.
     Forge(ForgeError),
     /// The tag has no release, or one that cannot be signed.
@@ -143,15 +148,7 @@ pub(crate) fn sign(args: &SignArgs) -> Result<Signing, SignError> {
     let keys = TrustedKeys::read(&args.keys).map_err(SignError::Secret)?;
     let key = Key::find(&args.key, &keys).map_err(SignError::Secret)?;
     let end = End::of(&args.end);
-    let asks = end == End::Ask || !matches!(key, Key::Opened(_));
-    let (mut terminal, mut nobody);
-    let person: &mut dyn Person = if asks {
-        terminal = Terminal::new().map_err(SignError::Person)?;
-        &mut terminal
-    } else {
-        nobody = Nobody;
-        &mut nobody
-    };
+    let mut asker = Asker::new(end, &key)?;
     let work = work_dir()?;
     let mut gh = Gh::new(args.gh.clone(), args.repo.clone(), args.workflow.clone());
     let job = Job {
@@ -171,7 +168,33 @@ pub(crate) fn sign(args: &SignArgs) -> Result<Signing, SignError> {
         gh.wait_for_build(&job.tag).map_err(SignError::Forge)?;
         step.done(&format!("The workflow run of {} is done", job.tag));
     }
-    run(&mut gh, &job, key, person)
+    run(&mut gh, &job, key, asker.person())
+}
+
+/// Who answers a run's questions: the person at the terminal, or nobody in a run that has none.
+enum Asker {
+    Terminal(Terminal),
+    Nobody(Nobody),
+}
+
+impl Asker {
+    /// The terminal where the run asks before it ends, or for the password of `key`.
+    fn new(end: End, key: &Key) -> Result<Self, SignError> {
+        if end == End::Ask || !matches!(key, Key::Opened(_)) {
+            Terminal::new()
+                .map(Self::Terminal)
+                .map_err(SignError::Person)
+        } else {
+            Ok(Self::Nobody(Nobody))
+        }
+    }
+
+    fn person(&mut self) -> &mut dyn Person {
+        match self {
+            Self::Terminal(terminal) => terminal,
+            Self::Nobody(nobody) => nobody,
+        }
+    }
 }
 
 /// What follows the signature.
@@ -248,6 +271,7 @@ impl Job<'_> {
             serial,
             sha256,
             site: self.moving_site().and_then(|site| site.web_host.as_deref()),
+            texts: None,
         }
     }
 
@@ -291,7 +315,13 @@ fn run(
             why: "has no release",
         })?;
     check::release(&release, job.channel, &job.json_name).map_err(SignError::Check)?;
-    let published = published(forge, job)?;
+    let published = published(
+        forge,
+        job.app,
+        &(job.channel, &job.json_name),
+        job.keys,
+        job.work,
+    )?;
     let state = if release.draft { "draft" } else { "published" };
     step.done(&format!(
         "Read the release {tag}: {state}, {} files",
@@ -386,14 +416,12 @@ fn check_draft(
     let mut manifest =
         check::manifest(&draft_bytes, &expected, dir, &names).map_err(SignError::Check)?;
     let serial = serial_after(manifest.serial, published, job.version)?;
-    let bytes = if serial == manifest.serial {
+    let kept_texts = keep_texts(&mut manifest, published)?;
+    let bytes = if serial == manifest.serial && !kept_texts {
         draft_bytes
     } else {
         manifest.serial = serial;
-        let json = manifest
-            .to_json()
-            .map_err(|e| SignError::Check(CheckError::Manifest(Refused::Invalid(e))))?;
-        format!("{json}\n").into_bytes()
+        rewritten(&manifest)?
     };
     let published = published.map(|p| p.serial);
     let after = match published {
@@ -409,6 +437,30 @@ fn check_draft(
         published,
         commit: manifest.commit,
     })
+}
+
+/// Attaches the texts of the channel's published manifest that `manifest` has no other of: a release that forgets one
+/// does not take it back. Whether there was one.
+fn keep_texts(manifest: &mut Manifest, published: Option<&Manifest>) -> Result<bool, SignError> {
+    let mut kept = false;
+    for (name, text) in published.iter().flat_map(|p| p.attached.iter()) {
+        if manifest.attached.get(name).is_none() {
+            manifest
+                .attached
+                .put(name, text)
+                .map_err(|e| SignError::Check(CheckError::Attached(e)))?;
+            kept = true;
+        }
+    }
+    Ok(kept)
+}
+
+/// The bytes of `manifest` as this tool writes one.
+fn rewritten(manifest: &Manifest) -> Result<Vec<u8>, SignError> {
+    let json = manifest
+        .to_json()
+        .map_err(|e| SignError::Check(CheckError::Manifest(Refused::Invalid(e))))?;
+    Ok(format!("{json}\n").into_bytes())
 }
 
 /// Verifies the build attestation of each of `assets` in `dir`, but the checksums, which have none: a build of `tag`,
@@ -444,23 +496,7 @@ fn sign_draft(
     let facts = job.facts(draft.serial, sha256(&draft.bytes, &job.json_name)?);
     let opened = person::open_key(key, job.keys, &facts, person).map_err(SignError::Secret)?;
     let signer = opened.signer;
-    let sig_name = job.sig_name();
-    let step = Step::start(format!("Signing {}", job.json_name));
-    let signature = signature(&opened.secret, &job.json_name, &draft.bytes)?;
-    // wiped before the question, which may stay open for long
-    drop(opened);
-    self_check(job, &draft.bytes, &signature, draft.published)?;
-    let dir = job.work.join(tag);
-    make_dir(&dir)?;
-    let signed = Signed {
-        manifest: dir.join(&job.json_name),
-        signature: dir.join(&sig_name),
-    };
-    write(&signed.manifest, &draft.bytes)?;
-    write(&signed.signature, &signature)?;
-    step.done(&format!(
-        "Signed with {signer} and checked as the app does: {sig_name}"
-    ));
+    let signed = make_signed(job, opened, &draft.bytes, draft.published)?;
 
     let publish = match job.end {
         End::DryRun => return Ok(Ended::DryRun),
@@ -486,6 +522,34 @@ fn sign_draft(
     move_channel(forge, job, &signed)
 }
 
+/// Signs the manifest `bytes`, checks the signature as the app will after the serial `seen`, and writes both files.
+/// `opened` is wiped here, before a question that may stay open for long.
+fn make_signed(
+    job: &Job<'_>,
+    opened: Opened,
+    bytes: &[u8],
+    seen: Option<u64>,
+) -> Result<Signed, SignError> {
+    let signer = opened.signer;
+    let sig_name = job.sig_name();
+    let step = Step::start(format!("Signing {}", job.json_name));
+    let signature = signature(&opened.secret, &job.json_name, bytes)?;
+    drop(opened);
+    self_check(job, bytes, &signature, seen)?;
+    let dir = job.work.join(&job.tag);
+    make_dir(&dir)?;
+    let signed = Signed {
+        manifest: dir.join(&job.json_name),
+        signature: dir.join(&sig_name),
+    };
+    write(&signed.manifest, bytes)?;
+    write(&signed.signature, &signature)?;
+    step.done(&format!(
+        "Signed with {signer} and checked as the app does: {sig_name}"
+    ));
+    Ok(signed)
+}
+
 /// Puts the signed manifest on the [`MANIFEST_RELEASE`], where the app reads it.
 fn move_channel(forge: &mut dyn Forge, job: &Job<'_>, signed: &Signed) -> Result<Ended, SignError> {
     let channel = job.channel.name();
@@ -503,14 +567,19 @@ fn move_channel(forge: &mut dyn Forge, job: &Job<'_>, signed: &Signed) -> Result
             )
             .map_err(SignError::Forge)?;
     }
-    forge
-        .upload(MANIFEST_RELEASE, &[&signed.manifest, &signed.signature])
-        .map_err(SignError::Forge)?;
+    put_manifest(forge, signed)?;
     step.done(&format!(
         "Moved the {channel} channel to {}: {} is on the {MANIFEST_RELEASE} release",
         job.tag, job.json_name
     ));
     Ok(Ended::Published)
+}
+
+/// Uploads the signed manifest to the [`MANIFEST_RELEASE`], which is there.
+fn put_manifest(forge: &mut dyn Forge, signed: &Signed) -> Result<(), SignError> {
+    forge
+        .upload(MANIFEST_RELEASE, &[&signed.manifest, &signed.signature])
+        .map_err(SignError::Forge)
 }
 
 /// The serial to sign with: the draft's, raised above the published one. A published newer version is refused.
@@ -532,15 +601,21 @@ fn serial_after(
 }
 
 /// The channel's manifest now on the manifest release, checked against the trusted keys; `None` before the first.
-fn published(forge: &mut dyn Forge, job: &Job<'_>) -> Result<Option<Manifest>, SignError> {
+fn published(
+    forge: &mut dyn Forge,
+    app: &str,
+    channel: &(Channel, &str),
+    keys: &TrustedKeys,
+    work: &Path,
+) -> Result<Option<Manifest>, SignError> {
     let Some(release) = forge.release(MANIFEST_RELEASE).map_err(SignError::Forge)? else {
         return Ok(None);
     };
-    if !release.assets.iter().any(|a| a.name == job.json_name) {
+    if !release.assets.iter().any(|a| a.name == channel.1) {
         return Ok(None);
     }
-    let dir = job.work.join(MANIFEST_RELEASE);
-    signed_manifest(forge, job, MANIFEST_RELEASE, &dir).map(|(m, _)| Some(m))
+    let dir = work.join(MANIFEST_RELEASE);
+    signed_manifest(forge, app, channel, keys, (MANIFEST_RELEASE, &dir)).map(|(m, _)| Some(m))
 }
 
 /// The signed manifest of the published `release`, checked with the trusted keys: it is of the job's version.
@@ -559,7 +634,13 @@ fn signed_release(
     }
     let step = Step::start(format!("Checking the signed manifest of {tag}"));
     let dir = job.work.join(tag);
-    let (manifest, signed) = signed_manifest(forge, job, tag, &dir)?;
+    let (manifest, signed) = signed_manifest(
+        forge,
+        job.app,
+        &(job.channel, &job.json_name),
+        job.keys,
+        (tag, &dir),
+    )?;
     if manifest.version != *job.version {
         return Err(SignError::Check(CheckError::Field {
             field: "version",
@@ -581,17 +662,18 @@ fn resume(
     person: &mut dyn Person,
 ) -> Result<Ended, SignError> {
     let tag = &job.tag;
+    let is_same = |p: &&Manifest| p.version == manifest.version && p.serial >= manifest.serial;
+    if published.filter(is_same).is_some() {
+        return Ok(Ended::Already(format!(
+            "{tag} is signed and published already, and the {} channel is at it. Nothing to do.",
+            job.channel.name()
+        )));
+    }
     if let Some(published) = published.filter(|p| p.serial > manifest.serial) {
         return Err(SignError::Behind {
             serial: manifest.serial,
             published: published.serial,
         });
-    }
-    if published.is_some_and(|p| p.serial == manifest.serial && p.version == manifest.version) {
-        return Ok(Ended::Already(format!(
-            "{tag} is signed and published already, and the {} channel is at it. Nothing to do.",
-            job.channel.name()
-        )));
     }
     let move_it = match job.end {
         End::DryRun => return Ok(Ended::DryRun),
@@ -611,22 +693,24 @@ fn resume(
     move_channel(forge, job, signed)
 }
 
-/// Downloads `CHANNEL.json` and its signature from `tag` into `dir` and checks them as the app does.
+/// Downloads the manifest of `channel`, named `CHANNEL.json`, and its signature from a tag into a folder and checks
+/// them as `app` does.
 fn signed_manifest(
     forge: &mut dyn Forge,
-    job: &Job<'_>,
-    tag: &str,
-    dir: &Path,
+    app: &str,
+    &(channel, json_name): &(Channel, &str),
+    keys: &TrustedKeys,
+    (tag, dir): (&str, &Path),
 ) -> Result<(Manifest, Signed), SignError> {
-    let sig_name = job.sig_name();
+    let sig_name = format!("{json_name}{}", check::SIGNATURE_SUFFIX);
     make_dir(dir)?;
-    for name in [&job.json_name, &sig_name] {
+    for name in [json_name, &sig_name] {
         forge
             .download(tag, name, dir, &mut || ControlFlow::Continue(()))
             .map_err(SignError::Forge)?;
     }
     let signed = Signed {
-        manifest: dir.join(&job.json_name),
+        manifest: dir.join(json_name),
         signature: dir.join(&sig_name),
     };
     let bytes = read(&signed.manifest)?;
@@ -645,8 +729,8 @@ fn signed_manifest(
     let verified = check(
         &bytes,
         &signature,
-        &job.keys.keys,
-        &expect(job.app, job.channel, None, target),
+        &keys.keys,
+        &expect(app, channel, None, target),
     )
     .map_err(refused)?;
     Ok((verified.manifest().clone(), signed))
@@ -747,6 +831,7 @@ impl fmt::Display for SignError {
             ),
             Self::Version(v) => write!(f, "{v} is neither a stable nor a -beta.N version"),
             Self::Secret(e) => e.fmt(f),
+            Self::Attach(e) => e.fmt(f),
             Self::Person(e @ PromptError::NoTerminal) => write!(
                 f,
                 "{e}; a script gives --secret-key with --passphrase-stdin, and --yes or --dry-run"
@@ -779,6 +864,7 @@ impl std::error::Error for SignError {
         match self {
             // their texts are this error's text
             Self::Secret(e) => e.source(),
+            Self::Attach(e) => e.source(),
             Self::Person(e) => e.source(),
             Self::Forge(e) => e.source(),
             Self::Check(e) => e.source(),
@@ -835,6 +921,7 @@ mod tests {
             published: None,
             notes_url: None,
             launcher: None,
+            attached: ve_release::manifest::Attached::default(),
             targets: std::collections::BTreeMap::new(),
         };
         let version = v("0.28.0");

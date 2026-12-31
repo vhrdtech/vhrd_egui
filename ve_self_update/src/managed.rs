@@ -1,13 +1,14 @@
 //! [`SelfManaged`]: the update bar's source for an app that installs and updates itself, and how an app tells
 //! whether it does ([`detect`]).
 
+use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::thread;
 
 use ve_release::layout::{Layout, ReleaseId};
-use ve_release::manifest::Keys;
+use ve_release::manifest::{Attached, Keys};
 use ve_release::unpack::Limits;
 use ve_release::view::{Releases, Running, View};
 
@@ -22,6 +23,32 @@ const COMMANDS_MAX: usize = 16;
 
 /// The target triple this crate was built for, as manifests list payloads: `x86_64-unknown-linux-gnu`.
 pub const TARGET: &str = env!("VE_SELF_UPDATE_TARGET");
+
+/// What an app does with the texts attached to a manifest ([`Attached`]).
+///
+/// It is called after each check, once per manifest read, whether or not the manifest names a newer release: after the
+/// signature, the app, the channel and the serial were accepted and the serial was recorded. A manifest without a text
+/// gives an empty [`Attached`]. A refused manifest, and a check that failed on another one, give nothing. It runs on
+/// the check's thread, so it may take its time.
+#[derive(Clone)]
+pub struct OnAttached(Arc<dyn Fn(&Attached) + Send + Sync>);
+
+impl OnAttached {
+    /// Calls `take` with the texts.
+    pub fn new(take: impl Fn(&Attached) + Send + Sync + 'static) -> Self {
+        Self(Arc::new(take))
+    }
+
+    pub(crate) fn tell(&self, attached: &Attached) {
+        (self.0)(attached);
+    }
+}
+
+impl fmt::Debug for OnAttached {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("OnAttached")
+    }
+}
 
 /// What the updater needs to know of its app.
 #[derive(Clone, Debug)]
@@ -38,6 +65,8 @@ pub struct Config {
     /// The release key and the backup key; `None`: a build without them, which never checks for updates but
     /// still lists, switches and ends trials of the kept releases.
     pub keys: Option<Keys>,
+    /// Told the texts attached to each manifest a check accepted: `None`, nobody.
+    pub attached: Option<OnAttached>,
     /// The app's target triple, usually [`TARGET`].
     pub target: String,
     /// What Restart starts: the launcher; `None`: the installed release's program.
@@ -95,6 +124,7 @@ pub(crate) struct Source {
     pub(crate) app: String,
     pub(crate) manifests_url: String,
     pub(crate) keys: Option<Keys>,
+    pub(crate) attached: Option<OnAttached>,
     pub(crate) target: String,
     pub(crate) unpack: Limits,
     /// The launcher that runs and its file in each release.
@@ -208,6 +238,7 @@ impl SelfManaged {
             app: config.app,
             manifests_url: config.manifests_url,
             keys: config.keys,
+            attached: config.attached,
             target: config.target,
             unpack: config.unpack,
             launcher: config.launcher.clone().zip(config.launcher_file),

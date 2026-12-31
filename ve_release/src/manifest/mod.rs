@@ -26,6 +26,8 @@
 //!    failed download.
 //! 5. It has an entry for the app's target, whose size is at most the app's download limit.
 //!
+//! `"attached": { "NAME": "TEXT" }` may carry a few texts for the app ([`Attached`]): the updater reads none of them.
+//!
 //! The download is then held to that entry by [`PayloadCheck`]. Unknown fields are ignored, so a later schema 1
 //! writer may add some; a change old readers must not misread raises [`SCHEMA`].
 //!
@@ -51,6 +53,7 @@
 //! # Ok(()) }
 //! ```
 
+mod attached;
 mod keys;
 mod nightly;
 mod payload;
@@ -62,6 +65,7 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
+pub use attached::{ATTACHED_MAX, ATTACHMENT_NAME_MAX, ATTACHMENTS_MAX, AttachError, Attached};
 pub use keys::{KeyError, Keys, SignatureError, Signer};
 pub use nightly::Nightly;
 pub use payload::{Bytes, DigestParseError, PayloadCheck, PayloadError, Sha256Digest};
@@ -119,6 +123,9 @@ pub struct Manifest {
     /// The launcher the payloads carry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub launcher: Option<Launcher>,
+    /// Texts for the app, which the updater hands on unread. A reader from before this field ignores it.
+    #[serde(default, skip_serializing_if = "Attached::is_empty")]
+    pub attached: Attached,
     /// The payload per target triple (`x86_64-unknown-linux-gnu`).
     pub targets: BTreeMap<String, Target>,
 }
