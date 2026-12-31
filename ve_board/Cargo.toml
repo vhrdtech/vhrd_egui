@@ -1,0 +1,29 @@
+[package]
+name = "ve_board"
+description = "The rules of a board: blocks on a grid or freely in points, moved, stretched and put right, with undo; no egui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# a board, its changes and its events as serde types
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+# a board saved and read again
+serde_json.workspace = true
+ve_board = { workspace = true, features = ["serde"] }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

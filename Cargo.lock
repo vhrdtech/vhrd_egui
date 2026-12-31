@@ -5037,6 +5037,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve_board"
+version = "0.82.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ve_board",
+]
+
+[[package]]
+name = "ve_board_ui"
+version = "0.82.0"
+dependencies = [
+ "egui",
+ "ve_board",
+ "ve_i18n",
+ "ve_theme",
+]
+
+[[package]]
 name = "ve_chart"
 version = "0.82.0"
 dependencies = [
@@ -5134,6 +5153,7 @@ dependencies = [
  "ve_backdrop",
  "ve_basics",
  "ve_bits",
+ "ve_board_ui",
  "ve_chart",
  "ve_chart_kinds",
  "ve_chart_ui",

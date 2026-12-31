@@ -1,0 +1,20 @@
+[package]
+name = "ve_board_ui"
+description = "A board of widgets in egui: blocks dragged and stretched by hand or keyboard on the rules of ve_board, on a grid or freely in points"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+egui.workspace = true
+ve_board.workspace = true
+ve_i18n.workspace = true
+# the icons of the tools on a block
+ve_theme = { workspace = true, features = ["phosphor"] }
+
+[lints]
+workspace = true

@@ -41,6 +41,7 @@ fn own_text(key: Key) -> &'static str {
         Key::Device => "Plug VBUS",
         Key::Terminal => "Recorded",
         Key::Report => "What happened",
+        Key::Board => "Two boards",
         Key::I18n => "Unit symbols",
     }
 }
@@ -104,7 +105,7 @@ fn every_page_opens_in_the_centre_inside_the_shell() {
     let _english = crate::LANGUAGE.lock();
     for key in Key::ALL {
         // High enough for the whole list: what is scrolled away is not in the tree.
-        let h = app_high(Some(key), 1240.0);
+        let h = app_high(Some(key), 1290.0);
         for page in PAGES {
             assert!(
                 h.query_all_by_label(page.title).next().is_some(),

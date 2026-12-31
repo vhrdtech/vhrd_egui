@@ -50,6 +50,10 @@ make room, millions of points in a millisecond, SVG for paper and a checker. It 
 Ruler: `ve_ruler` has the rules of a ruler without egui (exact time, steps, tick lengths, labels, the pointer's tag), for a
 timeline and for the axes of a chart; `ve_ruler_ui` paints it.
 
+Board: `ve_board` has the rules of a page of widgets that a person arranges on a grid or freely in points, without egui;
+`ve_board_ui` is the hand, by mouse and keyboard. Try it with `cargo run -p ve_demo -- --page board` (README in each
+crate).
+
 Layered diagram: `ve_diagram` draws what feeds what from left to right: nodes with rows and ports in nested frames,
 right-angled edges that keep clear of them, switches in edges, folding, and an SVG export. Try it with
 `cargo run -p ve_demo -- --page diagram` (README in the crate).
