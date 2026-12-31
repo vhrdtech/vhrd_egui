@@ -529,23 +529,8 @@ fn change_grid<D: Clone>(
     let mut layout = Layout::of(grid, kinds);
     let effects = match change {
         Change::Add { id, kind, at, data } => {
-            let kind = known(kinds, kind)?;
-            let at = match at {
-                Where::FirstFree => NewAt::FirstFree,
-                Where::Spot(Spot::Cell(cell)) => NewAt::Cell(*cell),
-                Where::Place(Place::Cells(area)) => NewAt::Area(*area),
-                Where::Spot(Spot::Point(_)) | Where::Place(Place::Points(_)) => {
-                    return Err(Refusal::OtherBoard);
-                }
-            };
-            let (area, effects) = layout.place_new(
-                at,
-                &kind.sizes_in(grid.columns),
-                kind.least_in(grid.columns),
-            );
-            let block = new_block(&grid.blocks, kind, id.as_ref(), data.as_ref(), area)?;
-            grid.blocks.push(block);
-            return Ok(notes(&grid.blocks, effects));
+            let new = (id.as_ref(), known(kinds, kind)?, data.as_ref());
+            return add_to_grid(grid, &mut layout, new, at);
         }
         Change::Move {
             id,
@@ -571,6 +556,30 @@ fn change_grid<D: Clone>(
     Ok(notes(&grid.blocks, effects))
 }
 
+/// A block to add: its id if it has one, its kind, and its data if it is not the kind's.
+type New<'a, D> = (Option<&'a BlockId>, &'a Kind<D>, Option<&'a D>);
+
+fn add_to_grid<D: Clone>(
+    grid: &mut Grid<D>,
+    layout: &mut Layout,
+    (id, kind, data): New<'_, D>,
+    at: &Where,
+) -> Result<Vec<Note>, Refusal> {
+    let at = match at {
+        Where::FirstFree => NewAt::FirstFree,
+        Where::Spot(Spot::Cell(cell)) => NewAt::Cell(*cell),
+        Where::Place(Place::Cells(area)) => NewAt::Area(*area),
+        Where::Spot(Spot::Point(_)) | Where::Place(Place::Points(_)) => {
+            return Err(Refusal::OtherBoard);
+        }
+    };
+    let sizes = kind.sizes_in(grid.columns);
+    let (area, effects) = layout.place_new(at, &sizes, kind.least_in(grid.columns));
+    let block = new_block(&grid.blocks, kind, id, data, area)?;
+    grid.blocks.push(block);
+    Ok(notes(&grid.blocks, effects))
+}
+
 fn notes<P, D>(blocks: &[Block<P, D>], effects: Vec<Effect>) -> Vec<Note> {
     let id = |i: usize| blocks[i].id.clone();
     let note = |e| match e {
@@ -593,34 +602,10 @@ fn change_free<D: Clone>(
     if let Some(notes) = change_block(&mut page.blocks, change)? {
         return Ok(notes);
     }
-    let mut notes = Vec::new();
     match change {
         Change::Add { id, kind, at, data } => {
-            let kind = known(kinds, kind)?;
-            let (least, new) = (kind.least_points(), kind.new_points());
-            let new = Size {
-                w: new.w.min(page.size.w),
-                h: new.h.min(page.size.h),
-            };
-            let taken: Vec<Frame> = page.blocks.iter().map(|b| b.at).collect();
-            let wanted = match at {
-                Where::FirstFree => {
-                    Frame::at(free::first_free(page.size, page.step, new, &taken), new)
-                }
-                Where::Spot(Spot::Point(point)) => Frame::at(*point, new),
-                Where::Place(Place::Points(frame)) => *frame,
-                Where::Spot(Spot::Cell(_)) | Where::Place(Place::Cells(_)) => {
-                    return Err(Refusal::OtherBoard);
-                }
-            };
-            // A kind larger than the page makes the page larger.
-            page.size = page.size.union(least);
-            let at = free::on_page(wanted, page.size, least);
-            if at != wanted {
-                notes.push(Note::Elsewhere);
-            }
-            let block = new_block(&page.blocks, kind, id.as_ref(), data.as_ref(), at)?;
-            page.blocks.push(block);
+            let new = (id.as_ref(), known(kinds, kind)?, data.as_ref());
+            add_to_page(page, new, at)
         }
         Change::Move {
             id,
@@ -630,10 +615,8 @@ fn change_free<D: Clone>(
             let size = page.blocks[index].at.size();
             let wanted = Frame::at(*to, size);
             let at = free::on_page(wanted, page.size, size);
-            if at != wanted {
-                notes.push(Note::AtEdge);
-            }
             page.blocks[index].at = at;
+            Ok(note_if(at != wanted, Note::AtEdge))
         }
         Change::Stretch {
             id,
@@ -642,30 +625,71 @@ fn change_free<D: Clone>(
             let index = find_loose(&page.blocks, id)?;
             let least = known(kinds, &page.blocks[index].kind)?.least_points();
             let at = free::stretched(*to, page.blocks[index].at, page.size, least);
-            if at.w > to.w || at.h > to.h {
-                notes.push(Note::Least(Extent::Points(least)));
-            }
-            if at.w < to.w || at.h < to.h {
-                notes.push(Note::AtEdge);
-            }
             page.blocks[index].at = at;
+            let mut notes = note_if(
+                at.w > to.w || at.h > to.h,
+                Note::Least(Extent::Points(least)),
+            );
+            notes.extend(note_if(at.w < to.w || at.h < to.h, Note::AtEdge));
+            Ok(notes)
         }
         Change::SetLayer { id, to } => {
             let from = find_loose(&page.blocks, id)?;
-            let top = page.blocks.len() - 1;
-            let to = match to {
-                Layer::Front => top,
-                Layer::Up => (from + 1).min(top),
-                Layer::Down => from.saturating_sub(1),
-                Layer::Back => 0,
-            };
-            let block = page.blocks.remove(from);
-            page.blocks.insert(to, block);
+            set_layer(&mut page.blocks, from, *to);
+            Ok(Vec::new())
         }
-        Change::SetPage { size } => set_page(page, kinds, *size),
-        _ => return Err(Refusal::OtherBoard),
+        Change::SetPage { size } => {
+            set_page(page, kinds, *size);
+            Ok(Vec::new())
+        }
+        _ => Err(Refusal::OtherBoard),
     }
-    Ok(notes)
+}
+
+fn note_if(is_so: bool, note: Note) -> Vec<Note> {
+    is_so.then_some(note).into_iter().collect()
+}
+
+fn add_to_page<D: Clone>(
+    page: &mut Free<D>,
+    (id, kind, data): New<'_, D>,
+    at: &Where,
+) -> Result<Vec<Note>, Refusal> {
+    let (least, new) = (kind.least_points(), kind.new_points());
+    let new = Size {
+        w: new.w.min(page.size.w),
+        h: new.h.min(page.size.h),
+    };
+    let wanted = match at {
+        Where::FirstFree => {
+            let taken: Vec<Frame> = page.blocks.iter().map(|b| b.at).collect();
+            Frame::at(free::first_free(page.size, page.step, new, &taken), new)
+        }
+        Where::Spot(Spot::Point(point)) => Frame::at(*point, new),
+        Where::Place(Place::Points(frame)) => *frame,
+        Where::Spot(Spot::Cell(_)) | Where::Place(Place::Cells(_)) => {
+            return Err(Refusal::OtherBoard);
+        }
+    };
+    // A kind larger than the page makes the page larger.
+    page.size = page.size.union(least);
+    let at = free::on_page(wanted, page.size, least);
+    let block = new_block(&page.blocks, kind, id, data, at)?;
+    page.blocks.push(block);
+    Ok(note_if(at != wanted, Note::Elsewhere))
+}
+
+/// Puts the block at `from` elsewhere in the order of drawing.
+fn set_layer<T>(blocks: &mut Vec<T>, from: usize, to: Layer) {
+    let top = blocks.len() - 1;
+    let to = match to {
+        Layer::Front => top,
+        Layer::Up => (from + 1).min(top),
+        Layer::Down => from.saturating_sub(1),
+        Layer::Back => 0,
+    };
+    let block = blocks.remove(from);
+    blocks.insert(to, block);
 }
 
 /// Makes the page `size`, or as small as its blocks and the locked ones on it allow.

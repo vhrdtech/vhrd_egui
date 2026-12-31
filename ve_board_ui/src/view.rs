@@ -6,12 +6,12 @@ use egui::accesskit::Role;
 use egui::containers::scroll_area::{DragScroll, ScrollSource};
 use egui::style::ScrollAnimation;
 use egui::{
-    CursorIcon, EventFilter, FocusDirection, Id, Key, Modifiers, Popup, Pos2, Rect, Response,
-    ScrollArea, Sense, SetOpenCommand, Ui, UiBuilder, Vec2, WidgetInfo, vec2,
+    CursorIcon, EventFilter, Id, Key, Modifiers, Popup, Pos2, Rect, Response, ScrollArea, Sense,
+    SetOpenCommand, Ui, UiBuilder, Vec2, WidgetInfo, vec2,
 };
 use ve_board::{
-    Area, BlockId, BlockRef, Board, Cell, Change, Direction, Editor, Event, Geometry, KindId,
-    Place, Point, Pt, Refusal, Spot, Where, shown_columns,
+    Area, BlockId, BlockRef, Board, Cell, Change, Editor, Event, Geometry, KindId, Place, Point,
+    Pt, Refusal, Spot, Where, shown_columns,
 };
 use ve_i18n::t;
 use ve_theme::motion::{self, Glide, Motion};
@@ -20,6 +20,10 @@ use ve_theme::{Tip, Tokens, UiExt as _};
 use crate::hand::{Drag, cursor, sides_at};
 use crate::tools::{Act, Held, kinds_menu};
 use crate::{Style, paint, words};
+
+mod asked;
+
+use asked::{Asked, keys};
 
 /// A block as the app draws it.
 #[derive(Debug)]
@@ -112,18 +116,6 @@ impl Frame<'_> {
             ),
         }
     }
-}
-
-/// What the blocks of one frame asked for.
-struct Asked<D> {
-    acts: Vec<Act<D>>,
-    step: Option<(BlockId, Direction, bool)>,
-    undo: Option<bool>,
-    /// Tab, or with Shift `false`, was pressed on this block.
-    tab: Option<(BlockId, bool)>,
-    /// The keyboard asked for the menu of this block.
-    menu: Option<BlockId>,
-    said: Option<String>,
 }
 
 impl BoardView {
@@ -251,7 +243,7 @@ impl BoardView {
     }
 
     fn say(&mut self, ui: &Ui, text: String) {
-        let until = ui.input(|i| i.time) + f64::from(self.style.say_secs);
+        let until = ui.input(|i| i.time) + self.style.say.as_secs_f64();
         self.said = Some(Said { text, until });
     }
 
@@ -354,14 +346,7 @@ impl BoardView {
         ui.expand_to_include_rect(Rect::from_min_size(frame.origin, size));
         let ground = Rect::from_min_size(frame.origin, size.max(viewport.size()));
 
-        let mut asked = Asked {
-            acts: Vec::new(),
-            step: None,
-            undo: None,
-            tab: None,
-            menu: None,
-            said: None,
-        };
+        let mut asked = Asked::new();
         if self.is_editing {
             self.ground(
                 ui,
@@ -720,7 +705,7 @@ impl BoardView {
         if self.is_editing {
             // What is in the block keeps its look and takes neither clicks nor the keyboard.
             child.visuals_mut().disabled_alpha = 1.0;
-            child.disable();
+            child.disable(); // spirit-level: allow(U0005) the block over it answers: the content is only not reached
         }
         if is_known {
             let shown = Shown {
@@ -758,41 +743,9 @@ impl BoardView {
             )
         });
         let is_in_hand = self.drag.as_ref().is_some_and(|d| d.id == *id);
-        if self.reveal.as_ref() == Some(id) {
-            self.reveal = None;
-            ui.scroll_to_rect(rect, None);
-            r.request_focus();
-            self.selected = Some(id.clone());
-        }
-        if r.clicked() || r.drag_started() {
-            r.request_focus();
-        }
-        if r.gained_focus() {
-            self.selected = Some(id.clone());
-            if !is_in_hand && !r.is_pointer_button_down_on() {
-                ui.scroll_to_rect(rect, None);
-            }
-        }
+        self.focus_block(ui, &r, id, rect, is_in_hand);
         if self.drag.is_none() {
-            let sides = r
-                .hover_pos()
-                .and_then(|p| sides_at(rect, p, self.style.grip));
-            if r.hovered() {
-                let icon = if block.locked || held.fixed.is_some() {
-                    CursorIcon::NotAllowed
-                } else {
-                    cursor(sides)
-                };
-                ui.ctx().set_cursor_icon(icon);
-            }
-            if r.drag_started() {
-                self.take(ui, held, rect, asked);
-            } else {
-                r = Tip::new(held.name)
-                    .text(t!("block-tip"))
-                    .foot(Some(t!("block-tip.keys")))
-                    .show(r);
-            }
+            r = self.grip_block(ui, r, held, rect, asked);
         }
         let is_picked = self.selected.as_ref() == Some(id);
         paint::edge(ui.painter(), &t, rect, is_picked || is_in_hand, r.hovered());
@@ -816,6 +769,57 @@ impl BoardView {
         }
         if block.locked {
             paint::lock(ui, &t, rect);
+        }
+    }
+
+    /// Gives the block the keyboard when it is clicked, dragged or asked for, and brings it into sight.
+    fn focus_block(&mut self, ui: &Ui, r: &Response, id: &BlockId, rect: Rect, is_in_hand: bool) {
+        if self.reveal.as_ref() == Some(id) {
+            self.reveal = None;
+            ui.scroll_to_rect(rect, None);
+            r.request_focus();
+            self.selected = Some(id.clone());
+        }
+        if r.clicked() || r.drag_started() {
+            r.request_focus();
+        }
+        if r.gained_focus() {
+            self.selected = Some(id.clone());
+            if !is_in_hand && !r.is_pointer_button_down_on() {
+                ui.scroll_to_rect(rect, None);
+            }
+        }
+    }
+
+    /// The pointer over a block that nobody holds: what it would take hold of, and the press.
+    fn grip_block<D: Clone + PartialEq>(
+        &mut self,
+        ui: &Ui,
+        r: Response,
+        held: &Held<'_, D>,
+        rect: Rect,
+        asked: &mut Asked<D>,
+    ) -> Response {
+        let block = held.block;
+        let sides = r
+            .hover_pos()
+            .and_then(|p| sides_at(rect, p, self.style.grip));
+        if r.hovered() {
+            let icon = if block.locked || held.fixed.is_some() {
+                CursorIcon::NotAllowed
+            } else {
+                cursor(sides)
+            };
+            ui.ctx().set_cursor_icon(icon);
+        }
+        if r.drag_started() {
+            self.take(ui, held, rect, asked);
+            r
+        } else {
+            Tip::new(held.name)
+                .text(t!("block-tip"))
+                .foot(Some(t!("block-tip.keys")))
+                .show(r)
         }
     }
 
@@ -894,120 +898,6 @@ impl BoardView {
             }
         });
     }
-
-    fn do_asked<D: Clone + PartialEq>(
-        &mut self,
-        ui: &Ui,
-        editor: &mut Editor<D>,
-        asked: Asked<D>,
-        answer: &mut BoardResponse,
-    ) {
-        if let Some(text) = asked.said {
-            self.say(ui, text);
-        }
-        let mut changes = Vec::new();
-        for act in asked.acts {
-            match act {
-                Act::Settings(id) => {
-                    let kind = editor
-                        .board()
-                        .block(&id)
-                        .and_then(|b| editor.kinds().get(b.kind));
-                    if kind.is_some_and(|k| k.has_settings()) {
-                        answer.settings = Some(id);
-                    } else {
-                        let name = words::block_name(editor, &id);
-                        self.say(ui, t!("settings-entry.none", name = name));
-                    }
-                }
-                Act::Do(change) => changes.push(change),
-            }
-        }
-        if let Some((id, way, is_size)) = asked.step {
-            let is_packed = matches!(editor.board(), Board::Grid(g) if self.shape.is_some_and(|(_, c)| c != g.columns));
-            let by = match editor.board() {
-                Board::Free(f) if !ui.input(|i| i.modifiers.command) => Pt(f.step.0.max(1)),
-                _ => Pt(1),
-            };
-            let change = if is_size {
-                editor.board().step_size(&id, way, by)
-            } else {
-                editor.board().step(editor.kinds(), &id, way, by)
-            };
-            match change {
-                _ if is_packed => {
-                    if let Board::Grid(g) = editor.board() {
-                        let columns = g.columns;
-                        self.say(ui, t!("packed", columns = columns));
-                    }
-                }
-                Ok(change) => {
-                    changes.push(change);
-                    self.reveal = Some(id);
-                }
-                Err(refused) => {
-                    self.say(ui, words::refusal(editor, &refused));
-                    answer.refused = Some(refused);
-                }
-            }
-        }
-        if let Some((id, forward)) = asked.tab {
-            match next_block(editor, &id, forward) {
-                Some(next) => self.reveal = Some(next),
-                None => {
-                    let way = if forward {
-                        FocusDirection::Next
-                    } else {
-                        FocusDirection::Previous
-                    };
-                    ui.memory_mut(|m| m.move_focus(way));
-                }
-            }
-            ui.ctx().request_repaint();
-        }
-        for change in changes {
-            let next = match &change {
-                Change::Remove { id } => {
-                    next_block(editor, id, true).or_else(|| next_block(editor, id, false))
-                }
-                Change::SetLocked { id, .. }
-                | Change::SetLayer { id, .. }
-                | Change::Stretch { id, .. } => Some(id.clone()),
-                _ => None,
-            };
-            match self.try_change(ui, editor, &change) {
-                Ok(events) => {
-                    if next.is_some() {
-                        self.reveal = next;
-                    }
-                    answer.events.extend(events);
-                }
-                Err(refused) => answer.refused = Some(refused),
-            }
-        }
-        match asked.undo {
-            Some(true) => answer.events.extend(self.undo(editor)),
-            Some(false) => answer.events.extend(self.redo(editor)),
-            None => return,
-        }
-        ui.ctx().request_repaint();
-    }
-}
-
-/// The block after `id` in the order of Tab, or the one before.
-fn next_block<D: Clone + PartialEq>(
-    editor: &Editor<D>,
-    id: &BlockId,
-    forward: bool,
-) -> Option<BlockId> {
-    let mut order: Vec<_> = editor.board().blocks().collect();
-    order.sort_by_key(|b| match b.at {
-        Place::Cells(a) => (a.y, a.x),
-        Place::Points(_) => (0, 0),
-    });
-    let at = order.iter().position(|b| b.id == id)?;
-    let next = if forward { at + 1 } else { at.checked_sub(1)? };
-    order.get(next).map(|b| b.id.clone())
 }
 
 fn is_block<D>(board: &Board<D>, index: usize, id: &BlockId) -> bool {
@@ -1037,48 +927,5 @@ fn spot_at<D>(board: &Board<D>, frame: &Frame<'_>, at: Pos2, places: &[Place]) -
                 })
             })
         }
-    }
-}
-
-/// The keys of the block that has the keyboard.
-fn keys<D>(ui: &Ui, r: &Response, id: &BlockId, asked: &mut Asked<D>) {
-    let ways = [
-        (Key::ArrowLeft, Direction::Left),
-        (Key::ArrowRight, Direction::Right),
-        (Key::ArrowUp, Direction::Up),
-        (Key::ArrowDown, Direction::Down),
-    ];
-    ui.input_mut(|i| {
-        let with = if i.modifiers.command {
-            Modifiers::COMMAND
-        } else {
-            Modifiers::NONE
-        };
-        for (key, way) in ways {
-            if i.consume_key(with | Modifiers::SHIFT, key) {
-                asked.step = Some((id.clone(), way, true));
-            } else if i.consume_key(with, key) {
-                asked.step = Some((id.clone(), way, false));
-            }
-        }
-        if i.consume_key(Modifiers::NONE, Key::Delete)
-            || i.consume_key(Modifiers::NONE, Key::Backspace)
-        {
-            asked.acts.push(Act::Do(Change::Remove { id: id.clone() }));
-        }
-        if i.consume_key(Modifiers::SHIFT, Key::Tab) {
-            asked.tab = Some((id.clone(), false));
-        } else if i.consume_key(Modifiers::NONE, Key::Tab) {
-            asked.tab = Some((id.clone(), true));
-        }
-        if i.consume_key(Modifiers::SHIFT, Key::F10) {
-            asked.menu = Some(id.clone());
-        }
-        if i.consume_key(Modifiers::NONE, Key::Enter) {
-            asked.acts.push(Act::Settings(id.clone()));
-        }
-    });
-    if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
-        ui.memory_mut(|m| m.surrender_focus(r.id));
     }
 }

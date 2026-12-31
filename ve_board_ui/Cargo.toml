@@ -12,9 +12,9 @@ publish = false
 [dependencies]
 egui.workspace = true
 ve_board.workspace = true
-ve_i18n = { path = "../ve_i18n", version = "0.82" }
+ve_i18n.workspace = true
 # the icons of the tools on a block
-ve_theme = { path = "../ve_theme", version = "0.82", default-features = false, features = ["phosphor"] }
+ve_theme = { workspace = true, features = ["phosphor"] }
 
 [lints]
 workspace = true

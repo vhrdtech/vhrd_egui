@@ -19,7 +19,7 @@ serde = { workspace = true, optional = true }
 [dev-dependencies]
 # a board saved and read again
 serde_json.workspace = true
-ve_board = { path = ".", features = ["serde"] }
+ve_board = { workspace = true, features = ["serde"] }
 
 [lints]
 workspace = true

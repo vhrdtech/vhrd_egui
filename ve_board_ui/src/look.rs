@@ -1,6 +1,8 @@
 //! Sizes and distances of a board.
 
-/// How a board looks and feels, in points.
+use std::time::Duration;
+
+/// How a board looks and feels; distances in points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
     /// Between two blocks of a grid.
@@ -21,8 +23,8 @@ pub struct Style {
     pub scroll_edge: f32,
     /// How fast it scrolls there at most, in points a second.
     pub scroll_speed: f32,
-    /// How long a reason stays on screen, in seconds.
-    pub say_secs: f32,
+    /// How long a reason stays on screen.
+    pub say: Duration,
 }
 
 impl Default for Style {
@@ -37,7 +39,7 @@ impl Default for Style {
             grip: 8.0,
             scroll_edge: 28.0,
             scroll_speed: 900.0,
-            say_secs: 4.0,
+            say: Duration::from_secs(4),
         }
     }
 }
