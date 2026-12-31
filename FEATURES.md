@@ -1864,12 +1864,15 @@ notices); `ve_widget` and `ve_settle` (feature `frame`) depend on it.
     `OVERFLOW_ON` (1 pt) too big until the content fits. A ⚠ in the warning colour sits left of the switches, its
     tooltip giving the overflow per axis and what fixes it; it takes its room from the title, never from the
     frame's size.
+  - The ids in the body are the same with and without the scroll (`unscrolled` in `frame.rs`), so folds, scroll places
+    and focus in it stay as the fallback turns on or off.
   - An axis where the frame grows with its content (a grid frame's height) never overflows.
   - `FrameResponse::overflow`, `FrameState::overflow()` / `overflow_scroll()`; `ve_widget::FrameSpec::scroll` for
     shell widgets.
   - Tests: `ve_frame/tests/axes.rs` (`a_scrolled_body_reaches_content_past_the_edge`,
     `overflow_without_scroll_falls_back_to_scrolling_and_warns`, `content_that_fits_shows_nothing`,
-    `without_the_fallback_the_content_pushes_the_frame_out`, `scroll_on_one_axis_leaves_the_other_alone`).
+    `without_the_fallback_the_content_pushes_the_frame_out`, `scroll_on_one_axis_leaves_the_other_alone`,
+    `a_body_keeps_its_state_as_the_scroll_turns_on_and_off`).
 - ✅ **FRM-14 one-row-header-icons**: the header's icons are one family on one line, the title text's optical
   centre.
   - The family: `ve_dash::ICON` (13 pt box), `ICON_STROKE` (1.2 pt), `icon_ink` (muted / lit), `icon_center`

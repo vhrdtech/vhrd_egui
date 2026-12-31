@@ -256,6 +256,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_frame`: folds, scroll places and focus in a body stay when its fallback scroll turns on or off (FRM-12).
 - `ve_chart`: the up and down keys read marks at the same height one after the other instead of going back and forth (CHART-3).
 - `ve_report_ui`: after a 503 of the server the window says that the report may have arrived (PLT-27).
 - `ve_native`: a closing window waits for the thread that reads its pictures, which held the GPU at exit (PIC-6).
