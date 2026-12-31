@@ -215,6 +215,21 @@ pub struct Axis {
     pub folds: Option<Folds>,
     /// Whether it counts, so that a number or a line between two whole values says nothing.
     pub is_whole: bool,
+    /// Whether the line of the other axis stands at its 0.
+    pub line_at_zero: LineAtZero,
+}
+
+/// Whether the line of the other axis stands at the 0 of an axis, inside of the pane; its numbers stay at the edge.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LineAtZero {
+    /// Where the values of an axis up go both ways by a similar amount. An axis across leaves the line up at the edge.
+    #[default]
+    Auto,
+    /// Whenever 0 is in the part that is shown.
+    On,
+    /// Never.
+    Off,
 }
 
 impl Axis {
@@ -288,6 +303,13 @@ impl Axis {
     #[must_use]
     pub fn scale(mut self, scale: Scale) -> Self {
         self.scale = scale;
+        self
+    }
+
+    /// With the line of the other axis at its 0, or not.
+    #[must_use]
+    pub fn line_at_zero(mut self, line_at_zero: LineAtZero) -> Self {
+        self.line_at_zero = line_at_zero;
         self
     }
 

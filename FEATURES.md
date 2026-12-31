@@ -4251,6 +4251,10 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
     computed from the first; Smith, polar and triangle planes.
   - Ticks: main and fine lines (`Chart::fine_lines`, on by default), two numbers or more on every axis, one prefix.
     `Axis::whole`: ticks at whole values only, for counts.
+  - Axes: a line out of the plot with an arrow where the values grow, its name level at the arrow, faint lines at the other
+    sides. `Axis::line_at_zero`: the line across at 0. Ticks by `ve_ruler` (RUL-1), two rows of numbers for time. A name
+    without room is cut on screen, and gets smaller or breaks in print (`NameFit`). A small chart drops names first.
+  - `Scene::axes`: where the name and the numbers of each axis are. `Layout::tag`: the value of an axis at the pointer.
   - Marks: lines, points with errors, bars, sticks, areas, bands, regions, rules, cells, contours, circles, outlines,
     arrows, names. Panes can share an axis: residuals, pulls.
   - `Layout` keeps its panes still while values change. A name moves, is shortened, then is listed in
@@ -4352,6 +4356,7 @@ SVG and for the checker. It knows no egui, no store and no GPU. A web crate.
   - A table that the app keeps, `"data": {"table": name}`: only the columns that the chart takes are read.
   - A column of another table names it, `{"column": "gain", "table": name}`: one chart compares several, at most 64.
   - `Kind::fields` gives the inputs one by one, for an app with a form.
+  - `line_at_zero` of an axis: whether the line of the other axis stands at 0. A long name is never cut.
   - Answers with a picture, with what was read as data and as text, and with every default that was taken.
   - `Schema` lists each kind with its fields, units, defaults and an example, made from the code that reads them.
   - `paper` look: white, thin lines, curves told apart without their colours, sizes in mm and pt. SVG; PNG and PDF with

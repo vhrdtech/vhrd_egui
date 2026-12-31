@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
+<title>small</title>
+<defs>
+<clipPath id="p0"><rect x="55" y="24" width="134" height="68"/></clipPath>
+<pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#8e8e92" fill="none"/></pattern>
+<pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#8e8e92" fill="none"/></pattern>
+<pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#8e8e92" fill="none"/></pattern>
+</defs>
+<rect width="200" height="120" fill="#0f0f10"/>
+<path d="M55 24L55 92M66.17 24L66.17 92M88.5 24L88.5 92M99.67 24L99.67 92M110.83 24L110.83 92M133.17 24L133.17 92M144.33 24L144.33 92M155.5 24L155.5 92M177.83 24L177.83 92M189 24L189 92" fill="none" stroke="#1f1f21" stroke-width="1" stroke-linejoin="round"/>
+<path d="M77.33 24L77.33 92M166.67 24L166.67 92M55 79.25L189 79.25M55 36.75L189 36.75" fill="none" stroke="#303033" stroke-width="1" stroke-linejoin="round"/>
+<path d="M122 24L122 92M55 58L189 58" fill="none" stroke="#5c5c60" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 24L189 24M189 24L189 92" fill="none" stroke="#303033" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 92L55 18" fill="none" stroke="#a8a8ac" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 14.25L57.55 21L55 19.2L52.45 21Z" fill-rule="evenodd" fill="#a8a8ac" fill-opacity="1"/>
+<path d="M55 91.99L53.49 91.99M55 87.74L53.49 87.74M55 83.49L53.49 83.49M55 75L53.49 75M55 70.75L53.49 70.75M55 66.5L53.49 66.5M55 62.25L53.49 62.25M55 53.75L53.49 53.75M55 49.5L53.49 49.5M55 45.25L53.49 45.25M55 41L53.49 41M55 32.51L53.49 32.51M55 28.26L53.49 28.26M55 24.01L53.49 24.01" fill="none" stroke="#6a6a6e" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 79.25L51.21 79.25M55 58L51.21 58M55 36.75L51.21 36.75" fill="none" stroke="#a8a8ac" stroke-width="1" stroke-linejoin="round"/>
+<text x="34.6" y="83.45" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">−5</text>
+<text x="41.8" y="62.2" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">0</text>
+<text x="41.8" y="40.95" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">5</text>
+<path d="M55 92L195 92" fill="none" stroke="#a8a8ac" stroke-width="1" stroke-linejoin="round"/>
+<path d="M198.75 92L192 94.55L193.8 92L192 89.45Z" fill-rule="evenodd" fill="#a8a8ac" fill-opacity="1"/>
+<path d="M55 92L55 94.89M66.17 92L66.17 94.89M88.5 92L88.5 94.89M99.67 92L99.67 94.89M110.83 92L110.83 94.89M133.17 92L133.17 94.89M144.33 92L144.33 94.89M155.5 92L155.5 94.89M177.83 92L177.83 94.89M189 92L189 94.89" fill="none" stroke="#6a6a6e" stroke-width="1" stroke-linejoin="round"/>
+<path d="M77.33 92L77.33 96.8M122 92L122 96.8M166.67 92L166.67 96.8" fill="none" stroke="#a8a8ac" stroke-width="1" stroke-linejoin="round"/>
+<text x="140.55" y="109.3" font-size="12" textLength="58.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">Voltage, V</text>
+<text x="70.13" y="109.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">−2</text>
+<text x="118.4" y="109.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">0</text>
+<text x="64" y="14.24" font-size="12" textLength="67.92" lengthAdjust="spacingAndGlyphs" fill="#d4d4d6">Current, mA</text>
+<g clip-path="url(#p0)">
+<path d="M55 65.2L57.23 69.79L59.47 73.94L61.7 77.61L63.93 80.78L66.17 83.43L68.4 85.55L70.63 87.15L72.87 88.23L75.1 88.81L77.33 88.91L79.57 88.56L81.8 87.79L84.03 86.65L86.27 85.18L88.5 83.43L90.73 81.45L92.97 79.29L95.2 77.01L97.43 74.66L99.67 72.3L101.9 69.98L104.13 67.75L106.37 65.66L108.6 63.76L110.83 62.07L113.07 60.65L115.3 59.51L117.53 58.68L119.77 58.17L122 58L124.23 57.83L126.47 57.32L128.7 56.49L130.93 55.35L133.17 53.93L135.4 52.24L137.63 50.34L139.87 48.25L142.1 46.02L144.33 43.7L146.57 41.34L148.8 38.99L151.03 36.71L153.27 34.55L155.5 32.57L157.73 30.82L159.97 29.35L162.2 28.21L164.43 27.44L166.67 27.09L168.9 27.19L171.13 27.77L173.37 28.85L175.6 30.45L177.83 32.57L180.07 35.22L182.3 38.39L184.53 42.06L186.77 46.21L189 50.8" fill="none" stroke="#b494ed" stroke-width="1.5" stroke-linejoin="round"/>
+</g>
+<text x="97.89" y="53.35" font-size="12" textLength="30.36" lengthAdjust="spacingAndGlyphs" fill="#b494ed" stroke="#0f0f10" stroke-width="3" stroke-linejoin="round" paint-order="stroke">diode</text>
+</svg>

@@ -378,7 +378,7 @@ pub struct Room<'a> {
     pub slots: &'a mut Slots,
     /// The slots taken before any label of this line: labels fade as they near them.
     pub hard: usize,
-    /// [LABEL_FADE_PX] or the input's.
+    /// [`crate::fit::LABEL_FADE_PX`] or the input's.
     pub fade_px: f64,
 }
 

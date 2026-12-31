@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use ve_chart::{Edge, Form, Part, Place};
 use ve_chart_doc::{Document, FileError, ReadCell, SourceColumn, SourceTable, Sources};
 
 use crate::make;
@@ -106,6 +107,38 @@ fn axes_and_looks_are_changed() {
     ] {
         assert!(svg.contains(part), "{part}");
     }
+}
+
+#[test]
+fn the_line_across_stands_at_zero_when_told_and_a_long_name_is_whole() {
+    let shaft = |line: &str| {
+        let json = format!(
+            r#"{{"chart": 1, "kind": "lines", "input": {{"x": [1, 2, 3], "curves": [{{"y": [-1, 0, 9]}}]}},
+            "axes": [{{"y": {{"title": "Voltage between the two ends of the shunt at the input of the board, averaged over ten runs"{line}}}}}]}}"#
+        );
+        let drawing = make(&json).unwrap().draw().unwrap();
+        let scene = &drawing.scene;
+        assert!(scene.axes().iter().all(|a| !a.is_cut));
+        assert!(!drawing.svg().contains('…'));
+        let Place::Xy { y, .. } = &scene.panes()[0].place else {
+            panic!("a plane at a right angle")
+        };
+        let zero = y.px(0.0).unwrap() as f32;
+        let mut across = scene
+            .shapes()
+            .iter()
+            .filter(|s| s.part == Part::Axis(Edge::Below))
+            .filter_map(|s| match &s.form {
+                Form::Line { points, .. } | Form::Segments { points, .. } => {
+                    Some(scene.points(*points)[0][1])
+                }
+                _ => None,
+            });
+        across.any(|at| (at - zero).abs() < 1.0)
+    };
+    assert!(!shaft(""), "0 is near an end");
+    assert!(shaft(r#", "line_at_zero": true"#));
+    assert!(!shaft(r#", "line_at_zero": false"#));
 }
 
 /// An app with one table, `runs/iv`, which notes the columns that are read.

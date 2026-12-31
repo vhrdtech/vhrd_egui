@@ -126,7 +126,7 @@ Cargo workspace, edition 2024, one shared version (`[workspace.package]`).
   is to use both: a change must keep its pictures.
 - `ve_chart/` — the core of every chart, no egui, no GPU: `Chart` (`chart.rs`), its data with extremes per level (`data/`),
   scales and planes (`scale.rs`, `place.rs`), `ticks/`, `Layout` (`layout/`), the reduction to pixels (`draw/`), names
-  (`labels.rs`), `Scene` (`scene.rs`), `svg.rs`, `hit.rs`, the part shown (`view.rs`), the way from mark to mark (`walk.rs`), the checker (`check.rs`). Floats only through `math.rs` (libm).
+  (`labels.rs`), the axes (`layout/axes.rs`: lines, arrows, names, on `ve_ruler`; the pointer's tag in `layout/tag.rs`), `Scene` (`scene.rs`), `svg.rs`, `hit.rs`, the part shown (`view.rs`), the way from mark to mark (`walk.rs`), the checker (`check.rs`). Floats only through `math.rs` (libm).
   `ve_chart_benchmarks/` times 10 million points and checks that a warm frame allocates nothing.
   The Touchstone reader of `ve_chart_kinds` has the fuzz target `touchstone`.
 - `ve_chart_doc/` — a chart as a JSON document (`document.rs`): the values as written (`tree.rs`), fields with their

@@ -246,7 +246,7 @@ pub fn check_palette(palette: &Palette) -> Vec<Fault> {
         .clone()
         .chain(roles)
         .map(|r| (Ink::Role(r), LINE_CONTRAST));
-    for (ink, least) in lines.chain([(Ink::Text, TEXT_CONTRAST)]) {
+    for (ink, least) in lines.chain([(Ink::Axis, LINE_CONTRAST), (Ink::Text, TEXT_CONTRAST)]) {
         let contrast = contrast(palette.of(ink), palette.ground);
         if contrast < least {
             faults.push(Fault::Faint { ink, contrast });
@@ -288,7 +288,7 @@ fn numbers(chart: &Chart, scene: &Scene, faults: &mut Vec<Fault>) {
                     .filter(move |s| is_it(&s))
                     .map(|(_, t)| scene.text(t.run))
             };
-            let title = of(Part::Title(edge)).next();
+            let title = of(Part::Title(edge)).last();
             let all: Vec<&str> = of(Part::Number(edge)).collect();
             if all.is_empty() && title.is_none() {
                 continue;
@@ -303,8 +303,10 @@ fn numbers(chart: &Chart, scene: &Scene, faults: &mut Vec<Fault>) {
                     count: all.len(),
                 });
             }
+            // under a row that says the day, a time of day is there every day
+            let has_groups = of(Part::Group(edge)).next().is_some();
             for (i, text) in all.iter().enumerate() {
-                if all[..i].contains(text) {
+                if !has_groups && all[..i].contains(text) {
                     let text = (*text).to_owned();
                     faults.push(Fault::SameNumber { pane, edge, text });
                 }

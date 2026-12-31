@@ -1,14 +1,15 @@
 //! From a chart to a scene: ranges, room for the numbers, panes, grids, marks, and names that make room.
 
+mod axes;
 mod notes;
 pub(crate) mod range;
 mod round;
+mod tag;
 
+pub use axes::{AxisPart, AxisPlace, NameFit, NameRoom};
 pub(crate) use range::{ACROSS, RIGHT, UP, axis_of};
 
-use crate::chart::{
-    Axis, AxisOf, Chart, ChartError, Dash, Flow, Layer, Mark, Pane, Plane, Role, Xy,
-};
+use crate::chart::{Axis, AxisOf, Chart, ChartError, Flow, Layer, Mark, Pane, Plane, Role, Xy};
 use crate::draw::{Anchors, Ground, Pen};
 use crate::labels::{Taken, Wanted, place};
 use crate::place::{Place, Rect};
@@ -19,6 +20,7 @@ use crate::ticks::time::write_duration;
 use crate::ticks::{Along, Line, Room, Ticks, Weight};
 use crate::unit::write_alone;
 use crate::view::View;
+use axes::{Crossed, NameRows, bands, is_at_zero};
 use range::{Need, owner, xy_of};
 
 /// The least height and width of a pane, in points.
@@ -49,6 +51,10 @@ pub struct Canvas<'a> {
     pub words: &'a Words,
     /// Which part of the chart is shown.
     pub view: &'a View,
+    /// What happens to the name of an axis that is longer than its room.
+    pub name_fit: NameFit,
+    /// Room beside the names of the axes that the caller wants for itself.
+    pub name_room: NameRoom,
 }
 
 impl<'a> Canvas<'a> {
@@ -61,6 +67,8 @@ impl<'a> Canvas<'a> {
             measure: &PlainFont,
             words,
             view: View::WHOLE,
+            name_fit: NameFit::default(),
+            name_room: NameRoom::default(),
         }
     }
 }
@@ -88,6 +96,11 @@ struct State {
     spans: [Option<Span>; 3],
     whole: [Option<Span>; 3],
     has_heat: bool,
+    /// How wide the bar of the colours is with its numbers.
+    bar: f32,
+    /// Whether the line up stands at the 0 of the axis across, and the line across at that of the axis up.
+    at_zero: [bool; 2],
+    names: NameRows,
 }
 
 /// Lays charts out. Kept from frame to frame, it allocates nothing once warm, and the panes keep their places while the
@@ -103,6 +116,7 @@ pub struct Layout {
     beyond: Vec<(usize, [f32; 2])>,
     text: String,
     font: f32,
+    size: [f32; 2],
     /// The height of the notes at the foot.
     foot: f32,
     has_fine: bool,
@@ -154,6 +168,13 @@ impl Layout {
             self.states.resize_with(chart.panes.len(), State::default);
             self.font = canvas.font;
         }
+        if self.size != canvas.size {
+            // other names fit another size
+            self.states
+                .iter_mut()
+                .for_each(|s| s.names = NameRows::default());
+            self.size = canvas.size;
+        }
         self.has_fine = canvas.view.fine_lines.unwrap_or(chart.fine_lines);
         self.ranges(chart, canvas.view)?;
         self.foot = self.notes(chart, canvas);
@@ -162,7 +183,8 @@ impl Layout {
         for _ in 0..TURNS {
             self.areas(chart, canvas)?;
             self.places(chart, canvas)?;
-            if !self.grow_gutters(chart, canvas) {
+            let has_grown = self.grow_gutters(chart, canvas);
+            if !self.grow_names(chart, canvas) && !has_grown {
                 break;
             }
         }
@@ -210,6 +232,16 @@ impl Layout {
             }
             state.spans = [0, 1, 2].map(|i| parts[i].or(state.whole[i]));
             state.has_heat = heat_of(pane).is_some();
+            state.at_zero = [ACROSS, UP].map(|i| {
+                let spans = [state.spans[i], state.whole[i]];
+                let is_it = |a| is_at_zero(a, i, spans, state.at_zero[i]);
+                // cells would lie over it
+                let is_covered = pane
+                    .layers
+                    .iter()
+                    .any(|l| matches!(l.mark, Mark::Cells { .. }));
+                !is_covered && axis_of(chart, at, i).is_some_and(is_it)
+            });
             let kind = [
                 xy_of(chart, at).is_some(),
                 state.spans[RIGHT].is_some(),
@@ -225,9 +257,8 @@ impl Layout {
 
     /// Where each pane is, by its share of what the gutters and bands leave.
     fn areas(&mut self, chart: &Chart, canvas: &Canvas<'_>) -> Result<(), ChartError> {
-        let row = row(canvas);
         for (at, state) in self.states.iter_mut().enumerate() {
-            state.bands = bands(chart, at, row);
+            state.bands = bands(chart, at, state, canvas);
         }
         let size = [canvas.size[0], canvas.size[1] - self.foot];
         let states = &mut self.states;
@@ -343,7 +374,6 @@ impl Layout {
     fn grow_gutters(&mut self, chart: &Chart, canvas: &Canvas<'_>) -> bool {
         let mut has_grown = false;
         let half = canvas.font / 2.0;
-        let long = canvas.measure.width(LONG_NUMBER, canvas.font);
         for (at, state) in self.states.iter_mut().enumerate() {
             let PaneArea { rect, place } = self.scene.panes[at].clone();
             let up = Room {
@@ -358,9 +388,14 @@ impl Layout {
             let over = state
                 .gutters
                 .map(|g| (g + PANE_GAP / 2.0).min(canvas.font * 3.0));
-            let across = Room {
+            let ends = [rect.min[0], rect.max[0]];
+            let across = |row: Edge| Room {
                 along: Along::Across,
-                within: [rect.min[0] - over[0], rect.max[0] + over[1]],
+                within: axes::within(
+                    [ends[0] - over[0], ends[1] + over[1]],
+                    ends,
+                    axes::passed(chart, at, &place, row),
+                ),
                 ..up
             };
             let mut need = [0.0f32; 2];
@@ -373,39 +408,49 @@ impl Layout {
                 let [Some(ax), Some(ay), ar] = axes else {
                     continue;
                 };
-                state.ticks[X].update(&Line::named(x, ax), &ax.unit, &across);
+                state.ticks[X].update(&Line::named(x, ax), &ax.unit, &across(Edge::Below));
                 state.ticks[Y].update(&Line::named(y, ay), &ay.unit, &up);
                 if let Some((second, line)) = ax
                     .second
                     .as_ref()
                     .and_then(|s| Some((s, Line::second(x, s.relation)?)))
                 {
-                    state.ticks[ABOVE].update(&line, &second.unit, &across);
+                    state.ticks[ABOVE].update(&line, &second.unit, &across(Edge::Above));
                 } else {
                     state.ticks[ABOVE].clear();
-                }
-                if has_numbers(chart, at, UP) {
-                    need[0] = widest(&state.ticks[Y]).max(long) + NUMBER_GAP;
                 }
                 match (right, ar, second_up(chart, at, y)) {
                     (Some(right), Some(axis), _) => {
                         state.ticks[FAR_SIDE].update(&Line::named(right, axis), &axis.unit, &up);
-                        need[1] = widest(&state.ticks[FAR_SIDE]).max(long) + NUMBER_GAP;
                     }
                     (_, _, Some((second, line))) => {
                         state.ticks[FAR_SIDE].update(&line, &second.unit, &up);
-                        need[1] = widest(&state.ticks[FAR_SIDE]).max(long) + NUMBER_GAP;
                     }
                     _ => state.ticks[FAR_SIDE].clear(),
                 }
+                let crossed = Crossed::of(chart, at, state, (&rect, &place));
+                let has_side = [
+                    has_numbers(chart, at, UP),
+                    right.is_some() || second_up(chart, at, y).is_some(),
+                ];
+                for (i, ticks) in [Y, FAR_SIDE].into_iter().enumerate() {
+                    need[i] = if has_side[i] {
+                        axes::gutter(&state.ticks[ticks], canvas, crossed.at(i))
+                    } else if crossed.at(i).is_empty() {
+                        0.0
+                    } else {
+                        axes::head_room(canvas)
+                    };
+                }
             }
             let ends = [f64::from(rect.max[1]), f64::from(rect.min[1])];
+            state.bar = 0.0;
             if let Some((heat, span)) = heat_of(&chart.panes[at])
                 && let Some(colours) = Placed::new(heat.scale, span, ends)
             {
                 state.ticks[COLOURS].update(&Line::named(&colours, heat), &heat.unit, &up);
-                need[1] +=
-                    NUMBER_GAP * 2.0 + BAR + widest(&state.ticks[COLOURS]).max(long) + NUMBER_GAP;
+                state.bar = BAR + axes::gutter(&state.ticks[COLOURS], canvas, &[]);
+                need[1] = need[1].max(axes::bar_gap(canvas) - NUMBER_GAP) + NUMBER_GAP + state.bar;
             }
             for (gutter, need) in state.gutters.iter_mut().zip(need) {
                 if need > *gutter {
@@ -414,6 +459,22 @@ impl Layout {
                     has_grown = true;
                 }
             }
+        }
+        has_grown
+    }
+
+    /// The lines that long names take in print, and whether they need more than there are.
+    fn grow_names(&mut self, chart: &Chart, canvas: &Canvas<'_>) -> bool {
+        let mut has_grown = false;
+        for (at, state) in self.states.iter_mut().enumerate() {
+            let PaneArea { rect, place } = &self.scene.panes[at];
+            let names = axes::name_rows(chart, at, state, (rect, place), (canvas, &mut self.text));
+            let more = NameRows {
+                above: names.above.max(state.names.above),
+                below: names.below.max(state.names.below),
+            };
+            has_grown |= more != state.names;
+            state.names = more;
         }
         has_grown
     }
@@ -431,9 +492,9 @@ impl Layout {
             has_fine: self.has_fine,
         };
         match (&chart.panes[at].plane, &place) {
-            (Plane::Xy(_), Place::Xy { y, .. }) => {
+            (Plane::Xy(_), Place::Xy { .. }) => {
                 sheet.folds(chart, &place, &rect);
-                sheet.xy(chart, state, &rect, second_up(chart, at, y).is_some());
+                sheet.xy(chart, state, (&rect, &place));
             }
             (Plane::Smith(smith), Place::Smith { center, radius }) => {
                 sheet.smith_grid(smith, *center, *radius);
@@ -461,9 +522,10 @@ impl Layout {
             }
             _ => {}
         }
-        if let Some((heat, _)) = heat_of(&chart.panes[at]) {
-            sheet.colours(state, &rect, &heat.title);
+        if state.has_heat {
+            sheet.colours(state, &rect);
         }
+        sheet.top_names(chart, state, (&rect, &place));
     }
 
     fn marks(&mut self, chart: &Chart, canvas: &Canvas<'_>) {
@@ -751,49 +813,19 @@ fn has_numbers(chart: &Chart, at: usize, i: usize) -> bool {
     }
 }
 
-/// The room over and under a pane for its titles and numbers.
-fn bands(chart: &Chart, at: usize, row: f32) -> [f32; 2] {
-    let Some(xy) = xy_of(chart, at) else {
-        let has_title = heat_of(&chart.panes[at]).is_some();
-        return [if has_title { row } else { 0.0 }, 0.0];
-    };
-    let titled = |axis: Option<&crate::Axis>| {
-        axis.is_some_and(|a| {
-            !a.title.is_empty()
-                || !a.unit.symbol().is_empty()
-                || !matches!(a.scale, Scale::Linear | Scale::Log | Scale::Names)
-        })
-    };
-    let (x, y) = (axis_of(chart, at, ACROSS), axis_of(chart, at, UP));
-    let has_second = x.is_some_and(|x| x.second.is_some()) && has_first(chart, at);
-    let is_titled =
-        titled(y) || titled(xy.right.as_ref()) || has_second || heat_of(&chart.panes[at]).is_some();
-    let rows = f32::from(u8::from(is_titled)) + f32::from(u8::from(has_second));
-    let below = if has_numbers(chart, at, ACROSS) {
-        // a unit without prefixes may give a power of ten to the title, so its row is always kept
-        2.0 * row + NUMBER_DROP
-    } else {
-        0.0
-    };
-    let drop = if has_second { NUMBER_DROP } else { 0.0 };
-    [rows * row + drop, below]
-}
-
 /// Whether the second axis across stands at this pane: over the first of those that share it.
 fn has_first(chart: &Chart, at: usize) -> bool {
     chart.flow == Flow::Across || xy_of(chart, at).is_some_and(|xy| xy.x != AxisOf::Before)
 }
 
-fn row(canvas: &Canvas<'_>) -> f32 {
-    canvas.font * 1.35
+/// The second axis across that this pane shows over it.
+fn second_across(chart: &Chart, at: usize) -> Option<&crate::Second> {
+    let second = axis_of(chart, at, ACROSS)?.second.as_ref();
+    second.filter(|_| has_first(chart, at))
 }
 
-fn widest(ticks: &Ticks) -> f32 {
-    ticks
-        .list()
-        .iter()
-        .map(|t| ticks.width(t))
-        .fold(0.0, f32::max)
+fn row(canvas: &Canvas<'_>) -> f32 {
+    canvas.font * 1.35
 }
 
 impl Sheet<'_> {
@@ -976,136 +1008,5 @@ impl Sheet<'_> {
             &wanted,
             places,
         );
-    }
-
-    fn xy(&mut self, chart: &Chart, state: &State, rect: &Rect, is_second_up: bool) {
-        let at = self.pane;
-        let ticks = &state.ticks;
-        // an axis without a number leaves the lines to the one at the right
-        let is_bare = ticks[Y].list().is_empty() && state.spans[RIGHT].is_some();
-        let up = if is_bare { FAR_SIDE } else { Y };
-        for weight in [Weight::Fine, Weight::Main, Weight::Zero] {
-            self.lines([Some(&ticks[X]), Some(&ticks[up])], weight, rect);
-        }
-        let ([x0, y0], [x1, y1]) = (rect.min, rect.max);
-        let points = self
-            .scene
-            .add_points([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]);
-        let stroke = Stroke {
-            ink: Ink::Frame,
-            width: 1.0,
-            dash: Dash::Solid,
-        };
-        self.scene
-            .add(at, Part::Frame, Form::Line { points, stroke });
-        let row = self.row();
-        let title_y = state.area.min[1] - state.bands[0] + row / 2.0;
-        if let Some(axis) = axis_of(chart, at, UP) {
-            if has_numbers(chart, at, UP) {
-                self.numbers(&ticks[Y], Edge::Left, rect.min[0] - NUMBER_GAP);
-                self.titled(&axis.title, ticks[Y].unit());
-                self.title(Edge::Left, [rect.min[0], title_y], 0.0);
-            }
-            let right = match &axis.second {
-                Some(second) if is_second_up => Some(second.title.as_str()),
-                _ => axis_of(chart, at, RIGHT).map(|a| a.title.as_str()),
-            };
-            if let Some(title) = right {
-                self.numbers(&ticks[FAR_SIDE], Edge::Right, rect.max[0] + NUMBER_GAP);
-                self.titled(title, ticks[FAR_SIDE].unit());
-                self.title(Edge::Right, [rect.max[0], title_y], 1.0);
-            }
-        }
-        let Some(axis) = axis_of(chart, at, ACROSS) else {
-            return;
-        };
-        if has_numbers(chart, at, ACROSS) {
-            self.numbers(
-                &ticks[X],
-                Edge::Below,
-                rect.max[1] + row * 0.5 + NUMBER_DROP,
-            );
-            self.titled(&axis.title, ticks[X].unit());
-            self.title(
-                Edge::Below,
-                [rect.max[0], rect.max[1] + row * 1.5 + NUMBER_DROP],
-                1.0,
-            );
-        }
-        if let Some(second) = &axis.second
-            && has_first(chart, at)
-        {
-            self.numbers(
-                &ticks[ABOVE],
-                Edge::Above,
-                rect.min[1] - row * 0.5 - NUMBER_DROP,
-            );
-            self.titled(&second.title, ticks[ABOVE].unit());
-            // beside the title of an axis at the right there is only the middle
-            let is_right_free = state.spans[RIGHT].is_none() && !is_second_up && !state.has_heat;
-            let (x, share) = if is_right_free {
-                (rect.max[0], 1.0)
-            } else {
-                (rect.middle()[0], 0.5)
-            };
-            self.title(Edge::Above, [x, title_y], share);
-        }
-    }
-
-    /// The numbers of an axis on a line at `level`: right of it, left of it, or centred on it.
-    fn numbers(&mut self, ticks: &Ticks, edge: Edge, level: f32) {
-        let size = self.canvas.font;
-        for tick in ticks.list() {
-            let Some(text) = ticks.number(tick) else {
-                continue;
-            };
-            let (width, along) = (ticks.width(tick), ticks.middle(tick));
-            let at = match edge {
-                Edge::Left => [level - width / 2.0, along],
-                Edge::Right => [level + width / 2.0, along],
-                _ => [along, level],
-            };
-            self.text.clear();
-            self.text.push_str(text);
-            self.put(Part::Number(edge), at, size, width);
-        }
-    }
-
-    /// The bar of the colours at the right, with its numbers.
-    fn colours(&mut self, state: &State, rect: &Rect, title: &str) {
-        let ticks = &state.ticks[COLOURS];
-        let numbers = widest(ticks).max(self.canvas.measure.width(LONG_NUMBER, self.canvas.font))
-            + NUMBER_GAP;
-        let left = if state.kind[0] {
-            state.area.max[0] + state.gutters[1] - numbers - BAR
-        } else {
-            state.area.max[0] + NUMBER_GAP * 2.0
-        };
-        let from = self.scene.bytes.len() as u32;
-        self.scene.bytes.extend((1..=255u8).rev());
-        let bytes = crate::scene::Run {
-            from,
-            to: from + 255,
-        };
-        let bar = Rect {
-            min: [left, rect.min[1]],
-            max: [left + BAR, rect.max[1]],
-        };
-        let size = [1, 255];
-        self.scene.add(
-            self.pane,
-            Part::Frame,
-            Form::Raster {
-                rect: bar,
-                size,
-                bytes,
-            },
-        );
-        self.numbers(ticks, Edge::Right, left + BAR + NUMBER_GAP);
-        self.titled(title, ticks.unit());
-        let y = state.area.min[1] - state.bands[0] + self.row() / 2.0;
-        // a number at the very top is in the way, but not over the bar
-        let ends = [state.area.max[0] + state.gutters[1], left + BAR];
-        self.title_in(Edge::Right, ends.map(|x| [x, y]), 1.0);
     }
 }

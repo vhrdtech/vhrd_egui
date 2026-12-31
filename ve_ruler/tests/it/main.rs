@@ -1,13 +1,13 @@
 //! A ruler as a timeline lays it out: levels, ticks, labels and the tag.
 
-use ve_ruler::comb::{Run, Steps, Tick, comb};
+use ve_ruler::comb::{Lengths, Run, Steps, Tick, comb};
 use ve_ruler::date::{civil_from_days, days_from_civil};
 use ve_ruler::fit::{LABEL_FADE_PX, label_alpha};
 use ve_ruler::labels::{
     Label, LabelSpec, Labelled, Room, Slots, WallSpec, label_level, place, place_edge,
 };
 use ve_ruler::ladder::{chain, ladder, levels, nests, tick_len};
-use ve_ruler::tag::{beside, digits, past_lead, shape, wrap};
+use ve_ruler::tag::{beside, digits, last_place, past_lead, shape, wrap};
 use ve_ruler::text::{WallShape, fmt_wall, fmt_wall_exact};
 use ve_ruler::{Grid, Instant, LabelFit, Orientation, Rung};
 
@@ -355,4 +355,38 @@ fn a_tag_is_as_exact_as_a_point_and_stays_on_the_ruler() {
     let fits = |l: &str| l.chars().count() <= 6;
     assert_eq!(wrap("12:03 14.452", &fits, true), "12:03\n14.452");
     assert_eq!(past_lead("~2026 12:03", "2026 ").as_deref(), Some("~12:03"));
+}
+
+#[test]
+fn a_tick_is_as_long_as_its_coarsest_level() {
+    let lengths = Lengths::new(4.0)
+        .with(5, 20.0)
+        .and_then(|l| l.with(10, 40.0))
+        .expect("nested");
+    let at = |index| lengths.at(lengths.phase(index));
+    assert_eq!(
+        [3, -5, 20, 0].map(at),
+        [4.0, 20.0, 40.0, 40.0].map(tick_len)
+    );
+    assert_eq!(lengths.with(15, 60.0), None, "15 is no multiple of 10");
+    assert_eq!(lengths.with(10, 60.0), None);
+}
+
+#[test]
+fn a_value_is_as_exact_as_its_point() {
+    assert_eq!([0.02, 0.1, 1.0, 37.0].map(last_place), [-2, -1, 0, 1]);
+    let g = Grid::of_rate(1_000_000_000_000, 1).expect("grid");
+    for k in 0..4_000 {
+        let s = 10f64.powf(-13.0 + f64::from(k) / 250.0);
+        let by_step = (0..12)
+            .find(|d| 0.1f64.powi(*d) <= s * (1.0 + 1e-9))
+            .unwrap_or(12);
+        assert_eq!(digits(s, &g), by_step.cast_unsigned(), "{s}");
+    }
+}
+
+#[test]
+fn whole_seconds_are_a_grid() {
+    assert_eq!(Grid::of_rate(1, 1), Some(Grid::SECONDS));
+    assert!(nests(Rung::Months(3), Rung::Months(6)) && !nests(Rung::Years(2), Rung::Years(5)));
 }

@@ -1,8 +1,9 @@
 //! The ticks of an axis: round values, main ones with a number and fine ones between, as many as the length has room
 //! for.
 //!
-//! The rules are the timeline's: a line appears from some points apart, every main line is a step of the fine ones, and
-//! a number has room or is not written.
+//! Every main line is a step of the fine ones, and a number has room or is not written. The numbers step by 1, 2 and 5, so
+//! that a short axis has more than one; the ticks of the ruler between the lines are those of a timeline ([`ve_ruler`]):
+//! 1, 5 and 10, or the seconds, minutes and hours of a clock.
 
 pub(crate) mod calendar;
 mod even;
@@ -12,6 +13,9 @@ mod uneven;
 
 #[cfg(test)]
 mod tests;
+
+use ve_ruler::comb::Lengths;
+use ve_ruler::ladder::{APPEAR_PX, TICK_LEN_MAX, tick_len};
 
 use crate::math::decimal;
 use crate::scale::{AngleUnit, DecibelOf, Placed, Scale, TimeOrigin};
@@ -32,6 +36,8 @@ const GAP_UP: f32 = 2.0;
 const LENGTH_MIN: f64 = 12.0;
 /// The most ticks of an axis, whatever its length.
 const TICKS_MAX: usize = 2_000;
+/// The most ticks of the ruler between those with a line, whatever its length.
+const NOTCHES_MAX: u32 = 6_000;
 
 /// How much a line of the grid stands out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +63,39 @@ pub struct Tick {
     shown: f64,
     /// Its number in the ticks' texts.
     label: Option<Label>,
+}
+
+/// A tick of the ruler at an axis: at every line of the grid, and finer ones between.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Notch {
+    /// Where it is along the axis, in points.
+    pub at: f32,
+    /// How long it is by [`tick_len`], up to [`TICK_LEN_MAX`].
+    pub len: f32,
+}
+
+/// What the numbers of a stretch have in common, for a row under them: the day of times of day.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Group {
+    /// Where the stretch is along the axis, in points, rising.
+    pub ends: [f32; 2],
+    /// Whether the stretch starts within the axis, not before it.
+    pub has_start: bool,
+    label: Label,
+}
+
+/// The finest even step that the list has, for the ruler's finer ones.
+#[derive(Clone, Copy, Debug)]
+struct Finest {
+    step: even::Step,
+    /// Whether the ruler counts seconds, minutes and hours, not decades.
+    is_time: bool,
+    /// How much of the shown number is in a point.
+    per_px: f64,
+    /// The least step that says something.
+    least: f64,
+    /// Where the steps count from, in the shown number.
+    zero: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -227,6 +266,9 @@ pub struct Ticks {
     texts: String,
     unit: String,
     numbers: Numbers,
+    notches: Vec<Notch>,
+    groups: Vec<Group>,
+    finest: Option<Finest>,
 }
 
 impl Ticks {
@@ -248,6 +290,33 @@ impl Ticks {
         self.texts.get(label.from as usize..label.to as usize)
     }
 
+    /// The ticks of the ruler, in no order. They are there whether or not the fine lines are.
+    pub fn notches(&self) -> &[Notch] {
+        &self.notches
+    }
+
+    /// The second row of numbers, for an axis of dates across; empty for any other.
+    pub fn groups(&self) -> &[Group] {
+        &self.groups
+    }
+
+    /// The text of `group`.
+    pub fn group(&self, group: &Group) -> &str {
+        let label = group.label;
+        let text = self.texts.get(label.from as usize..label.to as usize);
+        text.unwrap_or_default()
+    }
+
+    /// Where the text of `group` is along the axis: its middle and its width.
+    pub fn group_at(&self, group: &Group) -> [f32; 2] {
+        [group.label.at, group.label.width]
+    }
+
+    /// How the numbers are written.
+    pub(crate) fn numbers(&self) -> Numbers {
+        self.numbers
+    }
+
     /// Where the middle of the number of `tick` is along the axis: at the tick, but for one that would leave its room.
     pub(crate) fn middle(&self, tick: &Tick) -> f32 {
         let Some(label) = tick.label else {
@@ -261,6 +330,9 @@ impl Ticks {
         self.list.clear();
         self.texts.clear();
         self.unit.clear();
+        self.notches.clear();
+        self.groups.clear();
+        self.finest = None;
     }
 
     /// The width of the number of `tick`, in points.
@@ -282,6 +354,7 @@ impl Ticks {
         }
         if !line.names.is_empty() {
             self.named(line, room);
+            self.notch(line);
             if !room.fine {
                 self.list.retain(|t| t.weight != Weight::Fine);
             }
@@ -319,8 +392,80 @@ impl Ticks {
                 break;
             }
         }
+        self.notch(line);
         if !room.fine {
             self.list.retain(|t| t.weight != Weight::Fine);
+        }
+    }
+
+    /// Makes the ruler's ticks: one at each line, as long as its nearest neighbour of its weight is far, and finer ones
+    /// where steps are even.
+    fn notch(&mut self, line: &Line<'_>) {
+        let is_main = |t: &Tick| t.weight != Weight::Fine;
+        let mut last: [Option<usize>; 2] = [None; 2];
+        self.notches.clear();
+        for (i, tick) in self.list.iter().enumerate() {
+            self.notches.push(Notch {
+                at: tick.at,
+                len: TICK_LEN_MAX as f32,
+            });
+            // a main line has the main ones as its neighbours, a fine one all of them
+            for (rank, last) in last.iter_mut().enumerate() {
+                if rank == 1 && !is_main(tick) {
+                    continue;
+                }
+                if let Some(before) = *last {
+                    let len = tick_len(f64::from((tick.at - self.list[before].at).abs())) as f32;
+                    for k in [before, i] {
+                        if usize::from(is_main(&self.list[k])) == rank {
+                            self.notches[k].len = self.notches[k].len.min(len);
+                        }
+                    }
+                }
+                *last = Some(i);
+            }
+        }
+        self.finer(line);
+    }
+
+    /// The ticks between the lines of even steps.
+    fn finer(&mut self, line: &Line<'_>) {
+        let Some(finest) = self.finest else { return };
+        let Finest { step, zero, .. } = finest;
+        let apart = (APPEAR_PX * finest.per_px).max(finest.least);
+        let mut steps = even::ruler_steps(finest.is_time, step, apart);
+        let Some((small, parts)) = steps.next() else {
+            return;
+        };
+        let mut lengths = Lengths::new(small.value() / finest.per_px);
+        for (coarser, _) in steps {
+            let every = coarser.parts(small).map(|n| n as u64);
+            let spacing = coarser.value() / finest.per_px;
+            lengths = every
+                .and_then(|n| lengths.with(n, spacing))
+                .unwrap_or(lengths);
+        }
+        let scale = line.scale();
+        for ends in (0..).map_while(|i| line.stretch(i)) {
+            let [lo, hi] = ends.map(|v| even::shown(scale, v) + zero);
+            let first = (lo / small.value() - 1e-9).ceil();
+            let last = (hi / small.value() + 1e-9).floor();
+            for k in 0..NOTCHES_MAX {
+                let n = first + f64::from(k);
+                if n > last {
+                    break;
+                }
+                if n.rem_euclid(parts) == 0.0 {
+                    continue;
+                }
+                let value = even::value(scale, small.times(n) - zero);
+                if let Some(px) = line.px(value) {
+                    self.notches.push(Notch {
+                        at: px as f32,
+                        len: lengths.at(lengths.phase(n as i128)) as f32,
+                    });
+                }
+            }
         }
     }
 

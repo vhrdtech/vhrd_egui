@@ -1,28 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="480" height="260" viewBox="0 0 480 260" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img">
 <title>edge_why</title>
 <defs>
-<clipPath id="p0"><rect x="55" y="23" width="418" height="192"/></clipPath>
+<clipPath id="p0"><rect x="55" y="24" width="410" height="208"/></clipPath>
 <pattern id="nr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#76767a" fill="none"/></pattern>
 <pattern id="nt" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M0 0L6 6" stroke="#76767a" fill="none"/></pattern>
 <pattern id="lo" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 3H2" stroke="#76767a" fill="none"/></pattern>
 </defs>
 <rect width="480" height="260" fill="#ffffff"/>
-<path d="M75.9 23L75.9 215M96.8 23L96.8 215M117.7 23L117.7 215M159.5 23L159.5 215M180.4 23L180.4 215M201.3 23L201.3 215M243.1 23L243.1 215M264 23L264 215M284.9 23L284.9 215M326.7 23L326.7 215M347.6 23L347.6 215M368.5 23L368.5 215M410.3 23L410.3 215M431.2 23L431.2 215M452.1 23L452.1 215M55 205.4L473 205.4M55 195.8L473 195.8M55 186.2L473 186.2M55 176.6L473 176.6M55 157.4L473 157.4M55 147.8L473 147.8M55 138.2L473 138.2M55 128.6L473 128.6M55 109.4L473 109.4M55 99.8L473 99.8M55 90.2L473 90.2M55 80.6L473 80.6M55 61.4L473 61.4M55 51.8L473 51.8M55 42.2L473 42.2M55 32.6L473 32.6" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
-<path d="M138.6 23L138.6 215M222.2 23L222.2 215M305.8 23L305.8 215M389.4 23L389.4 215M473 23L473 215M55 215L473 215M55 167L473 167M55 71L473 71M55 23L473 23" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
-<path d="M55 23L55 215M55 119L473 119" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
-<path d="M55 23L473 23L473 215L55 215L55 23" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
-<text x="23.92" y="219.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−1.0</text>
-<text x="23.92" y="171.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−0.5</text>
-<text x="31.12" y="123.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.0</text>
-<text x="31.12" y="75.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.5</text>
-<text x="31.12" y="27.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.0</text>
-<text x="55" y="19.1" font-size="12" textLength="140.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Change of the period, ms</text>
-<text x="51.4" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
-<text x="135" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2</text>
-<text x="218.6" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">4</text>
-<text x="302.2" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">6</text>
-<text x="385.8" y="232.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">8</text>
-<text x="464.6" y="232.3" font-size="12" textLength="14.4" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">10</text>
-<text x="430.16" y="248.5" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Time, s</text>
-<text x="162.42" y="111.68" font-size="12" textLength="203.16" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0 pairs of periods, at least 2 needed</text>
+<path d="M75.5 24L75.5 232M96 24L96 232M116.5 24L116.5 232M157.5 24L157.5 232M178 24L178 232M198.5 24L198.5 232M239.5 24L239.5 232M260 24L260 232M280.5 24L280.5 232M321.5 24L321.5 232M342 24L342 232M362.5 24L362.5 232M403.5 24L403.5 232M424 24L424 232M444.5 24L444.5 232M55 221.6L465 221.6M55 211.2L465 211.2M55 200.8L465 200.8M55 190.4L465 190.4M55 169.6L465 169.6M55 159.2L465 159.2M55 148.8L465 148.8M55 138.4L465 138.4M55 117.6L465 117.6M55 107.2L465 107.2M55 96.8L465 96.8M55 86.4L465 86.4M55 65.6L465 65.6M55 55.2L465 55.2M55 44.8L465 44.8M55 34.4L465 34.4" fill="none" stroke="#e8e8ea" stroke-width="1" stroke-linejoin="round"/>
+<path d="M137 24L137 232M219 24L219 232M301 24L301 232M383 24L383 232M465 24L465 232M55 232L465 232M55 180L465 180M55 76L465 76M55 24L465 24" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 24L55 232M55 128L465 128" fill="none" stroke="#a0a0a4" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 24L465 24M465 24L465 232M55 232L465 232" fill="none" stroke="#d4d4d6" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 232L55 16" fill="none" stroke="#0f0f10" stroke-width="1.25" stroke-linejoin="round"/>
+<path d="M55 11L58.4 20L55 17.6L51.6 20Z" fill-rule="evenodd" fill="#0f0f10" fill-opacity="1"/>
+<path d="M55 221.6L52.2 221.6M55 211.2L52.2 211.2M55 200.8L52.2 200.8M55 190.4L52.2 190.4M55 169.6L52.2 169.6M55 159.2L52.2 159.2M55 148.8L52.2 148.8M55 138.4L52.2 138.4M55 117.6L52.2 117.6M55 107.2L52.2 107.2M55 96.8L52.2 96.8M55 86.4L52.2 86.4M55 65.6L52.2 65.6M55 55.2L52.2 55.2M55 44.8L52.2 44.8M55 34.4L52.2 34.4M55 226.8L53.17 226.8M55 216.4L53.17 216.4M55 206L53.17 206M55 195.6L53.17 195.6M55 185.2L53.17 185.2M55 174.8L53.17 174.8M55 164.4L53.17 164.4M55 154L53.17 154M55 143.6L53.17 143.6M55 133.2L53.17 133.2M55 122.8L53.17 122.8M55 112.4L53.17 112.4M55 102L53.17 102M55 91.6L53.17 91.6M55 81.2L53.17 81.2M55 70.8L53.17 70.8M55 60.4L53.17 60.4M55 50L53.17 50M55 39.6L53.17 39.6M55 29.2L53.17 29.2" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 232L50.2 232M55 180L50.2 180M55 128L50.2 128M55 76L50.2 76M55 24L50.2 24" fill="none" stroke="#0f0f10" stroke-width="1" stroke-linejoin="round"/>
+<text x="23.92" y="236.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−1.0</text>
+<text x="23.92" y="184.2" font-size="12" textLength="25.08" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">−0.5</text>
+<text x="31.12" y="132.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.0</text>
+<text x="31.12" y="80.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0.5</text>
+<text x="31.12" y="28.2" font-size="12" textLength="17.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">1.0</text>
+<path d="M55 128L473 128" fill="none" stroke="#0f0f10" stroke-width="1.25" stroke-linejoin="round"/>
+<path d="M478 128L469 131.4L471.4 128L469 124.6Z" fill-rule="evenodd" fill="#0f0f10" fill-opacity="1"/>
+<path d="M59.1 232L59.1 233.43M63.2 232L63.2 233.43M67.3 232L67.3 233.43M71.4 232L71.4 233.43M79.6 232L79.6 233.43M83.7 232L83.7 233.43M87.8 232L87.8 233.43M91.9 232L91.9 233.43M100.1 232L100.1 233.43M104.2 232L104.2 233.43M108.3 232L108.3 233.43M112.4 232L112.4 233.43M120.6 232L120.6 233.43M124.7 232L124.7 233.43M128.8 232L128.8 233.43M132.9 232L132.9 233.43M141.1 232L141.1 233.43M145.2 232L145.2 233.43M149.3 232L149.3 233.43M153.4 232L153.4 233.43M161.6 232L161.6 233.43M165.7 232L165.7 233.43M169.8 232L169.8 233.43M173.9 232L173.9 233.43M182.1 232L182.1 233.43M186.2 232L186.2 233.43M190.3 232L190.3 233.43M194.4 232L194.4 233.43M202.6 232L202.6 233.43M206.7 232L206.7 233.43M210.8 232L210.8 233.43M214.9 232L214.9 233.43M223.1 232L223.1 233.43M227.2 232L227.2 233.43M231.3 232L231.3 233.43M235.4 232L235.4 233.43M243.6 232L243.6 233.43M247.7 232L247.7 233.43M251.8 232L251.8 233.43M255.9 232L255.9 233.43M264.1 232L264.1 233.43M268.2 232L268.2 233.43M272.3 232L272.3 233.43M276.4 232L276.4 233.43M284.6 232L284.6 233.43M288.7 232L288.7 233.43M292.8 232L292.8 233.43M296.9 232L296.9 233.43M305.1 232L305.1 233.43M309.2 232L309.2 233.43M313.3 232L313.3 233.43M317.4 232L317.4 233.43M325.6 232L325.6 233.43M329.7 232L329.7 233.43M333.8 232L333.8 233.43M337.9 232L337.9 233.43M346.1 232L346.1 233.43M350.2 232L350.2 233.43M354.3 232L354.3 233.43M358.4 232L358.4 233.43M366.6 232L366.6 233.43M370.7 232L370.7 233.43M374.8 232L374.8 233.43M378.9 232L378.9 233.43M387.1 232L387.1 233.43M391.2 232L391.2 233.43M395.3 232L395.3 233.43M399.4 232L399.4 233.43M407.6 232L407.6 233.43M411.7 232L411.7 233.43M415.8 232L415.8 233.43M419.9 232L419.9 233.43M428.1 232L428.1 233.43M432.2 232L432.2 233.43M436.3 232L436.3 233.43M440.4 232L440.4 233.43M448.6 232L448.6 233.43M452.7 232L452.7 233.43M456.8 232L456.8 233.43M460.9 232L460.9 233.43" fill="none" stroke="#8e8e92" stroke-width="1" stroke-linejoin="round"/>
+<path d="M55 232L55 236.8M75.5 232L75.5 235.74M96 232L96 235.74M116.5 232L116.5 235.74M137 232L137 236.8M157.5 232L157.5 235.74M178 232L178 235.74M198.5 232L198.5 235.74M219 232L219 236.8M239.5 232L239.5 235.74M260 232L260 235.74M280.5 232L280.5 235.74M301 232L301 236.8M321.5 232L321.5 235.74M342 232L342 235.74M362.5 232L362.5 235.74M383 232L383 236.8M403.5 232L403.5 235.74M424 232L424 235.74M444.5 232L444.5 235.74M465 232L465 236.8" fill="none" stroke="#0f0f10" stroke-width="1" stroke-linejoin="round"/>
+<text x="435.16" y="249.3" font-size="12" textLength="42.84" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Time, s</text>
+<text x="51.4" y="249.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">0</text>
+<text x="133.4" y="249.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">2</text>
+<text x="215.4" y="249.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">4</text>
+<text x="297.4" y="249.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">6</text>
+<text x="379.4" y="249.3" font-size="12" textLength="7.2" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">8</text>
+<text x="64" y="14.24" font-size="12" textLength="140.88" lengthAdjust="spacingAndGlyphs" fill="#0f0f10">Change of the period, ms</text>
+<text x="158.42" y="120.68" font-size="12" textLength="203.16" lengthAdjust="spacingAndGlyphs" fill="#775403" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">0 pairs of periods, at least 2 needed</text>
 </svg>

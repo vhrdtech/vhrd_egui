@@ -22,14 +22,23 @@ pub fn shape(s_per_px: f64, g: &Grid, calendar: bool) -> WallShape {
     }
 }
 
-/// The decimals of a second that tell two points `s_per_px` seconds apart, as the hover card's time has them, down to
-/// what the clock counts.
+/// The last decimal place that tells two values `per_px` apart: a value read off a point is as exact as the point. `0.02`
+/// gives -2.
+pub fn last_place(per_px: f64) -> i32 {
+    // a point of a round length keeps its digit whichever way its f64 was rounded
+    let e = libm::log10(per_px.max(f64::MIN_POSITIVE) * (1.0 + 1e-9)).floor();
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the decimal exponent of an f64"
+    )]
+    let place = e as i32;
+    place
+}
+
+/// The decimals of a second that tell two points `s_per_px` seconds apart, down to what the clock counts.
 pub fn digits(s_per_px: f64, g: &Grid) -> u32 {
     let most = g.digits().min(EXACT_DIGITS_MAX);
-    // a point of a round length keeps its digit whichever way its f64 was rounded
-    (0..most)
-        .find(|d| 1.0 / crate::exact::pow10(*d) as f64 <= s_per_px * (1.0 + 1e-9))
-        .unwrap_or(most)
+    u32::try_from(-last_place(s_per_px)).unwrap_or(0).min(most)
 }
 
 /// The reach of a tag `2 * half` long at `along`, held to the axis and beside `flag`, the

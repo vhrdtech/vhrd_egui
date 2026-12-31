@@ -29,6 +29,9 @@ let picture = svg(scene, &Palette::PAPER, "Gain of the filter");
 
 - **Ticks**: main lines with a number and fine ones between (`Chart::fine_lines`, on by default), as many as there is
   room for, at least two numbers on every axis, never the same number twice.
+- **Axes**: a line that ends in an arrow where the values grow, its name with the unit at the arrow. Ticks and the two rows
+  of a time axis follow the ladder of `ve_ruler`. Where values go both ways alike, the line across stands at 0
+  (`Axis::line_at_zero`). `Scene::axes` tells where names and numbers are, `Layout::tag` the value at the pointer.
 - **Units**: one prefix for a whole axis, chosen by `exact_units`: 10 kHz, never 0.2e6.
 - **Still panes**: a `Layout` kept from frame to frame never moves a pane because a value changed; the room for numbers
   only grows.

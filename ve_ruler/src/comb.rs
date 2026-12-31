@@ -41,6 +41,52 @@ impl Steps<'_> {
     }
 }
 
+/// The most levels of [Lengths].
+const LEVELS_MAX: usize = 8;
+
+/// How long the ticks of a comb of even steps are: each as long as its coarsest level.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lengths {
+    /// Of how many of the finest steps a step of the level is made, and the length of its ticks; fine to coarse.
+    levels: [(u64, f64); LEVELS_MAX],
+    count: usize,
+}
+
+impl Lengths {
+    /// Ticks of one level, `spacing_px` points apart.
+    pub fn new(spacing_px: f64) -> Self {
+        let mut levels = [(1, 0.0); LEVELS_MAX];
+        levels[0].1 = tick_len(spacing_px);
+        Self { levels, count: 1 }
+    }
+
+    /// With a coarser level of every `every`th tick, `spacing_px` points apart; `None` where its steps are no steps of
+    /// the level before, and for one level too many.
+    pub fn with(mut self, every: u64, spacing_px: f64) -> Option<Self> {
+        let (before, _) = self.levels[self.count - 1];
+        if every <= before || !every.is_multiple_of(before) || self.count == LEVELS_MAX {
+            return None;
+        }
+        self.levels[self.count] = (every, tick_len(spacing_px));
+        self.count += 1;
+        Some(self)
+    }
+
+    /// A number for the tick `index` steps from the ruler's zero, small and never negative, from which [Self::at] counts
+    /// on.
+    pub fn phase(&self, index: i128) -> u64 {
+        let (every, _) = self.levels[self.count - 1];
+        index.rem_euclid(i128::from(every)) as u64
+    }
+
+    /// The length of the tick at `phase`.
+    pub fn at(&self, phase: u64) -> f64 {
+        let mut levels = self.levels[..self.count].iter().rev();
+        let on = levels.find(|(every, _)| phase.is_multiple_of(*every));
+        on.map_or(0.0, |(_, len)| *len)
+    }
+}
+
 /// A tick of a comb.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tick {
@@ -70,42 +116,30 @@ pub fn comb(runs: &[Run], st: &Steps, k: f64, mut out: impl FnMut(Tick)) {
         levels: st.levels.get(..full).unwrap_or(st.levels),
         ..*st
     };
-    // fixed steps, each a whole number of the finest: a tick's coarsest level follows from its index
+    // fixed steps, each a whole number of the finest: a tick's length follows from its index
     let fixed = fine.rung.step_units(g).and_then(|sf| {
-        let mut ratios = Vec::with_capacity(st.levels.len());
-        for l in st.levels {
+        let mut lengths = Lengths::new(fine.spacing_px);
+        for l in &st.levels[1..] {
             let s = l.rung.step_units(g)?;
-            ratios.push((
-                u64::try_from(s / sf).ok().filter(|_| s % sf == 0)?,
-                l.spacing_px,
-            ));
+            let every = u64::try_from(s / sf).ok().filter(|_| s % sf == 0)?;
+            lengths = lengths.with(every, l.spacing_px)?;
         }
-        Some((sf, ratios))
+        Some((sf, lengths))
     });
     for r in runs {
         let t0 = st.first(fine.rung, r.lo);
         if t0 > r.hi {
             continue;
         }
-        if let Some((sf, ratios)) = &fixed
+        if let Some((sf, lengths)) = &fixed
             && let (Some(span), Some(from)) =
                 (g.units(g.sub(r.hi, t0)), g.units(g.sub(t0, st.origin)))
             && let Ok(n) = u64::try_from(span / sf + 1)
         {
-            let idx0 = from / sf;
-            let phases: Vec<u64> = ratios
-                .iter()
-                .map(|(q, _)| idx0.rem_euclid(i128::from(*q)) as u64)
-                .collect();
+            let phase = lengths.phase(from / sf);
             let (a0, step_px) = (r.along(g, t0), *sf as f64 / g.per_s() as f64 * r.px_per_s);
             for i in 0..n {
-                let spacing = ratios
-                    .iter()
-                    .zip(&phases)
-                    .rev()
-                    .find(|((q, _), p)| (*p + i) % q == 0)
-                    .map_or(fine.spacing_px, |((_, sp), _)| *sp);
-                let len = tick_len(spacing);
+                let len = lengths.at(phase + i);
                 out(Tick {
                     along: a0 + i as f64 * step_px,
                     len: len * k,

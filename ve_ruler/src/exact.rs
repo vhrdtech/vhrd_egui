@@ -61,6 +61,15 @@ pub fn group3(k: u32) -> u32 {
 }
 
 impl Grid {
+    /// The grid of whole seconds, for days and dates.
+    pub const SECONDS: Self = Self {
+        per_s: 1,
+        digits: 0,
+        finest: (1, 0),
+        num: 1,
+        den: 1,
+    };
+
     /// The grid of a clock of `num / den` ticks per second; `None` where its unit passes `i128`, and for a rate that is
     /// not above 0.
     pub fn of_rate(num: i128, den: i128) -> Option<Self> {

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
-use ve_chart::{Canvas, Chart, Layout, Measure, PlainFont, Scene, Svg, Words};
+use ve_chart::{Canvas, Chart, Layout, Measure, NameFit, PlainFont, Scene, Svg, Words};
 
 use crate::axes::PaneAxes;
 use crate::data::Data;
@@ -222,6 +222,7 @@ impl Made {
         let mut canvas = Canvas::new(look.size_mm.map(|mm| mm * 72.0 / 25.4 * grow), &words);
         canvas.pixels = (DOTS / grow).max(1.0);
         canvas.measure = measure;
+        canvas.name_fit = NameFit::Whole;
         let mut layout = Layout::new();
         let told_apart;
         let chart = if look.theme == Theme::Paper {

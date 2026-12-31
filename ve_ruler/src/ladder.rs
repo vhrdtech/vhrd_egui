@@ -28,9 +28,12 @@ pub const SPACING_MAX_PX: f64 = 1e7;
 /// Seconds in a day.
 // spirit-level: allow(C0033) exact calendar arithmetic on i128 whole seconds and days: exact_units stores no i128
 pub const DAY_S: i128 = 86_400;
+/// The steps of each decade: of a second here, and of any number that a ruler counts.
+// spirit-level: allow(C0033) exact calendar arithmetic on i128 whole seconds and days: exact_units stores no i128
+pub const DECADE: [i128; 2] = [1, 5];
 /// The whole-second steps up to a day.
 // spirit-level: allow(C0033) exact calendar arithmetic on i128 whole seconds and days: exact_units stores no i128
-const SECS: [i128; 12] = [
+pub const SECONDS: [i128; 12] = [
     1, 5, 10, 30, 60, 300, 600, 1_800, 3_600, 21_600, 43_200, DAY_S,
 ];
 /// The calendar's day rungs between a day and a month.
@@ -178,10 +181,12 @@ impl Rung {
 }
 
 /// Whether every step of `coarse` is a step of `fine`, `coarse` being the coarser rung of one ladder: always, except
-/// for calendar day rungs whose counts do not divide.
+/// for days, months and years of the calendar whose counts do not divide.
 pub fn nests(fine: Rung, coarse: Rung) -> bool {
     match (fine, coarse) {
-        (Rung::Days(a), Rung::Days(b)) => b % a == 0,
+        (Rung::Days(a), Rung::Days(b))
+        | (Rung::Months(a), Rung::Months(b))
+        | (Rung::Years(a), Rung::Years(b)) => b % a == 0,
         _ => true,
     }
 }
@@ -219,14 +224,15 @@ pub fn ladder(g: &Grid, calendar: bool) -> Vec<Rung> {
     let (fine_n, fine_k) = g.finest();
     let mut out = Vec::new();
     for k in (1..=fine_k).rev() {
-        for n in [1, 5] {
+        for n in DECADE {
             if k < fine_k || n >= fine_n {
                 out.push(Rung::Sub { n, k });
             }
         }
     }
     out.extend(
-        SECS.iter()
+        SECONDS
+            .iter()
             .filter(|&&s| fine_k > 0 || s >= fine_n)
             .map(|&s| Rung::Secs(s)),
     );

@@ -153,7 +153,7 @@ fn seeds() -> Vec<(String, String)> {
         ("bad_huge", r#"{"chart":1,"kind":"lines","input":{"x":{"from":0,"step":1e308,"count":3000},"curves":[{"y":{"from":-1e308,"step":1e305,"count":3000}}]}}"#.to_owned()),
         ("bad_empty", r#"{"chart":1,"kind":"lines","input":{"x":[],"curves":[{"y":[]}]}}"#.to_owned()),
         ("bad_quote", r#"{"chart":1,"kind":"groups","data":{"text":"a,\"b\n1,2"},"look":{"width":"-1 mm","font":"1e9 pt"}}"#.to_owned()),
-        ("table", r#"{"chart":1,"kind":"lines","data":{"text":"t (ms);a (mV);b (V)\n0;1;2\n1;;3\n2;4;5"},"input":{"x":"t"},"axes":[{"x":{"over":[0,0.001]},"y":{"title":"U","scale":"linear"}}],"look":{"colour":false,"width":"60 mm"}}"#.to_owned()),
+        ("table", r#"{"chart":1,"kind":"lines","data":{"text":"t (ms);a (mV);b (V)\n0;1;2\n1;;3\n2;4;5"},"input":{"x":"t"},"axes":[{"x":{"over":[0,0.001]},"y":{"title":"U","scale":"linear","line_at_zero":true}}],"look":{"colour":false,"width":"60 mm"}}"#.to_owned()),
     ];
     examples
         .chain(bad.map(|(name, text)| (name.to_owned(), text)))
