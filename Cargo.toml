@@ -26,6 +26,7 @@ members = [
     "ve_app",
     "ve_spacemouse",
     "ve_view3d",
+    "ve_view3d_benchmarks",
     "ve_native",
     "ve_native_fixture",
     "ve_pinch",

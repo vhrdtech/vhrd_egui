@@ -2,9 +2,10 @@
 //! it (V3D-2): two parallel flat faces give their gap along the normal, two points on one cylindrical face its
 //! diameter.
 
-use glam::Vec3;
+use glam::{Affine3A, Vec3};
 
-use crate::pick::Pick;
+use crate::part::Part;
+use crate::pick::{FacePick, Pick};
 use crate::scene::{Mesh, Scene};
 
 /// Normals closer than this angle (radians) count as parallel: 0.5°.
@@ -54,13 +55,18 @@ pub struct Measurement {
 impl Measurement {
     /// Measure from `a` to `b`; `scene` is where they were picked, for the faces' shapes.
     pub fn between(a: &Pick, b: &Pick, scene: &Scene) -> Self {
+        Self::between_parts(a, b, scene, &[])
+    }
+
+    /// [`Measurement::between`] for picks on `parts` of `scene` ([`crate::View3d::parts`]), where they are now.
+    pub fn between_parts(a: &Pick, b: &Pick, scene: &Scene, parts: &[Part]) -> Self {
         let delta = b.point - a.point;
         Self {
             from: a.point,
             to: b.point,
             delta,
             distance: delta.length(),
-            relation: relation(a, b, scene),
+            relation: relation(a, b, scene, parts),
         }
     }
 
@@ -91,52 +97,82 @@ impl Measurement {
     }
 }
 
-/// The normal at a picked point: the vertex normals blended across the triangle, else the triangle's own.
-fn normal_at(mesh: &Mesh, triangle: usize, point: Vec3) -> Option<Vec3> {
-    let [p0, p1, p2] = mesh.corners(triangle)?;
-    let flat = (p1 - p0).cross(p2 - p0).try_normalize()?;
-    let t = mesh.triangles.get(triangle)?;
-    let n = |i: u32| mesh.normals.get(i as usize).copied();
-    let (Some(n0), Some(n1), Some(n2)) = (n(t[0]), n(t[1]), n(t[2])) else {
-        return Some(flat);
-    };
-    // Barycentric weights of the point.
-    let (v0, v1, v2) = (p1 - p0, p2 - p0, point - p0);
-    let (d00, d01, d11) = (v0.dot(v0), v0.dot(v1), v1.dot(v1));
-    let (d20, d21) = (v2.dot(v0), v2.dot(v1));
-    let den = d00 * d11 - d01 * d01;
-    if den.abs() < f32::EPSILON {
-        return Some(flat);
-    }
-    let v = (d11 * d20 - d01 * d21) / den;
-    let w = (d00 * d21 - d01 * d20) / den;
-    let u = 1.0 - v - w;
-    (n0 * u + n1 * v + n2 * w).try_normalize().or(Some(flat))
+/// A picked mesh where its part is.
+struct Placed<'a> {
+    mesh: &'a Mesh,
+    at: Affine3A,
+    /// Takes the mesh's normals to the world, up to their length.
+    turn: glam::Mat3A,
 }
 
-/// The normals of a face: the vertex normals of its triangles, else each triangle's own.
-fn face_normals(mesh: &Mesh, face: u32) -> Vec<Vec3> {
-    let mut out = Vec::new();
-    for (i, t) in mesh.triangles.iter().enumerate() {
-        if mesh.face(i) != face {
-            continue;
+impl<'a> Placed<'a> {
+    fn new(pick: &FacePick, scene: &'a Scene, parts: &[Part]) -> Option<Self> {
+        let at = match pick.part {
+            Some(part) => parts.get(part)?.placement()?,
+            None => Affine3A::IDENTITY,
+        };
+        Some(Self {
+            mesh: scene.meshes.get(pick.mesh)?,
+            at,
+            turn: at.matrix3.inverse().transpose(),
+        })
+    }
+
+    fn corners(&self, triangle: usize) -> Option<[Vec3; 3]> {
+        let corners = self.mesh.corners(triangle)?;
+        Some(corners.map(|p| self.at.transform_point3(p)))
+    }
+
+    fn normal(&self, vertex: u32) -> Option<Vec3> {
+        let normal = self.mesh.normals.get(vertex as usize)?;
+        Some((self.turn * *normal).normalize_or(*normal))
+    }
+
+    /// The normal at a picked point: the vertex normals blended across the triangle, else the triangle's own.
+    fn normal_at(&self, triangle: usize, point: Vec3) -> Option<Vec3> {
+        let [p0, p1, p2] = self.corners(triangle)?;
+        let flat = (p1 - p0).cross(p2 - p0).try_normalize()?;
+        let t = self.mesh.triangles.get(triangle)?;
+        let (Some(n0), Some(n1), Some(n2)) =
+            (self.normal(t[0]), self.normal(t[1]), self.normal(t[2]))
+        else {
+            return Some(flat);
+        };
+        // Barycentric weights of the point.
+        let (v0, v1, v2) = (p1 - p0, p2 - p0, point - p0);
+        let (d00, d01, d11) = (v0.dot(v0), v0.dot(v1), v1.dot(v1));
+        let (d20, d21) = (v2.dot(v0), v2.dot(v1));
+        let den = d00 * d11 - d01 * d01;
+        if den.abs() < f32::EPSILON {
+            return Some(flat);
         }
-        let vertex: Option<Vec<Vec3>> = t
-            .iter()
-            .map(|&k| mesh.normals.get(k as usize).copied())
-            .collect();
-        match vertex {
-            Some(v) => out.extend(v),
-            None => {
-                if let Some([p0, p1, p2]) = mesh.corners(i)
-                    && let Some(n) = (p1 - p0).cross(p2 - p0).try_normalize()
-                {
-                    out.push(n);
+        let v = (d11 * d20 - d01 * d21) / den;
+        let w = (d00 * d21 - d01 * d20) / den;
+        let u = 1.0 - v - w;
+        (n0 * u + n1 * v + n2 * w).try_normalize().or(Some(flat))
+    }
+
+    /// The normals of a face: the vertex normals of its triangles, else each triangle's own.
+    fn face_normals(&self, face: u32) -> Vec<Vec3> {
+        let mut out = Vec::new();
+        for (i, t) in self.mesh.triangles.iter().enumerate() {
+            if self.mesh.face(i) != face {
+                continue;
+            }
+            let vertex: Option<Vec<Vec3>> = t.iter().map(|&k| self.normal(k)).collect();
+            match vertex {
+                Some(v) => out.extend(v),
+                None => {
+                    if let Some([p0, p1, p2]) = self.corners(i)
+                        && let Some(n) = (p1 - p0).cross(p2 - p0).try_normalize()
+                    {
+                        out.push(n);
+                    }
                 }
             }
         }
+        out
     }
-    out
 }
 
 /// Every normal of the face within `PARALLEL` of `n` or its opposite: the face is flat.
@@ -144,16 +180,17 @@ fn flat(normals: &[Vec3], n: Vec3) -> bool {
     !normals.is_empty() && normals.iter().all(|m| m.dot(n).abs() >= PARALLEL.cos())
 }
 
-fn relation(a: &Pick, b: &Pick, scene: &Scene) -> Option<Relation> {
+fn relation(a: &Pick, b: &Pick, scene: &Scene, parts: &[Part]) -> Option<Relation> {
     // Only face picks: an edge pick's point is on the edge, not on a face.
     let (fa, fb) = (a.face?, b.face?);
     if a.edge.is_some() || b.edge.is_some() {
         return None;
     }
-    let (ma, mb) = (scene.meshes.get(fa.mesh)?, scene.meshes.get(fb.mesh)?);
-    let na = normal_at(ma, fa.triangle, fa.point)?;
-    let nb = normal_at(mb, fb.triangle, fb.point)?;
-    let (normals_a, normals_b) = (face_normals(ma, fa.face), face_normals(mb, fb.face));
+    let ma = Placed::new(&fa, scene, parts)?;
+    let mb = Placed::new(&fb, scene, parts)?;
+    let na = ma.normal_at(fa.triangle, fa.point)?;
+    let nb = mb.normal_at(fb.triangle, fb.point)?;
+    let (normals_a, normals_b) = (ma.face_normals(fa.face), mb.face_normals(fb.face));
 
     if flat(&normals_a, na) && flat(&normals_b, nb) {
         if na.dot(nb).abs() < PARALLEL.cos() {
@@ -164,7 +201,7 @@ fn relation(a: &Pick, b: &Pick, scene: &Scene) -> Option<Relation> {
     }
 
     // One curved face: a cylinder when all its normals are square to one axis.
-    if fa.mesh != fb.mesh || fa.face != fb.face {
+    if (fa.part, fa.mesh, fa.face) != (fb.part, fb.mesh, fb.face) {
         return None;
     }
     let first = *normals_a.first()?;
@@ -308,5 +345,47 @@ mod tests {
         let a = pick(&s, Vec3::new(10.0, 0.0, 0.0), Vec3::ZERO);
         let b = pick(&s, Vec3::new(-10.0, 0.0, 0.3), Vec3::ZERO);
         assert_eq!(Measurement::between(&a, &b, &s).relation, None);
+    }
+
+    /// Two picks on moved parts measure where the parts are: a cylinder laid on its side keeps its diameter, and two
+    /// boxes turned alike keep parallel faces.
+    #[test]
+    fn moved_parts_are_measured_where_they_are() {
+        let scene = Scene {
+            meshes: vec![shapes::cylinder(Vec3::ZERO, 2.0, 5.0, 64, Color32::GRAY)],
+            lines: vec![],
+        };
+        let turn = glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+        let part = Part::mesh(0).turned(turn).at(Vec3::new(10.0, 0.0, 0.0));
+        let parts = [part, part.at(Vec3::new(20.0, 0.0, 0.0))];
+        let picker = Picker::new(&scene);
+        let pick = |from: Vec3, to: Vec3| {
+            let ray = Ray {
+                origin: from,
+                dir: (to - from).normalize(),
+            };
+            let hit = picker.ray_parts(&scene, &parts, &ray).expect("a hit");
+            Pick {
+                face: Some(hit),
+                edge: None,
+                point: hit.point,
+            }
+        };
+        let axis = Vec3::new(10.0, -2.5, 0.0);
+        let top = pick(axis + Vec3::Z * 9.0, axis);
+        let side = pick(axis - Vec3::X * 9.0, axis);
+        let m = Measurement::between_parts(&top, &side, &scene, &parts);
+        let Some(Relation::Cylinder { diameter, axis }) = m.relation else {
+            panic!("{m:?}");
+        };
+        assert!((diameter - 4.0).abs() < 0.01, "{diameter}");
+        assert!(axis.y.abs() > 0.999, "{axis}");
+        // the same face of another part is another cylinder
+        let other = pick(Vec3::new(20.0, -2.5, 9.0), Vec3::new(20.0, -2.5, 0.0));
+        let m = Measurement::between_parts(&side, &other, &scene, &parts);
+        assert_eq!(m.relation, None);
+        // without the parts there is no telling
+        let m = Measurement::between(&top, &side, &scene);
+        assert_eq!(m.relation, None);
     }
 }

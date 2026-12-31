@@ -6,7 +6,9 @@ use glam::Vec3;
 use ve_theme::{Tokens, UiExt};
 
 use crate::camera::{Camera, Projection, Projector, ViewPreset};
-use crate::gpu::{self, Gpu, Keys, MAX_SELECTED, Uniforms};
+use crate::gpu::{self, DrawList, Gpu, Lit, MAX_SELECTED, Stats, Uniforms};
+use crate::model::Model;
+use crate::part::Part;
 use crate::pick::{Item, Pick, Picker};
 use crate::scene::{Bounds, Mark, MarkShape, Scene};
 use crate::snap::{Release, SnapAnim, SnapSettings};
@@ -104,6 +106,12 @@ pub struct View3d {
     pub camera: Camera,
     /// The selected faces and edges, in the order picked.
     pub selection: Vec<Item>,
+    /// The scene's meshes and line sets at places of their own, each as often as wanted (V3D-6); change them every
+    /// frame, no triangle is uploaded for it. `None`: everything in the scene once, at rest.
+    pub parts: Option<Vec<Part>>,
+    /// The selected parts, indices into [`View3d::parts`], in the order picked. A click selects a part where there
+    /// are parts, and a face or an edge ([`View3d::selection`]) where there are none.
+    pub selected_parts: Vec<usize>,
     /// Overlay marks, drawn over the model with their labels; change them freely.
     pub marks: Vec<Mark>,
     /// Look and pickiness.
@@ -115,10 +123,7 @@ pub struct View3d {
     pub xray: bool,
     release: Release,
     snap_anim: Option<SnapAnim>,
-    scene: Scene,
-    bounds: Bounds,
-    picker: Picker,
-    keys: Keys,
+    model: Model,
     gpu: Option<Gpu>,
     uploaded: bool,
     hovered: Option<Pick>,
@@ -144,16 +149,15 @@ impl View3d {
         Self {
             camera: Camera::default(),
             selection: Vec::new(),
+            parts: None,
+            selected_parts: Vec::new(),
             marks: Vec::new(),
             style: View3dStyle::default(),
             snap: SnapSettings::OFF,
             xray: false,
             release: Release::default(),
             snap_anim: None,
-            scene: Scene::default(),
-            bounds: Bounds::EMPTY,
-            picker: Picker::default(),
-            keys: Keys::default(),
+            model: Model::default(),
             gpu,
             uploaded: false,
             hovered: None,
@@ -199,14 +203,19 @@ impl View3d {
         self.texture = self.gpu.as_ref().and_then(Gpu::texture);
     }
 
-    /// Show another scene: upload it, index it for picking, clear the selection and hover. The camera stays; call
-    /// [`View3d::fit`] to frame the new scene.
+    /// Show another scene: upload it, index it for picking, clear the parts, the selection and hover. The camera
+    /// stays; call [`View3d::fit`] to frame the new scene.
     pub fn set_scene(&mut self, scene: Scene) {
-        self.bounds = scene.bounds();
-        self.picker = Picker::new(&scene);
-        self.keys = Keys::new(&scene);
-        self.scene = scene;
+        self.set_model(&Model::new(scene));
+    }
+
+    /// [`View3d::set_scene`] with a scene that is prepared already, such as one another view or [`crate::Cells`]
+    /// shows too: its triangles are on the graphics device once.
+    pub fn set_model(&mut self, model: &Model) {
+        self.model = model.clone();
         self.uploaded = false;
+        self.parts = None;
+        self.selected_parts.clear();
         self.selection.clear();
         self.hovered = None;
         self.last = None;
@@ -214,12 +223,29 @@ impl View3d {
 
     /// The scene shown.
     pub fn scene(&self) -> &Scene {
-        &self.scene
+        self.model.scene()
     }
 
-    /// The box around the scene.
+    /// The scene shown, to show it elsewhere too.
+    pub fn model(&self) -> &Model {
+        &self.model
+    }
+
+    /// The box around what is shown, its parts where they are now, guides left out.
     pub fn bounds(&self) -> Bounds {
-        self.bounds
+        self.bounds_with(false)
+    }
+
+    fn bounds_with(&self, guides: bool) -> Bounds {
+        match &self.parts {
+            Some(parts) => self.model.bounds_of(parts, guides),
+            None => self.model.bounds(),
+        }
+    }
+
+    /// What this view gave to the GPU so far; zeros without one.
+    pub fn stats(&self) -> Stats {
+        self.gpu.as_ref().map_or_else(Stats::default, |g| g.stats)
     }
 
     /// Frame the whole scene at the next [`View3d::show`] (which knows the view's shape).
@@ -253,7 +279,7 @@ impl View3d {
 
     /// The picking index, for picks of the app's own (a ray from [`View3d::projector`]).
     pub fn picker(&self) -> &Picker {
-        &self.picker
+        self.model.picker()
     }
 
     /// Where the view was on the screen at the last [`View3d::show`].
@@ -263,7 +289,7 @@ impl View3d {
 
     /// The projection of the camera in a screen rectangle.
     pub fn projector(&self, rect: Rect) -> Projector {
-        self.camera.projector(rect, &self.bounds)
+        self.camera.projector(rect, &self.bounds_with(true))
     }
 
     /// The view menu: preset views, fit, projection. The right-click menu shows it; an app can put it in its own
@@ -295,13 +321,14 @@ impl View3d {
         self.xray_ui(ui);
         ui.separator();
         let clear = ui.add_enabled(
-            !self.selection.is_empty(),
+            !(self.selection.is_empty() && self.selected_parts.is_empty()),
             egui::Button::new("Clear selection"),
         );
         let clear = clear
             .on_disabled_hover_text("Nothing is selected: click a face or an edge to select it");
         if clear.clicked() {
             self.selection.clear();
+            self.selected_parts.clear();
             ui.close();
         }
     }
@@ -343,7 +370,7 @@ impl View3d {
         let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
         self.rect = Some(rect);
         if self.fit_pending {
-            self.camera.fit(&self.bounds, rect.aspect_ratio());
+            self.camera.fit(&self.bounds(), rect.aspect_ratio());
             self.fit_pending = false;
         }
         let clicked = self.input(ui, rect, &response);
@@ -467,17 +494,10 @@ impl View3d {
             let pos = response.interact_pointer_pos()?;
             let pick = self.pick_at(&projector, pos, self.style.edge_tolerance);
             let add = modifiers.command || modifiers.shift;
-            match pick.and_then(|p| p.item()) {
-                Some(item) if add => {
-                    if let Some(i) = self.selection.iter().position(|s| *s == item) {
-                        self.selection.remove(i);
-                    } else {
-                        self.selection.push(item);
-                    }
-                }
-                Some(item) => self.selection = vec![item],
-                None if !add => self.selection.clear(),
-                None => {}
+            if self.parts.is_some() {
+                select(&mut self.selected_parts, pick.and_then(|p| p.part()), add);
+            } else {
+                select(&mut self.selection, pick.and_then(|p| p.item()), add);
             }
             return pick;
         }
@@ -486,13 +506,21 @@ impl View3d {
 
     /// What is under a screen point; in X-ray an edge behind a face too.
     fn pick_at(&self, projector: &Projector, pos: Pos2, tolerance: f32) -> Option<Pick> {
-        self.picker
-            .pick_through(&self.scene, projector, pos, tolerance, self.xray)
+        let (picker, scene) = (self.model.picker(), self.model.scene());
+        match &self.parts {
+            Some(parts) => picker.pick_parts(scene, parts, projector, pos, tolerance, self.xray),
+            None => picker.pick_through(scene, projector, pos, tolerance, self.xray),
+        }
     }
 
     /// The point zooming keeps still: what is under the pointer, else the pointer on the target's plane.
     fn anchor(&self, projector: &Projector, pos: Pos2) -> Vec3 {
-        if let Some(p) = self.picker.ray(&self.scene, &projector.ray(pos)) {
+        let (picker, scene, ray) = (self.picker(), self.scene(), projector.ray(pos));
+        let hit = match &self.parts {
+            Some(parts) => picker.ray_parts(scene, parts, &ray),
+            None => picker.ray(scene, &ray),
+        };
+        if let Some(p) = hit {
             return p.point;
         }
         projector
@@ -547,7 +575,7 @@ impl View3d {
         let select_color = self.style.selection.unwrap_or(select);
         let gpu = self.gpu.as_mut()?;
         if !self.uploaded {
-            gpu.upload(&self.scene, &self.keys);
+            gpu.set_model(&self.model);
             self.uploaded = true;
             self.last = None;
         }
@@ -555,7 +583,7 @@ impl View3d {
             (rect.width() * ppp).round().max(1.0) as u32,
             (rect.height() * ppp).round().max(1.0) as u32,
         ];
-        let keys = &self.keys;
+        let keys = self.model.keys();
         let key = |item: Item| match item {
             Item::Face { mesh, face } => keys.face(mesh, face),
             Item::Edge { set, edge } => keys.edge(set, edge),
@@ -564,19 +592,14 @@ impl View3d {
         for (i, item) in self.selection.iter().take(MAX_SELECTED).enumerate() {
             selected[i / 4][i % 4] = key(*item);
         }
-        let (hover_face, hover_edge) = match self.hovered.and_then(|p| p.item()) {
+        // a hovered part lights up as a whole, by its instance
+        let hovered = self.hovered.filter(|p| p.part().is_none());
+        let (hover_face, hover_edge) = match hovered.and_then(|p| p.item()) {
             Some(i @ Item::Face { .. }) => (key(i), 0),
             Some(i @ Item::Edge { .. }) => (0, key(i)),
             None => (0, 0),
         };
         let u = Uniforms {
-            view_proj: projector.view_proj.to_cols_array_2d(),
-            eye: projector
-                .eye
-                .extend(if projector.orthographic { 1.0 } else { 0.0 })
-                .to_array(),
-            forward: projector.forward.extend(0.0).to_array(),
-            viewport: [px[0] as f32, px[1] as f32, ppp, 0.0],
             hover: [hover_face, hover_edge, 0, 0],
             selected,
             hover_color: gpu::linear(hover_color),
@@ -595,9 +618,21 @@ impl View3d {
             } else {
                 [1.0, 1.0, 0.0, 0.0]
             },
+            ..Uniforms::of(projector, px.map(|p| p as f32), ppp)
         };
+        let list = match &self.parts {
+            Some(parts) => {
+                let hovered = self.hovered.and_then(|p| p.part());
+                DrawList::parts(parts, |i| Lit {
+                    hovered: hovered == Some(i),
+                    selected: self.selected_parts.contains(&i),
+                })
+            }
+            None => DrawList::at_rest(),
+        };
+        let moved = gpu.set_parts(list);
         // Render only when something changed: an idle view costs nothing on the GPU.
-        if self.last != Some((u, px)) || self.texture.is_none() {
+        if moved || self.last != Some((u, px)) || self.texture.is_none() {
             self.texture = Some(gpu.render(px, &u));
             self.last = Some((u, px));
         }
@@ -640,6 +675,21 @@ impl View3d {
                 painter.galley(at, galley, visuals.text_color());
             }
         }
+    }
+}
+
+/// A click on `item`: it alone is selected then, or with `add` it goes in or out. A click on nothing clears.
+fn select<T: PartialEq>(selection: &mut Vec<T>, item: Option<T>, add: bool) {
+    match item {
+        Some(item) if add => match selection.iter().position(|s| *s == item) {
+            Some(i) => {
+                selection.remove(i);
+            }
+            None => selection.push(item),
+        },
+        Some(item) => *selection = vec![item],
+        None if !add => selection.clear(),
+        None => {}
     }
 }
 

@@ -1,5 +1,9 @@
 //! Procedural shapes for examples, tests and simple scene parts (a board plane, a marker): boxes, cylinders,
-//! spheres, with faces and edges the way a CAD model has them.
+//! spheres, with faces and edges the way a CAD model has them; a ground grid, axes and arrows; the model an
+//! orientation shows on.
+
+mod guides;
+mod orientation;
 
 use std::f32::consts::TAU;
 
@@ -7,6 +11,12 @@ use egui::Color32;
 use glam::Vec3;
 
 use crate::scene::{LineSet, Mesh};
+
+pub(crate) use guides::head_size;
+pub use guides::{
+    AXIS_COLORS, THREE_QUARTERS, arrow, arrow_head, arrow_shaft, axes, curved_arrow, grid,
+};
+pub use orientation::{ORIENTATION_AXES, ORIENTATION_BODY, orientation};
 
 /// A few distinct face colours.
 pub const PALETTE: [Color32; 6] = [

@@ -1,0 +1,24 @@
+[package]
+name = "ve_view3d_benchmarks"
+description = "Benchmarks of ve_view3d: 64 parts that move in a view, and 64 poses of a model in one pass"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+egui.workspace = true
+# wgpu's native backends for the headless device (an app gets them from eframe)
+egui-wgpu = { workspace = true, features = ["default"] }
+ve_gpu = { path = "../ve_gpu" }
+ve_view3d = { path = "../ve_view3d" }
+
+[[bench]]
+name = "parts"
+harness = false

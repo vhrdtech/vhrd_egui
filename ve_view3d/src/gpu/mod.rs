@@ -1,20 +1,31 @@
-//! The GPU side: pipelines, the scene's buffers, the offscreen target with depth and 4x MSAA, and its egui
-//! texture (V3D-1).
+//! The GPU side: pipelines, a scene's buffers, the parts as instances, the offscreen target with depth and 4x MSAA,
+//! and its egui texture (V3D-1, V3D-6).
 //!
 //! The view renders into a texture of its own instead of a paint callback because egui's render pass has no depth
 //! buffer, which faces need. One render per changed frame, submitted from `ui()` before egui's own submit, so
 //! egui samples the finished picture.
+
+mod cells;
+mod list;
+mod pipelines;
+mod target;
+mod uploaded;
 
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
 use egui::Color32;
 use egui_wgpu::wgpu;
-use glam::Vec3;
 
-use ve_gpu::GrowBuffer;
-
+use crate::camera::Projector;
+use crate::model::Model;
 use crate::scene::Scene;
+
+pub use cells::{Cell, CellError, CellLook, CellPage, Cells};
+pub(crate) use list::{DrawList, Lit};
+use pipelines::Pipelines;
+use target::Target;
+pub(crate) use uploaded::Uploaded;
 
 /// The colour format of the target: egui's own, gamma-encoded bytes sampled as is (egui 0.38 textures are not
 /// sRGB-aware). The shader shades in linear light and encodes at the end; the MSAA resolve averages encoded values,
@@ -25,6 +36,30 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const MSAA: u32 = 4;
 /// Edge keys have this bit set, face keys not; 0 is "none".
 pub const EDGE_BIT: u32 = 0x8000_0000;
+
+/// What was given to the GPU so far, for tests and an app's own numbers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    /// Times a scene's triangles and edges were uploaded: once per device, however its parts move.
+    pub uploads: u64,
+    /// Bytes of triangles and edges uploaded.
+    pub scene_bytes: u64,
+    /// Bytes of parts and cells written: 72 for each mesh or line set of a part, each time one of them changed.
+    pub part_bytes: u64,
+    /// Render passes.
+    pub passes: u64,
+    /// Draw calls.
+    pub draws: u64,
+}
+
+impl Stats {
+    fn uploaded(&mut self, bytes: Option<u64>) {
+        if let Some(bytes) = bytes {
+            self.uploads += 1;
+            self.scene_bytes += bytes;
+        }
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
@@ -42,27 +77,26 @@ pub struct Uniforms {
     pub xray: [f32; 4],
 }
 
+impl Uniforms {
+    /// Seen through `projector` in a target of `size` pixels, nothing lit up and no X-ray.
+    pub(crate) fn of(projector: &Projector, size: [f32; 2], pixels_per_point: f32) -> Self {
+        let orthographic = if projector.orthographic { 1.0 } else { 0.0 };
+        Self {
+            view_proj: projector.view_proj.to_cols_array_2d(),
+            eye: projector.eye.extend(orthographic).to_array(),
+            forward: projector.forward.extend(0.0).to_array(),
+            viewport: [size[0], size[1], pixels_per_point, 0.0],
+            hover: [0; 4],
+            selected: [[0; 4]; 4],
+            hover_color: [0.0; 4],
+            select_color: [0.0; 4],
+            xray: [1.0, 1.0, 0.0, 0.0],
+        }
+    }
+}
+
 /// Up to this many selected items are highlighted.
 pub const MAX_SELECTED: usize = 16;
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct MeshVertex {
-    position: [f32; 3],
-    normal: [f32; 3],
-    color: [u8; 4],
-    key: u32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct EdgeInstance {
-    a: [f32; 3],
-    b: [f32; 3],
-    color: [u8; 4],
-    key: u32,
-    width: f32,
-}
 
 /// The keys of a scene: face `f` of mesh `m` is `face_base[m] + f + 1`, edge `e` of set `s` is
 /// `EDGE_BIT | (edge_base[s] + e + 1)`.
@@ -113,14 +147,6 @@ impl Keys {
     }
 }
 
-/// The offscreen target of one size.
-struct Target {
-    size: [u32; 2],
-    msaa: wgpu::TextureView,
-    depth: wgpu::TextureView,
-    resolve: wgpu::TextureView,
-}
-
 /// The GPU state of one view.
 pub struct Gpu {
     /// Whose device it is: wgpu tells devices apart only within one instance.
@@ -128,184 +154,31 @@ pub struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: Arc<egui::mutex::RwLock<egui_wgpu::Renderer>>,
-    mesh_pipeline: wgpu::RenderPipeline,
-    edge_pipeline: wgpu::RenderPipeline,
-    /// X-ray: the faces' depth alone, then the faces faded where it is the nearest, then the edges behind them
-    depth_pipeline: wgpu::RenderPipeline,
-    faded_pipeline: wgpu::RenderPipeline,
-    hidden_pipeline: wgpu::RenderPipeline,
-    uniforms: wgpu::Buffer,
-    bind_group: wgpu::BindGroup,
-    meshes: (GrowBuffer, u32),
-    edges: (GrowBuffer, u32),
+    pipelines: Pipelines,
+    scene: Option<Arc<Uploaded>>,
+    /// The parts written last.
+    list: DrawList,
     target: Option<Target>,
     texture: Option<egui::TextureId>,
     max_size: u32,
+    pub(crate) stats: Stats,
 }
 
 impl Gpu {
     pub fn new(rs: &egui_wgpu::RenderState) -> Self {
         let device = rs.device.clone();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("ve_view3d"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("view3d.wgsl").into()),
-        });
-        let layout_bg = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("ve_view3d"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("ve_view3d"),
-            bind_group_layouts: &[Some(&layout_bg)],
-            immediate_size: 0,
-        });
-        let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("ve_view3d uniforms"),
-            size: std::mem::size_of::<Uniforms>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("ve_view3d"),
-            layout: &layout_bg,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
-        let depth = |write, compare| {
-            Some(wgpu::DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: Some(write),
-                depth_compare: Some(compare),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            })
-        };
-        /// How a pipeline writes: the depth test and write, the colour blend and mask
-        struct Pass {
-            depth_write: bool,
-            compare: wgpu::CompareFunction,
-            blend: Option<wgpu::BlendState>,
-            colour: wgpu::ColorWrites,
-        }
-        const OPAQUE: Pass = Pass {
-            depth_write: true,
-            compare: wgpu::CompareFunction::LessEqual,
-            blend: None,
-            colour: wgpu::ColorWrites::ALL,
-        };
-        let pipeline =
-            |label, vs, fs, buffers: &[Option<wgpu::VertexBufferLayout<'_>>], pass: Pass| {
-                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&layout),
-                    vertex: wgpu::VertexState {
-                        module: &shader,
-                        entry_point: Some(vs),
-                        compilation_options: Default::default(),
-                        buffers,
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: &shader,
-                        entry_point: Some(fs),
-                        compilation_options: Default::default(),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: COLOR,
-                            blend: pass.blend,
-                            write_mask: pass.colour,
-                        })],
-                    }),
-                    primitive: wgpu::PrimitiveState::default(),
-                    depth_stencil: depth(pass.depth_write, pass.compare),
-                    multisample: wgpu::MultisampleState {
-                        count: MSAA,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
-        let mesh_layout = [Some(wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<MeshVertex>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4, 3 => Uint32],
-        })];
-        let edge_layout = [Some(wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<EdgeInstance>() as u64,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4, 3 => Uint32, 4 => Float32],
-        })];
-        let mesh_pipeline = pipeline("ve_view3d mesh", "vs_mesh", "fs_mesh", &mesh_layout, OPAQUE);
-        let edge_pipeline = pipeline(
-            "ve_view3d edges",
-            "vs_edge",
-            "fs_edge",
-            &edge_layout,
-            OPAQUE,
-        );
-        let depth_pipeline = pipeline(
-            "ve_view3d x-ray depth",
-            "vs_mesh",
-            "fs_mesh",
-            &mesh_layout,
-            Pass {
-                colour: wgpu::ColorWrites::empty(),
-                ..OPAQUE
-            },
-        );
-        // The faces' colour is premultiplied by their alpha, as egui takes the picture.
-        let faded_pipeline = pipeline(
-            "ve_view3d x-ray faces",
-            "vs_mesh",
-            "fs_mesh",
-            &mesh_layout,
-            Pass {
-                depth_write: false,
-                blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                ..OPAQUE
-            },
-        );
-        // What lies behind the nearest face: the depth test turned around.
-        let hidden_pipeline = pipeline(
-            "ve_view3d x-ray hidden edges",
-            "vs_edge_hidden",
-            "fs_edge_hidden",
-            &edge_layout,
-            Pass {
-                depth_write: false,
-                compare: wgpu::CompareFunction::Greater,
-                ..OPAQUE
-            },
-        );
-        let meshes = GrowBuffer::new(&device, "ve_view3d mesh", wgpu::BufferUsages::VERTEX);
-        let edges = GrowBuffer::new(&device, "ve_view3d edges", wgpu::BufferUsages::VERTEX);
         Self {
             max_size: device.limits().max_texture_dimension_2d,
             instance: rs.instance.clone(),
+            pipelines: Pipelines::new(&device),
             device,
             queue: rs.queue.clone(),
             renderer: rs.renderer.clone(),
-            mesh_pipeline,
-            edge_pipeline,
-            depth_pipeline,
-            faded_pipeline,
-            hidden_pipeline,
-            uniforms,
-            bind_group,
-            meshes: (meshes, 0),
-            edges: (edges, 0),
+            scene: None,
+            list: DrawList::default(),
             target: None,
             texture: None,
+            stats: Stats::default(),
         }
     }
 
@@ -343,125 +216,47 @@ impl Gpu {
         }
     }
 
-    /// Upload a scene's meshes (flattened to one vertex per corner, carrying its face's key and colour) and edges.
-    pub fn upload(&mut self, scene: &Scene, keys: &Keys) {
-        let mut verts = Vec::with_capacity(scene.triangle_count() * 3);
-        for (mi, mesh) in scene.meshes.iter().enumerate() {
-            for (ti, t) in mesh.triangles.iter().enumerate() {
-                let Some(c) = mesh.corners(ti) else { continue };
-                let face = mesh.face(ti);
-                let key = keys.face(mi, face);
-                let color = mesh.color(face).to_srgba_unmultiplied();
-                let flat = (c[1] - c[0]).cross(c[2] - c[0]).normalize_or(Vec3::Z);
-                for k in 0..3 {
-                    let normal = mesh.normals.get(t[k] as usize).copied().unwrap_or(flat);
-                    verts.push(MeshVertex {
-                        position: c[k].to_array(),
-                        normal: normal.to_array(),
-                        color,
-                        key,
-                    });
-                }
-            }
+    /// Draw `model` from now on, uploading it unless it is on this device already.
+    pub fn set_model(&mut self, model: &Model) {
+        let (scene, bytes) = model.on(&self.instance, &self.device);
+        self.stats.uploaded(bytes);
+        self.scene = Some(scene);
+    }
+
+    /// Place the parts; `false`, with nothing written, when they are where they were.
+    pub fn set_parts(&mut self, list: DrawList) -> bool {
+        if self.list == list {
+            return false;
         }
-        let mut edges = Vec::new();
-        for (si, set) in scene.lines.iter().enumerate() {
-            let color = set.color.to_srgba_unmultiplied();
-            for (e, a, b) in set.segments() {
-                edges.push(EdgeInstance {
-                    a: a.to_array(),
-                    b: b.to_array(),
-                    color,
-                    key: keys.edge(si, e),
-                    width: set.width,
-                });
-            }
-        }
-        self.meshes.1 = verts.len() as u32;
-        self.meshes
-            .0
-            .write(&self.device, &self.queue, bytemuck::cast_slice(&verts));
-        self.edges.1 = edges.len() as u32;
-        self.edges
-            .0
-            .write(&self.device, &self.queue, bytemuck::cast_slice(&edges));
+        self.pipelines
+            .write_parts(&self.device, &self.queue, &list, &mut self.stats);
+        self.list = list;
+        true
     }
 
     /// Render the scene into a target of `size` pixels and return the egui texture showing it.
     pub fn render(&mut self, size: [u32; 2], uniforms: &Uniforms) -> egui::TextureId {
-        let size = [
-            size[0].clamp(1, self.max_size),
-            size[1].clamp(1, self.max_size),
-        ];
+        let size = size.map(|s| s.clamp(1, self.max_size));
         if self.target.as_ref().is_none_or(|t| t.size != size) {
             self.resize(size);
         }
-        let Some(target) = &self.target else {
+        let (Some(target), Some(scene)) = (&self.target, &self.scene) else {
             return egui::TextureId::default();
         };
-        self.queue
-            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(uniforms));
+        self.pipelines.write_uniforms(&self.queue, uniforms);
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("ve_view3d"),
             });
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("ve_view3d"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target.msaa,
-                    depth_slice: None,
-                    resolve_target: Some(&target.resolve),
-                    ops: wgpu::Operations {
-                        // Transparent where there is nothing: egui shows its own background through.
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        store: wgpu::StoreOp::Discard,
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &target.depth,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Discard,
-                    }),
-                    stencil_ops: None,
-                }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            pass.set_bind_group(0, &self.bind_group, &[]);
-            let xray = uniforms.xray[0] < 1.0;
-            if let (buf, n @ 1..) = &self.meshes {
-                pass.set_vertex_buffer(
-                    0,
-                    buf.buffer()
-                        .slice(..u64::from(*n) * size_of::<MeshVertex>() as u64),
-                );
-                if xray {
-                    pass.set_pipeline(&self.depth_pipeline);
-                    pass.draw(0..*n, 0..1);
-                    pass.set_pipeline(&self.faded_pipeline);
-                } else {
-                    pass.set_pipeline(&self.mesh_pipeline);
-                }
-                pass.draw(0..*n, 0..1);
-            }
-            if let (buf, n @ 1..) = &self.edges {
-                pass.set_vertex_buffer(
-                    0,
-                    buf.buffer()
-                        .slice(..u64::from(*n) * size_of::<EdgeInstance>() as u64),
-                );
-                pass.set_pipeline(&self.edge_pipeline);
-                pass.draw(0..6, 0..*n);
-                if xray {
-                    pass.set_pipeline(&self.hidden_pipeline);
-                    pass.draw(0..6, 0..*n);
-                }
-            }
-        }
+        self.pipelines.draw(
+            &mut encoder,
+            target.attachments(),
+            scene,
+            &self.list,
+            uniforms.xray[0] < 1.0,
+            &mut self.stats,
+        );
         self.queue.submit([encoder.finish()]);
         self.texture.unwrap_or_default()
     }
@@ -473,38 +268,7 @@ impl Gpu {
     }
 
     fn resize(&mut self, size: [u32; 2]) {
-        let extent = wgpu::Extent3d {
-            width: size[0],
-            height: size[1],
-            depth_or_array_layers: 1,
-        };
-        let texture = |label, format, samples, usage, view_formats: &[wgpu::TextureFormat]| {
-            self.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: extent,
-                mip_level_count: 1,
-                sample_count: samples,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage,
-                view_formats,
-            })
-        };
-        let view = |t: &wgpu::Texture| t.create_view(&wgpu::TextureViewDescriptor::default());
-        let attach = wgpu::TextureUsages::RENDER_ATTACHMENT;
-        let picture = texture(
-            "ve_view3d picture",
-            COLOR,
-            1,
-            attach | wgpu::TextureUsages::TEXTURE_BINDING,
-            &[],
-        );
-        let target = Target {
-            size,
-            msaa: view(&texture("ve_view3d msaa", COLOR, MSAA, attach, &[])),
-            depth: view(&texture("ve_view3d depth", DEPTH, MSAA, attach, &[])),
-            resolve: view(&picture),
-        };
+        let target = Target::new(&self.device, size);
         let mut renderer = self.renderer.write();
         match self.texture {
             Some(id) => renderer.update_egui_texture_from_wgpu_texture(

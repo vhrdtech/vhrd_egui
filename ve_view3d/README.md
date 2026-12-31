@@ -38,6 +38,30 @@ m.relation_line("mm"); // Some("parallel faces 1.600 mm apart"), Some("cylinder 
 
 `View3d::xray` sees through the model: the faces fade to `View3dStyle::xray_opacity` and every edge is drawn, those behind a face thinner (`hidden_width`) and solid or dashed (`View3dStyle::hidden_edges`, `HiddenEdges`), so the inside shows as a drawing shows hidden lines. `View3d::xray_ui` is the switch and the choice, for an app's own panel. The edges are the `LineSet`s the reader gives, so a STEP reader's B-rep edges show, not the triangles' sides. In X-ray an edge behind a face picks too (`Picker::pick_through`).
 
+### Parts that move
+
+`View3d::set_scene` uploads the meshes once. `View3d::parts` then says what stands where, and may change every frame: a part costs the GPU 72 bytes for its mesh and 72 for its line set, whatever they hold.
+
+```rust
+view.parts = Some(vec![
+    Part::mesh(ARM).with_lines(ARM_EDGES).turned(q).at(p),
+    Part::mesh(ARM).turned(goal).at(p).see_through(0.3),   // where it goes
+    Part::lines(GRID).as_guide(),                          // not picked, not fitted to
+]);
+```
+
+A click selects parts (`View3d::selected_parts`), and `Pick::part` says which one was hit. Measure between two of them with `Measurement::between_parts`. See-through parts are drawn after the solid ones; they show what is behind them, but not their own inside and not one another.
+
+Several views or windows that show the same meshes share a `Model` (`View3d::set_model`): its triangles go to each graphics device once.
+
+### Many small pictures
+
+`Cells` draws one `Model` in many poses into a `CellPage`, a texture with 64 cells of 128 pixels, all in one pass. Show a cell with `CellPage::texture_in` and `CellPage::uv`. The model never leaves its cell, whatever its turn. `shapes::orientation()` is a model made for this: a wrong turn shows at a glance.
+
+### On the web
+
+The crate builds for wasm32. The feature `webgl` puts WebGL2 beside WebGPU into the bundle (`ve_gpu::web` picks).
+
 ## Controls
 
 | Input | What it does |
@@ -59,7 +83,7 @@ egui's render pass has no depth buffer, which faces need. So the view renders in
 A frame is rendered only when something that shows changed: the camera, the size, hover, selection or the scene. An idle view costs nothing on the GPU.
 
 - **Faces** are flattened to one vertex per triangle corner carrying its face's colour and key. They are lit by a headlight (bright when facing the viewer, dark edge-on, two-sided) with a faint specular, plus a soft light from above. That light keeps the iso view's three faces apart, since the headlight alone gives them the same brightness.
-- **Edges** are one instance per segment, expanded to a quad in the vertex shader. Its width is in screen pixels, so edges keep their width at every zoom, and each end extends by half the width so polylines join without gaps. The quad is pulled a little toward the eye, so an edge on a face wins the depth test against that face. A segment crossing the near plane is clipped there.
+- **Edges** are six vertices per segment, expanded to a quad in the vertex shader. Its width is in screen pixels, so edges keep their width at every zoom, and each end extends by half the width so polylines join without gaps. The quad is pulled a little toward the eye, so an edge on a face wins the depth test against that face. A segment crossing the near plane is clipped there.
 - **Colour**: egui 0.38 textures hold gamma-encoded bytes. The target is `Rgba8Unorm`; the shader shades in linear light and encodes to sRGB at the end. The clear is transparent, so egui's own background shows around the model.
 - **X-ray** draws the faces twice: first their depth alone, then their colour faded (premultiplied alpha, as egui takes the picture) where the depth test finds the nearest face, so only the front surface shows and two faces behind each other never darken it. The visible edges follow as usual; then the edges again with the depth test turned around (greater), which draws exactly what a face hides, thinner and, when dashed, broken by the pixels along the segment.
 - **Hover and selection** go to the shader as keys (face and edge ids flattened over the scene), up to 16 selected. A hovered or selected face takes on the theme's hover or selection colour; an edge also doubles its width.
@@ -96,4 +120,5 @@ The normal at a pick is the vertex normals blended across the triangle, so a smo
 ## Tests
 
 - Unit tests: camera maths (preset axes, project and ray agree, fit shows every corner in both projections and any aspect, zoom keeps its anchor, pan follows the pointer, orbit and SpaceMouse directions), picking (faces, visible and hidden edges, BVH against brute force on 2,000 random rays, broken triangles skipped) and the shapes.
+- `tests/parts.rs`, `tests/cells.rs`: moving parts, see-through parts, one upload for two windows, pages of cells, all within WebGL2's limits; `tests/webgl2.rs` translates the shader to GLSL ES 3.0.
 - `tests/render.rs`: headless renders through egui_kittest on a real GPU. It covers colour and edges, hover and selection highlights, clicks and ctrl+clicks, an edge winning over a face, marks over the model, X-ray (faded faces, thin and dashed hidden edges, a hidden edge hovered), the view menu, the 176,000-triangle mesh, and an iso snapshot. After an intended visual change: `UPDATE_SNAPSHOTS=1 cargo test -p ve_view3d --test render`, then commit the PNG.

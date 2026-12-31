@@ -5631,10 +5631,21 @@ dependencies = [
  "egui_kittest",
  "glam",
  "image",
+ "naga",
  "serde",
  "ve_gpu",
  "ve_spacemouse",
  "ve_theme",
+]
+
+[[package]]
+name = "ve_view3d_benchmarks"
+version = "0.82.0"
+dependencies = [
+ "egui",
+ "egui-wgpu",
+ "ve_gpu",
+ "ve_view3d",
 ]
 
 [[package]]

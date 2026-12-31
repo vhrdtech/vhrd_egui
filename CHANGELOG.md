@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Added
 
+- `ve_view3d`: `View3d::parts` moves, tints and fades the meshes of a scene without uploading a triangle (V3D-6).
+- `ve_view3d`: moved parts are picked, selected and measured where they are; `View3d::selected_parts` (V3D-6).
+- `ve_view3d`: `Model` shares one upload between views and windows (V3D-6).
+- `ve_view3d`: `Cells` draws one model in up to 64 poses into a page of small pictures in one pass (V3D-7).
+- `ve_view3d`: `shapes` has a grid, axes, straight and curved arrows, and a model that shows its turn (V3D-8).
+- `ve_view3d`: it builds for wasm32 and draws on WebGL2 with the feature `webgl` (V3D-9).
+- **Breaking:** `ve_view3d`: `FacePick` and `EdgePick` have a new field `part`; only code that constructs them changes (V3D-6).
 - `ve_theme`: `Tokens::turned` and `Tokens::on_turned`, the ground, ink and colours of a button that is on (THM-58).
 - `ve_ruler`: the timeline's ruler as a crate: exact time, the ladder of steps, tick lengths, labels, the pointer's tag (RUL-1).
 - `ve_ruler_ui` paints a ruler with egui: ticks on whole pixels, labels, the pointer's tag (RUL-2).
