@@ -299,6 +299,8 @@ impl<'a> Pen<'a> {
 
     /// Notes a value above or below the pane, so that its edge tells of it.
     fn note(&mut self, p: [f64; 2]) {
+        /// Values up to this far apart are one stretch, so that the arrowheads of two never touch.
+        const APART: f32 = 10.0;
         if !matches!(self.place, Place::Xy { .. }) {
             return;
         }
@@ -314,7 +316,7 @@ impl<'a> Pen<'a> {
             return;
         };
         match &mut self.outside[side] {
-            Some(span) if (x - span[1]).abs() <= 4.0 || (span[0]..=span[1]).contains(&x) => {
+            Some(span) if (x - span[1]).abs() <= APART || (span[0]..=span[1]).contains(&x) => {
                 *span = [span[0].min(x), span[1].max(x)];
             }
             other => {
@@ -325,27 +327,42 @@ impl<'a> Pen<'a> {
         }
     }
 
-    /// Draws a short line on the edge wherever values lie beyond it.
+    /// Draws arrowheads along the edge wherever values lie beyond it. They point out of the pane and stand apart, so that no
+    /// one takes them for the line itself, solid or dashed.
     fn mark_outside(&mut self) {
+        /// From one arrowhead of a layer to its next; those of three layers have room side by side.
+        const STEP: f32 = 21.0;
+        /// Half the width of one, and its height.
+        const HALF: f32 = 3.0;
+        const HEIGHT: f32 = 4.0;
+        // they stand at fixed places of the pane, so they hold still while the values move
+        let start = self.rect.min[0] + STEP / 6.0 + (self.layer % 3) as f32 * STEP / 3.0;
         for side in [0, 1] {
             let last = self.outside[side].take();
             self.beyond.extend(last.map(|span| (side, span)));
-            let y = if side == 0 {
-                self.rect.min[1] + 1.5
+            let (tip, foot) = if side == 0 {
+                let tip = self.rect.min[1] + 1.5;
+                (tip, tip + HEIGHT)
             } else {
-                self.rect.max[1] - 1.5
+                let tip = self.rect.max[1] - 1.5;
+                (tip, tip - HEIGHT)
             };
             let from = self.scene.points.len();
             for (_, [a, b]) in self.beyond.iter().filter(|(at, _)| *at == side) {
-                let (a, b) = (
-                    (a - 2.0).max(self.rect.min[0]),
-                    (b + 2.0).min(self.rect.max[0]),
-                );
-                self.scene.points.extend([[a, y], [b, y]]);
+                let first = start + ((a - start) / STEP).ceil() * STEP;
+                // a stretch between two places has one of its own
+                let mut x = if first > *b { a.midpoint(*b) } else { first };
+                while x <= *b {
+                    // a whole one at the corners too
+                    let at = x.min(self.rect.max[0] - HALF).max(self.rect.min[0] + HALF);
+                    let arrow = [[at - HALF, foot], [at, tip], [at, tip], [at + HALF, foot]];
+                    self.scene.points.extend(arrow);
+                    x += STEP;
+                }
             }
             if let Some(points) = self.since(from) {
                 let stroke = Stroke {
-                    width: 3.0,
+                    width: 1.5,
                     ..Stroke::thin(self.stroke.ink)
                 };
                 let part = Part::Outside(self.layer);

@@ -144,8 +144,41 @@ fn values_beyond_a_fixed_range_are_told_at_its_edge() {
     let rect = lay_out(&chart, SIZE).panes()[0].rect;
     let [a, b] = [marks[0][0], marks[0][marks[0].len() - 1]];
     let share = |x: f32| (x - rect.min[0]) / rect.size()[0];
-    assert!((share(a[0]) - 0.4).abs() < 0.02 && (share(b[0]) - 0.59).abs() < 0.02);
-    assert!(a[1] - rect.min[1] < 3.0, "at the top");
+    assert!(share(a[0]) > 0.38 && share(b[0]) < 0.61, "only there");
+    assert!(
+        share(a[0]) < 0.46 && share(b[0]) > 0.53,
+        "all the way: {a:?} {b:?}"
+    );
+    // arrowheads that point out of the pane, apart from each other: nobody takes them for the line
+    let arrows: Vec<_> = marks[0].chunks(4).collect();
+    assert!(arrows.len() > 2, "{}", arrows.len());
+    for arrow in &arrows {
+        let [left, tip, _, right] = arrow[..] else {
+            panic!("two strokes each: {arrow:?}")
+        };
+        assert!(tip[1] < left[1] && tip[1] < right[1] && tip[1] - rect.min[1] < 3.0);
+    }
+    let gap = arrows[1][0][0] - arrows[0][3][0];
+    assert!(gap > 10.0, "{gap}");
+}
+
+#[test]
+fn a_single_value_below_a_fixed_range_has_one_arrowhead_down() {
+    let s = series(even(0.0, 1.0, 101), |x| if x == 50.0 { -9.0 } else { 1.0 });
+    let plane = Xy::new(
+        Axis::new("Time", "s"),
+        Axis::new("Level", "V").over(span(0.0, 2.0)),
+    );
+    let chart = Chart::new([Pane::new(
+        plane,
+        [Layer::new("a", Mark::Points(s), Look::series(0))],
+    )]);
+    let marks = forms(&chart, Part::Outside(0));
+    let [arrow] = &marks[..] else {
+        panic!("{marks:?}")
+    };
+    assert_eq!(arrow.len(), 4, "one, and no less");
+    assert!(arrow[1][1] > arrow[0][1], "it points down");
 }
 
 #[test]
