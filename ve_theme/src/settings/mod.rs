@@ -398,8 +398,9 @@ impl SettingsUi<'_> {
         let has_undo = last.as_deref() == Some(setting.key.as_str())
             && ui.data(|d| d.get_temp::<T>(undo_id)).is_some();
         let modified = setting.modified == Some(true);
-        let (inner, actions) = draw_row(ui, view, &setting, first, has_undo && !modified, |ui| {
-            control(ui, value)
+        let can_undo = has_undo && !modified;
+        let (inner, actions) = draw_row(ui, view, &setting, first, can_undo, |ui, name| {
+            controlled(ui, &setting, name, |ui| control(ui, value))
         });
         if actions.reset {
             let before = value.clone();
@@ -427,12 +428,29 @@ impl SettingsUi<'_> {
         setting: Setting,
         control: impl FnOnce(&mut Ui) -> R,
     ) -> Option<RowResponse<R>> {
+        self.row_with_below(setting, control, |_| ())
+            .map(|(row, ())| row)
+    }
+
+    /// [`Self::row`] with `below` drawn under the control, above the row's problem: a second value of the same
+    /// setting, say. It stays on while the row is off ([`Setting::disabled_because`]), and the row's label does not
+    /// name its controls: give each a name of its own. What it draws nothing for looks as [`Self::row`] does.
+    pub fn row_with_below<R, B>(
+        &mut self,
+        setting: Setting,
+        control: impl FnOnce(&mut Ui) -> R,
+        below: impl FnOnce(&mut Ui) -> B,
+    ) -> Option<(RowResponse<R>, B)> {
         let (ui, view, first) = self.draw_target(&setting)?;
-        let (inner, actions) = draw_row(ui, view, &setting, first, false, control);
-        Some(RowResponse {
+        let ((inner, below), actions) = draw_row(ui, view, &setting, first, false, |ui, name| {
+            let inner = controlled(ui, &setting, name, control);
+            (inner, below(ui))
+        });
+        let row = RowResponse {
             inner,
             reset_clicked: actions.reset,
-        })
+        };
+        Some((row, below))
     }
 
     /// Free content on the page (a status card), found by the search through `keywords` and its section's and
@@ -539,15 +557,16 @@ fn record(c: &mut Collected, category: usize, section: Option<&str>, setting: &S
     );
 }
 
-/// Draws one row: the label line with "changed" and Reset or Undo, the description, the control, the reason
-/// it is off and its problem; a changed row gets an accent edge.
+/// Draws one row: the label line with "changed" and Reset or Undo, the description, what `content` draws (the
+/// control, named by the label whose id it gets, and the reason it is off) and its problem; a changed row gets an
+/// accent edge.
 fn draw_row<R>(
     ui: &mut Ui,
     view: &View,
     s: &Setting,
     first: bool,
     can_undo: bool,
-    control: impl FnOnce(&mut Ui) -> R,
+    content: impl FnOnce(&mut Ui, Id) -> R,
 ) -> (R, Actions) {
     let t = Tokens::of_ui(ui);
     let mut actions = Actions::default();
@@ -580,7 +599,7 @@ fn draw_row<R>(
                         |ui| {
                             ui.horizontal_top(|ui| {
                                 reset_buttons(ui, s, can_undo, &mut actions);
-                                ui.vertical(|ui| controlled(ui, s, name, control)).inner
+                                ui.vertical(|ui| content(ui, name)).inner
                             })
                             .inner
                         },
@@ -591,7 +610,7 @@ fn draw_row<R>(
             } else {
                 let name = label_line(ui, &t, s, Some((can_undo, &mut actions)));
                 describe(ui, s);
-                controlled(ui, s, name, control)
+                content(ui, name)
             };
             if let Some(problem) = &s.problem {
                 notice(ui, Tone::Warn, problem);

@@ -3381,6 +3381,7 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     edits its values in place.
   - `s.category`, `s.section`, `s.value(Setting, &mut T, &T, control)` (bound to its default: "changed", Reset, Undo of
     the reset), `s.row` (the app says `modified`, handles `reset_clicked`), `s.custom` (free content).
+  - `s.row_with_below`: a row with more under its control, on also while the row is off.
   - `Setting`: key, label, description, keywords, `default_text`, `problem`, `disabled_because`, tooltip.
   - `title_row(false)` in a window whose header names it: no title row; wide, the search field heads the sidebar.
   - A category declared again under its key is the same page: the rows join it, the first title stays.

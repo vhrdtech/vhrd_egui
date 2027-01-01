@@ -14,6 +14,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_view3d`: `shapes` has a grid, axes, straight and curved arrows, and a model that shows its turn (V3D-8).
 - `ve_view3d`: it builds for wasm32 and draws on WebGL2 with the feature `webgl` (V3D-9).
 - **Breaking:** `ve_view3d`: `FacePick` and `EdgePick` have a new field `part`; only code that constructs them changes (V3D-6).
+- `ve_theme`: `SettingsUi::row_with_below` draws more under a row's control, on also while the row is off (CHR-10).
 - `ve_theme`: `Tokens::turned` and `Tokens::on_turned`, the ground, ink and colours of a button that is on (THM-58).
 - **Breaking:** `ve_release`: `Manifest::attached` carries texts for the app, at most 32 KiB; older readers ignore them (CHR-74).
 - **Breaking:** `ve_self_update`: `Config::attached` gets the texts of each manifest a check accepted, without another request (CHR-74).
