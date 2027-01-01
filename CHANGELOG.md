@@ -285,6 +285,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_theme`: the picked segment of a choice keeps its light ground under the pointer; its dark text was unreadable there (THM-58).
 - `ve_frame`: folds, scroll places and focus in a body stay when its fallback scroll turns on or off (FRM-12).
 - `ve_chart`: the up and down keys read marks at the same height one after the other instead of going back and forth (CHART-3).
 - `ve_report_ui`: after a 503 of the server the window says that the report may have arrived (PLT-27).

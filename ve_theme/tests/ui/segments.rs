@@ -1,7 +1,7 @@
 //! The segmented control (THM-58) driven through egui_kittest as a person would, and its gallery page in both themes.
 
 use egui::accesskit::{Role, Toggled};
-use egui::{Theme, vec2};
+use egui::{Color32, Rect, Shape, Theme, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use ve_theme::segments::{Segment, SegmentValue, Segments, gallery::SegmentsGallery};
@@ -99,6 +99,43 @@ fn a_click_picks_flips_and_asks() {
     h.get_by_role_and_label(Role::Button, "Fit").click();
     h.run();
     assert_eq!(h.state().asked, ["fit"]);
+}
+
+/// How well `text` reads inside `place`: the contrast of its ink against all that is painted under it.
+fn contrast_of(h: &Harness<'_, Board>, text: &str, place: Rect) -> f32 {
+    let mut ground = Color32::BLACK;
+    for clipped in &h.output().shapes {
+        match &clipped.shape {
+            Shape::Rect(r) if r.rect.contains(place.center()) => ground = ground.blend(r.fill),
+            Shape::Text(t) if t.galley.text() == text && place.contains(t.pos) => {
+                return ve_theme::contrast::contrast(t.fallback_color, ground);
+            }
+            _ => {}
+        }
+    }
+    panic!("{text} is not painted in {place}");
+}
+
+/// What is picked or on reads as well under the pointer and while pressed as without it.
+#[test]
+fn what_is_on_reads_under_the_pointer() {
+    let mut h = board(f32::INFINITY);
+    h.get_by_role_and_label(Role::CheckBox, "Grid").click();
+    h.run();
+    for (role, label) in [(Role::RadioButton, "Line"), (Role::CheckBox, "Grid")] {
+        let segment = h.get_by_role_and_label(role, label);
+        let place = segment.rect();
+        segment.hover();
+        h.run();
+        let hovered = contrast_of(&h, label, place);
+        assert!(hovered >= 4.5, "{label} under the pointer: {hovered}");
+        h.drag_at(place.center());
+        h.run();
+        let pressed = contrast_of(&h, label, place);
+        assert!(pressed >= 4.5, "{label} pressed: {pressed}");
+        h.remove_cursor();
+        h.run();
+    }
 }
 
 /// A segment that is off keeps its place, takes no click and says why.

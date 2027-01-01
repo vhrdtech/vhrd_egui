@@ -262,11 +262,17 @@ impl<K: Clone + PartialEq> Segments<K> {
             Touch::of(pen.ui, &r, open, enabled)
         };
         let corners = pen.corners(rect);
-        pen.painter
-            .rect_filled(rect, corners, touch.ground(pen.look));
         let look = pen.look;
         let holds = matches!(kind, Kind::Choice | Kind::Toggle);
         let on = motion::fade(pen.ui, id.with("on"), holds && item.on);
+        let ground = touch.ground(look);
+        // The mark of a choice lies under its segments: this ground would cover it, and the ink fits the mark.
+        let ground = if kind == Kind::Choice {
+            ground.gamma_multiply(1.0 - on)
+        } else {
+            ground
+        };
+        pen.painter.rect_filled(rect, corners, ground);
         if kind == Kind::Toggle {
             let color = if enabled { look.on } else { look.press };
             paint_on(pen.painter, rect, color, on);
