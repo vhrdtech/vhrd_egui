@@ -54,6 +54,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve-release manifest --channel nightly` writes the manifest of a nightly, version `X.Y.Z-nightly.YYYYMMDD.N` (CHR-73).
 - `ve_device`: `BoardPart::shape` gives a part its real outline, `pin` and `first_pin` place pins anywhere (DEV-3).
 - `ve_device`: `Board::cutout` shows what is cut out of a board (DEV-3).
+- `ve_device`: `PanelCard::action_off`, a button of the head that is off and says why; signs `LOCKED` and `UNLOCKED` (DEV-2).
 - `ve_picture`: `Shot::floats` lists the cards, menus and windows on a frame, each with the tile that drew it (PIC-7).
 - `ve_dash`: `Item::pinned` keeps a slot of the bottom bar in reach on a narrow window: it narrows, never folds (CHR-44).
 - `ve_frame`: `drawn_root` tells a widget which frame it is drawn in, for a picture of what it floats (PIC-7).

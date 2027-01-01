@@ -412,6 +412,24 @@ fn a_card_says_which_button_of_its_head_was_clicked() {
 }
 
 #[test]
+fn a_button_of_the_head_that_is_off_takes_no_click_and_keeps_its_number() {
+    let mut h = harness(State::Ready, |ui, _| {
+        PanelCard::new("board", "Portwright rev B")
+            .action_off(ve_device::sign::LOCKED, "Arrange", "Nothing here moves")
+            .action(ve_device::sign::GEAR, "Device", "Opens the Device panel")
+            .show(ui, |_| ())
+            .action
+    });
+    assert!(h.get_by_label("Arrange").accesskit_node().is_disabled());
+    h.get_by_label("Arrange").click();
+    h.run_steps(3);
+    assert!(h.state().asked.is_empty());
+    h.get_by_label("Device").click();
+    h.run_steps(3);
+    assert_eq!(h.state().asked, [1]);
+}
+
+#[test]
 fn a_card_names_its_connection_and_its_sections() {
     let h = card(State::trouble("gone 8 s", "The dongle left USB"));
     let link = h.get_by_label("board");

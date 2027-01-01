@@ -56,9 +56,18 @@ pub struct PanelCard<'a> {
     state: State,
     live: Option<&'a str>,
     mark: Option<Color32>,
-    actions: Vec<(Picture, &'a str, &'a str)>,
+    actions: Vec<Action<'a>>,
     note: Option<Note<'a>>,
     not_here: Vec<(&'a str, &'a str)>,
+}
+
+/// A button of the head.
+struct Action<'a> {
+    sign: Picture,
+    name: &'a str,
+    /// What a click does; nothing where it can do nothing now.
+    about: &'a str,
+    state: State,
 }
 
 /// What the foot says: the matter in its colour, then what follows from it.
@@ -122,7 +131,24 @@ impl<'a> PanelCard<'a> {
 
     /// A button of the head, right of the state; `about` says what a click does.
     pub fn action(mut self, sign: Picture, name: &'a str, about: &'a str) -> Self {
-        self.actions.push((sign, name, about));
+        self.actions.push(Action {
+            sign,
+            name,
+            about,
+            state: State::Ready,
+        });
+        self
+    }
+
+    /// A button of the head that cannot be used now; `why` says why and what helps. It keeps its place and its number
+    /// among the others.
+    pub fn action_off(mut self, sign: Picture, name: &'a str, why: &str) -> Self {
+        self.actions.push(Action {
+            sign,
+            name,
+            about: "",
+            state: State::not_now(why),
+        });
         self
     }
 
@@ -194,12 +220,12 @@ impl<'a> PanelCard<'a> {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEAD), Sense::hover());
         let mut clicked = None;
         let mut right = rect.right() - 8.0;
-        for (index, (sign, name, about)) in self.actions.iter().enumerate().rev() {
+        for (index, action) in self.actions.iter().enumerate().rev() {
             let at = Rect::from_min_size(
                 pos2(right - ACTION, rect.center().y - ACTION / 2.0),
                 egui::Vec2::splat(ACTION),
             );
-            if head_button(ui, look, at, (*sign, name, about)).clicked() {
+            if head_button(ui, look, at, action).clicked() {
                 clicked = Some(index);
             }
             right = at.left() - 9.0;
@@ -349,24 +375,24 @@ fn note_job(ui: &Ui, look: &Look, note: Note<'_>) -> LayoutJob {
     job
 }
 
-fn head_button(
-    ui: &Ui,
-    look: &Look,
-    rect: Rect,
-    (sign, name, about): (Picture, &str, &str),
-) -> Response {
-    let base = Base::new(name, about);
+fn head_button(ui: &Ui, look: &Look, rect: Rect, action: &Action<'_>) -> Response {
+    let base = Base {
+        state: action.state.clone(),
+        ..Base::new(action.name, action.about)
+    };
     let response = ui.interact(
         rect,
-        ui.scope_id().with(("action", name)),
+        ui.scope_id().with(("action", action.name)),
         base.sense(ui, Sense::click()),
     );
-    let ink = if response.hovered() {
+    let ink = if !base.is_usable(ui) {
+        look.dim()
+    } else if response.hovered() {
         look.ink()
     } else {
         look.quiet()
     };
-    look.sign(ui.painter(), rect.center(), sign, ink);
+    look.sign(ui.painter(), rect.center(), action.sign, ink);
     // the ground of a part reaches past it: a button of the head stays inside its place
     base.finish_in(ui, response, Said::new(Role::Button, ""))
 }
