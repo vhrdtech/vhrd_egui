@@ -102,7 +102,7 @@ fn a_click_picks_flips_and_asks() {
 }
 
 /// How well `text` reads inside `place`: the contrast of its ink against all that is painted under it.
-fn contrast_of(h: &Harness<'_, Board>, text: &str, place: Rect) -> f32 {
+fn contrast_of<S>(h: &Harness<'_, S>, text: &str, place: Rect) -> f32 {
     let mut ground = Color32::BLACK;
     for clipped in &h.output().shapes {
         match &clipped.shape {
@@ -135,6 +135,29 @@ fn what_is_on_reads_under_the_pointer() {
         assert!(pressed >= 4.5, "{label} pressed: {pressed}");
         h.remove_cursor();
         h.run();
+    }
+}
+
+/// What is picked or on and cannot be changed now still shows what it is.
+#[test]
+fn what_is_on_and_off_reads() {
+    for theme in [Theme::Dark, Theme::Light] {
+        let h = Harness::builder()
+            .with_context_setup(ve_theme::setup)
+            .with_size(vec2(300.0, 100.0))
+            .with_theme(theme)
+            .build_ui(|ui| {
+                let segment = |label| Segment::text(label, "Shown").off_because(Some(PARKED));
+                let _ = Segments::new("off")
+                    .choice(&0, [(0, segment("Line")), (1, segment("Dots"))])
+                    .toggles([(2, segment("Grid"), true)])
+                    .show(ui);
+            });
+        for (role, label) in [(Role::RadioButton, "Line"), (Role::CheckBox, "Grid")] {
+            let place = h.get_by_role_and_label(role, label).rect();
+            let reads = contrast_of(&h, label, place);
+            assert!(reads >= 3.0, "{label}, {theme:?}: {reads}");
+        }
     }
 }
 

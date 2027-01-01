@@ -10,6 +10,9 @@ const WASH: (f32, f32) = (0.15, 0.11);
 /// How far the ink of what is on but held back goes toward its ground.
 const HELD_BACK: f32 = 0.35;
 
+/// How far the ink of what is on and off at once goes toward its ground.
+const ON_OFF: f32 = 0.3;
+
 /// The colours and fonts of a control; [`SegmentLook::of`] takes them from the tokens, a view with a theme of its
 /// own fills them itself.
 #[derive(Clone, Debug, PartialEq)]
@@ -79,6 +82,11 @@ impl SegmentLook {
         } else {
             self.ink_on
         }
+    }
+
+    /// The ink of what is on and off at once: faint, and legible on the ground it keeps, [`Self::press`].
+    pub(crate) fn on_ink_off(&self) -> Color32 {
+        self.ink.lerp_to_gamma(self.press, ON_OFF)
     }
 
     /// The font of a text of `size` points.

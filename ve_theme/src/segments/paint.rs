@@ -278,7 +278,7 @@ impl<K: Clone + PartialEq> Segments<K> {
             paint_on(pen.painter, rect, color, on);
         }
         let ink = match kind {
-            _ if !enabled => look.ink_off,
+            _ if !enabled => look.ink_off.lerp_to_gamma(look.on_ink_off(), on),
             Kind::Label => look.ink,
             Kind::Choice | Kind::Toggle => {
                 let rest = if seg.held_back {

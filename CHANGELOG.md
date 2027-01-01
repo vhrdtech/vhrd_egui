@@ -285,6 +285,7 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 
 ### Fixed
 
+- `ve_theme`: a segment that is on and disabled shows its picture and text; they had the colour of its ground (THM-58).
 - `ve_theme`: the picked segment of a choice keeps its light ground under the pointer; its dark text was unreadable there (THM-58).
 - `ve_frame`: folds, scroll places and focus in a body stay when its fallback scroll turns on or off (FRM-12).
 - `ve_chart`: the up and down keys read marks at the same height one after the other instead of going back and forth (CHART-3).
