@@ -68,6 +68,8 @@ struct Action<'a> {
     /// What a click does; nothing where it can do nothing now.
     about: &'a str,
     state: State,
+    /// Whether what it switches is on, where it is a switch.
+    is_on: Option<bool>,
 }
 
 /// What the foot says: the matter in its colour, then what follows from it.
@@ -136,6 +138,24 @@ impl<'a> PanelCard<'a> {
             name,
             about,
             state: State::Ready,
+            is_on: None,
+        });
+        self
+    }
+
+    /// A button of the head that switches something on and off; it is on now where `is_on`. The sign tells which.
+    pub fn action_switch(
+        mut self,
+        sign: Picture,
+        (name, about): (&'a str, &'a str),
+        is_on: bool,
+    ) -> Self {
+        self.actions.push(Action {
+            sign,
+            name,
+            about,
+            state: State::Ready,
+            is_on: Some(is_on),
         });
         self
     }
@@ -148,6 +168,7 @@ impl<'a> PanelCard<'a> {
             name,
             about: "",
             state: State::not_now(why),
+            is_on: None,
         });
         self
     }
@@ -387,14 +408,15 @@ fn head_button(ui: &Ui, look: &Look, rect: Rect, action: &Action<'_>) -> Respons
     );
     let ink = if !base.is_usable(ui) {
         look.dim()
-    } else if response.hovered() {
+    } else if response.hovered() || action.is_on == Some(true) {
         look.ink()
     } else {
         look.quiet()
     };
     look.sign(ui.painter(), rect.center(), action.sign, ink);
     // the ground of a part reaches past it: a button of the head stays inside its place
-    base.finish_in(ui, response, Said::new(Role::Button, ""))
+    let said = Said::new(Role::Button, "").toggled(action.is_on);
+    base.finish_in(ui, response, said)
 }
 
 fn hairline(ui: &Ui, look: &Look, rect: Rect) {

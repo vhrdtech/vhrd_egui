@@ -340,6 +340,24 @@ fn gaps_close_upward_after_a_move_and_not_before() {
 }
 
 #[test]
+fn a_board_taken_from_its_file_again_has_no_steps_and_goes_on_rising() {
+    let mut e = on_rising(&[("a", "chart", [0, 0, 8, 6])]);
+    put(&mut e, "a", 4, 0);
+    let before = e.revision();
+    let file = grid(&[("a", "chart", [0, 0, 8, 6]), ("b", "value", [12, 3, 4, 2])]);
+    assert_eq!(e.reopen(kinds(), Board::Grid(file)), []);
+    assert_ne!(
+        e.revision(),
+        before,
+        "what was kept of the board before is stale"
+    );
+    assert_eq!(area(e.board(), "a"), Area::new(0, 0, 8, 6));
+    assert_eq!(e.undo(), None);
+    put(&mut e, "b", 16, 3);
+    assert_eq!(area(e.board(), "b"), Area::new(16, 0, 4, 2));
+}
+
+#[test]
 fn a_block_put_back_where_it_was_closes_no_gap() {
     let mut e = on_rising(&[("a", "chart", [0, 2, 8, 6]), ("b", "value", [12, 3, 4, 2])]);
     let before = e.board().clone();

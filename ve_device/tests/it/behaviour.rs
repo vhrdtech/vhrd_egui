@@ -430,6 +430,24 @@ fn a_button_of_the_head_that_is_off_takes_no_click_and_keeps_its_number() {
 }
 
 #[test]
+fn a_switch_of_the_head_says_whether_it_is_on() {
+    for (is_on, toggled) in [(true, Toggled::True), (false, Toggled::False)] {
+        let mut h = harness(State::Ready, move |ui, _| {
+            let words = ("Arrange", "Drag a part by any place");
+            PanelCard::new("board", "Portwright rev B")
+                .action_switch(ve_device::sign::UNLOCKED, words, is_on)
+                .show(ui, |_| ())
+                .action
+        });
+        let button = h.get_by_label("Arrange");
+        assert_eq!(button.accesskit_node().toggled(), Some(toggled));
+        button.click();
+        h.run_steps(3);
+        assert_eq!(h.state().asked, [0]);
+    }
+}
+
+#[test]
 fn a_card_names_its_connection_and_its_sections() {
     let h = card(State::trouble("gone 8 s", "The dongle left USB"));
     let link = h.get_by_label("board");

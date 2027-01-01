@@ -113,6 +113,20 @@ impl<D: Clone + PartialEq> Editor<D> {
         self
     }
 
+    /// Takes the board from its file again, where somebody else changed it, and says what it had to put right. The steps of
+    /// undo belong to the board before and go; the blocks go on rising where they did.
+    pub fn reopen(&mut self, kinds: Kinds<D>, board: Board<D>) -> Vec<Repair> {
+        let (fresh, repairs) = Self::open(kinds, board);
+        let began = self.began.is_some().then(|| fresh.board.clone());
+        *self = Self {
+            began,
+            revision: self.revision + 1,
+            is_rising: self.is_rising,
+            ..fresh
+        };
+        repairs
+    }
+
     /// The board as it is.
     pub fn board(&self) -> &Board<D> {
         &self.board
