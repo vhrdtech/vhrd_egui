@@ -15,4 +15,6 @@ for failed in layered.take_failed() {
 }
 ```
 
+A second value of a setting, kept by the app outside these layers, goes under the control of its row: `Layered::category_with_below` hands each row's entry to the app, which draws it there, also where the row itself is off.
+
 It builds for the web, where there are no files: every row is off there and says why.

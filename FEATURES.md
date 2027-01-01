@@ -3678,6 +3678,9 @@ to K13 of the chrome design; the parts sit in `ve_basics`, `ve_theme`, `ve_dash`
     over your settings file: change it there". Without a user file (the web) every row is off with `NO_USER_FILE`.
   - `Layered::reset_writes(key)`: Reset writes the default into the file, where "the file says so" differs from silence.
   - A change not saved stays in its field as a draft and comes back from `take_failed` as a `WriteError`.
+  - `category_with_below` and `rows_with_below`: the app draws a second value of a setting, one outside these layers,
+    under the control of its row. It stays on where the row is off; a row it draws nothing for looks as before.
+    Tests: `a_second_value_changes_below_a_row_that_is_off`, `a_row_without_a_second_value_looks_as_before`.
   - Code: `ve_settings/src/` (`layered.rs`, `row.rs`, `sources.rs`). Tests: `ve_settings/tests/it/main.rs` (a
     switch and a number written with comments kept, Reset, a text, a refused value, later layers, a bad value at
     the start, no user file); snapshot `layered_page`.

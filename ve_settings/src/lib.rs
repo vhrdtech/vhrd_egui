@@ -16,6 +16,9 @@
 //! - A change goes into the user's file, which keeps its comments, and the layers load again. A change the setting
 //!   does not take stays in its field as a draft and comes back from [`Layered::take_failed`] as a
 //!   [`WriteError`], for the app's bottom bar.
+//! - A second value of a setting, kept by the app outside these layers, shows under the control of its row:
+//!   [`Layered::category_with_below`] and [`Layered::rows_with_below`] hand each row's entry to the app, which draws
+//!   it there.
 //!
 //! ```ignore
 //! let tool = vc_settings::Tool::<MySettings>::new("my_app", env!("CARGO_PKG_VERSION"));

@@ -121,13 +121,42 @@ struct Page {
     layered: Layered<Demo>,
     state: SettingsState,
     failed: Vec<String>,
+    below: Below,
+}
+
+/// What the app draws under the rows.
+#[derive(Clone, Copy)]
+enum Below {
+    /// The page knows of no second value.
+    Plain,
+    /// It is asked for one, and no row has one.
+    Nothing,
+    /// A second value of `bench.power`.
+    Power(bool),
+}
+
+/// The name of the switch of the second value.
+const SECOND: &str = "bench.power on this rig";
+
+/// Draws the second value of `entry`, if `below` has one.
+fn second(ui: &mut egui::Ui, entry: &vc_settings::Entry, below: &mut Below) {
+    if let Below::Power(on) = below
+        && entry.key == "bench.power"
+    {
+        ui.checkbox(on, SECOND);
+    }
 }
 
 fn page(layered: Layered<Demo>) -> Harness<'static, Page> {
+    page_below(layered, Below::Plain)
+}
+
+fn page_below(layered: Layered<Demo>, below: Below) -> Harness<'static, Page> {
     let page = Page {
         layered,
         state: SettingsState::default(),
         failed: Vec::new(),
+        below,
     };
     let mut h = Harness::builder()
         .with_context_setup(ve_theme::setup)
@@ -136,8 +165,15 @@ fn page(layered: Layered<Demo>) -> Harness<'static, Page> {
         .build_ui_state(
             |ui, p: &mut Page| {
                 let r = SettingsPanel::new("demo.settings").show(ui, &mut p.state, |s| {
-                    p.layered
-                        .category(s, "bench", "Bench", "The bench the app drives");
+                    let page = ("bench", "Bench", "The bench the app drives");
+                    if let Below::Plain = p.below {
+                        p.layered.category(s, page.0, page.1, page.2);
+                    } else {
+                        let mut draw = |ui: &mut egui::Ui, entry: &vc_settings::Entry| {
+                            second(ui, entry, &mut p.below);
+                        };
+                        p.layered.category_with_below(s, page, &mut draw);
+                    }
                 });
                 assert!(!r.close_clicked, "the page has no Close");
                 p.failed
@@ -333,6 +369,50 @@ fn without_a_user_file_every_row_is_off_and_says_why() {
         4,
         "one line per row"
     );
+}
+
+#[test]
+fn a_second_value_changes_below_a_row_that_is_off() {
+    let home = Home::with("");
+    let layered = home.layered(&[("DEMO_BENCH_POWER", "false")], &[]);
+    let mut h = page_below(layered, Below::Power(true));
+    let second = h.get_by_label(SECOND);
+    assert!(
+        !second.accesskit_node().is_disabled(),
+        "the variable decides the row alone"
+    );
+    let own = h
+        .get_all_by_role(Role::CheckBox)
+        .find(|n| n.accesskit_node().is_disabled());
+    let own = own.expect("the row's own switch is off").rect();
+    assert!(own.bottom() <= second.rect().top(), "the second is below");
+    second.click();
+    h.run_steps(4);
+    assert!(matches!(h.state().below, Below::Power(false)), "it changed");
+    assert!(
+        !home.file().exists(),
+        "the second value is none of the user's file"
+    );
+    assert!(h.state().failed.is_empty(), "{:?}", h.state().failed);
+}
+
+#[test]
+fn a_row_without_a_second_value_looks_as_before() {
+    let home = Home::with("[bench]\nname = \"rig a\"\n");
+    let places = |below: Below| {
+        let h = page_below(home.layered(&[], &[]), below);
+        let keys = [
+            "bench.power",
+            "bench.name",
+            "bench.samples_max",
+            "bench.idle",
+        ];
+        keys.map(|key| h.get_by_label(&format!("Reset {key}")).rect())
+    };
+    assert_eq!(places(Below::Nothing), places(Below::Plain));
+    let (with, without) = (places(Below::Power(true)), places(Below::Plain));
+    assert_eq!(with[0], without[0], "its own row starts where it did");
+    assert!(with[1].top() > without[1].top(), "and takes more room");
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! [`Layered`]: the settings from their layers, and their rows on the settings panel.
 
+use egui::Ui;
 use serde::Serialize;
 use vc_settings::{Edit, Entry, Key, Layer, Loaded, Problem, SaveError, Settings, Shown, Tool};
 use ve_theme::settings::{Setting, SettingsUi};
@@ -114,12 +115,39 @@ impl<T: Settings> Layered<T> {
     /// Declares the category `section` on the panel, titled `title` and about `about`, with a row per setting
     /// under `section` (`net` holds `net.port`, `net.tls`).
     pub fn category(&mut self, s: &mut SettingsUi<'_>, section: &str, title: &str, about: &str) {
-        s.category(section, title, about, |s| self.rows(s, section));
+        self.category_with_below(s, (section, title, about), &mut |_, _| ());
+    }
+
+    /// [`Self::category`] of `(section, title, about)`, with `below` drawing under the control of each row, as
+    /// [`Self::rows_with_below`] says.
+    pub fn category_with_below(
+        &mut self,
+        s: &mut SettingsUi<'_>,
+        (section, title, about): (&str, &str, &str),
+        below: &mut dyn FnMut(&mut Ui, &Entry),
+    ) {
+        s.category(section, title, about, |s| {
+            self.rows_with_below(s, section, below);
+        });
     }
 
     /// Declares a row per setting under `section`, in the category or section the caller is in; every setting
     /// for an empty `section`.
     pub fn rows(&mut self, s: &mut SettingsUi<'_>, section: &str) {
+        self.rows_with_below(s, section, &mut |_, _| ());
+    }
+
+    /// [`Self::rows`], with `below` drawing under the control of each row: a second value of the setting that lies
+    /// outside these layers, which of the two holds, and how to change it. It gets the row's entry, with the value
+    /// and the origin of these layers. A row that it draws nothing for looks as without it. What it draws stays on
+    /// where the row itself is off, and it gives its controls names of their own. What a click there changes is the
+    /// app's: this crate neither reads nor keeps the second value.
+    pub fn rows_with_below(
+        &mut self,
+        s: &mut SettingsUi<'_>,
+        section: &str,
+        below: &mut dyn FnMut(&mut Ui, &Entry),
+    ) {
         let inside = |e: &&Entry| {
             section.is_empty()
                 || e.key
@@ -128,7 +156,7 @@ impl<T: Settings> Layered<T> {
         };
         let entries: Vec<Entry> = self.loaded.entries.iter().filter(inside).cloned().collect();
         for entry in &entries {
-            self.row(s, entry);
+            self.row(s, entry, below);
         }
     }
 
@@ -147,8 +175,14 @@ impl<T: Settings> Layered<T> {
         Ok(())
     }
 
-    /// The row of `entry`: made from its key's doc line and default, its origin and its problem.
-    fn row(&mut self, s: &mut SettingsUi<'_>, entry: &Entry) {
+    /// The row of `entry`: made from its key's doc line and default, its origin and its problem, with what `below`
+    /// draws under its control.
+    fn row(
+        &mut self,
+        s: &mut SettingsUi<'_>,
+        entry: &Entry,
+        below: &mut dyn FnMut(&mut Ui, &Entry),
+    ) {
         let nth = self.keys.iter().position(|k| k.key == entry.key);
         let declared = nth.and_then(|nth| self.keys.get(nth));
         let choices = nth.and_then(|nth| self.choices.get(nth));
@@ -173,9 +207,8 @@ impl<T: Settings> Layered<T> {
                 setting = setting.default_text(default);
             }
         }
-        let Some(row) = s.row(setting, |ui| {
-            row::control(ui, (entry, choices), &origin, why.as_deref())
-        }) else {
+        let control = |ui: &mut Ui| row::control(ui, (entry, choices), &origin, why.as_deref());
+        let Some((row, ())) = s.row_with_below(setting, control, |ui| below(ui, entry)) else {
             return;
         };
         let done = match &row.inner {
