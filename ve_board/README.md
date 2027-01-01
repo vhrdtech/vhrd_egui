@@ -18,6 +18,7 @@ the picture on it.
   their least size, and those that cannot shrink give way to the nearest free place.
 - A stretched block makes its neighbours shrink and then give way. A locked block does neither, so it stops the stretch.
 - `Change::FillGaps` moves the blocks together and stretches them over what is left.
+- `Editor::rising` closes gaps upward: after each change of places every block that is not locked rises as far as it goes.
 - `Editor::packed` lays the blocks out in 12 or 6 columns for a narrow tile. The kept layout does not change.
 
 ## On a free page

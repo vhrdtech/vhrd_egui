@@ -23,7 +23,10 @@ use crate::{Style, paint, words};
 
 mod asked;
 
-use asked::{Asked, keys};
+use asked::{Asked, block_keys, keys};
+
+/// The least height of an inline board with nothing on it: room for the words that say so.
+const EMPTY: f32 = 48.0;
 
 /// A block as the app draws it.
 #[derive(Debug)]
@@ -76,6 +79,12 @@ pub struct BoardView {
     id: Id,
     style: Style,
     title: Option<String>,
+    /// A person moves and stretches blocks and does nothing else to them.
+    is_places_only: bool,
+    /// The app takes the keys of undo and redo.
+    is_undo_of_app: bool,
+    /// It stands in a page that scrolls.
+    is_inline: bool,
     is_editing: bool,
     selected: Option<BlockId>,
     drag: Option<Drag>,
@@ -125,6 +134,9 @@ impl BoardView {
             id: Id::unique("ve_board_ui").with(id_salt),
             style: Style::default(),
             title: None,
+            is_places_only: false,
+            is_undo_of_app: false,
+            is_inline: false,
             is_editing: false,
             selected: None,
             drag: None,
@@ -148,6 +160,30 @@ impl BoardView {
     #[must_use]
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
+        self
+    }
+
+    /// While editing, a person moves and stretches blocks and nothing more: none is added, removed, locked or set here. For
+    /// a board whose blocks come from elsewhere, such as a file that a person writes.
+    #[must_use]
+    pub fn places_only(mut self) -> Self {
+        self.is_places_only = true;
+        self
+    }
+
+    /// Leaves Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y to the app, which has one history for all it shows. Each drag and each step
+    /// by key is in [`BoardResponse::events`] as one step to keep there.
+    #[must_use]
+    pub fn undo_of_app(mut self) -> Self {
+        self.is_undo_of_app = true;
+        self
+    }
+
+    /// The board stands in a page that scrolls: it is as tall as its blocks and has no scroll bar down. A free page wider
+    /// than the space scrolls sideways.
+    #[must_use]
+    pub fn inline(mut self) -> Self {
+        self.is_inline = true;
         self
     }
 
@@ -253,6 +289,36 @@ impl BoardView {
         &mut self,
         ui: &mut Ui,
         editor: &mut Editor<D>,
+        content: impl FnMut(&mut Ui, Shown<'_, D>),
+    ) -> BoardResponse {
+        if !self.is_inline {
+            return self.show_in(ui, editor, content);
+        }
+        let width = ui.available_width();
+        let height = self.height(ui, editor, width);
+        let (_, rect) = ui.allocate_space(vec2(width, height));
+        let builder = UiBuilder::new().max_rect(rect).id_salt(self.id);
+        self.show_in(&mut ui.new_child(builder), editor, content)
+    }
+
+    /// How tall the whole board is in a space `width` points wide.
+    fn height<D: Clone + PartialEq>(&mut self, ui: &Ui, editor: &Editor<D>, width: f32) -> f32 {
+        let geometry = self.geometry(editor, width);
+        let places = self.places(editor, geometry.columns);
+        let size = self.size(editor, &geometry, &places);
+        if editor.board().is_empty() {
+            size.y.max(EMPTY)
+        } else if size.x > width {
+            size.y + ui.spacing().scroll.allocated_width()
+        } else {
+            size.y
+        }
+    }
+
+    fn show_in<D: Clone + PartialEq>(
+        &mut self,
+        ui: &mut Ui,
+        editor: &mut Editor<D>,
         mut content: impl FnMut(&mut Ui, Shown<'_, D>),
     ) -> BoardResponse {
         let outer = ui.available_rect_before_wrap();
@@ -272,12 +338,20 @@ impl BoardView {
             ui.allocate_rect(outer, Sense::hover());
             return answer;
         }
+        let is_wide = matches!(editor.board(), Board::Free(f) if f.size.w.get() > outer.width());
+        if self.is_inline && !is_wide {
+            // All of it is in sight or scrolled by the page around it, which also follows the block in the hand.
+            let whole = Rect::from_min_size(Pos2::ZERO, outer.size());
+            self.board(ui, whole, editor, &mut content, &mut answer);
+            self.speak(ui, editor, outer.intersect(ui.clip_rect()));
+            return answer;
+        }
         let is_free = matches!(editor.board(), Board::Free(_));
         let mut source = ScrollSource::default();
         if self.is_editing {
             source.drag = DragScroll::Never;
         }
-        ScrollArea::new([is_free, true])
+        ScrollArea::new([is_free, !self.is_inline])
             .id_salt(self.id)
             .auto_shrink(false)
             .content_margin(0.0)
@@ -285,7 +359,7 @@ impl BoardView {
             .show_viewport(ui, |ui, viewport| {
                 self.board(ui, viewport, editor, &mut content, &mut answer)
             });
-        self.speak(ui, editor, outer);
+        self.speak(ui, editor, outer.intersect(ui.clip_rect()));
         answer
     }
 
@@ -325,23 +399,8 @@ impl BoardView {
         self.follow(ui, editor, &frame, viewport, answer);
 
         let places = self.places(editor, frame.geometry.columns);
-        let rows = places.iter().filter_map(|p| {
-            if let Place::Cells(a) = p {
-                Some(a.bottom())
-            } else {
-                None
-            }
-        });
-        let spare = if self.is_editing {
-            self.style.spare_rows
-        } else {
-            0
-        };
-        let rows = rows.max().unwrap_or(0) + spare;
-        let size = match editor.board() {
-            Board::Grid(_) => vec2(frame.geometry.width, frame.geometry.height(rows)),
-            Board::Free(f) => vec2(f.size.w.get(), f.size.h.get()),
-        };
+        let rows = self.rows(&places);
+        let size = self.size(editor, &frame.geometry, &places);
         // The ground takes the rest of the tile, so a click under the last block adds one there too.
         ui.expand_to_include_rect(Rect::from_min_size(frame.origin, size));
         let ground = Rect::from_min_size(frame.origin, size.max(viewport.size()));
@@ -364,10 +423,47 @@ impl BoardView {
         if let Some(preview) = self.drag.as_ref().and_then(|d| d.preview.as_ref()) {
             paint::guides(ui.painter(), &tokens, frame.origin, &preview.guides);
         }
-        if self.is_editing {
+        if self.is_editing && !self.is_undo_of_app {
             self.undo_keys(ui, editor, ground, &mut asked);
         }
         self.do_asked(ui, editor, asked, answer);
+    }
+
+    /// The rows that are shown: those of the blocks, and free ones under them while editing.
+    fn rows(&self, places: &[Place]) -> u32 {
+        let bottoms = places.iter().filter_map(|p| match p {
+            Place::Cells(a) => Some(a.bottom()),
+            Place::Points(_) => None,
+        });
+        let spare = if self.is_editing {
+            self.style.spare_rows
+        } else {
+            0
+        };
+        bottoms.max().unwrap_or(0) + spare
+    }
+
+    fn size<D>(&self, editor: &Editor<D>, geometry: &Geometry, places: &[Place]) -> Vec2
+    where
+        D: Clone + PartialEq,
+    {
+        match editor.board() {
+            Board::Grid(_) => vec2(geometry.width, geometry.height(self.rows(places))),
+            Board::Free(f) => vec2(f.size.w.get(), f.size.h.get()),
+        }
+    }
+
+    fn geometry<D: Clone + PartialEq>(&self, editor: &Editor<D>, width: f32) -> Geometry {
+        let (of, row) = match editor.board() {
+            Board::Grid(g) => (g.columns, g.row),
+            Board::Free(_) => (1, Pt(1)),
+        };
+        Geometry {
+            width,
+            columns: shown_columns(of, width, self.style.cell_min),
+            row,
+            gap: self.style.gap,
+        }
     }
 
     /// How the board lies in this tile.
@@ -378,11 +474,12 @@ impl BoardView {
         tokens: &'a Tokens,
     ) -> Frame<'a> {
         let width = ui.available_width();
-        let (of, row) = match editor.board() {
-            Board::Grid(g) => (g.columns, g.row),
-            Board::Free(_) => (1, Pt(1)),
+        let of = match editor.board() {
+            Board::Grid(g) => g.columns,
+            Board::Free(_) => 1,
         };
-        let columns = shown_columns(of, width, self.style.cell_min);
+        let geometry = self.geometry(editor, width);
+        let columns = geometry.columns;
         let is_new_shape = self.shape.replace((width, columns)) != Some((width, columns));
         let is_packed = columns != of;
         if is_packed {
@@ -391,12 +488,7 @@ impl BoardView {
         Frame {
             tokens,
             origin: ui.max_rect().min,
-            geometry: Geometry {
-                width,
-                columns,
-                row,
-                gap: self.style.gap,
-            },
+            geometry,
             is_new_shape,
             fixed: is_packed.then(|| t!("packed", columns = of)),
         }
@@ -471,7 +563,8 @@ impl BoardView {
                 CursorIcon::Grabbing
             });
             if let Some(at) = at {
-                self.scroll_at_edge(ui, viewport.translate(frame.origin.to_vec2()), at);
+                let seen = viewport.translate(frame.origin.to_vec2());
+                self.scroll_at_edge(ui, seen.intersect(ui.clip_rect()), at);
             }
             self.drag = Some(drag);
         }
@@ -509,8 +602,6 @@ impl BoardView {
         asked: &mut Asked<D>,
     ) {
         let t = frame.tokens;
-        let response = ui.interact(ground, self.id.with("ground"), Sense::CLICK);
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, t!("add-here")));
         match editor.board() {
             Board::Grid(_) => paint::cells(ui.painter(), t, frame.origin, &frame.geometry, rows),
             Board::Free(f) => paint::page(
@@ -520,6 +611,11 @@ impl BoardView {
                 f.step.get(),
             ),
         }
+        if self.is_places_only {
+            return;
+        }
+        let response = ui.interact(ground, self.id.with("ground"), Sense::CLICK);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, t!("add-here")));
         if let Some(why) = &frame.fixed {
             if response.clicked() {
                 asked.said = Some(why.clone());
@@ -556,16 +652,18 @@ impl BoardView {
     }
 
     fn say_empty(&self, ui: &mut Ui, seen: Rect) {
-        let hint = if self.is_editing {
-            t!("empty-edit")
-        } else {
-            t!("empty-use")
+        let hint = match (self.is_places_only, self.is_editing) {
+            (true, _) => None,
+            (false, true) => Some(t!("empty-edit")),
+            (false, false) => Some(t!("empty-use")),
         };
         let middle = Rect::from_center_size(seen.center(), vec2(seen.width(), 40.0));
         ui.scope_builder(UiBuilder::new().max_rect(middle).id_salt("empty"), |ui| {
             ui.vertical_centered(|ui| {
                 ui.label(t!("empty"));
-                ui.muted_label(hint);
+                if let Some(hint) = hint {
+                    ui.muted_label(hint);
+                }
             });
         });
     }
@@ -759,6 +857,15 @@ impl BoardView {
         ui.memory_mut(|m| m.set_focus_lock_filter(r.id, filter));
         if r.has_focus() && self.drag.is_none() {
             keys(ui, &r, id, asked);
+            if !self.is_places_only {
+                block_keys(ui, id, asked);
+            }
+        }
+        if block.locked {
+            paint::lock(ui, &t, rect);
+        }
+        if self.is_places_only {
+            return;
         }
         let is_menu_asked = asked.menu.take_if(|m| m == id).is_some();
         Popup::context_menu(&r).show(|ui| held.menu(ui, &mut asked.acts));
@@ -766,9 +873,6 @@ impl BoardView {
             ui.push_id(("tools", id.as_str()), |ui| {
                 held.tools(ui, rect, is_menu_asked, &mut asked.acts)
             });
-        }
-        if block.locked {
-            paint::lock(ui, &t, rect);
         }
     }
 
@@ -818,7 +922,11 @@ impl BoardView {
         } else {
             Tip::new(held.name)
                 .text(t!("block-tip"))
-                .foot(Some(t!("block-tip.keys")))
+                .foot(Some(if self.is_places_only {
+                    t!("block-tip.places")
+                } else {
+                    t!("block-tip.keys")
+                }))
                 .show(r)
         }
     }

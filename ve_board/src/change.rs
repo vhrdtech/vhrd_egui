@@ -277,10 +277,22 @@ impl<D: Clone + PartialEq> Board<D> {
         way: Direction,
         by: Pt,
     ) -> Result<Change<D>, Refusal> {
+        self.step_with(kinds, (id, way, by), false)
+    }
+
+    /// As [`step`](Self::step); `is_rising` says that blocks rise into the gaps over them after it.
+    pub(crate) fn step_with(
+        &self,
+        kinds: &Kinds<D>,
+        (id, way, by): (&BlockId, Direction, Pt),
+        is_rising: bool,
+    ) -> Result<Change<D>, Refusal> {
         let index = self.index(id).ok_or_else(|| Refusal::NoBlock(id.clone()))?;
         let to = match self {
             Self::Grid(g) => {
-                Spot::Cell(step_cell(&Layout::of(g, kinds), index, way).ok_or(Refusal::NoFurther)?)
+                let layout = Layout::of(g, kinds);
+                let to = step_cell(&layout, index, way, is_rising);
+                Spot::Cell(to.ok_or(Refusal::NoFurther)?)
             }
             Self::Free(f) => {
                 let at = f.blocks[index].at;
@@ -409,8 +421,8 @@ impl Direction {
 }
 
 /// The nearest cell to ask for that brings block `index` further `way`, straight if there is one. A neighbour in between is
-/// stepped over.
-fn step_cell(layout: &Layout, index: usize, way: Direction) -> Option<Cell> {
+/// stepped over. Where blocks rise after the step, one that leaves every block its size comes first.
+fn step_cell(layout: &Layout, index: usize, way: Direction, is_rising: bool) -> Option<Cell> {
     let from = layout.items[index].area;
     let bottom = layout
         .items
@@ -424,7 +436,8 @@ fn step_cell(layout: &Layout, index: usize, way: Direction) -> Option<Cell> {
         Direction::Up => from.y,
         Direction::Down => bottom.saturating_sub(from.y).max(1),
     };
-    let mut aside = None;
+    // The best so far: how good it is, 0 the best, and where.
+    let mut best: Option<(u8, Cell)> = None;
     for n in 1..=steps {
         let n = i32::try_from(n).ok()?;
         let (dx, dy) = way.of(n);
@@ -434,6 +447,9 @@ fn step_cell(layout: &Layout, index: usize, way: Direction) -> Option<Cell> {
         );
         let mut tried = layout.clone();
         tried.move_to(index, to);
+        if is_rising {
+            tried.rise();
+        }
         let now = tried.items[index].area;
         let (is_further, is_straight) = match way {
             Direction::Left => (now.x < from.x, now.y == from.y),
@@ -441,14 +457,20 @@ fn step_cell(layout: &Layout, index: usize, way: Direction) -> Option<Cell> {
             Direction::Up => (now.y < from.y, now.x == from.x),
             Direction::Down => (now.y > from.y, now.x == from.x),
         };
-        if is_further && is_straight {
+        if !is_further {
+            continue;
+        }
+        let mut pairs = tried.items.iter().zip(&layout.items);
+        let is_kept = !is_rising || pairs.all(|(now, was)| now.area.span() == was.area.span());
+        let rank = 2 * u8::from(!is_straight) + u8::from(!is_kept);
+        if rank == 0 {
             return Some(to);
         }
-        if is_further && aside.is_none() {
-            aside = Some(to);
+        if best.is_none_or(|(least, _)| rank < least) {
+            best = Some((rank, to));
         }
     }
-    aside
+    best.map(|(_, to)| to)
 }
 
 fn find<P, D>(blocks: &[Block<P, D>], id: &BlockId) -> Result<usize, Refusal> {
@@ -550,9 +572,7 @@ fn change_grid<D: Clone>(
         }
         _ => return Err(Refusal::OtherBoard),
     };
-    for (block, item) in grid.blocks.iter_mut().zip(&layout.items) {
-        block.at = item.area;
-    }
+    layout.give_to(grid);
     Ok(notes(&grid.blocks, effects))
 }
 

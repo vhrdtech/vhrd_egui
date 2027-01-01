@@ -4,8 +4,8 @@ use std::collections::{BTreeSet, VecDeque};
 
 use crate::repair::free_id;
 use crate::{
-    Area, Block, BlockId, Board, Change, Event, KindId, Kinds, Note, Outcome, Refusal, Repair,
-    UNDO_MAX, grid::Layout,
+    Area, Block, BlockId, Board, Change, Direction, Event, KindId, Kinds, Note, Outcome, Pt,
+    Refusal, Repair, UNDO_MAX, grid::Layout,
 };
 
 /// A sort of deed, for the name of an undo step.
@@ -83,6 +83,8 @@ pub struct Editor<D> {
     /// Every id there was: a new block never gets the id of one that is gone.
     used: BTreeSet<BlockId>,
     revision: u64,
+    /// Blocks rise into the gaps over them after each change of places.
+    is_rising: bool,
 }
 
 impl<D: Clone + PartialEq> Editor<D> {
@@ -98,8 +100,17 @@ impl<D: Clone + PartialEq> Editor<D> {
             began: None,
             used,
             revision: 0,
+            is_rising: false,
         };
         (editor, repairs)
+    }
+
+    /// Gaps of a grid close upward: after a block is added, removed, moved or stretched, every block that is not locked
+    /// rises as far as it goes. The board as it was opened stays until then. Off by default.
+    #[must_use]
+    pub fn rising(mut self) -> Self {
+        self.is_rising = true;
+        self
     }
 
     /// The board as it is.
@@ -123,7 +134,7 @@ impl<D: Clone + PartialEq> Editor<D> {
     ///
     /// When the change cannot be done.
     pub fn preview(&self, change: &Change<D>) -> Result<Outcome<D>, Refusal> {
-        self.board.changed(&self.kinds, &self.named(change))
+        self.outcome(&self.named(change))
     }
 
     /// Does `change` as one step of undo. A change that changes nothing is no step.
@@ -133,12 +144,46 @@ impl<D: Clone + PartialEq> Editor<D> {
     /// When the change cannot be done; the board stays as it is.
     pub fn change(&mut self, change: &Change<D>) -> Result<Done, Refusal> {
         let change = self.named(change);
-        let Outcome { board, notes } = self.board.changed(&self.kinds, &change)?;
+        let Outcome { board, notes } = self.outcome(&change)?;
         let deed = self.deed(&change);
         Ok(Done {
             events: self.put(board, deed),
             notes,
         })
+    }
+
+    /// The board after `change`, with its gaps closed where they close.
+    fn outcome(&self, change: &Change<D>) -> Result<Outcome<D>, Refusal> {
+        let mut outcome = self.board.changed(&self.kinds, change)?;
+        let is_about_places = matches!(
+            change,
+            Change::Add { .. }
+                | Change::Remove { .. }
+                | Change::Move { .. }
+                | Change::Stretch { .. }
+        );
+        // A block put back where it was leaves the others alone too.
+        if self.is_rising
+            && is_about_places
+            && outcome.board != self.board
+            && let Board::Grid(grid) = &mut outcome.board
+        {
+            let mut layout = Layout::of(grid, &self.kinds);
+            layout.rise();
+            layout.give_to(grid);
+        }
+        Ok(outcome)
+    }
+
+    /// The change that moves block `id` one step, as [`Board::step`] has it. Where gaps close, a step down goes past the
+    /// block below.
+    ///
+    /// # Errors
+    ///
+    /// When the block is not there or locked, or nothing is further that way.
+    pub fn step(&self, id: &BlockId, way: Direction, by: Pt) -> Result<Change<D>, Refusal> {
+        self.board
+            .step_with(&self.kinds, (id, way, by), self.is_rising)
     }
 
     /// `change`, a new block in it with an id that no block ever had.

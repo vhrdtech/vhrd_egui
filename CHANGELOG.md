@@ -25,6 +25,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_board_ui`: a new crate, `BoardView`: drag, stretch, add and remove blocks, neighbours gliding aside (BOARD-4).
 - `ve_board_ui`: all of it by keyboard: Tab, arrows, Shift and arrows, Enter, Delete, Ctrl+Z (BOARD-5).
 - `ve_demo`: a page of boards on a grid and freely in points (BOARD-6).
+- `ve_board`: `Editor::rising` closes the gaps of a grid upward after every change of places (BOARD-7).
+- `ve_board_ui`: `BoardView::places_only`: a person moves and stretches blocks, and adds, removes or sets none (BOARD-7).
+- `ve_board_ui`: `BoardView::undo_of_app` leaves the undo keys to an app with one history of its own (BOARD-7).
+- `ve_board_ui`: `BoardView::inline`, a board as tall as its blocks inside a page that scrolls (BOARD-7).
 - `ve_ruler`: the timeline's ruler as a crate: exact time, the ladder of steps, tick lengths, labels, the pointer's tag (RUL-1).
 - `ve_ruler_ui` paints a ruler with egui: ticks on whole pixels, labels, the pointer's tag (RUL-2).
 - `ve_chart`: `Axis::line_at_zero` puts the line across at 0, by itself where values go both ways alike (CHART-1).

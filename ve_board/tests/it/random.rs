@@ -82,10 +82,7 @@ impl Dice {
             5 => Change::Remove { id },
             6..=9 => Change::Move { id, to: spot },
             10..=13 => Change::Stretch { id, to: place },
-            14 => e
-                .board()
-                .step(e.kinds(), &id, way, Pt(8))
-                .unwrap_or(Change::FillGaps),
+            14 => e.step(&id, way, Pt(8)).unwrap_or(Change::FillGaps),
             15 => e
                 .board()
                 .step_size(&id, way, Pt(8))
@@ -163,9 +160,33 @@ fn ids(board: &Board<u32>) -> BTreeSet<BlockId> {
     board.blocks().map(|b| b.id.clone()).collect()
 }
 
+/// That nothing but a lock keeps a block of a grid from standing higher.
+fn check_no_gaps(board: &Board<u32>, what: &str) {
+    let Board::Grid(g) = board else { return };
+    for b in g.blocks.iter().filter(|b| !b.locked && b.at.y > 0) {
+        let higher = Area {
+            y: b.at.y - 1,
+            ..b.at
+        };
+        let is_held = g
+            .blocks
+            .iter()
+            .any(|o| o.id != b.id && o.at.overlaps(higher));
+        assert!(
+            is_held,
+            "{what}: there is a gap over {} at {:?}",
+            b.id, b.at
+        );
+    }
+}
+
 fn run(seed: u64, start: Board<u32>) {
+    let (e, _) = Editor::open(kinds(), start);
+    run_on(seed, e, false);
+}
+
+fn run_on(seed: u64, mut e: Editor<u32>, is_rising: bool) {
     let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-    let (mut e, _) = Editor::open(kinds(), start);
     let mut boards = vec![e.board().clone()];
     e.begin();
     for n in 0..CHANGES {
@@ -190,6 +211,16 @@ fn run(seed: u64, start: Board<u32>) {
         );
         assert_eq!(preview.notes, done.notes, "{what}");
         check(e.board(), &what);
+        let is_about_places = matches!(
+            change,
+            Change::Add { .. }
+                | Change::Remove { .. }
+                | Change::Move { .. }
+                | Change::Stretch { .. }
+        );
+        if is_rising && is_about_places && !done.events.is_empty() {
+            check_no_gaps(e.board(), &what);
+        }
         let mut expected = ids(&before);
         for event in &done.events {
             match event {
@@ -252,6 +283,18 @@ fn a_grid_keeps_its_rules_through_any_series_of_changes() {
                 ("new", "from tomorrow", [9, 0, 3, 3]),
             ])),
         );
+    }
+}
+
+#[test]
+fn a_grid_whose_gaps_close_keeps_its_rules_and_has_no_gap() {
+    for seed in 1..=SERIES {
+        let start = grid(&[
+            ("a", "chart", [0, 0, 8, 6]),
+            ("new", "from tomorrow", [9, 0, 3, 3]),
+        ]);
+        let (e, _) = Editor::open(kinds(), Board::Grid(start));
+        run_on(seed, e.rising(), true);
     }
 }
 
