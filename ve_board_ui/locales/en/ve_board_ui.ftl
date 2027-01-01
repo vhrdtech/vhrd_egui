@@ -49,6 +49,7 @@ layer-grid = on a grid no block lies over another.
 
 block-tip = Drag it anywhere to move it, pull a side or a corner to stretch it.
     .keys = Arrows move it, Shift and arrows stretch it, Enter opens its settings, Delete removes it.
+    .places = Arrows move it, Shift and arrows stretch it, Tab goes to the next one. Esc gives up a move.
 packed = This tile is too narrow for { $columns } columns, so the blocks are packed. Make it wider to move and stretch them.
 
 size-cells = { $w } × { $h } cells

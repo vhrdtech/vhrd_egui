@@ -153,7 +153,7 @@ impl BoardView {
         let change = if is_size {
             editor.board().step_size(id, way, by)?
         } else {
-            editor.board().step(editor.kinds(), id, way, by)?
+            editor.step(id, way, by)?
         };
         Ok(Some(change))
     }
@@ -175,7 +175,24 @@ fn next_block<D: Clone + PartialEq>(
     order.get(next).map(|b| b.id.clone())
 }
 
-/// The keys of the block that has the keyboard.
+/// The keys that do more to the block that has the keyboard than move and stretch it.
+pub(super) fn block_keys<D>(ui: &Ui, id: &BlockId, asked: &mut Asked<D>) {
+    ui.input_mut(|i| {
+        if i.consume_key(Modifiers::NONE, Key::Delete)
+            || i.consume_key(Modifiers::NONE, Key::Backspace)
+        {
+            asked.acts.push(Act::Do(Change::Remove { id: id.clone() }));
+        }
+        if i.consume_key(Modifiers::SHIFT, Key::F10) {
+            asked.menu = Some(id.clone());
+        }
+        if i.consume_key(Modifiers::NONE, Key::Enter) {
+            asked.acts.push(Act::Settings(id.clone()));
+        }
+    });
+}
+
+/// The keys of the block that has the keyboard: arrows, Tab and Esc.
 pub(super) fn keys<D>(ui: &Ui, r: &Response, id: &BlockId, asked: &mut Asked<D>) {
     let ways = [
         (Key::ArrowLeft, Direction::Left),
@@ -196,21 +213,10 @@ pub(super) fn keys<D>(ui: &Ui, r: &Response, id: &BlockId, asked: &mut Asked<D>)
                 asked.step = Some((id.clone(), way, false));
             }
         }
-        if i.consume_key(Modifiers::NONE, Key::Delete)
-            || i.consume_key(Modifiers::NONE, Key::Backspace)
-        {
-            asked.acts.push(Act::Do(Change::Remove { id: id.clone() }));
-        }
         if i.consume_key(Modifiers::SHIFT, Key::Tab) {
             asked.tab = Some((id.clone(), false));
         } else if i.consume_key(Modifiers::NONE, Key::Tab) {
             asked.tab = Some((id.clone(), true));
-        }
-        if i.consume_key(Modifiers::SHIFT, Key::F10) {
-            asked.menu = Some(id.clone());
-        }
-        if i.consume_key(Modifiers::NONE, Key::Enter) {
-            asked.acts.push(Act::Settings(id.clone()));
         }
     });
     if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {

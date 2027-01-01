@@ -57,6 +57,13 @@ impl Layout {
         }
     }
 
+    /// Gives the blocks of `grid`, the one it was made of, their areas.
+    pub(crate) fn give_to<D>(&self, grid: &mut Grid<D>) {
+        for (block, item) in grid.blocks.iter_mut().zip(&self.items) {
+            block.at = item.area;
+        }
+    }
+
     fn others(&self, index: usize) -> impl Iterator<Item = (usize, Item)> + '_ {
         self.items
             .iter()
@@ -249,6 +256,20 @@ impl Layout {
         }
         order.retain(|&i| self.items[i].known);
         self.grow(&order);
+    }
+
+    /// Moves every block that is not locked up as far as it goes, the upper ones first. Sizes and columns stay.
+    pub(crate) fn rise(&mut self) {
+        let mut order: Vec<usize> = (0..self.items.len()).collect();
+        order.retain(|&i| !self.items[i].locked);
+        order.sort_by_key(|&i| (self.items[i].area.y, self.items[i].area.x));
+        // One pass does: what rises later comes from under those before it and opens nothing over them.
+        self.shift_all(&order, |a| {
+            Some(Area {
+                y: a.y.checked_sub(1)?,
+                ..a
+            })
+        });
     }
 
     /// Steps each block of `order` by `step` as often as it goes; whether any moved.

@@ -89,6 +89,31 @@ pub const GEAR: Picture = Picture(&[
     Line(&[(10.76, 5.24), (11.96, 4.04)]),
     Line(&[(5.24, 10.76), (4.04, 11.96)]),
 ]);
+/// Locked: what it stands for stays where it is.
+pub const LOCKED: Picture = Picture(&[
+    Line(&[
+        (4.0, 7.5),
+        (12.0, 7.5),
+        (12.0, 13.5),
+        (4.0, 13.5),
+        (4.0, 7.5),
+    ]),
+    Line(&[(5.5, 7.5), (5.5, 5.0)]),
+    Line(&[(10.5, 7.5), (10.5, 5.0)]),
+    Arc((8.0, 5.0), 2.5, (0.75, 1.25)),
+]);
+/// Unlocked: it can be moved.
+pub const UNLOCKED: Picture = Picture(&[
+    Line(&[
+        (4.0, 7.5),
+        (12.0, 7.5),
+        (12.0, 13.5),
+        (4.0, 13.5),
+        (4.0, 7.5),
+    ]),
+    Line(&[(5.5, 7.5), (5.5, 4.5)]),
+    Arc((8.0, 4.5), 2.5, (0.75, 1.25)),
+]);
 /// Find the device: it blinks.
 pub const FIND: Picture = Picture(&[
     Fill(&[(8.0, 6.5), (9.5, 8.0), (8.0, 9.5), (6.5, 8.0)]),

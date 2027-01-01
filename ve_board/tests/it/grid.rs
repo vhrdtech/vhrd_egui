@@ -317,3 +317,83 @@ fn a_grid_with_impossible_numbers_is_put_right() {
     assert_eq!(area(e.board(), "a"), Area::new(0, 3, 1, 6));
     assert_eq!(repairs.len(), 3, "{repairs:?}");
 }
+
+/// As [`on_grid`], with gaps that close upward.
+fn on_rising(blocks: &[(&str, &str, [u32; 4])]) -> Editor<u32> {
+    on_grid(blocks).rising()
+}
+
+#[test]
+fn gaps_close_upward_after_a_move_and_not_before() {
+    let mut e = on_rising(&[
+        ("a", "chart", [0, 0, 8, 6]),
+        ("b", "value", [0, 8, 4, 2]),
+        ("c", "value", [12, 3, 4, 2]),
+    ]);
+    assert_eq!(area(e.board(), "b").y, 8, "opening changes nothing");
+    put(&mut e, "c", 16, 3);
+    assert_eq!(area(e.board(), "c"), Area::new(16, 0, 4, 2));
+    assert_eq!(area(e.board(), "b"), Area::new(0, 6, 4, 2));
+    e.undo().expect("one step");
+    assert_eq!(area(e.board(), "b").y, 8, "one undo takes all of it back");
+    assert_eq!(area(e.board(), "c"), Area::new(12, 3, 4, 2));
+}
+
+#[test]
+fn a_board_taken_from_its_file_again_has_no_steps_and_goes_on_rising() {
+    let mut e = on_rising(&[("a", "chart", [0, 0, 8, 6])]);
+    put(&mut e, "a", 4, 0);
+    let before = e.revision();
+    let file = grid(&[("a", "chart", [0, 0, 8, 6]), ("b", "value", [12, 3, 4, 2])]);
+    assert_eq!(e.reopen(kinds(), Board::Grid(file)), []);
+    assert_ne!(
+        e.revision(),
+        before,
+        "what was kept of the board before is stale"
+    );
+    assert_eq!(area(e.board(), "a"), Area::new(0, 0, 8, 6));
+    assert_eq!(e.undo(), None);
+    put(&mut e, "b", 16, 3);
+    assert_eq!(area(e.board(), "b"), Area::new(16, 0, 4, 2));
+}
+
+#[test]
+fn a_block_put_back_where_it_was_closes_no_gap() {
+    let mut e = on_rising(&[("a", "chart", [0, 2, 8, 6]), ("b", "value", [12, 3, 4, 2])]);
+    let before = e.board().clone();
+    put(&mut e, "a", 0, 2);
+    assert_eq!(*e.board(), before);
+    assert_eq!(e.undoes(), None);
+}
+
+#[test]
+fn a_locked_block_does_not_rise_and_holds_those_under_it() {
+    let (e, _) = Editor::open(kinds(), {
+        let mut grid = grid(&[
+            ("lock", "value", [0, 3, 4, 2]),
+            ("under", "value", [0, 9, 4, 2]),
+            ("a", "value", [12, 0, 4, 2]),
+        ]);
+        grid.blocks[0].locked = true;
+        Board::Grid(grid)
+    });
+    let mut e = e.rising();
+    put(&mut e, "a", 16, 0);
+    assert_eq!(area(e.board(), "lock"), Area::new(0, 3, 4, 2));
+    assert_eq!(area(e.board(), "under"), Area::new(0, 5, 4, 2));
+}
+
+#[test]
+fn a_step_down_goes_past_the_block_below_where_gaps_close() {
+    let mut e = on_rising(&[("a", "value", [0, 0, 4, 2]), ("b", "chart", [0, 2, 8, 6])]);
+    let step = e
+        .step(&"a".into(), Direction::Down, Pt(1))
+        .expect("there is a place below");
+    e.change(&step).expect("it moves");
+    assert_eq!(area(e.board(), "b"), Area::new(0, 0, 8, 6));
+    assert_eq!(area(e.board(), "a"), Area::new(0, 6, 4, 2));
+    assert_eq!(
+        e.step(&"a".into(), Direction::Down, Pt(1)),
+        Err(Refusal::NoFurther)
+    );
+}

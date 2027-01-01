@@ -9,6 +9,7 @@
 mod app;
 mod bits;
 mod board;
+mod board_inline;
 mod calls;
 mod chart;
 mod chart_axes;

@@ -40,6 +40,13 @@ if !events.is_empty() {
 | | Esc | give up the drag, or leave the block |
 | | Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y | undo, redo |
 
+For a board whose blocks come from elsewhere, such as a file that a person writes:
+
+- `BoardView::places_only`: blocks are moved and stretched, never added, removed, locked or set.
+- `BoardView::listed_order`: in use, Tab follows the order of the blocks in the file, not that of reading.
+- `BoardView::undo_of_app`: the undo keys stay with the app; `BoardResponse::events` holds each finished change once.
+- `BoardView::inline`: the board is as tall as its blocks and scrolls with the page it stands in.
+
 On a free page an arrow goes one step of the page's grid of points, with Ctrl one point. Holding Alt in a drag switches
 snapping off.
 

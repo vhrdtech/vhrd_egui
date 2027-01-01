@@ -25,6 +25,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve_board_ui`: a new crate, `BoardView`: drag, stretch, add and remove blocks, neighbours gliding aside (BOARD-4).
 - `ve_board_ui`: all of it by keyboard: Tab, arrows, Shift and arrows, Enter, Delete, Ctrl+Z (BOARD-5).
 - `ve_demo`: a page of boards on a grid and freely in points (BOARD-6).
+- `ve_board`: `Editor::rising` closes the gaps of a grid upward after every change of places (BOARD-7).
+- `ve_board_ui`: `BoardView::places_only`: a person moves and stretches blocks, and adds, removes or sets none (BOARD-7).
+- `ve_board_ui`: `BoardView::undo_of_app` leaves the undo keys to an app with one history of its own (BOARD-7).
+- `ve_board_ui`: `BoardView::inline`, a board as tall as its blocks inside a page that scrolls (BOARD-7).
 - `ve_ruler`: the timeline's ruler as a crate: exact time, the ladder of steps, tick lengths, labels, the pointer's tag (RUL-1).
 - `ve_ruler_ui` paints a ruler with egui: ticks on whole pixels, labels, the pointer's tag (RUL-2).
 - `ve_chart`: `Axis::line_at_zero` puts the line across at 0, by itself where values go both ways alike (CHART-1).
@@ -50,6 +54,10 @@ versions follow [Semantic Versioning](https://semver.org/). Feature IDs refer to
 - `ve-release manifest --channel nightly` writes the manifest of a nightly, version `X.Y.Z-nightly.YYYYMMDD.N` (CHR-73).
 - `ve_device`: `BoardPart::shape` gives a part its real outline, `pin` and `first_pin` place pins anywhere (DEV-3).
 - `ve_device`: `Board::cutout` shows what is cut out of a board (DEV-3).
+- `ve_device`: `PanelCard::action_off`, a button of the head that is off and says why; signs `LOCKED` and `UNLOCKED` (DEV-2).
+- `ve_device`: `PanelCard::action_switch`, a button of the head that says whether it is on (DEV-2).
+- `ve_board_ui`: `BoardView::listed_order` has Tab follow the order of the blocks in the file (BOARD-7).
+- `ve_board`: `Editor::reopen` takes the board from its file again while a person arranges it (BOARD-7).
 - `ve_picture`: `Shot::floats` lists the cards, menus and windows on a frame, each with the tile that drew it (PIC-7).
 - `ve_dash`: `Item::pinned` keeps a slot of the bottom bar in reach on a narrow window: it narrows, never folds (CHR-44).
 - `ve_frame`: `drawn_root` tells a widget which frame it is drawn in, for a picture of what it floats (PIC-7).
