@@ -85,6 +85,8 @@ pub struct BoardView {
     is_undo_of_app: bool,
     /// It stands in a page that scrolls.
     is_inline: bool,
+    /// In use, Tab goes through the blocks as the board lists them.
+    is_listed_order: bool,
     is_editing: bool,
     selected: Option<BlockId>,
     drag: Option<Drag>,
@@ -137,6 +139,7 @@ impl BoardView {
             is_places_only: false,
             is_undo_of_app: false,
             is_inline: false,
+            is_listed_order: false,
             is_editing: false,
             selected: None,
             drag: None,
@@ -184,6 +187,14 @@ impl BoardView {
     #[must_use]
     pub fn inline(mut self) -> Self {
         self.is_inline = true;
+        self
+    }
+
+    /// In use, Tab goes through what is in the blocks in the order of [`Board::blocks`], not in that of reading: for a
+    /// file whose author said the order. While editing it is always that of reading.
+    #[must_use]
+    pub fn listed_order(mut self) -> Self {
+        self.is_listed_order = true;
         self
     }
 
@@ -682,7 +693,7 @@ impl BoardView {
             self.given.retain(|id, _| board.block(id).is_some());
         }
         let mut order: Vec<usize> = (0..board.len()).collect();
-        if matches!(board, Board::Grid(_)) {
+        if matches!(board, Board::Grid(_)) && (self.is_editing || !self.is_listed_order) {
             // In reading order, which is that of Tab; the one in the hand over all others.
             order.sort_by_key(|&i| match places.get(i) {
                 Some(Place::Cells(a)) => (a.y, a.x),

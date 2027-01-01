@@ -4333,6 +4333,7 @@ Web crates.
     shows it. Opening changes nothing. `Editor::step`: a step down goes past the block below.
   - `Editor::reopen`: the board from its file again after somebody else changed it; editing and rising go on.
   - `BoardView::places_only`: no adding, removing, locking or settings. `undo_of_app`: the undo keys stay with the app.
+  - `BoardView::listed_order`: in use, Tab follows the order of the file.
   - `BoardView::inline`: as tall as its blocks, scrolled by the page around it, also by a drag near the edge.
   - Code: `ve_board/src/editor.rs`, `grid.rs`; `ve_board_ui/src/view.rs`. Tests: `ve_board/tests/it/grid.rs`, `random.rs`,
     `ve_demo/tests/it/board_inline.rs`.

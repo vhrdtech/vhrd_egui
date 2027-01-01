@@ -160,3 +160,39 @@ fn a_free_page_wider_than_the_space_stands_whole_in_the_page() {
         "the page is 520 points tall: {under:?}"
     );
 }
+
+/// The ids of the blocks in the order they are drawn, which is that of Tab.
+fn drawn(board: Board<Data>, is_listed: bool) -> Vec<String> {
+    let (board, _) = Editor::open(kinds(), board);
+    let mut view = BoardView::new("order").inline();
+    if is_listed {
+        view = view.listed_order();
+    }
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0, 900.0))
+        .build_ui_state(
+            |ui, (view, board, order): &mut (BoardView, Editor<Data>, Vec<String>)| {
+                ve_theme::setup(ui.ctx());
+                order.clear();
+                view.show(ui, board, |_, block| order.push(block.id.to_string()));
+            },
+            (view, board, Vec::new()),
+        );
+    h.run_steps(3);
+    h.state().2.clone()
+}
+
+#[test]
+fn tab_follows_the_file_where_the_app_asks_for_it() {
+    let Board::Grid(mut board) = grid() else {
+        panic!("the page has a grid");
+    };
+    board.blocks.reverse();
+    let listed: Vec<String> = board.blocks.iter().map(|b| b.id.to_string()).collect();
+    assert_eq!(drawn(Board::Grid(board.clone()), true), listed);
+    assert_ne!(
+        drawn(Board::Grid(board), false),
+        listed,
+        "in that of reading"
+    );
+}

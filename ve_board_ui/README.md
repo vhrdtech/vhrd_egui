@@ -43,6 +43,7 @@ if !events.is_empty() {
 For a board whose blocks come from elsewhere, such as a file that a person writes:
 
 - `BoardView::places_only`: blocks are moved and stretched, never added, removed, locked or set.
+- `BoardView::listed_order`: in use, Tab follows the order of the blocks in the file, not that of reading.
 - `BoardView::undo_of_app`: the undo keys stay with the app; `BoardResponse::events` holds each finished change once.
 - `BoardView::inline`: the board is as tall as its blocks and scrolls with the page it stands in.
 
