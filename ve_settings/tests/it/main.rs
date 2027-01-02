@@ -16,6 +16,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vc_settings::{Files, Tool};
 use ve_settings::{Layered, NO_USER_FILE, Sources};
+use ve_theme::UiExt as _;
 use ve_theme::settings::{SettingsPanel, SettingsState};
 
 /// The settings of an example bench app.
@@ -138,12 +139,16 @@ enum Below {
 /// The name of the switch of the second value.
 const SECOND: &str = "bench.power on this rig";
 
+/// The words under that switch.
+const WHICH: &str = "The value of this rig holds.";
+
 /// Draws the second value of `entry`, if `below` has one.
 fn second(ui: &mut egui::Ui, entry: &vc_settings::Entry, below: &mut Below) {
     if let Below::Power(on) = below
         && entry.key == "bench.power"
     {
-        ui.checkbox(on, SECOND);
+        ui.check(on, SECOND);
+        ui.muted_label(WHICH);
     }
 }
 
@@ -401,18 +406,23 @@ fn a_row_without_a_second_value_looks_as_before() {
     let home = Home::with("[bench]\nname = \"rig a\"\n");
     let places = |below: Below| {
         let h = page_below(home.layered(&[], &[]), below);
+        let words = h.query_by_label(WHICH).map(|words| words.rect().bottom());
         let keys = [
             "bench.power",
             "bench.name",
             "bench.samples_max",
             "bench.idle",
         ];
-        keys.map(|key| h.get_by_label(&format!("Reset {key}")).rect())
+        let rows = keys.map(|key| h.get_by_label(&format!("Reset {key}")).rect());
+        (rows, words)
     };
-    assert_eq!(places(Below::Nothing), places(Below::Plain));
-    let (with, without) = (places(Below::Power(true)), places(Below::Plain));
+    let (without, none) = places(Below::Plain);
+    assert_eq!(places(Below::Nothing), (without, none));
+    let (with, words) = places(Below::Power(true));
     assert_eq!(with[0], without[0], "its own row starts where it did");
     assert!(with[1].top() > without[1].top(), "and takes more room");
+    let words = words.expect("the second value has words");
+    assert!(with[1].top() >= words, "the next row is below them");
 }
 
 #[test]
